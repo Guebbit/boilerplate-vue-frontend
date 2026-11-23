@@ -4,7 +4,7 @@
  * backend's `<paired-backend>/scripts/ops/demo-remove-tests.ts`.
  *
  * A spec is deleted whole when it says it needs a removed module on a `// requires-module: a, b`
- * line, or imports one. A module-owned spec under `src/modules/<name>/tests/` already went with its
+ * line (or `// requires-any-module`, once no module is left), or imports one. A module-owned spec under `src/modules/<name>/tests/` already went with its
  * folder; this is for the cross-module ones (`tests/e2e/specs/`), which no folder owns.
  *
  * Whole, not edited: a walk through the shop that lost the shop has nothing left to assert.
@@ -27,6 +27,13 @@ export interface RemovalNote {
  */
 // eslint-disable-next-line regexp/no-super-linear-backtracking -- one header line of a spec this repo authors, never untrusted input; `\s*` is the same-line-or-wrapped whitespace the header accepts
 const REQUIRES_MODULE = /^\/\/ requires-module:\s*(.+)$/m;
+
+/**
+ * The header of a sweep that walks every module. With none left it has nothing to walk and its
+ * non-vacuity canary fails on purpose, so it is deleted when the strip leaves no module standing,
+ * and kept in every other build.
+ */
+const REQUIRES_ANY_MODULE = /^\/\/ requires-any-module\s*$/m;
 
 /**
  * The module names a spec's header lists, or `undefined` when it has no header at all.
@@ -85,7 +92,28 @@ export const removeResidueSpecs = (repoRoot: string, names: readonly string[]): 
         return true;
     });
 
-    return deleted.map((file) => ({
+    // The unit and cross-cutting specs opt in with the same header; none is deleted for lacking one.
+    const modulesDirectory = path.join(repoRoot, 'src', 'modules');
+    const noModuleLeft =
+        !existsSync(modulesDirectory) ||
+        readdirSync(modulesDirectory, { withFileTypes: true }).every(
+            (entry) => !entry.isDirectory()
+        );
+    const e2eRoot = path.join(repoRoot, 'tests', 'e2e') + path.sep;
+    const headed = walkTypeScript(path.join(repoRoot, 'tests'))
+        .filter((file) => !file.startsWith(e2eRoot))
+        .filter((file) => {
+            const source = readFileSync(file, 'utf8');
+            const needsRemoved = (requiredModules(source) ?? []).some((name) =>
+                names.includes(name)
+            );
+            if (!needsRemoved && !(noModuleLeft && REQUIRES_ANY_MODULE.test(source))) return false;
+
+            unlinkSync(file);
+            return true;
+        });
+
+    return [...deleted, ...headed].map((file) => ({
         file: path.relative(repoRoot, file),
         detail: 'deleted — requires or imports a removed module'
     }));

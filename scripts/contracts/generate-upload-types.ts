@@ -5,7 +5,9 @@
  * `x-image-upload-types`. The backend's `fileFilter` and the frontend's file picker both read the
  * result, so the contract is the one place the list is written.
  *
- * Refuses a contract whose upload bodies disagree, or declare none: one list for the whole API.
+ * Refuses a contract whose upload bodies disagree: one list for the whole API. A contract with no
+ * upload route (a build with no module) declares none, and the list is then empty: there is no
+ * file picker to feed.
  *
  * The backend keeps its own copy of this script, which writes `<paired-backend>/api.generated/upload-types.ts`. The input is
  * the SAME `openapi.yaml` in both: it travels to the frontend as a shared file.
@@ -61,13 +63,11 @@ for (const [route, operations] of Object.entries(document.paths))
             ]);
     }
 
-if (declared.size !== 1) {
+if (declared.size > 1) {
     console.error(
-        declared.size === 0
-            ? 'No multipart body declares `encoding.imageUpload.contentType`.'
-            : `Upload bodies disagree on the accepted types:\n${[...declared]
-                  .map(([types, where]) => `  ${types}: ${where.join(', ')}`)
-                  .join('\n')}`
+        `Upload bodies disagree on the accepted types:\n${[...declared]
+            .map(([types, where]) => `  ${types}: ${where.join(', ')}`)
+            .join('\n')}`
     );
     process.exit(1);
 }
@@ -75,7 +75,7 @@ if (declared.size !== 1) {
 /** The accepted media types, in the order the contract lists them. */
 const [accepted = ''] = declared.keys();
 
-const types = accepted.split(',').map((type) => type.trim());
+const types = accepted === '' ? [] : accepted.split(',').map((type) => type.trim());
 
 /** The whole file's text. */
 const output =
