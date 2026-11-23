@@ -76,6 +76,56 @@ export const readSpecDurations = (file = SPEC_DURATIONS_FILE): Record<string, nu
 /** Where the committed median seconds per spec path live, so a CI runner with no history still balances. */
 export const SPEC_SECONDS_FILE = `${import.meta.dirname}/spec-seconds.json`;
 
+/** The session modes a live run is measured in: each boots a different backend, so each has its own weights. */
+export const SESSION_MODES = ['jwt', 'cookie'] as const;
+
+/** One of {@link SESSION_MODES}. */
+export type SessionMode = (typeof SESSION_MODES)[number];
+
+/** The committed weights, one table of median seconds per spec path for each session mode. */
+export type SpecSecondsFile = Record<SessionMode, Record<string, number>>;
+
+/**
+ * The session mode this process weighs specs for: the job-wide `E2E_SESSION_MODE`, `jwt` when unset.
+ * Anything but `cookie` is `jwt`, the same reading `cypress.config.ts` gives the variable.
+ *
+ * @param environment - the environment to read, `process.env` unless a test passes its own
+ */
+export const currentSessionMode = (environment: NodeJS.ProcessEnv = process.env): SessionMode =>
+    environment.E2E_SESSION_MODE === 'cookie' ? 'cookie' : 'jwt';
+
+/**
+ * Reads the committed weights of one session mode.
+ *
+ * @param mode - the session mode, from the job's `E2E_SESSION_MODE` by default
+ * @param file - the weights file, {@link SPEC_SECONDS_FILE} unless a test points elsewhere
+ * @returns spec path to median seconds; empty when the file does not exist
+ */
+export const readCommittedSpecSeconds = (
+    mode: SessionMode = currentSessionMode(),
+    file = SPEC_SECONDS_FILE
+): Record<string, number> =>
+    existsSync(file)
+        ? // Our own writer's output (`write-spec-seconds.ts`): one table per session mode.
+          (JSON.parse(readFileSync(file, 'utf8')) as SpecSecondsFile)[mode]
+        : {};
+
+/**
+ * The weights file with one mode's table replaced and the other left as it was.
+ *
+ * Never pooled: jwt and cookie medians are different machines' timings, so a refresh from one
+ * mode's artifacts must not touch the other's.
+ *
+ * @param current - the weights file as committed, `undefined` when there is none yet
+ * @param mode - the mode the new medians were measured in
+ * @param medians - spec path to median seconds, from {@link medianSpecSeconds}
+ */
+export const withModeSeconds = (
+    current: SpecSecondsFile | undefined,
+    mode: SessionMode,
+    medians: Record<string, number>
+): SpecSecondsFile => ({ jwt: {}, cookie: {}, ...current, [mode]: medians });
+
 /**
  * The median recorded seconds per spec path, over every run in the report.
  *
@@ -126,15 +176,13 @@ export const medianSpecSeconds = (
  *
  * @param files - every spec to weigh, as repo-relative posix paths
  * @param recorded - this checkout's recordings, {@link readSpecDurations} by default
- * @param committed - the committed medians, read from {@link SPEC_SECONDS_FILE} by default
+ * @param committed - the committed medians of this run's session mode, {@link readCommittedSpecSeconds} by default
  * @returns the known seconds per spec path, and the specs with none
  */
 export const resolveSpecSeconds = (
     files: string[],
     recorded: Partial<Record<string, number>> = readSpecDurations(),
-    committed: Partial<Record<string, number>> = existsSync(SPEC_SECONDS_FILE)
-        ? (JSON.parse(readFileSync(SPEC_SECONDS_FILE, 'utf8')) as Record<string, number>) // our own writer's output
-        : {}
+    committed: Partial<Record<string, number>> = readCommittedSpecSeconds()
 ): { seconds: Record<string, number>; unmeasured: string[] } => {
     const seconds: Record<string, number> = {};
     const unmeasured: string[] = [];

@@ -126,7 +126,7 @@ const { seconds: durations, unmeasured } = resolveSpecSeconds(specs.map(({ file 
 if (unmeasured.length > 0)
     console.warn(
         `[e2e-shard] ${String(unmeasured.length)} spec(s) have no recorded seconds, weighed at the mean: ` +
-            'run `npm run e2e:spec-seconds` to refresh scripts/e2e/spec-seconds.json.'
+            'run `npm run e2e:spec-seconds -- --mode <jwt|cookie> <file>` to refresh scripts/e2e/spec-seconds.json.'
     );
 
 /*

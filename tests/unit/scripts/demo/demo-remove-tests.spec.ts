@@ -140,26 +140,54 @@ describe('headerProblems', () => {
 });
 
 describe('pruneSpecSeconds', () => {
-    it('drops the weight of a spec that is gone and keeps the others', () => {
+    it('drops the weight of a spec that is gone from every mode and keeps the others', () => {
         write('tests/e2e/specs/kept.cy.ts', 'describe("k")\n');
         write(
             'scripts/e2e/spec-seconds.json',
-            JSON.stringify({ 'tests/e2e/specs/kept.cy.ts': 5, 'tests/e2e/specs/gone.cy.ts': 9 })
+            JSON.stringify({
+                jwt: { 'tests/e2e/specs/kept.cy.ts': 5, 'tests/e2e/specs/gone.cy.ts': 9 },
+                cookie: { 'tests/e2e/specs/kept.cy.ts': 4, 'tests/e2e/specs/gone.cy.ts': 7 }
+            })
         );
 
         expect(pruneSpecSeconds(root)).toEqual(['tests/e2e/specs/gone.cy.ts']);
         expect(
             JSON.parse(readFileSync(path.join(root, 'scripts/e2e/spec-seconds.json'), 'utf8'))
-        ).toEqual({ 'tests/e2e/specs/kept.cy.ts': 5 });
+        ).toEqual({
+            jwt: { 'tests/e2e/specs/kept.cy.ts': 5 },
+            cookie: { 'tests/e2e/specs/kept.cy.ts': 4 }
+        });
+    });
+
+    it('keeps the file keyed even when a mode loses every spec', () => {
+        write('tests/e2e/specs/kept.cy.ts', 'describe("k")\n');
+        write(
+            'scripts/e2e/spec-seconds.json',
+            JSON.stringify({
+                jwt: { 'tests/e2e/specs/kept.cy.ts': 5 },
+                cookie: { 'tests/e2e/specs/gone.cy.ts': 7 }
+            })
+        );
+
+        expect(pruneSpecSeconds(root)).toEqual(['tests/e2e/specs/gone.cy.ts']);
+        expect(
+            JSON.parse(readFileSync(path.join(root, 'scripts/e2e/spec-seconds.json'), 'utf8'))
+        ).toEqual({
+            jwt: { 'tests/e2e/specs/kept.cy.ts': 5 },
+            cookie: {}
+        });
     });
 
     it('leaves the file alone when every spec it names is still there', () => {
         write('tests/e2e/specs/kept.cy.ts', 'describe("k")\n');
-        write('scripts/e2e/spec-seconds.json', '{"tests/e2e/specs/kept.cy.ts":5}');
+        write(
+            'scripts/e2e/spec-seconds.json',
+            '{"jwt":{"tests/e2e/specs/kept.cy.ts":5},"cookie":{}}'
+        );
 
         expect(pruneSpecSeconds(root)).toEqual([]);
         expect(readFileSync(path.join(root, 'scripts/e2e/spec-seconds.json'), 'utf8')).toBe(
-            '{"tests/e2e/specs/kept.cy.ts":5}'
+            '{"jwt":{"tests/e2e/specs/kept.cy.ts":5},"cookie":{}}'
         );
     });
 

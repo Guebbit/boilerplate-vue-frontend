@@ -218,9 +218,10 @@ jobs:
               env:
                   # Through env, never interpolated into the script: it is caller-supplied text.
                   GREP: ${{ inputs.grep }}
-                  # The nightly's slice count. The full live run is ~85-115 min sequential, so 4
-                  # slices land at ~30 min each; raise it as journeys are added.
-                  LIVE_SHARDS: '4'
+                  # The nightly's slice count. The full live run is ~85-115 min sequential and a
+                  # slice also pays the per-spec reset, so 8 slices (x2 modes + antibot = 17 jobs,
+                  # the limit is 20) fit the 150 min timeout below; raise it as journeys are added.
+                  LIVE_SHARDS: '8'
                   # A call or a dispatch names one mode and runs it alone. The schedule names none,
                   # so the nightly runs every slice in BOTH: each mode is a different backend.
                   SESSION_MODE: ${{ inputs.session-mode }}
@@ -235,13 +236,13 @@ jobs:
                       # "the antibot specs", and the backend step below boots with the provider on
                       # for it. It is about the challenge, not the session, so it runs in jwt only.
                       echo "matrix={\"shard\":[$shards],\"total\":[$LIVE_SHARDS],\"session-mode\":[$modes],\"include\":[{\"shard\":\"antibot\",\"total\":$LIVE_SHARDS,\"session-mode\":\"jwt\"}]}" >> "$GITHUB_OUTPUT"
-                      echo 'timeout=45' >> "$GITHUB_OUTPUT"
+                      echo 'timeout=150' >> "$GITHUB_OUTPUT"
                   fi
 
     test-e2e-live:
         needs: plan
         runs-on: ubuntu-latest
-        # Per tier — see `plan`. Not a literal: 15 is the smoke budget, 45 one nightly slice.
+        # Per tier — see `plan`. Not a literal: 15 is the smoke budget, 150 one nightly slice.
         timeout-minutes: ${{ fromJSON(needs.plan.outputs.timeout) }}
         # Every matrix job has its OWN services below and its own database, which is what lets the
         # slices run in parallel: live specs share one seeded Mongo and cannot share it across jobs.
