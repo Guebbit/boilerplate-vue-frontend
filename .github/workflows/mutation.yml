@@ -116,3 +116,29 @@ jobs:
                   echo "mutation run: ${{ steps.mutation.outcome }}"
                   echo "per-file baseline: ${{ steps.baseline.outcome }}"
                   exit 1
+
+    mutation-notify:
+        # Only the scheduled run speaks. One issue, updated in place; shares `notify-failure` with
+        # `e2e-live.yml`. Separate from the test job on purpose: this one holds `issues: write`,
+        # that one runs `npm ci` and its install scripts.
+        #
+        # `cancelled` counts: the job's `timeout-minutes` ends it `cancelled`, and a run that never
+        # finishes is as red as one that fails. A manual cancel of the run stays quiet (`!cancelled()`).
+        needs: [mutation]
+        if: ${{ !cancelled() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            issues: write
+            actions: read # to name the failed jobs in the issue
+        steps:
+            - name: Checkout
+              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+              with:
+                  persist-credentials: false # no step after the checkout needs the token on disk
+            - name: Open or update the mutation-failure issue
+              uses: ./.github/actions/notify-failure
+              with:
+                  title: 'Nightly mutation run failed'
+                  label: 'mutation'
+                  workflow-name: 'mutation'
