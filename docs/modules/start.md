@@ -47,6 +47,7 @@ flowchart LR
     end
     subgraph SUPPORTING["supporting"]
         direction TB
+        addresses["addresses"]
         delivery["delivery"]
         inventory["inventory"]
         notifications["notifications"]
@@ -71,6 +72,7 @@ flowchart LR
     demo["example"]
     account -.-> users
     cart -.-> account
+    cart -.-> addresses
     cart -.-> delivery
     cart -.-> payments
     cart ==> products
@@ -88,7 +90,7 @@ flowchart LR
     classDef supporting fill:#dbeafe,stroke:#2563eb,color:#111827;
     classDef generic fill:#ccfbf1,stroke:#0f766e,color:#111827;
     class cart,orders,products core;
-    class delivery,inventory,notifications,payments,returns,shop,shopTasks,stats,stockAlerts,wishlist supporting;
+    class addresses,delivery,inventory,notifications,payments,returns,shop,shopTasks,stats,stockAlerts,wishlist supporting;
     class account,apiKeys,tasks,locales,observability,users,webhooks generic;
     style CORE fill:#faf8ff,stroke:#cbd5e1
     style SUPPORTING fill:#f8fafc,stroke:#cbd5e1
@@ -153,6 +155,7 @@ story is [Adding & deleting a domain](../understand/modules-adding-and-deleting.
 | Module                                                                                 | Subdomain    | Group        |
 | -------------------------------------------------------------------------------------- | ------------ | ------------ |
 | [`account`](./account.md)                                                              | `generic`    | `foundation` |
+| [`addresses`](./addresses.md)                                                          | `supporting` | `shop`       |
 | [`api-keys`](./api-keys.md)                                                            | `generic`    | `foundation` |
 | [`cart`](./cart.md)                                                                    | `core`       | `shop`       |
 | [`delivery`](./delivery.md)                                                            | `supporting` | `shop`       |
@@ -180,14 +183,14 @@ Screens, stores and calls are not counted here: they are the generated [sitemap]
 
 Most domains exist on both sides under the same name. **The two that do not are the
 interesting ones**, and until this table the asymmetry was written down nowhere in either repository:
-[`account`](./account.md) folds the address book and the account of record into one module, and
+[`account`](./account.md) folds the account of record into one module, and
 [`observability`](./observability.md) renders three backend domains over one console and playground.
 
 Keeping the table below in step with the backend is a review job, not a checked one.
 
-| This repository                       | boilerplate-node-backend          | Note                                                                                                                                                                         |
-| ------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`account`](./account.md)             | `account` + `addresses` + `users` | The address book lives inside this module as `AddressPicker`, and it reads `users` for the account of record — the backend keeps both a separate domain.                     |
-| [`observability`](./observability.md) | `observability` + `audit-logs`    | One set of screens over two backend domains: `observability` serves health, the metrics overview and the SSE stream, and `audit-logs` owns the trail behind the audit table. |
+| This repository                       | boilerplate-node-backend       | Note                                                                                                                                                                         |
+| ------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`account`](./account.md)             | `account` + `users`            | It reads `users` for the account of record — the backend keeps that a separate domain.                                                                                       |
+| [`observability`](./observability.md) | `observability` + `audit-logs` | One set of screens over two backend domains: `observability` serves health, the metrics overview and the SSE stream, and `audit-logs` owns the trail behind the audit table. |
 
 Every other module here has a backend module of the same name.

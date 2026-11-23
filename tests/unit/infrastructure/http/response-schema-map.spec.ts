@@ -179,10 +179,11 @@ describe('routeSchemas table', () => {
         );
 
         expect(missing).toEqual([]);
-        // A canary: the check above is vacuous if the generator ever stops naming any.
+        // A canary: the check above is vacuous if the generator ever stops naming any. The floor sits under
+        // what a build keeps with every shop module (the address book included) removed.
         expect(
             GENERATED_ROUTES.filter((route) => route.bodySchemaName !== undefined).length
-        ).toBeGreaterThan(50);
+        ).toBeGreaterThan(40);
     });
 
     it('resolves the request schema of a write from the same row as its response', () => {

@@ -14,7 +14,7 @@ export default {
  * Account-deletion trigger: a single confirm-then-request action chained through the app's
  * shared confirmation dialog before it calls the store. The account is locked at once and erased
  * after a grace, so success ends the local session and says when, on the page the visitor lands. Self-wrapped in its own card, like its
- * siblings in the bottom grid (`ProfileSessions`, `ProfileAddresses`) — the most destructive
+ * siblings in the bottom grid (`ProfileSessions`, the contributed panels) — the most destructive
  * control on the page, kept apart from the panels above it rather than sharing their card.
  *
  * The one action here blocks the visitor in place on failure (`useBlockingError`), next to the

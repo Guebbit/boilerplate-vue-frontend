@@ -1,12 +1,12 @@
 /**
  * @module
- * The account module's failure rows, run through the shared `actionTable` runner: each control is
+ * The address book's failure rows, run through the shared `actionTable` runner: each control is
  * pressed with its request answered by a server fault, and the page must show the alert, keep what
  * was typed, and work again once the stub is gone.
  */
 import { actionTable } from '../../../../../tests/support/e2e/action-table';
 
-actionTable('account', [
+actionTable('addresses', [
     {
         name: 'a failed address removal keeps the address listed, and a retry succeeds',
         persona: 'user',

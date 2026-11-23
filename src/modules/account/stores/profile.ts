@@ -63,7 +63,7 @@ const updateLoadingKey = (imageUpload?: File, imageUrl?: null): string[] => {
  *
  * Deliberately NOT here: establishing or ending a session (`stores/auth.ts`'s `useAccountAuthStore`), and
  * the device-session list / address book, each owned by the component that renders it
- * (`stores/sessions.ts`'s `useAccountSessionsStore`, `stores/addresses.ts`'s `useAccountAddressesStore`).
+ * (`stores/sessions.ts`'s `useAccountSessionsStore`, the `addresses` module's `useAddressesStore`).
  * Why this domain is split this many ways: the modules page.
  *
  * @see docs/understand/modules.md

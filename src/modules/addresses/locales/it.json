@@ -1,0 +1,42 @@
+{
+    "addresses": {
+        "title": "Indirizzi",
+        "add": "Aggiungi indirizzo",
+        "edit": "Modifica",
+        "remove": "Rimuovi",
+        "removed": "Indirizzo rimosso.",
+        "confirm-remove": "Rimuovere {name}?",
+        "save": "Salva",
+        "saved": "Indirizzo salvato.",
+        "default": "Predefinito",
+        "make-default": "Rendi predefinito",
+        "set-default": "Imposta come indirizzo predefinito",
+        "empty": "Nessun indirizzo salvato.",
+        "label-label": "Etichetta (casa, ufficio…)",
+        "label-full-name": "Nome completo",
+        "label-street": "Via",
+        "label-city": "Città",
+        "label-zip": "CAP",
+        "label-country": "Paese",
+        "label-phone": "Telefono",
+        "edit-named": "Modifica indirizzo {name}",
+        "remove-named": "Rimuovi indirizzo {name}",
+        "required-full-name": "Il nome completo è obbligatorio",
+        "required-street": "La via è obbligatoria",
+        "required-city": "La città è obbligatoria",
+        "required-zip": "Il CAP è obbligatorio",
+        "required-country": "Il paese è obbligatorio",
+        "too-long": "Al massimo {max} caratteri"
+    },
+    "address-picker": {
+        "title": "Indirizzo di spedizione",
+        "empty": "Non hai ancora indirizzi salvati.",
+        "add": "Aggiungi un indirizzo"
+    },
+    "billing-address-picker": {
+        "title": "Indirizzo di fatturazione",
+        "same": "Uguale all'indirizzo di spedizione",
+        "empty": "Non hai ancora indirizzi salvati — aggiungi l'indirizzo a cui intestare la fattura.",
+        "add": "Aggiungi un indirizzo"
+    }
+}

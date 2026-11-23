@@ -16,17 +16,17 @@ backend's freshness gate — email change, account delete, session revoke, check
 management — is answered through that one prompt.
 :::
 
-| Fact          | This module                                                                                                                                                                           |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Subdomain** | `generic` — A solved problem. Modelling effort here would be waste.                                                                                                                   |
-| **Stores**    | `account-auth` · `account-profile` · `account-sessions` · `account-addresses` · `account-oauth-providers` · `account-oauth-links` · `account-two-factor` · `account-deletion-restore` |
-| **Publishes** | `AddressPicker` · `PurchaseHoldNotice`                                                                                                                                                |
+| Fact          | This module                                                                                                                                                     |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Subdomain** | `generic` — A solved problem. Modelling effort here would be waste.                                                                                             |
+| **Stores**    | `account-auth` · `account-profile` · `account-sessions` · `account-oauth-providers` · `account-oauth-links` · `account-two-factor` · `account-deletion-restore` |
+| **Publishes** | `PurchaseHoldNotice`                                                                                                                                            |
 
 ## Its neighbourhood
 
 The context map is drawn once, in [the whole map](./start.md#the-whole-map).
 
-- `cart` → **published-language** — Mounts `AddressPicker`, twice (shipping and billing), and `PurchaseHoldNotice`; the checkout never reads an account store.
+- `cart` → **published-language** — Mounts `PurchaseHoldNotice`; the checkout never reads an account store.
 - → `users` **published-language** — Validates every form against `usersSchema`/`usersPasswordSchema` — shared field rules, not a shared store.
 
 ## The story
@@ -41,7 +41,7 @@ _editable record_, not the credential.
 
 **One domain, one store per lifecycle.** They split by lifecycle, not by screen: `account-auth` establishes and
 ends a session, `account-profile` owns the editable record once one exists, and `account-sessions`,
-`account-addresses`, `account-oauth-links`, `account-two-factor` and `account-deletion-restore` each own a panel's own
+`account-oauth-links`, `account-two-factor` and `account-deletion-restore` each own a panel's own
 slice, and `account-oauth-providers` holds the deployment's provider list — a public fact, not the visitor's.
 A store that outlives its panel would be a cache nobody invalidates.
 
@@ -74,10 +74,13 @@ the same pair shares only the validation vocabulary, and the server remains the 
 because the two sides genuinely have different relationships to the same data.
 :::
 
-The `index.ts` next to the manifest publishes two components and no store: `AddressPicker` and
-`PurchaseHoldNotice`, both mounted by `cart`'s checkout. A component is the narrowest thing a
-sibling can be handed — the checkout renders an address choice and a purchase hold without
-learning what an address book or a hold record is.
+The `index.ts` next to the manifest publishes stores and components, and `cart`'s checkout mounts
+one: `PurchaseHoldNotice`. A component is the narrowest thing a sibling can be handed — the
+checkout renders a purchase hold without learning what a hold record is.
+
+The profile page owns a `profile-sections` slot, and panels other modules contribute fill it:
+[`addresses`](./addresses.md) puts the address book there, so a build without that module simply
+has no address section and this module never names it.
 
 ## State
 
@@ -93,7 +96,7 @@ Paths, route names, access and permission per screen: `src/modules/account/route
 
 #### Endpoints called
 
-Method, path pattern, response schema and owning module of every operation: `contracts/rest.generated/routes.ts` (rows with `module: "account"` or `"addresses"`). Auth is in the backend contract.
+Method, path pattern, response schema and owning module of every operation: `contracts/rest.generated/routes.ts` (rows with `module: "account"`). Auth is in the backend contract.
 
 #### Navigation entries
 

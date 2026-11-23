@@ -22,7 +22,7 @@ import { useI18n } from 'vue-i18n';
 import DialogShell from '@/ui/organisms/DialogShell.vue';
 import { storeToRefs } from 'pinia';
 import { useNotificationsStore, useStructureFormValidation } from '@guebbit/vue-toolkit';
-import { useAccountAddressesStore } from '../stores/addresses.ts';
+import { useAddressesStore } from '../stores/addresses.ts';
 import { addressSchema } from '../schemas.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { toRequestBody } from '@/infrastructure/utils/forms.ts';
@@ -63,10 +63,10 @@ const { t, locale } = useI18n();
 const { addMessage } = useNotificationsStore();
 
 /** Store actions the dialog saves through. */
-const { addAddress, updateAddress } = useAccountAddressesStore();
+const { addAddress, updateAddress } = useAddressesStore();
 
 /** Reactive address book and its in-flight flag. */
-const { addresses, loading } = storeToRefs(useAccountAddressesStore());
+const { addresses, loading } = storeToRefs(useAddressesStore());
 
 /**
  * Whether to offer "set as default" on add — hidden on the very first entry, which is
@@ -190,7 +190,7 @@ const handleSave = () =>
               }).then((body) => addAddress(body));
         return save
             .then(() => {
-                addMessage(t('profile-page.addresses-saved'));
+                addMessage(t('addresses.saved'));
                 open.value = false;
             })
             .catch((error: unknown) => {
@@ -204,25 +204,25 @@ const handleSave = () =>
     <DialogShell v-model="open" :max-width="DIALOG_MAX_WIDTH.form" v-slot="{ titleId }">
         <v-card class="p-6" data-test="address-dialog">
             <h2 :id="titleId" class="mb-4 text-lg font-semibold">
-                {{ editing ? t('profile-page.addresses-edit') : t('profile-page.addresses-add') }}
+                {{ editing ? t('addresses.edit') : t('addresses.add') }}
             </h2>
             <form novalidate @submit.prevent="handleSave">
                 <v-text-field
                     v-model="form.label"
-                    :label="t('profile-page.addresses-label-label')"
+                    :label="t('addresses.label-label')"
                     v-bind="fieldErrorProps(showFormErrors ? (formErrors.label ?? []) : [])"
                     class="mb-2"
                 />
                 <v-text-field
                     v-model="form.fullName"
-                    :label="t('profile-page.addresses-label-full-name')"
+                    :label="t('addresses.label-full-name')"
                     v-bind="fieldErrorProps(showFormErrors ? (formErrors.fullName ?? []) : [])"
                     autocomplete="name"
                     class="mb-2"
                 />
                 <v-text-field
                     v-model="form.street"
-                    :label="t('profile-page.addresses-label-street')"
+                    :label="t('addresses.label-street')"
                     v-bind="fieldErrorProps(showFormErrors ? (formErrors.street ?? []) : [])"
                     autocomplete="street-address"
                     class="mb-2"
@@ -230,13 +230,13 @@ const handleSave = () =>
                 <div class="grid grid-cols-2 gap-2">
                     <v-text-field
                         v-model="form.zip"
-                        :label="t('profile-page.addresses-label-zip')"
+                        :label="t('addresses.label-zip')"
                         v-bind="fieldErrorProps(showFormErrors ? (formErrors.zip ?? []) : [])"
                         autocomplete="postal-code"
                     />
                     <v-text-field
                         v-model="form.city"
-                        :label="t('profile-page.addresses-label-city')"
+                        :label="t('addresses.label-city')"
                         v-bind="fieldErrorProps(showFormErrors ? (formErrors.city ?? []) : [])"
                         autocomplete="address-level2"
                     />
@@ -248,7 +248,7 @@ const handleSave = () =>
                 <v-autocomplete
                     v-model="form.country"
                     :items="countryOptions"
-                    :label="t('profile-page.addresses-label-country')"
+                    :label="t('addresses.label-country')"
                     v-bind="fieldErrorProps(showFormErrors ? (formErrors.country ?? []) : [])"
                     autocomplete="country"
                     data-test="address-country"
@@ -256,7 +256,7 @@ const handleSave = () =>
                 />
                 <v-text-field
                     v-model="form.phone"
-                    :label="t('profile-page.addresses-label-phone')"
+                    :label="t('addresses.label-phone')"
                     v-bind="fieldErrorProps(showFormErrors ? (formErrors.phone ?? []) : [])"
                     autocomplete="tel"
                     type="tel"
@@ -264,7 +264,7 @@ const handleSave = () =>
                 <v-checkbox
                     v-if="offerSetAsDefault"
                     v-model="setAsDefaultOnAdd"
-                    :label="t('profile-page.addresses-set-default')"
+                    :label="t('addresses.set-default')"
                     data-test="address-set-default"
                     density="compact"
                     hide-details
@@ -285,7 +285,7 @@ const handleSave = () =>
                         :loading="loading"
                         :disabled="loading"
                     >
-                        {{ t('profile-page.addresses-save') }}
+                        {{ t('addresses.save') }}
                     </v-btn>
                 </div>
             </form>

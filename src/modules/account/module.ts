@@ -21,9 +21,6 @@ import routes from './routes';
  * `isAuth` and the caller's rules before any domain code runs. This module owns the user's
  * editable record.
  *
- * `index.ts` publishes exactly one thing: `AddressPicker`, so `cart`'s checkout can mount the
- * address choice without reaching into this module's stores or its own add/edit dialog directly.
- *
  * Login, signup, password reset. There is no version of this that is a competitive advantage,
  * and the client half is thinner still — it renders forms over rules the server owns.
  *

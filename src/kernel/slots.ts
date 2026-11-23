@@ -28,9 +28,16 @@ import type { Component, InjectionKey } from 'vue';
  *   and `products` cannot depend on it; the value comes back through the state `products` publishes (`availability.ts`).
  * - `app-bar`: the shell's app bar, beside the account menu; receives nothing. A contribution
  *   owns its own visibility, because it is mounted for guests too.
+ * - `profile-sections`: the profile page's panel grid, between the sessions and the data export;
+ *   receives nothing. A contribution is one self-contained panel, so `account` renders the address
+ *   book (or any later panel) without knowing which module owns it.
  */
 export type SlotName =
-    'product-actions' | 'product-create-extras' | 'availability-watch' | 'app-bar';
+    | 'product-actions'
+    | 'product-create-extras'
+    | 'availability-watch'
+    | 'app-bar'
+    | 'profile-sections';
 
 /**
  * The collected contributions: slot name to the components every enabled module put there, in

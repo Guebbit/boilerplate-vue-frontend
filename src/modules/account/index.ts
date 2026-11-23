@@ -11,7 +11,6 @@
  * The rule: `docs/understand/strategic-ddd.md` §5.
  */
 
-export * from './stores/addresses';
 export * from './stores/auth';
 export * from './stores/deletion-restore';
 export * from './stores/oauth-links';
@@ -24,12 +23,9 @@ export * from './composables/use-method-label';
 export * from './composables/use-password-breach-check';
 export * from './composables/use-password-strength';
 export * from './composables/use-post-login-redirect';
-export { default as AddressFormDialog } from './components/AddressFormDialog.vue';
-export { default as AddressPicker } from './components/AddressPicker.vue';
 export { default as LinkTokenConfirmCard } from './components/LinkTokenConfirmCard.vue';
 export { default as OAuthButtons } from './components/OAuthButtons.vue';
 export { default as PasswordStrengthMeter } from './components/PasswordStrengthMeter.vue';
-export { default as ProfileAddresses } from './components/ProfileAddresses.vue';
 export { default as ProfileAvatar } from './components/ProfileAvatar.vue';
 export { default as ProfileConnectedAccounts } from './components/ProfileConnectedAccounts.vue';
 export { default as ProfileDeleteAccount } from './components/ProfileDeleteAccount.vue';
