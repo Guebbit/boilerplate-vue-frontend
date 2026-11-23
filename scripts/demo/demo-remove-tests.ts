@@ -119,28 +119,45 @@ export const removeResidueSpecs = (repoRoot: string, names: readonly string[]): 
     }));
 };
 
-/** The committed median seconds per spec path, under the repo root. */
+/** The committed median seconds per spec path, one table per session mode, under the repo root. */
 const SPEC_SECONDS = path.join('scripts', 'e2e', 'spec-seconds.json');
 
 /**
  * Drop every entry of the committed spec weights whose spec no longer exists, so the file names
  * only specs the stripped tree still has (`spec-durations.spec.ts` checks exactly that).
  *
+ * Pruned inside each session mode's table: the file stays keyed, and a table is never emptied
+ * out of the file.
+ *
  * @param repoRoot - the checkout root
- * @returns the spec paths dropped, in file order
+ * @returns the spec paths dropped, each once, in file order
  */
 export const pruneSpecSeconds = (repoRoot: string): string[] => {
     const file = path.join(repoRoot, SPEC_SECONDS);
     if (!existsSync(file)) return [];
 
-    // Our own writer's output (`record-spec-durations`): spec path to median seconds.
-    const weights = JSON.parse(readFileSync(file, 'utf8')) as Record<string, number>;
-    const gone = Object.keys(weights).filter((spec) => !existsSync(path.join(repoRoot, spec)));
-    if (gone.length === 0) return [];
+    // Our own writer's output (`write-spec-seconds.ts`): session mode to spec path to median seconds.
+    const weights = JSON.parse(readFileSync(file, 'utf8')) as Record<
+        string,
+        Record<string, number>
+    >;
+    const gone = new Set<string>();
+    const kept = Object.fromEntries(
+        Object.entries(weights).map(([mode, table]) => [
+            mode,
+            Object.fromEntries(
+                Object.entries(table).filter(([spec]) => {
+                    const present = existsSync(path.join(repoRoot, spec));
+                    if (!present) gone.add(spec);
+                    return present;
+                })
+            )
+        ])
+    );
+    if (gone.size === 0) return [];
 
-    const kept = Object.entries(weights).filter(([spec]) => !gone.includes(spec));
-    writeFileSync(file, `${JSON.stringify(Object.fromEntries(kept), null, 4)}\n`);
-    return gone;
+    writeFileSync(file, `${JSON.stringify(kept, null, 4)}\n`);
+    return [...gone];
 };
 
 /**

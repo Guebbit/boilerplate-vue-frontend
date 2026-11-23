@@ -2,12 +2,17 @@
  * The nightly live split: every slice together is the whole suite, once, and a bad slice is refused.
  */
 import { describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { globSync } from 'node:fs';
+import path from 'node:path';
 
 import {
     liveShardFiles,
     liveShardSlices,
     parseSliceRequest
 } from '../../../../scripts/e2e/live-shard';
+import { FUNCTIONAL_SPEC_GLOBS } from '../../../../scripts/e2e/cypress-spec-globs';
+import { SESSION_MODES } from '../../../../scripts/e2e/spec-durations';
 
 /** Five spec files to slice. */
 const FILES = ['a.cy.ts', 'b.cy.ts', 'c.cy.ts', 'd.cy.ts', 'e.cy.ts'];
@@ -78,6 +83,30 @@ describe('parseSliceRequest', () => {
         'refuses %j',
         (value) => {
             expect(() => parseSliceRequest(value)).toThrow(RangeError);
+        }
+    );
+});
+
+describe('print-live-shard.ts, through its entry point', () => {
+    const root = path.resolve(import.meta.dirname, '..', '..', '..', '..');
+
+    it.each(SESSION_MODES)(
+        "prints the nightly's 8 slices in %s mode, covering every spec once",
+        (mode) => {
+            const result = spawnSync(
+                path.join(root, 'node_modules/.bin/tsx'),
+                [path.join(root, 'scripts/e2e/print-live-shard.ts'), 'all', '8'],
+                { cwd: root, encoding: 'utf8', env: { ...process.env, E2E_SESSION_MODE: mode } }
+            );
+            const slices = result.stdout.trim().split('\n');
+            const printed = slices.flatMap((slice) => slice.split(','));
+            const existing = globSync(FUNCTIONAL_SPEC_GLOBS, { cwd: root }).map((entry) =>
+                entry.split(path.sep).join('/')
+            );
+
+            expect(result.status).toBe(0);
+            expect(slices).toHaveLength(8);
+            expect(printed.toSorted()).toEqual(existing.toSorted());
         }
     );
 });
