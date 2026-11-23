@@ -27,6 +27,12 @@ RUN npm run docs:build
 # ============================================
 FROM docker.io/library/nginx:1.31.8-alpine@sha256:713fc2ebfd92e8217db451477182ee91944b123d2b1ee9fd5a8c6e91ca6c3a11
 
+# The pinned base image's Alpine packages can lag a fix that is already out (openssl, zlib,
+# libxml2, libxslt). Upgrade them here; remove this step once a re-pin scans clean without it
+# (`grype --only-fixed --fail-on high`).
+# https://wiki.alpinelinux.org/wiki/Alpine_Package_Keeper#Upgrade_a_Running_System
+RUN apk upgrade --no-cache
+
 # Remove default nginx static assets
 RUN rm -rf /usr/share/nginx/html/*
 

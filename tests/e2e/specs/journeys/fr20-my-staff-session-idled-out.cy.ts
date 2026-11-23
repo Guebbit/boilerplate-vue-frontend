@@ -77,12 +77,16 @@ describe('FR20 · My staff session idled out with a form open', () => {
                     saved.push(response.statusCode);
                 });
             });
+            // The save is followed by a reload of the product; the form stays disabled until it lands.
+            cy.intercept('GET', `**/products/${productId}`).as('productReloaded');
             cy.get('form').first().submit();
             // Again the access token has aged: a 401 is refreshed and repeated, and the repeat saves.
             cy.wrap(saved).should('include', 200);
+            cy.wait('@productReloaded');
 
             cy.step('left alone past the staff limit the session ends and the page is remembered');
-            cy.get('[data-test=product-price-field] input').clear();
+            // Enabled again only once the reload is over; checking before it starts would pass too early.
+            cy.get('[data-test=product-price-field] input').should('not.be.disabled').clear();
             cy.get('[data-test=product-price-field] input').type(LOST_PRICE);
             cy.travelEverywhere(31 * MINUTE_MS);
             cy.get('#login-page').should('exist');
