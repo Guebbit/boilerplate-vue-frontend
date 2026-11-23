@@ -94,7 +94,10 @@ by themselves:
 flowchart TD
     R["request with a bearer"] --> F{"401?"}
     F -- "SESSION_IDLE" --> I["signalIdle: idle notice"]
-    F -- "other" --> RF["POST /account/refresh"]
+    F -- "other" --> S{"sent token still the session's?"}
+    S -- "a newer token exists (late 401)" --> Again
+    S -- "no session left (late 401)" --> G
+    S -- "yes, or none was sent" --> RF["POST /account/refresh"]
     RF -- "token" --> Again["replay with the new token"]
     RF -- "refused for good" --> X["signalExpired: expired notice"]
     RF -- "network or 5xx" --> Keep["session kept, error shown"]
@@ -104,7 +107,11 @@ flowchart TD
 
 - The replay deletes `Authorization` from the copied request (clearing the session does not), and
   runs once (`_refreshed`): a private route's second `401` is its answer, and nothing loops.
-- A request that carried no token is never replayed: being a guest was not what it was refused for.
+- A request that carried no token is never replayed as a guest: being a guest was not what it was refused for.
+- A late `401` (the request left under a token the shared refresh has since replaced or ended) does
+  not refresh again: it is replayed with the newer token, or as a guest when no session is left. A
+  request that sent no token still takes the refresh, so a call made before the session restore
+  finished is rescued.
 - The notice is the session store's own, one per ending (the refresh is single-flight), and is
   not repeated per request. A refresh that failed in passing keeps the session and replays nothing.
 

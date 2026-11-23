@@ -91,6 +91,11 @@ interface Scenario {
     publicPage: boolean;
     /** Answer the refresh with a `500`: a failure that says nothing about the session itself. */
     refreshServerError: boolean;
+    /**
+     * Holds the NEXT `/orders` answer until this promise settles, so a 401 can arrive after a
+     * refresh has finished: a late 401, made deterministic without timers. Taken once.
+     */
+    heldOrders?: Promise<void>;
 }
 
 /** @returns The scenario every case starts from: one refresh available, nothing accepted yet. */
@@ -171,9 +176,13 @@ const handlers = [
      * `GET /orders` — the protected route the flow is triggered from. It answers 401 until it is
      * both told to accept and given the refreshed token, which is what makes the replay visible.
      */
-    http.get(`${API}/orders`, ({ request }) => {
+    http.get(`${API}/orders`, async ({ request }) => {
         const authorization = request.headers.get('authorization') ?? undefined;
         requestLog.push({ route: 'GET /orders', authorization });
+
+        const held = scenario.heldOrders;
+        scenario.heldOrders = undefined;
+        if (held) await held;
 
         if (scenario.publicPage && !authorization) return HttpResponse.json({ items: [] });
 
@@ -417,6 +426,69 @@ describe('a session that ended under a request that carried its token', () => {
     });
 });
 
+describe('a late 401: it arrives after the shared refresh has ended', () => {
+    it('replays with the new token and makes no second refresh', () => {
+        scenario.protectedAccepts = true;
+        const gate = Promise.withResolvers<undefined>();
+        scenario.heldOrders = gate.promise;
+
+        return loadHttp()
+            .then(signIn)
+            .then(() => import('@/infrastructure/http'))
+            .then(({ orvalMutator }) => {
+                // The first call is held at the server, still carrying the old token.
+                const late = orvalMutator<{ items: unknown[] }>({ url: '/orders', method: 'GET' });
+                return vi
+                    .waitFor(() => {
+                        expect(requestLog).toHaveLength(1);
+                    })
+                    .then(() => orvalMutator({ url: '/orders', method: 'GET' }))
+                    .then(() => {
+                        // The second call's 401 ran the refresh; now the held 401 arrives.
+                        expect(timesRequested('POST /account/refresh')).toBe(1);
+                        gate.resolve(undefined);
+                        return late;
+                    });
+            })
+            .then((result) => {
+                expect(result.items).toEqual([]);
+                expect(timesRequested('POST /account/refresh')).toBe(1);
+                expect(requestLog.at(-1)?.authorization).toBe(`Bearer ${FRESH_TOKEN}`);
+            });
+    });
+
+    it('replays as a guest when the session ended meanwhile, with no second refresh', () => {
+        scenario.publicPage = true;
+        scenario.refreshBudget = 0;
+        const gate = Promise.withResolvers<undefined>();
+        scenario.heldOrders = gate.promise;
+
+        return loadHttp()
+            .then(signIn)
+            .then(() => import('@/infrastructure/http'))
+            .then(({ orvalMutator }) => {
+                // The first call is held at the server, still carrying the old token.
+                const late = orvalMutator<{ items: unknown[] }>({ url: '/orders', method: 'GET' });
+                return vi
+                    .waitFor(() => {
+                        expect(requestLog).toHaveLength(1);
+                    })
+                    .then(() => orvalMutator({ url: '/orders', method: 'GET' }))
+                    .then(() => {
+                        // The second call's 401 ran the refused refresh and ended the session.
+                        gate.resolve(undefined);
+                        return late;
+                    });
+            })
+            .then((result) => {
+                expect(result.items).toEqual([]);
+                expect(timesRequested('POST /account/refresh')).toBe(1);
+                expect(requestLog.at(-1)?.authorization).toBeUndefined();
+                expect(useSessionStore().expiredSignal).toBe(1);
+            });
+    });
+});
+
 describe('a 403 on a signed-in request', () => {
     it('re-reads the abilities once, without refreshing the token', () => {
         scenario.protectedForbidden = true;
@@ -559,6 +631,8 @@ describe('401 refresh flow', () => {
                 )
                 .then(() => {
                     expect(timesRequested('GET /orders')).toBe(1);
+                    // A token-less 401 is not a late one: it still asks for the refresh.
+                    expect(routes()).toEqual(['GET /orders', 'POST /account/refresh']);
                 });
         });
 

@@ -154,6 +154,26 @@ export const onResponseRejectWithRefresh = (
         !shouldSkipRefresh(originalRequest?.url, originalRequest?.method)
     ) {
         if (session.mode === 'cookie') return endCookieSession(error);
+        /**
+         * A late 401: the request left under a token the shared refresh has since replaced or
+         * ended, so refreshing again would rotate it for nothing. A request that sent no token
+         * still refreshes, so a call made before the session restore finished is rescued.
+         * `AxiosHeaders.from` copies the header bag: https://axios-http.com/docs/req_config
+         */
+        const sentAuthorization = AxiosHeaders.from(
+            // Narrowing cast: the config's header type adds per-name hints, the value is an AxiosHeaders.
+            originalRequest?.headers as AxiosHeaders | undefined
+        ).get('Authorization');
+        if (
+            originalRequest &&
+            sentAuthorization &&
+            sentAuthorization !== `Bearer ${session.accessToken}`
+        ) {
+            const replay: AxiosRequestConfigWithRetry = { ...originalRequest, _refreshed: true };
+            return session.hasSession
+                ? instance.request(replay)
+                : replayAsGuest(error, originalRequest);
+        }
         return session.refreshToken().then((token) => {
             /**
              * A failed or tokenless refresh is a failed refresh. `refreshToken` already stored it
