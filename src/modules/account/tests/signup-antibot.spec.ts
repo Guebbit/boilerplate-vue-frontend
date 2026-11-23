@@ -131,13 +131,6 @@ describe('Signup — the antibot header', () => {
 
         return fillAndSubmit(wrapper).then(() => {
             expect(signupRequest()?.headers?.['antibot-challenge-token']).toBe(SOLVED_TOKEN);
-            /**
-             * Typing the password above queued a breach check this spec doesn't otherwise care
-             * about; without unmounting, its real 500ms debounce fires later — after this test's
-             * own assertions, sometimes mid-way through a LATER spec — and needs a fixture this
-             * one has no reason to carry. Unmounting cancels it (the very fix under test).
-             */
-            wrapper.unmount();
         });
     });
 });

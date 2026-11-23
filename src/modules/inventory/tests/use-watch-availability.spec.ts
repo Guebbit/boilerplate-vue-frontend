@@ -4,9 +4,9 @@
  * shopper comes back to the tab; it stops listening with the component, and a failed read neither
  * throws nor wipes what is on screen.
  */
-import { describe, expect, it, afterEach, beforeEach, vi } from 'vitest';
+import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { defineComponent, h, nextTick, ref } from 'vue';
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { listProductAvailability } from '@api';
@@ -27,9 +27,6 @@ const shownIds = () => shown.value;
 /** What the host renders: nothing worth reading. */
 const renderNothing = () => h('div');
 
-/** Every host mounted by a case, so none keeps listening to the window into the next one. */
-const hosts: VueWrapper[] = [];
-
 /**
  * A component that only hosts the composable.
  *
@@ -44,13 +41,8 @@ const mountHost = (staleTime: number) => {
             }
         })
     );
-    hosts.push(wrapper);
     return wrapper;
 };
-
-afterEach(() => {
-    for (const host of hosts.splice(0)) host.unmount();
-});
 
 beforeEach(() => {
     setActivePinia(createPinia());

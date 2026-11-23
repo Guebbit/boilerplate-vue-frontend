@@ -3,9 +3,9 @@
  * `useStockCount`: only a holder of `read:StockLevel` reads the shelf count, and it lands in the
  * kernel port the product page shows.
  */
-import { describe, expect, it, afterEach, beforeEach, vi } from 'vitest';
+import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { getInventoryLevel } from '@api';
 import { clearAvailability, stockCountOf } from '@/modules/products';
@@ -24,9 +24,6 @@ const shownIds = () => ['p1'];
 /** What the host renders: nothing worth reading. */
 const renderNothing = () => h('div');
 
-/** Every host mounted by a case. */
-const hosts: VueWrapper[] = [];
-
 /** A component that only hosts the composable. */
 const mountHost = () => {
     const wrapper = mount(
@@ -37,7 +34,6 @@ const mountHost = () => {
             }
         })
     );
-    hosts.push(wrapper);
     return wrapper;
 };
 
@@ -45,10 +41,6 @@ beforeEach(() => {
     setActivePinia(createPinia());
     clearAvailability();
     vi.mocked(getInventoryLevel).mockReset();
-});
-
-afterEach(() => {
-    for (const host of hosts.splice(0)) host.unmount();
 });
 
 describe('useStockCount', () => {

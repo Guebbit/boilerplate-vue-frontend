@@ -24,7 +24,7 @@ import { asStub } from '../../../support/stub';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { parse } from 'yaml';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
     loadResponseSchemas,
     resolveRequestSchema,
@@ -46,9 +46,11 @@ import * as schemas from '@api/schemas';
  * still cover every documented operation.
  *
  * Awaited: the rows load lazily now, same as the real app does after first paint —
- * `beforeAll` returning the promise is what makes every test below see them already installed.
+ * `beforeEach` returning the promise is what makes every test below see them already installed.
+ * Before each test, not once: the `resolveResponseSchema` block swaps the rows, and under a
+ * shuffled order the blocks above would otherwise run on its rows.
  */
-beforeAll(() => loadResponseSchemas(collectModuleResponseSchemas(enabledModules)));
+beforeEach(() => loadResponseSchemas(collectModuleResponseSchemas(enabledModules)));
 
 /**
  * Looks a generated response schema up by its export name. Keeping the table string-only matters
@@ -302,10 +304,10 @@ const widgetRows: ResponseSchemaRoute[] = [
 
 describe('resolveResponseSchema', () => {
     /**
-     * Replaces the module rows for this block only; the parity table above re-registers the real
-     * ones for itself. Through `loadResponseSchemas`, not `registerResponseSchemas` directly, so
-     * the real core rows are still resolved and merged in — exactly what "keeps the core rows"
-     * below checks.
+     * Replaces the module rows for this block only; the file-level `beforeEach` above
+     * re-registers the real ones for every other test. Through `loadResponseSchemas`, not
+     * `registerResponseSchemas` directly, so the real core rows are still resolved and merged
+     * in — exactly what "keeps the core rows" below checks.
      */
     beforeEach(() => loadResponseSchemas([() => Promise.resolve(widgetRows)]));
 

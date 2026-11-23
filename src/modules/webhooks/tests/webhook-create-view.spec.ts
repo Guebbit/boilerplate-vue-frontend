@@ -190,7 +190,6 @@ describe('WebhookCreate', () => {
             })
             .then(() => {
                 expect(router.currentRoute.value.fullPath).toBe('/en/webhooks/subscriptions/sub-1');
-                wrapper.unmount();
             });
     });
 

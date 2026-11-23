@@ -289,6 +289,9 @@ beforeEach(() => {
     requestLog = [];
     scenario = defaultScenario();
     clearAuthCookie();
+    // Each `vi.resetModules()` in `loadHttp` makes a new module-level `BroadcastChannel`, so an
+    // earlier case's logout would reach the next case's session. No case here is cross-tab.
+    vi.stubGlobal('BroadcastChannel', undefined);
 });
 
 describe('a 401 SESSION_IDLE', () => {

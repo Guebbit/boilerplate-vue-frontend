@@ -6,7 +6,7 @@
  * can close it; and it is ONE polite live region. The products lookup is the real composable over
  * the real products store, with its network read stubbed to answer from a small catalogue.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
@@ -29,7 +29,7 @@ wireModulesIntoCore();
 let catalogue: Record<string, Product>;
 
 /**
- * The mounted alert, unmounted after each case.
+ * The mounted alert; auto-unmounted after each case.
  */
 let wrapper: VueWrapper | undefined;
 
@@ -85,11 +85,6 @@ beforeEach(() => {
         p2: aProduct({ id: 'p2', title: 'Red plate' })
     };
     return loadLocale('en');
-});
-
-afterEach(() => {
-    wrapper?.unmount();
-    wrapper = undefined;
 });
 
 describe('what it shows', () => {

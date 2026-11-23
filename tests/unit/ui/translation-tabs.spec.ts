@@ -6,7 +6,7 @@
  * button outside `<v-tabs>` is what keeps both clean. This spec is the guard against a regression
  * back into either shape, sub-second and with no cluster, unlike the e2e sweep that first found it.
  */
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { axeViolations } from '../../support/unit/axe.ts';
 import vuetify from '@/ui/vuetify';
@@ -38,13 +38,8 @@ const mountTabs = (activeTab = 'en') =>
         attachTo: document.body
     });
 
-/** The mounted wrapper, unmounted after each case. */
+/** The mounted wrapper; auto-unmounted after each case. */
 let wrapper: VueWrapper | undefined;
-
-afterEach(() => {
-    wrapper?.unmount();
-    wrapper = undefined;
-});
 
 /**
  * Runs axe scoped to the two rules this component's shape is chosen to satisfy.

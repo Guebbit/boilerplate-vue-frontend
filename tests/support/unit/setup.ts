@@ -10,6 +10,7 @@
  * `@tanstack/vue-query`, never the API client or a module.
  */
 import fc from 'fast-check';
+import { enableAutoUnmount } from '@vue/test-utils';
 import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest';
 import { server } from './msw-server.ts';
 import { queryClient } from '@/infrastructure/query-client.ts';
@@ -110,3 +111,13 @@ afterEach(() => {
 afterAll(() => {
     server.close();
 });
+
+/**
+ * Unmounts every wrapper a test mounted, once the test is over. Without it a component left
+ * mounted keeps its watchers and queries alive and re-calls the mocks of a later test, which only
+ * shows under `--sequence.shuffle`. Registered last, so with Vitest's `stack` hook order it runs
+ * before the warning check and the MSW reset above. VTU throws on a second call, so no spec
+ * calls it again. A wrapper a test already unmounted by hand is unmounted again, harmlessly.
+ * https://test-utils.vuejs.org/api/#enableautounmount
+ */
+enableAutoUnmount(afterEach);

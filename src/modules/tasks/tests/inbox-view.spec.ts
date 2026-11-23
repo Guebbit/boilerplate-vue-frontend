@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
+import { createApp } from 'vue';
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
 import TaskInbox from '../views/TaskInbox.vue';
 import { i18n, loadLocale } from '@/i18n';
@@ -31,6 +32,13 @@ const router = createRouter({
         { path: '/:locale', component: RouterView, children: collectModuleRoutes(enabledModules) }
     ]
 });
+
+/**
+ * A second app on the router, never unmounted. The router resets its current route when the LAST
+ * app using it unmounts, and a task row's link inherits `locale` from that route, so the reset
+ * made the unmounting page throw "Missing required param".
+ */
+createApp({}).use(router);
 
 /**
  * Every body `POST /tasks/search` arrived with, and every body of `POST /tasks/t1/assign`.

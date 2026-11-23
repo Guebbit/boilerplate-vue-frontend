@@ -9,6 +9,7 @@ import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import StockMovementForm from '../components/StockMovementForm.vue';
 import { useInventoryStore } from '../store.ts';
+import { searchProducts } from '@api';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
@@ -23,7 +24,7 @@ wireModulesIntoCore();
  */
 vi.mock('@api', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@api')>()),
-    searchProducts: vi.fn().mockResolvedValue({ items: [], meta: { totalPages: 0 } })
+    searchProducts: vi.fn()
 }));
 
 /**
@@ -80,6 +81,10 @@ const submitAmount = (
 
 beforeEach(() => {
     setActivePinia(createPinia());
+    vi.mocked(searchProducts).mockResolvedValue({
+        items: [],
+        meta: { page: 1, pageSize: 10, totalItems: 0, totalPages: 0 }
+    });
     return loadLocale('en');
 });
 

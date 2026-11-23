@@ -143,7 +143,6 @@ describe('ListPagination — the focus fallback', () => {
             )
             .then(() => {
                 expect(document.activeElement).toBe(document.querySelector('main'));
-                wrapper.unmount();
             });
     });
 
@@ -163,7 +162,6 @@ describe('ListPagination — the focus fallback', () => {
             )
             .then(() => {
                 expect(document.activeElement).toBe(document.querySelector('[data-test=target]'));
-                wrapper.unmount();
             });
     });
 });

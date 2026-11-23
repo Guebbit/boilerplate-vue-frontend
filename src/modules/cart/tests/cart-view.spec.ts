@@ -1170,9 +1170,8 @@ describe('the merge alert', () => {
             ],
             held: A_SHORT_CART,
             attach: true
-        }).then(({ wrapper }) =>
+        }).then(() =>
             axeViolations().then((violations) => {
-                wrapper.unmount();
                 expect(violations).toEqual([]);
             })
         ));

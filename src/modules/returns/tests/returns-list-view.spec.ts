@@ -118,7 +118,10 @@ describe('ReturnsList — the proof of sending filter', () => {
         expect(listReturns).toHaveBeenLastCalledWith(
             expect.objectContaining({ proofOfSending: false })
         );
-        expect(router.currentRoute.value.query.proofOfSending).toBe('false');
+        // The URL follows through `router.replace`, which settles a few ticks after the submit.
+        await vi.waitFor(() =>
+            expect(router.currentRoute.value.query.proofOfSending).toBe('false')
+        );
     });
 
     it('calls "no proof yet" a narrowed list: the empty state says nothing matched', async () => {

@@ -98,7 +98,6 @@ describe('opening the product page', () => {
                 return flushPromises().then(() => {
                     expect(getProductById).toHaveBeenCalledTimes(2);
                     expect(shownTitle(wrapper)).toContain('Widget v2');
-                    wrapper.unmount();
                 });
             });
     });

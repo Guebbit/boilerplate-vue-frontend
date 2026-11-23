@@ -206,7 +206,6 @@ describe('OrderCreate', () => {
             })
             .then(() => {
                 expect(router.currentRoute.value.fullPath).toBe('/en/orders/o1');
-                wrapper.unmount();
             });
     });
 

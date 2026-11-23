@@ -8,7 +8,7 @@
  * `searchProducts` is the one mocked client call, so the real store, real toolkit search and real
  * page run together and the request that goes out is what is asserted.
  */
-import { afterEach, describe, expect, it, beforeEach, vi } from 'vitest';
+import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { searchProducts } from '@api';
@@ -103,11 +103,6 @@ const signInWith = (tenant: [string, string][]) => {
 };
 
 /**
- * Every wrapper mounted so far, so teardown can unmount them all.
- */
-const mounted: { unmount: () => void }[] = [];
-
-/**
  * Mounts the page and lets its first search land.
  */
 const mountList = async (slots: Record<string, unknown[]> = {}) => {
@@ -118,14 +113,9 @@ const mountList = async (slots: Record<string, unknown[]> = {}) => {
             provide: { [SLOTS_KEY as symbol]: slots }
         }
     });
-    mounted.push(wrapper);
     await flushPromises();
     return wrapper;
 };
-
-afterEach(() => {
-    for (const wrapper of mounted.splice(0)) wrapper.unmount();
-});
 
 beforeEach(() => {
     // The session persists its sign-in; without this a staff case leaks into the next one.

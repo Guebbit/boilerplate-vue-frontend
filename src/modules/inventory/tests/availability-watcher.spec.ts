@@ -4,7 +4,7 @@
  * `availability-watch` slot: it reads the availability of the ids it is given, and the shelf count
  * only when asked.
  */
-import { describe, expect, it, afterEach, beforeEach, vi } from 'vitest';
+import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { getInventoryLevel, listProductAvailability } from '@api';
@@ -19,9 +19,6 @@ vi.mock('@api', async (importOriginal) => ({
     getInventoryLevel: vi.fn()
 }));
 
-/** Every watcher mounted by a case. */
-const mounted: { unmount: () => void }[] = [];
-
 /**
  * Mounts the watcher.
  *
@@ -33,7 +30,6 @@ const mountWatcher = (props: {
     withStockCount?: boolean;
 }) => {
     const wrapper = mount(AvailabilityWatcher, { props });
-    mounted.push(wrapper);
     return wrapper;
 };
 
@@ -47,10 +43,6 @@ beforeEach(() => {
     });
     vi.mocked(getInventoryLevel).mockReset();
     vi.mocked(getInventoryLevel).mockResolvedValue(aLevel({ productId: 'p1', available: 4 }));
-});
-
-afterEach(() => {
-    for (const wrapper of mounted.splice(0)) wrapper.unmount();
 });
 
 describe('AvailabilityWatcher', () => {

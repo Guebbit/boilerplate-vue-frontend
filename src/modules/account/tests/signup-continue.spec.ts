@@ -79,8 +79,7 @@ const signUp = () => {
         .then(() => passwordFields[1].setValue(VALID_PASSWORD))
         .then(() => wrapper.get('[data-test=signup-terms-accepted] input').setValue(true))
         .then(() => wrapper.get('form').trigger('submit'))
-        .then(flushPromises)
-        .then(() => wrapper.unmount());
+        .then(flushPromises);
 };
 
 beforeEach(() => {

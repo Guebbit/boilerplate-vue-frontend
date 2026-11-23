@@ -11,11 +11,11 @@ import { ref } from 'vue';
 import AppLanguageSwitcher from '@/app/components/AppLanguageSwitcher.vue';
 import vuetify from '@/ui/vuetify';
 
-/** Stub for the router's `replace`. */
-const replace = vi.fn().mockResolvedValue(undefined);
+/** Stub for the router's `replace`; answers in `beforeEach`, since a reset empties it. */
+const replace = vi.fn();
 
-/** Stub for the router's `push`. */
-const push = vi.fn().mockResolvedValue(undefined);
+/** Stub for the router's `push`; answers in `beforeEach`, since a reset empties it. */
+const push = vi.fn();
 
 /** The mocked current route, with a param and a query the switch must keep. */
 const currentRoute = { params: { id: '42' }, query: { tab: 'details' } };
@@ -72,7 +72,8 @@ const mountSwitcher = () =>
 describe('AppLanguageSwitcher', () => {
     beforeEach(() => {
         drafts.clear();
-        persistLocalePreference.mockClear();
+        replace.mockResolvedValue(undefined);
+        push.mockResolvedValue(undefined);
     });
 
     it('offers one option per supported language, in a menu of role="menu"', () => {

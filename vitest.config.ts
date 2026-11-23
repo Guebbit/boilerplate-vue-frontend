@@ -78,9 +78,15 @@ export default mergeConfig(
             env: { VITE_API_URL: '', ...depthKnobs },
             // Each of these runs BEFORE every test, so a spy or stub made at module scope or in
             // `beforeAll` is undone before the first test: create them in `beforeEach`.
+            // `mockReset` empties every mock's calls and its behaviour (`mockResolvedValue`,
+            // `mockImplementation`) and puts back the factory's original implementation, so one
+            // test's answer never reaches the next whatever order they run in. A `vi.fn()` given
+            // its behaviour at module scope or in `beforeAll` loses it: set it in `beforeEach`.
             // `restoreMocks` restores `vi.spyOn` spies; `unstubEnvs`/`unstubGlobals` undo
             // `vi.stubEnv`/`vi.stubGlobal`. No spec needs its own cleanup call.
+            // https://vitest.dev/config/mockreset
             // https://vitest.dev/config/restoremocks
+            mockReset: true,
             restoreMocks: true,
             unstubEnvs: true,
             unstubGlobals: true,

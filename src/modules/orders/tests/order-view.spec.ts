@@ -160,8 +160,6 @@ describe('the invoice buttons', () => {
 
         expect(wrapper.find('[data-test=order-download-invoice]').exists()).toBe(false);
         expect(wrapper.find('[data-test=order-view-invoice]').exists()).toBe(false);
-
-        wrapper.unmount();
     });
 
     it('are both enabled, with their normal labels, once actions.invoice is true', () => {
@@ -191,8 +189,6 @@ describe('the invoice buttons', () => {
         const viewButton = wrapper.get('[data-test=order-view-invoice]');
         expect(viewButton.attributes('disabled')).toBeUndefined();
         expect(viewButton.text()).toContain('View invoice');
-
-        wrapper.unmount();
     });
 });
 
@@ -228,8 +224,6 @@ describe('the credit notes', () => {
 
         expect(listOrderCreditNotes).not.toHaveBeenCalled();
         expect(wrapper.find('[data-test=order-credit-note-row]').exists()).toBe(false);
-
-        wrapper.unmount();
     });
 
     it('show no row for an invoiced order that was never refunded', async () => {
@@ -238,8 +232,6 @@ describe('the credit notes', () => {
 
         expect(listOrderCreditNotes).toHaveBeenCalledWith('o1');
         expect(wrapper.find('[data-test=order-credit-note-row]').exists()).toBe(false);
-
-        wrapper.unmount();
     });
 
     it('list one row per note, and download only the clicked one', async () => {
@@ -262,8 +254,6 @@ describe('the credit notes', () => {
             expect.any(File),
             'credit-note-CN-2026-0002.pdf'
         );
-
-        wrapper.unmount();
     });
 
     it('reads the list again when a billing correction asks for the documents, since the reissue lands after the answer', async () => {
@@ -283,8 +273,6 @@ describe('the credit notes', () => {
 
         expect(listOrderCreditNotes).toHaveBeenCalledTimes(2);
         expect(wrapper.get('[data-test=order-credit-note-row]').text()).toContain('CN-2026-0009');
-
-        wrapper.unmount();
     });
 
     it('says a credit note issued for a correction is one, since it reverses no refund', async () => {
@@ -303,8 +291,6 @@ describe('the credit notes', () => {
         expect(wrapper.get('[data-test=order-credit-note-row]').text()).toContain(
             'invoice corrected'
         );
-
-        wrapper.unmount();
     });
 
     it('block the download in place when the server refuses it', async () => {
@@ -318,8 +304,6 @@ describe('the credit notes', () => {
 
         expect(downloadBlob).not.toHaveBeenCalled();
         expect(wrapper.get('[data-test=order-credit-note-error]').text()).not.toBe('');
-
-        wrapper.unmount();
     });
 });
 
@@ -332,8 +316,6 @@ describe('the order number', () => {
         });
 
         expect(wrapper.get('[data-test=order-number]').text()).toContain('2026-000041');
-
-        wrapper.unmount();
     });
 });
 
@@ -350,8 +332,6 @@ describe('the timeline', () => {
         expect(timeline.props('orderId')).toBe('o1');
         // A move in any of the four states must change the key, or the history would go stale.
         expect(timeline.props('refreshKey')).toContain('paid|paid|unfulfilled|none');
-
-        wrapper.unmount();
     });
 
     it('is keyed again when a shipment panel reports a move, though `updatedAt` stays', async () => {
@@ -369,8 +349,6 @@ describe('the timeline', () => {
         await flushPromises();
 
         expect(keyOf()).not.toBe(before);
-
-        wrapper.unmount();
     });
 });
 
@@ -385,8 +363,6 @@ describe('the payment deadline', () => {
         expect(wrapper.getComponent({ name: 'PaymentPanel' }).props('payBy')).toBe(
             '2026-01-10T12:00:00.000Z'
         );
-
-        wrapper.unmount();
     });
 });
 
@@ -409,8 +385,6 @@ describe('the VAT summary', () => {
         const summary = wrapper.get('[data-test=order-tax-summary]');
         expect(summary.text()).toContain('22%');
         expect(summary.text()).toContain('VAT summary');
-
-        wrapper.unmount();
     });
 });
 
@@ -589,8 +563,6 @@ describe('the three statuses beside the order status', () => {
         expect(wrapper.get('[data-test=order-payment-status]').text()).toBe('Unpaid');
         expect(wrapper.get('[data-test=order-fulfillment-status]').text()).toBe('Not started');
         expect(wrapper.find('[data-test=order-return-status]').exists()).toBe(false);
-
-        wrapper.unmount();
     });
 
     it('shows a partial refund and a return in progress as the server reports them', () => {
@@ -605,8 +577,6 @@ describe('the three statuses beside the order status', () => {
         expect(wrapper.get('[data-test=order-payment-status]').text()).toBe('Partially refunded');
         expect(wrapper.get('[data-test=order-fulfillment-status]').text()).toBe('Delivered');
         expect(wrapper.get('[data-test=order-return-status]').text()).toBe('Partly returned');
-
-        wrapper.unmount();
     });
 });
 
@@ -627,8 +597,6 @@ describe('the withdrawal panel', () => {
             canWithdraw: true,
             withdrawUntil: '2026-10-01T10:00:00Z'
         });
-
-        wrapper.unmount();
     });
 });
 
@@ -653,16 +621,12 @@ describe('goods with no right of withdrawal', () => {
         expect(wrapper.get('[data-test=order-item-no-withdrawal]').text()).toContain(
             'No right of withdrawal'
         );
-
-        wrapper.unmount();
     });
 
     it('carry no note on an ordinary line', () => {
         const wrapper = mountOrder({ ...BASE_ORDER, items: [lineWith()] });
 
         expect(wrapper.find('[data-test=order-item-no-withdrawal]').exists()).toBe(false);
-
-        wrapper.unmount();
     });
 });
 
@@ -688,8 +652,6 @@ describe('a preorder line', () => {
         expect(wrapper.get('[data-test=order-item-preorder]').text()).toMatch(
             /^Preorder: ships from .*2027/
         );
-
-        wrapper.unmount();
     });
 
     it('says an owed backorder line ships by the shop day it was promised, never a shifted one', () => {
@@ -700,16 +662,12 @@ describe('a preorder line', () => {
 
         // A plain day read in the browser's own zone would be 14 March west of UTC.
         expect(wrapper.get('[data-test=order-item-owed]').text()).toMatch(/2 of these.*15.*2027/);
-
-        wrapper.unmount();
     });
 
     it('carries no note on a line sold from the shelf', () => {
         const wrapper = mountOrder({ ...BASE_ORDER, items: [lineWith()] });
 
         expect(wrapper.find('[data-test=order-item-preorder]').exists()).toBe(false);
-
-        wrapper.unmount();
     });
 });
 
@@ -727,8 +685,6 @@ describe('the edit button', () => {
         const wrapper = mountOrder({ ...BASE_ORDER, items: [lineWith()] });
 
         expect(wrapper.find('[data-test=go-to-edit]').exists()).toBe(false);
-
-        wrapper.unmount();
     });
 
     it('is shown to staff who may update orders', () => {
@@ -736,8 +692,6 @@ describe('the edit button', () => {
         const wrapper = mountOrder({ ...BASE_ORDER, items: [lineWith()] });
 
         expect(wrapper.find('[data-test=go-to-edit]').exists()).toBe(true);
-
-        wrapper.unmount();
     });
 });
 
@@ -753,8 +707,6 @@ describe('the shipping method', () => {
         const shipping = wrapper.get('[data-test=order-shipping]').text();
         expect(shipping).toContain('Express');
         expect(shipping).not.toContain('express');
-
-        wrapper.unmount();
     });
 
     it('falls back to the id for a method this deployment has no wording for', () => {
@@ -766,8 +718,6 @@ describe('the shipping method', () => {
         });
 
         expect(wrapper.get('[data-test=order-shipping]').text()).toContain('drone');
-
-        wrapper.unmount();
     });
 });
 
@@ -807,7 +757,5 @@ describe('a list-seeded row has no detail yet', () => {
 
         expect(reorderButton().attributes('disabled')).toBeUndefined();
         expect(wrapper.find('[data-test=order-shipping]').exists()).toBe(true);
-
-        wrapper.unmount();
     });
 });

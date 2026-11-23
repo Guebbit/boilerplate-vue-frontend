@@ -12,9 +12,10 @@ const check = vi.fn();
 vi.mock('@zxcvbn-ts/core', () => ({
     /**
      * A named function, not an arrow: the real export is constructed with `new`, and a mock
-     * arrow-function implementation cannot stand in for one.
+     * arrow-function implementation cannot stand in for one. The body is passed to `vi.fn`
+     * itself, since `mockReset` puts that body back and would drop a `mockImplementation`.
      */
-    ZxcvbnFactory: vi.fn().mockImplementation(function zxcvbnFactoryMock() {
+    ZxcvbnFactory: vi.fn(function zxcvbnFactoryMock() {
         return { check };
     })
 }));

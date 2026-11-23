@@ -109,7 +109,6 @@ describe('ExampleCreate', () => {
             })
             .then(() => {
                 expect(router.currentRoute.value.fullPath).toBe('/en/examples/ex-1');
-                wrapper.unmount();
             });
     });
 

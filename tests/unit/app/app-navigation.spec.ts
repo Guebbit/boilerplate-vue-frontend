@@ -205,8 +205,11 @@ vi.mock('vue-i18n', async (importOriginal) => {
  */
 const pushSpy = vi.fn();
 
-/** `router.replace` calls: a language switch re-enters the current route under the new locale. */
-const replaceSpy = vi.fn().mockResolvedValue(undefined);
+/**
+ * `router.replace` calls: a language switch re-enters the current route under the new locale.
+ * It answers in `beforeEach`, since a reset empties it.
+ */
+const replaceSpy = vi.fn();
 
 vi.mock('vue-router', () => ({
     RouterLink: {
@@ -303,7 +306,7 @@ describe('Navigation', () => {
         pinnedCount.value = 0;
         pinnedDetail.value = undefined;
         document.body.replaceChildren();
-        pushSpy.mockClear();
+        replaceSpy.mockResolvedValue(undefined);
     });
 
     it('shows a guest only the public entries', () => {

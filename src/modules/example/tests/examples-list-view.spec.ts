@@ -6,7 +6,7 @@
  * `listExamples` is the one mocked client call, so the real store, search and page run together and
  * the request that goes out is what is asserted.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { listExamples } from '@api';
 import { createPinia, setActivePinia } from 'pinia';
@@ -39,23 +39,13 @@ const router = createRouter({
 });
 
 /**
- * Every wrapper mounted so far, so teardown can unmount them all.
- */
-const mounted: { unmount: () => void }[] = [];
-
-/**
  * Mounts the page and lets its first search land.
  */
 const mountList = async () => {
     const wrapper = mount(ExamplesList, { global: { plugins: [router, vuetify, i18n] } });
-    mounted.push(wrapper);
     await flushPromises();
     return wrapper;
 };
-
-afterEach(() => {
-    for (const wrapper of mounted.splice(0)) wrapper.unmount();
-});
 
 beforeEach(() => {
     localStorage.clear();
