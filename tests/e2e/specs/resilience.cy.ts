@@ -1,13 +1,13 @@
 // requires-module: none
 /**
- * The assertions that hold whatever a FOUNDATION page happens to render — the shell-generic half
+ * The assertions that hold whatever a core page happens to render — the shell-generic half
  * of what used to be one file. Every other spec asserts exact counts, titles and prices.
  * Those are the right assertions for a fixed dataset, and they share a blind spot: they only look
  * at the values they name. A page can render a broken image, log a TypeError on every load, or
  * push a 300px-wide table off the viewport, and every one of them stays green.
  *
  * This file does the opposite on purpose. It names no value. It asserts that every route a
- * foundation module serves renders its page and logs nothing unexpected, and that no page scrolls
+ * core module serves renders its page and logs nothing unexpected, and that no page scrolls
  * sideways. `cart`, `orders` and `products` carry the SAME two assertions, plus their own
  * dataset-shaped cases (empty lists, pagination, a sparse record) — see their own
  * `tests/e2e/resilience.cy.ts`.
@@ -40,7 +40,7 @@ describe('Resilience', () => {
      * `products/:id/edit` and `error/:status/:message` too, which need parameters and a fixture to
      * be meaningful — this is the reachable-by-clicking set, and it is short enough to read.
      *
-     * Every route below is FOUNDATION — a module every deployment of this boilerplate
+     * Every route below is core — a module every deployment of this boilerplate
      * ships. `cart`, `orders`, `products`, `inventory` and `tasks` carry their own equivalent case
      * in their own `tests/e2e/resilience.cy.ts`, so this file does not depend on the shop being present.
      */

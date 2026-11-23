@@ -36,7 +36,7 @@ Copy the exclusion list from "What this audit is not" below into the report head
 
 Already guarded elsewhere — do not report these:
 
-- Lint: `index.ts`-only reach and `dependsOn`, foundation → shop, the tier ladder, `domain/` purity, a
+- Lint: `index.ts`-only reach and `dependsOn`, core → shop, the tier ladder, `domain/` purity, a
   module importing its own barrel, a `.vue` calling `@api` or runtime `@types`.
 - Specs: `module-coupling`, `route-name-coupling`,
   `module-file-shapes`, `module-groups`, `registry`, `module-map`, and the sitemap block.

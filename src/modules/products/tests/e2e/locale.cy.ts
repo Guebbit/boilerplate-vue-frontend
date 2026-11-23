@@ -1,13 +1,13 @@
 /**
  * The catalogue's own stake in the locale layer, kept here rather than in the central
  * `tests/e2e/specs/locale.cy.ts`: both cases below are product-specific at the DATA
- * level, not just the page choice, so they go with this module rather than a foundation page that
+ * level, not just the page choice, so they go with this module rather than a core page that
  * cannot stand in for them.
  *
  * `useProductsStore`'s dictionary is keyed by product id alone, so nothing about the cached
  * record says which language filled it in. A switch has to drop it and refetch, or a product
  * page reads the language the visitor just left. The store scopes its cache by locale
- * (`dependsOn`), and no foundation module holds server text that way, so there is no page to move
+ * (`dependsOn`), and no core module holds server text that way, so there is no page to move
  * this to instead of deleting it with the module.
  */
 describe('switching language drops and refetches locale-sensitive stores', () => {
@@ -52,7 +52,7 @@ describe('switching language drops and refetches locale-sensitive stores', () =>
  * A language the API has and this app does not, watched through the ONE page the demo backend
  * seeds a Spanish translation OVERRIDE for (`products-list-page.page-title`, `generic.reset` —
  * `<paired-backend>/scenarios/locales.ts` in the backend repo). That data coupling, not just the route, is why
- * this case cannot move to a foundation page without also reseeding the backend's demo data.
+ * this case cannot move to a core page without also reseeding the backend's demo data.
  *
  * `es` is in no `.env` list and has no `src/locales/es.json`. It reaches the switcher because the
  * manifest announces it at boot, and it renders because the overrides stored against it are

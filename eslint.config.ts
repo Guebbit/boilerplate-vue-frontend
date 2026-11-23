@@ -68,7 +68,7 @@ const localPlugin = { rules: localRules };
 
 /**
  * Every module `module.yaml` labels `shop` — the removable pet-supply domain. Computed once
- * rather than per module below, since the list is the same for every `foundation` caller.
+ * rather than per module below, since the list is the same for every `core` caller.
  */
 const shopModuleNames = Object.entries(moduleGroups)
     .filter(([, group]) => group === 'shop')
@@ -84,8 +84,8 @@ assertAcyclicModuleEdges(moduleDependsOn);
  *
  * Two things per module: it may reach a `dependsOn` sibling's `index.ts` and nothing else of it
  * (reaching `@/modules/<name>/store` directly is what makes a module stop being deletable), and if
- * it is `foundation` (`group` in `module.yaml`) it may not reach a `shop` module even one `dependsOn`
- * would otherwise allow — `shop` is the removable demo domain, so `foundation` cannot depend on it.
+ * it is `core` (`group` in `module.yaml`) it may not reach a `shop` module even one `dependsOn`
+ * would otherwise allow — `shop` is the removable demo domain, so `core` cannot depend on it.
  *
  * `dependsOn` values are BACKEND module names (see `scripts/module-manifest.ts`): a value with no
  * matching FE folder — `addresses`, `audit-logs`, `invoicing` — never resolves to an import
@@ -96,7 +96,7 @@ const moduleDependencyPolicies = moduleFolderNames.flatMap((name) => {
     const reaches = (moduleDependsOn[name] ?? []).filter((reach) =>
         moduleFolderNames.includes(reach)
     );
-    const isFoundation = moduleGroups[name] === 'foundation';
+    const isCore = moduleGroups[name] === 'core';
     return [
         ...(reaches.length > 0
             ? [
@@ -132,14 +132,14 @@ const moduleDependencyPolicies = moduleFolderNames.flatMap((name) => {
                   }
               ]
             : []),
-        ...(isFoundation && shopModuleNames.length > 0
+        ...(isCore && shopModuleNames.length > 0
             ? [
                   {
                       from: { element: { type: 'module', captured: { module: name } } },
                       disallow: {
                           to: { element: { type: 'module', captured: { module: shopModuleNames } } }
                       },
-                      message: `${name} is foundation (group in its module.yaml): it may not import a shop module. Foundation ships with every deployment and must not depend on the removable shop domain.`
+                      message: `${name} is core (group in its module.yaml): it may not import a shop module. Core ships with every deployment and must not depend on the removable shop domain.`
                   }
               ]
             : [])

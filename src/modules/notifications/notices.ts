@@ -1,6 +1,6 @@
 /**
  * @module
- * The notification codes the foundation owns, declared as `AppModule.notices` entries: each code
+ * The notification codes the core owns, declared as `AppModule.notices` entries: each code
  * says how it reads and which screen it links to, and the shell collects them. Nothing outside this
  * file names these codes' wording or routes.
  */
@@ -96,9 +96,9 @@ const outboxDeadTarget = (eventName: string, id: string): NoticeTarget | undefin
 };
 
 /**
- * The foundation's six notice codes, by code.
+ * The core's six notice codes, by code.
  */
-export const foundationNotices: Record<string, AppNotice> = {
+export const coreNotices: Record<string, AppNotice> = {
     'notifications.staff.task-opened': taskNotice,
     'notifications.staff.task-overdue': taskNotice,
     'notifications.staff.task-due-soon': taskNotice,
