@@ -5,7 +5,7 @@
  * "Product edit"/"Product create"/"Live backend" exercised the same shared mechanism
  * (`FormImageUpload.vue`, multer, the digest/thumbnail worker) through a product form, and now
  * live in `src/modules/products/tests/e2e/uploads.cy.ts`, since a build with no catalogue has
- * nothing left to open there. What stays here — "User create" and "Signup" — is foundation: both
+ * nothing left to open there. What stays here — "User create" and "Signup" — is core: both
  * modules ship with every deployment, so this file no longer depends on the shop being present.
  *
  * ── How "the request was multipart" is asserted ──────────────────────────────

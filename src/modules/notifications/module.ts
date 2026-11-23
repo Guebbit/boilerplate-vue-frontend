@@ -7,7 +7,7 @@
 import { defineAsyncComponent } from 'vue';
 import { dictionary } from '@/kernel/registry';
 import type { AppModule } from '@/kernel/registry';
-import { foundationNotices } from './notices';
+import { coreNotices } from './notices';
 
 /**
  * The signed-in visitor's inbox: messages the server keeps until the owner deletes them, filled
@@ -26,7 +26,7 @@ import { foundationNotices } from './notices';
 export default {
     name: 'notifications',
     routes: [],
-    notices: foundationNotices,
+    notices: coreNotices,
     responseSchemas: () => import('./response-schemas').then((m) => m.notificationsResponseSchemas),
     locales: {
         en: () => import('./locales/en.json').then(dictionary),

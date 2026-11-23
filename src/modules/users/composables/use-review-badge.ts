@@ -2,7 +2,7 @@
  * @module
  * The count the users nav entry wears: live accounts flagged for review that nobody has acted on.
  * Read from the users list's own total, for a person who may read users, on the shared badge
- * triggers. It is not in the shop summary: `users` is a foundation module and names no shop code.
+ * triggers. It is not in the shop summary: `users` is a core module and names no shop code.
  */
 import { computed } from 'vue';
 import type { Ref } from 'vue';

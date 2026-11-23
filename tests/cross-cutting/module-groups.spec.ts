@@ -1,11 +1,11 @@
 /**
- * Every enabled module sits on the `foundation | shop` axis — the `group` in its own
+ * Every enabled module sits on the `core | shop` axis — the `group` in its own
  * `src/modules/<name>/module.yaml`, the FE mirror of the backend's `module.yaml#group` field,
  * read by `scripts/module-manifest.ts`.
  *
  * A module with no `module.yaml`, or an invalid `group`, fails here rather than defaulting
  * silently, which is what makes adding one a deliberate choice instead of an omission nobody
- * notices. `eslint.config.ts`'s `foundation-may-not-import-shop` rule reads the same groups to
+ * notices. `eslint.config.ts`'s `core-may-not-import-shop` rule reads the same groups to
  * lock the direction in at import time; this spec is the completeness half of that guarantee.
  */
 
@@ -18,7 +18,7 @@ import {
     moduleManifestProblems
 } from '../../scripts/module-manifest';
 
-describe('every module sits on the foundation | shop axis', () => {
+describe('every module sits on the core | shop axis', () => {
     it('gives every module folder a valid module.yaml group', () => {
         expect(moduleManifestProblems).toEqual([]);
     });
@@ -47,11 +47,11 @@ describe('every module sits on the foundation | shop axis', () => {
         expect(Object.keys(moduleGroups).length).toBeGreaterThanOrEqual(1);
     });
 
-    /** `demo:remove` deletes exactly the `shop` and `example` groups, never `foundation`. */
+    /** `demo:remove` deletes exactly the `shop` and `example` groups, never `core`. */
     it('derives the demo modules from the shop and example groups only', () => {
         const names = demoModuleNames();
 
         expect(names.length).toBeGreaterThan(0);
-        expect(names.map((name) => moduleGroups[name])).not.toContain('foundation');
+        expect(names.map((name) => moduleGroups[name])).not.toContain('core');
     });
 });

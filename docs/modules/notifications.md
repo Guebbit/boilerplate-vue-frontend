@@ -6,9 +6,9 @@ audience: [developer]
 # notifications
 
 ::: tip At a glance
-**Owns** — the signed-in visitor's inbox: the bell in the app bar, its panel, the live stream that keeps it current, and the wording of the foundation's codes (`notifications.staff.*`, in `notices.ts`).
+**Owns** — the signed-in visitor's inbox: the bell in the app bar, its panel, the live stream that keeps it current, and the wording of the core's codes (`notifications.staff.*`, in `notices.ts`).
 **Depends on** — nothing. The server writes the notifications; this module only reads and renders them. Every other code is worded and linked by the module that owns it, through `AppModule.notices`.
-**Breaks if you change** — the shape of `AppNotice` / `NoticeTarget` (`src/kernel/registry.ts`) and the foundation's codes. A code no enabled module declares reads as a generic message.
+**Breaks if you change** — the shape of `AppNotice` / `NoticeTarget` (`src/kernel/registry.ts`) and the core's codes. A code no enabled module declares reads as a generic message.
 :::
 
 | Fact          | This module                                                                    |
@@ -26,7 +26,7 @@ The context map is drawn once, in [the whole map](./start.md#the-whole-map).
 
 ## The story
 
-A notification is a message the server keeps for one person until they delete it. The foundation
+A notification is a message the server keeps for one person until they delete it. The core
 writes the `notifications.staff.*` codes (a task opened, due soon, overdue or assigned; a webhook
 switched off; an event parked after every retry). Everything else, the shop's buyer notices and its staff summaries included, is
 written by a project's own module under its own prefix (here `shop-tasks.*`, see
@@ -91,7 +91,7 @@ after 1, 2, 4 ... seconds (capped at 30), and every open is followed by a fresh 
 ### The text
 
 `Notification` is a union on `code`, and each variant carries its own typed `params`.
-The foundation never names a project's code. Each module declares the codes it owns in
+The core never names a project's code. Each module declares the codes it owns in
 `AppModule.notices`: a map from code to `{ describe, target? }`, collected like `navigation` and
 installed once at boot (`registerNotices`). The inbox store asks the registry for the sentence and
 the link of every row (`noticeOf`), so a build without a module simply words its codes as a generic

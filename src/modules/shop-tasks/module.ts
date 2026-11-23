@@ -1,7 +1,7 @@
 /**
  * @module
  * Shop-tasks module manifest. Declares no routes and no menu entry: it is the shop's words and
- * links for the notices the foundation's bell shows, plus the shop's half of the task labels
+ * links for the notices the core's bell shows, plus the shop's half of the task labels
  * (`task-kind`, `task-category`, `task-link`), which the tasks screens read, and the feed of the
  * staff nav badge counts (`GET /shop-tasks/summary`, read by the screens through `@/kernel/work-counts`).
  */

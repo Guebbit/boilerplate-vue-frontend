@@ -1,12 +1,12 @@
 /**
  * @module
- * Each FE module's place on the `foundation | shop | example` axis and the siblings it may
+ * Each FE module's place on the `core | shop | example` axis and the siblings it may
  * reach, read from `src/modules/<name>/module.yaml` — the same two fields, `group` and
  * `dependsOn`, the paired backend keeps in its own `module.yaml`. Deleting a module folder
  * deletes its metadata, so nothing here goes stale.
  *
  * Group:
- * - `foundation` ships with every deployment.
+ * - `core` ships with every deployment.
  * - `shop` is the removable demo domain.
  * - `example` exists only to be copied.
  * - `npm run demo:remove` deletes `shop` and `example` ({@link demoModuleNames}), or the
@@ -17,7 +17,7 @@
  * counterpart needs no entry. The reason for each edge lives on the module's docs page
  * (`docs/modules/<module>.md`, "Its neighbourhood"); see `docs/understand/strategic-ddd.md` §2.
  *
- * Read by `eslint.config.ts` (coupling and foundation-may-not-import-shop), the demo scripts,
+ * Read by `eslint.config.ts` (coupling and core-may-not-import-shop), the demo scripts,
  * and the cross-cutting specs. A module with no `module.yaml`, or an invalid `group`, is
  * reported in `problems` and fails `tests/cross-cutting/module-groups.spec.ts`.
  */
@@ -29,7 +29,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 
 /** The groups a module may declare. */
-export const MODULE_GROUP_NAMES = ['foundation', 'shop', 'example'] as const;
+export const MODULE_GROUP_NAMES = ['core', 'shop', 'example'] as const;
 
 /** One module's place on the axis. */
 export type ModuleGroup = (typeof MODULE_GROUP_NAMES)[number];
@@ -93,11 +93,20 @@ export const loadModuleManifest = (modulesRoot: string): ModuleManifest => {
         const fields = parse(readFileSync(file, 'utf8')) as {
             group?: unknown;
             dependsOn?: unknown;
+            tags?: unknown;
         } | null;
         if (!isModuleGroup(fields?.group)) {
             manifest.problems.push(
                 `Module "${name}" has no valid group in its module.yaml (${MODULE_GROUP_NAMES.join(' | ')}).`
             );
+            continue;
+        }
+        // `tags` is informational and optional: nothing reads it, but a non-string item is a typo.
+        if (
+            fields.tags !== undefined &&
+            !(Array.isArray(fields.tags) && fields.tags.every((tag) => typeof tag === 'string'))
+        ) {
+            manifest.problems.push(`Module "${name}" has a "tags" that is not a list of strings.`);
             continue;
         }
         manifest.groups[name] = fields.group;

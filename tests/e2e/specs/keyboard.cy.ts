@@ -179,7 +179,7 @@ describe('keyboard', () => {
         cy.loginAs('admin');
         /**
          * `useConfirm` (`DialogHost.vue`) is the one shared confirmation dialog every domain that
-         * has something destructive to confirm opens the same way — users is foundation, not
+         * has something destructive to confirm opens the same way — users is core, not
          * shop, and (unlike webhooks' subscription list, empty unless
          * `NODE_WEBHOOK_DEMO_SINK_URL` is set) always seeds more than one row, so its delete
          * button reliably exercises the exact same overlay a shop-owned delete would have. The

@@ -1,6 +1,6 @@
 /**
  * @module
- * The foundation's five notice codes, through the registry a module declares them in: which
+ * The core's five notice codes, through the registry a module declares them in: which
  * dictionary entry each reaches, and which route and params each links to.
  *
  * Driven with a stub translator that prints `key|name=value…`, so each case asserts the entry
@@ -8,7 +8,7 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { registerEventTargets } from '@/kernel/record-routes.ts';
-import { foundationNotices } from '../notices';
+import { coreNotices } from '../notices';
 import type { Notification } from '@types';
 import type { NoticeContext } from '@/kernel/registry';
 import { asStub } from '../../../../tests/support/stub.ts';
@@ -34,7 +34,7 @@ const context: NoticeContext = {
  * @param notice - A row whose code is one of the six.
  */
 const entryOf = (notice: Pick<Notification, 'code'>) => {
-    const entry = foundationNotices[notice.code];
+    const entry = coreNotices[notice.code];
     if (!entry) throw new Error(`no notice declared for ${notice.code}`);
     return entry;
 };
@@ -50,9 +50,9 @@ const opened = (parameters: { kind: string; category?: string }) =>
         params: { taskId: 't1', ...parameters }
     });
 
-describe('the foundation declares exactly its six codes', () => {
+describe('the core declares exactly its six codes', () => {
     it('lists them', () => {
-        expect(Object.keys(foundationNotices).toSorted()).toEqual([
+        expect(Object.keys(coreNotices).toSorted()).toEqual([
             'notifications.staff.outbox-dead',
             'notifications.staff.task-assigned',
             'notifications.staff.task-due-soon',

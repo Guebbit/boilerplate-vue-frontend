@@ -36,13 +36,25 @@ afterEach(() => {
 describe('loadModuleManifest', () => {
     it('reads group and dependsOn, and leaves a module with no dependsOn out of the edges', () => {
         addModule('cart', 'group: shop\ndependsOn:\n    - products\n    - addresses\n');
-        addModule('account', 'group: foundation\n');
+        addModule('account', 'group: core\n');
 
         const manifest = loadModuleManifest(root);
 
-        expect(manifest.groups).toEqual({ cart: 'shop', account: 'foundation' });
+        expect(manifest.groups).toEqual({ cart: 'shop', account: 'core' });
         expect(manifest.edges).toEqual({ cart: ['products', 'addresses'] });
         expect(manifest.problems).toEqual([]);
+    });
+
+    it('accepts string tags and reports a non-string one', () => {
+        addModule('account', 'group: core\ntags:\n    - auth\n');
+        addModule('cart', 'group: shop\ntags:\n    - 1\n');
+
+        const manifest = loadModuleManifest(root);
+
+        expect(manifest.groups).toEqual({ account: 'core' });
+        expect(manifest.problems).toEqual([
+            'Module "cart" has a "tags" that is not a list of strings.'
+        ]);
     });
 
     it('reports a module with no module.yaml', () => {
@@ -66,10 +78,11 @@ describe('loadModuleManifest', () => {
 });
 
 describe('demoModuleNames', () => {
-    it('picks the shop and example groups, never foundation', () => {
-        expect(
-            demoModuleNames({ a: 'foundation', b: 'shop', c: 'example', d: 'foundation' })
-        ).toEqual(['b', 'c']);
+    it('picks the shop and example groups, never core', () => {
+        expect(demoModuleNames({ a: 'core', b: 'shop', c: 'example', d: 'core' })).toEqual([
+            'b',
+            'c'
+        ]);
     });
 });
 
