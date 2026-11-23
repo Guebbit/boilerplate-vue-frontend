@@ -1,7 +1,7 @@
 /**
  * @module
  * The notification codes the shop owns, declared as `AppModule.notices` entries: each code says
- * how it reads and which screen it links to, and the shell collects them. The foundation's bell
+ * how it reads and which screen it links to, and the shell collects them. The core's bell
  * knows none of these codes; it asks the registry.
  *
  * Three shapes: buyer notices (some link to the order), two staff notices that point at a record,

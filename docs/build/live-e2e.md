@@ -126,6 +126,10 @@ flowchart LR
 - Every slice of one push must see the same sibling commit, or two slices compute different splits and a spec runs twice or never. `resolve-backend` runs `git ls-remote` once and each slice checks out that sha.
 - `N` (5) is written twice in the workflow, in the `shard` list and in `E2E_SLICE`; change both. Size it from one uncontended measured run, aiming at ~30 min per slice under the 45 min limit.
 
+## A red nightly tells someone
+
+The scheduled run's `e2e-live-notify` job opens (or comments on) one issue labelled `live-e2e`. It lists the run link and the jobs that failed. A job that hits its `timeout-minutes` ends `cancelled`, not `failure`, so the job counts both; a person cancelling the whole run stays quiet. `mutation.yml`, `visual.yml` and `order-random.yml` do the same through the shared `notify-failure` action, each with its own label.
+
 ## Why the push tier is only a subset
 
 A full live run is minutes to hours, not seconds, and live CI must stay a signal people read. So the push tier is the smallest set that answers "does the real infrastructure work" — a real Mongo replica set, Redis, a real broker, a cookie over a real network — and the nightly is the full sweep. The price: a live-only break outside `@smoke` shows up the next morning, not on the push. Everything else is covered on the push by the demo run, which already runs every journey.

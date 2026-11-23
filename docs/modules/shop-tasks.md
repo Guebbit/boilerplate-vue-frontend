@@ -7,7 +7,7 @@ audience: [developer]
 
 ::: tip At a glance
 **Owns** — the words and links of the shop's notification codes (`shop-tasks.*`, in `notices.ts`), the shop's half of the `task-kind`, `task-category` and `task-link` labels, and the feed of the staff nav badges.
-**Depends on** — nothing it imports. It declares `AppModule.notices` entries; the foundation's bell asks the registry and names no shop code.
+**Depends on** — nothing it imports. It declares `AppModule.notices` entries; the core's bell asks the registry and names no shop code.
 **Breaks if you change** — the `shop-tasks.*` codes and their `params` (the contract's union). A code this build has no entry for reads as a generic notification.
 :::
 
@@ -26,7 +26,7 @@ to permit.
 
 ## The story
 
-The foundation ships a bell and a to-do inbox that know no shop. This module is what a shop adds:
+The core ships a bell and a to-do inbox that know no shop. This module is what a shop adds:
 the sentences of its buyer notices, the screens its staff summaries open, and the labels of its
 task kinds.
 
@@ -84,7 +84,7 @@ module writes them into `@/kernel/work-counts`; the manifests of `orders`, `paym
 and `inventory` (two entries) read their own key there, so none of them imports this module. A key
 the caller may not open is absent, and its badge shows nothing.
 
-`users` and `webhooks` are foundation modules and name no shop code: each wears its own list's
+`users` and `webhooks` are core modules and name no shop code: each wears its own list's
 total (`purchaseHoldReview=true` with `deleted=false`; `autoDisabled=true`) through its own
 composable. Tasks keeps `GET /tasks/summary`.
 
@@ -115,7 +115,7 @@ flowchart LR
 
 `task-kind.*`, `task-category.*` and `task-link.*` are co-owned namespaces, one key per contract
 value. This module owns the shop's values (the ones in `locales/*.json` under those namespaces); the
-foundation's are in [`tasks`](./tasks.md). The values themselves are the contract's `TaskKind`,
+core's are in [`tasks`](./tasks.md). The values themselves are the contract's `TaskKind`,
 `TaskCategory` and `TaskLinkType` enums.
 
 ## Files
@@ -139,6 +139,6 @@ npm run regenerate
 ## Related pages
 
 - [`notifications`](./notifications.md) — the bell and the registry that read these entries
-- [`tasks`](./tasks.md) — the to-do inbox and the foundation's half of the labels
+- [`tasks`](./tasks.md) — the to-do inbox and the core's half of the labels
 - [Sitemap](../understand/sitemap.md#navigation-sections) — where a nav entry, and its badge, sit
 - [Shared rules](../understand/shared-rules.md) — how the YAML becomes the generated map

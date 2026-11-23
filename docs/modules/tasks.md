@@ -6,7 +6,7 @@ audience: [developer]
 # tasks
 
 ::: tip At a glance
-**Owns** — the public contact form, the admin inbox behind it and the page of one task, and the foundation's half of the `task-kind` / `task-category` / `task-link` labels.
+**Owns** — the public contact form, the admin inbox behind it and the page of one task, and the core's half of the `task-kind` / `task-category` / `task-link` labels.
 **Depends on** — nothing, and nothing depends on it. A leaf in both directions.
 **Breaks if you change** — nothing outside this folder.
 :::
@@ -27,8 +27,8 @@ No module depends on this one and it depends on none. Deleting the folder and it
 
 **Labels are co-owned.** The kind, category and link-type words live in three dictionary
 namespaces, one key per value of the contract's enum: `task-kind.*`, `task-category.*` and
-`task-link.*`. This module owns the foundation's values (the ones the contract's `TaskKind`, `TaskCategory` and
-`TaskLinkType` enums mark as the foundation's, plus the `unknown` fallback kind). [`shop-tasks`](./shop-tasks.md) owns the shop's, so a build without it lists the
+`task-link.*`. This module owns the core's values (the ones the contract's `TaskKind`, `TaskCategory` and
+`TaskLinkType` enums mark as the core's, plus the `unknown` fallback kind). [`shop-tasks`](./shop-tasks.md) owns the shop's, so a build without it lists the
 values it ships and nothing else. The cross-cutting registry spec checks that no entry has two
 owners. The contact picker's "no category" option is `contact-page.category-none`, the visitor's
 wording ("Not sure"), distinct from the staff label `task-category.none`.

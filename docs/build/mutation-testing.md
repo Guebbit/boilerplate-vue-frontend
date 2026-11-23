@@ -158,6 +158,10 @@ npm run test:mutation:pull   # newest unexpired report from a run on main; needs
 git diff mutation-baseline.json
 ```
 
+## A red night tells someone
+
+`mutation-notify` in `mutation.yml` opens one issue labelled `mutation` when the scheduled run fails or is cancelled by its 60-minute timeout. The issue names the run and the failed jobs. `dryRunTimeoutMinutes` is 20 in `stryker.config.json`: Stryker's default of 5 minutes kills the initial test run on a runner before any mutant is tried.
+
 ## Concurrency
 
 `stryker.config.json`'s `concurrency` is only the **fallback** for a bare `npx stryker run`. `npm run test:mutation` goes through `scripts/mutation/run-tests.ts`, which reads `STRYKER_CONCURRENCY` from `.env` and passes it as `--concurrency` — and an explicit CLI flag always wins over the value in the file. The number is a property of the machine, not the project, which is why it lives in `.env` rather than the committed config.

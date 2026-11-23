@@ -1,4 +1,4 @@
-group: foundation
+group: core
 dependsOn:
     - account
     - audit-logs

@@ -49,7 +49,7 @@ vi.mock('@/infrastructure/http', () => ({
 }));
 
 /**
- * A parked-event row, the foundation notice that names a product nowhere: its text carries the row's
+ * A parked-event row, the core notice that names a product nowhere: its text carries the row's
  * own id, so each row reads differently.
  */
 type OutboxDead = Extract<Notification, { code: 'notifications.staff.outbox-dead' }>;

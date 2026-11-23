@@ -17507,13 +17507,17 @@ components:
       type: object
       additionalProperties: false
       required:
+        - supportEmail
         - session
         - oauthProviders
-        - antibot
-        - supportEmail
         - operator
         - termsVersion
+        - antibot
       properties:
+        supportEmail:
+          type: string
+          format: email
+          description: The one customer-facing support address. The contact form's mail goes there and customers' replies come back to it; show it as "write to us at".
         session:
           $ref: "#/components/schemas/SessionConfig"
         oauthProviders:
@@ -17521,17 +17525,13 @@ components:
           items:
             type: string
           description: Registry names this deployment holds OAuth credentials for, e.g. `["google", "github"]`. Empty when none are configured.
-        antibot:
-          $ref: "#/components/schemas/AntibotConfig"
-        supportEmail:
-          type: string
-          format: email
-          description: The one customer-facing support address. The contact form's mail goes there and customers' replies come back to it; show it as "write to us at".
         operator:
           $ref: "#/components/schemas/Operator"
         termsVersion:
           type: string
           description: Which text of the Terms is in force (`1` by default). An account stores the version it accepted beside the date (`User.termsVersion`).
+        antibot:
+          $ref: "#/components/schemas/AntibotConfig"
     AccountView:
       type: object
       additionalProperties: false
@@ -17748,126 +17748,6 @@ components:
           enum:
             - ok
           description: Liveness indicator. Always `ok` when the process is answering.
-    SessionConfig:
-      type: object
-      additionalProperties: false
-      required:
-        - mode
-        - lifetimeSeconds
-      properties:
-        mode:
-          type: string
-          enum:
-            - jwt
-            - cookie
-          description: The deployment's `NODE_SESSION_MODE`.
-        lifetimeSeconds:
-          type: object
-          additionalProperties: false
-          required:
-            - short
-            - medium
-            - long
-          description: How long a session lasts per "remember me" tier, in seconds (`NODE_SESSION_TIME_*`). `short` is what an unticked box gets; `long` is what the box offers today. A client prints these instead of a number of its own.
-          properties:
-            short:
-              type: integer
-              minimum: 1
-            medium:
-              type: integer
-              minimum: 1
-            long:
-              type: integer
-              minimum: 1
-        staffLifetimeSeconds:
-          type: integer
-          minimum: 1
-          description: The longest a staff or admin session lives from sign-in, whatever the tier (`NODE_SESSION_LIFETIME_STAFF`). Absent when the cap is off.
-    AntibotRungs:
-      type: object
-      additionalProperties: false
-      required:
-        - identityBudgets
-        - emailPolicy
-      description: |
-        Every rung's status, not just rung 3's provider — one answer to "what is active on this deployment" instead of asking each rung to publish its own.
-      properties:
-        identityBudgets:
-          type: boolean
-          description: |
-            Rung 1 — always `true`. The identity/address/address-block budgets have no off switch.
-        emailPolicy:
-          type: string
-          enum:
-            - off
-            - disposable
-            - mx
-          description: |
-            Rung 2's active posture (`NODE_ANTIBOT_EMAIL_POLICY`). `off`, the default, means no address is ever refused.
-    AntibotConfig:
-      type: object
-      additionalProperties: false
-      required:
-        - provider
-        - parameters
-        - rungs
-      properties:
-        provider:
-          type: string
-          description: |
-            The active implementation's name (`none` by default). `none` means no challenge is required — send no token.
-        parameters:
-          type: object
-          additionalProperties:
-            type: string
-          description: |
-            What the client needs to render this provider's widget — a site key, a script URL. Empty for `none`. Public by definition: everything here reaches the browser.
-        rungs:
-          $ref: "#/components/schemas/AntibotRungs"
-    Operator:
-      type: object
-      additionalProperties: false
-      required:
-        - legalName
-        - street
-        - city
-        - zip
-        - country
-        - email
-      description: "Who runs the site: the provider identity a visitor is entitled to before any sale or signup (e-Commerce Directive Art. 5(1), GDPR Art. 13(1)(a)). Set once by the deployment in `NODE_LEGAL_*`; the footer, the Terms, the Legal notice and the Privacy page print it."
-      properties:
-        legalName:
-          type: string
-          description: The operator's name, as registered (`NODE_LEGAL_NAME`).
-        vatNumber:
-          type: string
-          description: VAT identification number (`NODE_LEGAL_VAT_NUMBER`); absent below the registration threshold.
-        tradeRegister:
-          type: string
-          description: The commercial register the operator is entered in (`NODE_LEGAL_TRADE_REGISTER`); absent for an operator in none.
-        registrationNumber:
-          type: string
-          description: The operator's number in that register (`NODE_LEGAL_REGISTRATION_NUMBER`); absent when there is no register.
-        street:
-          type: string
-          description: Street and number of the postal address (`NODE_LEGAL_STREET`).
-        city:
-          type: string
-          description: City of the postal address (`NODE_LEGAL_CITY`).
-        zip:
-          type: string
-          description: Postal code of the postal address (`NODE_LEGAL_ZIP`).
-        country:
-          allOf:
-            - $ref: "#/components/schemas/CountryCode"
-          description: Country of the postal address, ISO-3166 alpha-2 (`NODE_LEGAL_COUNTRY`). Also the shop's VAT jurisdiction.
-        email:
-          allOf:
-            - $ref: "#/components/schemas/Email"
-          description: Where a visitor writes to (`NODE_LEGAL_EMAIL`, or the support address when unset).
-        phone:
-          type: string
-          description: Telephone number (`NODE_LEGAL_PHONE`); absent when none is set. A deployment with the shop always sets it.
     LocaleDirection:
       type: string
       enum:
@@ -18937,126 +18817,6 @@ components:
           description: How many products the search found.
         page:
           $ref: "#/components/schemas/Page"
-    PackedRules:
-      type: array
-      description: |
-        CASL packed rules — `[action, subject, conditions | 0, inverted 1 | 0, fields, reason]`,
-        with trailing absent members omitted. `0` stands in for an absent `conditions` or
-        `inverted: false` when a later member is present.
-      items:
-        type: array
-        description: |
-          One packed rule. OpenAPI has no tuple, so a position is declared as the union of
-          what it may hold: the action, the subject, the comma-joined `fields` and the
-          `reason` are strings, `conditions` an object, and `inverted` (and the absent
-          `conditions`) the numbers `1` and `0`.
-        items:
-          oneOf:
-            - type: string
-            - type: integer
-              enum:
-                - 0
-                - 1
-            - type: object
-    Abilities:
-      type: object
-      additionalProperties: false
-      description: |
-        What the caller may do, as CASL's packed-rule format — the shape `unpackRules`
-        takes. A tuple per rule rather than an object, which is what makes shipping a few
-        dozen of them cheap.
-
-        BOTH SCOPES ARE ANSWERED, and that is the whole reason this is not a single rule
-        list. A request resolves to exactly one scope — the one the key it is asking about
-        declares — but a CLIENT renders screens from both at once: a shop's catalogue and
-        the installation's health dashboard sit in one navigation. Publishing only the
-        caller's tenant rules would leave every platform screen with no rule to grey out,
-        so it would be gated on a tenant key that happens to correlate, which is exactly
-        the hand-maintained guess these rules exist to abolish.
-
-        The two lists never merge. A tenant rule can never satisfy a platform key and the
-        reverse is equally impossible (`shared/authorization-keys.generated.yaml`'s one invariant),
-        so a client builds ONE ABILITY PER SCOPE and asks the one that owns the subject.
-
-        The client's copy has NO AUTHORITY: it decides what to render, never what is
-        allowed, and every request is re-evaluated server-side. Published so a client greys
-        out what it would be refused from the same rules the server enforces, rather than
-        from a hand-maintained duplicate that drifts — the drift is silent until somebody
-        is shown a button that answers 403.
-      required:
-        - tenant
-        - platform
-        - version
-        - grantableRoles
-        - secondFactorRequired
-      properties:
-        secondFactorRequired:
-          type: boolean
-          description: |
-            `true` when the caller holds a staff role that grants nothing yet because no
-            authenticator app is armed. The rules above are then the account's customer
-            ones; a client shows an "enrol to use your staff tools" prompt instead of
-            a staff menu. `false` for everyone else.
-        grantableRoles:
-          type: array
-          items:
-            type: string
-          description: |
-            The tenant-scope roles this caller may assign through `POST`/`PUT`/`PATCH
-            /users`, in the order `shared/rules/authorization-roles.yaml` declares them.
-            Computed by the same rule as the `403`/`422` those writes answer, so a role
-            picker built from it offers exactly what the write accepts. Empty for a
-            caller who may grant nothing. It has NO
-            AUTHORITY: the write is re-checked server-side.
-        tenantId:
-          type: string
-          description: |
-            The shop `tenant`'s rules are about. Absent when the caller has no tenant
-            membership at all — a pure platform operator administers the installation
-            rather than acting inside one shop.
-        tenant:
-          allOf:
-            - $ref: "#/components/schemas/PackedRules"
-          description: |
-            What the caller may do INSIDE their shop. Empty for a caller with no tenant
-            membership.
-        platform:
-          allOf:
-            - $ref: "#/components/schemas/PackedRules"
-          description: |
-            What the caller may do ACROSS the installation — health, metrics, the
-            operational audit. Empty for everyone but a platform operator, which is
-            most callers: an operator is not a super-member and holds no shop's keys.
-        version:
-          type: integer
-          minimum: 1
-          description: |
-            The permission model's own version, bumped when the RULES change rather than
-            when a role does. A client caches these; this is what tells it the cache is
-            about a different model, not merely a different person. One number for both
-            lists — the keys file they are declared in is one file.
-    SessionActivity:
-      type: object
-      additionalProperties: false
-      required:
-        - lastActiveAt
-      properties:
-        lastActiveAt:
-          type: string
-          format: date-time
-          description: When the session last saw a real request — now, for a touch.
-        idleTimeoutSeconds:
-          type: integer
-          minimum: 1
-          description: How long the session may then sit unused before it ends. Absent when no idle timeout applies to this account (a shopper, or the timeout is switched off).
-        idleRemainingSeconds:
-          type: integer
-          minimum: 0
-          description: How many seconds of idle time are left, counted by the server from the stamp it judges the session by (OAuth's `expires_in` idea), so a client with a wrong clock still warns on time. Absent whenever `idleTimeoutSeconds` is.
-        lifetimeRemainingSeconds:
-          type: integer
-          minimum: 0
-          description: How many seconds are left before the staff lifetime cap ends the session, which activity cannot extend. Absent for a shopper, and when the cap is switched off.
     ReplaceAccountRequest:
       type: object
       additionalProperties: false
@@ -19547,6 +19307,28 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Session"
+    SessionActivity:
+      type: object
+      additionalProperties: false
+      required:
+        - lastActiveAt
+      properties:
+        lastActiveAt:
+          type: string
+          format: date-time
+          description: When the session last saw a real request — now, for a touch.
+        idleTimeoutSeconds:
+          type: integer
+          minimum: 1
+          description: How long the session may then sit unused before it ends. Absent when no idle timeout applies to this account (a shopper, or the timeout is switched off).
+        idleRemainingSeconds:
+          type: integer
+          minimum: 0
+          description: How many seconds of idle time are left, counted by the server from the stamp it judges the session by (OAuth's `expires_in` idea), so a client with a wrong clock still warns on time. Absent whenever `idleTimeoutSeconds` is.
+        lifetimeRemainingSeconds:
+          type: integer
+          minimum: 0
+          description: How many seconds are left before the staff lifetime cap ends the session, which activity cannot extend. Absent for a shopper, and when the cap is switched off.
     VerifyEmailConfirmRequest:
       type: object
       additionalProperties: false
@@ -19801,6 +19583,104 @@ components:
           enum:
             - true
           description: Required when the account holds no Terms record, as an account an administrator created does not. Ignored otherwise.
+    PackedRules:
+      type: array
+      description: |
+        CASL packed rules — `[action, subject, conditions | 0, inverted 1 | 0, fields, reason]`,
+        with trailing absent members omitted. `0` stands in for an absent `conditions` or
+        `inverted: false` when a later member is present.
+      items:
+        type: array
+        description: |
+          One packed rule. OpenAPI has no tuple, so a position is declared as the union of
+          what it may hold: the action, the subject, the comma-joined `fields` and the
+          `reason` are strings, `conditions` an object, and `inverted` (and the absent
+          `conditions`) the numbers `1` and `0`.
+        items:
+          oneOf:
+            - type: string
+            - type: integer
+              enum:
+                - 0
+                - 1
+            - type: object
+    Abilities:
+      type: object
+      additionalProperties: false
+      description: |
+        What the caller may do, as CASL's packed-rule format — the shape `unpackRules`
+        takes. A tuple per rule rather than an object, which is what makes shipping a few
+        dozen of them cheap.
+
+        BOTH SCOPES ARE ANSWERED, and that is the whole reason this is not a single rule
+        list. A request resolves to exactly one scope — the one the key it is asking about
+        declares — but a CLIENT renders screens from both at once: a shop's catalogue and
+        the installation's health dashboard sit in one navigation. Publishing only the
+        caller's tenant rules would leave every platform screen with no rule to grey out,
+        so it would be gated on a tenant key that happens to correlate, which is exactly
+        the hand-maintained guess these rules exist to abolish.
+
+        The two lists never merge. A tenant rule can never satisfy a platform key and the
+        reverse is equally impossible (`shared/authorization-keys.generated.yaml`'s one invariant),
+        so a client builds ONE ABILITY PER SCOPE and asks the one that owns the subject.
+
+        The client's copy has NO AUTHORITY: it decides what to render, never what is
+        allowed, and every request is re-evaluated server-side. Published so a client greys
+        out what it would be refused from the same rules the server enforces, rather than
+        from a hand-maintained duplicate that drifts — the drift is silent until somebody
+        is shown a button that answers 403.
+      required:
+        - tenant
+        - platform
+        - version
+        - grantableRoles
+        - secondFactorRequired
+      properties:
+        secondFactorRequired:
+          type: boolean
+          description: |
+            `true` when the caller holds a staff role that grants nothing yet because no
+            authenticator app is armed. The rules above are then the account's customer
+            ones; a client shows an "enrol to use your staff tools" prompt instead of
+            a staff menu. `false` for everyone else.
+        grantableRoles:
+          type: array
+          items:
+            type: string
+          description: |
+            The tenant-scope roles this caller may assign through `POST`/`PUT`/`PATCH
+            /users`, in the order `shared/rules/authorization-roles.yaml` declares them.
+            Computed by the same rule as the `403`/`422` those writes answer, so a role
+            picker built from it offers exactly what the write accepts. Empty for a
+            caller who may grant nothing. It has NO
+            AUTHORITY: the write is re-checked server-side.
+        tenantId:
+          type: string
+          description: |
+            The shop `tenant`'s rules are about. Absent when the caller has no tenant
+            membership at all — a pure platform operator administers the installation
+            rather than acting inside one shop.
+        tenant:
+          allOf:
+            - $ref: "#/components/schemas/PackedRules"
+          description: |
+            What the caller may do INSIDE their shop. Empty for a caller with no tenant
+            membership.
+        platform:
+          allOf:
+            - $ref: "#/components/schemas/PackedRules"
+          description: |
+            What the caller may do ACROSS the installation — health, metrics, the
+            operational audit. Empty for everyone but a platform operator, which is
+            most callers: an operator is not a super-member and holds no shop's keys.
+        version:
+          type: integer
+          minimum: 1
+          description: |
+            The permission model's own version, bumped when the RULES change rather than
+            when a role does. A client caches these; this is what tells it the cache is
+            about a different model, not merely a different person. One number for both
+            lists — the keys file they are declared in is one file.
     RefreshTokenResponse:
       type: object
       additionalProperties: false
@@ -28498,6 +28378,126 @@ components:
       properties:
         productId:
           $ref: "#/components/schemas/Id"
+    SessionConfig:
+      type: object
+      additionalProperties: false
+      required:
+        - mode
+        - lifetimeSeconds
+      properties:
+        mode:
+          type: string
+          enum:
+            - jwt
+            - cookie
+          description: The deployment's `NODE_SESSION_MODE`.
+        lifetimeSeconds:
+          type: object
+          additionalProperties: false
+          required:
+            - short
+            - medium
+            - long
+          description: How long a session lasts per "remember me" tier, in seconds (`NODE_SESSION_TIME_*`). `short` is what an unticked box gets; `long` is what the box offers today. A client prints these instead of a number of its own.
+          properties:
+            short:
+              type: integer
+              minimum: 1
+            medium:
+              type: integer
+              minimum: 1
+            long:
+              type: integer
+              minimum: 1
+        staffLifetimeSeconds:
+          type: integer
+          minimum: 1
+          description: The longest a staff or admin session lives from sign-in, whatever the tier (`NODE_SESSION_LIFETIME_STAFF`). Absent when the cap is off.
+    Operator:
+      type: object
+      additionalProperties: false
+      required:
+        - legalName
+        - street
+        - city
+        - zip
+        - country
+        - email
+      description: "Who runs the site: the provider identity a visitor is entitled to before any sale or signup (e-Commerce Directive Art. 5(1), GDPR Art. 13(1)(a)). Set once by the deployment in `NODE_LEGAL_*`; the footer, the Terms, the Legal notice and the Privacy page print it."
+      properties:
+        legalName:
+          type: string
+          description: The operator's name, as registered (`NODE_LEGAL_NAME`).
+        vatNumber:
+          type: string
+          description: VAT identification number (`NODE_LEGAL_VAT_NUMBER`); absent below the registration threshold.
+        tradeRegister:
+          type: string
+          description: The commercial register the operator is entered in (`NODE_LEGAL_TRADE_REGISTER`); absent for an operator in none.
+        registrationNumber:
+          type: string
+          description: The operator's number in that register (`NODE_LEGAL_REGISTRATION_NUMBER`); absent when there is no register.
+        street:
+          type: string
+          description: Street and number of the postal address (`NODE_LEGAL_STREET`).
+        city:
+          type: string
+          description: City of the postal address (`NODE_LEGAL_CITY`).
+        zip:
+          type: string
+          description: Postal code of the postal address (`NODE_LEGAL_ZIP`).
+        country:
+          allOf:
+            - $ref: "#/components/schemas/CountryCode"
+          description: Country of the postal address, ISO-3166 alpha-2 (`NODE_LEGAL_COUNTRY`). Also the shop's VAT jurisdiction.
+        email:
+          allOf:
+            - $ref: "#/components/schemas/Email"
+          description: Where a visitor writes to (`NODE_LEGAL_EMAIL`, or the support address when unset).
+        phone:
+          type: string
+          description: Telephone number (`NODE_LEGAL_PHONE`); absent when none is set. A deployment with the shop always sets it.
+    AntibotRungs:
+      type: object
+      additionalProperties: false
+      required:
+        - identityBudgets
+        - emailPolicy
+      description: |
+        Every rung's status, not just rung 3's provider — one answer to "what is active on this deployment" instead of asking each rung to publish its own.
+      properties:
+        identityBudgets:
+          type: boolean
+          description: |
+            Rung 1 — always `true`. The identity/address/address-block budgets have no off switch.
+        emailPolicy:
+          type: string
+          enum:
+            - off
+            - disposable
+            - mx
+          description: |
+            Rung 2's active posture (`NODE_ANTIBOT_EMAIL_POLICY`). `off`, the default, means no address is ever refused.
+    AntibotConfig:
+      type: object
+      additionalProperties: false
+      required:
+        - provider
+        - parameters
+        - rungs
+      properties:
+        provider:
+          type: string
+          description: |
+            The active implementation's name (`none` by default). `none` means no challenge is required — send no token.
+        parameters:
+          type: object
+          additionalProperties:
+            type: string
+          description: |
+            What the client needs to render this provider's widget — a site key, a script URL. Empty for `none`. Public by definition: everything here reaches the browser.
+        rungs:
+          $ref: "#/components/schemas/AntibotRungs"
     ProductTitles:
       type: object
       additionalProperties:

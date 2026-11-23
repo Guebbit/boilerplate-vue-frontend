@@ -2,7 +2,10 @@ name: Notify on failure
 description: Open or update one tracking issue when a recurring workflow fails.
 
 # Opens or updates one tracking issue for a recurring nightly workflow's failure, instead of
-# adding a channel nobody watches.
+# adding a channel nobody watches. The body names the workflow, the run link and the jobs that
+# failed or were cancelled (a job that hits its timeout is `cancelled`, not `failure`).
+#
+# The calling job needs `actions: read` next to `issues: write`, to list the run's jobs.
 
 inputs:
     title:
@@ -42,11 +45,40 @@ runs:
                   const workflowName = process.env.NOTIFY_WORKFLOW_NAME;
                   const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
                   const details = process.env.NOTIFY_DETAILS;
+
+                  // Which jobs of this run went red. The notify job itself is still in progress
+                  // (conclusion null), so it never lists itself. A caller without `actions: read`
+                  // gets a 403 here: the issue is still filed, only the job list is missing.
+                  // https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run
+                  const failedJobs = await github
+                      .paginate(github.rest.actions.listJobsForWorkflowRun, {
+                          owner: context.repo.owner,
+                          repo: context.repo.repo,
+                          run_id: context.runId,
+                          per_page: 100
+                      })
+                      .then((jobs) =>
+                          jobs
+                              .filter((job) => ['failure', 'cancelled', 'timed_out'].includes(job.conclusion ?? ''))
+                              .map((job) => `- ${job.name} (${job.conclusion})`)
+                      )
+                      .catch((error) => {
+                          core.warning(`Could not list the run's jobs (the caller needs actions: read): ${error.message}`);
+                          return null;
+                      });
+                  let failedJobsLines = ['- the job list was unavailable (the notify job lacks `actions: read`)'];
+                  if (failedJobs !== null) {
+                      failedJobsLines = failedJobs.length > 0 ? failedJobs : ['- none listed (the run was red without a failed job)'];
+                  }
+
                   const body = [
                       `The ${workflowName} workflow failed on ${new Date().toISOString().slice(0, 10)}.`,
                       '',
                       `Run: ${runUrl}`,
-                      ...(details ? ['', details] : [])
+                      ...(details ? ['', details] : []),
+                      '',
+                      'Failed jobs:',
+                      ...failedJobsLines
                   ].join('\n');
 
                   const { data: openIssues } = await github.rest.issues.listForRepo({

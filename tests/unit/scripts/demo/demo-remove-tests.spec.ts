@@ -62,6 +62,28 @@ describe('removeResidueSpecs', () => {
         expect(existsSync(path.join(root, 'tests/e2e/specs/no-header.cy.ts'))).toBe(true);
     });
 
+    it('deletes a unit or cross-cutting spec whose header names a removed module', () => {
+        write('tests/cross-cutting/helpdesk.spec.ts', '// requires-module: tasks\n');
+        write('tests/unit/other.spec.ts', '// requires-module: account\n');
+
+        const notes = removeResidueSpecs(root, ['tasks']);
+
+        expect(notes.map((note) => note.file)).toEqual(['tests/cross-cutting/helpdesk.spec.ts']);
+    });
+
+    it('deletes a `requires-any-module` sweep only when no module is left standing', () => {
+        write('tests/cross-cutting/sweep.spec.ts', '// requires-any-module\n');
+        write('src/modules/account/module.ts', 'export default {};\n');
+
+        expect(removeResidueSpecs(root, ['cart'])).toEqual([]);
+
+        rmSync(path.join(root, 'src/modules/account'), { recursive: true });
+
+        expect(removeResidueSpecs(root, ['account']).map((note) => note.file)).toEqual([
+            'tests/cross-cutting/sweep.spec.ts'
+        ]);
+    });
+
     it('deletes a spec in a subfolder, the way a journey sits', () => {
         write('tests/e2e/specs/journeys/cu1.cy.ts', '// requires-module: products\nit("x")\n');
 

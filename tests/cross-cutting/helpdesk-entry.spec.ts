@@ -1,3 +1,4 @@
+// requires-module: tasks
 /**
  * @module
  * The staff "Helpdesk" menu entry (tasks module) end to end: the real tasks manifest, the real registry and the

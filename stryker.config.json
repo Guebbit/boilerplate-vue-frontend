@@ -38,5 +38,6 @@
         "break": 60
     },
     "timeoutMS": 20000,
+    "dryRunTimeoutMinutes": 20,
     "concurrency": 6
 }
