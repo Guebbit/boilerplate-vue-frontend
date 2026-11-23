@@ -1,7 +1,14 @@
 name: Image scan (SBOM + vulnerabilities)
 
-# Builds the image `docker/Dockerfile.production` actually ships and reports what is inside it —
-# `docker-image` in ci.yml proves the image WORKS, this asks what it's carrying.
+# Builds every image this repo ships and reports what is inside it — `docker-image` in ci.yml
+# proves the image WORKS, this asks what it's carrying.
+#
+# What is scanned:
+#   production  the SPA behind nginx-unprivileged: `docker/Dockerfile.production`
+#   docs        the documentation site (nginx): `docker/Dockerfile.docs`
+# Not scanned: `docker/Dockerfile`, the Vite dev server. It runs only in the dev stack
+# (`docker-compose.yml`); no production file uses it, so nothing ships it. The compose files pull
+# no third-party image, so there are no pinned digests to scan beside the two above.
 #
 # Syft (SBOM) piped into Grype (vulnerabilities) — see the paired backend's
 # `boilerplate-node-backend/docs/operate/deployment-hardening.md`, "Supply-chain provenance: SBOM
@@ -11,8 +18,8 @@ name: Image scan (SBOM + vulnerabilities)
 # A REPORT on a push, a GATE only on the Monday schedule: a push run never fails the build, so a
 # new CVE in a base-image package cannot block an unrelated merge. The scheduled run fails on a
 # FIXED `high`-or-worse finding and opens a tracking issue (`image-scan-notify`). Either way the
-# findings go to the repo's Security tab as SARIF, category `grype-image`, and the table stays in
-# the job log and the `image-scan-report` artifact.
+# findings go to the repo's Security tab as SARIF, category `grype-image-<image>`, and the table
+# stays in the job log and the `image-scan-report-<image>-<tier>` artifact.
 #
 # Tiers: a push scans the branch it landed on; the Monday schedule (which only runs on the default
 # branch) scans all three tier branches, `main`, `core` and `demo-shop`. docs/build/fork-tiers.md
@@ -50,6 +57,14 @@ jobs:
             matrix:
                 # A push: only the pushed branch. A schedule or a manual run: every tier.
                 tier: ${{ fromJSON(github.event_name == 'push' && format('["{0}"]', github.ref_name) || '["main","core","demo-shop"]') }}
+                # Each image is built and scanned on its own, with its own SARIF category and artifact.
+                image: [production, docs]
+                include:
+                    - image: production
+                      build: --file docker/Dockerfile.production
+                    # `gitdir`: the docs build reads `git log` for each page's "last updated" date.
+                    - image: docs
+                      build: --file docker/Dockerfile.docs --build-context gitdir=.git
         permissions:
             contents: read
             # Required to upload the SARIF; the upload step below writes it, nothing else does.
@@ -66,8 +81,14 @@ jobs:
 
             # VITE_APP_BASE_URL is left unset (root path): the scan reads package layers and OS
             # packages, not the served routes.
-            - name: Build the production image
-              run: docker build -f docker/Dockerfile.production -t boilerplate-frontend:scan .
+            # `matrix.build` is a literal from the matrix above: which Dockerfile.
+            - name: Build the ${{ matrix.image }} image
+              env:
+                  BUILD_ARGS: ${{ matrix.build }}
+              run: |
+                  # Unquoted on purpose: it is several flags, not one argument.
+                  # shellcheck disable=SC2086
+                  docker build $BUILD_ARGS -t boilerplate-frontend-${{ matrix.image }}:scan .
 
             # Syft: generates a CycloneDX SBOM from the built image, on disk rather than only as a
             # workflow artifact so the next step can scan it without a second image pull.
@@ -77,7 +98,7 @@ jobs:
             - name: Generate an SBOM with Syft
               uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
               with:
-                  image: boilerplate-frontend:scan
+                  image: boilerplate-frontend-${{ matrix.image }}:scan
                   format: cyclonedx-json
                   output-file: sbom.cdx.json
                   upload-release-assets: false
@@ -117,7 +138,7 @@ jobs:
               uses: github/codeql-action/upload-sarif@2892aa5e19bbd11bc0cff5427e3b750a04d9e3c2 # v4.38.2
               with:
                   sarif_file: grype-results.sarif
-                  category: grype-image
+                  category: grype-image-${{ matrix.image }}
                   # The results belong to the scanned tier branch, not to the one the schedule ran on.
                   ref: refs/heads/${{ matrix.tier }}
                   sha: ${{ steps.checkout.outputs.commit }}
@@ -126,7 +147,7 @@ jobs:
               if: always()
               uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
               with:
-                  name: image-scan-report-${{ matrix.tier }}
+                  name: image-scan-report-${{ matrix.image }}-${{ matrix.tier }}
                   path: |
                       sbom.cdx.json
                       grype-report.txt
@@ -144,14 +165,54 @@ jobs:
         timeout-minutes: 5
         permissions:
             issues: write
+            actions: read # to list which cells (tier and image) failed
         steps:
             - name: Checkout
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
                   persist-credentials: false # no step after the checkout needs the token on disk
+
+            # A matrix job cannot hand its cells to a later job, so the failed ones are read back from
+            # this run's job list. Matrix jobs are named `build-and-scan (<tier>, <image>)`. A cell whose ONLY
+            # failed step is the gating scan found a vulnerability; any other failed step (the build, the
+            # SBOM, the scan itself erroring, the known-findings expiry) is an error and files under its
+            # own title, so a broken build is never read as "a CVE to patch". The issue titles stay
+            # fixed (they are the de-dupe key), so the cells ride in the comment: a new red image never
+            # hides behind a known one.
+            # https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run
+            - name: Name the failed cells
+              id: cells
+              uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+              with:
+                  script: |
+                      const { data } = await github.rest.actions.listJobsForWorkflowRun({
+                          owner: context.repo.owner,
+                          repo: context.repo.repo,
+                          run_id: context.runId,
+                          per_page: 100
+                      });
+                      const failed = data.jobs.filter((job) => job.name.startsWith('build-and-scan (') && job.conclusion === 'failure');
+                      const cell = (job) => job.name.slice('build-and-scan ('.length, -1).split(', ').slice(0, 2).join(' / ');
+                      const onlyTheScan = (job) =>
+                          job.steps.filter((step) => step.conclusion === 'failure').every((step) => step.name === 'Scan the SBOM with Grype');
+                      const list = (title, jobs) => (jobs.length ? [title, ...jobs.map((job) => `- ${cell(job)}`)].join('\n') : '');
+                      core.setOutput('findings', list('Cells with a fixable high finding (tier / image):', failed.filter(onlyTheScan)));
+                      core.setOutput('errors', list('Cells that failed to build or scan (tier / image):', failed.filter((job) => !onlyTheScan(job))));
+
             - name: Open or update the image-scan issue
+              if: steps.cells.outputs.findings != ''
               uses: ./.github/actions/notify-failure
               with:
                   title: 'Weekly image scan found a fixable high vulnerability'
                   label: 'image-scan'
                   workflow-name: 'image scan'
+                  details: ${{ steps.cells.outputs.findings }}
+
+            - name: Open or update the image-scan error issue
+              if: steps.cells.outputs.errors != ''
+              uses: ./.github/actions/notify-failure
+              with:
+                  title: 'Weekly image scan failed to build or scan an image'
+                  label: 'image-scan'
+                  workflow-name: 'image scan'
+                  details: ${{ steps.cells.outputs.errors }}
