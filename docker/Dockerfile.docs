@@ -19,13 +19,33 @@ COPY . .
 # normal install gives. `--ignore-scripts` above skipped `postinstall`.
 RUN npm run regenerate
 
-# Build the static VitePress site into docs/.vitepress/dist
-RUN npm run docs:build
+# `lastUpdated: true` in docs/.vitepress/config.mts runs `git log` per page, so this stage needs the
+# git binary and the repository's history. Neither reaches the final nginx image.
+RUN apk add --no-cache git
+
+# Build the static VitePress site into docs/.vitepress/dist.
+# The history arrives as a NAMED build context, `gitdir`, because the build context itself leaves
+# `.git` out (`.dockerignore`). It is mounted read-only for this one step and never copied into a layer:
+#   docker build -f docker/Dockerfile.docs --build-context gitdir=.git .
+# (compose passes it as `additional_contexts`). `safe.directory`: the mount belongs to the host user,
+# the step runs as root, and git >= 2.35.2 refuses that as "dubious ownership".
+# The backend's docs image does the same, for the same reason (its docker/Dockerfile, `docs-build`).
+# https://docs.docker.com/build/concepts/context/#named-contexts
+# https://docs.docker.com/reference/dockerfile/#run---mount
+RUN --mount=type=bind,from=gitdir,target=/app/.git,readonly \
+    git config --global --add safe.directory /app \
+    && npm run docs:build
 
 # ============================================
 # Stage 2: Server — serve static files with Nginx
 # ============================================
 FROM docker.io/library/nginx:1.31.8-alpine@sha256:713fc2ebfd92e8217db451477182ee91944b123d2b1ee9fd5a8c6e91ca6c3a11
+
+# The pinned base image's Alpine packages can lag a fix that is already out (openssl, zlib,
+# libxml2, libxslt). Upgrade them here; remove this step once a re-pin scans clean without it
+# (`grype --only-fixed --fail-on high`).
+# https://wiki.alpinelinux.org/wiki/Alpine_Package_Keeper#Upgrade_a_Running_System
+RUN apk upgrade --no-cache
 
 # Remove default nginx static assets
 RUN rm -rf /usr/share/nginx/html/*
