@@ -11,6 +11,11 @@ name: Visual regression (nightly)
 # Nightly and advisory rather than a merge gate: a red run means "go and look at the picture",
 # which is why the diff images are uploaded whatever the outcome.
 
+# Tiers: the schedule tests `demo-shop` only (the full tree, which holds all of core's code too: every fix
+# flows main → core → demo-shop; the empty `main` has nothing to test), pairing it with the backend's
+# `demo-shop`. A schedule runs on the default branch, so it names the tier; a manual run or a call from
+# `ci.yml` uses the branch it is on. docs/build/fork-tiers.md
+
 on:
     schedule:
         # 02:30 UTC — before the other nightlies (03:00 onwards), so they do not compete.
@@ -67,6 +72,7 @@ jobs:
             - name: Checkout
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  ref: ${{ github.event_name == 'schedule' && 'demo-shop' || '' }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: Checkout and install paired backend
@@ -75,6 +81,7 @@ jobs:
                   repository: ${{ vars.SPEC_SIBLING_REPO || 'Guebbit/boilerplate-node-backend' }}
                   token: ${{ secrets.SPEC_SIBLING_TOKEN || github.token }}
                   path: .backend
+                  ref: ${{ github.event_name == 'schedule' && 'demo-shop' || '' }}
 
             # The image already holds the matching Cypress binary, so none is downloaded.
             - name: Install dependencies
