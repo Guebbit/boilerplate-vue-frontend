@@ -27,13 +27,11 @@ beforeEach(() => {
     vi.stubGlobal(
         'EventSource',
         vi.fn(
-            // eslint-disable-next-line @typescript-eslint/no-extraneous-class -- the class body IS the mock: EventSource is constructed, never called
-            class {
-                constructor() {
-                    // A new connection each time, as the browser makes one: the latest is `source`.
-                    source = new EventSourceMock();
-                    return source;
-                }
+            // A `function` (not an arrow) so `new EventSource()` works, and returning an object makes it the result.
+            // A new connection each time, as the browser makes one: the latest is `source`.
+            function eventSourceStub() {
+                source = new EventSourceMock();
+                return source;
             }
         )
     );

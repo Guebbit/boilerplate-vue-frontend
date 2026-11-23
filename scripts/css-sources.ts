@@ -8,7 +8,7 @@
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import type { AtRule, Node } from 'postcss';
+import type { Node } from 'postcss';
 import { parse as parseSfc } from 'vue/compiler-sfc';
 
 /** The repo root (specs and scripts run from it). */
@@ -103,7 +103,7 @@ export const documentCssSources = (): CssSource[] => {
  */
 export const insideTheme = (node: Node | undefined): boolean => {
     if (node === undefined) return false;
-    // `type === 'atrule'` is what makes the node an AtRule; PostCSS types `parent` more widely.
-    if (node.type === 'atrule' && (node as AtRule).name === 'theme') return true;
+    // PostCSS types `parent` as a plain container, so `type` alone cannot narrow it: only an AtRule has a `name`.
+    if (node.type === 'atrule' && 'name' in node && node.name === 'theme') return true;
     return insideTheme(node.parent);
 };
