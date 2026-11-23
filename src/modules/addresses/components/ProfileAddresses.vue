@@ -26,7 +26,7 @@ import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import { MapPin, Plus, Star } from 'lucide-vue-next';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
-import { useAccountAddressesStore } from '../stores/addresses.ts';
+import { useAddressesStore } from '../stores/addresses.ts';
 import { formatCountry } from '@/infrastructure/utils/formatters.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import type { Address } from '@types';
@@ -50,12 +50,12 @@ const { addMessage } = useNotificationsStore();
 /**
  * The address book's remaining two actions — add/edit now live in `AddressFormDialog.vue`.
  */
-const { fetchAddresses, setDefaultAddress, removeAddress } = useAccountAddressesStore();
+const { fetchAddresses, setDefaultAddress, removeAddress } = useAddressesStore();
 
 /**
  * The visitor's saved addresses.
  */
-const { addresses } = storeToRefs(useAccountAddressesStore());
+const { addresses } = storeToRefs(useAddressesStore());
 
 /**
  * Whether the add/edit dialog is open.
@@ -117,7 +117,7 @@ const handleMakeDefault = (address: Address) => {
 const handleRemove = singleFlight((address: Address) =>
     useDialogStore()
         .confirm({
-            message: t('profile-page.addresses-confirm-remove', {
+            message: t('addresses.confirm-remove', {
                 name: address.label || address.fullName
             }),
             color: 'error'
@@ -126,7 +126,7 @@ const handleRemove = singleFlight((address: Address) =>
             if (!accepted) return;
             clearRowActionError();
             return removeAddress(address.id)
-                .then(() => addMessage(t('profile-page.addresses-removed')))
+                .then(() => addMessage(t('addresses.removed')))
                 .catch((error) => reportRowActionError(error));
         })
 );
@@ -139,7 +139,7 @@ onMounted(fetchAddresses);
         <div class="mb-4 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2">
                 <MapPin :size="20" aria-hidden="true" />
-                <h2 class="text-lg font-semibold">{{ t('profile-page.addresses-title') }}</h2>
+                <h2 class="text-lg font-semibold">{{ t('addresses.title') }}</h2>
             </div>
             <v-btn
                 color="primary"
@@ -149,7 +149,7 @@ onMounted(fetchAddresses);
                 @click="openAdd"
             >
                 <Plus :size="16" class="mr-1" aria-hidden="true" />
-                {{ t('profile-page.addresses-add') }}
+                {{ t('addresses.add') }}
             </v-btn>
         </div>
 
@@ -160,7 +160,7 @@ onMounted(fetchAddresses);
         />
 
         <p v-if="addresses.length === 0" class="opacity-muted" data-test="addresses-empty">
-            {{ t('profile-page.addresses-empty') }}
+            {{ t('addresses.empty') }}
         </p>
 
         <div v-else class="grid gap-3 sm:grid-cols-2">
@@ -182,7 +182,7 @@ onMounted(fetchAddresses);
                                 class="ml-1"
                                 data-test="address-default"
                             >
-                                {{ t('profile-page.addresses-default') }}
+                                {{ t('addresses.default') }}
                             </v-chip>
                         </p>
                         <p class="text-sm opacity-80">{{ address.fullName }}</p>
@@ -200,11 +200,11 @@ onMounted(fetchAddresses);
                         variant="text"
                         size="small"
                         data-test="address-make-default"
-                        :aria-label="t('profile-page.addresses-make-default')"
+                        :aria-label="t('addresses.make-default')"
                         @click="handleMakeDefault(address)"
                     >
                         <Star :size="14" class="mr-1" aria-hidden="true" />
-                        {{ t('profile-page.addresses-make-default') }}
+                        {{ t('addresses.make-default') }}
                     </v-btn>
                     <!-- Named per entry: a list of identical "Edit" buttons is a list of one. -->
                     <v-btn
@@ -212,13 +212,13 @@ onMounted(fetchAddresses);
                         size="small"
                         data-test="address-edit"
                         :aria-label="
-                            t('profile-page.addresses-edit-named', {
+                            t('addresses.edit-named', {
                                 name: address.label || address.fullName
                             })
                         "
                         @click="openEdit(address)"
                     >
-                        {{ t('profile-page.addresses-edit') }}
+                        {{ t('addresses.edit') }}
                     </v-btn>
                     <v-btn
                         variant="text"
@@ -226,13 +226,13 @@ onMounted(fetchAddresses);
                         size="small"
                         data-test="address-remove"
                         :aria-label="
-                            t('profile-page.addresses-remove-named', {
+                            t('addresses.remove-named', {
                                 name: address.label || address.fullName
                             })
                         "
                         @click="handleRemove(address)"
                     >
-                        {{ t('profile-page.addresses-remove') }}
+                        {{ t('addresses.remove') }}
                     </v-btn>
                 </div>
             </v-card>

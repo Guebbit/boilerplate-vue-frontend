@@ -28,7 +28,7 @@ domain lives. The screens and the flow are load-bearing; the arithmetic is not h
 %%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 44}}}%%
 flowchart TD
     A["the cart screen<br/><i>lines, from the store</i>"] --> C["pick a shipping method<br/><i>ShippingSelector, mounted</i>"]
-    C -->|"needs an address"| B["pick an address<br/><i>account's saved book</i>"]
+    C -->|"needs an address"| B["pick an address<br/><i>the addresses module's saved book</i>"]
     C -->|"no address needed"| S["settle<br/><i>flush any pending quantity step first</i>"]
     B --> S
     S --> D["POST /cart/checkout"]

@@ -12,7 +12,8 @@ export default {
 /**
  * @module
  * The profile page: composes the record-edit form with the avatar/password/2FA/sessions/
- * addresses/delete panels as siblings, each owning its own store slice. `applyLanguagePreference`
+ * delete panels as siblings, each owning its own store slice, plus whatever panels other modules
+ * contribute to the `profile-sections` slot (the address book). `applyLanguagePreference`
  * re-enters the route under the saved language after a save, mirroring the header's language
  * switcher — routing only, so the locale guard is what actually loads and activates it.
  *
@@ -37,19 +38,24 @@ import ProfileTwoFactor from '../components/ProfileTwoFactor.vue';
 import ProfileConnectedAccounts from '../components/ProfileConnectedAccounts.vue';
 import ProfileDeleteAccount from '../components/ProfileDeleteAccount.vue';
 import ProfileSessions from '../components/ProfileSessions.vue';
-import ProfileAddresses from '../components/ProfileAddresses.vue';
 import ProfileExportData from '../components/ProfileExportData.vue';
 import { toRequestBody } from '@/infrastructure/utils/forms.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { useStaleRecord } from '@/infrastructure/utils/use-stale-record.ts';
 import { emailVerifyResendRetryAfter } from '@/infrastructure/email-verification.ts';
 import { useCountdown } from '../composables/use-countdown.ts';
+import { useSlot } from '@/kernel/slots.ts';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 
 /**
  * Translation function, and the currently active locale code.
  */
 const { t, locale } = useI18n();
+
+/**
+ * Panels other modules contribute to the grid below the form, rendered in module order.
+ */
+const profileSections = useSlot('profile-sections');
 
 /**
  * Router instance, for the navigations this file performs.
@@ -553,7 +559,7 @@ const cancelPendingEmail = () => {
         <div class="mx-auto my-10 grid w-full max-w-xl gap-6">
             <ProfileConnectedAccounts />
             <ProfileSessions />
-            <ProfileAddresses />
+            <component :is="section" v-for="(section, index) in profileSections" :key="index" />
             <ProfileExportData />
             <ProfileDeleteAccount />
         </div>

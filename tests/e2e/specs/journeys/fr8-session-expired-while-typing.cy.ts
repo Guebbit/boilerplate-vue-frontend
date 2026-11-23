@@ -1,4 +1,4 @@
-// requires-module: account
+// requires-module: account, addresses
 /**
  * @module
  * FR8 · My session expired while I was typing. A customer fills in the address form, the access

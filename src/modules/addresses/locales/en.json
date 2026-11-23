@@ -1,0 +1,42 @@
+{
+    "addresses": {
+        "title": "Addresses",
+        "add": "Add address",
+        "edit": "Edit",
+        "remove": "Remove",
+        "removed": "Address removed.",
+        "confirm-remove": "Remove {name}?",
+        "save": "Save",
+        "saved": "Address saved.",
+        "default": "Default",
+        "make-default": "Make default",
+        "set-default": "Set as default address",
+        "empty": "No saved addresses yet.",
+        "label-label": "Label (home, office…)",
+        "label-full-name": "Full name",
+        "label-street": "Street",
+        "label-city": "City",
+        "label-zip": "ZIP",
+        "label-country": "Country",
+        "label-phone": "Phone",
+        "edit-named": "Edit address {name}",
+        "remove-named": "Remove address {name}",
+        "required-full-name": "A full name is required",
+        "required-street": "A street is required",
+        "required-city": "A city is required",
+        "required-zip": "A ZIP is required",
+        "required-country": "A country is required",
+        "too-long": "At most {max} characters"
+    },
+    "address-picker": {
+        "title": "Shipping address",
+        "empty": "You have no saved addresses yet.",
+        "add": "Add an address"
+    },
+    "billing-address-picker": {
+        "title": "Billing address",
+        "same": "Same as the shipping address",
+        "empty": "You have no saved addresses yet — add the address this order is invoiced to.",
+        "add": "Add an address"
+    }
+}

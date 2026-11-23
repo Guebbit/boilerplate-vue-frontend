@@ -87,7 +87,6 @@ const submitRefused = () => {
                 ProfileTwoFactor: true,
                 ProfileConnectedAccounts: true,
                 ProfileSessions: true,
-                ProfileAddresses: true,
                 ProfileExportData: true,
                 ProfileDeleteAccount: true
             }

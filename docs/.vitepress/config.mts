@@ -247,6 +247,7 @@ export default defineConfig({
                     text: 'supporting',
                     collapsed: false,
                     items: [
+                        { text: 'addresses', link: '/modules/addresses' },
                         { text: 'delivery', link: '/modules/delivery' },
                         { text: 'inventory', link: '/modules/inventory' },
                         { text: 'notifications', link: '/modules/notifications' },

@@ -16,7 +16,9 @@ import vuetify from '@/ui/vuetify';
 import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
-import type { Ref } from 'vue';
+import { defineComponent, h } from 'vue';
+import type { Component, Ref } from 'vue';
+import { SLOTS_KEY } from '@/kernel/slots';
 import * as schemas from '@api/schemas';
 import {
     contractRequest,
@@ -109,18 +111,20 @@ const calledCancelPendingEmail = () => callsTo('DELETE', '/account/email-change'
 /**
  * Mounts the real page, every decorative sibling panel stubbed out — each owns its own fetch and
  * its own test file.
+ *
+ * @param contributions - what other modules put in the `profile-sections` slot (none by default)
  */
-const mountProfile = () =>
+const mountProfile = (contributions: Component[] = []) =>
     mount(Profile, {
         global: {
             plugins: [router, vuetify, i18n],
+            provide: { [SLOTS_KEY as symbol]: { 'profile-sections': contributions } },
             stubs: {
                 ProfileAvatar: true,
                 ProfilePasswordChange: true,
                 ProfileTwoFactor: true,
                 ProfileConnectedAccounts: true,
                 ProfileSessions: true,
-                ProfileAddresses: true,
                 ProfileExportData: true,
                 ProfileDeleteAccount: true
             }
@@ -514,5 +518,28 @@ describe('the leave guard', () => {
             .then(() => {
                 expect(guard.isDirty?.value).toBe(false);
             });
+    });
+});
+
+describe('the profile-sections slot', () => {
+    /** A panel a sibling module would contribute. */
+    const ContributedPanel = defineComponent({
+        render: () => h('section', { 'data-test': 'contributed-panel' })
+    });
+
+    it('renders every panel a module contributes, inside the page', () => {
+        const wrapper = mountProfile([ContributedPanel]);
+
+        return flushPromises().then(() => {
+            expect(wrapper.findAll('[data-test=contributed-panel]')).toHaveLength(1);
+        });
+    });
+
+    it('renders no extra panel when no module contributes one', () => {
+        const wrapper = mountProfile();
+
+        return flushPromises().then(() => {
+            expect(wrapper.find('[data-test=contributed-panel]').exists()).toBe(false);
+        });
     });
 });

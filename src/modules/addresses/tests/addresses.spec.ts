@@ -11,7 +11,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 
-import { useAccountAddressesStore } from '../stores/addresses.ts';
+import { useAddressesStore } from '../stores/addresses.ts';
 import { orvalMutator } from '@/infrastructure/http';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { parseOrvalFixture } from '../../../../tests/support/unit/orval-fixture-schema.ts';
@@ -62,7 +62,7 @@ const requestLog = () =>
         return `${method} ${url}`;
     });
 
-describe('useAccountAddressesStore', () => {
+describe('useAddressesStore', () => {
     /** The default entry the mocked address book starts with. */
     const HOME = {
         id: 'a1',
@@ -93,12 +93,12 @@ describe('useAccountAddressesStore', () => {
     });
 
     it('starts empty, before anything is fetched', () => {
-        expect(useAccountAddressesStore().addresses).toEqual([]);
+        expect(useAddressesStore().addresses).toEqual([]);
     });
 
     it('fetches the book and stores it', () => {
         respondWithBook([HOME, WORK]);
-        const store = useAccountAddressesStore();
+        const store = useAddressesStore();
 
         return store.fetchAddresses().then((result) => {
             expect(lastRequest()).toMatchObject({ url: '/account/addresses', method: 'GET' });
@@ -113,7 +113,7 @@ describe('useAccountAddressesStore', () => {
      */
     it('posts a new entry, then reloads the book rather than trusting the one row it got back', () => {
         respondWithBook([HOME, WORK], WORK);
-        const store = useAccountAddressesStore();
+        const store = useAddressesStore();
 
         const { id: _id, default: _default, ...input } = WORK;
 
@@ -126,7 +126,7 @@ describe('useAccountAddressesStore', () => {
     it('patches a change to one entry, addressed by id, then reloads the book', () => {
         const changed = { ...HOME, city: 'Ogdenville' };
         respondWithBook([changed], changed);
-        const store = useAccountAddressesStore();
+        const store = useAddressesStore();
 
         return store.updateAddress('a1', { city: 'Ogdenville' }).then(() => {
             expect(requestLog()).toEqual(['PATCH /account/addresses/a1', 'GET /account/addresses']);
@@ -149,7 +149,7 @@ describe('useAccountAddressesStore', () => {
                 default: true
             }
         );
-        const store = useAccountAddressesStore();
+        const store = useAddressesStore();
 
         return store.setDefaultAddress('a2').then(() => {
             expect(requestLog()).toEqual([
@@ -164,7 +164,7 @@ describe('useAccountAddressesStore', () => {
     });
 
     it('deletes an entry, then reloads the book to see the promoted default', () => {
-        const store = useAccountAddressesStore();
+        const store = useAddressesStore();
         respondWithBook([HOME, WORK]);
 
         return store

@@ -55,7 +55,8 @@ import TourButton from '@/ui/molecules/TourButton.vue';
 import MergeReportAlert from './MergeReportAlert.vue';
 import { ShippingSelector } from '@/modules/delivery';
 import { PaymentMethodSelector } from '@/modules/payments';
-import { AddressPicker, PurchaseHoldNotice } from '@/modules/account';
+import { PurchaseHoldNotice } from '@/modules/account';
+import { AddressPicker } from '@/modules/addresses';
 import { useProductLines } from '@/modules/products';
 
 /**

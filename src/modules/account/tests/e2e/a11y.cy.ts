@@ -139,18 +139,6 @@ sweepA11y(
         },
         {
             /**
-             * The address dialog: a modal named by its title, with focus inside it, over a
-             * page that must be hidden from the reader while it is up.
-             */
-            name: 'profile, address dialog open',
-            route: '/en/profile',
-            prepare: () => {
-                cy.get('[data-test=address-add]').click();
-                cy.get('[data-test=address-dialog]').should('be.visible');
-            }
-        },
-        {
-            /**
              * The authenticator-app enrolment dialog: persistent, named by its title, with the
              * secret and the code field inside it.
              */
