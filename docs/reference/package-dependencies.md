@@ -113,6 +113,23 @@ that says why. The paired backend's pending-major-upgrades page holds its own li
 `ETARGET` on `eslint-plugin-unicorn@^80`, because `min-release-age` cannot resolve it; `npm ci`
 reads the lockfile and is unaffected, and `--min-release-age=0` on that one command works.
 
+## Overrides
+
+`package.json` `overrides` pins a **transitive** package; a direct dependency gets its own range
+bumped instead. Every entry is listed here with the advisory it closes.
+
+| Override        | Pins      | Closes                                                                                                                                                                                                      |
+| --------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `jsonpath-plus` | `^10.4.0` | CRITICAL remote code execution in 7.2.0, reached through `@asyncapi/modelina` → `@asyncapi/multi-parser`, which aliases two old `@asyncapi/parser` builds (`parserapiv1`, `parserapiv2`) pinned to `^7.2.0` |
+
+Why an override and not a bump: no upstream release of `multi-parser` drops the `7.x` pin.
+
+Why it is safe: `modelina` only builds the AsyncAPI v3 parser (`AsyncAPIInputProcessor`), which
+already ran on `jsonpath-plus` 10.4.0, so the aliased v1/v2 builds are never the ones that parse
+our contract. The proof is `npm run regenerate`: `contracts/asyncapi.generated.ts` comes out
+unchanged. The paired backend carries the same override; its dependency-vetting page lists it
+beside the others.
+
 ## Related pages
 
 - [Package Scripts](./package-scripts.md)
