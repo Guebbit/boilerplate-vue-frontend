@@ -116,6 +116,21 @@ That is deliberate: a lone container is loudly broken rather than quietly faked.
 silently answered its own requests while the backend you just started sat unreachable would look
 like it works and would not.
 
+## The docs image needs the git history {#docs-image}
+
+VitePress prints each page's "Last updated" date from `git log` (`lastUpdated: true` in
+`docs/.vitepress/config.mts`). The image build has no `.git` (`.dockerignore` drops it) and the
+builder has no `git` binary, so `docker/Dockerfile.docs` installs git and takes the history as a
+named build context, `gitdir`, mounted read-only for the one `docs:build` step. Compose passes it
+for you (`additional_contexts`). A manual build names it:
+
+```bash
+podman build -f docker/Dockerfile.docs --build-context gitdir=.git -t boilerplate-frontend-docs .
+```
+
+Build from a checkout whose `.git` is a directory. In a linked worktree `.git` is a pointer file
+and the mount gives git nothing to read. The backend's docs image does the same.
+
 ## Hardening the production container {#hardening}
 
 `docker-compose.production.yml` runs the image the way a hardened deployment should, and the image

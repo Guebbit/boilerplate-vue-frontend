@@ -45,6 +45,11 @@ services:
         build:
             context: .
             dockerfile: docker/Dockerfile.docs
+            # The docs build reads the repository's history for each page's "last updated" date.
+            # `.git` is outside the build context, so it comes in by name. Build from a checkout whose
+            # `.git` is a directory (not a linked worktree, where it is a pointer file).
+            additional_contexts:
+                gitdir: .git
         restart: unless-stopped
         ports:
             # 8090 sits in this repo's 8080-8099 host-port block; the paired backend owns
