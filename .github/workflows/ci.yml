@@ -1,6 +1,6 @@
 name: CI
 
-# The merge gate. Everything here runs on every PR and on every push to main, and the aggregate
+# The merge gate. Everything here runs on every PR and on every push to a tier branch, and the aggregate
 # `ci` job at the bottom is the single check to require in branch protection. That rule is a GitHub
 # setting, not a file: nothing here enforces it until the repository owner creates it.
 #
@@ -21,12 +21,15 @@ name: CI
 # mutation.yml (nightly only).
 
 on:
-    # Run on every PR and on direct pushes to main.
-    # This gives fast feedback for feature branches and protects main.
+    # Run on every PR and on direct pushes to a tier branch: `main` (the empty tier), `core` and
+    # `demo-shop`. This gives fast feedback for feature branches and protects the tiers.
+    # See docs/build/fork-tiers.md
     pull_request:
     push:
         branches:
             - main
+            - core
+            - demo-shop
 
 permissions:
     contents: read
@@ -354,8 +357,9 @@ jobs:
         # list is path *pairs* rather than names — a same-path check could not express it, so it
         # went unguarded longest.
         #
-        # The sibling is checked out read-only, at its default branch: the question is whether this
-        # PR agrees with what the backend has actually shipped, not with some pinned older copy.
+        # The sibling is checked out read-only, at the same tier branch as this run (its default branch
+        # when it has none): the question is whether this PR agrees with what the backend has actually
+        # shipped, not with some pinned older copy.
         #
         # A fork in the pair is a genuine failure, but an unreachable sibling is an infrastructure
         # problem — so `checkout` is allowed to fail and the step below says which of the two
@@ -392,9 +396,15 @@ jobs:
               run: npm run check
 
     resolve-backend:
-        # One `git ls-remote` for the whole push, so every `test-e2e` slice checks out the SAME
+        # One `git ls-remote` for the whole run, so every `test-e2e` slice checks out the SAME
         # backend commit. Slices start minutes apart (the account runs 20 jobs at a time), and a
         # backend that moved in between would change the demo backend under some slices only.
+        #
+        # Which branch: the tier this run belongs to (`main`, `core` or `demo-shop`: a PR's base, a
+        # push's own branch), so a tier is always paired with the same tier of the backend. A
+        # backend with no such branch (a PHP twin, a feature branch) answers with its default branch.
+        # The `paired-backend` action applies the same rule when no sha is passed to it.
+        # docs/build/fork-tiers.md
         runs-on: ubuntu-latest
         timeout-minutes: 2
         permissions:
@@ -402,16 +412,22 @@ jobs:
         outputs:
             sha: ${{ steps.resolve.outputs.sha }}
         steps:
-            - name: Resolve the paired backend's default branch
+            - name: Resolve the paired backend's tier branch
               id: resolve
               env:
                   REPOSITORY: ${{ vars.SPEC_SIBLING_REPO || 'Guebbit/boilerplate-node-backend' }}
                   TOKEN: ${{ secrets.SPEC_SIBLING_TOKEN || github.token }}
+                  # A pull request names its base; a push runs on the branch itself.
+                  TIER: ${{ github.base_ref || github.ref_name }}
               run: |
-                  # `HEAD` is the remote's default branch. An unreachable repo leaves the sha
-                  # empty, which would silently unpin every slice, so it fails here instead.
-                  sha=$(git ls-remote "https://x-access-token:${TOKEN}@github.com/${REPOSITORY}.git" HEAD | cut -f1 || true)
-                  test -n "$sha" || { echo "::error::could not resolve sibling HEAD"; exit 1; }
+                  url="https://x-access-token:${TOKEN}@github.com/${REPOSITORY}.git"
+                  # `ls-remote <url> <ref>` prints `<sha> <ref>` for a match and nothing for none.
+                  sha=$(git ls-remote "$url" "refs/heads/${TIER}" | cut -f1 || true)
+                  # No such branch over there: `HEAD` is the remote's default branch.
+                  test -n "$sha" || sha=$(git ls-remote "$url" HEAD | cut -f1 || true)
+                  # An unreachable repo leaves the sha empty, which would silently unpin every
+                  # slice, so it fails here instead.
+                  test -n "$sha" || { echo "::error::could not resolve the sibling's branch"; exit 1; }
                   echo "sha=${sha}" >> "$GITHUB_OUTPUT"
 
     test-e2e:

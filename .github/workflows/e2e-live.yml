@@ -32,6 +32,11 @@ name: E2E (live backend)
 #      `tests/integration/scenarios/shop.test.ts` says whether its seeded scenario still offers
 #      every row the modules promise.
 
+# Tiers: the schedule tests `demo-shop` only (the full tree, which holds all of core's code too: every fix
+# flows main → core → demo-shop; the empty `main` has nothing to test), pairing it with the backend's
+# `demo-shop`. A schedule runs on the default branch, so it names the tier; a manual run or a call from
+# `ci.yml` uses the branch it is on. docs/build/fork-tiers.md
+
 on:
     # Called by ci.yml as a required job — see that file's `test-e2e-live`.
     workflow_call:
@@ -46,8 +51,8 @@ on:
                 default: 'jwt'
     schedule:
         # 03:15 UTC — before mutation.yml (03:30), so the two nightlies do not compete for
-        # runners. Kept alongside the PR gate: this answers "does main still agree with the
-        # backend's default branch", which no PR run can, because the backend moves on its own.
+        # runners. Kept alongside the PR gate: this answers "does demo-shop still agree with the
+        # backend's demo-shop", which no PR run can, because the backend moves on its own.
         - cron: '15 3 * * *'
     workflow_dispatch:
         inputs:
@@ -187,7 +192,27 @@ jobs:
         outputs:
             matrix: ${{ steps.tier.outputs.matrix }}
             timeout: ${{ steps.tier.outputs.timeout }}
+            # One backend commit for every slice. Slices start minutes apart, and a backend that moved in
+            # between would give them different demo data (the same reason `resolve-backend` exists in ci.yml).
+            backend-sha: ${{ steps.backend.outputs.sha }}
         steps:
+            # The tier branch of the backend: the nightly's `demo-shop`, else this run's own branch (a pull
+            # request's base), else the backend's default branch.
+            - name: Resolve the paired backend commit
+              id: backend
+              env:
+                  REPOSITORY: ${{ vars.SPEC_SIBLING_REPO || 'Guebbit/boilerplate-node-backend' }}
+                  TOKEN: ${{ secrets.SPEC_SIBLING_TOKEN || github.token }}
+                  TIER: ${{ github.event_name == 'schedule' && 'demo-shop' || github.base_ref || github.ref_name }}
+              run: |
+                  url="https://x-access-token:${TOKEN}@github.com/${REPOSITORY}.git"
+                  # `ls-remote <url> <ref>` prints `<sha> <ref>` for a match and nothing for none.
+                  sha=$(git ls-remote "$url" "refs/heads/${TIER}" | cut -f1 || true)
+                  # No such branch over there: `HEAD` is the remote's default branch.
+                  test -n "$sha" || sha=$(git ls-remote "$url" HEAD | cut -f1 || true)
+                  test -n "$sha" || { echo "::error::could not resolve the sibling's branch"; exit 1; }
+                  echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+
             - name: Pick the tier
               id: tier
               env:
@@ -333,6 +358,7 @@ jobs:
             - name: Checkout frontend
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  ref: ${{ github.event_name == 'schedule' && 'demo-shop' || '' }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: Setup Node
@@ -354,8 +380,8 @@ jobs:
             - name: Install frontend dependencies
               run: npm ci
 
-            # The other half of the pair, at its default branch: the question is whether this
-            # commit agrees with what the backend has actually shipped, not with a pinned copy.
+            # The other half of the pair, at the commit `plan` resolved for this run: the question is
+            # whether this commit agrees with what the backend has actually shipped, not with a pinned copy.
             # Separately from the frontend's: two lockfiles, two node_modules, one runner.
             - name: Checkout and install paired backend
               uses: ./.github/actions/paired-backend
@@ -363,6 +389,7 @@ jobs:
                   repository: ${{ vars.SPEC_SIBLING_REPO || 'Guebbit/boilerplate-node-backend' }}
                   token: ${{ secrets.SPEC_SIBLING_TOKEN || github.token }}
                   path: ${{ env.BACKEND_PATH }}
+                  ref: ${{ needs.plan.outputs.backend-sha }}
 
             # A single-node replica set, because the backend runs multi-document transactions and a
             # standalone `mongod` refuses them (BE `runtime/database.ts`, `withTransaction`). A

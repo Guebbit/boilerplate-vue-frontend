@@ -20,6 +20,10 @@ name: Mutation
 # whatever token the job holds. The run leaves as the `mutation-report` artifact;
 # `npm run test:mutation:pull` fetches it and records the baseline from it, and you commit that.
 
+# Tiers: the nightly measures `demo-shop` only (the full tree: every fix flows main → core → demo-shop, so it
+# holds all of core's code too); the empty `main` has nothing to mutate. A schedule runs on the default
+# branch, so it checks `demo-shop` out; a manual run uses the branch it is on. docs/build/fork-tiers.md
+
 on:
     schedule:
         # 03:30 UTC — after the day's merges, before anyone reads the report.
@@ -45,6 +49,7 @@ jobs:
             - name: Checkout
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  ref: ${{ github.event_name == 'schedule' && 'demo-shop' || '' }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: Setup Node

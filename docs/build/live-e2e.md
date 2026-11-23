@@ -14,10 +14,10 @@ The demo profile ([The demo profile](./demo-profile.md)) runs the same API this 
 Two tiers and a hand run, all through the same `e2e-live.yml`:
 
 - **Every push: a `@smoke` subset.** The `test-e2e-live` job in `.github/workflows/ci.yml` calls `e2e-live.yml` through `workflow_call` with `grep: '@smoke'`: one job, only the tests tagged `@smoke`, a 15-minute budget. It is a required job of the `ci` aggregate, so it gates. Every journey also runs on every push in the demo profile (`test:e2e`), so breadth costs nightly minutes, not push time.
-- **Nightly: everything.** `e2e-live.yml`'s own `cron` (03:15 UTC), or a manual run with an empty `grep`, runs every test, split into a matrix of jobs (see [Tiers](#tiers)). It reports; it does not block a push. It also answers a question no push can: does `main` still agree with the _backend's_ default branch? The backend moves on its own, so a frontend that was green yesterday can be wrong today without anyone touching it.
+- **Nightly: everything.** `e2e-live.yml`'s own `cron` (03:15 UTC), or a manual run with an empty `grep`, runs every test, split into a matrix of jobs (see [Tiers](#tiers)). It reports; it does not block a push. It also answers a question no push can: does `demo-shop` still agree with the _backend's_ `demo-shop`? The backend moves on its own, so a frontend that was green yesterday can be wrong today without anyone touching it.
 - **By hand**, with [the recipe](./live-e2e-recipe.md) below. It is the same recipe: `e2e-live.yml` is this page, service for service and variable for variable, so change one and change the other.
 
-Both tiers share one definition of the services, the sibling checkout and the seeding, so they cannot drift apart. **Scheduled workflows only ever run on the default branch**: a `cron` fires against `main` and nothing else.
+Both tiers share one definition of the services, the sibling checkout and the seeding, so they cannot drift apart. **Scheduled workflows only ever run the default branch's workflow file** (`main`, the empty tier), so the nightly names the tier it tests: it checks out `demo-shop` and pairs it with the backend's `demo-shop`, resolved once in `plan` so every slice gets the same backend commit. See [CI across the tier branches](./fork-tiers.md).
 
 ## The shard watchdog
 
