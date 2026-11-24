@@ -138,10 +138,8 @@ export const shopNotices: Record<string, AppNotice> = {
                 // Two holds read alike; the buyer's ref tells them apart.
                 ref: shortRef(notice.params.userId)
             }),
-        target: (notice: ShopNotice<'shop-tasks.staff.purchase-hold-placed'>) => ({
-            route: 'UserTarget',
-            params: { id: notice.params.userId }
-        })
+        // The held-accounts list: where a hold is reviewed, replaced or lifted.
+        target: () => ({ route: 'HeldAccounts' })
     },
     'shop-tasks.staff.return-requested': {
         describe: (notice: ShopNotice<'shop-tasks.staff.return-requested'>, { translate }) =>

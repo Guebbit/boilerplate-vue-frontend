@@ -127,52 +127,6 @@ const activeChoice = useAnyFilterChoice(
 );
 
 /**
- * Options of the "purchase hold" filter select: everyone, or only the accounts whose checkout is
- * paused right now. There is no "not held" row — the API offers none.
- *
- * @returns The localized options, re-translated on locale change.
- */
-const holdOptions = computed(() => [
-    { value: null, label: t('users-list-page.filter-purchase-hold-all') },
-    { value: true, label: t('users-list-page.filter-purchase-hold-yes') }
-]);
-
-/**
- * Options of the "needs review" filter select: everyone, or only the accounts the shop's rule
- * flagged and no staff member has acted on yet. There is no "reviewed" row — the API offers none.
- *
- * @returns The localized options, re-translated on locale change.
- */
-const reviewOptions = computed(() => [
-    { value: null, label: t('users-list-page.filter-needs-review-all') },
-    { value: true, label: t('users-list-page.filter-needs-review-yes') }
-]);
-
-/**
- * The "needs review" select's model: `null` (the "any" row) on screen, no `purchaseHoldReview`
- * filter in {@link filters}.
- */
-const reviewChoice = useAnyFilterChoice(
-    () => filters.value.purchaseHoldReview,
-    (value) => {
-        // The API accepts `true` only; the "any" row clears the filter.
-        filters.value.purchaseHoldReview = value === true ? true : undefined;
-    }
-);
-
-/**
- * The "purchase hold" select's model: `null` (the "any" row) on screen, no `purchaseHold` filter
- * in {@link filters}.
- */
-const holdChoice = useAnyFilterChoice(
-    () => filters.value.purchaseHold,
-    (value) => {
-        // The API accepts `true` only; the "any" row clears the filter.
-        filters.value.purchaseHold = value === true ? true : undefined;
-    }
-);
-
-/**
  * The "Deleted" select's model: `null` (the "any" row) on screen, no `deleted` filter in
  * {@link filters}.
  */
@@ -218,8 +172,6 @@ const { sync: syncUrl } = useListUrlState({
         username: 'string',
         active: 'boolean',
         deleted: 'boolean',
-        purchaseHold: 'boolean',
-        purchaseHoldReview: 'boolean',
         sort: 'string'
     }
 });
@@ -417,24 +369,6 @@ const handleHardDelete = (userId: string, username: string) =>
                         hide-details
                     />
                     <v-select
-                        v-model="holdChoice"
-                        :label="t('users-list-page.filter-purchase-hold')"
-                        :items="holdOptions"
-                        item-title="label"
-                        item-value="value"
-                        data-test="filter-purchase-hold"
-                        hide-details
-                    />
-                    <v-select
-                        v-model="reviewChoice"
-                        :label="t('users-list-page.filter-needs-review')"
-                        :items="reviewOptions"
-                        item-title="label"
-                        item-value="value"
-                        data-test="filter-needs-review"
-                        hide-details
-                    />
-                    <v-select
                         v-model="deletedChoice"
                         :label="t('generic.filter-deleted')"
                         :items="deletedOptions"
@@ -496,26 +430,6 @@ const handleHardDelete = (userId: string, username: string) =>
             <template v-slot:[`item.active`]="{ item }">
                 <v-chip size="small" variant="tonal" :color="item.active ? 'success' : 'error'">
                     {{ item.active ? t('generic.enabled') : t('generic.disabled') }}
-                </v-chip>
-                <v-chip
-                    v-if="item.purchaseHeld"
-                    size="small"
-                    variant="tonal"
-                    color="warning"
-                    class="ml-1"
-                    data-test="row-purchase-hold"
-                >
-                    {{ t('users-list-page.chip-purchase-hold') }}
-                </v-chip>
-                <v-chip
-                    v-if="item.purchaseHoldFlaggedAt"
-                    size="small"
-                    variant="tonal"
-                    color="info"
-                    class="ml-1"
-                    data-test="row-needs-review"
-                >
-                    {{ t('users-list-page.chip-needs-review') }}
                 </v-chip>
                 <RowDeletedChip v-if="item.deletedAt" />
                 <v-chip

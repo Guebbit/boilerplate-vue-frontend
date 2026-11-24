@@ -50,7 +50,7 @@ Three shapes of notice:
 | Buyer           | `wishlist-item-removed`                                                                              | `Wishlist`                             |
 | Buyer           | `stock-alert`                                                                                        | `ProductTarget`, buyable when it fires |
 | Buyer, an order | `fulfillment-delayed`, `fulfillment-held`, `shipment-lost`                                           | `OrderTarget`, where they can cancel   |
-| Staff record    | `staff.purchase-hold-placed`, `staff.return-requested`                                               | `UserTarget`, `ReturnTarget`           |
+| Staff record    | `staff.purchase-hold-placed`, `staff.return-requested`                                               | `HeldAccounts`, `ReturnTarget`         |
 | Staff summary   | the `staff.*` summary codes (`transfers-due`, `preorders-late`, `low-stock`, ...) carrying a `count` | the list they count                    |
 
 The shop's codes, and their `params`, are in the contract (`contracts/rest.generated/schemas.zod.ts`);
@@ -84,9 +84,9 @@ module writes them into `@/kernel/work-counts`; the manifests of `orders`, `paym
 and `inventory` (two entries) read their own key there, so none of them imports this module. A key
 the caller may not open is absent, and its badge shows nothing.
 
-`users` and `webhooks` are core modules and name no shop code: each wears its own list's
-total (`purchaseHoldReview=true` with `deleted=false`; `autoDisabled=true`) through its own
-composable. Tasks keeps `GET /tasks/summary`.
+`webhooks` is a core module and names no shop code: it wears its own list's total
+(`autoDisabled=true`) through its own composable, and `orders` wears the held accounts list's
+(`review=true`). Tasks keeps `GET /tasks/summary`.
 
 All of them re-read on the same triggers (`kernel/use-badge-refresh.ts`):
 

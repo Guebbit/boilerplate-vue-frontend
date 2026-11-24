@@ -3,11 +3,13 @@
  * Module manifest: wires the orders routes, nav entry, response schemas and
  * locale loaders into the app's module registry.
  */
-import { ClipboardList, ReceiptText } from 'lucide-vue-next';
+import { defineAsyncComponent } from 'vue';
+import { ClipboardList, ReceiptText, ShieldAlert } from 'lucide-vue-next';
 import { dictionary } from '@/kernel/registry';
 import type { AppModule } from '@/kernel/registry';
 import { useWorkCount } from '@/kernel/work-counts.ts';
 import routes from './routes';
+import { useHeldAccountsBadge } from './composables/use-held-accounts-badge';
 
 /**
  * Orders: a customer's own order history, and the admin screens that edit an order's status.
@@ -55,8 +57,26 @@ export default {
             icon: ClipboardList,
             // Orders paid and not yet with a carrier: the shop-tasks summary, see `@/kernel/work-counts`.
             badge: () => useWorkCount('salesOrders')
+        },
+        {
+            name: 'HeldAccounts',
+            label: 'navigation.label-held-accounts',
+            plural: 2,
+            order: 56,
+            section: 'admin',
+            group: 'navigation.group-sales',
+            icon: ShieldAlert,
+            // Accounts the shop flagged for review that nobody acted on: the held list's own total.
+            badge: () => useHeldAccountsBadge()
         }
     ],
+    slots: {
+        // The buyer's own notice: the profile page and the cart ask each module for their panels.
+        'profile-sections': [
+            defineAsyncComponent(() => import('./components/PurchaseHoldNotice.vue'))
+        ],
+        'cart-notices': [defineAsyncComponent(() => import('./components/PurchaseHoldNotice.vue'))]
+    },
     tours: [
         {
             tour: 'order-staff',

@@ -18,7 +18,7 @@ export default {
  * alone, so there is no staff control for a password or a second factor.
  */
 import { useMissingRecord } from '@/infrastructure/utils/use-missing-record.ts';
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { linkIfRouted } from '@/kernel/route-link.ts';
@@ -30,7 +30,7 @@ import { useUserAccessDialog } from '../composables/use-user-access-dialog.ts';
 import { useUserSummary } from '../composables/use-user-summary.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
-import { Calendar, Circle, Clock, Hash, Mail, CirclePause, Shield, User } from 'lucide-vue-next';
+import { Calendar, Circle, Clock, Hash, Mail, Shield, User } from 'lucide-vue-next';
 import ItemDetailField from '@/ui/molecules/ItemDetailField.vue';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import ItemDetailLayout from '@/ui/organisms/ItemDetailLayout.vue';
@@ -40,9 +40,6 @@ import type { DetailFieldRow } from '@/ui/types.ts';
 import ItemDetailHero from '@/ui/organisms/ItemDetailHero.vue';
 import CardMaterialStat from '@/ui/organisms/CardMaterialStat.vue';
 import UserAccessDialog from '../components/UserAccessDialog.vue';
-import UserPurchaseHoldDialog from '../components/UserPurchaseHoldDialog.vue';
-import { singleFlight } from '@/infrastructure/utils/single-flight.ts';
-import type { PlacePurchaseHoldRequest } from '@types';
 import { formatText, formatDateTime } from '@/infrastructure/utils/formatters.ts';
 
 /**
@@ -170,94 +167,6 @@ const handleManageAccess = () => {
 };
 
 /**
- * The purchase-hold writes.
- */
-const { setPurchaseHold, liftPurchaseHold } = useUsersStore();
-
-/**
- * Whether the "pause checkout" form is open.
- */
-const holdDialogOpen = ref(false);
-
-/**
- * This action's own blocked state, next to the buttons that start it.
- */
-const { message: holdError, report: reportHoldError, clear: clearHoldError } = useBlockingError();
-
-/**
- * The hold line shown under the details: what holds checkout, until when, when it was set and the
- * staff note if there is one, so staff see what a lift drops before they click. `undefined` when
- * the account is free to buy (the API leaves an ended or lifted hold out of the record).
- */
-const holdSummary = computed(() => {
-    const hold = currentUser.value?.purchaseHold;
-    if (!hold) return;
-    const line = t(
-        hold.reason === 'staff'
-            ? 'user-target-page.purchase-hold-staff'
-            : 'user-target-page.purchase-hold-automatic',
-        { date: formatDateTime(hold.until), setAt: formatDateTime(hold.setAt) }
-    );
-    return hold.note
-        ? `${line} ${t('user-target-page.purchase-hold-note', { note: hold.note })}`
-        : line;
-});
-
-/**
- * The review line shown under the hold: since when the shop's rule flagged the account for a
- * person to look at. `undefined` once staff acted on it (setting or lifting a hold clears it).
- */
-const reviewSummary = computed(() => {
-    const flaggedAt = currentUser.value?.purchaseHoldFlaggedAt;
-    return flaggedAt
-        ? t('user-target-page.needs-review', { date: formatDateTime(flaggedAt) })
-        : undefined;
-});
-
-/**
- * Pauses checkout with what the dialog collected.
- *
- * @param hold - The end date and optional note.
- * @returns A promise settling once the write finished; a failure blocks in place ({@link holdError}).
- */
-const handleSetHold = (hold: PlacePurchaseHoldRequest) => {
-    const target = currentUser.value;
-    holdDialogOpen.value = false;
-    if (!target) return;
-    clearHoldError();
-    return setPurchaseHold(target.id, hold)
-        .then(() => addMessage(t('user-target-page.success-hold-set')))
-        .catch((error: unknown) => reportHoldError(error));
-};
-
-/**
- * Lifts the hold at once, no confirmation: it only favours the buyer and is redone by pausing
- * checkout again. This is also the staff review, and it restarts the count of cancellations. With
- * no hold in force it is the review alone ("mark as reviewed"): the flag clears and the count
- * restarts, nothing else changes. The toast says which of the two happened.
- *
- * @returns A promise settling once the write finished; a failure blocks in place ({@link holdError}).
- */
-const handleLiftHold = singleFlight(() => {
-    const target = currentUser.value;
-    if (!target) return;
-    const inForce = target.purchaseHold !== undefined;
-    clearHoldError();
-    return liftPurchaseHold(target.id)
-        .then(() =>
-            addMessage(
-                t(
-                    inForce
-                        ? 'user-target-page.success-hold-lifted'
-                        : 'user-target-page.success-marked-reviewed',
-                    { name: target.username }
-                )
-            )
-        )
-        .catch((error: unknown) => reportHoldError(error));
-});
-
-/**
  * The rows of the aside summary card: identity and timestamps, formatted for display.
  */
 const asideFields = computed<DetailFieldRow[]>(() => [
@@ -334,21 +243,6 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                         </v-chip>
                     </ItemDetailField>
                     <ItemDetailField
-                        :label="t('user-target-page.label-purchase-hold')"
-                        :value="holdSummary ?? t('user-target-page.purchase-hold-none')"
-                        :icon="CirclePause"
-                        data-test="user-purchase-hold"
-                        full-width
-                    />
-                    <ItemDetailField
-                        v-if="reviewSummary"
-                        :label="t('user-target-page.label-review')"
-                        :value="reviewSummary"
-                        :icon="CirclePause"
-                        data-test="user-needs-review"
-                        full-width
-                    />
-                    <ItemDetailField
                         :label="t('user-target-page.label-updated-at')"
                         :value="formatDateTime(currentUser.updatedAt)"
                         :icon="Clock"
@@ -391,48 +285,6 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                 </v-btn>
                 <div
                     v-if="
-                        currentUser?.actions?.placePurchaseHold ||
-                        currentUser?.actions?.liftPurchaseHold
-                    "
-                    class="flex flex-col gap-2"
-                >
-                    <v-btn
-                        v-if="currentUser.purchaseHold && currentUser.actions.liftPurchaseHold"
-                        variant="tonal"
-                        color="secondary"
-                        data-test="user-lift-hold"
-                        @click="handleLiftHold"
-                    >
-                        {{ t('user-target-page.button-lift-hold') }}
-                    </v-btn>
-                    <v-btn
-                        v-else-if="
-                            !currentUser.purchaseHold && currentUser.actions.placePurchaseHold
-                        "
-                        variant="tonal"
-                        color="secondary"
-                        data-test="user-pause-checkout"
-                        @click="holdDialogOpen = true"
-                    >
-                        {{ t('user-target-page.button-pause-checkout') }}
-                    </v-btn>
-                    <v-btn
-                        v-if="
-                            currentUser.purchaseHoldFlaggedAt &&
-                            !currentUser.purchaseHold &&
-                            currentUser.actions.liftPurchaseHold
-                        "
-                        variant="tonal"
-                        color="secondary"
-                        data-test="user-mark-reviewed"
-                        @click="handleLiftHold"
-                    >
-                        {{ t('user-target-page.button-mark-reviewed') }}
-                    </v-btn>
-                    <InlineErrorAlert :message="holdError" data-test="user-purchase-hold-error" />
-                </div>
-                <div
-                    v-if="
                         currentUser?.actions?.assignRole ||
                         currentUser?.actions?.activate ||
                         currentUser?.actions?.deactivate
@@ -451,13 +303,6 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                 </div>
             </template>
         </ItemDetailLayout>
-
-        <UserPurchaseHoldDialog
-            v-model="holdDialogOpen"
-            :target="currentUser && { id: currentUser.id, name: currentUser.username }"
-            @confirm="handleSetHold"
-            @cancel="holdDialogOpen = false"
-        />
 
         <UserAccessDialog
             v-model="accessDialogOpen"

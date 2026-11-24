@@ -17,8 +17,8 @@ import type { E2ERole, ScenarioAccount, ScenarioDescription } from '../scenario-
  * | profile | where it comes from                                                                 |
  * | ------- | ----------------------------------------------------------------------------------- |
  * | demo    | `GET /__test/scenario`, the demo control surface                                    |
- * | live    | the file `LIVE_RESET_COMMAND`'s `--describe-to` wrote — a live deployment mounts no  |
- * |         | `/__test/*` at all, so a checkout that never resets has no description and says so  |
+ * | live    | the file `LIVE_RESET_COMMAND` wrote (`{describeTo}`) — the reset is the only thing   |
+ * |         | that fetches it, so a checkout that never resets has no description and says so      |
  */
 
 /** What a profile with nothing to say about itself answers — see {@link seedAccount}'s throw. */

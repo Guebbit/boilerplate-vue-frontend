@@ -353,8 +353,8 @@ export default defineConfig({
                 /*
                  * What the LIVE backend's last reset said it seeded — the accounts and the row id
                  * behind each guarantee name. The demo profile asks `GET /__test/scenario`
-                 * instead; a live deployment mounts no such route, so its own
-                 * `--describe-to=<file>` writes the same JSON and this reads it back.
+                 * itself; a live run's reset command fetches that same answer into a file
+                 * (`LIVE_RESET_COMMAND`'s `{describeTo}`), and this reads it back.
                  *
                  * `null` rather than a throw when the file is absent: a checkout with no
                  * `LIVE_RESET_COMMAND` never resets and so never describes itself, which is a
@@ -455,9 +455,9 @@ export default defineConfig({
             // rather than a script name — see scripts/pairing/paired-backend-path.ts. `null` when
             // LIVE_RESET_COMMAND is unset, and then the live profile does not reset at all.
             liveResetCommand: resolveLiveResetCommand() ?? null,
-            // Only used by the live profile: where that reset command's `--describe-to` writes
+            // Only used by the live profile: where that reset command writes (`{describeTo}`)
             // the accounts and subject ids `tests/support/e2e/scenario.ts` then reads. The demo
-            // profile asks `GET /__test/scenario` instead, which a live deployment never mounts.
+            // profile asks `GET /__test/scenario` directly; a deployed backend never mounts it.
             liveScenarioFile: LIVE_SCENARIO_FILE,
             /*
              * Where the live profile reads its analytics back from. Both repos write into ONE

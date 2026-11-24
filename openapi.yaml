@@ -5278,20 +5278,6 @@ paths:
           description: "`true` lists only soft-deleted rows, `false` only live ones; absent lists both. Admin-effective: a caller who cannot see deleted rows at all gets an empty page for `true`."
           schema:
             type: boolean
-        - name: purchaseHold
-          in: query
-          description: "`true` lists only the accounts under a purchase hold right now; absent lists everyone. There is no `false`: a lifted or expired hold is not a state to search for."
-          schema:
-            type: boolean
-            enum:
-              - true
-        - name: purchaseHoldReview
-          in: query
-          description: "`true` lists only the accounts the shop's rule flagged for review and no staff member has acted on yet, whether or not a hold is still running. Absent lists everyone. There is no `false`."
-          schema:
-            type: boolean
-            enum:
-              - true
       responses:
         "200":
           description: Users list page
@@ -5772,146 +5758,6 @@ paths:
       responses:
         "200":
           description: The user, now holding no staff role
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/User"
-          headers:
-            ETag:
-              $ref: "#/components/headers/ETag"
-            Content-Location:
-              $ref: "#/components/headers/ContentLocation"
-            x-request-id:
-              $ref: "#/components/headers/RequestId"
-            Cache-Control:
-              $ref: "#/components/headers/CacheControl"
-            Content-Language:
-              $ref: "#/components/headers/ContentLanguage"
-            Vary:
-              $ref: "#/components/headers/Vary"
-            RateLimit-Policy:
-              $ref: "#/components/headers/RateLimit-Policy"
-            RateLimit:
-              $ref: "#/components/headers/RateLimit"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
-        "415":
-          $ref: "#/components/responses/UnsupportedMediaType"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "500":
-          $ref: "#/components/responses/InternalError"
-        "503":
-          $ref: "#/components/responses/ServiceUnavailable"
-      x-module: users
-  /users/{id}/place-purchase-hold:
-    x-versioned:
-      - post
-    post:
-      tags:
-        - Users
-      summary: Place a purchase hold on a user
-      description: "Replaces any hold the account has with a manual one ending at `until`. Checkout then answers 409 `CART_PURCHASE_HOLD` until that instant, or until `lift-purchase-hold` ends it. Clears the account's review flag: placing a hold is acting on it. Placing the staff hold already in force, with the same `until` and the same `note`, answers 409 `USER_PURCHASE_HOLD_ALREADY_SET` and writes, mails and audits nothing; any other body replaces the hold. Audited as `admin.user.purchase_hold_set`."
-      operationId: placeUserPurchaseHold
-      x-error-codes:
-        "403":
-          - FORBIDDEN
-          - SECOND_FACTOR_ENROLLMENT_REQUIRED
-        "409":
-          - USER_PURCHASE_HOLD_ALREADY_SET
-      security:
-        - bearerAuth:
-            - ban:User
-        - apiKeyAuth:
-            - ban:User
-        - cookieAuth: []
-      parameters:
-        - $ref: "#/components/parameters/IdPathParam"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/PlacePurchaseHoldRequest"
-      responses:
-        "200":
-          description: The user, now holding the hold
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/User"
-          headers:
-            ETag:
-              $ref: "#/components/headers/ETag"
-            Content-Location:
-              $ref: "#/components/headers/ContentLocation"
-            x-request-id:
-              $ref: "#/components/headers/RequestId"
-            Cache-Control:
-              $ref: "#/components/headers/CacheControl"
-            Content-Language:
-              $ref: "#/components/headers/ContentLanguage"
-            Vary:
-              $ref: "#/components/headers/Vary"
-            RateLimit-Policy:
-              $ref: "#/components/headers/RateLimit-Policy"
-            RateLimit:
-              $ref: "#/components/headers/RateLimit"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
-        "413":
-          $ref: "#/components/responses/PayloadTooLarge"
-        "415":
-          $ref: "#/components/responses/UnsupportedMediaType"
-        "422":
-          $ref: "#/components/responses/ValidationError"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "500":
-          $ref: "#/components/responses/InternalError"
-        "503":
-          $ref: "#/components/responses/ServiceUnavailable"
-      x-module: users
-  /users/{id}/lift-purchase-hold:
-    x-versioned:
-      - post
-    post:
-      tags:
-        - Users
-      summary: Lift a user's purchase hold
-      description: Ends the hold now and restarts the count of cancellations from this moment, so the cancellations that caused an automatic hold never trigger another. A staff review is exactly this call, and it clears the account's review flag. An account with neither a hold nor a review flag answers 409 `USER_PURCHASE_HOLD_NOT_SET`. Audited as `admin.user.purchase_hold_lifted` (`inForce` says whether the hold was still running).
-      operationId: liftUserPurchaseHold
-      x-error-codes:
-        "403":
-          - FORBIDDEN
-          - SECOND_FACTOR_ENROLLMENT_REQUIRED
-        "409":
-          - USER_PURCHASE_HOLD_NOT_SET
-      security:
-        - bearerAuth:
-            - ban:User
-        - apiKeyAuth:
-            - ban:User
-        - cookieAuth: []
-      parameters:
-        - $ref: "#/components/parameters/IdPathParam"
-      responses:
-        "200":
-          description: The user, with no hold
           content:
             application/json:
               schema:
@@ -9718,6 +9564,206 @@ paths:
           $ref: "#/components/responses/UnsupportedMediaType"
         "422":
           $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: orders
+  /purchase-holds:
+    get:
+      x-cache: private-no-cache
+      tags:
+        - Orders
+      summary: List held accounts (paginated)
+      description: "The accounts the shop paused or flagged: each row names the account, its hold while one is in force and the review flag. Newest first. `held=true` lists only the accounts under a hold right now; `review=true` only the ones the shop's rule flagged for review that no staff member has acted on yet, whether or not a hold is still running. Both combine."
+      operationId: listPurchaseHolds
+      security:
+        - bearerAuth:
+            - read:PurchaseHold
+        - apiKeyAuth:
+            - read:PurchaseHold
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PageSizeParam"
+        - name: held
+          in: query
+          description: "`true` lists only the accounts under a purchase hold right now; absent lists every account with a hold record. There is no `false`: a lifted or expired hold is not a state to search for."
+          schema:
+            type: boolean
+            enum:
+              - true
+        - name: review
+          in: query
+          description: "`true` lists only the accounts flagged for review that no staff member has acted on yet. Absent lists every account with a hold record. There is no `false`."
+          schema:
+            type: boolean
+            enum:
+              - true
+      responses:
+        "200":
+          description: One page of held accounts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeldAccountsResponse"
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+            ETag:
+              $ref: "#/components/headers/EntityTag"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: orders
+      x-error-codes:
+        "403":
+          - FORBIDDEN
+          - SECOND_FACTOR_ENROLLMENT_REQUIRED
+  /purchase-holds/{userId}/place:
+    post:
+      tags:
+        - Orders
+      summary: Place a purchase hold on an account
+      description: "Replaces any hold the account has with a manual one ending at `until`. Checkout then answers 409 `CART_PURCHASE_HOLD` until that instant, or until `lift` ends it. Clears the account's review flag: placing a hold is acting on it. Placing the staff hold already in force, with the same `until` and the same `note`, answers 409 `ORDER_PURCHASE_HOLD_ALREADY_SET` and writes, mails and audits nothing; any other body replaces the hold. Audited as `admin.order.purchase_hold_set`."
+      operationId: placePurchaseHold
+      x-error-codes:
+        "403":
+          - FORBIDDEN
+          - SECOND_FACTOR_ENROLLMENT_REQUIRED
+        "409":
+          - ORDER_PURCHASE_HOLD_ALREADY_SET
+      security:
+        - bearerAuth:
+            - update:PurchaseHold
+        - apiKeyAuth:
+            - update:PurchaseHold
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PurchaseHoldUserIdPathParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlacePurchaseHoldRequest"
+      responses:
+        "200":
+          description: The account, now holding the hold
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeldAccount"
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: orders
+  /purchase-holds/{userId}/lift:
+    post:
+      tags:
+        - Orders
+      summary: Lift an account's purchase hold
+      description: Ends the hold now and restarts the count of cancellations from this moment, so the cancellations that caused an automatic hold never trigger another. A staff review is exactly this call, and it clears the account's review flag. An account with neither a hold nor a review flag answers 409 `ORDER_PURCHASE_HOLD_NOT_SET`. Audited as `admin.order.purchase_hold_lifted` (`inForce` says whether the hold was still running).
+      operationId: liftPurchaseHold
+      x-error-codes:
+        "403":
+          - FORBIDDEN
+          - SECOND_FACTOR_ENROLLMENT_REQUIRED
+        "409":
+          - ORDER_PURCHASE_HOLD_NOT_SET
+      security:
+        - bearerAuth:
+            - update:PurchaseHold
+        - apiKeyAuth:
+            - update:PurchaseHold
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PurchaseHoldUserIdPathParam"
+      responses:
+        "200":
+          description: The account, with no hold
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeldAccount"
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -16618,6 +16664,13 @@ components:
       schema:
         type: string
         maxLength: 32
+    PurchaseHoldUserIdPathParam:
+      name: userId
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/Id"
+      description: The account whose checkout is paused
     StatsFromParam:
       name: from
       in: query
@@ -17501,8 +17554,6 @@ components:
         deletedAt:
           type: string
           format: date-time
-        purchaseHold:
-          $ref: "#/components/schemas/PurchaseHold"
     Config:
       type: object
       additionalProperties: false
@@ -17591,12 +17642,12 @@ components:
         deletedAt:
           type: string
           format: date-time
-        purchaseHold:
-          $ref: "#/components/schemas/PurchaseHold"
         abilities:
           $ref: "#/components/schemas/Abilities"
         activity:
           $ref: "#/components/schemas/SessionActivity"
+        purchaseHold:
+          $ref: "#/components/schemas/PurchaseHold"
     User:
       type: object
       additionalProperties: false
@@ -17655,42 +17706,12 @@ components:
         deletedAt:
           type: string
           format: date-time
-        purchaseHold:
-          $ref: "#/components/schemas/PurchaseHold"
         actions:
           $ref: "#/components/schemas/UserActions"
         purgeAt:
           type: string
           format: date-time
           description: When the account is erased, after its owner asked to delete it. Present only on such a row, and `deletedAt` is then the request time. Staff may restore it until then (`POST /users/{id}/restore`).
-        purchaseHoldFlaggedAt:
-          type: string
-          format: date-time
-          description: When the shop's rule flagged this account for staff review after repeated cancellations. Staff view only (`/users` reads). Cleared when staff set or lift a hold.
-    PurchaseHold:
-      type: object
-      additionalProperties: false
-      required:
-        - until
-        - reason
-        - setAt
-      properties:
-        until:
-          type: string
-          format: date-time
-          description: When checkout opens again without anyone acting. For `repeated_cancellations` it is the instant the counted cancellations fall back under the limit, so the oldest one counted plus the window, but at most 7 days after the hold was placed; staff can lift it earlier. A `staff` hold has no maximum.
-        reason:
-          type: string
-          enum:
-            - repeated_cancellations
-            - staff
-        note:
-          type: string
-          maxLength: 500
-          description: Staff text shown to the buyer with the refusal. Absent on an automatic hold.
-        setAt:
-          type: string
-          format: date-time
     UserActions:
       type: object
       additionalProperties: false
@@ -17701,8 +17722,6 @@ components:
         - delete
         - hardDelete
         - restore
-        - placePurchaseHold
-        - liftPurchaseHold
         - activate
         - deactivate
       description: "What the requesting caller may do to this account, one flag per endpoint. Each is the route's permission key AND the protection of staff accounts: an account that holds a staff role is `false` for all of them unless the caller holds `assign:Role`, the caller's own account and an API key's minter included. A flag also reads the account's state, so a control never offers a move the server would refuse with a 409."
@@ -17725,12 +17744,6 @@ components:
         restore:
           type: boolean
           description: Whether `POST /users/{id}/restore` would be accepted — `delete:User`, the account is not a staff account the caller may not manage, and it is soft-deleted.
-        placePurchaseHold:
-          type: boolean
-          description: Whether `POST /users/{id}/place-purchase-hold` would be accepted — `ban:User`, and the account is not a staff account the caller may not manage. A hold can be placed again with a new end date or note to replace it; the client hides the control for the value already in force.
-        liftPurchaseHold:
-          type: boolean
-          description: Whether `POST /users/{id}/lift-purchase-hold` would be accepted — `ban:User`, the account is not a staff account the caller may not manage, and there is a hold or a review flag to clear.
         activate:
           type: boolean
           description: Whether `POST /users/{id}/activate` would be accepted — `ban:User`, the account is not a staff account the caller may not manage, and it is deactivated.
@@ -19953,8 +19966,8 @@ components:
       type: string
       enum:
         - contact
-        - account_review
         - export_failed
+        - account_review
         - manual_refund_owed
         - refund_refused
         - amount_mismatch
@@ -21287,6 +21300,40 @@ components:
           invoice_corrected: "#/components/schemas/OrderTimelineExportEntryInvoiceCorrected"
           release_date_moved: "#/components/schemas/OrderTimelineExportEntryReleaseDateMoved"
           delay_notice_sent: "#/components/schemas/OrderTimelineExportEntryDelayNoticeSent"
+    PurchaseHold:
+      type: object
+      additionalProperties: false
+      required:
+        - until
+        - reason
+        - setAt
+      properties:
+        until:
+          type: string
+          format: date-time
+          description: When checkout opens again without anyone acting. For `repeated_cancellations` it is the instant the counted cancellations fall back under the limit, so the oldest one counted plus the window, but at most 7 days after the hold was placed; staff can lift it earlier. A `staff` hold has no maximum.
+        reason:
+          type: string
+          enum:
+            - repeated_cancellations
+            - staff
+        note:
+          type: string
+          maxLength: 500
+          description: Staff text shown to the buyer with the refusal. Absent on an automatic hold.
+        setAt:
+          type: string
+          format: date-time
+    PurchaseHoldStanding:
+      type: object
+      additionalProperties: false
+      properties:
+        hold:
+          $ref: "#/components/schemas/PurchaseHold"
+        flaggedAt:
+          type: string
+          format: date-time
+          description: When the shop's rule flagged this account for staff review after repeated cancellations. It stays until a staff member sets or lifts a hold, even after the automatic hold ended by itself.
     RefundStatus:
       type: string
       enum:
@@ -21895,7 +21942,7 @@ components:
           $ref: "#/components/schemas/Id"
         kind:
           type: string
-          description: The task's kind (`contact`, `account_review`, ...).
+          description: The task's kind (`contact`, `export_failed`, ...).
         category:
           type: string
           description: A contact task's category, when the visitor chose one.
@@ -22306,6 +22353,7 @@ components:
         - wishlist
         - orders
         - orderTimeline
+        - purchaseHold
         - payments
         - invoicing
         - shipments
@@ -22368,6 +22416,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/OrderTimelineExportEntry"
+        purchaseHold:
+          $ref: "#/components/schemas/PurchaseHoldStanding"
         payments:
           type: array
           items:
@@ -22584,15 +22634,6 @@ components:
           $ref: "#/components/schemas/ImageUrl"
         thumbnailUrl:
           $ref: "#/components/schemas/ThumbnailUrl"
-        purchaseHeld:
-          type: boolean
-          enum:
-            - true
-          description: Present, as `true`, only while a purchase hold is in force. Its reason, end and note are on `GET /users/{id}`.
-        purchaseHoldFlaggedAt:
-          type: string
-          format: date-time
-          description: When the shop's rule flagged this account for staff review. Absent once staff set or lift a hold.
         purgeAt:
           type: string
           format: date-time
@@ -22780,21 +22821,6 @@ components:
           type: string
           maxLength: 64
           minLength: 1
-    PlacePurchaseHoldRequest:
-      type: object
-      additionalProperties: false
-      required:
-        - until
-      properties:
-        until:
-          type: string
-          format: date-time
-          description: When checkout opens again. Must be in the future.
-        note:
-          type: string
-          maxLength: 500
-          minLength: 1
-          description: "Shown to the buyer with the refusal, so write it as if they read it (GDPR Art. 22(3): the reason and how to contest it)."
     SearchUsersRequest:
       type: object
       additionalProperties: false
@@ -22822,14 +22848,6 @@ components:
           type: boolean
         deleted:
           type: boolean
-        purchaseHold:
-          type: boolean
-          enum:
-            - true
-        purchaseHoldReview:
-          type: boolean
-          enum:
-            - true
     TaskSort:
       type: array
       minItems: 1
@@ -25156,6 +25174,54 @@ components:
           maxLength: 1000
           minLength: 1
           description: Why the normal door didn't apply. Recorded on the order's timeline, never optional.
+    HeldAccount:
+      type: object
+      additionalProperties: false
+      required:
+        - userId
+        - email
+        - username
+      properties:
+        userId:
+          $ref: "#/components/schemas/Id"
+        email:
+          $ref: "#/components/schemas/Email"
+        username:
+          type: string
+        hold:
+          $ref: "#/components/schemas/PurchaseHold"
+        flaggedAt:
+          type: string
+          format: date-time
+          description: When the shop's rule flagged this account for staff review. Absent once staff set or lift a hold.
+    HeldAccountsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - meta
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/HeldAccount"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+    PlacePurchaseHoldRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - until
+      properties:
+        until:
+          type: string
+          format: date-time
+          description: When checkout opens again. Must be in the future.
+        note:
+          type: string
+          maxLength: 500
+          minLength: 1
+          description: "Shown to the buyer with the refusal, so write it as if they read it (GDPR Art. 22(3): the reason and how to contest it)."
     PaymentMethodOption:
       type: object
       additionalProperties: false
@@ -29646,6 +29712,12 @@ x-error-codes:
   ORDER_PRODUCT_UNAVAILABLE:
     status: 409
     description: An admin-created order names a product that has been removed (soft-deleted). Hidden and off-sale products can be sold by hand, so only a removed one is refused. `errors[].details.productIds` names each one.
+  ORDER_PURCHASE_HOLD_ALREADY_SET:
+    status: 409
+    description: The account already holds a staff purchase hold with this end date and note, so placing it again changes nothing.
+  ORDER_PURCHASE_HOLD_NOT_SET:
+    status: 409
+    description: The account has no purchase hold and no review flag, so there is nothing to lift.
   ORDER_SHIP_TO_COUNTRY_NOT_SUPPORTED:
     status: 422
     description: The corrected shipping address names a country outside the shop's ship-to list (`Shop.shipToCountries`), the list checkout refuses by; VAT is charged at the shop's own rates.
@@ -29828,12 +29900,6 @@ x-error-codes:
   USER_NOT_DELETED:
     status: 409
     description: The account is not soft-deleted, so there is nothing to restore.
-  USER_PURCHASE_HOLD_ALREADY_SET:
-    status: 409
-    description: The account already holds a staff purchase hold with this end date and note, so placing it again changes nothing.
-  USER_PURCHASE_HOLD_NOT_SET:
-    status: 409
-    description: The account has no purchase hold and no review flag, so there is nothing to lift.
   USER_ROLE_ALREADY_ASSIGNED:
     status: 409
     description: The account already holds the role named, so `POST /users/{id}/assign-role` has nothing to do.

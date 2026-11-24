@@ -40,6 +40,17 @@ export default [
         component: () => import('./views/OrderCreate.vue')
     },
     {
+        path: 'sales/held-accounts',
+        name: 'HeldAccounts',
+        // `read:PurchaseHold`: the support desk sees the list and the badge, the moderator also places and lifts.
+        meta: {
+            access: 'auth',
+            can: ['read', 'PurchaseHold'],
+            title: 'held-accounts-page.page-title'
+        },
+        component: () => import('./views/HeldAccounts.vue')
+    },
+    {
         path: 'orders/:id',
         name: 'OrderTarget',
         meta: { access: 'auth', title: 'order-target-page.page-title' },

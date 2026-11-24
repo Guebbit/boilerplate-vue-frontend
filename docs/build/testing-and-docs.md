@@ -161,7 +161,7 @@ flowchart TB
 
 ### The three questions, and why none absorbs another
 
-- **"Give me _the_ demo data."** → `boilerplate-node-backend/scenarios/`, changed in the file of the backend module that owns the records. Every restore reseeds it — `POST /__test/restore` under the demo profile, `scenario:apply:reset` under the live one. Fixed, shared, and the one a human sees on screen. `cy.loginAs('user')` types these credentials into a real form, so it cannot be randomised or generated. A shape the demo data cannot currently produce is a record to ADD, not a generator to introduce.
+- **"Give me _the_ demo data."** → `boilerplate-node-backend/scenarios/`, changed in the file of the backend module that owns the records. Every restore reseeds it — `POST /__test/restore` under the demo profile and under the live one, except the antibot shard, which still runs `scenario:apply:reset`. Fixed, shared, and the one a human sees on screen. `cy.loginAs('user')` types these credentials into a real form, so it cannot be randomised or generated. A shape the demo data cannot currently produce is a record to ADD, not a generator to introduce.
 - **"Give me _a_ product, I do not care which."** → the backend's `src/modules/<name>/factories.ts`. The opposite need: fresh, isolated, overridable per test, and never the demo data — the backend's test files would interfere with each other if they shared rows.
 - **"Give me one the API must _reject_."** → `boilerplate-node-backend/tests/support/contract-data.ts`. Derived from the zod schemas so each payload violates exactly one declared constraint. Nothing else can produce something deliberately illegal, which is the difference between a contract test and a fixture.
 

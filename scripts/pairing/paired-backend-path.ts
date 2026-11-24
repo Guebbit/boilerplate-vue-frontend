@@ -63,10 +63,11 @@ export const resolveBackendPath = (): string =>
  * Where the live profile's reset writes its description of what it seeded, and where
  * `cy.scenario()` reads it back.
  *
- * A file, because a live backend never mounts `GET /__test/scenario` — the demo control surface
- * is not something a real deployment carries. The backend's own `--describe-to=<file>` writes the
- * same JSON that route serves: the scenario name, the seed logins, and a row id per guarantee
- * name. Under `reports/`, which is already `.gitignore`d.
+ * A file, because the reset runs as a shell command (`cy.exec`) and a command can only hand back
+ * a file. It holds the same JSON `GET /__test/scenario` serves: the scenario name, the seed
+ * logins, and a row id per guarantee name. The Node backend's live entry gets it by `curl`, the
+ * antibot entry and the PHP twin by `--describe-to=<file>`. Under `reports/`, which is already
+ * `.gitignore`d.
  */
 export const LIVE_SCENARIO_FILE = path.resolve('reports/e2e/scenario.json');
 

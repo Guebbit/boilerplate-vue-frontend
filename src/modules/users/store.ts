@@ -3,8 +3,7 @@
  * Pinia store built on `useStructureCrudApi` for users CRUD and paginated
  * search, with a multipart branch for create/update when an avatar is
  * attached, plus two hand-written actions: `hardDeleteUser` for the
- * irreversible delete and `restoreUser` for undoing a soft one, and the two purchase-hold
- * writes (`setPurchaseHold`, `liftPurchaseHold`), `activateUser` / `deactivateUser`, the role door
+ * irreversible delete and `restoreUser` for undoing a soft one, `activateUser` / `deactivateUser`, the role door
  * (`assignRole`, `revokeRole`), and `applyAccessChange`, which turns a confirmed role/status choice
  * into the right calls.
  */
@@ -30,8 +29,6 @@ import {
     deactivateUserById,
     assignUserRole,
     revokeUserRole,
-    placeUserPurchaseHold,
-    liftUserPurchaseHold,
     UserSortItem
 } from '@api';
 import type { AxiosRequestConfig } from 'axios';
@@ -40,8 +37,7 @@ import type {
     UserListItem,
     CreateUserRequestMultipart,
     UpdateUserByIdRequest,
-    SearchUsersRequest,
-    PlacePurchaseHoldRequest
+    SearchUsersRequest
 } from '@types';
 
 /**
@@ -68,11 +64,10 @@ type UpdateUserData = UpdateUserByIdRequest & { imageUpload?: Blob };
 
 /**
  * An account as the store caches it: a full `User`, or a list row (every field a `User` requires is
- * on one), with the list's `purchaseHeld` flag. The hold's own details are `User.purchaseHold`, from
- * the detail read. List reads are stored with `partial: true` (see `UsersList.vue`), which merges a
- * row over a full record already cached instead of replacing it.
+ * on one). List reads are stored with `partial: true` (see `UsersList.vue`), which merges a row over
+ * a full record already cached instead of replacing it.
  */
-export type UserRecord = User & Pick<UserListItem, 'purchaseHeld'>;
+export type UserRecord = User;
 
 /**
  * Every field a `UserListItem` declares: what a list row may carry, so what a row that omits one
@@ -86,8 +81,6 @@ const USER_LIST_KEYS: Record<keyof UserListItem, true> = {
     active: true,
     imageUrl: true,
     thumbnailUrl: true,
-    purchaseHeld: true,
-    purchaseHoldFlaggedAt: true,
     purgeAt: true,
     createdAt: true,
     deletedAt: true,
@@ -97,29 +90,13 @@ const USER_LIST_KEYS: Record<keyof UserListItem, true> = {
 /**
  * User list rows as the records the store caches, each naming the list fields it omits (as
  * `undefined`) so the `partial` merge clears a field someone else unset since the record was
- * cached. A row without `purchaseHeld` also clears the detail's `purchaseHold`: the flag is that
- * object's summary, so no flag means no hold.
+ * cached.
  *
  * @param items - the rows a list answered
  * @returns the rows, typed as the records the dictionary holds
  */
 const asRecords = (items: UserListItem[]): UserRecord[] =>
-    items.map((row) => ({
-        ...unsetOmitted(USER_LIST_KEYS, row),
-        ...(row.purchaseHeld ? {} : { purchaseHold: undefined })
-    }));
-
-/**
- * A detail read as the record the store caches: the list's `purchaseHeld` flag derived from the
- * hold object, so the two representations agree on the same record.
- *
- * @param user - the account the detail read answered
- * @returns the account with its `purchaseHeld` flag
- */
-const asRecord = (user: User): UserRecord => ({
-    ...user,
-    purchaseHeld: user.purchaseHold ? true : undefined
-});
+    items.map((row) => unsetOmitted(USER_LIST_KEYS, row));
 
 /**
  * Users CRUD, paginated search and avatar upload.
@@ -190,9 +167,7 @@ export const useUsersStore = defineStore('users', () => {
                     email: filters.email,
                     username: filters.username,
                     active: filters.active,
-                    deleted: filters.deleted,
-                    purchaseHold: filters.purchaseHold,
-                    purchaseHoldReview: filters.purchaseHoldReview
+                    deleted: filters.deleted
                 }).then((response) => {
                     listStale.note(response.items, (id) => users.value[id]);
                     return {
@@ -201,7 +176,7 @@ export const useUsersStore = defineStore('users', () => {
                     };
                 }),
 
-            get: (userId) => getUserById(userId).then(asRecord),
+            get: (userId) => getUserById(userId),
 
             create: ({ imageUpload, ...userData }, options) =>
                 imageUpload
@@ -376,39 +351,6 @@ export const useUsersStore = defineStore('users', () => {
         });
 
     /**
-     * Pauses checkout for one account — `POST /users/{id}/place-purchase-hold`. The answered user
-     * (hold included) replaces the cached one.
-     *
-     * @param userId - Identifier of the account.
-     * @param hold - When checkout opens again, and an optional note the buyer reads.
-     * @returns A promise resolving with the user.
-     */
-    const setPurchaseHold = (userId: string, hold: PlacePurchaseHoldRequest) =>
-        fetchAny(() =>
-            placeUserPurchaseHold(userId, hold).then((response) => {
-                addUser(response);
-                return response;
-            })
-        );
-
-    /**
-     * Ends a purchase hold now — `POST /users/{id}/lift-purchase-hold`. This is the staff review: it
-     * also restarts the count of cancellations. A 409 `USER_PURCHASE_HOLD_NOT_SET` when there is nothing to lift;
-     * placing the staff hold already in force (same end date and note) is a 409
-     * `USER_PURCHASE_HOLD_ALREADY_SET`.
-     *
-     * @param userId - Identifier of the account.
-     * @returns A promise resolving with the user.
-     */
-    const liftPurchaseHold = (userId: string) =>
-        fetchAny(() =>
-            liftUserPurchaseHold(userId).then((response) => {
-                addUser(response);
-                return response;
-            })
-        );
-
-    /**
      * `fetchOne`, first marking the account stale when a list row disagreed with it, so a record
      * the list moved under is read again instead of served from its fresh cache.
      *
@@ -467,8 +409,6 @@ export const useUsersStore = defineStore('users', () => {
         deactivateUser,
         assignRole,
         revokeRole,
-        applyAccessChange,
-        setPurchaseHold,
-        liftPurchaseHold
+        applyAccessChange
     };
 });

@@ -79,15 +79,22 @@ env:
     BACKEND_PATH: .backend
     # What `cy.restore()` shells out to between specs. There is no default in the code — unset
     # means "do not reset" — so the pairing has to be spelled out here as it is in `.env-example`;
-    # this is the Node twin's, the PHP one goes through composer. `{describeTo}` is where the
-    # backend writes the accounts and subject ids: a live deployment mounts no `/__test/scenario`,
-    # so this file is the only way the specs learn them.
+    # this is the Node twin's, the PHP one goes through composer.
     #
-    # `{scenario}` is where `cy.restore('name')` puts the scenario name (empty for a plain
-    # `cy.restore()`, which reseeds the backend's default). `NODE_ENV=development` is set on the
-    # command, not job-wide, because a job-wide value would also reach `vite build`; the seeder
-    # needs it, since it refuses public fallback passwords outside development/test.
-    LIVE_RESET_COMMAND: NODE_ENV=development npm --prefix {backend} run host -- scenario:apply:reset -- {scenario} --describe-to={describeTo}
+    # The backend runs its `e2e:live` entry, which built the shop at boot and replays it on
+    # `POST /__test/restore`; `GET /__test/scenario` answers the accounts and subject ids, and
+    # `{describeTo}` is the file the specs read them from. `{scenario}` is where
+    # `cy.restore('name')` puts the scenario name (empty for a plain `cy.restore()`, which the
+    # backend reads as its default). Loopback by number: the entry binds `NODE_HOST=127.0.0.1`.
+    LIVE_RESET_COMMAND: >-
+        curl -fsS -X POST -H 'content-type: application/json' -d '{"scenario":"{scenario}"}' http://127.0.0.1:3000/__test/restore
+        && curl -fsS --create-dirs -o {describeTo} http://127.0.0.1:3000/__test/scenario
+    # The antibot entry's reset: its backend is `e2e:serve` (the login budget of 6 the specs read
+    # would stop the in-process build the other entries use), so it still reseeds by command.
+    # `NODE_ENV=development` is set on the command, not job-wide, because a job-wide value would
+    # also reach `vite build`; the seeder needs it, since it refuses public fallback passwords
+    # outside development/test.
+    ANTIBOT_RESET_COMMAND: NODE_ENV=development npm --prefix {backend} run host -- scenario:apply:reset -- {scenario} --describe-to={describeTo}
     # The at-rest encryption keys, job-wide rather than per step: the seed step, the running
     # backend AND every `cy.restore()` (which re-seeds through LIVE_RESET_COMMAND from the Cypress
     # step) must encrypt and decrypt with the same keys. Throwaway values, NOT SECRETS: random
@@ -103,6 +110,9 @@ env:
     # among what it sets, so it is named here. As a full URL, because a `.env` in the checkout
     # would otherwise win with its own broker address.
     NODE_RABBITMQ_URL: amqp://guest:guest@127.0.0.1:5672
+    # Its management API (the image is `rabbitmq:4-management`): the `e2e:live` entry counts the
+    # jobs a worker holds unacknowledged there, so a snapshot or a restore never lands mid-job.
+    E2E_RABBITMQ_MANAGEMENT_URL: http://guest:guest@127.0.0.1:15672
     # A required key for the personal-data pseudonyms; throwaway, like the ones above.
     NODE_PSEUDONYM_KEY: c8e0d50d06a8d4990987b30b0ff4b4416d6655ed483352063abe5f43706c28de
     # Webhook deliveries go to the tester service through its TLS proxy (a webhook URL must be
@@ -124,7 +134,7 @@ env:
     # Mail goes to the Mailpit service above: plain SMTP on 1025 (the backend only
     # negotiates TLS on 465/587), throwaway credentials Mailpit accepts.
     NODE_MAIL_TRANSPORT: smtp
-    # `e2e:serve` refuses any host but localhost, 127.0.0.1, ::1 or mailpit.
+    # `e2e:serve` and `e2e:live` refuse any host but localhost, 127.0.0.1, ::1 or mailpit.
     NODE_SMTP_HOST: 127.0.0.1
     NODE_SMTP_PORT: '1025'
     NODE_SMTP_USER: ci
@@ -141,12 +151,15 @@ env:
     NODE_UMAMI_HOST: http://localhost:3080
     NODE_UMAMI_WEBSITE_ID: 00000000-0000-4000-8000-000000000001
     # The live suite drives browsing, login, signup and reset far harder than a person
-    # does, from one address. Only these volume budgets are raised, so a limiter cannot
-    # silently truncate a spec; payments, invoicing and returns keep their defaults.
-    # Raised, not disabled, so a runaway loop still terminates. The global budget is
-    # per minute: 1000 still gave 429s on login.
+    # does, from one address. These volume budgets are raised here, so a limiter cannot
+    # silently truncate a spec. Raised, not disabled, so a runaway loop still terminates. The
+    # global budget is per minute: 1000 still gave 429s on login. The `e2e:live` entry raises
+    # the rest for the shop's build, except the budgets a live spec reads for real
+    # (`LIVE_SPEC_BUDGETS` in the backend's `scenarios/rate-limits.ts`); the antibot entry's
+    # backend (`e2e:serve`) raises nothing beyond this.
     # The limiter's counters live in the Redis service, not in the backend's memory, so a
-    # `cy.restore()` reseed clears them (`scenario:apply:reset` does, when it is set). Without it
+    # `cy.restore()` reseed clears them (`POST /__test/restore` does, and so does
+    # `scenario:apply:reset` when it is set). Without it
     # the 5-confirms-per-hour payment budget would outlive every reseed, and the nightly shard
     # that runs the commerce journeys as one customer would trip it.
     NODE_RATE_LIMIT_REDIS_URL: redis://127.0.0.1:6379
@@ -195,6 +208,14 @@ jobs:
             # One backend commit for every slice. Slices start minutes apart, and a backend that moved in
             # between would give them different demo data (the same reason `resolve-backend` exists in ci.yml).
             backend-sha: ${{ steps.backend.outputs.sha }}
+            # The service images, as the backend's compose files pin them at `backend-sha`: the
+            # backend is the single source, so a bump there moves the live run with it.
+            redis-image: ${{ steps.images.outputs.redis }}
+            rabbitmq-image: ${{ steps.images.outputs.rabbitmq }}
+            webhook-tester-image: ${{ steps.images.outputs.webhook-tester }}
+            umami-db-image: ${{ steps.images.outputs.umami-db }}
+            mailpit-image: ${{ steps.images.outputs.mailpit }}
+            umami-image: ${{ steps.images.outputs.umami }}
         steps:
             # The tier branch of the backend: the nightly's `demo-shop`, else this run's own branch (a pull
             # request's base), else the backend's default branch.
@@ -212,6 +233,38 @@ jobs:
                   test -n "$sha" || sha=$(git ls-remote "$url" HEAD | cut -f1 || true)
                   test -n "$sha" || { echo "::error::could not resolve the sibling's branch"; exit 1; }
                   echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+
+            # `services:` cannot read a file, and the backend's checkout comes after the services start,
+            # so this step reads the two compose files from the API instead. The sed is the backend's own
+            # (`images` job of its ci.yml): the first `image:` line of that repository wins. Mongo and
+            # Caddy are not services here; their steps read the checkout.
+            # https://docs.github.com/en/rest/repos/contents#get-repository-content
+            - name: Read the service images from the backend's compose files
+              id: images
+              env:
+                  GH_TOKEN: ${{ secrets.SPEC_SIBLING_TOKEN || github.token }}
+                  REPOSITORY: ${{ vars.SPEC_SIBLING_REPO || 'Guebbit/boilerplate-node-backend' }}
+                  SHA: ${{ steps.backend.outputs.sha }}
+              run: |
+                  fetch() {
+                      gh api -H 'Accept: application/vnd.github.raw+json' "repos/${REPOSITORY}/contents/$1?ref=${SHA}"
+                  }
+                  base=$(fetch compose.yaml)
+                  overlay=$(fetch compose.override.yaml)
+                  image() {
+                      # $1 the compose text, $2 the image repository as the file spells it (regex).
+                      printf '%s\n' "$1" | sed -n -E "s#^ +image: ($2:[^ ]+).*#\1#p" | head -1
+                  }
+                  emit() {
+                      test -n "$2" || { echo "::error::no $1 image in the backend's compose files at ${SHA}"; exit 1; }
+                      echo "$1=$2" >> "$GITHUB_OUTPUT"
+                  }
+                  emit redis "$(image "$base" 'docker\.io/library/redis')"
+                  emit rabbitmq "$(image "$overlay" 'docker\.io/library/rabbitmq')"
+                  emit webhook-tester "$(image "$overlay" 'ghcr\.io/tarampampam/webhook-tester')"
+                  emit umami-db "$(image "$overlay" 'docker\.io/library/postgres')"
+                  emit mailpit "$(image "$overlay" 'docker\.io/axllent/mailpit')"
+                  emit umami "$(image "$overlay" 'ghcr\.io/umami-software/umami')"
 
             - name: Pick the tier
               id: tier
@@ -232,6 +285,7 @@ jobs:
                       echo 'timeout=15' >> "$GITHUB_OUTPUT"
                   else
                       shards=$(seq -s, 1 "$LIVE_SHARDS")
+                      # The antibot entry is the one that still runs `e2e:serve` and reseeds by command: its login budget of 6 would stop the in-process build.
                       # The `include` entry is not a slice: `print-live-shard.ts` reads `antibot` as
                       # "the antibot specs", and the backend step below boots with the provider on
                       # for it. It is about the challenge, not the session, so it runs in jwt only.
@@ -266,8 +320,8 @@ jobs:
         # after it starts, so the "Start Mongo" step below owns it.
         services:
             redis:
-                # redis:8
-                image: redis@sha256:718f745deb7dfefeac6eed7041fc7ec9476b50e61b247932682457c41adafa0e
+                # The backend's `cache` image, read by `plan`.
+                image: ${{ needs.plan.outputs.redis-image }}
                 ports:
                     - 6379:6379
                 options: >-
@@ -280,12 +334,18 @@ jobs:
             # the queue-backed paths (webhook delivery, mail jobs) never leave `pending` and a spec
             # that waits on them fails as a timeout rather than as a missing service.
             rabbitmq:
-                # rabbitmq:4-management
-                image: rabbitmq@sha256:6ec83ef56205ce7cc6f8a762f28fdeeab50f52e8f79becbac5a3a4c7293a379a
+                # The backend's `queue` image, read by `plan`.
+                image: ${{ needs.plan.outputs.rabbitmq-image }}
                 ports:
                     - 5672:5672
+                    # The management API: the `e2e:live` entry reads the jobs a worker holds from it
+                    # (`E2E_RABBITMQ_MANAGEMENT_URL` above) before it snapshots and restores.
+                    - 15672:15672
+                # `su rabbitmq`: the image runs as root, and a ping before the first boot would create the
+                # Erlang cookie root-owned and kill the broker on `eacces`. The alpine image has no `gosu`;
+                # busybox `su` needs `-s` because the `rabbitmq` user's login shell is `nologin`.
                 options: >-
-                    --health-cmd "rabbitmq-diagnostics -q ping"
+                    --health-cmd "su rabbitmq -s /bin/sh -c 'rabbitmq-diagnostics -q ping'"
                     --health-interval 10s
                     --health-timeout 10s
                     --health-retries 10
@@ -296,8 +356,8 @@ jobs:
             # image is minimal, so "Wait for the backend" waits on the proxy's port instead.
             # https://github.com/tarampampam/webhook-tester
             webhook-tester:
-                # ghcr.io/tarampampam/webhook-tester:2.3.0
-                image: ghcr.io/tarampampam/webhook-tester@sha256:85818267b450d3d386cad6510c561e09b974183ed2832c373bc83b125fc1b221
+                # The backend's `webhook-tester` image, read by `plan`.
+                image: ${{ needs.plan.outputs.webhook-tester-image }}
                 ports:
                     - 3071:8080
                 env:
@@ -313,8 +373,8 @@ jobs:
             # either. Asking "how many rows exist" needs a real Umami with both trackers pointed
             # at it, which only this workflow has.
             umami-db:
-                # postgres:16-alpine
-                image: postgres@sha256:1a66d744c1b459e13b05a8fca341da84cb63383e99ce262210efee5a319d4551
+                # The backend's `umami-db` image, read by `plan`.
+                image: ${{ needs.plan.outputs.umami-db-image }}
                 ports:
                     - 5432:5432
                 env:
@@ -332,8 +392,8 @@ jobs:
             # in either repo names one. `cy.emailTo()` reads it over the HTTP API on 8025.
             # https://mailpit.axllent.org/docs/
             mailpit:
-                # axllent/mailpit:v1.31.2
-                image: axllent/mailpit@sha256:45e5823c8e8f4b948f62e7fac4558490b36992e25f4a8e9e8a8647eecba35624
+                # The backend's `mailpit` image, read by `plan`.
+                image: ${{ needs.plan.outputs.mailpit-image }}
                 ports:
                     - 1025:1025
                     - 8025:8025
@@ -343,8 +403,8 @@ jobs:
                     MP_SMTP_AUTH_ACCEPT_ANY: 'true'
                     MP_SMTP_AUTH_ALLOW_INSECURE: 'true'
             umami:
-                # ghcr.io/umami-software/umami:postgresql-v2.14.0
-                image: ghcr.io/umami-software/umami@sha256:29f3ce0013f7f3cfe19584bda254d1b6b6214ca47023b532e12d850505c1da9e
+                # The backend's `umami` image, read by `plan`.
+                image: ${{ needs.plan.outputs.umami-image }}
                 ports:
                     # 3080 on the host, matching the compose stack, so nothing has to know it
                     # is running in CI.
@@ -415,10 +475,12 @@ jobs:
                       return 1
                   }
                   primary() { docker exec mongo mongosh --quiet --eval 'db.hello().isWritablePrimary' | grep -q true; }
-                  # Pinned to 9.0.4, the image the backend pins: it carries SERVER-131779, so mongod
+                  # The backend's `database` image, read from its checkout: it carries SERVER-131779, so mongod
                   # boots on the Linux kernels >= 6.19 that runners have.
+                  mongo_image=$(sed -n -E 's#^ +image: (docker\.io/library/mongo:[^ ]+).*#\1#p' "$BACKEND_PATH/compose.yaml" | head -1)
+                  test -n "$mongo_image" || { echo "::error::no mongo image in the backend's compose.yaml"; exit 1; }
                   docker run -d --name mongo -p 27017:27017 \
-                      docker.io/library/mongo:9.0.4@sha256:452bdaf2127b8ff851e31410a267809b9829eded219979f2210e7c7efb85a058 \
+                      "$mongo_image" \
                       --replSet rs0 --bind_ip_all
                   wait_for 'the server answering a ping' \
                       docker exec mongo mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok'
@@ -436,28 +498,37 @@ jobs:
             # https://caddyserver.com/docs/caddyfile/directives/reverse_proxy
             - name: Start the webhook sink's TLS door
               run: |
-                  # caddy:2.10.2-alpine
+                  # The backend's `webhook-tester-tls` image, read from its checkout.
+                  caddy_image=$(sed -n -E 's#^ +image: (docker\.io/library/caddy:[^ ]+).*#\1#p' "$BACKEND_PATH/compose.override.yaml" | head -1)
+                  test -n "$caddy_image" || { echo "::error::no caddy image in the backend's compose.override.yaml"; exit 1; }
                   docker run -d --name webhook-tls --network host \
                       -e WEBHOOK_TLS_PORT=3070 -e WEBHOOK_UPSTREAM=127.0.0.1:3071 \
                       -v "$GITHUB_WORKSPACE/$BACKEND_PATH/docker/webhook-tester-tls.Caddyfile:/etc/caddy/Caddyfile:ro" \
                       -v "$GITHUB_WORKSPACE/$BACKEND_PATH/scenarios/support/tls:/certs:ro" \
-                      caddy@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d \
+                      "$caddy_image" \
                       caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
 
-            # The specs are written against the seed dataset, so the database has to hold it
-            # before anything starts — and `cy.restore()` re-runs the seed between specs, which
-            # is what `LIVE_RESET_COMMAND` above runs.
+            # The schema (indexes) has to be in place before anything starts. The shop itself is
+            # built by the backend entry at boot and replayed by `cy.restore()` (see
+            # `LIVE_RESET_COMMAND` above), so only the antibot entry, whose backend is `e2e:serve`,
+            # still seeds here: it builds nothing at boot and reseeds by command.
             #
             # `host` is a PREFIX runner, not a suffix: it exports the localhost database and cache
             # variables and then invokes `npm run` with whatever follows the `--`. There is no
             # `db:bootstrap:host` script to call.
-            - name: Migrate and seed
+            - name: Migrate (and seed, for the antibot entry)
               working-directory: ${{ env.BACKEND_PATH }}
               env:
                   # `host` already points the database and cache at 127.0.0.1. `development` is what
                   # lets the seeder use its public demo passwords.
                   NODE_ENV: development
-              run: npm run host -- db:bootstrap
+                  SHARD: ${{ matrix.shard }}
+              run: |
+                  if [ "$SHARD" = antibot ]; then
+                      npm run host -- db:bootstrap
+                  else
+                      npm run host -- db:sync -- --prune
+                  fi
 
             # Umami seeds a fixed admin account on first boot but offers no env var for its
             # credentials, and no way to pre-create a website. The backend's own init script does
@@ -495,10 +566,18 @@ jobs:
                   NODE_ANTIBOT_ALTCHA_COST: ${{ matrix.shard == 'antibot' && '1000' || '' }}
                   # The login check engages at half this budget; every other entry keeps the job's own.
                   NODE_AUTH_RATE_LIMIT_MAX: ${{ matrix.shard == 'antibot' && '6' || '1000' }}
-              # `e2e:serve` is `start` plus the mark that makes boot refuse a real SMTP host, so a
-              # live run cannot send mail. `host` is a prefix runner (see the seed step).
+                  # The `e2e:live` entry serves `/__test/*` with no login, so it refuses any host but
+                  # loopback. Empty (read as unset) for the antibot entry, whose `e2e:serve` has no such routes.
+                  NODE_HOST: ${{ matrix.shard == 'antibot' && '' || '127.0.0.1' }}
+                  SHARD: ${{ matrix.shard }}
+              # `e2e:live` is `start` plus the mark that makes boot refuse a real SMTP host (so a
+              # live run cannot send mail) plus the shop, built before it listens and replayed by
+              # `POST /__test/restore`. The antibot entry runs plain `e2e:serve` and reseeds by
+              # command: its login budget of 6 would stop the in-process build.
+              # `host` is a prefix runner (see the migrate step).
               run: |
-                  npm run host -- e2e:serve > "$GITHUB_WORKSPACE/backend.log" 2>&1 &
+                  if [ "$SHARD" = antibot ]; then entry=e2e:serve; else entry=e2e:live; fi
+                  npm run host -- "$entry" > "$GITHUB_WORKSPACE/backend.log" 2>&1 &
                   echo $! > "$GITHUB_WORKSPACE/backend.pid"
                   # The backend only publishes jobs to RabbitMQ (NODE_RABBITMQ_URL, above); this is what
                   # takes them. Without it no mail reaches Mailpit and `cy.emailTo()` waits for nothing.
@@ -511,9 +590,11 @@ jobs:
                   echo $! > "$GITHUB_WORKSPACE/worker-heavy.pid"
 
             # Nothing downstream retries a connection, so without this the first spec would race
-            # the server's startup and fail on a network error rather than on an assertion.
+            # the server's startup and fail on a network error rather than on an assertion. The
+            # `e2e:live` entry listens only after it has built the shop and the workers have drained
+            # its jobs, so the budget covers that (about half a minute on a laptop).
             - name: Wait for the backend
-              run: npx wait-on http://localhost:3000 tcp:127.0.0.1:3010 tcp:127.0.0.1:3011 tcp:127.0.0.1:3070 --timeout 120000
+              run: npx wait-on http://127.0.0.1:3000 tcp:127.0.0.1:3010 tcp:127.0.0.1:3011 tcp:127.0.0.1:3070 --timeout 300000
 
             # Before spending minutes on Cypress: are the two checkouts still the same pair? A
             # forked `openapi.yaml` makes the run fail on shapes rather than on behaviour, which
@@ -533,6 +614,8 @@ jobs:
             # arrangement the spec exists to police.
             - name: Run e2e tests against the live backend
               env:
+                  # The antibot entry reseeds by command; every other entry asks its backend to restore.
+                  LIVE_RESET_COMMAND: ${{ matrix.shard == 'antibot' && env.ANTIBOT_RESET_COMMAND || env.LIVE_RESET_COMMAND }}
                   # `cy.emailTo()` reads the Mailpit service; `cy.restore()` empties it.
                   MAILPIT_URL: http://localhost:8025
                   VITE_UMAMI_SRC: http://localhost:3080/script.js

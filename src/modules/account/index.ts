@@ -33,7 +33,6 @@ export { default as ProfileExportData } from './components/ProfileExportData.vue
 export { default as ProfilePasswordChange } from './components/ProfilePasswordChange.vue';
 export { default as ProfileSessions } from './components/ProfileSessions.vue';
 export { default as ProfileTwoFactor } from './components/ProfileTwoFactor.vue';
-export { default as PurchaseHoldNotice } from './components/PurchaseHoldNotice.vue';
 export { default as TermsAcceptanceCheckbox } from './components/TermsAcceptanceCheckbox.vue';
 export { default as TwoFactorBackupCodes } from './components/TwoFactorBackupCodes.vue';
 export { default as TwoFactorEnroll } from './components/TwoFactorEnroll.vue';

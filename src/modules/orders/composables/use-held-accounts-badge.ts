@@ -1,30 +1,32 @@
 /**
  * @module
- * The count the users nav entry wears: live accounts flagged for review that nobody has acted on.
- * Read from the users list's own total, for a person who may read users, on the shared badge
- * triggers. It is not in the shop summary: `users` is a core module and names no shop code.
+ * The count the held-accounts nav entry wears: accounts flagged for review that nobody has acted
+ * on. Read from the held-accounts list's own total, for a person who may read purchase holds, on
+ * the shared badge triggers.
  */
 import { computed } from 'vue';
 import type { Ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { useBadgeRefresh } from '@/kernel/use-badge-refresh.ts';
-import { useUsersBadgeStore } from '../badge-store';
+import { useHeldAccountsBadgeStore } from '../held-accounts-badge-store';
 
 /**
  * Starts the badge for the shell: call it once, from the nav entry's `badge` accessor.
  *
  * @returns The number to wear, or `undefined` while there is nothing to show.
  */
-export const useReviewBadge = (): Ref<number | undefined> => {
-    const store = useUsersBadgeStore();
+export const useHeldAccountsBadge = (): Ref<number | undefined> => {
+    const store = useHeldAccountsBadgeStore();
 
     const session = useSessionStore();
 
     const { reviewTotal } = storeToRefs(store);
 
     useBadgeRefresh({
-        readerId: computed(() => (session.can('read', 'User') ? session.viewer?.id : undefined)),
+        readerId: computed(() =>
+            session.can('read', 'PurchaseHold') ? session.viewer?.id : undefined
+        ),
         read: (forced) => store.loadReviewTotal(forced),
         clear: () => {
             reviewTotal.value = undefined;

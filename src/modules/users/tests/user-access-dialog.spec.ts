@@ -212,8 +212,6 @@ describe('UserAccessDialog — what the picker offers', () => {
                 role: 'customer',
                 active: true,
                 actions: userActionsOf({
-                    placePurchaseHold: true,
-                    liftPurchaseHold: true,
                     activate: true,
                     deactivate: true
                 })

@@ -20,13 +20,11 @@ management — is answered through that one prompt.
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Subdomain** | `generic` — A solved problem. Modelling effort here would be waste.                                                                                             |
 | **Stores**    | `account-auth` · `account-profile` · `account-sessions` · `account-oauth-providers` · `account-oauth-links` · `account-two-factor` · `account-deletion-restore` |
-| **Publishes** | `PurchaseHoldNotice`                                                                                                                                            |
 
 ## Its neighbourhood
 
 The context map is drawn once, in [the whole map](./start.md#the-whole-map).
 
-- `cart` → **published-language** — Mounts `PurchaseHoldNotice`; the checkout never reads an account store.
 - → `users` **published-language** — Validates every form against `usersSchema`/`usersPasswordSchema` — shared field rules, not a shared store.
 
 ## The story
@@ -74,11 +72,7 @@ the same pair shares only the validation vocabulary, and the server remains the 
 because the two sides genuinely have different relationships to the same data.
 :::
 
-The `index.ts` next to the manifest publishes stores and components, and `cart`'s checkout mounts
-one: `PurchaseHoldNotice`. A component is the narrowest thing a sibling can be handed — the
-checkout renders a purchase hold without learning what a hold record is.
-
-The profile page owns a `profile-sections` slot, and panels other modules contribute fill it:
+The profile page owns a `profile-sections` slot, and panels other modules contribute fill it ([`orders`](./orders.md#held-accounts) puts the buyer's purchase-hold notice there):
 [`addresses`](./addresses.md) puts the address book there, so a build without that module simply
 has no address section and this module never names it.
 

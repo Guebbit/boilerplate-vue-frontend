@@ -55,9 +55,7 @@ const router = createRouter({
  * @param items - The rows the search answers; one default user when omitted.
  * @returns The mounted wrapper.
  */
-const mountWithRows = async (
-    items: (ReturnType<typeof aUser> & { purchaseHeld?: true })[] = [aUser()]
-) => {
+const mountWithRows = async (items: ReturnType<typeof aUser>[] = [aUser()]) => {
     vi.mocked(searchUsers).mockResolvedValue(
         asStub<Awaited<ReturnType<typeof searchUsers>>>(
             contractResponse(schemas.SearchUsersResponse, {
@@ -122,67 +120,6 @@ describe('UsersList — sorting from the header', () => {
         expect(headOf(wrapper, 'Active')?.classes()).not.toContain('v-data-table__th--sortable');
         expect(headOf(wrapper, 'Email')?.classes()).toContain('v-data-table__th--sortable');
         expect(headOf(wrapper, 'Created at')?.classes()).toContain('v-data-table__th--sortable');
-    });
-});
-
-describe('UsersList — the purchase-hold filter', () => {
-    it('sends purchaseHold: true to the API once picked, and nothing for "Any"', async () => {
-        const wrapper = await mountWithRows();
-        const store = useUsersStore();
-
-        expect(store.filters.purchaseHold).toBeUndefined();
-
-        store.filters.purchaseHold = true;
-        await wrapper.get('form').trigger('submit');
-        await flushPromises();
-
-        expect(searchUsers).toHaveBeenLastCalledWith(
-            expect.objectContaining({ purchaseHold: true })
-        );
-    });
-
-    it('marks a row whose checkout is paused', async () => {
-        const wrapper = await mountWithRows([{ ...aUser({ id: 'u9' }), purchaseHeld: true }]);
-
-        expect(wrapper.get('[data-test=row-purchase-hold]').text()).toBe('Checkout paused');
-    });
-
-    it('marks no row that is free to buy', async () => {
-        const wrapper = await mountWithRows();
-
-        expect(wrapper.find('[data-test=row-purchase-hold]').exists()).toBe(false);
-    });
-});
-
-describe('UsersList — the needs-review filter', () => {
-    it('sends purchaseHoldReview: true to the API once picked, and nothing for "Any"', async () => {
-        const wrapper = await mountWithRows();
-        const store = useUsersStore();
-
-        expect(store.filters.purchaseHoldReview).toBeUndefined();
-
-        store.filters.purchaseHoldReview = true;
-        await wrapper.get('form').trigger('submit');
-        await flushPromises();
-
-        expect(searchUsers).toHaveBeenLastCalledWith(
-            expect.objectContaining({ purchaseHoldReview: true })
-        );
-    });
-
-    it('marks a flagged row, whether or not a hold is still running', async () => {
-        const wrapper = await mountWithRows([
-            aUser({ id: 'u9', purchaseHoldFlaggedAt: '2026-10-19T10:00:00.000Z' })
-        ]);
-
-        expect(wrapper.get('[data-test=row-needs-review]').text()).toBe('Needs review');
-        expect(wrapper.find('[data-test=row-purchase-hold]').exists()).toBe(false);
-    });
-
-    it('marks no row that was never flagged', async () => {
-        const wrapper = await mountWithRows();
-
-        expect(wrapper.find('[data-test=row-needs-review]').exists()).toBe(false);
     });
 });
 
@@ -340,8 +277,6 @@ describe('UsersList — the row actions follow each row’s own `actions`', () =
                 id: 'u1',
                 username: 'customer',
                 actions: userActionsOf({
-                    placePurchaseHold: true,
-                    liftPurchaseHold: true,
                     activate: true,
                     deactivate: true
                 })

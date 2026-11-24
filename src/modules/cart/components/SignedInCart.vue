@@ -22,6 +22,7 @@ import { storeToRefs } from 'pinia';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { useOrderLink } from '@/kernel/order-link.ts';
 import { linkIfRouted } from '@/kernel/route-link.ts';
+import { useSlot } from '@/kernel/slots.ts';
 import { useCartStore } from '../store.ts';
 import { useLineWarningText } from '../composables/use-line-warning-text';
 /**
@@ -55,7 +56,6 @@ import TourButton from '@/ui/molecules/TourButton.vue';
 import MergeReportAlert from './MergeReportAlert.vue';
 import { ShippingSelector } from '@/modules/delivery';
 import { PaymentMethodSelector } from '@/modules/payments';
-import { PurchaseHoldNotice } from '@/modules/account';
 import { AddressPicker } from '@/modules/addresses';
 import { useProductLines } from '@/modules/products';
 
@@ -68,6 +68,11 @@ const { t } = useI18n();
  * Router, for the post-checkout navigation to the new order's own page.
  */
 const router = useRouter();
+
+/**
+ * What other modules contribute above the cart's lines (the purchase-hold notice, from `orders`).
+ */
+const cartNotices = useSlot('cart-notices');
 
 /**
  * Toast notifications.
@@ -570,10 +575,16 @@ onMounted(() =>
             </v-alert>
 
             <!--
-                A purchase hold pauses new orders only. The banner reads the buyer's own record,
-                so it shows before a checkout is tried as well as after one is refused.
+                What other modules say about the buyer's account before they order: today, that a
+                purchase hold pauses new orders. A notice reads the buyer's own record, so it shows
+                before a checkout is tried as well as after one is refused.
             -->
-            <PurchaseHoldNotice :refresh-signal="holdSignal" />
+            <component
+                :is="notice"
+                v-for="(notice, index) in cartNotices"
+                :key="index"
+                :refresh-signal="holdSignal"
+            />
 
             <!--
                 CART_OPEN_ORDER_LIMIT_REACHED names the unpaid orders in the way: the fix is paying or

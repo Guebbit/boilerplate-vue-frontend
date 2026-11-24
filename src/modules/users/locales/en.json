@@ -41,18 +41,10 @@
         "button-access": "Manage access",
         "button-access-named": "Manage access for {name}",
         "success-access-update": "User access updated",
-        "filter-purchase-hold": "Purchase hold",
-        "filter-purchase-hold-all": "Any",
-        "filter-purchase-hold-yes": "Checkout paused",
-        "chip-purchase-hold": "Checkout paused",
-        "filter-needs-review": "Review",
-        "filter-needs-review-all": "Any",
-        "filter-needs-review-yes": "Needs review",
         "chip-erases-on": "Erases on {date}",
         "confirm-restore-scheduled-title": "Restore an account its owner deleted?",
         "confirm-restore-scheduled": "{name} asked for this account to be erased. Erasure is their right under the GDPR and their own choice. Restore it only if they asked you to, for example through support. They will get an email saying it was restored.",
-        "button-confirm-restore-scheduled": "Restore anyway",
-        "chip-needs-review": "Needs review"
+        "button-confirm-restore-scheduled": "Restore anyway"
     },
     "users-form": {
         "email-invalid": "Check your email address for typos or a missing domain",
@@ -87,19 +79,7 @@
         "button-manage-access": "Manage access",
         "success-access-update": "User access updated",
         "button-history": "History",
-        "label-purchase-hold": "Purchase hold",
-        "purchase-hold-none": "None",
-        "purchase-hold-staff": "Paused by staff until {date}, set {setAt}.",
-        "purchase-hold-note": "Note: {note}",
-        "purchase-hold-automatic": "Paused after repeated cancellations until {date}, set {setAt}.",
-        "label-review": "Review",
-        "needs-review": "Needs review since {date}: the shop's rule flagged this account after repeated cancellations. Setting or lifting a hold marks it reviewed.",
-        "button-mark-reviewed": "Mark as reviewed",
-        "button-pause-checkout": "Pause checkout",
-        "button-lift-hold": "Lift the hold",
-        "success-hold-set": "Checkout paused.",
-        "success-hold-lifted": "Purchase hold on {name} lifted. The count of cancellations starts again from now.",
-        "success-marked-reviewed": "{name} marked as reviewed. The count of cancellations starts again from now."
+        "button-pause-checkout": "Pause checkout"
     },
     "user-create-page": {
         "page-title": "Create user",
@@ -146,15 +126,5 @@
     },
     "navigation": {
         "label-users-list": "@:users.user @:generic.list"
-    },
-    "user-purchase-hold-dialog": {
-        "title": "Pause checkout for {name}",
-        "intro": "They can still pay for, cancel and return orders they already have. They cannot place a new order until the hold ends or you lift it.",
-        "label-until": "Hold ends on",
-        "hint-until": "The hold ends at the close of this day (UTC).",
-        "error-until": "Pick a day from tomorrow on.",
-        "label-note": "Note for the buyer (optional)",
-        "hint-note": "Shown to them with the refusal. Write it as if they read it, and say how to contest it.",
-        "button-confirm": "Pause checkout"
     }
 }

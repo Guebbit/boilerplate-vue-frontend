@@ -175,7 +175,8 @@
     },
     "navigation": {
         "label-orders": "Orders",
-        "label-sales-orders": "Sales orders"
+        "label-sales-orders": "Sales orders",
+        "label-held-accounts": "Held accounts"
     },
     "order-timeline": {
         "title": "History",
@@ -327,5 +328,60 @@
         "success": "Shipping address corrected.",
         "error-required": "This field is required",
         "error-too-long": "Too long: {max} characters at most"
+    },
+    "user-purchase-hold-dialog": {
+        "title": "Pause checkout for {name}",
+        "intro": "They can still pay for, cancel and return orders they already have. They cannot place a new order until the hold ends or you lift it.",
+        "label-until": "Hold ends on",
+        "hint-until": "The hold ends at the close of this day (UTC).",
+        "error-until": "Pick a day from tomorrow on.",
+        "label-note": "Note for the buyer (optional)",
+        "hint-note": "Shown to them with the refusal. Write it as if they read it, and say how to contest it.",
+        "button-confirm": "Pause checkout"
+    },
+    "purchase-hold-notice": {
+        "title": "Checkout is paused for your account",
+        "reason-repeated_cancellations": "Several of your orders were cancelled or left unpaid in a short time, so we paused new orders as a precaution. It lasts at most 7 days and lifts by itself on {date}, or sooner once we have looked at it.",
+        "reason-staff": "Our team paused new orders on your account until {date}.",
+        "still-allowed": "You can still pay for, cancel or return the orders you already have, and use your account as usual.",
+        "contest": "If you think this is a mistake, tell us and a person will review it.",
+        "contact-us": "Contact us"
+    },
+    "held-accounts-page": {
+        "page-title": "Held accounts",
+        "table-caption": "Held accounts",
+        "empty": "No account is held or flagged.",
+        "column-username": "Username",
+        "column-email": "Email",
+        "column-hold": "Checkout",
+        "column-review": "Review",
+        "column-actions": "Actions",
+        "filter-held": "Purchase hold",
+        "filter-held-all": "Any",
+        "filter-held-yes": "Checkout paused",
+        "filter-review": "Review",
+        "filter-review-all": "Any",
+        "filter-review-yes": "Needs review",
+        "chip-held": "Checkout paused",
+        "chip-review": "Needs review since {date}",
+        "hold-none": "Not paused",
+        "hold-staff": "Paused by staff until {date}, set {setAt}.",
+        "hold-automatic": "Paused after repeated cancellations until {date}, set {setAt}.",
+        "hold-note": "Note: {note}",
+        "title-place": "Pause checkout for an account",
+        "label-account": "Account",
+        "button-place": "Pause checkout",
+        "button-place-row": "Pause checkout",
+        "button-replace": "Replace the hold",
+        "button-place-named": "Pause checkout for {name}",
+        "button-lift": "Lift the hold",
+        "button-lift-named": "Lift the hold on {name}",
+        "button-mark-reviewed": "Mark as reviewed",
+        "button-mark-reviewed-named": "Mark {name} as reviewed",
+        "button-view": "View",
+        "button-view-named": "View {name}",
+        "success-hold-set": "Checkout paused.",
+        "success-hold-lifted": "Purchase hold on {name} lifted. The count of cancellations starts again from now.",
+        "success-marked-reviewed": "{name} marked as reviewed. The count of cancellations starts again from now."
     }
 }
