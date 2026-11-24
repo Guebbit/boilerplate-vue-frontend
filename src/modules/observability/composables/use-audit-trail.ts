@@ -71,11 +71,11 @@ export const useAuditTrail = (endpoint: AuditEndpoint): UseAuditTrailReturn => {
                       outcome: filters.outcome,
                       since: filters.since ? new Date(filters.since).toISOString() : undefined,
                       /**
-                       * `target` and `ownOrder` exist on the shop trail only. An unticked box
-                       * sends nothing, not `false`: that would hide the flagged rows.
+                       * `target` and `flag` exist on the shop trail only. No chosen flag sends
+                       * nothing.
                        */
                       target: filters.target || undefined,
-                      ownOrder: filters.ownOrder ? true : undefined,
+                      flag: filters.flag,
                       page: filters.page,
                       pageSize: filters.pageSize
                   }),
@@ -104,7 +104,7 @@ export const useAuditTrail = (endpoint: AuditEndpoint): UseAuditTrailReturn => {
      * Resolves with nothing: every consumer reads the state refs, and the rejection is already
      * swallowed into `error` by {@link useAsyncAction}.
      *
-     * @param filters - Actor/action/outcome/since/target/ownOrder criteria and the page to read.
+     * @param filters - Actor/action/outcome/since/target/flag criteria and the page to read.
      * @returns A promise resolving once `entries`/`total`/`pages`, or `error`, are set.
      */
     const fetchPage = (filters: AdminAuditFilters = {}) => run(filters).then(() => undefined);

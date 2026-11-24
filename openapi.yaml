@@ -2377,12 +2377,12 @@ paths:
             type: string
             format: date-time
           description: Return events strictly after this ISO-8601 timestamp — an exclusive bound
-        - name: ownOrder
+        - name: flag
           in: query
           required: false
           schema:
-            type: boolean
-          description: Filter by whether the action was taken on the caller's own order. `true` keeps only the entries flagged `metadata.ownOrder`; `false` keeps the rest. Absent keeps both.
+            $ref: "#/components/schemas/AuditFlag"
+          description: Keep only the entries carrying this flag, i.e. `metadata.<flag>` is `true`. Absent keeps every entry. A project that no module adds a flag to has no such parameter.
         - $ref: "#/components/parameters/PageParam"
         - $ref: "#/components/parameters/PageSizeParam"
       responses:
@@ -10175,7 +10175,7 @@ paths:
         - Payments
       summary: Refund a payment
       description: |-
-        Returns money without touching the order's status — the operator action for a goodwill refund, and the second half of "cancel and refund" when a client sends both. Needs `create:Refund`. Refunding one's own order is allowed and the audit row is flagged `ownOrder`. Without a body it returns everything still refundable; with an `amount` it returns that part, and the payment stays `succeeded` until the parts add up to what was paid. Each call is one `Refund` record on the payment. Answers 201 with the new `Refund` record and its address in `Location`; read the payment again (`GET /payments/{id}`) for the running total. The reservation of the amount is conditional on the payment still having that much left, so a double submit cannot return the money twice — the second call answers 409 (nothing left to refund) or 422 (asks for more than is left). A refund still open counts against what is left, so a second partial refund beside it is allowed while money remains.
+        Returns money without touching the order's status — the operator action for a goodwill refund, and the second half of "cancel and refund" when a client sends both. Needs `create:Refund`. Refunding one's own order is allowed and the audit row is flagged `ownOrder` (`GET /audit?flag=ownOrder`). Without a body it returns everything still refundable; with an `amount` it returns that part, and the payment stays `succeeded` until the parts add up to what was paid. Each call is one `Refund` record on the payment. Answers 201 with the new `Refund` record and its address in `Location`; read the payment again (`GET /payments/{id}`) for the running total. The reservation of the amount is conditional on the payment still having that much left, so a double submit cannot return the money twice — the second call answers 409 (nothing left to refund) or 422 (asks for more than is left). A refund still open counts against what is left, so a second partial refund beside it is allowed while money remains.
         The 201 is the answer for every outcome of the record the request wrote; its `status` carries the result. `succeeded`: the money is back. `failed`: the provider refused, the record is kept and counts against what is left, and it is either retried by the refund sweep or, when `actions.settleRefundByHand` lists it, final and waiting for the money to be returned another way. `pending`: hand-paid money waiting for an operator. A refusal is never a 5xx. The reason of a refusal (`failureReason`) is sent to `display:Payment` callers only.
         On a hand-paid payment (cash, a transfer) the record is only OPENED: it stays `pending` and the payment's `actions.settleRefundByHand` lists it, because nobody here can tell the money went back. `POST /payments/{id}/refunds/{refundId}/settle` is what confirms it.
         With `paidOutside` the staff member says the money was already given back outside the application (cash at the counter, a bank transfer). That is the one way to refund a payment without sending anything to its provider, on a card payment or a hand-paid one: the 201 is a `succeeded` record with `settledByHand`, opened and settled in one step, so the credit note, the order's state and the buyer's mail follow as for any refund and no provider is asked. It is staff's word and is not policed: a refund goes back by the buyer's own means of payment unless they agreed otherwise (Directive 2011/83/EU Art. 13(1)). The same checks apply (amount, an open dispute, what is left). The audit row is `admin.payment.refund_settled_by_hand`.
@@ -10577,7 +10577,7 @@ paths:
         - Payments
       summary: Record a payment on an order
       description: |-
-        The payment is a child of the order: Solidus' `POST /api/orders/{number}/payments`. An admin recording money the card provider never saw — cash at the counter, a phone order paid by transfer, a bank transfer that landed. Recording one's own order is allowed and the audit row is flagged `ownOrder`. Writes the payment as `manual` and runs it through the same settlement `POST /payments/{id}/confirm` does: the order moves `pending → paid`, stock commits, and `ORDER_STATUS_CHANGED` and `PAYMENT_SUCCEEDED` fire as usual. The amount is always the order's own total — there is no partial or over-payment here, those are handled by hand, off-system. Answers 201 when the payment row is new, and 200 when it converted a row that already existed: a card intent nobody paid, or the open payment of a `bank_transfer` order (the very payment being recorded).
+        The payment is a child of the order: Solidus' `POST /api/orders/{number}/payments`. An admin recording money the card provider never saw — cash at the counter, a phone order paid by transfer, a bank transfer that landed. Recording one's own order is allowed and the audit row is flagged `ownOrder` (`GET /audit?flag=ownOrder`). Writes the payment as `manual` and runs it through the same settlement `POST /payments/{id}/confirm` does: the order moves `pending → paid`, stock commits, and `ORDER_STATUS_CHANGED` and `PAYMENT_SUCCEEDED` fire as usual. The amount is always the order's own total — there is no partial or over-payment here, those are handled by hand, off-system. Answers 201 when the payment row is new, and 200 when it converted a row that already existed: a card intent nobody paid, or the open payment of a `bank_transfer` order (the very payment being recorded).
         A transfer that arrives after its order was canceled is recorded too, onto the payment the cancel closed: the money is real, the order cannot be paid any more, so it answers 200 with the payment `succeeded` and a refund record left open (a hand-paid refund is returned by the operator, off-system, and then marked done).
         Requires a session that has re-proved itself within the last few minutes — a valid-but-stale token answers 401 with `errors[].code` `REAUTH_REQUIRED`, and the caller re-authenticates and retries the same request.
       operationId: recordOrderPayment
@@ -18680,8 +18680,9 @@ components:
             declared-properties object would be validated closed by the generated schema.
             Keys with a fixed meaning across actions:
 
-            - `ownOrder` (boolean): `true` when staff acted on an order they placed
-              themselves; absent otherwise. Filter with `GET /audit?ownOrder=`.
+            - a flag a module defines (boolean): written `true` when its condition
+              holds, absent otherwise. Where the `flag` query parameter exists, it
+              filters by these.
             - `changes` (object): an `*.updated` action's non-personal fields that moved,
               `{ <field>: { from, to } }`; a side that is unset is the absent key, never `null`.
             - `changedFields` (string[]): an `*.updated` action's free-text and personal
@@ -18708,6 +18709,11 @@ components:
             $ref: "#/components/schemas/AuditEntryItem"
         meta:
           $ref: "#/components/schemas/PaginationMeta"
+    AuditFlag:
+      type: string
+      maxLength: 64
+      enum:
+        - ownOrder
     AuditEntriesResponse:
       type: object
       additionalProperties: false

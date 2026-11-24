@@ -6,15 +6,17 @@
  */
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
+import { VSelect } from 'vuetify/components';
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
 import { createPinia, setActivePinia } from 'pinia';
-import { listObservabilityAuditEntries, listAuditEntries } from '@api';
+import { AuditFlag, listObservabilityAuditEntries, listAuditEntries } from '@api';
 import * as schemas from '@api/schemas';
 import AdminAuditTab from '../components/AdminAuditTab.vue';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
+import { emitOn } from '../../../../tests/support/unit/mounted-vm.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import {
     contractBody,
@@ -59,6 +61,19 @@ beforeEach(() => {
     return router.push('/en/audit').then(() => loadLocale('en'));
 });
 
+/**
+ * Picks a flag in the flag select. Vuetify's select has no native control to drive, so the test
+ * sets the model the form reads, on the one select labelled "Flag".
+ */
+const chooseFlag = (wrapper: ReturnType<typeof mountTab>, flag: AuditFlag) => {
+    const select = wrapper
+        .findAllComponents(VSelect)
+        .find((candidate) => candidate.props('label') === 'Flag');
+    if (!select) throw new Error('the flag select is not on screen');
+    emitOn(select, 'update:modelValue', flag);
+    return flushPromises();
+};
+
 describe('endpoint selection', () => {
     it('reads GET /observability/audit for the platform endpoint, on mount', () => {
         mountTab({ endpoint: 'platform' });
@@ -96,7 +111,7 @@ describe('endpoint selection', () => {
                 expect.not.objectContaining({ target: 'o1' })
             );
             expect(wrapper.find('[data-test=filter-target]').exists()).toBe(false);
-            expect(wrapper.find('[data-test=filter-own-order]').exists()).toBe(false);
+            expect(wrapper.find('[data-test=filter-flag]').exists()).toBe(false);
         });
     });
 });
@@ -120,7 +135,7 @@ describe('the filter form', () => {
     });
 });
 
-describe('the target and own-order filters (shop trail)', () => {
+describe('the target and flag filters (shop trail)', () => {
     it('lets the pre-filled target be edited, then searches on the new one', () => {
         const wrapper = mountTab({ endpoint: 'shop', target: 'o1' });
 
@@ -142,19 +157,19 @@ describe('the target and own-order filters (shop trail)', () => {
             });
     });
 
-    it('sends ownOrder=true once the box is ticked', () => {
+    it('sends the flag once one is chosen', () => {
         const wrapper = mountTab({ endpoint: 'shop' });
 
         return flushPromises()
             .then(() => {
                 vi.mocked(listAuditEntries).mockClear();
-                return wrapper.get('[data-test=filter-own-order] input').setValue(true);
+                return chooseFlag(wrapper, AuditFlag.ownOrder);
             })
             .then(() => wrapper.get('form').trigger('submit'))
             .then(() => flushPromises())
             .then(() => {
                 expect(listAuditEntries).toHaveBeenCalledWith(
-                    expect.objectContaining({ ownOrder: true })
+                    expect.objectContaining({ flag: AuditFlag.ownOrder })
                 );
             });
     });
@@ -165,13 +180,13 @@ describe('the target and own-order filters (shop trail)', () => {
         return flushPromises()
             .then(() => {
                 vi.mocked(listAuditEntries).mockClear();
-                return wrapper.get('[data-test=filter-own-order] input').setValue(true);
+                return chooseFlag(wrapper, AuditFlag.ownOrder);
             })
             .then(() => wrapper.get('[data-test=search-reset]').trigger('click'))
             .then(() => flushPromises())
             .then(() => {
                 expect(listAuditEntries).toHaveBeenLastCalledWith(
-                    expect.objectContaining({ target: undefined, ownOrder: undefined })
+                    expect.objectContaining({ target: undefined, flag: undefined })
                 );
             });
     });
@@ -278,8 +293,8 @@ const refundRow = (metadata: Record<string, unknown>) => ({
     metadata
 });
 
-describe('own money', () => {
-    it('badges a row whose metadata says ownOrder, and no other', () => {
+describe('a flagged row', () => {
+    it('badges a row whose metadata carries a flag, and no other', () => {
         vi.mocked(listAuditEntries).mockResolvedValueOnce(
             contractBody<Awaited<ReturnType<typeof listAuditEntries>>>(
                 schemas.ListAuditEntriesResponse,
@@ -292,8 +307,8 @@ describe('own money', () => {
         const wrapper = mountTab({ endpoint: 'shop' });
 
         return flushPromises().then(() => {
-            expect(wrapper.findAll('[data-test=audit-own-order]')).toHaveLength(1);
-            expect(wrapper.get('[data-test=audit-own-order]').text()).toBe('Own order');
+            expect(wrapper.findAll('[data-test=audit-flag-ownOrder]')).toHaveLength(1);
+            expect(wrapper.get('[data-test=audit-flag-ownOrder]').text()).toBe('Own order');
         });
     });
 });

@@ -8,7 +8,7 @@
  * come from `@types`, which re-exports the generated `@api` client types.
  * Only UI/composition-specific types belong here.
  */
-import type { ListAuditEntriesOutcome, ObservabilityMetricsPayload } from '@types';
+import type { AuditFlag, ListAuditEntriesOutcome, ObservabilityMetricsPayload } from '@types';
 
 /**
  * Identifies each tab in the Admin dashboard.
@@ -43,8 +43,8 @@ export interface AdminAuditFilters {
     since?: string;
     /** Shop trail only: the id of the record the action was taken on. */
     target?: string;
-    /** Shop trail only: `true` keeps the actions staff took on their own order. */
-    ownOrder?: boolean;
+    /** Shop trail only: keeps the entries carrying this flag (`metadata.<flag>` is `true`). */
+    flag?: AuditFlag;
     /** Requested page number, 1-based. */
     page?: number;
     /** Rows per page. */

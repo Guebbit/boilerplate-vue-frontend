@@ -19,7 +19,7 @@ import ListSearchActions from '@/ui/molecules/ListSearchActions.vue';
 import AuditMetadataDetail from './AuditMetadataDetail.vue';
 import { auditTargetLocation, shortTargetId } from '../audit-target.ts';
 import { useAuditTrail, type AuditEndpoint } from '../composables/use-audit-trail.ts';
-import { ListAuditEntriesOutcome } from '../enums.ts';
+import { AuditFlag, ListAuditEntriesOutcome } from '../enums.ts';
 import type { AuditEntryItem } from '@types';
 import type { AdminAuditFilters } from '../types.ts';
 import { EMPTY_VALUE, formatDateTime } from '@/infrastructure/utils/formatters.ts';
@@ -47,7 +47,7 @@ const props = defineProps<{
 const router = useRouter();
 
 /**
- * Whether the filters the platform trail's contract does not declare (`target`, `ownOrder`) show.
+ * Whether the filters the platform trail's contract does not declare (`target`, `flag`) show.
  */
 const isShop = computed(() => props.endpoint === 'shop');
 
@@ -100,7 +100,7 @@ const { sync: syncUrl } = useListUrlState({
         outcome: Object.values(ListAuditEntriesOutcome),
         since: 'string',
         target: 'string',
-        ownOrder: 'boolean'
+        flag: Object.values(AuditFlag)
     }
 });
 
@@ -140,6 +140,39 @@ const outcomeChoice = useAnyFilterChoice(
         filters.value.outcome = value;
     }
 );
+
+/**
+ * Options of the flag select: every flag the contract names, behind an "all entries" row whose
+ * value is `null` for the same reason as {@link outcomeOptions}.
+ *
+ * @returns The localized choices.
+ */
+const flagOptions = computed(() => [
+    { value: null, label: t('admin-page.audit-filter-flag-all') },
+    ...Object.values(AuditFlag).map((value) => ({
+        value,
+        label: t(`admin-page.audit-flag-${value}`)
+    }))
+]);
+
+/**
+ * The flag select's model: `null` (the "all" row) on screen, no `flag` filter in {@link filters}.
+ */
+const flagChoice = useAnyFilterChoice(
+    () => filters.value.flag,
+    (value) => {
+        filters.value.flag = value;
+    }
+);
+
+/**
+ * The flags a row carries, in the contract's order.
+ *
+ * @param item - The audit row.
+ * @returns Each flag whose `metadata.<flag>` is `true`.
+ */
+const flagsOf = (item: AuditEntryItem) =>
+    Object.values(AuditFlag).filter((flag) => item.metadata?.[flag] === true);
 
 /**
  * Selectable page sizes, bounded by the `maximum: 100` the contract declares — an option the API
@@ -271,11 +304,14 @@ void load();
                         :label="t('admin-page.audit-filter-target')"
                         hide-details
                     />
-                    <v-checkbox
+                    <v-select
                         v-if="isShop"
-                        v-model="filters.ownOrder"
-                        data-test="filter-own-order"
-                        :label="t('admin-page.audit-filter-own-order')"
+                        v-model="flagChoice"
+                        data-test="filter-flag"
+                        :items="flagOptions"
+                        item-title="label"
+                        item-value="value"
+                        :label="t('admin-page.audit-filter-flag')"
                         hide-details
                     />
                     <PageSizeSelect
@@ -314,15 +350,16 @@ void load();
             <template v-slot:[`item.action`]="{ item }">
                 <span class="inline-flex flex-wrap items-center gap-2">
                     {{ item.action }}
-                    <!-- Own money is allowed and recorded: the row says the actor was the buyer. -->
+                    <!-- A flag the row carries (e.g. own money: allowed, and recorded as such). -->
                     <v-chip
-                        v-if="item.metadata?.ownOrder === true"
+                        v-for="flag in flagsOf(item)"
+                        :key="flag"
                         size="x-small"
                         variant="tonal"
                         color="info"
-                        data-test="audit-own-order"
+                        :data-test="`audit-flag-${flag}`"
                     >
-                        {{ t('admin-page.audit-own-order') }}
+                        {{ t(`admin-page.audit-flag-${flag}`) }}
                     </v-chip>
                 </span>
                 <!-- What the entry recorded beyond the action: an update's changed fields, among others. -->
