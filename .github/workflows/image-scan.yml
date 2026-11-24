@@ -6,6 +6,7 @@ name: Image scan (SBOM + vulnerabilities)
 # What is scanned:
 #   production  the SPA behind nginx-unprivileged: `docker/Dockerfile.production`
 #   docs        the documentation site (nginx): `docker/Dockerfile.docs`
+#   published   the last released image, `ghcr.io/<repo>:latest` (the Monday run only; see `published` below)
 # Not scanned: `docker/Dockerfile`, the Vite dev server. It runs only in the dev stack
 # (`docker-compose.yml`); no production file uses it, so nothing ships it. The compose files pull
 # no third-party image, so there are no pinned digests to scan beside the two above.
@@ -155,11 +156,79 @@ jobs:
                   retention-days: 90
                   if-no-files-found: warn
 
+    # The Monday re-scan of the image `release.yml` last published. `release.yml` scans a release's image
+    # once, before its tag exists; a base-image CVE disclosed after that is only found here. It scans the
+    # registry digest `latest` points at, with no build: what runs is what is scanned. Nothing has been
+    # released yet on a fresh repo, so a missing `latest` is a notice, not a failure. Not on a push: a
+    # push builds nothing that was published. Gates on the schedule like the cells above.
+    published:
+        if: github.event_name != 'push'
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: read
+            packages: read # to pull a private GHCR package; a public one needs nothing
+        steps:
+            # Logs in to GHCR so a private package can be read; the token is the run's own.
+            # https://github.com/docker/login-action
+            - name: Log in to GHCR
+              uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+              with:
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ github.token }}
+
+            # `imagetools inspect` asks the registry for the manifest `latest` points at, with no pull.
+            # Only a "not found" answer means nothing is released yet; a login, permission or network
+            # error is printed and fails the job, so a broken re-scan is never read as a clean image.
+            # https://docs.docker.com/reference/cli/docker/buildx/imagetools/inspect/
+            - name: Resolve the digest behind latest
+              id: digest
+              env:
+                  REPO: ${{ github.repository }}
+              run: |
+                  image="ghcr.io/$(echo "$REPO" | tr '[:upper:]' '[:lower:]')"
+                  echo "image=$image" >> "$GITHUB_OUTPUT"
+                  if digest=$(docker buildx imagetools inspect "$image:latest" --format '{{.Manifest.Digest}}' 2>err.txt); then
+                    echo "digest=$digest" >> "$GITHUB_OUTPUT"
+                  elif grep -qiE 'not found|manifest unknown' err.txt; then
+                    echo "::notice::$image:latest does not exist yet: nothing has been released, nothing to re-scan"
+                  else
+                    cat err.txt >&2
+                    exit 1
+                  fi
+
+            # Grype pulls the digest from the registry (`registry:`), so what is scanned is the image
+            # `release.yml` published. Fixable High or worse fails the Monday run.
+            # https://github.com/anchore/scan-action
+            - name: Scan the published image with Grype
+              if: steps.digest.outputs.digest != ''
+              uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+              with:
+                  image: registry:${{ steps.digest.outputs.image }}@${{ steps.digest.outputs.digest }}
+                  fail-build: ${{ github.event_name == 'schedule' }}
+                  severity-cutoff: high
+                  only-fixed: true
+                  output-format: table
+                  output-file: grype-report.txt
+
+            - name: Show the report in the job summary
+              if: always() && steps.digest.outputs.digest != ''
+              env:
+                  REF: ${{ steps.digest.outputs.image }}@${{ steps.digest.outputs.digest }}
+              run: |
+                  {
+                    echo "### $REF (fixable findings)"
+                    echo '```'
+                    cat grype-report.txt 2>/dev/null || echo 'no report written'
+                    echo '```'
+                  } >> "$GITHUB_STEP_SUMMARY"
+
     image-scan-notify:
         # Only the scheduled run gates, so only it speaks. One issue, updated in place; shares
         # `notify-failure` with `mutation.yml`. Separate from the build job on purpose: this one
         # holds `issues: write`, that one runs a Docker build.
-        needs: [build-and-scan]
+        needs: [build-and-scan, published]
         if: ${{ !cancelled() && github.event_name == 'schedule' }}
         runs-on: ubuntu-latest
         timeout-minutes: 5
@@ -195,12 +264,17 @@ jobs:
                       const onlyTheScan = (job) =>
                           job.steps.filter((step) => step.conclusion === 'failure').every((step) => step.name === 'Scan the SBOM with Grype');
                       const list = (title, jobs) => (jobs.length ? [title, ...jobs.map((job) => `- ${cell(job)}`)].join('\n') : '');
+                      // The re-scan of the last released image is one plain job, not a matrix cell.
+                      const published = data.jobs.some((job) => job.name === 'published' && job.conclusion === 'failure')
+                          ? 'published image (ghcr.io latest): a fixable high finding, or the scan failed'
+                          : '';
                       // One issue per red streak, so a broken build and a CVE ride in the same body, each under its own heading.
                       core.setOutput(
                           'details',
                           [
                               list('Cells with a fixable high finding (tier / image):', failed.filter(onlyTheScan)),
-                              list('Cells that failed to build or scan (tier / image):', failed.filter((job) => !onlyTheScan(job)))
+                              list('Cells that failed to build or scan (tier / image):', failed.filter((job) => !onlyTheScan(job))),
+                              published
                           ]
                               .filter((part) => part !== '')
                               .join('\n\n')

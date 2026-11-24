@@ -82,9 +82,13 @@ FROM docker.io/nginx/nginx-unprivileged:1.31.9-alpine-slim@sha256:75e85a09b0f25b
 # `apk upgrade` stays for good: upstream builds the base image on its own schedule, so its Alpine
 # packages (openssl, zlib) can lag a fix that is already out. Upgraded here as root, then
 # back to uid 101 like the base image. Checked with `grype --only-fixed --fail-on high`.
+# `APK_REFRESH` is a cache key only (`release.yml` sets it to the ISO week): a new
+# value re-runs this layer, so a week's Alpine fixes land without re-pinning the base.
 # https://wiki.alpinelinux.org/wiki/Alpine_Package_Keeper#Upgrade_a_Running_System
 USER root
-RUN apk upgrade --no-cache
+ARG APK_REFRESH=unset
+RUN echo "apk refresh: ${APK_REFRESH}" \
+    && apk upgrade --no-cache
 USER 101
 
 # The entrypoint scripts write their files (`config.js`, `robots.txt`, `security.txt`, the robots

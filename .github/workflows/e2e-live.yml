@@ -208,6 +208,14 @@ jobs:
             # One backend commit for every slice. Slices start minutes apart, and a backend that moved in
             # between would give them different demo data (the same reason `resolve-backend` exists in ci.yml).
             backend-sha: ${{ steps.backend.outputs.sha }}
+            # The service images, as the backend's compose files pin them at `backend-sha`: the
+            # backend is the single source, so a bump there moves the live run with it.
+            redis-image: ${{ steps.images.outputs.redis }}
+            rabbitmq-image: ${{ steps.images.outputs.rabbitmq }}
+            webhook-tester-image: ${{ steps.images.outputs.webhook-tester }}
+            umami-db-image: ${{ steps.images.outputs.umami-db }}
+            mailpit-image: ${{ steps.images.outputs.mailpit }}
+            umami-image: ${{ steps.images.outputs.umami }}
         steps:
             # The tier branch of the backend: the nightly's `demo-shop`, else this run's own branch (a pull
             # request's base), else the backend's default branch.
@@ -225,6 +233,38 @@ jobs:
                   test -n "$sha" || sha=$(git ls-remote "$url" HEAD | cut -f1 || true)
                   test -n "$sha" || { echo "::error::could not resolve the sibling's branch"; exit 1; }
                   echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+
+            # `services:` cannot read a file, and the backend's checkout comes after the services start,
+            # so this step reads the two compose files from the API instead. The sed is the backend's own
+            # (`images` job of its ci.yml): the first `image:` line of that repository wins. Mongo and
+            # Caddy are not services here; their steps read the checkout.
+            # https://docs.github.com/en/rest/repos/contents#get-repository-content
+            - name: Read the service images from the backend's compose files
+              id: images
+              env:
+                  GH_TOKEN: ${{ secrets.SPEC_SIBLING_TOKEN || github.token }}
+                  REPOSITORY: ${{ vars.SPEC_SIBLING_REPO || 'Guebbit/boilerplate-node-backend' }}
+                  SHA: ${{ steps.backend.outputs.sha }}
+              run: |
+                  fetch() {
+                      gh api -H 'Accept: application/vnd.github.raw+json' "repos/${REPOSITORY}/contents/$1?ref=${SHA}"
+                  }
+                  base=$(fetch compose.yaml)
+                  overlay=$(fetch compose.override.yaml)
+                  image() {
+                      # $1 the compose text, $2 the image repository as the file spells it (regex).
+                      printf '%s\n' "$1" | sed -n -E "s#^ +image: ($2:[^ ]+).*#\1#p" | head -1
+                  }
+                  emit() {
+                      test -n "$2" || { echo "::error::no $1 image in the backend's compose files at ${SHA}"; exit 1; }
+                      echo "$1=$2" >> "$GITHUB_OUTPUT"
+                  }
+                  emit redis "$(image "$base" 'docker\.io/library/redis')"
+                  emit rabbitmq "$(image "$overlay" 'docker\.io/library/rabbitmq')"
+                  emit webhook-tester "$(image "$overlay" 'ghcr\.io/tarampampam/webhook-tester')"
+                  emit umami-db "$(image "$overlay" 'docker\.io/library/postgres')"
+                  emit mailpit "$(image "$overlay" 'docker\.io/axllent/mailpit')"
+                  emit umami "$(image "$overlay" 'ghcr\.io/umami-software/umami')"
 
             - name: Pick the tier
               id: tier
@@ -280,8 +320,8 @@ jobs:
         # after it starts, so the "Start Mongo" step below owns it.
         services:
             redis:
-                # redis:8
-                image: redis@sha256:718f745deb7dfefeac6eed7041fc7ec9476b50e61b247932682457c41adafa0e
+                # The backend's `cache` image, read by `plan`.
+                image: ${{ needs.plan.outputs.redis-image }}
                 ports:
                     - 6379:6379
                 options: >-
@@ -294,15 +334,18 @@ jobs:
             # the queue-backed paths (webhook delivery, mail jobs) never leave `pending` and a spec
             # that waits on them fails as a timeout rather than as a missing service.
             rabbitmq:
-                # rabbitmq:4-management
-                image: rabbitmq@sha256:6ec83ef56205ce7cc6f8a762f28fdeeab50f52e8f79becbac5a3a4c7293a379a
+                # The backend's `queue` image, read by `plan`.
+                image: ${{ needs.plan.outputs.rabbitmq-image }}
                 ports:
                     - 5672:5672
                     # The management API: the `e2e:live` entry reads the jobs a worker holds from it
                     # (`E2E_RABBITMQ_MANAGEMENT_URL` above) before it snapshots and restores.
                     - 15672:15672
+                # `su rabbitmq`: the image runs as root, and a ping before the first boot would create the
+                # Erlang cookie root-owned and kill the broker on `eacces`. The alpine image has no `gosu`;
+                # busybox `su` needs `-s` because the `rabbitmq` user's login shell is `nologin`.
                 options: >-
-                    --health-cmd "rabbitmq-diagnostics -q ping"
+                    --health-cmd "su rabbitmq -s /bin/sh -c 'rabbitmq-diagnostics -q ping'"
                     --health-interval 10s
                     --health-timeout 10s
                     --health-retries 10
@@ -313,8 +356,8 @@ jobs:
             # image is minimal, so "Wait for the backend" waits on the proxy's port instead.
             # https://github.com/tarampampam/webhook-tester
             webhook-tester:
-                # ghcr.io/tarampampam/webhook-tester:2.3.0
-                image: ghcr.io/tarampampam/webhook-tester@sha256:85818267b450d3d386cad6510c561e09b974183ed2832c373bc83b125fc1b221
+                # The backend's `webhook-tester` image, read by `plan`.
+                image: ${{ needs.plan.outputs.webhook-tester-image }}
                 ports:
                     - 3071:8080
                 env:
@@ -330,8 +373,8 @@ jobs:
             # either. Asking "how many rows exist" needs a real Umami with both trackers pointed
             # at it, which only this workflow has.
             umami-db:
-                # postgres:16-alpine
-                image: postgres@sha256:1a66d744c1b459e13b05a8fca341da84cb63383e99ce262210efee5a319d4551
+                # The backend's `umami-db` image, read by `plan`.
+                image: ${{ needs.plan.outputs.umami-db-image }}
                 ports:
                     - 5432:5432
                 env:
@@ -349,8 +392,8 @@ jobs:
             # in either repo names one. `cy.emailTo()` reads it over the HTTP API on 8025.
             # https://mailpit.axllent.org/docs/
             mailpit:
-                # axllent/mailpit:v1.31.2
-                image: axllent/mailpit@sha256:45e5823c8e8f4b948f62e7fac4558490b36992e25f4a8e9e8a8647eecba35624
+                # The backend's `mailpit` image, read by `plan`.
+                image: ${{ needs.plan.outputs.mailpit-image }}
                 ports:
                     - 1025:1025
                     - 8025:8025
@@ -360,8 +403,8 @@ jobs:
                     MP_SMTP_AUTH_ACCEPT_ANY: 'true'
                     MP_SMTP_AUTH_ALLOW_INSECURE: 'true'
             umami:
-                # ghcr.io/umami-software/umami:postgresql-v2.14.0
-                image: ghcr.io/umami-software/umami@sha256:29f3ce0013f7f3cfe19584bda254d1b6b6214ca47023b532e12d850505c1da9e
+                # The backend's `umami` image, read by `plan`.
+                image: ${{ needs.plan.outputs.umami-image }}
                 ports:
                     # 3080 on the host, matching the compose stack, so nothing has to know it
                     # is running in CI.
@@ -432,10 +475,12 @@ jobs:
                       return 1
                   }
                   primary() { docker exec mongo mongosh --quiet --eval 'db.hello().isWritablePrimary' | grep -q true; }
-                  # Pinned to 9.0.4, the image the backend pins: it carries SERVER-131779, so mongod
+                  # The backend's `database` image, read from its checkout: it carries SERVER-131779, so mongod
                   # boots on the Linux kernels >= 6.19 that runners have.
+                  mongo_image=$(sed -n -E 's#^ +image: (docker\.io/library/mongo:[^ ]+).*#\1#p' "$BACKEND_PATH/compose.yaml" | head -1)
+                  test -n "$mongo_image" || { echo "::error::no mongo image in the backend's compose.yaml"; exit 1; }
                   docker run -d --name mongo -p 27017:27017 \
-                      docker.io/library/mongo:9.0.4@sha256:452bdaf2127b8ff851e31410a267809b9829eded219979f2210e7c7efb85a058 \
+                      "$mongo_image" \
                       --replSet rs0 --bind_ip_all
                   wait_for 'the server answering a ping' \
                       docker exec mongo mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok'
@@ -453,12 +498,14 @@ jobs:
             # https://caddyserver.com/docs/caddyfile/directives/reverse_proxy
             - name: Start the webhook sink's TLS door
               run: |
-                  # caddy:2.10.2-alpine
+                  # The backend's `webhook-tester-tls` image, read from its checkout.
+                  caddy_image=$(sed -n -E 's#^ +image: (docker\.io/library/caddy:[^ ]+).*#\1#p' "$BACKEND_PATH/compose.override.yaml" | head -1)
+                  test -n "$caddy_image" || { echo "::error::no caddy image in the backend's compose.override.yaml"; exit 1; }
                   docker run -d --name webhook-tls --network host \
                       -e WEBHOOK_TLS_PORT=3070 -e WEBHOOK_UPSTREAM=127.0.0.1:3071 \
                       -v "$GITHUB_WORKSPACE/$BACKEND_PATH/docker/webhook-tester-tls.Caddyfile:/etc/caddy/Caddyfile:ro" \
                       -v "$GITHUB_WORKSPACE/$BACKEND_PATH/scenarios/support/tls:/certs:ro" \
-                      caddy@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d \
+                      "$caddy_image" \
                       caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
 
             # The schema (indexes) has to be in place before anything starts. The shop itself is
