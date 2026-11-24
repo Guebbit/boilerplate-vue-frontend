@@ -32,4 +32,4 @@ the same rule whenever a caller passes no `ref`; a scheduled job passes `demo-sh
 ## Security alerts
 
 Dependabot's security alerts read the default branch only. The weekly `audit.yml` runs
-`npm audit --omit=dev --audit-level=moderate` on every tier and opens its tracking issue when one fails.
+`npm audit --omit=dev --audit-level=moderate` on every tier and opens its tracking issue when one fails (the next green run closes it).
