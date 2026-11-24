@@ -14,7 +14,8 @@ export default {
  * Tells the signed-in buyer that checkout is paused for their account: why, until when, the note
  * staff left for them, and how to contest it (GDPR Art. 22(3)). Renders nothing while no hold is
  * in force. It reads the buyer's own record, so a page mounting it needs no hold logic of its own;
- * the cart raises `refreshSignal` after a refused checkout so the reason appears at once.
+ * the cart raises `refreshSignal` after a refused checkout so the reason appears at once. Mounted
+ * through the `profile-sections` and `cart-notices` slots, never imported by the pages.
  */
 import { computed, onMounted, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
@@ -22,7 +23,7 @@ import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { formatDateTime } from '@/infrastructure/utils/formatters.ts';
-import { useAccountProfileStore } from '../stores/profile.ts';
+import { useOwnPurchaseHoldStore } from '../own-purchase-hold-store';
 
 /**
  * `refreshSignal`: a counter the page raises to ask for a reload of the record (after a checkout
@@ -41,20 +42,19 @@ const { t } = useI18n();
 const router = useRouter();
 
 /**
- * The profile store; its `profile` carries the hold while one is in force.
+ * The store holding the buyer's own hold, as `GET /account` answered it.
  */
-const profileStore = useAccountProfileStore();
+const store = useOwnPurchaseHoldStore();
 
-const { profile } = storeToRefs(profileStore);
+const { hold: stored } = storeToRefs(store);
 
 /**
- * The hold in force, or `undefined`. The API leaves an ended hold out of the record; the date is
- * checked again because the record may be older than the page.
+ * The hold in force, or `undefined`. The API leaves an ended hold out of the answer; the date is
+ * checked again because the answer may be older than the page.
  */
-const hold = computed(() => {
-    const current = profile.value?.purchaseHold;
-    return current && new Date(current.until).getTime() > Date.now() ? current : undefined;
-});
+const hold = computed(() =>
+    stored.value && new Date(stored.value.until).getTime() > Date.now() ? stored.value : undefined
+);
 
 /**
  * Whether the "contact us" link has somewhere to go.
@@ -67,7 +67,7 @@ const hasContact = computed(() => router.hasRoute('Contact'));
 watch(
     () => props.refreshSignal,
     () => {
-        void profileStore.fetchProfile(true).catch(() => undefined);
+        void store.load(true).catch(() => undefined);
     }
 );
 
@@ -75,7 +75,7 @@ watch(
  * Loads the record once, from the cache when it is already there.
  */
 onMounted(() => {
-    void profileStore.fetchProfile().catch(() => undefined);
+    void store.load().catch(() => undefined);
 });
 </script>
 

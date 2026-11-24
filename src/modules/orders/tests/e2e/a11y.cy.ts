@@ -34,7 +34,8 @@ sweepA11y(
         ['sales orders', '/en/sales/orders'],
         ['new order', '/en/sales/orders/new'],
         ['order detail', orderDetail],
-        ['order edit', orderEdit]
+        ['order edit', orderEdit],
+        ['held accounts', '/en/sales/held-accounts']
     ],
     'admin'
 );

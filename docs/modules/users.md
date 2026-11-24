@@ -50,7 +50,7 @@ Every role picker (`UserCreate`, `UserEdit`, `UserAccessDialog`) is built from `
 would rank it correctly either way, and a reader should not have to know that.
 
 **Every button follows the row's `actions`**, the server's one flag per endpoint (`update`,
-`assignRole`, `revokeRole`, `delete`, `hardDelete`, `restore`, `placePurchaseHold`, `liftPurchaseHold`, `activate`,
+`assignRole`, `revokeRole`, `delete`, `hardDelete`, `restore`, `activate`,
 `deactivate`), already counting the caller's keys, the protection of staff accounts and the row's own
 state. `UsersList` reads `restore` and `hardDelete` instead of deriving them from `deletedAt`;
 `UserAccessDialog` offers the role on `assignRole` (own account included: no rule refuses it) and the
@@ -65,14 +65,11 @@ holding no role has nothing for `revoke-role` to take, and the role in force is 
 answer `409 USER_ROLE_ALREADY_ASSIGNED`). `/account` is a
 different schema, `Account`, with no `actions`.
 
-`UserTarget` also pauses and resumes an account's checkout (the **purchase hold**, `ban:User`): "Pause
-checkout" opens `UserPurchaseHoldDialog` (an end date and a note the buyer reads), "Lift the hold" acts at
-once (a toast says what happened) and doubles as the staff review. The list filters by it (`purchaseHold`, `true` only) and marks
-the rows. The buyer's side is `account`'s `PurchaseHoldNotice`, mounted by the cart.
+The purchase hold is not here: [`orders`](./orders.md#held-accounts) owns the held accounts page, its dialog and its badge.
 
 ## State
 
-State, getters and actions are exactly what the setup function of each store returns: `src/modules/users/store.ts`. Beside the main store, `badge-store.ts` holds the nav badge's number (the review list's total).
+State, getters and actions are exactly what the setup function of each store returns: `src/modules/users/store.ts`.
 
 The list answers a `UserListItem`, not the whole account: the table's fields, and the full record comes
 from the audited detail read. The list view reads with `partial: true`, so a row merges over a full

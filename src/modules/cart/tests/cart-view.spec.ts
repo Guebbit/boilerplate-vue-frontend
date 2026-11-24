@@ -8,7 +8,7 @@
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
-import { defineComponent } from 'vue';
+import { defineComponent, h, watch } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { axeViolations } from '../../../../tests/support/unit/axe.ts';
 import SignedInCart from '../components/SignedInCart.vue';
@@ -16,7 +16,8 @@ import { useCartStore } from '../store.ts';
 import type { MergeReportLine } from '../domain';
 import { seedProducts, spyOnProductReads } from '@/modules/products/tests/products-store.ts';
 import { useDialogStore } from '@/ui/dialog.ts';
-import { checkout as apiCheckout, getAccount } from '@api';
+import { checkout as apiCheckout } from '@api';
+import { SLOTS_KEY } from '@/kernel/slots.ts';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { formatCurrency } from '@/infrastructure/utils/formatters.ts';
 import { sendKeepalive } from '@/infrastructure/http/keepalive.ts';
@@ -47,9 +48,7 @@ vi.mock('@api', async (importOriginal) => {
     const actual = await importOriginal<typeof import('@api')>();
     return {
         ...actual,
-        checkout: vi.fn(actual.checkout),
-        // The purchase-hold banner reads the buyer's own record; offline here unless a case says otherwise.
-        getAccount: vi.fn(() => Promise.reject(new Error('offline')))
+        checkout: vi.fn(actual.checkout)
     };
 });
 
@@ -151,6 +150,29 @@ const checkoutRejection = (status: number, code: string, details?: Record<string
  *
  * @returns The mounted wrapper and the `checkout` spy each case configures.
  */
+/**
+ * The values the `cart-notices` slot's one contribution saw its `refreshSignal` take: what the cart
+ * asks every notice other modules put there (the purchase-hold notice, from `orders`) to do.
+ */
+const noticeSignals: (number | undefined)[] = [];
+
+/** What the stub notice renders: a marker, nothing else. */
+const renderNotice = () => h('div', { 'data-test': 'cart-notice-stub' });
+
+/**
+ * A stand-in for a module's notice: records the signal the cart raises, renders nothing.
+ */
+const NoticeStub = defineComponent({
+    props: { refreshSignal: { type: Number, default: undefined } },
+    setup: (props) => {
+        watch(
+            () => props.refreshSignal,
+            (signal) => noticeSignals.push(signal)
+        );
+        return renderNotice;
+    }
+});
+
 const mountCart = ({
     report = [],
     held = A_CART,
@@ -200,6 +222,7 @@ const mountCart = ({
         attachTo: attach ? document.body : undefined,
         global: {
             plugins: [router, vuetify, i18n],
+            provide: { [SLOTS_KEY as symbol]: { 'cart-notices': [NoticeStub] } },
             stubs: {
                 ShippingSelector: ShippingSelectorStub,
                 AddressPicker: AddressPickerStub,
@@ -489,9 +512,9 @@ describe('the checkout refusals', () => {
                 });
         }));
 
-    it("says checkout is paused on CART_PURCHASE_HOLD and reads the buyer's own record again for the banner", () =>
+    it('says checkout is paused on CART_PURCHASE_HOLD and asks the cart notices to read the account again', () =>
         mountCart().then(({ wrapper, checkoutSpy }) => {
-            vi.mocked(getAccount).mockClear();
+            noticeSignals.length = 0;
             checkoutSpy.mockRejectedValueOnce(
                 checkoutRejection(409, 'CART_PURCHASE_HOLD', {
                     until: '2999-01-01T00:00:00.000Z',
@@ -508,7 +531,7 @@ describe('the checkout refusals', () => {
                         useNotificationsStore().messages.map(({ message }) => message)
                     ).toContain(i18n.global.t('cart-page.error-purchase-hold'));
                     // Read again, not served from the cache: the cached record predates the hold.
-                    expect(getAccount).toHaveBeenCalledTimes(1);
+                    expect(noticeSignals).toHaveLength(1);
                     // Not rendered as a stock or order-limit refusal.
                     expect(wrapper.findAll('[data-test=checkout-shortfall-line]')).toHaveLength(0);
                     expect(wrapper.find('[data-test=cart-open-orders]').exists()).toBe(false);

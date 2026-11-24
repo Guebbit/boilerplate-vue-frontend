@@ -1,6 +1,6 @@
 /**
  * @module
- * The buyer's purchase-hold banner: it says why and until when checkout is paused, shows the note
+ * The buyer's purchase-hold notice: it says why and until when checkout is paused, shows the note
  * staff left, links to the contact page when the build has one, renders nothing without a hold in
  * force, and reloads the record on request.
  */
@@ -12,17 +12,17 @@ import PurchaseHoldNotice from '../components/PurchaseHoldNotice.vue';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
-import type { Account } from '@types';
+import type { PurchaseHold } from '@types';
 wireModulesIntoCore();
 
-/** The profile the mocked store holds. */
-const profile = ref<Partial<Account> | undefined>();
+/** The hold the mocked store holds. */
+const hold = ref<PurchaseHold | undefined>();
 
 /** The mocked store's loader. */
-const fetchProfile = vi.fn(() => Promise.resolve(undefined));
+const load = vi.fn(() => Promise.resolve());
 
-vi.mock('../stores/profile.ts', () => ({
-    useAccountProfileStore: () => ({ profile, fetchProfile })
+vi.mock('../own-purchase-hold-store.ts', () => ({
+    useOwnPurchaseHoldStore: () => ({ hold, load })
 }));
 
 // The store above is a plain object of refs, not a real Pinia store: an identity `storeToRefs` is enough.
@@ -62,7 +62,7 @@ const mountNotice = (withContact = true) => {
 
 beforeEach(() => {
     vi.clearAllMocks();
-    profile.value = undefined;
+    hold.value = undefined;
     return loadLocale('en');
 });
 
@@ -73,12 +73,10 @@ describe('PurchaseHoldNotice', () => {
         }));
 
     it('renders nothing for a hold whose end has passed', () => {
-        profile.value = {
-            purchaseHold: {
-                until: '2020-01-01T00:00:00.000Z',
-                reason: 'staff',
-                setAt: '2019-12-01T00:00:00.000Z'
-            }
+        hold.value = {
+            until: '2020-01-01T00:00:00.000Z',
+            reason: 'staff',
+            setAt: '2019-12-01T00:00:00.000Z'
         };
 
         return mountNotice().then((wrapper) => {
@@ -87,12 +85,10 @@ describe('PurchaseHoldNotice', () => {
     });
 
     it('explains an automatic hold and says what is still allowed', () => {
-        profile.value = {
-            purchaseHold: {
-                until: '2999-01-01T12:00:00.000Z',
-                reason: 'repeated_cancellations',
-                setAt: '2026-10-19T10:00:00.000Z'
-            }
+        hold.value = {
+            until: '2999-01-01T12:00:00.000Z',
+            reason: 'repeated_cancellations',
+            setAt: '2026-10-19T10:00:00.000Z'
         };
 
         return mountNotice().then((wrapper) => {
@@ -106,13 +102,11 @@ describe('PurchaseHoldNotice', () => {
     });
 
     it('shows the note staff wrote, and the contact link', () => {
-        profile.value = {
-            purchaseHold: {
-                until: '2999-01-01T12:00:00.000Z',
-                reason: 'staff',
-                note: 'Please write to us about your recent orders.',
-                setAt: '2026-10-19T10:00:00.000Z'
-            }
+        hold.value = {
+            until: '2999-01-01T12:00:00.000Z',
+            reason: 'staff',
+            note: 'Please write to us about your recent orders.',
+            setAt: '2026-10-19T10:00:00.000Z'
         };
 
         return mountNotice().then((wrapper) => {
@@ -127,12 +121,10 @@ describe('PurchaseHoldNotice', () => {
     });
 
     it('drops the contact link on a build with no contact page', () => {
-        profile.value = {
-            purchaseHold: {
-                until: '2999-01-01T12:00:00.000Z',
-                reason: 'staff',
-                setAt: '2026-10-19T10:00:00.000Z'
-            }
+        hold.value = {
+            until: '2999-01-01T12:00:00.000Z',
+            reason: 'staff',
+            setAt: '2026-10-19T10:00:00.000Z'
         };
 
         return mountNotice(false).then((wrapper) => {
@@ -144,11 +136,11 @@ describe('PurchaseHoldNotice', () => {
         mountNotice().then((wrapper) =>
             flushPromises()
                 .then(() => {
-                    expect(fetchProfile).toHaveBeenCalledWith();
+                    expect(load).toHaveBeenCalledWith();
                     return wrapper.setProps({ refreshSignal: 1 });
                 })
                 .then(() => {
-                    expect(fetchProfile).toHaveBeenLastCalledWith(true);
+                    expect(load).toHaveBeenLastCalledWith(true);
                 })
         ));
 });

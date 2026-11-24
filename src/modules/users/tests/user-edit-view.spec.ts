@@ -407,8 +407,6 @@ describe('UserEdit — what each row allows', () => {
         loadedUser = aUser({
             ...LOADED_USER,
             actions: userActionsOf({
-                placePurchaseHold: true,
-                liftPurchaseHold: true,
                 activate: true,
                 deactivate: true
             })

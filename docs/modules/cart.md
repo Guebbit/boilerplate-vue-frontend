@@ -26,7 +26,7 @@ The context map is drawn once, in [the whole map](./start.md#the-whole-map).
 - → `products` **customer-supplier** — Asks the products store to drop its cached catalogue after each cart write (`invalidateProductsCache`), and reads its lines' title and price from the products dictionary in one batched read (`useProductLines`).
 - → `delivery` **published-language** — Mounts `ShippingSelector`, a self-contained component that renders shipping without this module learning what a rate is.
 - → `payments` **published-language** — Mounts `PaymentMethodSelector`; the checkout learns which method ids exist, never what one costs to offer.
-- → `account` **published-language** — Mounts `PurchaseHoldNotice`; the hold record stays the account's.
+- ← `orders` **slot** — The cart owns the `cart-notices` slot and passes it a `refreshSignal`; `orders` puts the purchase-hold notice there, so the cart never imports it.
 - → `addresses` **published-language** — Mounts `AddressPicker` (shipping and billing); the address book stays that module's.
 
 ## The story

@@ -19,7 +19,9 @@ audience: [developer]
 
 The context map is drawn once, in [the whole map](./start.md#the-whole-map).
 
-- → `cart` **customer-supplier** — The reorder button asks the cart store to refill itself from a past order.
+- → `cart` **customer-supplier** — The reorder button asks the cart store to refill itself from a past order. The purchase-hold notice goes into the cart's `cart-notices` slot.
+- → `account` **customer-supplier** — Reads `GET /account` for the buyer's own purchase hold, and fills the profile page's `profile-sections` slot with the notice.
+- → `users` **customer-supplier** — The held-accounts picker searches accounts through the same read as the order form's.
 - → `delivery` **published-language** — Mounts `ShipmentPanel`; the parcel renders itself and this module never touches a shipment.
 - → `payments` **customer-supplier** — Calls `useOrderRefund` to refund an order from the staff edit screen; also mounts `PaymentPanel`, `RecordOfflinePaymentForm` and `OrderReferenceSearch`, which on their own would be `published-language`.
 - → `returns` **published-language** — Mounts `WithdrawalPanel`; the withdrawal and the order's returns list are the component's own business.
@@ -184,6 +186,19 @@ key is step-up gated: the HTTP layer's prompt asks for the password and replays 
 refusals have their own words: `422 ORDER_EXPORT_TOO_LARGE` (narrow the filters) and `429` (the
 per-account budget is spent); anything else shows the server's sentence.
 
+## Held accounts {#held-accounts}
+
+The shop's pause on a buyer's checkout is this module's (the backend's `orders` owns it). `HeldAccounts`
+(`sales/held-accounts`, `read:PurchaseHold`) lists every account the shop paused or flagged for review,
+with its hold and the flag; the filters are `held` and `review`. A person with `update:PurchaseHold`
+also pauses an account (a row's "Replace the hold", or the picker above the table, which reuses the
+order form's account search) through `UserPurchaseHoldDialog`, lifts a hold at once with no
+confirmation, or marks a flagged account reviewed (the same lift). The nav entry wears the number of
+flagged accounts nobody has acted on (`held-accounts-badge-store.ts`). The buyer's side is
+`PurchaseHoldNotice`, contributed to the `profile-sections` slot of `account` and the `cart-notices`
+slot of `cart`; it reads the `purchaseHold` member of `GET /account` itself (`own-purchase-hold-store.ts`),
+because the profile store keeps the writable `Account` and drops what other modules add to the view.
+
 ## The statuses beside `status`, and the withdrawal button
 
 The detail page shows three read-only words next to the order's own status, each straight from the
@@ -222,7 +237,7 @@ Method, path pattern, response schema and owning module of every operation: `con
 
 #### Navigation entries
 
-Entries are declared in `src/modules/orders/module.ts`. Badges: `SalesOrders` — `salesOrders`: orders paid and not yet with a carrier.
+Entries are declared in `src/modules/orders/module.ts`. Badges: `SalesOrders` — `salesOrders`: orders paid and not yet with a carrier; `HeldAccounts` — the total of the held accounts list filtered to `review=true`: accounts the shop flagged that nobody has acted on.
 
 ## Files
 
