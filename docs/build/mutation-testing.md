@@ -160,7 +160,7 @@ git diff mutation-baseline.json
 
 ## A red night tells someone
 
-`mutation-notify` in `mutation.yml` opens one issue labelled `mutation` when the scheduled run fails or is cancelled by its 60-minute timeout. The issue names the run and the failed jobs. `dryRunTimeoutMinutes` is 20 in `stryker.config.json`: Stryker's default of 5 minutes kills the initial test run on a runner before any mutant is tried.
+`mutation-notify` in `mutation.yml` opens one issue, labelled `ci-red:mutation:<branch>`, when the scheduled run fails or is cancelled by its 60-minute timeout, and the next green run closes it ([how](./live-e2e.md#a-red-nightly-tells-someone)). The issue names the run and the failed jobs. `dryRunTimeoutMinutes` is 20 in `stryker.config.json`: Stryker's default of 5 minutes kills the initial test run on a runner before any mutant is tried.
 
 ## Concurrency
 

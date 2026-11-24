@@ -72,14 +72,16 @@ RUN find dist -name '*.map' -type f -delete
 # Stage 2 — serve: nginx and a directory of files. No Node, no npm, no source.
 # ────────────────────────────────────────────────────────────────────────────────────────────────
 # `nginx-unprivileged`: nginx's own build that runs as uid 101 end to end, master process included,
-# and listens on 8080. The pinned digest carries nginx 1.31.9 (the docs image, `library/nginx`, is on 1.31.8).
+# and listens on 8080. `alpine-slim` leaves out the xslt, geoip and image-filter modules the SPA never
+# uses (it ships busybox and `gettext-envsubst`; the entrypoint scripts here are plain `sh`). Pinned
+# by exact tag and digest. 1.31.9, not the newer 1.31.10: that one is inside the 7-day dependency
+# cooldown (docs/reference/package-dependencies.md).
 # https://hub.docker.com/r/nginxinc/nginx-unprivileged
-FROM docker.io/nginx/nginx-unprivileged:1-alpine@sha256:60214a103e6f38e953ff957f34b1f2e97a9db801ab2df3821da955d0fe6cadd6 AS runtime
+FROM docker.io/nginx/nginx-unprivileged:1.31.9-alpine-slim@sha256:75e85a09b0f25bd46d49a9fd85589ffa70b0459c8ed5ee0dc6596fd642e1f829 AS runtime
 
-# Upstream publishes the base image on its own schedule, so its Alpine packages can lag a fix
-# that is already out (openssl, zlib, libxml2). Upgrade them here, as root, then drop back to
-# uid 101 like the base image does. Remove this step once a re-pin of the line above scans clean
-# without it (`grype --only-fixed --fail-on high`).
+# `apk upgrade` stays for good: upstream builds the base image on its own schedule, so its Alpine
+# packages (openssl, zlib) can lag a fix that is already out. Upgraded here as root, then
+# back to uid 101 like the base image. Checked with `grype --only-fixed --fail-on high`.
 # https://wiki.alpinelinux.org/wiki/Alpine_Package_Keeper#Upgrade_a_Running_System
 USER root
 RUN apk upgrade --no-cache

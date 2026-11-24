@@ -128,7 +128,15 @@ flowchart LR
 
 ## A red nightly tells someone
 
-The scheduled run's `e2e-live-notify` job opens (or comments on) one issue labelled `live-e2e`. It lists the run link and the jobs that failed. A job that hits its `timeout-minutes` ends `cancelled`, not `failure`, so the job counts both; a person cancelling the whole run stays quiet. `mutation.yml`, `visual.yml` and `order-random.yml` do the same through the shared `notify-failure` action, each with its own label.
+Every scheduled workflow (`e2e-live.yml`, `mutation.yml`, `visual.yml`, `order-random.yml`, `audit.yml`, `image-scan.yml`, `lighthouse.yml`, `codeql.yml`) ends in a notify job, and so does `ci.yml` on a push to a tier branch. It calls the shared `notify-failure` action with the results of the jobs it judges. One streak of red is one issue:
+
+| The run is                                    | The action                                                                                                     |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| red (a job `failure`, `cancelled`, timed out) | comments on the open issue; else reopens one closed under 7 days ago; else opens `<workflow> red since <date>` |
+| green (no job red, at least one `success`)    | closes every open issue of the streak, with a comment                                                          |
+| cancelled by a person, or all skipped         | nothing (the notify job runs on `!cancelled()`)                                                                |
+
+The issue is found by its label, `ci-red:<workflow file>:<branch>` (for example `ci-red:order-random:main`), never by its title, so each workflow and each tier branch has its own streak. The body lists the run link and the jobs that failed. A job that hits its `timeout-minutes` ends `cancelled`, not `failure`, so the action counts both; a person cancelling the whole run stays quiet.
 
 ## Why the push tier is only a subset
 

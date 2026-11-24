@@ -168,6 +168,9 @@
         "vue-tsc": "^3.3.14",
         "yaml": "^2.8.1"
     },
+    "overrides": {
+        "jsonpath-plus": "^10.4.0"
+    },
     "engines": {
         "node": ">=24.15",
         "npm": ">=11.16.0"
