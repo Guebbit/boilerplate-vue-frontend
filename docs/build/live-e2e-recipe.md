@@ -28,24 +28,32 @@ flowchart LR
 
 Plain `docker run` (or `podman run`) is enough; nothing needs compose.
 
+The images are the backend's: CI reads them from the backend's compose files at the paired commit (the `plan` job
+of `e2e-live.yml`), so a bump there moves the live run with it. A hand run does the same, from the backend
+checkout at `$BACKEND`:
+
 ```sh
+# The image a backend compose file pins for a repository, e.g. `image compose.yaml 'docker\.io/library/redis'`.
+image() { sed -n -E "s#^ +image: ($2:[^ ]+).*#\1#p" "$BACKEND/$1" | head -1; }
+
 # Mongo must be a REPLICA SET: the backend runs transactions, a standalone mongod refuses them.
 # The member host must be 127.0.0.1.
-docker run -d --name e2e-mongo -p 27017:27017 mongo:9.0.4 --replSet rs0 --bind_ip_all
+docker run -d --name e2e-mongo -p 27017:27017 "$(image compose.yaml 'docker\.io/library/mongo')" --replSet rs0 --bind_ip_all
 docker exec e2e-mongo mongosh --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27017"}]})'
 
-docker run -d --name e2e-redis -p 6379:6379 redis:8
-docker run -d --name e2e-rabbit -p 5672:5672 rabbitmq:4-management
+docker run -d --name e2e-redis -p 6379:6379 "$(image compose.yaml 'docker\.io/library/redis')"
+docker run -d --name e2e-rabbit -p 5672:5672 "$(image compose.override.yaml 'docker\.io/library/rabbitmq')"
 
 # Mail: an SMTP catcher with an HTTP API. cy.emailTo() reads it; cy.restore() empties it.
 docker run -d --name e2e-mailpit -p 1025:1025 -p 8025:8025 \
-  -e MP_SMTP_AUTH_ACCEPT_ANY=true -e MP_SMTP_AUTH_ALLOW_INSECURE=true axllent/mailpit
+  -e MP_SMTP_AUTH_ACCEPT_ANY=true -e MP_SMTP_AUTH_ALLOW_INSECURE=true \
+  "$(image compose.override.yaml 'docker\.io/axllent/mailpit')"
 
 # Webhooks land here; the specs read it to check the delivery and its signature.
 # Plain HTTP on 3071, and never used directly: a webhook URL must be https, so 3070 is the TLS door below.
 docker run -d --name e2e-webhooks -p 3071:8080 \
   -e AUTO_CREATE_SESSIONS=true -e STORAGE_DRIVER=memory \
-  ghcr.io/tarampampam/webhook-tester:2.3.0
+  "$(image compose.override.yaml 'ghcr\.io/tarampampam/webhook-tester')"
 
 # The TLS door: Caddy serving the backend's committed demo leaf (a test CA the backend's development doubles
 # trust while NODE_WEBHOOK_DEMO_SINK_URL is set) on 3070, forwarding to the tester. Run it
@@ -54,7 +62,7 @@ docker run -d --name e2e-webhooks-tls --network host \
   -e WEBHOOK_TLS_PORT=3070 -e WEBHOOK_UPSTREAM=127.0.0.1:3071 \
   -v "$BACKEND/docker/webhook-tester-tls.Caddyfile:/etc/caddy/Caddyfile:ro" \
   -v "$BACKEND/scenarios/support/tls:/certs:ro" \
-  caddy:2.10.2-alpine caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+  "$(image compose.override.yaml 'docker\.io/library/caddy')" caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
 ```
 
 `analytics.cy.ts` also needs Umami and its Postgres (see [below](#point-the-backend-at-umami-or-the-analytics-spec-fails-with-umami-running)). Without them that one spec fails; the rest do not need it.
