@@ -68,7 +68,7 @@ export const umamiSession = (): Cypress.Chainable<UmamiSession> =>
         );
 
 /** The Umami version the reads below were written against; the stack pins it. */
-const UMAMI_VERSION = '2.14';
+const UMAMI_VERSION = '3.5';
 
 /**
  * The error for a response this helper does not know how to read.
@@ -125,7 +125,7 @@ export const eventCounts = (
  */
 export const pageviewCount = (session: UmamiSession, since: number): Cypress.Chainable<number> =>
     cy
-        .request<{ pageviews?: { value?: number } }>({
+        .request<{ pageviews?: number }>({
             method: 'GET',
             url: `${session.url}/api/websites/${session.websiteId}/stats`,
             // Same future-shifted `endAt` as `eventCounts`, for the same clock-skew reason.
@@ -133,9 +133,9 @@ export const pageviewCount = (session: UmamiSession, since: number): Cypress.Cha
             headers: { Authorization: `Bearer ${session.token}` }
         })
         .then(({ body }) => {
-            // Umami 3.x answers a bare number here, so the nested read below is 2.x-only.
-            if (typeof body.pageviews?.value !== 'number') throw unknownShape('stats', body);
-            return body.pageviews.value;
+            // Umami 3 answers `pageviews` as a bare number (2.x nested it as `{ value }`).
+            if (typeof body.pageviews !== 'number') throw unknownShape('stats', body);
+            return body.pageviews;
         });
 
 /**
