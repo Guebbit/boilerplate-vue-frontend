@@ -39,11 +39,12 @@ RUN --mount=type=bind,from=gitdir,target=/app/.git,readonly \
 # ============================================
 # Stage 2: Server — serve static files with Nginx
 # ============================================
-FROM docker.io/library/nginx:1.31.8-alpine@sha256:fed7e14be83cbd2661a75cdc5b872d936cf155d46c327084d30b8df19ae88d72
+# `alpine-slim`: nginx without the xslt, geoip and image-filter modules, so libxslt and its CVEs are not in the image.
+FROM docker.io/library/nginx:1.31.8-alpine-slim@sha256:4c734d33ee731135dc9f2349914a34551c920f4451fca8bb05bf5880eb9079e8
 
-# The pinned base image's Alpine packages can lag a fix that is already out (openssl, zlib,
-# libxml2, libxslt). Upgrade them here; remove this step once a re-pin scans clean without it
-# (`grype --only-fixed --fail-on high`).
+# `apk upgrade` stays for good: the pinned tag is built before Alpine publishes its next fixes
+# (openssl, zlib), and this layer pulls them. Checked with
+# `grype --only-fixed --fail-on high`.
 # https://wiki.alpinelinux.org/wiki/Alpine_Package_Keeper#Upgrade_a_Running_System
 RUN apk upgrade --no-cache
 
