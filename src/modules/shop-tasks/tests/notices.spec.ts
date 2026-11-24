@@ -327,11 +327,8 @@ describe('a work notice for staff', () => {
         expect(describeOf(hold)).toBe('shop-tasks.staff.purchase-hold-placed|until=U!|ref=u9');
     });
 
-    it('points a hold at the buyer’s account', () => {
-        expect(entryOf(hold).target?.(full(hold))).toEqual({
-            route: 'UserTarget',
-            params: { id: 'u9' }
-        });
+    it('points a hold at the held-accounts list', () => {
+        expect(entryOf(hold).target?.(full(hold))).toEqual({ route: 'HeldAccounts' });
     });
 
     it('needs no facts to say a return waits for a decision, and opens the return', () => {

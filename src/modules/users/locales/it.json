@@ -41,18 +41,10 @@
         "button-access": "Gestisci accesso",
         "button-access-named": "Gestisci accesso di {name}",
         "success-access-update": "Accesso utente aggiornato",
-        "filter-purchase-hold": "Blocco acquisti",
-        "filter-purchase-hold-all": "Qualsiasi",
-        "filter-purchase-hold-yes": "Checkout in pausa",
-        "chip-purchase-hold": "Checkout in pausa",
-        "filter-needs-review": "Controllo",
-        "filter-needs-review-all": "Qualsiasi",
-        "filter-needs-review-yes": "Da controllare",
         "chip-erases-on": "Verrà cancellato il {date}",
         "confirm-restore-scheduled-title": "Ripristinare un account che il titolare ha eliminato?",
         "confirm-restore-scheduled": "{name} ha chiesto di cancellare questo account. La cancellazione è un suo diritto secondo il GDPR e una sua scelta. Ripristinalo solo se te lo ha chiesto, ad esempio tramite l'assistenza. Riceverà un'email che lo avvisa del ripristino.",
-        "button-confirm-restore-scheduled": "Ripristina comunque",
-        "chip-needs-review": "Da controllare"
+        "button-confirm-restore-scheduled": "Ripristina comunque"
     },
     "users-form": {
         "email-invalid": "Controlla l'indirizzo email: potrebbe contenere un errore di battitura o mancare del dominio",
@@ -87,19 +79,7 @@
         "button-manage-access": "Gestisci accesso",
         "success-access-update": "Accesso utente aggiornato",
         "button-history": "Cronologia",
-        "label-purchase-hold": "Blocco acquisti",
-        "purchase-hold-none": "Nessuno",
-        "purchase-hold-staff": "In pausa per decisione dello staff fino al {date}, impostato {setAt}.",
-        "purchase-hold-note": "Nota: {note}",
-        "purchase-hold-automatic": "In pausa per annullamenti ripetuti fino al {date}, impostato {setAt}.",
-        "label-review": "Controllo",
-        "needs-review": "Da controllare dal {date}: la regola del negozio ha segnalato questo account dopo annullamenti ripetuti. Impostare o togliere un blocco lo segna come controllato.",
-        "button-mark-reviewed": "Segna come controllato",
-        "button-pause-checkout": "Metti in pausa il checkout",
-        "button-lift-hold": "Togli il blocco",
-        "success-hold-set": "Checkout messo in pausa.",
-        "success-hold-lifted": "Blocco acquisti di {name} tolto. Il conteggio degli annullamenti riparte da adesso.",
-        "success-marked-reviewed": "{name} segnato come controllato. Il conteggio degli annullamenti riparte da adesso."
+        "button-pause-checkout": "Metti in pausa il checkout"
     },
     "user-create-page": {
         "page-title": "Crea utente",
@@ -146,15 +126,5 @@
     },
     "navigation": {
         "label-users-list": "@:generic.list @:users.user"
-    },
-    "user-purchase-hold-dialog": {
-        "title": "Metti in pausa il checkout di {name}",
-        "intro": "Può ancora pagare, annullare e rendere gli ordini che ha già. Non può inviare un nuovo ordine finché il blocco non finisce o non lo togli.",
-        "label-until": "Il blocco termina il",
-        "hint-until": "Il blocco termina alla fine di questo giorno (UTC).",
-        "error-until": "Scegli un giorno da domani in poi.",
-        "label-note": "Nota per l'acquirente (facoltativa)",
-        "hint-note": "Gli viene mostrata con il rifiuto. Scrivila come se la leggesse lui e spiega come contestare.",
-        "button-confirm": "Metti in pausa il checkout"
     }
 }

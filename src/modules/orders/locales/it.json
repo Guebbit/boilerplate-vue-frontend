@@ -175,7 +175,8 @@
     },
     "navigation": {
         "label-orders": "Ordini",
-        "label-sales-orders": "Ordini vendite"
+        "label-sales-orders": "Ordini vendite",
+        "label-held-accounts": "Account bloccati"
     },
     "order-timeline": {
         "title": "Cronologia",
@@ -327,5 +328,60 @@
         "success": "Indirizzo di spedizione corretto.",
         "error-required": "Questo campo è obbligatorio",
         "error-too-long": "Troppo lungo: massimo {max} caratteri"
+    },
+    "user-purchase-hold-dialog": {
+        "title": "Metti in pausa il checkout di {name}",
+        "intro": "Può ancora pagare, annullare e rendere gli ordini che ha già. Non può inviare un nuovo ordine finché il blocco non finisce o non lo togli.",
+        "label-until": "Il blocco termina il",
+        "hint-until": "Il blocco termina alla fine di questo giorno (UTC).",
+        "error-until": "Scegli un giorno da domani in poi.",
+        "label-note": "Nota per l'acquirente (facoltativa)",
+        "hint-note": "Gli viene mostrata con il rifiuto. Scrivila come se la leggesse lui e spiega come contestare.",
+        "button-confirm": "Metti in pausa il checkout"
+    },
+    "purchase-hold-notice": {
+        "title": "Il checkout è in pausa per il tuo account",
+        "reason-repeated_cancellations": "Diversi tuoi ordini sono stati annullati o lasciati non pagati in poco tempo, quindi per precauzione abbiamo messo in pausa i nuovi ordini. Dura al massimo 7 giorni e finisce da solo il {date}, o prima non appena lo avremo guardato.",
+        "reason-staff": "Il nostro team ha messo in pausa i nuovi ordini sul tuo account fino al {date}.",
+        "still-allowed": "Puoi ancora pagare, annullare o rendere gli ordini che hai già, e usare l'account come sempre.",
+        "contest": "Se pensi sia un errore, scrivici e una persona lo riesaminerà.",
+        "contact-us": "Scrivici"
+    },
+    "held-accounts-page": {
+        "page-title": "Account bloccati",
+        "table-caption": "Account bloccati",
+        "empty": "Nessun account è bloccato o segnalato.",
+        "column-username": "Nome utente",
+        "column-email": "Email",
+        "column-hold": "Checkout",
+        "column-review": "Verifica",
+        "column-actions": "Azioni",
+        "filter-held": "Blocco acquisti",
+        "filter-held-all": "Qualsiasi",
+        "filter-held-yes": "Checkout in pausa",
+        "filter-review": "Verifica",
+        "filter-review-all": "Qualsiasi",
+        "filter-review-yes": "Da controllare",
+        "chip-held": "Checkout in pausa",
+        "chip-review": "Da controllare dal {date}",
+        "hold-none": "Non in pausa",
+        "hold-staff": "In pausa dallo staff fino al {date}, impostato il {setAt}.",
+        "hold-automatic": "In pausa dopo ripetute cancellazioni fino al {date}, impostato il {setAt}.",
+        "hold-note": "Nota: {note}",
+        "title-place": "Metti in pausa il checkout di un account",
+        "label-account": "Account",
+        "button-place": "Metti in pausa il checkout",
+        "button-place-row": "Metti in pausa il checkout",
+        "button-replace": "Sostituisci il blocco",
+        "button-place-named": "Metti in pausa il checkout di {name}",
+        "button-lift": "Togli il blocco",
+        "button-lift-named": "Togli il blocco a {name}",
+        "button-mark-reviewed": "Segna come controllato",
+        "button-mark-reviewed-named": "Segna {name} come controllato",
+        "button-view": "Apri",
+        "button-view-named": "Apri {name}",
+        "success-hold-set": "Checkout messo in pausa.",
+        "success-hold-lifted": "Blocco acquisti di {name} tolto. Il conteggio delle cancellazioni riparte da ora.",
+        "success-marked-reviewed": "{name} segnato come controllato. Il conteggio delle cancellazioni riparte da ora."
     }
 }

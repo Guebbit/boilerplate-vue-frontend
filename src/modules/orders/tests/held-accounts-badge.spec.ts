@@ -1,14 +1,14 @@
 /**
  * @module
- * The users nav badge (`composables/use-review-badge.ts`): the total of the users list filtered to
- * live accounts flagged for review, read passively for a person who may read users, and gone on
- * sign-out. Its own read, not the shop summary: `users` names no shop code.
+ * The held-accounts nav badge (`composables/use-held-accounts-badge.ts`): the total of the held
+ * accounts list filtered to the ones flagged for review, read passively for a person who may read
+ * purchase holds, and gone on sign-out.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { createPinia, setActivePinia } from 'pinia';
 import { flushPromises } from '@vue/test-utils';
-import usersModule from '../module.ts';
+import ordersModule from '../module.ts';
 import { queryClient } from '@/infrastructure/query-client.ts';
 import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
 import { server } from '../../../../tests/support/unit/msw-server.ts';
@@ -31,7 +31,7 @@ beforeEach(() => {
     asked = [];
     total = 3;
     server.use(
-        http.get('*/users', ({ request }) => {
+        http.get('*/purchase-holds', ({ request }) => {
             asked.push({
                 query: new URL(request.url).searchParams,
                 passive: request.headers.get('Session-Passive') === 'true'
@@ -45,10 +45,10 @@ beforeEach(() => {
 });
 
 /**
- * Runs the users nav entry's `badge` accessor as the shell does.
+ * Runs the held-accounts nav entry's `badge` accessor as the shell does.
  */
 const wireBadge = () => {
-    const entry = usersModule.navigation.find(({ name }) => name === 'UsersList');
+    const entry = ordersModule.navigation.find(({ name }) => name === 'HeldAccounts');
     return mountBadge(() => entry?.badge?.());
 };
 
@@ -64,9 +64,9 @@ const signIn = (can: [string, string][]) => {
     session.setAbilities({ tenant: can, platform: [] });
 };
 
-describe('the users badge', () => {
-    it('wears the flagged live accounts of the list total, asked passively for one row', async () => {
-        signIn([['read', 'User']]);
+describe('the held-accounts badge', () => {
+    it('wears the flagged accounts of the list total, asked passively for one row', async () => {
+        signIn([['read', 'PurchaseHold']]);
 
         const { result } = await wireBadge();
         await flushPromises();
@@ -74,12 +74,11 @@ describe('the users badge', () => {
         expect(result?.value).toBe(total);
         expect(asked).toHaveLength(1);
         expect(asked[0].passive).toBe(true);
-        expect(asked[0].query.get('purchaseHoldReview')).toBe('true');
-        expect(asked[0].query.get('deleted')).toBe('false');
+        expect(asked[0].query.get('review')).toBe('true');
         expect(asked[0].query.get('pageSize')).toBe('1');
     });
 
-    it('wears nothing, and asks nothing, for a session that may not read users', async () => {
+    it('wears nothing, and asks nothing, for a session that may not read purchase holds', async () => {
         signIn([['read', 'Order']]);
 
         const { result } = await wireBadge();
@@ -90,7 +89,7 @@ describe('the users badge', () => {
     });
 
     it('wears nothing once the person signs out', async () => {
-        signIn([['read', 'User']]);
+        signIn([['read', 'PurchaseHold']]);
         const { result } = await wireBadge();
         await flushPromises();
 

@@ -30,7 +30,8 @@ describe('orders route access', () => {
         ['SalesOrders', 'auth', 'display', 'Order'],
         ['OrderCreate', 'auth', 'create', 'Order'],
         ['OrderTarget', 'auth', undefined, undefined],
-        ['OrderEdit', 'auth', 'update', 'Order']
+        ['OrderEdit', 'auth', 'update', 'Order'],
+        ['HeldAccounts', 'auth', 'read', 'PurchaseHold']
     ])('%s declares access %s, permission %s %s', (name, access, action, subject) => {
         expect(byName(name)).toBeDefined();
         expect(byName(name)?.meta?.access).toBe(access);
@@ -54,7 +55,14 @@ describe('orders route access', () => {
     it('declares no route this file does not know about', () => {
         // Catches a new route added without an access decision being made for it.
         expect(routes.map(({ name }) => name).toSorted()).toEqual(
-            ['OrdersList', 'SalesOrders', 'OrderCreate', 'OrderTarget', 'OrderEdit'].toSorted()
+            [
+                'OrdersList',
+                'SalesOrders',
+                'OrderCreate',
+                'OrderTarget',
+                'OrderEdit',
+                'HeldAccounts'
+            ].toSorted()
         );
     });
 });

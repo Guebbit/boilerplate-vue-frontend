@@ -31,13 +31,17 @@ import type { Component, InjectionKey } from 'vue';
  * - `profile-sections`: the profile page's panel grid, between the sessions and the data export;
  *   receives nothing. A contribution is one self-contained panel, so `account` renders the address
  *   book (or any later panel) without knowing which module owns it.
+ * - `cart-notices`: the signed-in cart, above its lines; receives `{ refreshSignal }`, a counter the
+ *   cart raises after a refused checkout so a notice reads the account again. `orders` puts the
+ *   purchase-hold notice here, so `cart` never imports it (`orders` already imports `cart`).
  */
 export type SlotName =
     | 'product-actions'
     | 'product-create-extras'
     | 'availability-watch'
     | 'app-bar'
-    | 'profile-sections';
+    | 'profile-sections'
+    | 'cart-notices';
 
 /**
  * The collected contributions: slot name to the components every enabled module put there, in

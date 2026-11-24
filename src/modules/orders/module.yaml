@@ -1,5 +1,6 @@
 group: shop
 dependsOn:
+    - account # the buyer's own account answer, where the purchase hold they are under rides
     - cart
     - delivery
     - payments
