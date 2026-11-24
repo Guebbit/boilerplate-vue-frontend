@@ -35,7 +35,7 @@ docker run -d --name e2e-mongo -p 27017:27017 mongo:9.0.4 --replSet rs0 --bind_i
 docker exec e2e-mongo mongosh --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27017"}]})'
 
 docker run -d --name e2e-redis -p 6379:6379 redis:8
-docker run -d --name e2e-rabbit -p 5672:5672 rabbitmq:4-management
+docker run -d --name e2e-rabbit -p 5672:5672 -p 15672:15672 rabbitmq:4-management
 
 # Mail: an SMTP catcher with an HTTP API. cy.emailTo() reads it; cy.restore() empties it.
 docker run -d --name e2e-mailpit -p 1025:1025 -p 8025:8025 \
@@ -71,6 +71,7 @@ export NODE_ENV=development            # the seeder's public demo passwords, and
 export NODE_PSEUDONYM_KEY=any-throwaway-value
 export NODE_RABBITMQ_HOST=127.0.0.1    # `host` sets the database and Redis, not the broker
 export NODE_RABBITMQ_URL=amqp://guest:guest@127.0.0.1:5672   # the backend's .env may carry `amqp://queue:5672`, which shadows HOST/PORT: no broker, no webhook sends, no error
+export E2E_RABBITMQ_MANAGEMENT_URL=http://guest:guest@127.0.0.1:15672   # `e2e:live` reads the jobs a worker holds from the management API; unset, it refuses to boot
 export NODE_FRONTEND_URL=http://localhost:8085
 export NODE_WEBHOOK_DEMO_SINK_URL=https://127.0.0.1:3070   # the TLS door; the literal IP: the SSRF guard's DNS lookup skips /etc/hosts
 export NODE_PAYMENT_WEBHOOK_SECRET=any-throwaway-secret   # a spec signs a payment-provider delivery with it: export the same value as E2E_PAYMENT_WEBHOOK_SECRET in the frontend shell
@@ -81,13 +82,13 @@ export NODE_LEGAL_NAME='Guebbit Demo Shop Srl' NODE_LEGAL_STREET='Via Roma 1' NO
 # Its country, the shop's clock, and the VAT pair (`orders` and `products` refuse to boot without them too).
 export NODE_LEGAL_COUNTRY=IT NODE_SHOP_TIMEZONE=Europe/Rome NODE_VAT_RATE_DEFAULT=0.22 NODE_VAT_RATE_REDUCED=0.10
 
-# Mail into Mailpit. `e2e:serve` refuses any SMTP host but localhost, 127.0.0.1, ::1 or mailpit,
+# Mail into Mailpit. `e2e:live` refuses any SMTP host but localhost, 127.0.0.1, ::1 or mailpit,
 # so a live run cannot send real mail. NODE_MAIL_TRANSPORT=log sends nothing at all, but then
 # no mailed link or code can be read back.
 export NODE_MAIL_TRANSPORT=smtp NODE_SMTP_HOST=127.0.0.1 NODE_SMTP_PORT=1025 \
        NODE_SMTP_USER=e2e NODE_SMTP_PASS=e2e NODE_SMTP_SENDER='E2E <noreply@example.com>'
 
-# Volume budgets only (see below). Payments, invoicing and returns keep their defaults.
+# Volume budgets (see below). The `e2e:live` entry raises the rest while it builds the shop, except the budgets a live spec reads for real.
 export NODE_RATE_LIMIT_MAX=100000 NODE_AUTH_RATE_LIMIT_MAX=1000 NODE_AUTH_RATE_LIMIT_ADDRESS_MAX=1000 \
        NODE_SIGNUP_RATE_LIMIT_MAX=1000 NODE_RESET_RATE_LIMIT_MAX=1000
 
@@ -96,8 +97,8 @@ export NODE_RATE_LIMIT_MAX=100000 NODE_AUTH_RATE_LIMIT_MAX=1000 NODE_AUTH_RATE_L
 # account per hour) trips every journey that pays by card as the same customer.
 export NODE_RATE_LIMIT_REDIS_URL=redis://127.0.0.1:6379
 
-npm run host -- db:bootstrap    # migrate + seed
-npm run host -- e2e:serve       # the backend, marked as an e2e run
+npm run host -- db:sync -- --prune  # migrate
+npm run host -- e2e:live            # the backend, marked as an e2e run; builds the shop, then listens (needs the workers below to drain its jobs)
 npm run host -- e2e:worker      # in a second terminal: takes the jobs the backend publishes to RabbitMQ (own port 3010)
 npm run host -- e2e:worker:heavy # a third: the heavy role (image digest, data export), own port 3011
 ```
@@ -116,7 +117,7 @@ MAILPIT_URL=http://localhost:8025 npm run test:e2e:live
 
 The run refuses to start when `NODE_RATE_LIMIT_REDIS_URL` is missing from this shell (`scripts/e2e/live-rate-limit-guard.ts`, called from `cypress.config.ts`). The reseed does warn, but `cy.exec` hides its output, so without the guard the symptom would be a 429 hours later.
 
-Between specs `cy.restore()` runs `LIVE_RESET_COMMAND` (see [`BACKEND_PATH`](./live-e2e.md#backend-path)), which reseeds through the backend checkout. It needs the same `NODE_PSEUDONYM_KEY` and encryption keys as the running backend, so export them in this shell too, and the same `NODE_RATE_LIMIT_REDIS_URL`: the reseed is a separate process, and it clears the limiter's counters only through that URL. Do NOT export `NODE_ENV=development` here: `vite build` then makes a development bundle, which throws on a contract mismatch instead of validating like the real one. Put `NODE_ENV=development` in the backend checkout's `.env` instead, where the reseed reads it; CI puts them on the command itself.
+Between specs `cy.restore()` runs `LIVE_RESET_COMMAND` (see [`BACKEND_PATH`](./live-e2e.md#backend-path)), which asks the running `e2e:live` backend to restore: the backend replays its own snapshot and clears the limiter's counters in the Redis it was given, so this shell needs neither the backend's keys nor `NODE_ENV`. Keep `NODE_ENV=development` out of it anyway: `vite build` then makes a development bundle, which throws on a contract mismatch instead of validating like the real one. The antibot run alone still reseeds by command (`host -- scenario:apply:reset`), as a separate process that needs the backend's keys and the same `NODE_RATE_LIMIT_REDIS_URL`; CI puts `NODE_ENV=development` on that command itself.
 
 With no `MAILPIT_URL`, the mail-driven specs report as skipped (`cy.skipUnlessMailbox()`) rather than failing. `test:e2e:live` builds the bundle with `VITE_VALIDATE_RESPONSES=true`, serves it on `:8085` with `vite preview`, then runs Cypress against it with `CYPRESS_liveProfile=true`.
 
@@ -130,9 +131,9 @@ The recipe raises exactly the volume buckets: the global one (`100000` — `1000
 
 The variables go in front of `compose:restart` when the backend runs in its container — they are declared in the backend's development compose file precisely so a run can raise them from the shell.
 
-The counters reset on every reseed only when they live in Redis (`NODE_RATE_LIMIT_REDIS_URL`, step 2). Without it they sit in the backend process's memory, no reseed reaches them, and the payment budget (5 card confirms per account per hour, `payments` keeps its default) answers **429** to the sixth journey that pays by card as the seeded customer, so `CU20`, `CU25` and `N1` fail on a missing `payment-status`. CI sets the URL job-wide.
+The counters reset on every restore only when they live in Redis (`NODE_RATE_LIMIT_REDIS_URL`, step 2). Without it they sit in the backend process's memory, where the restore clears them only for the `e2e:live` entry; the antibot entry's command reseed cannot reach them at all. CI sets the URL job-wide.
 
-This covers the BROWSER's traffic only. `cy.restore()` is several hundred API requests of its own now that the backend builds its demo shop by driving it, and those are deliberately kept off these buckets entirely: the seeder counts in its own memory rather than the deployment's Redis, so it neither spends a real visitor's allowance nor inherits what one already spent. See `boilerplate-node-backend/scenarios/rate-limits.ts`.
+This covers the BROWSER's traffic. The `e2e:live` backend builds the shop inside its own process, so it also raises every other budget while it does, except the ones a live spec reads for real (`LIVE_SPEC_BUDGETS`, with the specs that need each, in `boilerplate-node-backend/scenarios/rate-limits.ts`). The antibot entry's backend is `e2e:serve`, and its seed runs in a process that counts in its own memory, so it neither spends a real visitor's allowance nor inherits what one already spent.
 
 ### Why `test:e2e:live` runs on Chromium, not Cypress' default Electron
 

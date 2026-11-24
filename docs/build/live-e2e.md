@@ -144,7 +144,7 @@ What carries the weight for the infrastructure the demo profile lacks:
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 50, 'rankSpacing': 65}}}%%
 flowchart TB
-    Boot["Mongo replica set, Redis, RabbitMQ,\nMailpit, webhook-tester + TLS proxy\nnpm run host -- db:bootstrap\nnpm run host -- e2e:serve\nnpm run host -- e2e:worker\nnpm run host -- e2e:worker:heavy\n(backend repo)"] --> Vite["vite build --outDir dist-e2e\nVITE_VALIDATE_RESPONSES=true\nvite preview :8085"]
+    Boot["Mongo replica set, Redis, RabbitMQ,\nMailpit, webhook-tester + TLS proxy\nnpm run host -- db:sync -- --prune\nnpm run host -- e2e:live\nnpm run host -- e2e:worker\nnpm run host -- e2e:worker:heavy\n(backend repo)"] --> Vite["vite build --outDir dist-e2e\nVITE_VALIDATE_RESPONSES=true\nvite preview :8085"]
     Vite --> Cypress["cypress run --e2e\nCYPRESS_liveProfile=true"]
     Cypress --> Real["real HTTP\n:8085 → :3000"]
     Real --> Backend[("live backend\nreal seeded MongoDB")]
@@ -164,7 +164,7 @@ flowchart TB
 
 ## `BACKEND_PATH`
 
-`cy.restore()` shells out to the backend checkout for `host -- scenario:apply:reset` (under the demo profile it POSTs the backend's in-process `/__test/restore` instead — see `tests/support/e2e/commands.ts`). The live command also carries `--describe-to={describeTo}`: a live deployment mounts no `/__test/scenario`, so the reset writes the accounts and subject ids to a file that `tests/support/e2e/scenario.ts` reads back. Without `LIVE_RESET_COMMAND` there is no reset and no description, and a spec asking for either says so. Either profile's restore also empties the browser's HTTP cache (Chromium's `Network.clearBrowserCache`), because the backend's `setCache` reads — `GET /products/categories` among them — are served with `Cache-Control: max-age` and would otherwise be replayed from the previous spec's data. The command's `{scenario}` placeholder is where `cy.restore('name')` puts the scenario name (empty for a plain `cy.restore()`, so the backend's default `shop`). Naming a scenario against a command with no placeholder throws, rather than quietly reseeding `shop`. Which checkout that is comes from `scripts/pairing/paired-backend-path.ts`, which `cypress.config.ts` reads:
+`cy.restore()` runs `LIVE_RESET_COMMAND`: two `curl`s against the backend's `e2e:live` entry, `POST /__test/restore` (a replay of the shop it built at boot) then `GET /__test/scenario` into `{describeTo}` (under the demo profile it POSTs `/__test/restore` itself — see `tests/support/e2e/commands.ts`). The file holds the accounts and subject ids that `tests/support/e2e/scenario.ts` reads back. The antibot entry's backend is plain `e2e:serve`, so its command is still `host -- scenario:apply:reset -- {scenario} --describe-to={describeTo}`. Without `LIVE_RESET_COMMAND` there is no reset and no description, and a spec asking for either says so. Either profile's restore also empties the browser's HTTP cache (Chromium's `Network.clearBrowserCache`), because the backend's `setCache` reads — `GET /products/categories` among them — are served with `Cache-Control: max-age` and would otherwise be replayed from the previous spec's data. The command's `{scenario}` placeholder is where `cy.restore('name')` puts the scenario name (empty for a plain `cy.restore()`, so the backend's default `shop`). Naming a scenario against a command with no placeholder throws, rather than quietly reseeding `shop`. Which checkout that is comes from `scripts/pairing/paired-backend-path.ts`, which `cypress.config.ts` reads:
 
 ```sh
 # default: a sibling checkout

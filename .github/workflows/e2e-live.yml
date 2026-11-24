@@ -79,15 +79,22 @@ env:
     BACKEND_PATH: .backend
     # What `cy.restore()` shells out to between specs. There is no default in the code — unset
     # means "do not reset" — so the pairing has to be spelled out here as it is in `.env-example`;
-    # this is the Node twin's, the PHP one goes through composer. `{describeTo}` is where the
-    # backend writes the accounts and subject ids: a live deployment mounts no `/__test/scenario`,
-    # so this file is the only way the specs learn them.
+    # this is the Node twin's, the PHP one goes through composer.
     #
-    # `{scenario}` is where `cy.restore('name')` puts the scenario name (empty for a plain
-    # `cy.restore()`, which reseeds the backend's default). `NODE_ENV=development` is set on the
-    # command, not job-wide, because a job-wide value would also reach `vite build`; the seeder
-    # needs it, since it refuses public fallback passwords outside development/test.
-    LIVE_RESET_COMMAND: NODE_ENV=development npm --prefix {backend} run host -- scenario:apply:reset -- {scenario} --describe-to={describeTo}
+    # The backend runs its `e2e:live` entry, which built the shop at boot and replays it on
+    # `POST /__test/restore`; `GET /__test/scenario` answers the accounts and subject ids, and
+    # `{describeTo}` is the file the specs read them from. `{scenario}` is where
+    # `cy.restore('name')` puts the scenario name (empty for a plain `cy.restore()`, which the
+    # backend reads as its default). Loopback by number: the entry binds `NODE_HOST=127.0.0.1`.
+    LIVE_RESET_COMMAND: >-
+        curl -fsS -X POST -H 'content-type: application/json' -d '{"scenario":"{scenario}"}' http://127.0.0.1:3000/__test/restore
+        && curl -fsS --create-dirs -o {describeTo} http://127.0.0.1:3000/__test/scenario
+    # The antibot entry's reset: its backend is `e2e:serve` (the login budget of 6 the specs read
+    # would stop the in-process build the other entries use), so it still reseeds by command.
+    # `NODE_ENV=development` is set on the command, not job-wide, because a job-wide value would
+    # also reach `vite build`; the seeder needs it, since it refuses public fallback passwords
+    # outside development/test.
+    ANTIBOT_RESET_COMMAND: NODE_ENV=development npm --prefix {backend} run host -- scenario:apply:reset -- {scenario} --describe-to={describeTo}
     # The at-rest encryption keys, job-wide rather than per step: the seed step, the running
     # backend AND every `cy.restore()` (which re-seeds through LIVE_RESET_COMMAND from the Cypress
     # step) must encrypt and decrypt with the same keys. Throwaway values, NOT SECRETS: random
@@ -103,6 +110,9 @@ env:
     # among what it sets, so it is named here. As a full URL, because a `.env` in the checkout
     # would otherwise win with its own broker address.
     NODE_RABBITMQ_URL: amqp://guest:guest@127.0.0.1:5672
+    # Its management API (the image is `rabbitmq:4-management`): the `e2e:live` entry counts the
+    # jobs a worker holds unacknowledged there, so a snapshot or a restore never lands mid-job.
+    E2E_RABBITMQ_MANAGEMENT_URL: http://guest:guest@127.0.0.1:15672
     # A required key for the personal-data pseudonyms; throwaway, like the ones above.
     NODE_PSEUDONYM_KEY: c8e0d50d06a8d4990987b30b0ff4b4416d6655ed483352063abe5f43706c28de
     # Webhook deliveries go to the tester service through its TLS proxy (a webhook URL must be
@@ -124,7 +134,7 @@ env:
     # Mail goes to the Mailpit service above: plain SMTP on 1025 (the backend only
     # negotiates TLS on 465/587), throwaway credentials Mailpit accepts.
     NODE_MAIL_TRANSPORT: smtp
-    # `e2e:serve` refuses any host but localhost, 127.0.0.1, ::1 or mailpit.
+    # `e2e:serve` and `e2e:live` refuse any host but localhost, 127.0.0.1, ::1 or mailpit.
     NODE_SMTP_HOST: 127.0.0.1
     NODE_SMTP_PORT: '1025'
     NODE_SMTP_USER: ci
@@ -141,12 +151,15 @@ env:
     NODE_UMAMI_HOST: http://localhost:3080
     NODE_UMAMI_WEBSITE_ID: 00000000-0000-4000-8000-000000000001
     # The live suite drives browsing, login, signup and reset far harder than a person
-    # does, from one address. Only these volume budgets are raised, so a limiter cannot
-    # silently truncate a spec; payments, invoicing and returns keep their defaults.
-    # Raised, not disabled, so a runaway loop still terminates. The global budget is
-    # per minute: 1000 still gave 429s on login.
+    # does, from one address. These volume budgets are raised here, so a limiter cannot
+    # silently truncate a spec. Raised, not disabled, so a runaway loop still terminates. The
+    # global budget is per minute: 1000 still gave 429s on login. The `e2e:live` entry raises
+    # the rest for the shop's build, except the budgets a live spec reads for real
+    # (`LIVE_SPEC_BUDGETS` in the backend's `scenarios/rate-limits.ts`); the antibot entry's
+    # backend (`e2e:serve`) raises nothing beyond this.
     # The limiter's counters live in the Redis service, not in the backend's memory, so a
-    # `cy.restore()` reseed clears them (`scenario:apply:reset` does, when it is set). Without it
+    # `cy.restore()` reseed clears them (`POST /__test/restore` does, and so does
+    # `scenario:apply:reset` when it is set). Without it
     # the 5-confirms-per-hour payment budget would outlive every reseed, and the nightly shard
     # that runs the commerce journeys as one customer would trip it.
     NODE_RATE_LIMIT_REDIS_URL: redis://127.0.0.1:6379
@@ -232,6 +245,7 @@ jobs:
                       echo 'timeout=15' >> "$GITHUB_OUTPUT"
                   else
                       shards=$(seq -s, 1 "$LIVE_SHARDS")
+                      # The antibot entry is the one that still runs `e2e:serve` and reseeds by command: its login budget of 6 would stop the in-process build.
                       # The `include` entry is not a slice: `print-live-shard.ts` reads `antibot` as
                       # "the antibot specs", and the backend step below boots with the provider on
                       # for it. It is about the challenge, not the session, so it runs in jwt only.
@@ -284,6 +298,9 @@ jobs:
                 image: rabbitmq@sha256:6ec83ef56205ce7cc6f8a762f28fdeeab50f52e8f79becbac5a3a4c7293a379a
                 ports:
                     - 5672:5672
+                    # The management API: the `e2e:live` entry reads the jobs a worker holds from it
+                    # (`E2E_RABBITMQ_MANAGEMENT_URL` above) before it snapshots and restores.
+                    - 15672:15672
                 options: >-
                     --health-cmd "rabbitmq-diagnostics -q ping"
                     --health-interval 10s
@@ -444,20 +461,27 @@ jobs:
                       caddy@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d \
                       caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
 
-            # The specs are written against the seed dataset, so the database has to hold it
-            # before anything starts — and `cy.restore()` re-runs the seed between specs, which
-            # is what `LIVE_RESET_COMMAND` above runs.
+            # The schema (indexes) has to be in place before anything starts. The shop itself is
+            # built by the backend entry at boot and replayed by `cy.restore()` (see
+            # `LIVE_RESET_COMMAND` above), so only the antibot entry, whose backend is `e2e:serve`,
+            # still seeds here: it builds nothing at boot and reseeds by command.
             #
             # `host` is a PREFIX runner, not a suffix: it exports the localhost database and cache
             # variables and then invokes `npm run` with whatever follows the `--`. There is no
             # `db:bootstrap:host` script to call.
-            - name: Migrate and seed
+            - name: Migrate (and seed, for the antibot entry)
               working-directory: ${{ env.BACKEND_PATH }}
               env:
                   # `host` already points the database and cache at 127.0.0.1. `development` is what
                   # lets the seeder use its public demo passwords.
                   NODE_ENV: development
-              run: npm run host -- db:bootstrap
+                  SHARD: ${{ matrix.shard }}
+              run: |
+                  if [ "$SHARD" = antibot ]; then
+                      npm run host -- db:bootstrap
+                  else
+                      npm run host -- db:sync -- --prune
+                  fi
 
             # Umami seeds a fixed admin account on first boot but offers no env var for its
             # credentials, and no way to pre-create a website. The backend's own init script does
@@ -495,10 +519,18 @@ jobs:
                   NODE_ANTIBOT_ALTCHA_COST: ${{ matrix.shard == 'antibot' && '1000' || '' }}
                   # The login check engages at half this budget; every other entry keeps the job's own.
                   NODE_AUTH_RATE_LIMIT_MAX: ${{ matrix.shard == 'antibot' && '6' || '1000' }}
-              # `e2e:serve` is `start` plus the mark that makes boot refuse a real SMTP host, so a
-              # live run cannot send mail. `host` is a prefix runner (see the seed step).
+                  # The `e2e:live` entry serves `/__test/*` with no login, so it refuses any host but
+                  # loopback. Empty (read as unset) for the antibot entry, whose `e2e:serve` has no such routes.
+                  NODE_HOST: ${{ matrix.shard == 'antibot' && '' || '127.0.0.1' }}
+                  SHARD: ${{ matrix.shard }}
+              # `e2e:live` is `start` plus the mark that makes boot refuse a real SMTP host (so a
+              # live run cannot send mail) plus the shop, built before it listens and replayed by
+              # `POST /__test/restore`. The antibot entry runs plain `e2e:serve` and reseeds by
+              # command: its login budget of 6 would stop the in-process build.
+              # `host` is a prefix runner (see the migrate step).
               run: |
-                  npm run host -- e2e:serve > "$GITHUB_WORKSPACE/backend.log" 2>&1 &
+                  if [ "$SHARD" = antibot ]; then entry=e2e:serve; else entry=e2e:live; fi
+                  npm run host -- "$entry" > "$GITHUB_WORKSPACE/backend.log" 2>&1 &
                   echo $! > "$GITHUB_WORKSPACE/backend.pid"
                   # The backend only publishes jobs to RabbitMQ (NODE_RABBITMQ_URL, above); this is what
                   # takes them. Without it no mail reaches Mailpit and `cy.emailTo()` waits for nothing.
@@ -511,9 +543,11 @@ jobs:
                   echo $! > "$GITHUB_WORKSPACE/worker-heavy.pid"
 
             # Nothing downstream retries a connection, so without this the first spec would race
-            # the server's startup and fail on a network error rather than on an assertion.
+            # the server's startup and fail on a network error rather than on an assertion. The
+            # `e2e:live` entry listens only after it has built the shop and the workers have drained
+            # its jobs, so the budget covers that (about half a minute on a laptop).
             - name: Wait for the backend
-              run: npx wait-on http://localhost:3000 tcp:127.0.0.1:3010 tcp:127.0.0.1:3011 tcp:127.0.0.1:3070 --timeout 120000
+              run: npx wait-on http://127.0.0.1:3000 tcp:127.0.0.1:3010 tcp:127.0.0.1:3011 tcp:127.0.0.1:3070 --timeout 300000
 
             # Before spending minutes on Cypress: are the two checkouts still the same pair? A
             # forked `openapi.yaml` makes the run fail on shapes rather than on behaviour, which
@@ -533,6 +567,8 @@ jobs:
             # arrangement the spec exists to police.
             - name: Run e2e tests against the live backend
               env:
+                  # The antibot entry reseeds by command; every other entry asks its backend to restore.
+                  LIVE_RESET_COMMAND: ${{ matrix.shard == 'antibot' && env.ANTIBOT_RESET_COMMAND || env.LIVE_RESET_COMMAND }}
                   # `cy.emailTo()` reads the Mailpit service; `cy.restore()` empties it.
                   MAILPIT_URL: http://localhost:8025
                   VITE_UMAMI_SRC: http://localhost:3080/script.js
