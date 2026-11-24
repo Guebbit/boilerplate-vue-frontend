@@ -63,8 +63,9 @@ The tag sends the page URL, the full referrer, screen size and language, and no 
 browser never calls `identify`. The backend writes into the same Umami website and sends no account
 id either, so a signed-in visitor is not identifiable through Umami. A deployer who picks PostHog
 instead gets the account id as its `distinct_id` from the backend, and must add that to the banner
-copy. The shipped Umami v2.14 cannot meet CNIL's audience-measurement exemption, so consent is the
-basis, not an exemption.
+copy. This repo does not claim CNIL's audience-measurement exemption for the shipped Umami (it was ruled
+out on v2.14; v3 still derives a session from the visitor's IP and browser and stores the city),
+so consent is the basis, not an exemption.
 
 ## Who sends which event
 
