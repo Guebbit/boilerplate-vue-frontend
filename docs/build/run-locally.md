@@ -170,8 +170,10 @@ flowchart LR
 
 - **Actions may open pull requests** (Settings, Actions, General): `release.yml` runs release-please,
   which opens the release PR.
-- **Packages**: the release's `publish-image` job pushes the image to GHCR (`packages: write`), so
-  the registry must be open to the repository.
+- **Packages**: the release's `scan` and `publish` jobs push the image to GHCR (`packages: write`), so
+  the registry must be open to the repository. `publish` also signs it (`id-token: write` and
+  `attestations: write`); GitHub offers attestations on a private repository only on its Enterprise
+  plan. How a release runs: [Releasing](./releasing.md).
 - **The paired backend**: `ci.yml` and `visual.yml` check out `Guebbit/boilerplate-node-backend`
   unless the repository variable `SPEC_SIBLING_REPO` names another. A private backend also needs a
   `SPEC_SIBLING_TOKEN` secret that can read it.

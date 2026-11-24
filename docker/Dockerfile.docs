@@ -44,9 +44,11 @@ FROM docker.io/library/nginx:1.31.8-alpine-slim@sha256:4c734d33ee731135dc9f23499
 
 # `apk upgrade` stays for good: the pinned tag is built before Alpine publishes its next fixes
 # (openssl, zlib), and this layer pulls them. Checked with
-# `grype --only-fixed --fail-on high`.
+# `grype --only-fixed --fail-on high`. `APK_REFRESH` is a cache key only: a new value re-runs this layer.
 # https://wiki.alpinelinux.org/wiki/Alpine_Package_Keeper#Upgrade_a_Running_System
-RUN apk upgrade --no-cache
+ARG APK_REFRESH=unset
+RUN echo "apk refresh: ${APK_REFRESH}" \
+    && apk upgrade --no-cache
 
 # Remove default nginx static assets
 RUN rm -rf /usr/share/nginx/html/*

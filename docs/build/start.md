@@ -26,6 +26,7 @@ flowchart LR
 - [Getting Started](./run-locally.md)
 - [The demo profile](./demo-profile.md)
 - [Docker & Podman](./docker-and-podman.md)
+- [Releasing](./releasing.md)
 
 ## Change it
 

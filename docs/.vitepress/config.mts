@@ -148,7 +148,8 @@ export default defineConfig({
                         { text: 'Overview', link: '/build/start' },
                         { text: 'Getting Started', link: '/build/run-locally' },
                         { text: 'The demo profile', link: '/build/demo-profile' },
-                        { text: 'Docker & Podman', link: '/build/docker-and-podman' }
+                        { text: 'Docker & Podman', link: '/build/docker-and-podman' },
+                        { text: 'Releasing', link: '/build/releasing' }
                     ]
                 },
                 {
