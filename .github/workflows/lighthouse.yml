@@ -100,3 +100,28 @@ jobs:
                   path: reports/lighthouse/lighthouse-baseline.json
                   retention-days: 90
                   if-no-files-found: ignore
+
+    lighthouse-notify:
+        # Only the scheduled run speaks: a manual run shows its own result. One issue, updated in place,
+        # closed by the next green night. Separate from the run on purpose: this one holds
+        # `issues: write`, that one runs `npm ci` and its install scripts.
+        #
+        # `!cancelled()`, not `always()`: a job past its `timeout-minutes` ends `cancelled` while the run
+        # does not, and counts as red; a person cancelling the whole run stays quiet.
+        needs: [lighthouse]
+        if: ${{ !cancelled() && github.event_name == 'schedule' }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            issues: write
+            actions: read # to name the failed jobs in the issue
+        steps:
+            - name: Checkout
+              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+              with:
+                  persist-credentials: false # no step after the checkout needs the token on disk
+            - name: Open, update or close the Lighthouse issue
+              uses: ./.github/actions/notify-failure
+              with:
+                  results: ${{ join(needs.*.result, ',') }}
+                  workflow-name: 'Lighthouse'
