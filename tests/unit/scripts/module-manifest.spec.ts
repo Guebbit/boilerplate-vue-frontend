@@ -78,11 +78,8 @@ describe('loadModuleManifest', () => {
 });
 
 describe('demoModuleNames', () => {
-    it('picks the shop and example groups, never core', () => {
-        expect(demoModuleNames({ a: 'core', b: 'shop', c: 'example', d: 'core' })).toEqual([
-            'b',
-            'c'
-        ]);
+    it('picks the shop group, never core or example', () => {
+        expect(demoModuleNames({ a: 'core', b: 'shop', c: 'example', d: 'core' })).toEqual(['b']);
     });
 });
 
@@ -90,7 +87,7 @@ describe('resolveStripModules', () => {
     const folders = ['users', 'cart', 'orders', 'example'];
     const edges = { orders: ['cart'] };
 
-    it('takes the demo modules when the flag is absent', () => {
+    it('takes the shop modules when the flag is absent, and keeps example', () => {
         expect(resolveStripModules([])).toEqual(demoModuleNames());
     });
 

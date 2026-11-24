@@ -47,11 +47,12 @@ describe('every module sits on the core | shop axis', () => {
         expect(Object.keys(moduleGroups).length).toBeGreaterThanOrEqual(1);
     });
 
-    /** `demo:remove` deletes exactly the `shop` and `example` groups, never `core`. */
-    it('derives the demo modules from the shop and example groups only', () => {
+    /** `demo:remove` deletes exactly the `shop` group, never `core` or `example`. */
+    it('derives the demo modules from the shop group only, never core or example', () => {
         const names = demoModuleNames();
 
         expect(names.length).toBeGreaterThan(0);
         expect(names.map((name) => moduleGroups[name])).not.toContain('core');
+        expect(names.map((name) => moduleGroups[name])).not.toContain('example');
     });
 });

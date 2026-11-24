@@ -23,20 +23,26 @@ const router = createRouter({
     ]
 });
 
+/** What each module declares, by field. A field one module alone declares can be empty in a stripped build. */
+const DECLARED = [
+    ['recordRoutes', Object.entries(collectModuleRecordRoutes(enabledModules))],
+    ['auditTargets', Object.entries(collectModuleAuditTargets(enabledModules))],
+    [
+        'eventTargets',
+        Object.entries(collectModuleEventTargets(enabledModules)).filter(
+            (entry): entry is [string, string] => entry[1] !== false
+        )
+    ]
+] as const;
+
 describe('declared record targets', () => {
-    it.each([
-        ['recordRoutes', Object.entries(collectModuleRecordRoutes(enabledModules))],
-        ['auditTargets', Object.entries(collectModuleAuditTargets(enabledModules))],
-        [
-            'eventTargets',
-            Object.entries(collectModuleEventTargets(enabledModules)).filter(
-                (entry): entry is [string, string] => entry[1] !== false
-            )
-        ]
-    ])('%s each name a route the build ships', (_field, declared) => {
-        // Canary: the account pages (`users`) ship in every build, so an empty list means the
-        // collection broke, not that the build is small.
-        expect(declared.length).toBeGreaterThan(0);
+    // Canary: the kernel's own modules declare targets in every build, so none at all means the
+    // collection broke, not that the build is small.
+    it('finds targets to check', () => {
+        expect(DECLARED.flatMap(([, declared]) => declared).length).toBeGreaterThan(0);
+    });
+
+    it.each(DECLARED)('%s each name a route the build ships', (_field, declared) => {
         for (const [type, routeName] of declared)
             expect(router.hasRoute(routeName), `${type} → ${routeName}`).toBe(true);
     });

@@ -16,7 +16,7 @@ what the exercise taught.
 The template to copy is `src/modules/example` ([The module template](./modules.md#the-module-template)): a small note domain with a list, a detail, a create
 form, an edit form (with a cover upload) and one public screen, a store over the generated client,
 the Zod schemas, the response-schema rows, a provide/inject pair and both
-languages. It has no page of its own and a barrel exporting all of it (unused on purpose); `demo:remove` deletes it with the shop, so copy it first. Copy
+languages. It has no page of its own and a barrel exporting all of it (unused on purpose); `demo:remove` leaves it standing unless `--modules example` names it, so copy it first. Copy
 the folder, rename it, and delete the screens you do not need; delete the folder, and its line in
 `src/modules.ts`, once you have your own domain.
 

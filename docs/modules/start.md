@@ -147,7 +147,7 @@ has one, the staff page; paying itself is a component too.
 `shop` is the removable pet-supply demo domain (`npm run demo:remove`), and `example` is the one
 module that exists only to be copied when a new domain starts: it has no page of its own, its
 story is [Adding & deleting a domain](../understand/modules-adding-and-deleting.md#adding-and-deleting-a-domain), and
-`demo:remove` deletes it with the shop (copy it first). Every module declares its `group` (and `dependsOn`) in its own `module.yaml`, the same field names the paired backend uses; `scripts/module-manifest.ts` reads them, and
+`demo:remove` leaves it standing unless `--modules example` names it. Every module declares its `group` (and `dependsOn`) in its own `module.yaml`, the same field names the paired backend uses; `scripts/module-manifest.ts` reads them, and
 `eslint.config.ts` refuses a `core` module importing a `shop` one.
 
 `module.yaml` may also carry `tags:`, a list of short lowercase words for people: nothing reads it and nothing enforces it (the only check is "a tag is a string").
@@ -162,10 +162,10 @@ story is [Adding & deleting a domain](../understand/modules-adding-and-deleting.
 | [`cart`](./cart.md)                                                                    | `core`       | `shop`    |
 | [`delivery`](./delivery.md)                                                            | `supporting` | `shop`    |
 | [`example`](../understand/modules-adding-and-deleting.md#adding-and-deleting-a-domain) | —            | `example` |
-| [`tasks`](./tasks.md)                                                                  | `generic`    | `core`    |
+| [`tasks`](./tasks.md)                                                                  | `generic`    | `shop`    |
 | [`inventory`](./inventory.md)                                                          | `supporting` | `shop`    |
 | [`locales`](./locales.md)                                                              | `generic`    | `core`    |
-| [`notifications`](./notifications.md)                                                  | `supporting` | `core`    |
+| [`notifications`](./notifications.md)                                                  | `supporting` | `shop`    |
 | [`observability`](./observability.md)                                                  | `generic`    | `core`    |
 | [`orders`](./orders.md)                                                                | `core`       | `shop`    |
 | [`payments`](./payments.md)                                                            | `supporting` | `shop`    |

@@ -132,18 +132,18 @@ export const moduleDependsOn: Record<string, string[]> = real.edges;
 export const moduleManifestProblems: readonly string[] = real.problems;
 
 /**
- * Every module `npm run demo:remove` deletes: the `shop` and `example` groups.
+ * Every module `npm run demo:remove` deletes by default: the `shop` group. `core` and `example` stay.
  *
  * @param groups - the group map to read; this checkout's by default
  * @returns the module names, in map order
  */
 export const demoModuleNames = (groups: Record<string, ModuleGroup> = moduleGroups): string[] =>
     Object.entries(groups)
-        .filter(([, group]) => group === 'shop' || group === 'example')
+        .filter(([, group]) => group === 'shop')
         .map(([name]) => name);
 
 /**
- * The modules a strip takes: the `--modules` list when the command line has one, else every demo
+ * The modules a strip takes: the `--modules` list when the command line has one, else every `shop`
  * module. A named list is taken as written, so `example` goes only when it is on the list.
  *
  * @param argv - the script's own arguments (`process.argv.slice(2)`)

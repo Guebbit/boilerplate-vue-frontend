@@ -1,7 +1,7 @@
 #!/usr/bin/env tsx
 /**
  * `npm run demo:remove` — deletes every module
- * a `module.yaml` puts in the `shop` or `example` group (or only the ones `--modules a,b,c` names;
+ * a `module.yaml` puts in the `shop` group (or only the ones `--modules a,b,c` names;
  * `example` goes only when listed), and their entry in `src/modules.ts`.
  * A module's `group` and `dependsOn` live in its own folder, so deleting the folder deletes them. Everything else that reaches a domain module — `src/app/router/index.ts`,
  * `src/infrastructure/http/response-schema-map.ts` — already reads `enabledModules` generically,
@@ -55,7 +55,7 @@ const findResidueTests = (names: readonly string[]): string[] => {
 };
 
 /**
- * The modules to delete: the `--modules a,b,c` list, else the `shop` and `example` groups of the
+ * The modules to delete: the `--modules a,b,c` list, else the `shop` group of the
  * `module.yaml` files.
  */
 const demoNames = resolveStripModules(process.argv.slice(2));
