@@ -4,6 +4,10 @@ name: E2E (live backend)
 # Mongo replica set, Redis, RabbitMQ, a mail sink and a webhook sink, and a really seeded database
 # that persists between requests.
 #
+# The backend runs on the runner, not in its compose stack, so it keeps images on its local driver
+# (`NODE_MEDIA_DRIVER` unset): there is no `media` bucket and no `edge` here. The compose stack's
+# image path (bucket, then the edge on the API's port) is the backend's own to prove.
+#
 # The recipe here is the one in docs/build/live-e2e.md, service for service and variable for
 # variable. Change one, change the other.
 #
