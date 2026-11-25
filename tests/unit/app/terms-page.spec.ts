@@ -52,4 +52,21 @@ describe('TermsPage', () => {
 
         expect(wrapper.find('[data-test="terms-version"]').exists()).toBe(false);
     });
+
+    it.each(['en', 'it'])(
+        'states the accessibility statement and the exemption in %s',
+        (locale) => {
+            return loadLocale(locale).then(() => {
+                i18n.global.locale.value = locale;
+                const section = mount(TermsPage, {
+                    global: { plugins: [vuetify, i18n], stubs: { StaticPageLinks: true } }
+                }).get('[data-test="terms-accessibility"]');
+
+                expect(section.findAll('li').length).toBeGreaterThan(0);
+                expect(section.text()).toContain(
+                    i18n.global.t('static-pages.terms.accessibility.exemption')
+                );
+            });
+        }
+    );
 });

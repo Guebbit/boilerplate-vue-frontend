@@ -353,6 +353,17 @@
         "terms": {
             "title": "Termini di servizio",
             "version": "Versione {version}",
+            "accessibility": {
+                "title": "Dichiarazione di accessibilità",
+                "intro": "Puntiamo al livello AA delle WCAG 2.2. Questa dichiarazione segue l'European Accessibility Act (Direttiva (UE) 2019/882), Allegato V.",
+                "checklist-title": "Il gestore deve indicare:",
+                "items": [
+                    "Una descrizione generale del servizio in formati accessibili",
+                    "Ciò che un cliente deve sapere per capire come funziona il servizio",
+                    "Come il servizio rispetta i requisiti di accessibilità dell'Allegato I"
+                ],
+                "exemption": "Una microimpresa che vende servizi è esclusa da questi requisiti (Direttiva 2019/882, art. 4, par. 5). Un negozio che si avvale dell'esenzione può dichiararlo qui."
+            },
             "placeholder": {
                 "notice": "Segnaposto: questo negozio non ha fornito le proprie condizioni di vendita. Il gestore deve sostituire questo testo prima della messa online.",
                 "checklist-title": "Il testo vero deve coprire:",
