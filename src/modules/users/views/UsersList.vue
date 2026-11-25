@@ -33,7 +33,7 @@ import { useListSearch } from '@/ui/composables/use-list-search.ts';
 import { useListUrlState } from '@/ui/composables/use-list-url-state.ts';
 import { useServerSort } from '@/ui/composables/use-server-sort.ts';
 import { sortFieldsOf } from '@/infrastructure/utils/sort.ts';
-import { UserSortItem } from '../enums.ts';
+import { DeletedFilter, UserSortItem } from '../enums.ts';
 import ListPagination from '@/ui/molecules/ListPagination.vue';
 import PageSizeSelect from '@/ui/molecules/PageSizeSelect.vue';
 import ListSearchActions from '@/ui/molecules/ListSearchActions.vue';
@@ -46,7 +46,10 @@ import type { CoreDataTableHeader } from '@/ui/organisms/data-table-headers.ts';
 import { useTouchFriendlySize } from '@/ui/composables/use-touch-friendly-size.ts';
 import { useRowActions } from '@/ui/composables/use-row-actions.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
-import { useDeletedFilterOptions } from '@/ui/composables/use-deleted-filter-options.ts';
+import {
+    useDeletedFilterChoice,
+    useDeletedFilterOptions
+} from '@/ui/composables/use-deleted-filter-options.ts';
 
 /**
  * Translation function.
@@ -127,10 +130,9 @@ const activeChoice = useAnyFilterChoice(
 );
 
 /**
- * The "Deleted" select's model: `null` (the "any" row) on screen, no `deleted` filter in
- * {@link filters}.
+ * The "Deleted" select's model: `exclude` on screen, no `deleted` filter in {@link filters}.
  */
-const deletedChoice = useAnyFilterChoice(
+const deletedChoice = useDeletedFilterChoice(
     () => filters.value.deleted,
     (value) => {
         filters.value.deleted = value;
@@ -171,7 +173,7 @@ const { sync: syncUrl } = useListUrlState({
         email: 'string',
         username: 'string',
         active: 'boolean',
-        deleted: 'boolean',
+        deleted: Object.values(DeletedFilter),
         sort: 'string'
     }
 });
@@ -231,8 +233,8 @@ const { run, runConfirmed } = useRowActions({
 /**
  * Deletes a user after an explicit confirmation.
  *
- * A soft delete, not a removal: the row is expected to stay visible (with its `row-deleted`
- * badge) under the "All"/"Deleted only" filter. `deleteOne`'s own optimism drops the row from
+ * A soft delete, not a removal: the row leaves the default live list and stays reachable (with its
+ * `row-deleted` badge) under the "Include deleted"/"Deleted only" filter. `deleteOne`'s own optimism drops the row from
  * local state outright, same as a hard delete would — reloaded afterwards for the same reason
  * {@link handleRestore} reloads, so the active filter's view of this row matches the server again.
  *

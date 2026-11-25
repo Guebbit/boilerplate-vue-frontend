@@ -5,4 +5,4 @@
  * The barrel publishes them, so a sibling reads them from `@/modules/users`.
  */
 
-export { UserSortItem } from '@api';
+export { DeletedFilter, UserSortItem } from '@api';

@@ -20,7 +20,7 @@ const unique = () => `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
  * @param username - the exact username to filter to
  * @param deleted - which deleted-filter option to select before submitting the search
  */
-const searchUser = (username: string, deleted: 'All' | 'Not deleted') => {
+const searchUser = (username: string, deleted: 'Include deleted' | 'Not deleted') => {
     cy.visit('/en/users');
     cy.get('[data-test=filter-username] input').type(username);
     cy.pickOption('[data-test=filter-deleted]', deleted);
@@ -126,7 +126,7 @@ describe('Users', () => {
              * Narrowed by username throughout: the seeded scenario ships enough other users that
              * the default page would not reliably show this one, deleted-filter aside.
              */
-            searchUser(username, 'All');
+            searchUser(username, 'Include deleted');
 
             cy.contains('[data-test=list-row]', username).within(() => {
                 cy.get('[data-test=row-delete]').click();
@@ -138,7 +138,7 @@ describe('Users', () => {
              * A fresh search — see searchUser's own note on racing a row action's reload — proves
              * the soft-delete actually took effect server-side, not just that a toast fired.
              */
-            searchUser(username, 'All');
+            searchUser(username, 'Include deleted');
             cy.contains('[data-test=list-row]', username).within(() => {
                 cy.get('[data-test=row-deleted]').should('exist');
             });
@@ -147,7 +147,7 @@ describe('Users', () => {
             searchUser(username, 'Not deleted');
             cy.contains('[data-test=list-row]', username).should('not.exist');
 
-            searchUser(username, 'All');
+            searchUser(username, 'Include deleted');
             cy.contains('[data-test=list-row]', username).within(() => {
                 cy.get('[data-test=row-restore]').click();
             });
@@ -161,7 +161,7 @@ describe('Users', () => {
              * endpoint's contract, not this row action's behaviour, and are not what this test is
              * about.
              */
-            searchUser(username, 'All');
+            searchUser(username, 'Include deleted');
             cy.contains('[data-test=list-row]', username).within(() => {
                 cy.get('[data-test=row-deleted]').should('not.exist');
                 cy.get('[data-test=row-restore]').should('not.exist');
@@ -173,7 +173,7 @@ describe('Users', () => {
             cy.get('[data-test=app-dialog-confirm]').click();
             cy.contains('User permanently deleted').should('exist');
 
-            searchUser(username, 'All');
+            searchUser(username, 'Include deleted');
             cy.contains('[data-test=list-row]', username).should('not.exist');
         });
     });

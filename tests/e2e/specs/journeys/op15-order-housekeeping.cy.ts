@@ -2,8 +2,8 @@
 /**
  * @module
  * OP15 · Order housekeeping. A shop manager soft-deletes a canceled order (an open one offers no
- * delete: it is canceled first): it stays on the staff list, marked deleted, and vanishes from its
- * customer. Restoring brings it back. A hard delete is
+ * delete: it is canceled first): it stays on the staff list when deleted orders are included, marked
+ * deleted, and vanishes from its customer. Restoring brings it back. A hard delete is
  * offered only on a canceled, never-paid order: an open order must be canceled first (which
  * returns its held units to the shelf), and a PAID order never shows the action, because an
  * invoice was frozen from its payment (BE `<paired-backend>/src/modules/orders/services/remove.ts`).
@@ -35,12 +35,12 @@ const customerListing = (orderId: string): Cypress.Chainable<string[]> =>
         .then((found) => (found?.items ?? []).map(({ id }) => id));
 
 /**
- * Opens the staff list narrowed to one order, and yields that order's row.
+ * Opens the staff list narrowed to one order, deleted or not, and yields that order's row.
  *
  * @param orderId - the order
  */
 const rowOf = (orderId: string): Cypress.Chainable<JQuery> => {
-    cy.visit(`/en/sales/orders?id=${orderId}`);
+    cy.visit(`/en/sales/orders?id=${orderId}&deleted=include`);
     return cy.get(`[data-test=row-view][href$="/${orderId}"]`).closest('[data-test=list-row]');
 };
 

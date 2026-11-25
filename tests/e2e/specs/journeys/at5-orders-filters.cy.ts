@@ -80,6 +80,15 @@ describe('AT5 · Orders list filters', () => {
                         submitSearch();
                         listedIds().should('deep.equal', [deletedId]);
                         cy.get('[data-test=row-deleted]').should('have.length', 1);
+                        // Narrowed to the one order: the deleted one is not on the first page.
+                        cy.get('[data-test=filter-id] input').type(deletedId);
+                        cy.pickOption('[data-test=filter-deleted]', 'Include deleted');
+                        submitSearch();
+                        listedIds().should('deep.equal', [deletedId]);
+                        cy.pickOption('[data-test=filter-deleted]', 'Not deleted');
+                        submitSearch();
+                        listedIds().should('deep.equal', []);
+                        cy.get('[data-test=filter-id] input').clear();
                         cy.pickOption('[data-test=filter-deleted]', 'Not deleted');
                         submitSearch();
                         listedIds().should('not.include', deletedId);
