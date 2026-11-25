@@ -6,6 +6,7 @@
  */
 
 export {
+    DeletedFilter,
     OrderStatus,
     OrderFulfillmentFilter,
     OrderSortItem,

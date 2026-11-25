@@ -519,15 +519,33 @@ it('opens the digest link: the URL fills the fulfillment select and the request'
             })
         )
     );
-    await router.push('/en/orders?fulfillmentStatus=awaiting_shipment&deleted=false');
+    await router.push('/en/orders?fulfillmentStatus=awaiting_shipment');
 
     mount(OrdersList, { global: { plugins: [router, vuetify, i18n] } });
     await flushPromises();
 
     expect(useOrdersStore().filters.fulfillmentStatus).toBe('awaiting_shipment');
     expect(searchOrders).toHaveBeenLastCalledWith(
-        expect.objectContaining({ fulfillmentStatus: 'awaiting_shipment', deleted: false })
+        expect.objectContaining({ fulfillmentStatus: 'awaiting_shipment', deleted: undefined })
     );
+});
+
+it('opens a deleted filter from the URL: only the soft-deleted rows are asked for', async () => {
+    vi.mocked(searchOrders).mockResolvedValue(
+        asStub<Awaited<ReturnType<typeof searchOrders>>>(
+            contractResponse(schemas.SearchOrdersResponse, {
+                items: [],
+                meta: { page: 1, pageSize: 10, totalItems: 0, totalPages: 1 }
+            })
+        )
+    );
+    await router.push('/en/orders?deleted=only');
+
+    mount(OrdersList, { global: { plugins: [router, vuetify, i18n] } });
+    await flushPromises();
+
+    expect(useOrdersStore().filters.deleted).toBe('only');
+    expect(searchOrders).toHaveBeenLastCalledWith(expect.objectContaining({ deleted: 'only' }));
 });
 
 /** Answers the search with one page of the given orders. */

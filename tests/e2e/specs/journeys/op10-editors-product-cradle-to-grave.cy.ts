@@ -135,6 +135,7 @@ describe("OP10 · An editor's product, cradle to grave", () => {
             cy.get('[data-test=app-dialog-confirm]').click();
             guestStatusOf(id).should('equal', 404);
             cy.pickOption('[data-test=filter-deleted]', 'Deleted only');
+            cy.get('[data-test=search-submit]').click();
             cy.get('[data-test=row-restore]').click();
             cy.get('[data-test=row-restore]').should('not.exist');
             cy.apiAs<ProductLike>('editor', 'GET', `/products/${id}`).should((product) => {

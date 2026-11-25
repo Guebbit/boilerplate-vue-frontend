@@ -36,7 +36,7 @@ import { useListSearch } from '@/ui/composables/use-list-search.ts';
 import { useListUrlState } from '@/ui/composables/use-list-url-state.ts';
 import { useServerSort } from '@/ui/composables/use-server-sort.ts';
 import { sortFieldsOf } from '@/infrastructure/utils/sort.ts';
-import { ProductSortItem } from '../enums.ts';
+import { DeletedFilter, ProductSortItem } from '../enums.ts';
 import TableLoadingBar from '@/ui/molecules/TableLoadingBar.vue';
 import SortSelect from '@/ui/molecules/SortSelect.vue';
 import ProductCard from '../components/ProductCard.vue';
@@ -53,7 +53,10 @@ import {
     useTouchFriendlySize
 } from '@/ui/composables/use-touch-friendly-size.ts';
 import { useRowActions } from '@/ui/composables/use-row-actions.ts';
-import { useDeletedFilterOptions } from '@/ui/composables/use-deleted-filter-options.ts';
+import {
+    useDeletedFilterChoice,
+    useDeletedFilterOptions
+} from '@/ui/composables/use-deleted-filter-options.ts';
 
 /**
  * Localized dictionary helper.
@@ -186,10 +189,9 @@ const activeChoice = useAnyFilterChoice(
 );
 
 /**
- * The "Deleted" select's model: `null` (the "any" row) on screen, no `deleted` filter in
- * {@link filters}.
+ * The "Deleted" select's model: `exclude` on screen, no `deleted` filter in {@link filters}.
  */
-const deletedChoice = useAnyFilterChoice(
+const deletedChoice = useDeletedFilterChoice(
     () => filters.value.deleted,
     (value) => {
         filters.value.deleted = value;
@@ -233,7 +235,7 @@ const { sync: syncUrl } = useListUrlState({
         tag: 'string',
         active: 'boolean',
         purchasable: 'boolean',
-        deleted: 'boolean',
+        deleted: Object.values(DeletedFilter),
         sort: 'string'
     }
 });

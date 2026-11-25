@@ -38,6 +38,7 @@ import { formatCurrency, formatDate } from '@/infrastructure/utils/formatters.ts
 import type { OrderListItem } from '@types';
 import { exportRefusalOf } from '../domain';
 import {
+    DeletedFilter,
     OrderFulfillmentFilter,
     OrderPaymentStatus,
     OrderReturnStatus,
@@ -58,7 +59,10 @@ import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import type { CoreDataTableHeader } from '@/ui/organisms/data-table-headers.ts';
 import { useTouchFriendlySize } from '@/ui/composables/use-touch-friendly-size.ts';
 import { useRowActions } from '@/ui/composables/use-row-actions.ts';
-import { useDeletedFilterOptions } from '@/ui/composables/use-deleted-filter-options.ts';
+import {
+    useDeletedFilterChoice,
+    useDeletedFilterOptions
+} from '@/ui/composables/use-deleted-filter-options.ts';
 
 /**
  * Which orders the page lists.
@@ -189,7 +193,7 @@ const { sync: syncUrl } = useListUrlState({
         paidTo: 'string',
         // The account page never carries the owner in its URL: it is pinned, not chosen.
         ...(isStaff.value ? { userId: 'string' as const } : {}),
-        deleted: 'boolean',
+        deleted: Object.values(DeletedFilter),
         sort: 'string'
     }
 });
@@ -340,10 +344,9 @@ const returnStatusChoice = useAnyFilterChoice(
 );
 
 /**
- * The "Deleted" select's model: `null` (the "any" row) on screen, no `deleted` filter in
- * {@link filters}.
+ * The "Deleted" select's model: `exclude` on screen, no `deleted` filter in {@link filters}.
  */
-const deletedChoice = useAnyFilterChoice(
+const deletedChoice = useDeletedFilterChoice(
     () => filters.value.deleted,
     (value) => {
         filters.value.deleted = value;

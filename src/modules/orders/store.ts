@@ -365,8 +365,8 @@ export const useOrdersStore = defineStore('orders', () => {
     /**
      * Permanently deletes an order, bypassing the soft delete.
      *
-     * `deleteOne` leaves the record in place with `deletedAt` set, which an admin can still see
-     * and restore; this removes it outright and cannot be undone. Distinct methods rather than a
+     * `deleteOne` leaves the record in place with `deletedAt` set, which an admin can list with the
+     * deleted filter and restore; this removes it outright and cannot be undone. Distinct methods rather than a
      * flag, so the irreversible one is never reached by passing the wrong boolean.
      *
      * @param orderId - Identifier of the order to destroy.

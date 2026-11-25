@@ -35,7 +35,7 @@ describe('the catalogue renders whatever the dataset holds', () => {
      */
     it('opens a detail page for every product an admin can see, including the sparse one', () => {
         cy.loginAs('admin');
-        cy.visit('/en/products');
+        cy.visit('/en/products?deleted=include');
         cy.get('[data-test=list-row]', { timeout: 10_000 }).should('have.length.at.least', 1);
 
         /*

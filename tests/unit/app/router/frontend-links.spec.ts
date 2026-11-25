@@ -162,8 +162,8 @@ const SUMMARY_READERS: Record<string, { file: string; declares: string[]; accept
     },
     unshipped: {
         file: 'orders/views/OrdersList.vue',
-        declares: ['fulfillmentStatus:', 'deleted:'],
-        accepts: ['awaiting_shipment', 'false']
+        declares: ['fulfillmentStatus:'],
+        accepts: ['awaiting_shipment']
     },
     awaitingTracking: {
         file: 'orders/views/OrdersList.vue',

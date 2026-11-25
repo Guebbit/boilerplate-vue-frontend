@@ -5275,9 +5275,9 @@ paths:
             type: boolean
         - name: deleted
           in: query
-          description: "`true` lists only soft-deleted rows, `false` only live ones; absent lists both. Admin-effective: a caller who cannot see deleted rows at all gets an empty page for `true`."
+          description: "Which rows by soft-deletion. `exclude` (the default) lists live rows only, `only` lists soft-deleted rows only, `include` lists both. Admin-effective: a caller who cannot see deleted rows at all gets an empty page for `only`."
           schema:
-            type: boolean
+            $ref: "#/components/schemas/DeletedFilter"
       responses:
         "200":
           description: Users list page
@@ -6932,9 +6932,9 @@ paths:
             type: boolean
         - name: deleted
           in: query
-          description: "`true` lists only soft-deleted rows, `false` only live ones; absent lists both. Admin-effective: a caller who cannot see deleted rows at all gets an empty page for `true`."
+          description: "Which rows by soft-deletion. `exclude` (the default) lists live rows only, `only` lists soft-deleted rows only, `include` lists both. Admin-effective: a caller who cannot see deleted rows at all gets an empty page for `only`."
           schema:
-            type: boolean
+            $ref: "#/components/schemas/DeletedFilter"
       responses:
         "200":
           description: Products page
@@ -8420,9 +8420,9 @@ paths:
             $ref: "#/components/schemas/PaymentMethodId"
         - name: deleted
           in: query
-          description: "`true` lists only soft-deleted rows, `false` only live ones; absent lists both. Admin-effective: a caller who cannot see deleted rows at all gets an empty page for `true`."
+          description: "Which rows by soft-deletion. `exclude` (the default) lists live rows only, `only` lists soft-deleted rows only, `include` lists both. Admin-effective: a caller who cannot see deleted rows at all gets an empty page for `only`."
           schema:
-            type: boolean
+            $ref: "#/components/schemas/DeletedFilter"
         - name: createdFrom
           in: query
           schema:
@@ -8503,6 +8503,7 @@ paths:
           - SECOND_FACTOR_ENROLLMENT_REQUIRED
         "409":
           - IDEMPOTENCY_IN_FLIGHT
+          - ORDER_BUYER_UNAVAILABLE
           - ORDER_INSUFFICIENT_STOCK
           - ORDER_PRODUCT_UNAVAILABLE
         "422":
@@ -8636,7 +8637,7 @@ paths:
         - name: deleted
           in: query
           schema:
-            type: boolean
+            $ref: "#/components/schemas/DeletedFilter"
         - name: createdFrom
           in: query
           schema:
@@ -17333,6 +17334,14 @@ components:
       minimum: 1
       maximum: 100
       description: "Rows per page, a whole number from 1 to 100. Absent or empty: the deployment's default (10 unless the deployment configures another). Anything else, 0 included, is a 422; nothing is clamped."
+    DeletedFilter:
+      type: string
+      enum:
+        - exclude
+        - include
+        - only
+      default: exclude
+      description: "Which rows a list returns by soft-deletion: `exclude` (the default) the live ones, `include` live and soft-deleted together, `only` the soft-deleted ones."
     Id:
       type: string
       minLength: 1
@@ -22847,7 +22856,7 @@ components:
         active:
           type: boolean
         deleted:
-          type: boolean
+          $ref: "#/components/schemas/DeletedFilter"
     TaskSort:
       type: array
       minItems: 1
@@ -23887,7 +23896,7 @@ components:
         purchasable:
           type: boolean
         deleted:
-          type: boolean
+          $ref: "#/components/schemas/DeletedFilter"
     Availability:
       type: string
       enum:
@@ -24606,7 +24615,7 @@ components:
         paymentMethod:
           $ref: "#/components/schemas/PaymentMethodId"
         deleted:
-          type: boolean
+          $ref: "#/components/schemas/DeletedFilter"
         createdFrom:
           type: string
           format: date-time
@@ -29667,6 +29676,9 @@ x-error-codes:
   ORDER_BILLING_LOCKED:
     status: 409
     description: "The order's billing address cannot be corrected: retention already erased the order's personal data (`reap:orders`), and the route would write it back."
+  ORDER_BUYER_UNAVAILABLE:
+    status: 409
+    description: An admin-created order names a buyer whose account is deleted or in its deletion grace period, so there is nobody to sell to.
   ORDER_CREDIT_NOTE_NOT_ISSUED:
     status: 404
     description: The order exists but has no such credit note.

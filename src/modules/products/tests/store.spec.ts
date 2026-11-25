@@ -660,7 +660,7 @@ describe('useProductsStore', () => {
                     priceMin: '5.00',
                     priceMax: '50.00',
                     active: false,
-                    deleted: true
+                    deleted: 'only'
                 };
 
                 return store
@@ -687,7 +687,7 @@ describe('useProductsStore', () => {
                             priceMax: '50.00',
                             // The admin-only "Active" filter must reach the request.
                             active: false,
-                            deleted: true
+                            deleted: 'only'
                         });
                         expect(parameters.productId).toBeUndefined();
                     });

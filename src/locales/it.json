@@ -33,7 +33,7 @@
         "secret-reveal-confirm-saved": "Ho salvato questo segreto",
         "secret-reveal-button-continue": "Continua",
         "filter-deleted": "Eliminati",
-        "filter-deleted-any": "Tutti",
+        "filter-deleted-include": "Includi eliminati",
         "filter-deleted-live": "Non eliminati",
         "filter-deleted-only": "Solo eliminati",
         "deleted": "Eliminato"

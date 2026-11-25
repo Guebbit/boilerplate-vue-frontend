@@ -5,4 +5,4 @@
  * The barrel publishes them, so a sibling reads them from `@/modules/products`.
  */
 
-export { ProductSortItem } from '@api';
+export { DeletedFilter, ProductSortItem } from '@api';
