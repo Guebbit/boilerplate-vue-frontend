@@ -22293,6 +22293,7 @@ components:
           type: string
         createdAt:
           type: string
+          format: date-time
         from:
           type: string
         to:
@@ -22320,6 +22321,7 @@ components:
           type: string
         createdAt:
           type: string
+          format: date-time
         articles:
           type: array
           items:
@@ -22341,6 +22343,7 @@ components:
           type: string
         createdAt:
           type: string
+          format: date-time
         tickets:
           type: array
           items:
@@ -24535,6 +24538,7 @@ components:
           format: date-time
         deletedAt:
           type: string
+          format: date-time
           description: Present only on a soft-deleted order, which only staff list.
         actions:
           $ref: "#/components/schemas/OrderActions"
