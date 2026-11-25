@@ -78,17 +78,25 @@ const card = ref<InstanceType<typeof FormCard>>();
 /**
  * Form state, validation and submission wiring from the shared app-form composable.
  */
-const { form, formErrors, showFormErrors, isDirty, isSubmitting, handleSubmit, applyServerErrors } =
-    useStructureFormValidation<{ name?: string; permissions?: string[]; expiresAt?: string }>(
-        {},
-        apiKeyCreateSchema,
-        {
-            // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-member-access -- TypeScript-ESLint cannot fully resolve a template ref's Vue SFC instance type (InstanceType<typeof FormCard>), even with `formElement` explicitly exposed via FormCard.vue's own defineExpose
-            formElement: () => card.value?.formElement,
-            revalidateOn: locale,
-            onInvalid: () => addMessage(t('generic.fix-errors'))
-        }
-    );
+const {
+    form,
+    formErrors,
+    showFormErrors,
+    isDirty,
+    isSubmitting,
+    handleSubmit,
+    applyServerErrors,
+    setFieldError
+} = useStructureFormValidation<{ name?: string; permissions?: string[]; expiresAt?: string }>(
+    {},
+    apiKeyCreateSchema,
+    {
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-member-access -- TypeScript-ESLint cannot fully resolve a template ref's Vue SFC instance type (InstanceType<typeof FormCard>), even with `formElement` explicitly exposed via FormCard.vue's own defineExpose
+        formElement: () => card.value?.formElement,
+        revalidateOn: locale,
+        onInvalid: () => addMessage(t('generic.fix-errors'))
+    }
+);
 
 /**
  * The signed-in viewer's session, read by the leave guard to tell a forced sign-out from a choice.
@@ -157,12 +165,11 @@ const submitForm = () => {
     }).catch((error: unknown) => {
         const refused = permissionsRefused(error);
         if (refused.length > 0) {
-            formErrors.value = {
-                ...formErrors.value,
-                permissions: refused.map((key) =>
-                    t('api-key-create-page.error-permission-refused', { key })
-                )
-            };
+            // A server-set error: the live re-check keeps it until the permissions themselves change.
+            setFieldError(
+                'permissions',
+                refused.map((key) => t('api-key-create-page.error-permission-refused', { key }))
+            );
             showFormErrors.value = true;
             return;
         }
