@@ -353,6 +353,17 @@
         "terms": {
             "title": "Terms of service",
             "version": "Version {version}",
+            "accessibility": {
+                "title": "Accessibility statement",
+                "intro": "We aim to meet WCAG 2.2 level AA. This statement follows the European Accessibility Act (Directive (EU) 2019/882), Annex V.",
+                "checklist-title": "The operator must state:",
+                "items": [
+                    "A general description of the service in accessible formats",
+                    "What a customer needs to understand how the service works",
+                    "How the service meets the accessibility requirements of Annex I"
+                ],
+                "exemption": "A microenterprise that sells services is exempt from these requirements (Directive 2019/882, Art. 4(5)). A shop that relies on the exemption may say so here."
+            },
             "placeholder": {
                 "notice": "Placeholder: this shop has not supplied its terms of sale. The operator must replace this text before going live.",
                 "checklist-title": "The real text must cover:",
