@@ -262,7 +262,7 @@ Conventional Commits, enforced by commitlint on the `commit-msg` hook.
 - The pre-commit hook runs `lint-staged`, which fixes eslint and prettier on the staged files and puts
   the fixes in the same commit (the design-policy lint over `src` stays check-only), runs
   `npm run regenerate` when `openapi.yaml`/`asyncapi.yaml` is staged, then
-  `complete:light:gates` (`check`, `vue-tsc`, unit).
+  `npm run check && npm run type-check-only && npm run test:unit`.
 - A lane merges on `npm run complete:light:fix`, plus every Cypress spec it adds or changes, run by file.
   CI on push is authoritative.
 - Before the commit, run every test the hook does not run that the change touches: a new Cypress

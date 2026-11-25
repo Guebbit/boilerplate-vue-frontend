@@ -1,5 +1,5 @@
 # The LIGHT gate: lint-staged FIXES eslint and prettier on the staged files and stages the fixes into
-# this same commit, then `complete:light:gates`. It keeps every static check (lint, format,
+# this same commit, then `check`, `type-check-only` and `test:unit`. It keeps every static check (lint, format,
 # generated-types freshness, spec identity, docs references, `vue-tsc`) plus the unit suite.
 # The backend lints the contract; the frontend only verifies its copy is identical.
 #
@@ -17,8 +17,8 @@
 # workflow is misconfigured rather than absent.
 #
 # Deliberately not here, and run by hand for the occasions that want them: `test:mutation`
-# (re-executes the unit suite once per mutant — nightly in CI), and `complete:manual`, which is
-# `test:e2e:live` (needs the paired backend up). Pixel diffs answer to the machine that took them,
+# (re-executes the unit suite once per mutant — nightly in CI), and `test:e2e:live`
+# (needs the paired backend up). Pixel diffs answer to the machine that took them,
 # so they run only in the pinned image of `visual.yml`.
 #
 # Lint and format FIX the STAGED files only, and lint-staged stages the fixes (`.lintstagedrc.json`:
@@ -37,4 +37,4 @@ if git diff --cached --name-only --diff-filter=ACMR | grep -qE '^(openapi|asynca
     npm run regenerate
 fi
 
-npm run complete:light:gates
+npm run check && npm run type-check-only && npm run test:unit

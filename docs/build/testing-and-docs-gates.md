@@ -20,7 +20,7 @@ promise.
 | `npm run complete`        | **~5m**    | the gate: lint + format + contract identity + build + all of the above |
 | `npm run test:mutation`   | ~9m        | 2182 mutants, incremental; nightly in CI                               |
 | `npm run test:e2e:visual` | ~4m        | pixel diffs — pinned CI image, not the gate                            |
-| `npm run test:e2e:live`   | ~13m       | the full suite against a real backend — `complete:manual`, sequential  |
+| `npm run test:e2e:live`   | ~13m       | the full suite against a real backend — sequential                     |
 
 **Cypress is the gate**, and the reason `test:e2e` is sharded. Sequentially those 17 specs take
 **12m54s** on one core; `scripts/e2e/run-shards.ts` splits them across processes sharing one preview server.
