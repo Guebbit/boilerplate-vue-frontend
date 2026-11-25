@@ -100,11 +100,11 @@ npm run complete    # lint + spec lint + contract identity + format + build + un
 ```
 
 The full gate. The pre-commit hook (also run on a conflict-free merge) fixes lint and formatting on the staged files, then runs a faster subset,
-`npm run complete:light:gates` (no build or Cypress). A lane merges on `npm run complete:light:fix`; run this one on main at the checkpoints; CI is authoritative. It takes **around ten minutes**,
+`check`, `type-check-only` and `test:unit` (no build or Cypress). A lane merges on `npm run complete:light:fix`; run this one on main at the checkpoints; CI is authoritative. It takes **around ten minutes**,
 mostly Cypress — start it and go do something else. `npm run complete:fix` is the same gate with lint and formatting fixed
 rather than reported.
 
-Two suites sit outside it: the live-backend e2e run (`npm run complete:manual`), which needs the
+Two suites sit outside it: the live-backend e2e run (`npm run test:e2e:live`), which needs the
 paired API up, and pixel diffing, which answers to the machine that took the snapshots and so runs
 only in its pinned CI image (`visual.yml`).
 See [Test timings](./docs/build/testing-and-docs-gates.md#test-timings) for what each layer costs.
