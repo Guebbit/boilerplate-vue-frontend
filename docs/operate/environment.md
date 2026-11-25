@@ -173,6 +173,10 @@ nothing. See [Observability](./observability.md).
 | `VITE_TOURS_ENABLED`         | `true` (default) lets [guided tours](../understand/tours.md) open; `false` turns them off                                      |
 | `VITE_ZAMMAD_URL`            | The helpdesk's public URL; staff see a "Helpdesk" menu link only when set (see [tasks](../modules/tasks.md#the-helpdesk-link)) |
 
+In production the receiver is the backend's opt-in `faro` profile: set `VITE_FARO_URL` on the
+container (it reaches the app as the runtime `FARO_URL`) to its `/collect` URL after
+[turning it on](https://github.com/Guebbit/boilerplate-node-backend/blob/main/docs/operate/first-deploy-monitoring.md#browser-telemetry).
+
 ## `security.txt`
 
 The production container writes `/.well-known/security.txt` (RFC 9116) at start, from

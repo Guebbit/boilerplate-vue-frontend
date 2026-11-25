@@ -124,6 +124,13 @@ const hasLaterLine = computed(() => cartItems.value.some((item) => shipsLater(it
 const shippingMethodId = ref<string | undefined>();
 
 /**
+ * Whether the first cart read has settled, either way. Until then there is no cart to be empty:
+ * the page shows a skeleton of the finished page's size instead of the short empty state, so the
+ * footer does not drop when the lines arrive.
+ */
+const firstReadSettled = ref(false);
+
+/**
  * Keeps {@link shippingMethodId} on what the cart says: a returning shopper's earlier choice
  * pre-selects the radio, and a later answer that changes the choice (the server cleared a method
  * the basket outgrew, or a slow read landed) moves it too. The shopper's own pick needs no special
@@ -509,7 +516,11 @@ useCartFocusRefresh();
  * Load cart on mount
  */
 onMounted(() =>
-    fetchCart().then((cart) => loadProducts((cart?.items ?? []).map(({ productId }) => productId)))
+    fetchCart()
+        .then((cart) => loadProducts((cart?.items ?? []).map(({ productId }) => productId)))
+        .finally(() => {
+            firstReadSettled.value = true;
+        })
 );
 </script>
 
@@ -521,7 +532,21 @@ onMounted(() =>
         -->
         <MergeReportAlert class="mx-auto mb-4 w-full max-w-4xl" />
 
-        <CartEmptyState v-if="cartItems.length === 0" />
+        <!--
+            Reserves the finished page's height (CLS): the summary card is the tall part, so the
+            footer below it starts where it will stay. A revisit already holds a cart: no skeleton.
+        -->
+        <div
+            v-if="!firstReadSettled && cart === undefined"
+            class="mx-auto grid w-full max-w-4xl gap-4 lg:grid-cols-cart"
+            data-test="cart-skeleton"
+            aria-hidden="true"
+        >
+            <v-skeleton-loader type="card" />
+            <v-skeleton-loader type="card" class="min-h-224" />
+        </div>
+
+        <CartEmptyState v-else-if="cartItems.length === 0" />
 
         <div v-else class="mx-auto grid w-full max-w-4xl gap-4 lg:grid-cols-cart">
             <div class="flex justify-end lg:col-span-2">

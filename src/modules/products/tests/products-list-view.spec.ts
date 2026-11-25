@@ -11,7 +11,7 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
-import { searchProducts } from '@api';
+import { getCatalogFacets, searchProducts } from '@api';
 import { createPinia, setActivePinia } from 'pinia';
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
 import SortSelect from '@/ui/molecules/SortSelect.vue';
@@ -27,6 +27,7 @@ import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { emitOn } from '../../../../tests/support/unit/mounted-vm.ts';
 import { asStub } from '../../../../tests/support/stub.ts';
+import { gate } from '../../../../tests/support/unit/async-answers.ts';
 import { aProduct } from './product-fixtures.ts';
 import { contractResponse } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 import * as schemas from '@api/schemas';
@@ -323,5 +324,50 @@ describe('ProductsList — reporting a search to the analytics relay', () => {
         await flushPromises();
 
         expect(trackBrowsing).not.toHaveBeenCalled();
+    });
+});
+
+describe('ProductsList — room held for what lands late (CLS)', () => {
+    it('holds the facets block as a skeleton until the facets answer, then shows the chips', async () => {
+        answerWith('Walnut desk');
+        const facets = gate<Awaited<ReturnType<typeof getCatalogFacets>>>();
+        vi.mocked(getCatalogFacets).mockReturnValueOnce(facets.promise);
+
+        const wrapper = await mountList();
+
+        expect(wrapper.find('[data-test=facet-chips-skeleton]').exists()).toBe(true);
+        expect(wrapper.find('[data-test=facet-chips]').exists()).toBe(false);
+
+        facets.resolve({ categories: [{ name: 'Desks', count: 3 }], tags: [] });
+        await flushPromises();
+
+        expect(wrapper.find('[data-test=facet-chips-skeleton]').exists()).toBe(false);
+        expect(wrapper.findAll('[data-test=category-chip]')).toHaveLength(1);
+    });
+
+    it('holds no room once the facets answer empty', async () => {
+        answerWith('Walnut desk');
+
+        const wrapper = await mountList();
+
+        expect(wrapper.find('[data-test=facet-chips-skeleton]').exists()).toBe(false);
+        expect(wrapper.find('[data-test=facet-chips]').exists()).toBe(false);
+    });
+
+    it('holds four card-sized skeletons while the first search is out, then the real cards', async () => {
+        const search = gate<Awaited<ReturnType<typeof searchProducts>>>();
+        vi.mocked(searchProducts).mockReturnValueOnce(search.promise);
+
+        const wrapper = await mountList();
+
+        expect(wrapper.findAll('[data-test=product-card-skeleton]')).toHaveLength(4);
+        expect(wrapper.find('[data-test=product-card]').exists()).toBe(false);
+
+        answerWith('Walnut desk');
+        search.resolve(await searchProducts({}));
+        await flushPromises();
+
+        expect(wrapper.find('[data-test=product-card-skeleton]').exists()).toBe(false);
+        expect(wrapper.findAll('[data-test=product-card]')).toHaveLength(1);
     });
 });
