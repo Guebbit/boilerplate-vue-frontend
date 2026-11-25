@@ -16,7 +16,7 @@ export default {
  * row actions (edit, soft delete or restore, hard delete). Both sort on the server (`filters.sort`).
  * The catalogue is public, so the split is on what the viewer may DO, not on being signed in.
  */
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useSlot } from '@/kernel/slots';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { useI18n } from 'vue-i18n';
@@ -320,7 +320,17 @@ const handleTagChip = (name: string) => {
     return applySearch();
 };
 
-onMounted(fetchFacets);
+/**
+ * Whether the facets read has settled, either way: until then their block shows a skeleton of
+ * the same reserved height, so the results below do not move when the chips land.
+ */
+const facetsSettled = ref(false);
+
+onMounted(() =>
+    fetchFacets().finally(() => {
+        facetsSettled.value = true;
+    })
+);
 
 /**
  * The row actions' own blocked state — delete and hard-delete share one instance, since both
@@ -392,50 +402,6 @@ const handleHardDelete = (productId: string, title: string) =>
 
 <template>
     <div id="products-list-page">
-        <div
-            v-if="facets && (facets.categories.length > 0 || facets.tags.length > 0)"
-            class="mb-4"
-            data-test="facet-chips"
-        >
-            <div v-if="facets.categories.length > 0" class="flex flex-wrap items-center gap-2">
-                <span class="text-sm opacity-muted">{{
-                    t('products-list-page.label-categories')
-                }}</span>
-                <!--
-                    A chip with `@click` is already a keyboard stop in Vuetify (tabindex, Enter and
-                    Space); what it lacks is a role and a stated state, so the selected chip is
-                    announced as pressed rather than only coloured.
-                -->
-                <v-chip
-                    v-for="facet in facets.categories"
-                    :key="'category-' + facet.name"
-                    :size="facetChipSize"
-                    role="button"
-                    data-test="category-chip"
-                    :aria-pressed="filters.category === facet.name ? 'true' : 'false'"
-                    :color="filters.category === facet.name ? 'primary' : undefined"
-                    @click="handleCategoryChip(facet.name)"
-                >
-                    {{ facet.name }} ({{ facet.count }})
-                </v-chip>
-            </div>
-            <div v-if="facets.tags.length > 0" class="mt-2 flex flex-wrap items-center gap-2">
-                <span class="text-sm opacity-muted">{{ t('products-list-page.label-tags') }}</span>
-                <v-chip
-                    v-for="facet in facets.tags"
-                    :key="'tag-' + facet.name"
-                    :size="facetChipSize"
-                    role="button"
-                    data-test="tag-chip"
-                    :aria-pressed="filters.tag === facet.name ? 'true' : 'false'"
-                    :color="filters.tag === facet.name ? 'primary' : undefined"
-                    @click="handleTagChip(facet.name)"
-                >
-                    {{ facet.name }} ({{ facet.count }})
-                </v-chip>
-            </div>
-        </div>
-
         <v-card class="mb-6 p-5">
             <form novalidate @submit.prevent="handleSearch">
                 <div class="grid gap-x-4 gap-y-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
@@ -521,6 +487,63 @@ const handleHardDelete = (productId: string, title: string) =>
             </form>
         </v-card>
 
+        <!--
+            Below the filters, not above: the facets arrive after first paint, and chips above the
+            form would push the whole form down when they land. The block is capped (a scroll box
+            of at most 10rem, a skeleton of that height while loading), so the results below
+            do not move far either.
+        -->
+        <v-skeleton-loader
+            v-if="!facetsSettled"
+            type="chip, chip, chip"
+            class="mb-6 h-40"
+            aria-hidden="true"
+            data-test="facet-chips-skeleton"
+        />
+        <div
+            v-else-if="facets && (facets.categories.length > 0 || facets.tags.length > 0)"
+            class="mb-6 max-h-40 overflow-y-auto"
+            data-test="facet-chips"
+        >
+            <div v-if="facets.categories.length > 0" class="flex flex-wrap items-center gap-2">
+                <span class="text-sm opacity-muted">{{
+                    t('products-list-page.label-categories')
+                }}</span>
+                <!--
+                    A chip with `@click` is already a keyboard stop in Vuetify (tabindex, Enter and
+                    Space); what it lacks is a role and a stated state, so the selected chip is
+                    announced as pressed rather than only coloured.
+                -->
+                <v-chip
+                    v-for="facet in facets.categories"
+                    :key="'category-' + facet.name"
+                    :size="facetChipSize"
+                    role="button"
+                    data-test="category-chip"
+                    :aria-pressed="filters.category === facet.name ? 'true' : 'false'"
+                    :color="filters.category === facet.name ? 'primary' : undefined"
+                    @click="handleCategoryChip(facet.name)"
+                >
+                    {{ facet.name }} ({{ facet.count }})
+                </v-chip>
+            </div>
+            <div v-if="facets.tags.length > 0" class="mt-2 flex flex-wrap items-center gap-2">
+                <span class="text-sm opacity-muted">{{ t('products-list-page.label-tags') }}</span>
+                <v-chip
+                    v-for="facet in facets.tags"
+                    :key="'tag-' + facet.name"
+                    :size="facetChipSize"
+                    role="button"
+                    data-test="tag-chip"
+                    :aria-pressed="filters.tag === facet.name ? 'true' : 'false'"
+                    :color="filters.tag === facet.name ? 'primary' : undefined"
+                    @click="handleTagChip(facet.name)"
+                >
+                    {{ facet.name }} ({{ facet.count }})
+                </v-chip>
+            </div>
+        </div>
+
         <InlineErrorAlert
             :message="rowActionError"
             class="mb-4"
@@ -549,6 +572,17 @@ const handleHardDelete = (productId: string, title: string) =>
                     :stale-time="30 * 1000"
                 />
                 <ul class="grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    <!-- First read in flight: reserve the cards' room, so nothing below drops (CLS). -->
+                    <template v-if="loading && pageItemList.length === 0">
+                        <li v-for="n in 4" :key="'skeleton-' + n">
+                            <v-skeleton-loader
+                                type="image, article"
+                                class="min-h-80"
+                                aria-hidden="true"
+                                data-test="product-card-skeleton"
+                            />
+                        </li>
+                    </template>
                     <li v-for="product in pageItemList" :key="product.id">
                         <ProductCard :product="product" />
                     </li>
