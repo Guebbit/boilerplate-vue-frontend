@@ -5,8 +5,10 @@
  */
 import { describe, it, expect } from 'vitest';
 import { ref } from 'vue';
-import { useDeletedFilterChoice } from '@/ui/composables/use-deleted-filter-options.ts';
-import type { DeletedFilter } from '@types';
+import {
+    useDeletedFilterChoice,
+    type DeletedFilter
+} from '@/ui/composables/use-deleted-filter-options.ts';
 
 /** The composable over a filter holding `start`, with the filter exposed for the assertions. */
 const setup = (start?: DeletedFilter) => {

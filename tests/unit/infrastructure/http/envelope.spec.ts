@@ -1,3 +1,4 @@
+// requires-module: account
 /**
  * @module
  * Unit tests for the problem-details readers — the `{ errors }` list. Each

@@ -39,7 +39,7 @@ const URL_LIKE = /\w+:\/\/\S+|\bwww\.\S+/g;
  * One path segment of a `.ts`/`.tsx` reference: an ordinary word, or a `<placeholder>` standing in
  * for whatever varies — a module name, the paired repo, an example filename. Built into the
  * reference regex itself (rather than filtered out afterwards) so `src/modules/<name>/module.ts`
- * is captured and skipped WHOLE, instead of leaving a dangling `/module.ts` behind once `<name>`
+ * is captured and skipped WHOLE, instead of leaving a dangling trailing segment behind once `<name>`
  * is thrown away.
  */
 const TS_SEGMENT = String.raw`(?:[\w.-]+|<[\w-]+>)`;

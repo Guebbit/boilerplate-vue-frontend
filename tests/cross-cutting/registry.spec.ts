@@ -1,3 +1,4 @@
+// requires-any-module
 /**
  * Invariants every enabled module must satisfy, whichever modules those are.
  *

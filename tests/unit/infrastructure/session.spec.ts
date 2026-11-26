@@ -11,8 +11,8 @@ import { signInForTest } from '../../support/unit/fake-session.ts';
 /** A visitor the shell may know about. */
 const VIEWER = { id: 'u1', email: 'a@b.c', role: 'customer' };
 
-/** Packed rules: the customer may read a product. */
-const RULES = { tenant: [['read', 'Product']], platform: [] };
+/** Packed rules: the customer may read translations. */
+const RULES = { tenant: [['read', 'Translation']], platform: [] };
 
 beforeEach(() => {
     setActivePinia(createPinia());
@@ -26,7 +26,7 @@ describe('with no session credential registered', () => {
 
         expect(session.hasSession).toBe(false);
         expect(session.isAuth).toBe(false);
-        expect(session.can('read', 'Product')).toBe(false);
+        expect(session.can('read', 'Translation')).toBe(false);
     });
 });
 
@@ -39,8 +39,8 @@ describe('with a credential that holds a session', () => {
         session.setViewer(VIEWER, RULES);
 
         expect(session.isAuth).toBe(true);
-        expect(session.can('read', 'Product')).toBe(true);
-        expect(session.can('delete', 'Product')).toBe(false);
+        expect(session.can('read', 'Translation')).toBe(true);
+        expect(session.can('update', 'Translation')).toBe(false);
     });
 
     it('follows a credential registered later: `hasSession` flips without a new store', () => {
@@ -63,7 +63,7 @@ describe('with a credential that holds a session', () => {
         session.setViewer();
 
         expect(session.viewer).toBeUndefined();
-        expect(session.can('read', 'Product')).toBe(false);
+        expect(session.can('read', 'Translation')).toBe(false);
     });
 
     it('bumps the two signals the shell watches', () => {

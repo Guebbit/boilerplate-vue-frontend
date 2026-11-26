@@ -1,6 +1,6 @@
 /**
- * Property-based tests — `src/infrastructure/utils/formatters.ts` and
- * `src/infrastructure/utils/uploads.ts`.
+ * Property-based tests — `src/infrastructure/utils/formatters.ts`. The upload predicates' are in
+ * the uploads property spec.
  *
  * The example-based suites next door assert what these functions do for the inputs someone
  * thought of. These assert what must hold for EVERY input, which is a different question and
@@ -26,7 +26,7 @@
  * already ~8.5 minutes; a property that needs ten thousand cases to find its bug is a property
  * that wants a nightly, not a commit hook.
  *
- * ── SPLIT WITH `formatters.spec.ts` / `uploads.spec.ts` ─────────────────────────────────────
+ * ── SPLIT WITH `formatters.spec.ts` ─────────────────────────────────────
  * Those files are example-based and own the SPECIFIC values: the exact size boundary, the
  * non-canonical `image/jpg`, the shipped copy of a message. This file owns what only generation
  * can claim — that a rule holds for EVERY input, not for the ones someone thought of.
@@ -44,13 +44,6 @@ import {
     formatDateTime,
     formatDate
 } from '@/infrastructure/utils/formatters';
-import { ACCEPTED_UPLOAD_TYPES } from '@api/upload-types';
-import {
-    MAX_UPLOAD_BYTES,
-    isAcceptedImageType,
-    isWithinUploadSizeLimit
-} from '@/infrastructure/utils/uploads';
-import { asStub } from '../../../support/stub.ts';
 
 /**
  * One seed for the whole file, and one place to change it.
@@ -277,49 +270,4 @@ describe('formatDate', () => {
             }),
             RUN
         ));
-});
-
-/** A File whose `type` and `size` are the only fields the upload predicates read. */
-const makeFile = (type: string, size: number) => asStub<File>({ type, size });
-
-describe('upload predicates', () => {
-    it('accepts a type if and only if it is on the shared list', () =>
-        fc.assert(
-            fc.property(fc.string(), fc.nat(), (type, size) => {
-                expect(isAcceptedImageType(makeFile(type, size))).toBe(
-                    (ACCEPTED_UPLOAD_TYPES as readonly string[]).includes(type)
-                );
-            }),
-            RUN
-        ));
-
-    it('is case-sensitive about the mime type, matching the backend', () =>
-        fc.assert(
-            fc.property(fc.constantFrom(...ACCEPTED_UPLOAD_TYPES), (type) => {
-                /**
-                 * Documented rather than assumed: the backend's fileFilter compares verbatim, so
-                 * a client-side check that lowercased first would accept files the server then
-                 * rejects — a worse experience than rejecting early.
-                 */
-                expect(isAcceptedImageType(makeFile(type.toUpperCase(), 1))).toBe(false);
-            }),
-            RUN
-        ));
-
-    it('treats the size limit as inclusive, on both sides of the boundary', () =>
-        fc.assert(
-            fc.property(fc.nat(), (size) => {
-                expect(isWithinUploadSizeLimit(makeFile('image/png', size))).toBe(
-                    size <= MAX_UPLOAD_BYTES
-                );
-            }),
-            RUN
-        ));
-
-    /*
-     * The exact boundary — `MAX_UPLOAD_BYTES` and one byte over — is NOT asserted here. It is
-     * already an example in `uploads.spec.ts` ("accepts a file of exactly the limit and rejects
-     * one byte more"), and restating it was a straight duplicate. The property above covers the
-     * whole range; that one pins the single value `fc.nat()` would only reach by luck.
-     */
 });

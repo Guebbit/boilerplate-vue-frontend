@@ -1,3 +1,4 @@
+// requires-module: account
 /**
  * `orvalMutator`'s contract-validation layer (`VITE_VALIDATE_RESPONSES`), tested against a real
  * HTTP server the same way `session-refresh.spec.ts` tests the refresh flow — a stubbed axios

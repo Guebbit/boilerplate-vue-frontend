@@ -15,12 +15,12 @@
  * `(): void` on purpose so none of its ~90 call sites need to become async for a load most of them
  * never trigger. A spec that stubs `VITE_VALIDATE_RESPONSES=true` and asserts on validation timing
  * needs the rows in place before its first request, so it awaits `loadResponseSchemas` itself
- * instead of this helper — `tests/unit/infrastructure/http/response-schema-map.spec.ts` and
- * `http-validate-responses.spec.ts` are the two examples.
+ * instead of this helper — the response-schema-map and http-validate-responses
+ * unit specs are the two examples.
  *
  * Not usable from a spec that calls `vi.resetModules()` — the reset gives that spec a different
  * copy of the core modules than the one imported here, so those specs re-wire inline against their
- * own freshly imported instances. `tests/unit/infrastructure/http/http-validate-responses.spec.ts` is the
+ * own freshly imported instances. The http-validate-responses unit spec is the
  * example.
  */
 import { loadResponseSchemas } from '@/infrastructure/http/response-schema-map';

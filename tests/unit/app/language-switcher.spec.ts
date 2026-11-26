@@ -1,6 +1,6 @@
 /**
  * `AppLanguageSwitcher` — a dedicated mount, rather than only the indirect one
- * `app-navigation.spec.ts` gets by mounting it as a child of `AppNavigation`. What is this
+ * the app-navigation spec gets by mounting it as a child of `AppNavigation`. What is this
  * component's own job: one menu item per `supportedLanguages`, the active one marked, and picking
  * one re-enters the CURRENT route under the new locale (preserving params/query) rather than
  * switching in place — see the component's own docblock for why ordering matters there.
@@ -59,7 +59,7 @@ vi.mock('vue-i18n', async (importOriginal) => {
 
 /*
  * `v-menu` teleports its content and renders it lazily, on open — stubbed the same way
- * `app-navigation.spec.ts` stubs it, so the language options are in the DOM to assert against
+ * the app-navigation spec stubs it, so the language options are in the DOM to assert against
  * without first having to open the real menu.
  */
 const mountSwitcher = () =>

@@ -1,3 +1,4 @@
+// requires-module: example
 /**
  * The `example` module's docs table (`docs/understand/modules.md#the-module-template`) names real
  * files, and no module keeps a status transition table on the client.

@@ -44,7 +44,7 @@ const moduleRoutes = collectModuleRoutes(enabledModules);
 /**
  * The shop's own routes under `/:locale` — Home, the About and FAQ pages, and the Error shell —
  * named separately from `moduleRoutes` so {@link assertUniqueRoutes} can check both against each
- * other below, and shared with `router.spec.ts`'s "app + module" duplicate-route cases.
+ * other below, and shared with the router spec's "app + module" duplicate-route cases.
  */
 const shellChildRoutes: RouteRecordRaw[] = [
     {

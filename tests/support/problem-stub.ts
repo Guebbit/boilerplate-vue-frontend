@@ -30,7 +30,7 @@ export const PROBLEM_MEDIA_TYPE = 'application/problem+json';
 
 /**
  * The contract's `Problem`, written out: importing the generated type would drag the whole app
- * through `contracts/rest.generated/index.ts` into the Cypress project. `envelope.spec.ts` assigns a
+ * through `contracts/rest.generated/index.ts` into the Cypress project. The envelope unit spec assigns a
  * stub's body to the generated `Problem`, so a member the contract adds fails there.
  */
 export interface ProblemBody {

@@ -1,3 +1,4 @@
+// requires-module: example, users
 import { asStub } from '../../../support/stub';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';

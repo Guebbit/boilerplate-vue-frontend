@@ -1,3 +1,4 @@
+// requires-module: site
 /**
  * Who lists what on the privacy page: `site`'s table, mounted with what EVERY enabled module
  * contributes to `privacy-storage`, with analytics and crash reports on, shows exactly one row per

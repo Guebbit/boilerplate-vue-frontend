@@ -6,7 +6,7 @@
  * "always resolve, never redirect": a rejection here is a navigation the router aborts, leaving the
  * visitor on a blank page with no error — so each failure path below asserts a resolved promise.
  * What the credential does inside `restore` (the cookie check, the mode, the refresh, the viewer
- * read) is the account module's own spec: `restore` block of `src/modules/account/tests/credential.spec.ts`.
+ * read) is the account module's own spec: `restore` block of `src/modules/<name>/tests/credential.spec.ts`.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 

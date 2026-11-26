@@ -1,3 +1,4 @@
+// requires-module: example, users
 /**
  * @module
  * `canAccess`: the one access rule the router guard, the nav and the History link share. A pure

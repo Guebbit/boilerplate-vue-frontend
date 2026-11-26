@@ -55,7 +55,7 @@ export type RoutePermission = {
  *
  * A misspelled KEY is not. vue-router's `RouteMeta extends Record<PropertyKey, unknown>`,
  * so `acces: 'admin'` type-checks and reads as a silently public page. What catches that is
- * each module's `tests/routes.spec.ts`, which pins every route's `meta.access` against a
+ * each module's `<module>/tests/routes.spec.ts`, which pins every route's `meta.access` against a
  * hard-coded table.
  */
 declare module 'vue-router' {

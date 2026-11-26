@@ -1,3 +1,4 @@
+// requires-module: account, example, site, tasks
 /**
  * Router wiring.
  *

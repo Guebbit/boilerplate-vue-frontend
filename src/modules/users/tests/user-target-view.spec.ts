@@ -25,7 +25,7 @@ import {
     ALL_USER_ACTIONS,
     NO_USER_ACTIONS,
     userActionsOf
-} from '../../../../tests/support/unit/fixtures.ts';
+} from '../../../../tests/support/unit/fixtures-users.ts';
 import {
     contractRequest,
     parseOrvalFixture

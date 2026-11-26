@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { searchUsers } from '@api';
-import { aUser } from '../../../../tests/support/unit/fixtures.ts';
+import { aUser } from '../../../../tests/support/unit/fixtures-users.ts';
 import { useAccountPicker } from '../composables/use-account-picker.ts';
 
 vi.mock('@api', () => ({

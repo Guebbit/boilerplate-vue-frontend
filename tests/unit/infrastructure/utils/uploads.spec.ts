@@ -1,3 +1,4 @@
+// requires-module: account, products, users
 /**
  * Unit tests for the client-side upload limits.
  *

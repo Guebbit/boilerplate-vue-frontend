@@ -1,3 +1,4 @@
+// requires-module: example, users
 /**
  * App navigation.
  *

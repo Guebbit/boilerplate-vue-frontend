@@ -1,7 +1,7 @@
 /**
  * `scripts/module-manifest.ts` — the loader of every module's `group` and `dependsOn`, and the
  * graph walk. A scratch `src/modules` tree drives the loader's refusals; a fixture graph drives
- * the cycle check. The real tree is asserted in `tests/cross-cutting/module-groups.spec.ts`, and
+ * the cycle check. The real tree is asserted in the module-groups cross-cutting spec, and
  * its graph is walked at lint time by `eslint.config.ts`.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';

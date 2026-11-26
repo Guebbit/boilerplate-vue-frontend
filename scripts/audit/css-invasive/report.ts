@@ -6,7 +6,7 @@
  *   per check;
  * - `--json`: the same as one JSON document on stdout, for an agent to plan fixes from.
  *
- * Always exits 0 on a completed scan: the gate is `tests/cross-cutting/css-invasiveness.spec.ts`.
+ * Always exits 0 on a completed scan: the gate is the css-invasiveness cross-cutting spec.
  */
 import { CHECKS, scanApp, type CheckId, type CssFinding } from './scan';
 

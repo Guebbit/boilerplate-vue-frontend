@@ -91,6 +91,34 @@ remembering:
    renders their dialog and banner through the `app-dialogs` and `app-banners` slots; the language
    preference is the credential's `persistLocale` (`account/locale-preference.ts`).
 
+### A build with zero modules
+
+The shell is meant to run with `enabledModules: []`. `tests/unit/app/app-without-modules.spec.ts`
+mounts `App` on the real router, pinia, i18n and Vuetify with the registry mocked empty, and holds
+what a strip must leave:
+
+| Renders                                                                 | Does not                                                              |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `/en` as an empty `#home-page` (nothing contributes to the `home` slot) | A sign-in, sign-up or sign-out entry in the navigation                |
+| The footer links, without the operator line                             | The operator line: it is `site`'s, through the `app-footer` slot      |
+| An unknown path as the Error page (404)                                 | Any request to `/account*`, `/locales*`, `/antibot*` or `/analytics*` |
+| The language switcher, over the bundled languages                       | The backend's extra languages: `locales` is what asks for them        |
+
+The spec carries no `requires-module` header on purpose: it must survive every strip.
+
+A spec that holds for every build stays; one that needs a module's data says so on a header, and
+`demo:remove` deletes it with that module (`// requires-module: <names>`), or once no module is left
+(`// requires-any-module`, for the sweeps whose non-vacuity canary needs a module to find). The
+module-owned factories in `tests/support/unit/fixtures-<module>.ts` follow the same rule.
+
+How it was proven, and how to run it again: strip a scratch copy of both repos (`npm run
+demo:remove -- --modules <every module>` in the backend, `npm run regenerate` there with
+`FRONTEND_PATH` on the scratch frontend, then `demo:remove` in the frontend and its own
+`npm run regenerate`), and run `vue-tsc --build --force`, `npm run lint`, `npm run test:unit` and
+`npm run build-only` in the frontend scratch. All four exit 0. The scratch needs its own git index
+(`lint` and the docs checks read `git ls-files`), and a comment in the shell may not name a module's
+file: write `<module>/routes.ts`, or name the shell-side hook instead (`local/comment-links`).
+
 ### The honest scorecard
 
 The goal test passes for `src/` and for the suite. It fails only where the answer is not this

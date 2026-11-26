@@ -357,7 +357,7 @@ before(() => {
 Cypress.on('window:before:load', (contentWindow) => {
     /**
      * `TOURS_ENABLED: 'false'`: a first-login tour would cover the screen in every spec. Only
-     * `tours.cy.ts` turns it back on, from its own `cy.visit` `onBeforeLoad`, which runs after this.
+     * the tours journey turns it back on, from its own `cy.visit` `onBeforeLoad`, which runs after this.
      */
     if (injectedApiUrl !== undefined)
         (
@@ -1051,7 +1051,7 @@ const AXE_RULE_TAGS = [
  * the same place. axe can only answer "pass" or "incomplete" for it (it cannot know whether two
  * destinations serve one purpose), so it never appears in `violations`. The law asks AA (2.4.4),
  * which a link whose text names its record meets; that two notices read differently is proven by
- * `notifications-bell.spec.ts`, not here.
+ * `src/modules/<name>/tests/notifications-bell.spec.ts`, not here.
  */
 const REVIEW_RULE = 'identical-links-same-purpose';
 

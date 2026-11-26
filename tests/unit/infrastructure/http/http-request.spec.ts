@@ -6,7 +6,7 @@
  * user out from the API's point of view while the UI still believes they are signed in; failing to
  * attach the language silently serves every response in the fallback locale.
  *
- * The refresh-exclusion list is covered in `session-refresh.spec.ts` (account), which drives the real
+ * The refresh-exclusion list is covered in `src/modules/<name>/tests/session-refresh.spec.ts`, which drives the real
  * interceptor chain against MSW and asserts on the server's own request log.
  */
 

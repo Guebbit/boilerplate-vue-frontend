@@ -1,86 +1,17 @@
 /**
- * Typed factories for the contract entities several specs need whole.
+ * Typed factory for the one contract shape the shell's own specs build: `aProblem`, the problem
+ * details a failed call rejects with.
  *
- * Typed against the generated contract types, so a field the contract adds or makes required is a
- * compile error in every spec at once — rather than a hand-typed `{ id, totalPrice }` that only
- * fails when something finally parses it. Each factory also parses what it builds through the
- * generated response schema (`contractBody`), so a value a spec overrides with one the contract
- * refuses fails at the factory, not in a mounted view. The result is the ORIGINAL object, never
- * the parse, so no `.default()` the test did not write appears.
+ * Typed against the generated `Problem`, so a member the contract adds or requires is a compile
+ * error here and not a drift nobody sees. The module-owned entities (`anAccount`, `aUser`,
+ * `aTask`, …) are `fixtures-<module>.ts` beside this file: each parses what it builds through the
+ * generated response schema, and each carries a `requires-module` header, so a strip takes it with
+ * its module.
  *
- * Fork of BE `<paired-backend>/tests/support/body-of.ts` (a body read through the contract's schema), not kept in
- * step.
+ * Fork of BE `<paired-backend>/tests/support/body-of.ts`, not kept in step.
  */
 import { STATUS_CODES } from 'node:http';
-import { GetTaskResponse, GetUserByIdResponse, UpdateAccountResponse } from '@api/schemas';
-import { contractBody } from './orval-fixture-schema.ts';
-import type { Account, ErrorItem, Problem, Task, TaskListItem, User, UserActions } from '@types';
-
-/**
- * A valid account as `PATCH /account` answers it — the three required fields, plus whatever a case
- * sets.
- *
- * @param overrides - the fields a case actually cares about
- * @returns an `Account` that parses against the generated schema
- */
-export const anAccount = (overrides: Partial<Account> = {}): Account =>
-    contractBody<Account>(UpdateAccountResponse, {
-        id: '1',
-        email: 'ada@example.com',
-        username: 'ada',
-        ...overrides
-    });
-
-/** Every `UserActions` flag `false`: a row the caller may do nothing to. */
-export const NO_USER_ACTIONS: UserActions = {
-    update: false,
-    assignRole: false,
-    revokeRole: false,
-    delete: false,
-    hardDelete: false,
-    restore: false,
-    activate: false,
-    deactivate: false
-};
-
-/** Every `UserActions` flag `true`: a row the caller may do anything to. */
-export const ALL_USER_ACTIONS: UserActions = {
-    update: true,
-    assignRole: true,
-    revokeRole: true,
-    delete: true,
-    hardDelete: true,
-    restore: true,
-    activate: true,
-    deactivate: true
-};
-
-/**
- * `UserActions` with every flag `false` but the ones a case names.
- *
- * @param allowed - the flags that are `true`
- * @returns a complete `UserActions`
- */
-export const userActionsOf = (allowed: Partial<UserActions>): UserActions => ({
-    ...NO_USER_ACTIONS,
-    ...allowed
-});
-
-/**
- * A valid user as `GET /users/{id}` answers it — the required fields (`actions` included, all
- * `false`), plus whatever a case sets.
- *
- * @param overrides - the fields a case actually cares about
- * @returns a `User` that parses against the generated schema
- */
-export const aUser = (overrides: Partial<User> = {}): User =>
-    contractBody<User>(GetUserByIdResponse, {
-        id: '1',
-        email: 'ada@example.com',
-        username: 'ada',
-        actions: NO_USER_ACTIONS,
-        ...overrides
-    });
+import type { ErrorItem, Problem } from '@types';
 
 /** One error item as a spec writes it; `field` is the key `onResponseReject` lifts for the forms. */
 type ProblemItem = ErrorItem & { field?: string };
@@ -114,63 +45,4 @@ export const aProblem = (
     status,
     detail,
     errors
-});
-
-/**
- * A new, unassigned visitor task the way the API answers it; a case overrides what it needs.
- *
- * @param overrides - Fields to replace.
- * @returns A task that passes the response schema.
- */
-export const aTask = (overrides: Partial<Task> = {}): Task =>
-    contractBody<Task>(GetTaskResponse, {
-        id: 't1',
-        source: 'visitor',
-        kind: 'contact',
-        routeSet: 'TaskDisplay',
-        notes: [],
-        overdue: false,
-        actions: {
-            resolve: true,
-            markSpam: true,
-            reopen: false,
-            assign: true,
-            unassign: false,
-            note: true,
-            delete: true
-        },
-        email: 'curious@example.com',
-        subject: 'A question',
-        message: 'About the cats',
-        status: 'new',
-        createdAt: '2026-01-01T00:00:00.000Z',
-        ...overrides
-    });
-
-/**
- * A row of the staff inbox as `POST /tasks/search` answers it: a preview of the message, no notes.
- *
- * @param overrides - the fields a case actually cares about
- * @returns a `TaskListItem`
- */
-export const aTaskListItem = (overrides: Partial<TaskListItem> = {}): TaskListItem => ({
-    id: 't1',
-    source: 'visitor',
-    kind: 'contact',
-    overdue: false,
-    actions: {
-        resolve: true,
-        markSpam: true,
-        reopen: false,
-        assign: true,
-        unassign: false,
-        note: true,
-        delete: true
-    },
-    email: 'curious@example.com',
-    subject: 'A question',
-    messagePreview: 'About the cats',
-    status: 'new',
-    createdAt: '2026-01-01T00:00:00.000Z',
-    ...overrides
 });

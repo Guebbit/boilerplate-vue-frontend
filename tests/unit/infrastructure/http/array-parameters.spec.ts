@@ -1,3 +1,4 @@
+// requires-module: users
 /**
  * An array query parameter goes out the way the contract declares it.
  *

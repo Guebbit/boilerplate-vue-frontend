@@ -14,7 +14,7 @@
  * to prevent. The routes belong to modules, so their accessibility coverage does too.
  *
  * The original argument is not discarded, it is MOVED: "the coverage is a list you can read"
- * became `tests/cross-cutting/a11y-coverage.spec.ts`, which parses every module's `routes.ts`
+ * became the a11y-coverage cross-cutting spec, which parses every module's `<module>/routes.ts`
  * against its sweep and fails on any route path no sweep visits. A list that is checked beats a
  * list that is merely readable, because nothing stops a reader from not reading it.
  *

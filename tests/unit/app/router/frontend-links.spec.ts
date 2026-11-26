@@ -1,3 +1,4 @@
+// requires-module: account
 /**
  * @module
  * The backend links into this router from mail and from its sitemap. This walks every one of those

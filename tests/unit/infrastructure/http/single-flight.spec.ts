@@ -1,7 +1,7 @@
 /**
  * @module
  * Unit tests for `singleFlight()`: concurrent callers share one in-flight promise, and a fresh
- * call after the first settles starts a genuinely new attempt — the property `session-refresh.ts` and
+ * call after the first settles starts a genuinely new attempt — the property the session credential's `onUnauthorized` and
  * `step-up.ts` both depend on for de-duplicating a 401's recovery.
  */
 import { describe, expect, it, vi } from 'vitest';

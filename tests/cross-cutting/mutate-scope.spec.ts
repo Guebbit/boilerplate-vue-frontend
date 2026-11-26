@@ -1,3 +1,4 @@
+// requires-any-module
 /**
  * The mutation scope still matches the code that exists.
  *
