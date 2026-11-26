@@ -167,7 +167,8 @@ export default defineConfig({
                         },
                         { text: 'API', link: '/build/api-contracts' },
                         { text: 'OpenAPI Workflow', link: '/build/openapi-workflow' },
-                        { text: 'AsyncAPI Workflow', link: '/build/asyncapi-workflow' }
+                        { text: 'AsyncAPI Workflow', link: '/build/asyncapi-workflow' },
+                        { text: 'Dependency Vetting', link: '/build/dependency-vetting' }
                     ]
                 },
                 {
