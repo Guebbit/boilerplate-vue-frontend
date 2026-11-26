@@ -93,10 +93,10 @@ const handleCancel = () => {
 
 <template>
     <DialogShell
+        v-slot="{ titleId }"
         v-model="isOpen"
         :max-width="DIALOG_MAX_WIDTH.form"
         data-test="user-purchase-hold-dialog"
-        v-slot="{ titleId }"
     >
         <v-card v-if="target" class="p-5">
             <h2 :id="titleId" class="mb-2 text-lg font-semibold">

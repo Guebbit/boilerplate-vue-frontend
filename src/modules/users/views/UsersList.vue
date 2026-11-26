@@ -409,9 +409,9 @@ const handleHardDelete = (userId: string, username: string) =>
             :items="pageItemList"
             :caption="t('users-list-page.table-caption')"
             :loading="loading"
-            :loading-text="t('generic.loading')"
+            :loading-text="t('generic.loading-state')"
         >
-            <template v-slot:[`item.image`]="{ item }">
+            <template #[`item.image`]="{ item }">
                 <LazyImage
                     :src="item.imageUrl"
                     :thumbnail-src="item.thumbnailUrl"
@@ -422,14 +422,14 @@ const handleHardDelete = (userId: string, username: string) =>
                 />
             </template>
 
-            <template v-slot:[`item.role`]="{ item }">
+            <template #[`item.role`]="{ item }">
                 <v-chip v-if="item.role" size="small" variant="tonal" color="tertiary">
                     {{ item.role }}
                 </v-chip>
                 <span v-else class="opacity-muted">—</span>
             </template>
 
-            <template v-slot:[`item.active`]="{ item }">
+            <template #[`item.active`]="{ item }">
                 <v-chip size="small" variant="tonal" :color="item.active ? 'success' : 'error'">
                     {{ item.active ? t('generic.enabled') : t('generic.disabled') }}
                 </v-chip>
@@ -446,11 +446,11 @@ const handleHardDelete = (userId: string, username: string) =>
                 </v-chip>
             </template>
 
-            <template v-slot:[`item.createdAt`]="{ item }">
+            <template #[`item.createdAt`]="{ item }">
                 {{ formatDate(item.createdAt) }}
             </template>
 
-            <template v-slot:[`item.actions`]="{ item }">
+            <template #[`item.actions`]="{ item }">
                 <div class="flex flex-wrap gap-1">
                     <v-btn
                         :size="rowActionSize"

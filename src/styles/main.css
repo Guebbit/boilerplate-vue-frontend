@@ -141,7 +141,16 @@
          * comfortable app bar (56px, `AppNavigation.vue`) plus 1rem.
          */
         scroll-padding-top: calc(var(--spacing) * 18);
-        scroll-padding-bottom: 6rem;
+        scroll-padding-bottom: var(--toast-reserve, 6rem);
+    }
+
+    /*
+     * Headings break into even lines, not one long line and an orphan. The longhand on purpose:
+     * `text-wrap` is a shorthand that also resets `text-wrap-mode`, and from this layer it would
+     * override Vuetify's `white-space: nowrap` on `<h2 class="v-card-title">`, breaking its ellipsis.
+     */
+    :is(h1, h2, h3, h4, h5, h6) {
+        text-wrap-style: balance;
     }
 
     /* Smooth scrolling is motion, so it is opt-in by OS preference (WCAG 2.3.3). */

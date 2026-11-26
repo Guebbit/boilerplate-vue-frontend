@@ -178,10 +178,10 @@ const submit = () => {
 
 <template>
     <DialogShell
+        v-slot="{ titleId }"
         v-model="isOpen"
         :max-width="DIALOG_MAX_WIDTH.form"
         data-test="cancel-remainder-dialog"
-        v-slot="{ titleId }"
     >
         <v-card class="p-5">
             <h2 :id="titleId" class="mb-3 text-lg font-semibold">

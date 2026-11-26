@@ -1,7 +1,6 @@
 {
     "generic": {
         "list": "lista | liste",
-        "loading": "caricamento {load}",
         "it": "italiano",
         "en": "inglese",
         "es": "spagnolo",

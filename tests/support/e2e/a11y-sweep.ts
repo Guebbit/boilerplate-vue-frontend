@@ -156,6 +156,8 @@ const auditAt = (sweepCase: A11ySweepCase, size: ViewportName): void => {
     cy.checkLayout(name, base);
 
     if (size === 'phone' || size === 'phone-small') cy.checkTargetComfort(`${name} @ ${size}`);
+    // The narrowest size hides most behind a fixed bar, so the focus walk runs once, there.
+    if (size === 'phone-small') cy.checkFocusWalk(name, { viewport: size, allow: layout?.allow });
     if (size === 'phone') cy.checkPageA11y(`${name} @ ${size}`);
     if (isTouchScanned(sweepCase, size)) cy.checkTouchReachable(`${name} @ ${size}`);
 

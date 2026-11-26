@@ -258,10 +258,10 @@ const handleDelete = (example: Example) =>
             :items="pageItemList"
             :caption="t('examples-list-page.table-caption')"
             :loading="loading"
-            :loading-text="t('generic.loading')"
+            :loading-text="t('generic.loading-state')"
             :no-data-text="t('generic.no-data')"
         >
-            <template v-slot:[`item.status`]="{ item }">
+            <template #[`item.status`]="{ item }">
                 <v-chip
                     size="small"
                     variant="tonal"
@@ -273,15 +273,15 @@ const handleDelete = (example: Example) =>
                 </v-chip>
             </template>
 
-            <template v-slot:[`item.publishedAt`]="{ item }">
+            <template #[`item.publishedAt`]="{ item }">
                 <span data-test="example-publication">{{ publicationText(item) }}</span>
             </template>
 
-            <template v-slot:[`item.createdAt`]="{ item }">
+            <template #[`item.createdAt`]="{ item }">
                 {{ formatDate(item.createdAt) }}
             </template>
 
-            <template v-slot:[`item.actions`]="{ item }">
+            <template #[`item.actions`]="{ item }">
                 <div class="flex flex-wrap gap-1">
                     <v-btn
                         :size="rowActionSize"

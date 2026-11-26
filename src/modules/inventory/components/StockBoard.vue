@@ -195,16 +195,16 @@ onMounted(() => {
         :items="levels"
         :caption="t('inventory-page.board-title')"
         :loading="loading"
-        :loading-text="t('generic.loading')"
+        :loading-text="t('generic.loading-state')"
         :no-data-text="t('generic.no-data')"
         item-value="productId"
         row-test="level-row"
     >
-        <template v-slot:[`item.available`]="{ item }">
+        <template #[`item.available`]="{ item }">
             <span class="font-medium">{{ item.available }}</span>
         </template>
 
-        <template v-slot:[`item.backorderLimit`]="{ item }">
+        <template #[`item.backorderLimit`]="{ item }">
             <span class="inline-flex items-center gap-1">
                 {{ item.backorderLimit ?? t('inventory-page.unlimited') }}
                 <v-btn
@@ -223,7 +223,7 @@ onMounted(() => {
             </span>
         </template>
 
-        <template v-slot:[`item.history`]="{ item }">
+        <template #[`item.history`]="{ item }">
             <v-btn
                 :size="rowActionSize"
                 variant="text"

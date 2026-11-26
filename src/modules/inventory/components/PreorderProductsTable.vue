@@ -193,23 +193,23 @@ const editLink = (productId: string) => {
             item-value="productId"
             :caption="t('preorders-page.caption-products')"
             :loading="loading"
-            :loading-text="t('generic.loading')"
+            :loading-text="t('generic.loading-state')"
             row-test="preorder-product-row"
         >
-            <template v-slot:[`item.releaseDate`]="{ item }">
+            <template #[`item.releaseDate`]="{ item }">
                 {{ formatDay(item.releaseDate) }}
             </template>
-            <template v-slot:[`item.firstPromised`]="{ item }">
+            <template #[`item.firstPromised`]="{ item }">
                 {{ formatDay(item.summary?.firstAgreedAt) }}
             </template>
-            <template v-slot:[`item.limit`]="{ item }">
+            <template #[`item.limit`]="{ item }">
                 {{
                     item.level
                         ? (item.level.backorderLimit ?? t('inventory-page.unlimited'))
                         : EMPTY_VALUE
                 }}
             </template>
-            <template v-slot:[`item.outstanding`]="{ item }">
+            <template #[`item.outstanding`]="{ item }">
                 <template v-if="item.level">
                     <strong data-test="preorder-outstanding">{{ item.level.backordered }}</strong>
                     <span class="ml-1 text-xs opacity-muted">
@@ -223,13 +223,13 @@ const editLink = (productId: string) => {
                 </template>
                 <span v-else>{{ EMPTY_VALUE }}</span>
             </template>
-            <template v-slot:[`item.left`]="{ item }">
+            <template #[`item.left`]="{ item }">
                 {{ item.level?.left ?? EMPTY_VALUE }}
             </template>
-            <template v-slot:[`item.ordered`]="{ item }">
+            <template #[`item.ordered`]="{ item }">
                 {{ item.level?.ordered ?? EMPTY_VALUE }}
             </template>
-            <template v-slot:[`item.states`]="{ item }">
+            <template #[`item.states`]="{ item }">
                 <span v-if="countsOf(item).length === 0">{{ EMPTY_VALUE }}</span>
                 <ul v-else class="m-0 flex list-none flex-wrap gap-1 p-0">
                     <li v-for="count in countsOf(item)" :key="count.field">
@@ -244,7 +244,7 @@ const editLink = (productId: string) => {
                     </li>
                 </ul>
             </template>
-            <template v-slot:[`item.actions`]="{ item }">
+            <template #[`item.actions`]="{ item }">
                 <div class="flex flex-wrap gap-1">
                     <v-btn
                         size="small"

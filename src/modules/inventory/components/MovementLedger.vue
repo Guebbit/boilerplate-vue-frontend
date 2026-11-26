@@ -405,41 +405,41 @@ onMounted(() => {
         :items="movements"
         :caption="t('inventory-page.ledger-title')"
         :loading="loading"
-        :loading-text="t('generic.loading')"
+        :loading-text="t('generic.loading-state')"
         :no-data-text="t('generic.no-data')"
         row-test="movement-row"
     >
-        <template v-slot:[`item.createdAt`]="{ item }">
+        <template #[`item.createdAt`]="{ item }">
             {{ item.createdAt ? formatDateTime(item.createdAt) : EMPTY_VALUE }}
         </template>
 
-        <template v-slot:[`item.product`]="{ item }">
+        <template #[`item.product`]="{ item }">
             {{ productTitle(item.productId) }}
         </template>
 
-        <template v-slot:[`item.onHandDelta`]="{ item }">
+        <template #[`item.onHandDelta`]="{ item }">
             <span :class="deltaClass(item.onHandDelta)">{{ signed(item.onHandDelta) }}</span>
         </template>
 
-        <template v-slot:[`item.reservedDelta`]="{ item }">
+        <template #[`item.reservedDelta`]="{ item }">
             <span :class="deltaClass(item.reservedDelta)">
                 {{ signed(item.reservedDelta) }}
             </span>
         </template>
 
-        <template v-slot:[`item.backorderedDelta`]="{ item }">
+        <template #[`item.backorderedDelta`]="{ item }">
             <span :class="deltaClass(item.backorderedDelta)">
                 {{ signed(item.backorderedDelta) }}
             </span>
         </template>
 
-        <template v-slot:[`item.reason`]="{ item }">
+        <template #[`item.reason`]="{ item }">
             <v-chip size="small" data-test="movement-reason">
                 {{ t(`inventory-page.reason-${item.reason}`) }}
             </v-chip>
         </template>
 
-        <template v-slot:[`item.reference`]="{ item }">
+        <template #[`item.reference`]="{ item }">
             <span class="text-xs opacity-75">
                 <!-- A reference is an order id, so it links to the order it explains — when this
                      build actually ships one to link to. -->
@@ -454,7 +454,7 @@ onMounted(() => {
             </span>
         </template>
 
-        <template v-slot:[`item.note`]="{ item }">
+        <template #[`item.note`]="{ item }">
             <span class="text-xs opacity-75">{{ item.note ?? EMPTY_VALUE }}</span>
         </template>
     </DataTable>

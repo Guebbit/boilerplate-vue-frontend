@@ -145,9 +145,9 @@ const handlePick = (tag: string | null) => {
         <v-tabs v-model="activeTab" data-test="translation-tabs">
             <v-tab
                 v-for="locale in openLocales"
+                :id="`translation-tab-${locale.tag}`"
                 :key="locale.tag"
                 :value="locale.tag"
-                :id="`translation-tab-${locale.tag}`"
                 :aria-controls="`translation-panel-${locale.tag}`"
                 :data-test="`translation-tab-${locale.tag}`"
             >

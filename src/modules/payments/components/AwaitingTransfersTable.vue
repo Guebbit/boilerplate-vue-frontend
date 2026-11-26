@@ -98,19 +98,19 @@ const orderLink = useOrderLink();
             :items="awaitingPage"
             :caption="t('payments-list-page.table-caption-awaiting')"
             :loading="loading"
-            :loading-text="t('generic.loading')"
+            :loading-text="t('generic.loading-state')"
             row-test="awaiting-row"
         >
-            <template v-slot:[`item.payBy`]="{ item }">
+            <template #[`item.payBy`]="{ item }">
                 {{ item.nextAction?.payBy ? formatDateTime(item.nextAction.payBy) : EMPTY_VALUE }}
             </template>
-            <template v-slot:[`item.reference`]="{ item }">
+            <template #[`item.reference`]="{ item }">
                 {{ item.nextAction?.reference ?? EMPTY_VALUE }}
             </template>
-            <template v-slot:[`item.amount`]="{ item }">
+            <template #[`item.amount`]="{ item }">
                 {{ formatCurrency(item.amount, item.currency) }}
             </template>
-            <template v-slot:[`item.orderNumber`]="{ item }">
+            <template #[`item.orderNumber`]="{ item }">
                 <router-link
                     v-if="orderLink(item.orderId)"
                     :to="orderLink(item.orderId)!"
@@ -122,7 +122,7 @@ const orderLink = useOrderLink();
                 </router-link>
                 <span v-else>{{ item.orderNumber ?? item.orderId }}</span>
             </template>
-            <template v-slot:[`item.email`]="{ item }">
+            <template #[`item.email`]="{ item }">
                 {{ item.email ?? EMPTY_VALUE }}
             </template>
         </DataTable>

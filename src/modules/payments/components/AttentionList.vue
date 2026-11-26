@@ -204,10 +204,10 @@ const auditLink = computed(() => {
             item-value="rowKey"
             :caption="t('payments-list-page.table-caption-attention')"
             :loading="loading"
-            :loading-text="t('generic.loading')"
+            :loading-text="t('generic.loading-state')"
             row-test="attention-row"
         >
-            <template v-slot:[`item.kind`]="{ item }">
+            <template #[`item.kind`]="{ item }">
                 <span data-test="attention-kind">
                     {{ t(`payments-list-page.attention-kind-${item.kind}`) }}
                 </span>
@@ -228,7 +228,7 @@ const auditLink = computed(() => {
                     {{ t('payments-list-page.button-open-payment') }}
                 </v-btn>
             </template>
-            <template v-slot:[`item.since`]="{ item }">
+            <template #[`item.since`]="{ item }">
                 {{ formatDateTime(item.since) }}
                 <p
                     v-if="deadlineOf(item)"
@@ -250,7 +250,7 @@ const auditLink = computed(() => {
                     }}
                 </p>
             </template>
-            <template v-slot:[`item.amount`]="{ item }">
+            <template #[`item.amount`]="{ item }">
                 {{ formatCurrency(item.amount, item.currency) }}
                 <p
                     v-if="item.exceedsBy !== undefined"
@@ -275,7 +275,7 @@ const auditLink = computed(() => {
                     }}
                 </p>
             </template>
-            <template v-slot:[`item.orderId`]="{ item }">
+            <template #[`item.orderId`]="{ item }">
                 <router-link
                     v-if="orderLink(item.orderId)"
                     :to="orderLink(item.orderId)!"

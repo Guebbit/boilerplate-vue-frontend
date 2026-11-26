@@ -13,6 +13,7 @@ import type { AdminKpiCard } from '../types.ts';
 import {
     EMPTY_VALUE,
     formatMegabytes,
+    formatPercent,
     formatTime,
     formatUptime
 } from '@/infrastructure/utils/formatters.ts';
@@ -43,17 +44,6 @@ const emit = defineEmits<{
      */
     refresh: [];
 }>();
-
-/**
- * Formats an error rate as a percentage.
- *
- * @param rate - Ratio in the 0..1 range, possibly unknown.
- * @returns The rate with one decimal and a `%` sign, or a dash when unknown.
- */
-const formatErrorRate = (rate?: number): string => {
-    if (rate === undefined) return EMPTY_VALUE;
-    return `${(rate * 100).toFixed(1)}%`;
-};
 
 /**
  * Status color driver of the API health card.
@@ -155,7 +145,7 @@ const kpiCards = computed<AdminKpiCard[]>(() => [
     },
     {
         title: t('admin-page.kpi-error-rate'),
-        value: formatErrorRate(props.metrics?.http.errorRate),
+        value: formatPercent(props.metrics?.http.errorRate),
         status: errorRateStatus.value
     },
     {

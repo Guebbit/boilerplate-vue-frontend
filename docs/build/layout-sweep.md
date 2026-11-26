@@ -93,6 +93,26 @@ Details that matter when a finding looks wrong:
   unreachable. Every scroll offset is put back afterwards.
 - **A tall control.** The point tested is the centre of the part that is on screen.
 
+### The focus walk
+
+`cy.checkFocusWalk()` runs once per case, at `phone-small`: the narrowest screen hides the most
+behind a fixed bar. A script focuses the first 15 Tab stops, in Tab order (positive `tabindex`
+first, then document order; shown, enabled, and inside the open dialog when one is up), and judges
+each one:
+
+| Check             | Fails when                                                                                                                  | Severity            |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| `focus-obscured`  | a fixed or sticky box covers the focused element at all five sampled points (WCAG 2.4.11); some points is advisory (2.4.12) | blocking · advisory |
+| `focus-indicator` | the element's outline and shadow are the same focused and blurred: focus draws nothing (WCAG 2.4.7)                         | blocking            |
+
+- A case pinned to one size (`viewport`) or narrowed by `only` to sizes without `phone-small` gets no
+  focus walk: the walk is one more step of the `phone-small` pass.
+- It scripts the focus rather than pressing Tab: the checks are about what the focused element looks
+  like, and a key press per stop would cost a Cypress round trip each. The cost is a few milliseconds
+  a stop, so the sweep grows by well under 1 %.
+- The page's scroll offsets and focus are put back afterwards, like `covered`.
+- A finding is accepted per element, for one check, with a reason: the `allow` of the case.
+
 ### The tap-target tiers
 
 - **24 px** is already a gate: axe's `target-size` runs in every `cy.checkPageA11y()` (WCAG 2.5.8).

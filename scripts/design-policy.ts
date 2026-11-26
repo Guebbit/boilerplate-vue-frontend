@@ -174,6 +174,16 @@ export const DESIGN_POLICY = {
                 "Tailwind's `hover:` never fires on touch. Give the resting state the cue, and keep `hover:` for a refinement on top of it."
         },
         {
+            pattern: '(?:^|:)transition-all$',
+            message:
+                '`transition-all` animates every property, layout ones included. List the properties: `transition-colors`, `transition-opacity`, `transition-transform`.'
+        },
+        {
+            pattern: '(?:^|:)outline-(?:none|0)$',
+            message:
+                'No outline means no focus ring. Keep the global `:focus-visible` ring, or draw a visible replacement on `:focus-visible`.'
+        },
+        {
             pattern: String.raw`\[`,
             message:
                 'An arbitrary value is not on the scale. Use the scale, or add a token to `@theme` in `src/styles/main.css` (then `npm run lint:fix`). A true one-off takes `eslint-disable-next-line better-tailwindcss/no-restricted-classes -- <why>`.'

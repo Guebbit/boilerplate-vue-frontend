@@ -226,14 +226,14 @@ const handleDelete = (subscription: WebhookSubscription) =>
             :items="pageItemList"
             :caption="t('webhooks-list-page.table-caption')"
             :loading="loading"
-            :loading-text="t('generic.loading')"
+            :loading-text="t('generic.loading-state')"
             :no-data-text="t('generic.no-data')"
         >
-            <template v-slot:[`item.description`]="{ item }">
+            <template #[`item.description`]="{ item }">
                 {{ item.description ?? EMPTY_VALUE }}
             </template>
 
-            <template v-slot:[`item.eventTypes`]="{ item }">
+            <template #[`item.eventTypes`]="{ item }">
                 <div class="flex flex-wrap gap-1">
                     <v-chip
                         v-for="eventType in item.eventTypes"
@@ -247,15 +247,15 @@ const handleDelete = (subscription: WebhookSubscription) =>
                 </div>
             </template>
 
-            <template v-slot:[`item.enabled`]="{ item }">
+            <template #[`item.enabled`]="{ item }">
                 <SubscriptionStatusChip :subscription="item" />
             </template>
 
-            <template v-slot:[`item.createdAt`]="{ item }">
+            <template #[`item.createdAt`]="{ item }">
                 {{ formatDate(item.createdAt) }}
             </template>
 
-            <template v-slot:[`item.actions`]="{ item }">
+            <template #[`item.actions`]="{ item }">
                 <div class="flex flex-wrap gap-1">
                     <v-btn
                         :size="rowActionSize"

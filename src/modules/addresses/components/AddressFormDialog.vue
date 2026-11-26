@@ -201,7 +201,7 @@ const handleSave = () =>
 </script>
 
 <template>
-    <DialogShell v-model="open" :max-width="DIALOG_MAX_WIDTH.form" v-slot="{ titleId }">
+    <DialogShell v-slot="{ titleId }" v-model="open" :max-width="DIALOG_MAX_WIDTH.form">
         <v-card class="p-6" data-test="address-dialog">
             <h2 :id="titleId" class="mb-4 text-lg font-semibold">
                 {{ editing ? t('addresses.edit') : t('addresses.add') }}

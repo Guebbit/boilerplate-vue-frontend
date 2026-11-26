@@ -252,13 +252,13 @@ const sendCode = () => {
 
 <template>
     <DialogShell
+        v-slot="{ titleId }"
         v-model="isOpen"
         :max-width="DIALOG_MAX_WIDTH.narrow"
         persistent
         role="alertdialog"
         :aria-describedby="messageId"
         data-test="reauth-dialog"
-        v-slot="{ titleId }"
     >
         <v-card v-if="reauthDialog.isOpen">
             <v-card-title :id="titleId">{{ t('reauth-dialog.title') }}</v-card-title>

@@ -41,7 +41,7 @@ const {
     loading?: boolean;
     /**
      * Overrides Vuetify's own localised "Loading items..." — most callers pass this app's own
-     * `generic.loading` key instead; left unset, Vuetify's bundled locale answers rather
+     * `generic.loading-state` key instead; left unset, Vuetify's bundled locale answers rather
      * than a component-level English default that would out-rank it.
      */
     loadingText?: string;

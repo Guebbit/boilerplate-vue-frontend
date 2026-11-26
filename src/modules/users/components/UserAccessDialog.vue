@@ -190,10 +190,10 @@ const handleCancel = () => {
 
 <template>
     <DialogShell
+        v-slot="{ titleId }"
         v-model="isOpen"
         :max-width="DIALOG_MAX_WIDTH.form"
         data-test="user-access-dialog"
-        v-slot="{ titleId }"
     >
         <v-card v-if="target" class="p-5">
             <template v-if="step === 'pick'">

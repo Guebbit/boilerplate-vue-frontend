@@ -218,16 +218,16 @@ const focusPanel = () => {
                 data-test="notifications-tabs"
             >
                 <v-tab
-                    value="mine"
                     id="notifications-tab-mine"
+                    value="mine"
                     aria-controls="notifications-tabpanel"
                     data-test="notifications-tab-mine"
                 >
                     {{ t('notifications.tab-mine') }}
                 </v-tab>
                 <v-tab
-                    value="work"
                     id="notifications-tab-work"
+                    value="work"
                     aria-controls="notifications-tabpanel"
                     :aria-label="
                         workCount > 0

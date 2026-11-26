@@ -9,6 +9,7 @@ import {
     assertCaseOptions,
     assertReason,
     blockingFindings,
+    focusVisibility,
     gateMessage,
     sizesFor,
     type LayoutFinding
@@ -159,5 +160,42 @@ describe('sizesFor', () => {
         expect(
             sizesFor(order, { only: { viewports: ['phone', 'desktop'], reason: 'r'.repeat(25) } })
         ).toEqual(['desktop', 'phone']);
+    });
+});
+
+describe('focusVisibility', () => {
+    it('is hidden when no sampled point shows the element', () => {
+        expect(focusVisibility(0, 5)).toBe('hidden');
+    });
+
+    it('is partly hidden when some points do not show it', () => {
+        expect(focusVisibility(2, 5)).toBe('partly-hidden');
+    });
+
+    it('is visible when every point shows it', () => {
+        expect(focusVisibility(5, 5)).toBe('visible');
+    });
+});
+
+describe('a focus finding', () => {
+    it('is accepted per element by the same allowances as a layout finding', () => {
+        const hit = finding({ check: 'focus-indicator', selector: '[data-test=skip] a' });
+        const [accepted] = applyAllowances([hit], 'phone-small', [
+            {
+                check: 'focus-indicator',
+                selector: '[data-test=skip]',
+                reason: 'the skip link draws its own focus state on its container'
+            }
+        ]);
+
+        expect(accepted?.allowed).toContain('skip link');
+        expect(blockingFindings([accepted ?? hit])).toEqual([]);
+    });
+
+    it('blocks when it is hidden outright, and not when it is only advisory', () => {
+        const hidden = finding({ check: 'focus-obscured' });
+        const partly = finding({ check: 'focus-obscured', severity: 'advisory' });
+
+        expect(blockingFindings([hidden, partly])).toEqual([hidden]);
     });
 });

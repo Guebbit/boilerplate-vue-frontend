@@ -71,7 +71,7 @@ watch(
 
 <template>
     <DialogShell :model-value="secret !== undefined" persistent :max-width="DIALOG_MAX_WIDTH.wide">
-        <template v-slot="{ titleId }">
+        <template #default="{ titleId }">
             <v-card data-test="secret-reveal">
                 <v-card-title :id="titleId">{{
                     title ?? t('generic.secret-reveal-title')

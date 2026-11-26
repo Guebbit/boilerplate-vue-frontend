@@ -1,0 +1,20 @@
+# Words the interface copy does not use, and the word it uses instead, per locale.
+# `tests/cross-cutting/copy-style.spec.ts` reads every locale file against this list, whole words
+# only and case-insensitive. A line says why it is here, so the next editor can tell a house
+# term from a taste.
+terms:
+    en:
+        # A phone has no click and a keyboard has no tap: the verb names the action, not the device.
+        click: select
+        tap: select
+        # `docs/reference/glossary.md`: the thing a shopper fills is the cart, in every module.
+        basket: cart
+        # The app says "sign in" (18 strings of 20); one verb for one action.
+        log in: sign in
+    it:
+        # Device-agnostic verbs, as in English.
+        clicca: seleziona
+        cliccare: selezionare
+        tocca: seleziona
+        # The glossary's Cart is "carrello" everywhere.
+        cestino: carrello

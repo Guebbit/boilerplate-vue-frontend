@@ -172,7 +172,7 @@ const handleImport = () => {
 </script>
 
 <template>
-    <DialogShell v-model="isOpen" :max-width="DIALOG_MAX_WIDTH.wide" v-slot="{ titleId }">
+    <DialogShell v-slot="{ titleId }" v-model="isOpen" :max-width="DIALOG_MAX_WIDTH.wide">
         <v-card class="p-5" data-test="entries-import">
             <h2 :id="titleId" class="mb-1 text-lg font-semibold">
                 {{ t('entries-import.title') }}
