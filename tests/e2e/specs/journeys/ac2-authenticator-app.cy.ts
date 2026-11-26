@@ -118,7 +118,9 @@ describe('AC2 · An authenticator app', () => {
                             cy.get('#home-page').should('exist');
 
                             cy.step('turning 2FA off asks for a code from the new authenticator');
-                            // The last code used was this step's neighbour; wait for the next.
+                            /**
+                             * The last code used was this step's neighbour; wait for the next.
+                             */
                             // eslint-disable-next-line cypress/no-unnecessary-waiting -- the backend accepts a TOTP step once, and only real time makes the next one newer
                             cy.wait(ONE_STEP_MS);
                             cy.visit('/en/profile');

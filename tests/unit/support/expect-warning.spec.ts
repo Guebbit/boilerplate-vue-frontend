@@ -98,7 +98,9 @@ describe('expectWarning', () => {
     it('declares a warning on the watcher the setup file runs, so the test that provokes one passes', () => {
         expect(() => expectWarning('[Vue warn]: made on purpose')).not.toThrow();
 
-        // The real console on purpose: the setup file's afterEach is what must accept this warning.
+        /**
+         * The real console on purpose: the setup file's afterEach is what must accept this warning.
+         */
         // eslint-disable-next-line no-console -- provoking a Vue warning through the real console is the case under test
         console.warn('[Vue warn]: made on purpose');
     });

@@ -440,7 +440,9 @@ const runShard = (files: string[], index: number) =>
                 quietMs: QUIET_MINUTES * 60_000,
                 env: {
                     ...process.env,
-                    // This shard's own backend — see `bootDemoBackends` below.
+                    /**
+                     * This shard's own backend — see `bootDemoBackends` below.
+                     */
                     // eslint-disable-next-line @typescript-eslint/naming-convention -- the CYPRESS_ prefix is Cypress' env-mapping contract, and the suffix names Cypress.env('apiUrl')
                     CYPRESS_apiUrl: `http://localhost:${DEMO_PORT_BASE + index}`,
                     /**

@@ -65,8 +65,10 @@ describe('scoresFromReport', () => {
     });
 
     it('counts a timeout as killed', () => {
-        // Stryker's own convention: a mutant that hangs the suite HAS been detected, expensively.
-        // Scoring it as a survivor would make the number depend on machine load.
+        /**
+         * Stryker's own convention: a mutant that hangs the suite HAS been detected, expensively.
+         * Scoring it as a survivor would make the number depend on machine load.
+         */
         expect(scoresFromReport(report([FILE, ['Timeout', 'Killed']]))).toEqual(
             scores([FILE, 100])
         );
