@@ -199,8 +199,11 @@ describe('FR12 · A keyboard-only purchase', () => {
             const index = $options
                 .toArray()
                 .findIndex((option) => option.textContent?.includes('Card that pays'));
-            for (let press = 0; press <= index; press += 1) cy.focused().realPress('ArrowDown');
+            // Vuetify 4.3 opens on the selected item: Home goes to the first option, then count down.
+            cy.focused().realPress('Home');
+            for (let press = 0; press < index; press += 1) cy.focused().realPress('ArrowDown');
         });
+        cy.focused().should('contain.text', 'Card that pays');
         cy.focused().realPress('Enter');
         enterOn('[data-test=payment-submit]');
         cy.get('[data-test=payment-status]').should('contain.text', 'Succeeded');
