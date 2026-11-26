@@ -201,7 +201,14 @@ const KNOWN: Record<Rule, { why: string; hits: [string, string, string?][] }> = 
 /** {@link KNOWN} flattened to the same ids. */
 const knownIds = new Set(
     Object.entries(KNOWN).flatMap(([rule, { hits }]) =>
-        hits.map(([file, key, term]) => [rule, file, key, term].filter(Boolean).join(' '))
+        hits
+            // A build without the module folder (the core tier) has nothing to hit; root `src/locales/*` always stays.
+            .filter(
+                ([file]) =>
+                    !file.startsWith('src/modules/') ||
+                    existsSync(path.join(ROOT, file.split('/').slice(0, 3).join('/')))
+            )
+            .map(([file, key, term]) => [rule, file, key, term].filter(Boolean).join(' '))
     )
 );
 
@@ -247,7 +254,8 @@ describe('copy-style: the rules fire on a planted string', () => {
 
 describe('copy-style: the locale files', () => {
     it('reads the files, so an empty scan cannot pass', () => {
-        expect(localeFiles().length).toBeGreaterThan(40);
+        expect(localeFiles()).toContain('src/locales/en.json');
+        expect(localeFiles().some((file) => file.startsWith('src/modules/'))).toBe(true);
         expect(real.length).toBeGreaterThan(0);
     });
 

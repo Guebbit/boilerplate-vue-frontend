@@ -9,7 +9,7 @@
  * - `core` ships with every deployment.
  * - `shop` is the removable demo domain.
  * - `example` exists only to be copied.
- * - `npm run demo:remove` deletes `shop` and `example` ({@link demoModuleNames}), or the
+ * - `npm run demo:remove` deletes the `shop` group only ({@link demoModuleNames}), or the
  *   modules `--modules a,b,c` names ({@link resolveStripModules}).
  *
  * `dependsOn` holds BACKEND module names. One with no FE folder (`addresses`, `audit-logs`) is

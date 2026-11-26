@@ -43,6 +43,9 @@ const served = new Set(enabledModules.map(({ name }) => name));
  */
 const OWNER: Record<string, string> = {
     order: 'orders',
+    contact: 'tasks',
+    task: 'tasks',
+    heldAccounts: 'orders',
     product: 'products',
     products: 'products',
     return: 'returns',
