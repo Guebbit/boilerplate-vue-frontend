@@ -181,7 +181,9 @@ describe('FR24 · A double press on a money button', () => {
                     cy.get('[data-test=app-dialog]').should('have.length', 1);
                     cy.get('[data-test=app-dialog-confirm]').dblclick();
                     cy.step('no second confirmation follows the answer');
-                    // A queued second confirm would surface within a second of the first closing.
+                    /**
+                     * A queued second confirm would surface within a second of the first closing.
+                     */
                     // eslint-disable-next-line cypress/no-unnecessary-waiting -- proving an absence takes a bounded wait: nothing signals "no second dialog is coming"
                     cy.wait(1000);
                     cy.get('[data-test=app-dialog]').should('not.exist');

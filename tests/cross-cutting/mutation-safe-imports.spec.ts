@@ -77,11 +77,13 @@ const withoutLineComments = (source: string): string =>
  */
 const UNSAFE_SPECIFIERS = [
     { kind: 'import.meta.glob', pattern: /import\.meta\.glob\s*\(/g },
-    // The comment body is `(?:(?!\*\/)[\S\s])*`, not the lazy `[\S\s]*?` this began as: with the
-    // lazy form, the outer `*` and the closing `*/` can split a run of `*/ /*` pairs in
-    // exponentially many equivalent ways (CodeQL js/redos). Requiring every consumed character to
-    // fail a `*/` lookahead first makes each comment's extent unique, so there is nothing left to
-    // backtrack over.
+    /**
+     * The comment body is a per-character lookahead, not a lazy `[\S\s]*?`: with the lazy form,
+     * the outer `*` and the comment close can split a run of adjacent comments in exponentially
+     * many equivalent ways (CodeQL js/redos). Making every consumed character fail a
+     * comment-close lookahead first gives each comment a unique extent, so there is nothing left
+     * to backtrack over.
+     */
     {
         kind: 'dynamic import template',
         pattern: /\bimport\s*\(\s*(?:\/\*(?:(?!\*\/)[\s\S])*\*\/\s*)*`/g
