@@ -216,7 +216,7 @@ const visibleSections = computed((): Record<AppNavigationSection, AppNavItem[]> 
                 to: routerLinkI18n({ name }),
                 icon,
                 pinned,
-                // Unwrapped here so the menu re-renders when a module's count moves.
+                /** Unwrapped here so the menu re-renders when a module's count moves. */
                 // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a ZERO badge must render as no badge; `??` would pin a `0` chip on the menu
                 badge: badgeCounts.get(name)?.value || undefined,
                 // An empty detail is no detail, same as the badge above.

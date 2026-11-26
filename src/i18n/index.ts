@@ -191,9 +191,12 @@ export function _loadLocale(i18n: I18n, locale: string): Promise<unknown> {
      */
     if (supportedLanguages.includes(locale))
         return (
-            // Stryker disable next-line StringLiteral: mutating this template to "" leaves an
-            // `import("")` that Vite cannot statically analyse, so the whole module fails to
-            // transform and every suite errors out instead of one mutant surviving.
+            /**
+             * Mutating this template to "" leaves an `import("")` that Vite cannot statically
+             * analyse, so the whole module fails to transform and every suite errors out instead
+             * of one mutant surviving.
+             */
+            // Stryker disable next-line StringLiteral: see above
             import(/* webpackChunkName: "locale-[request]" */ `@/locales/${locale}.json`)
                 .then((file: { default: TranslationDictionaries }) =>
                     // Shared dictionary in, module dictionaries merged on top by `_updateLocale`.
@@ -341,9 +344,12 @@ export function _ensureFallbackLoaded(i18n: I18n, locale: string): Promise<unkno
         return Promise.resolve();
 
     return (
-        // Stryker disable next-line StringLiteral: mutating this template to "" leaves an
-        // `import("")` that Vite cannot statically analyse, so the whole module fails to
-        // transform and every suite errors out instead of one mutant surviving.
+        /**
+         * Mutating this template to "" leaves an `import("")` that Vite cannot statically analyse,
+         * so the whole module fails to transform and every suite errors out instead of one
+         * mutant surviving.
+         */
+        // Stryker disable next-line StringLiteral: see above
         import(/* webpackChunkName: "locale-[request]" */ `@/locales/${fallback}.json`)
             .then((file: { default: TranslationDictionaries }) =>
                 _updateLocale(i18n, fallback, file.default)

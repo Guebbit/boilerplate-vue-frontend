@@ -261,8 +261,10 @@ const loadMissingTitles = (rows: StockMovement[]) => {
     );
 };
 
-// Vue `watch(source, callback, { immediate })`: `immediate` also loads the titles of rows
-// already present when the component mounts.
+/**
+ * Vue `watch(source, callback, { immediate })`: `immediate` also loads the titles of rows
+ * already present when the component mounts.
+ */
 // eslint-disable-next-line @typescript-eslint/no-floating-promises -- loadMissingTitles drops a failed title read
 watch(movements, (rows) => void loadMissingTitles(rows), { immediate: true });
 

@@ -51,8 +51,10 @@ export const useLanguageSwitch = () => {
      *  locale, or on `/` (locale recalculated) if that navigation fails.
      */
     const switchLanguage = (newLocale: string) => {
-        // A draft is previewed for this session only, never saved as the account's language
-        // (mail and the next sign-in would follow it).
+        /**
+         * A draft is previewed for this session only, never saved as the account's language
+         * (mail and the next sign-in would follow it).
+         */
         // eslint-disable-next-line @typescript-eslint/no-floating-promises -- persistLocalePreference never rejects (a failed save is dropped)
         if (!isDraftLanguage(newLocale)) void persistLocalePreference(newLocale);
         return (

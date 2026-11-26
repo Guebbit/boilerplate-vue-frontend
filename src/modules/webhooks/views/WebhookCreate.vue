@@ -80,8 +80,10 @@ const {
     {},
     webhookCreateSchema,
     {
-        // The `<form>` lives in `FormCard`; read through a getter so the element is resolved when
-        // a failed submit actually needs it, not while the card is still mounting.
+        /**
+         * The `<form>` lives in `FormCard`; read through a getter so the element is resolved when
+         * a failed submit actually needs it, not while the card is still mounting.
+         */
         // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-member-access -- TypeScript-ESLint cannot fully resolve a template ref's Vue SFC instance type (InstanceType<typeof FormCard>), even with `formElement` explicitly exposed via FormCard.vue's own defineExpose
         formElement: () => card.value?.formElement,
         revalidateOn: locale,
@@ -157,7 +159,7 @@ const handleSecretDone = () => {
     addMessage(t('webhook-create-page.success-create'));
     const id = createdSubscriptionId.value;
     revealedSecret.value = undefined;
-    // Fire-and-forget: a NavigationFailure must not convert a completed create into an error toast.
+    /** Fire-and-forget: a NavigationFailure must not convert a completed create into an error toast. */
     // eslint-disable-next-line @typescript-eslint/no-floating-promises -- vue-router reports a failed navigation through router.onError (app/router/index.ts)
     if (id) void router.push(routerLinkI18n({ name: 'WebhookTarget', params: { id } }));
 };

@@ -142,7 +142,7 @@ watch(dialogOpen, (open) => {
         addingHere = true;
         return;
     }
-    // After the address watcher below has had its turn for the save that closed the dialog.
+    /** After the address watcher below has had its turn for the save that closed the dialog. */
     // eslint-disable-next-line @typescript-eslint/no-floating-promises -- nextTick only rejects if its callback throws, and this one cannot
     void nextTick(() => {
         addingHere = false;

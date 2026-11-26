@@ -268,8 +268,10 @@ const readLocaleParameter = ({ params }: RouteLocationNormalized): string | unde
 registerStaleDeployRecovery(globalThis);
 
 router.onError((error: Error, to: RouteLocationNormalized) => {
-    // Report unhandled router errors to Grafana Faro (if initialised) so they
-    // are visible in the error dashboard rather than silently swallowed.
+    /**
+     * Report unhandled router errors to Grafana Faro (if initialised) so they
+     * are visible in the error dashboard rather than silently swallowed.
+     */
     // eslint-disable-next-line no-restricted-syntax -- an analytics/observability failure must never abort a navigation; the catch reports and lets the route proceed
     try {
         useObservabilityStore().captureException(error);

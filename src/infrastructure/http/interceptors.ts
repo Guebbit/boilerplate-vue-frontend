@@ -191,7 +191,7 @@ const rejectionOf = (
     if (!error.response) {
         const code = getTransportErrorCode(error);
         const message = translate('api-errors.network');
-        // Never a 5xx-worthy `logger.debug` below: nothing HERE answered at all.
+        /** Never a 5xx-worthy `logger.debug` below: nothing HERE answered at all. */
         // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the API's error ENVELOPE is this client's rejection contract; every catch downstream destructures it
         return Promise.reject({
             ...syntheticProblem(0, 'Network Error', code, message),

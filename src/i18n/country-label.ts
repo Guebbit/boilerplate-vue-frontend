@@ -17,8 +17,10 @@
  *  (a malformed tag, or an engine that lacks the data).
  */
 export const countryLabel = (code: string, viewingLocale: string): string => {
-    // Intl.DisplayNames throws for a malformed BCP-47 tag or an unsupported engine, and there is
-    // no non-throwing way to check either first — same reasoning as `languageLabel`.
+    /**
+     * Intl.DisplayNames throws for a malformed BCP-47 tag or an unsupported engine, and there is
+     * no non-throwing way to check either first — same reasoning as `languageLabel`.
+     */
     // eslint-disable-next-line no-restricted-syntax -- see above, no non-throwing check exists
     try {
         return new Intl.DisplayNames([viewingLocale], { type: 'region' }).of(code) ?? code;
