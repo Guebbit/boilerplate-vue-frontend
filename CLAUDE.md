@@ -1,3 +1,22 @@
+## Containers
+
+The engine is **podman** (rootless); `docker` here is its shim. `CONTAINER_ENGINE` defaults to
+`podman`. A hung `docker run` means the podman service is wedged, not that the image is missing.
+
+The only standing containers are the project's own compose stack (`boilerplate-vue-frontend_*`).
+Anything else a session or a test starts is temporary:
+
+- Reuse an existing stack or script first (the compose file, the live e2e stack) instead of a new ad-hoc container.
+- When one is really needed, name it `boilerplate-<purpose>-*` and label it `crew=boilerplate`, so its owner is obvious.
+- Remove it when the job ends, on failure too: `--rm`, or a `trap` that removes the containers, their anonymous
+  volumes (`rm -v`), the network and any image built for the job.
+- Before finishing, check `podman ps -a --filter label=crew=boilerplate` shows nothing you started.
+
+**NEVER PRUNE.** No `podman` or `docker` `system prune`, `volume prune`, `image prune`, `container prune`,
+`network prune` or `builder prune`, and no removal by "unused", `--all` or a wide filter. This machine hosts
+unrelated projects, and a prune deletes their data with no undo. Remove only the items you created, by name or by
+the `crew=boilerplate` label. Anything else needs the user's yes for that exact item.
+
 ## Changing a contract
 
 The backend owns the contract. This repo never edits it.
@@ -59,37 +78,29 @@ Every rule in this section is machine-checked: `strictTypeChecked` plus the proj
   a visible resting state, never replaces it.
 - Override Vuetify through a prop, `defaults` or the theme, never its classes;
   `tests/cross-cutting/css-invasiveness.spec.ts` refuses new invasive CSS (`npm run audit:css` lists it).
-  The calls no check can make: `scripts/audit/css-invasive/SKILL.md`. Run it to find them.
+  The calls no check can make: `scripts/audit/css-invasive/SKILL.md`.
 - See `docs/understand/design-system.md`. What no lint can see — rhythm, hierarchy, a screen that
-  reads wrong — is judged from screenshots: `scripts/audit/design-manual/SKILL.md`. Run it to
-  find them.
+  reads wrong — is judged from screenshots: `scripts/audit/design-manual/SKILL.md`.
 
 ## Function design
 
 - MUST apply SOLID principles.
-- MUST keep functions focused — one responsibility each.
-- MUST prefer pure functions and shared abstractions over duplicated inline logic.
 - MUST NOT extract a function, file or wrapper unless it hides real complexity, names a domain
   rule, is a boundary (port, adapter, third-party call), or has ≥ 2 callers today. A three-line
   helper with one caller stays inline.
 - MUST NOT add a parameter, option, generic or interface for a caller that does not exist yet.
 - The shapes, their names and the legitimate reasons to keep one:
-  `scripts/audit/code-shape/SKILL.md`. Run it to find them.
+  `scripts/audit/code-shape/SKILL.md`.
 
 ## Dependencies — look before you build
 
-Open source first:
-
-1. **Already in the repo.** Read `package.json` first, `@guebbit/*` toolkits included.
-2. **A maintained library.** Released in the last ~12 months, issues answered, typed, a usable
-   licence, a sane dependency tree.
-3. **Only then write it ourselves**, and say why in one line.
+Look first in `package.json`, then the platform, then npm; only then write it, and say why in one line.
+How to judge a package: `docs/build/dependency-vetting.md`.
 
 - MUST NOT reimplement crypto, auth, parsing, date maths or validation by hand.
 - Prefer the platform (`Intl`, `URL`, `AbortSignal`, `crypto.subtle`) over a library.
 - A runtime dependency costs bundle. Load it with dynamic `import()` unless the boot path needs it:
   `tests/cross-cutting/entry-chunk-budget.spec.ts` guards the entry chunk.
-- When a choice is close, present the options and the trade-off.
 - **Write it down in the same change:** its group and purpose in
   `docs/reference/package-dependencies.md`. A library only one module imports goes in that module's
   page under `docs/modules/`, in a `## Libraries` section. `example` has no page by design.
@@ -166,7 +177,6 @@ can offer a sibling. See `docs/understand/strategic-ddd.md` §5.
   long suite (the live e2e takes hours) is run in full once; a second full run is a deliberate
   choice, made when extra certainty is wanted after the fix pass is done.
 - Near-duplicate tests that cost CI time and prove nothing new: `scripts/audit/suite-bloat/SKILL.md`.
-  Run it to find them.
 
 ## UI and design
 
@@ -178,7 +188,7 @@ can offer a sibling. See `docs/understand/strategic-ddd.md` §5.
 - MUST NOT put information only in a `title` attribute or a tooltip: a finger cannot hover. A tooltip
   repeats a visible label or the accessible name; truncated data gets a tap route (an expansion row,
   a copy button). The touch scan gates it: `docs/build/touch-testing.md`. What axe and the scan
-  structurally cannot reach: `scripts/audit/accessibility-manual/SKILL.md`. Run it to find them.
+  structurally cannot reach: `scripts/audit/accessibility-manual/SKILL.md`.
 
 ## Asking vs. deciding
 
@@ -200,48 +210,23 @@ likelier one and build it.
   end to end, and put the assumptions, the trade-offs and what *would* have been a question into
   the summary at the end instead.
   - Crew roles: not this line. Their autonomy is the `crew-override:` lines and the bands.
+- **"card it"** / **"card these"**, or a design choice the rules above don't settle: run the
+  `crew:decide` skill. Don't answer from memory.
+  - A card opens with a 3-5 line summary a non-specialist can answer from.
+  - It names the most-used industry standard first and says plainly when an option is a workaround.
+  - Every option gets its own 0-100 "would I suggest it" score; scores are not split across options.
+  - It says what would raise or lower the top score.
+  - FE-only cards sit 10 points lower: 80 or more after the skeptic is decided alone; below that it
+    goes to the user. A card that touches the backend uses the backend's 90.
+  - If the crew plugin is missing: one read-only research agent per question, one skeptic agent per
+    card, decide alone at the bar above, otherwise ask the user.
 
 crew-override: must-ask — a card at ≥ 90 % after the skeptic is decided alone, whatever its class; push, full gate, mutation and visual runs still need the user's word — the user, 2026-11-25: the crew is autonomous in a controlled way.
 
-## Researching an open question (`card it`)
-
-When the user says **"card it"** / **"card these"** about one question or a list of them, or a plan
-raises a design choice the rules above don't settle, run this procedure. Don't answer from memory.
-
-1. **One agent per question**, in parallel, read-only. Each one:
-   - re-checks the code on current `main` in both repos (cite `file:line` and the sha);
-   - looks the standard up on the web, in the house order: Solidus → Shopify → Stripe → RFCs / Google
-     AIP / Zalando → EU law. Every row is marked `verified: <url>` or `from memory`;
-   - writes one **card**, in the format of the crew plugin's `decide` skill.
-2. **A skeptic agent per card** tries to break it: wrong facts, a better option, a clash with
-   another decision. The card is corrected, never just defended.
-3. **File it by confidence after the skeptic.** FE-only cards sit 10 points lower: the FE is
-   allowed to be more creative than the BE.
-
-   | Outcome | BE (or BE + FE) | FE only | File | Built? |
-   | --- | --- | --- | --- | --- |
-   | decided | ≥ 90 % | ≥ 80 % | `DECIDED.md` | yes |
-   | decided with doubts | 80–90 % | 70–80 % | `DECIDED_WITH_DOUBTS.md`, alternatives kept | yes; the user may overturn it |
-   | asked | < 80 % | < 70 % | `QUESTIONS.md` | no, waits for the user |
-
-   - Whatever the %, a card on money, auth, deletion, a new dependency or a contract is asked
-     (§ Asking vs. deciding).
-   - An answered card moves to `DECIDED.md` in its final wording, with `Decided by: user, <date>`.
-     A pipeline decision carries `Decided by: <role>, <N %>`.
-
-4. **Where cards live:** the backend's `.work/` (gitignored), one home for both repos, one folder per feature:
-   `.work/features/<feature>/` holds `QUESTIONS.md`, `DECIDED.md`, `DECIDED_WITH_DOUBTS.md`.
-   - Each file has one writer: the role that decided, or the vicemanager.
-   - A decided card is its lane's build spec; its lane row in `.work/HANDOFF.md` says so.
-5. **"Prune" or "refute"**: one refuter agent per decided card. A refuted card goes back to
-   QUESTIONS; a surviving one is permanent and gets its amendments appended to its card.
-
 ## Commits
 
-Conventional Commits, enforced by commitlint on the `commit-msg` hook.
+The `commit-msg` hook checks the format and says what it refused. What it cannot check:
 
-- `type(scope): subject`. Lowercase, imperative, no trailing full stop.
-- Types: `feat` `fix` `refactor` `perf` `test` `docs` `style` `build` `ci` `chore` `revert`.
 - Scope is the module or area. The subject says what the change does for the user or system.
 - One commit per lane by default: code, tests, docs and the BE half together. Every commit pays the
   hook's light gate.
@@ -250,17 +235,11 @@ Conventional Commits, enforced by commitlint on the `commit-msg` hook.
     review fixes are amended in.
   - Small unrelated items may share one commit: the header takes the type of the largest, the body
     lists each as `- type(scope): subject`.
-- Breaking change: `!` after the scope plus a `BREAKING CHANGE:` footer.
 - MUST stage explicit pathspecs, never `git add -A` or `git add .`. Commit with
   `git commit -m "…" -- <paths>`. After a failed hook, run `git status` before retrying.
   - Untracking a file (`git rm --cached`) is the one exception: a pathspec commit re-adds the
     working-tree copy. Check `git diff --cached --name-status` shows only the deletions, then run a
     plain `git commit`.
-- The container engine is **podman** (rootless). `docker` here is the podman shim.
-- **NEVER PRUNE.** No `podman` or `docker` `system`, `volume`, `image`, `container`, `network` or `builder`
-  `prune`, and no removal by "unused", `--all` or a wide filter. This machine hosts unrelated projects, and a
-  prune deletes their data with no undo. Remove only the containers, volumes and images you created, by name
-  or by label. Anything else needs the user's yes for that exact item.
 - MUST NOT run subagents that implement concurrently in the same working tree.
 - The pre-commit hook runs `lint-staged`, which fixes eslint and prettier on the staged files and puts
   the fixes in the same commit (the design-policy lint over `src` stays check-only), runs
