@@ -104,7 +104,11 @@ describe('backend links resolve on the router', () => {
 
     it('every staff screen a notice mail links to is a real page', async () => {
         const kinds = Object.keys(rules.staffPages).filter((key) => isServed(key));
-        expect(kinds.length).toBeGreaterThan(0);
+        // Only these modules' BE twins send staff notices; without them an empty list is right.
+        const staffNoticesServed = ['notifications', 'tasks', 'shop-tasks'].some((name) =>
+            served.has(name)
+        );
+        expect(kinds.length > 0 || !staffNoticesServed).toBe(true);
         for (const kind of kinds)
             expect([kind, await resolvesToAPage(rules.staffPages[kind])]).toEqual([kind, true]);
     });

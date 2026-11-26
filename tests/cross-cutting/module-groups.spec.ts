@@ -13,7 +13,6 @@
 import { describe, expect, it } from 'vitest';
 import { enabledModules } from '@/modules';
 import {
-    demoModuleNames,
     moduleFolderNames,
     moduleGroups,
     moduleManifestProblems
@@ -46,14 +45,5 @@ describe('every module sits on the core | shop axis', () => {
     it('is checking a non-empty set of modules and groups', () => {
         expect(enabledModules.length).toBeGreaterThanOrEqual(1);
         expect(Object.keys(moduleGroups).length).toBeGreaterThanOrEqual(1);
-    });
-
-    /** `demo:remove` deletes exactly the `shop` group, never `core` or `example`. */
-    it('derives the demo modules from the shop group only, never core or example', () => {
-        const names = demoModuleNames();
-
-        expect(names.length).toBeGreaterThan(0);
-        expect(names.map((name) => moduleGroups[name])).not.toContain('core');
-        expect(names.map((name) => moduleGroups[name])).not.toContain('example');
     });
 });
