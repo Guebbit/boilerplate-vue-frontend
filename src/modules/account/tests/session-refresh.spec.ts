@@ -19,14 +19,15 @@
  * refresh attempt is not observable from the caller's side without stubbing the code under test.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { installInterceptors } from '../../../support/unit/install-interceptors.ts';
+import { installInterceptors } from '../../../../tests/support/unit/install-interceptors.ts';
 import { http, HttpResponse } from 'msw';
-import { server } from '../../../support/unit/msw-server.ts';
+import { server } from '../../../../tests/support/unit/msw-server.ts';
 import { deleteCookie } from '@guebbit/js-toolkit';
 import { createPinia, setActivePinia } from 'pinia';
 import { useSessionStore } from '@/infrastructure/session.ts';
+import { useCredentialStore } from '../stores/credential.ts';
 import { useReauthPromptStore } from '@/infrastructure/http/reauth-prompt.ts';
-import { aProblem } from '../../../support/unit/fixtures.ts';
+import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 import { ROUTES } from '@api/routes';
 
 /** Base URL the axios instance is built against; also what the handlers below are mounted on. */
@@ -255,6 +256,19 @@ const handlers = [
 ];
 
 /**
+ * Registers the account's credential on the freshly imported session module, the way `main.ts`
+ * does at boot: the interceptors under test ask that copy, not the one this file imported first.
+ *
+ * @returns A promise resolving once the credential is registered.
+ */
+const registerAccountCredential = () =>
+    Promise.all([import('@/infrastructure/session.ts'), import('../module.ts')]).then(
+        ([{ registerSessionCredential }, { default: accountModule }]) => {
+            registerSessionCredential(accountModule.session);
+        }
+    );
+
+/**
  * Imports the http plugin fresh, with the API base URL stubbed.
  *
  * The module builds its axios instance and registers its interceptors at import time, so the env
@@ -266,7 +280,9 @@ const handlers = [
 const loadHttp = () => {
     vi.resetModules();
     vi.stubEnv('VITE_API_URL', API);
-    return import('@/infrastructure/http').then((http) => installInterceptors().then(() => http));
+    return import('@/infrastructure/http').then((http) =>
+        registerAccountCredential().then(() => installInterceptors().then(() => http))
+    );
 };
 
 /**
@@ -313,7 +329,7 @@ describe('a 401 SESSION_IDLE', () => {
             )
             .then(() => {
                 expect(routes()).toEqual(['GET /orders']);
-                expect(useSessionStore().idleSignal).toBe(1);
+                expect(useCredentialStore().idleSignal).toBe(1);
                 expect(useSessionStore().expiredSignal).toBe(0);
             });
     });
@@ -326,8 +342,8 @@ describe('a 401 SESSION_IDLE', () => {
 const signIn = async () => {
     const { useSessionStore: freshSessionStore } = await import('@/infrastructure/session.ts');
     const session = freshSessionStore();
-    session.setAccessToken('token');
-    session.viewer = { id: '1', email: 'a@b.c', role: 'customer' };
+    useCredentialStore().setAccessToken('token');
+    useSessionStore().viewer = { id: '1', email: 'a@b.c', role: 'customer' };
     return session;
 };
 
@@ -347,7 +363,7 @@ describe('a session that ended under a request that carried its token', () => {
                 expect(routes()).toEqual(['GET /orders', 'GET /orders']);
                 expect(requestLog[0]?.authorization).toBe('Bearer token');
                 expect(requestLog[1]?.authorization).toBeUndefined();
-                expect(useSessionStore().idleSignal).toBe(1);
+                expect(useCredentialStore().idleSignal).toBe(1);
                 expect(useSessionStore().expiredSignal).toBe(0);
             });
     });
@@ -405,7 +421,7 @@ describe('a session that ended under a request that carried its token', () => {
             .then(() => {
                 expect(routes()).toEqual(['GET /orders', 'POST /account/refresh']);
                 expect(useSessionStore().expiredSignal).toBe(0);
-                expect(useSessionStore().hasSession).toBe(true);
+                expect(useCredentialStore().hasSession).toBe(true);
             });
     });
 
@@ -421,7 +437,7 @@ describe('a session that ended under a request that carried its token', () => {
             )
             .then(() => {
                 expect(routes()).toEqual(['GET /orders', 'GET /orders']);
-                expect(useSessionStore().idleSignal).toBe(1);
+                expect(useCredentialStore().idleSignal).toBe(1);
             });
     });
 });
@@ -492,18 +508,14 @@ describe('a late 401: it arrives after the shared refresh has ended', () => {
 describe('a 403 on a signed-in request', () => {
     it('re-reads the abilities once, without refreshing the token', () => {
         scenario.protectedForbidden = true;
-        let session!: Awaited<ReturnType<typeof signIn>>;
 
         return loadHttp()
             .then(signIn)
-            .then((signedIn) => {
-                session = signedIn;
-            })
             .then(() => import('@/infrastructure/http'))
             .then(({ orvalMutator }) =>
                 orvalMutator({ url: '/orders', method: 'GET' }).catch(() => undefined)
             )
-            .then(() => vi.waitFor(() => expect(session.abilitiesSignal).toBe(1)))
+            .then(() => vi.waitFor(() => expect(useSessionStore().abilitiesSignal).toBe(1)))
             .then(() => {
                 expect(routes()).toEqual(['GET /orders', 'GET /account']);
             });
@@ -560,7 +572,7 @@ describe('401 refresh flow', () => {
         it('stores the refreshed token, so later calls carry it', () =>
             loadHttp().then(({ orvalMutator }) =>
                 orvalMutator({ url: '/orders', method: 'GET' }).then(() => {
-                    expect(useSessionStore().accessToken).toBe(FRESH_TOKEN);
+                    expect(useCredentialStore().accessToken).toBe(FRESH_TOKEN);
                 })
             ));
 
@@ -759,9 +771,8 @@ describe('401 refresh flow', () => {
  */
 describe('401 in cookie mode', () => {
     it('ends a held session without calling refresh, and tells the shell it expired', () => {
-        const session = useSessionStore();
-        session.mode = 'cookie';
-        session.startCookieSession();
+        useCredentialStore().mode = 'cookie';
+        useCredentialStore().startCookieSession();
 
         return loadHttp()
             .then(({ orvalMutator }) =>
@@ -771,14 +782,13 @@ describe('401 in cookie mode', () => {
             )
             .then(() => {
                 expect(routes()).toEqual(['GET /orders']);
-                expect(session.hasSession).toBe(false);
-                expect(session.expiredSignal).toBe(1);
+                expect(useCredentialStore().hasSession).toBe(false);
+                expect(useSessionStore().expiredSignal).toBe(1);
             });
     });
 
     it('treats a guest 401 as a plain refusal: no refresh, no expiry toast', () => {
-        const session = useSessionStore();
-        session.mode = 'cookie';
+        useCredentialStore().mode = 'cookie';
 
         return loadHttp()
             .then(({ orvalMutator }) =>
@@ -788,7 +798,7 @@ describe('401 in cookie mode', () => {
             )
             .then(() => {
                 expect(routes()).toEqual(['GET /orders']);
-                expect(session.expiredSignal).toBe(0);
+                expect(useSessionStore().expiredSignal).toBe(0);
             });
     });
 });

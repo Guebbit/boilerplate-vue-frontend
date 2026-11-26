@@ -21,11 +21,11 @@ export default {
  */
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import BrowserStorageTable from '@/app/components/BrowserStorageTable.vue';
-import OperatorIdentityBlock from '@/app/components/OperatorIdentityBlock.vue';
-import LegalPlaceholder from '@/app/components/LegalPlaceholder.vue';
-import StaticPageLinks from '@/app/components/StaticPageLinks.vue';
-import { staticPageParagraphs } from '@/app/utils/static-pages.ts';
+import BrowserStorageTable from '../components/BrowserStorageTable.vue';
+import OperatorIdentityBlock from '../components/OperatorIdentityBlock.vue';
+import LegalPlaceholder from '@/ui/molecules/LegalPlaceholder.vue';
+import StaticPageLinks from '@/ui/molecules/StaticPageLinks.vue';
+import { staticPageParagraphs } from '@/infrastructure/static-pages.ts';
 
 /**
  * Translation helpers: `tm`/`rt` for the raw paragraph list resolved by

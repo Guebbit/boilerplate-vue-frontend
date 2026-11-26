@@ -3,13 +3,15 @@
  * @module
  * The cross-links at the bottom of every prose page (about/FAQ/terms/privacy/legal): the other four
  * pages of `STATIC_PAGES`, so one nav entry (About) reaches all five. One component, so the
- * five pages cannot drift on which siblings they link.
+ * five pages cannot drift on which siblings they link. A page whose module this build does not
+ * ship is left out, not linked to a route that does not exist.
  */
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRouter } from 'vue-router';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
-import { STATIC_PAGES, staticPageRouteName } from '@/app/utils/static-pages.ts';
-import type { StaticPageName } from '@/app/utils/static-pages.ts';
+import { STATIC_PAGES, staticPageRouteName } from '@/infrastructure/static-pages.ts';
+import type { StaticPageName } from '@/infrastructure/static-pages.ts';
 
 /**
  * Component props — see each field's own doc comment below.
@@ -27,9 +29,17 @@ const { current } = defineProps<{
 const { t } = useI18n();
 
 /**
- * The sibling pages, in the shared order.
+ * The router, asked which sibling pages this build routes. `ui` may not import the kernel's
+ * `linkIfRouted`, so this applies the same `hasRoute` check it wraps.
  */
-const siblings = computed(() => STATIC_PAGES.filter((name) => name !== current));
+const router = useRouter();
+
+/**
+ * The sibling pages, in the shared order, that this build routes.
+ */
+const siblings = computed(() =>
+    STATIC_PAGES.filter((name) => name !== current && router.hasRoute(staticPageRouteName(name)))
+);
 </script>
 
 <template>

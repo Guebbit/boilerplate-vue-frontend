@@ -1,7 +1,7 @@
 /**
  * @module
- * Response interceptor for the refresh-and-retry flow: on a 401 (outside the excluded auth
- * endpoints), renews the token once and replays the original request exactly once.
+ * The account's answer to a 401 (`SessionCredential.onUnauthorized`): on a 401 (outside the
+ * excluded auth endpoints), renews the token once and replays the original request exactly once.
  *
  * In `cookie` mode there is nothing to renew (`POST /account/refresh` is a 404 there): a 401 means
  * the session cookie is gone, so the session ends at once and the request is not replayed.
@@ -10,9 +10,9 @@
  * refused for good), a request that carried the dead token is replayed ONCE without it. The
  * backend refuses a bad bearer even on a public page (RFC 6750 §3.1), so without the replay a
  * product page would show an error to someone who is now just a guest. The notice — "session
- * expired" or "session ended for inactivity" — is the session store's, shown once per ending.
+ * expired" or "session ended for inactivity" — is the credential store's, shown once per ending.
  *
- * The refresh attempt itself belongs to `infrastructure/session.ts`'s `refreshToken` — single
+ * The refresh attempt itself belongs to the credential store's `refreshToken` — single
  * flight, epoch-guarded against a stale result landing after a `clearSession`, and the one place
  * that ends the session outright on a definitive 401/403 from the refresh endpoint. This module
  * only decides WHEN to call it and what to do with what it returns.
@@ -21,16 +21,17 @@
 import { ERROR_CODES } from '@api/error-codes';
 import { ROUTES } from '@api/routes';
 import { useSessionStore } from '@/infrastructure/session.ts';
-import { instance } from './client.ts';
-import { getFirstApiError } from './envelope.ts';
-import { onResponseReject } from './interceptors.ts';
-import { toPathname } from './url.ts';
+import { instance } from '@/infrastructure/http/client.ts';
+import { getFirstApiError } from '@/infrastructure/http/envelope.ts';
+import { onResponseReject } from '@/infrastructure/http/interceptors.ts';
+import { toPathname } from '@/infrastructure/http/url.ts';
+import { useCredentialStore } from './stores/credential.ts';
 import { AxiosHeaders, type AxiosError } from 'axios';
 import type {
     AxiosRequestConfigWithRetry,
     AxiosResponseErrorBody,
     AxiosResponseErrorData
-} from './types.ts';
+} from '@/infrastructure/http/types.ts';
 
 /**
  * Operations that must never trigger the refresh-and-retry flow: a 401 there is a genuine
@@ -114,32 +115,31 @@ const replayAsGuest = (
  * @returns The normalized rejection from {@link onResponseReject}.
  */
 const endCookieSession = (error: AxiosError<AxiosResponseErrorData, AxiosResponseErrorBody>) => {
-    const session = useSessionStore();
-    if (session.hasSession) session.signalExpired();
+    const credential = useCredentialStore();
+    if (credential.hasSession) credential.signalExpired();
     return onResponseReject(error);
 };
 
 /**
- * Response error interceptor with refresh support: on a 401, renew the token and replay the
- * request once.
+ * The 401 answer with refresh support: on a 401, renew the token and replay the request once.
  *
  * @param error - Axios error that triggered the interceptor.
  * @param body - The error's response body, already read by the caller (`readProblemBody`).
  * @returns The replayed request's response when the refresh succeeds, otherwise the normalized
  *  rejection from {@link onResponseReject}.
  */
-export const onResponseRejectWithRefresh = (
+export const onUnauthorized = (
     error: AxiosError<AxiosResponseErrorData, AxiosResponseErrorBody>,
     body: unknown
 ) => {
-    const session = useSessionStore();
+    const credential = useCredentialStore();
     const originalRequest = error.config as AxiosRequestConfigWithRetry | undefined;
     /**
      * A staff session that sat idle too long: refreshing would only mint a token for a session the
      * server has already ended, so say why and carry on as a guest.
      */
     if (isIdleRefusal(error, body)) {
-        session.signalIdle();
+        credential.signalIdle();
         return replayAsGuest(error, originalRequest);
     }
     /**
@@ -153,7 +153,7 @@ export const onResponseRejectWithRefresh = (
         !originalRequest?._refreshed &&
         !shouldSkipRefresh(originalRequest?.url, originalRequest?.method)
     ) {
-        if (session.mode === 'cookie') return endCookieSession(error);
+        if (credential.mode === 'cookie') return endCookieSession(error);
         /**
          * A late 401: the request left under a token the shared refresh has since replaced or
          * ended, so refreshing again would rotate it for nothing. A request that sent no token
@@ -167,21 +167,21 @@ export const onResponseRejectWithRefresh = (
         if (
             originalRequest &&
             sentAuthorization &&
-            sentAuthorization !== `Bearer ${session.accessToken}`
+            sentAuthorization !== `Bearer ${credential.accessToken}`
         ) {
             const replay: AxiosRequestConfigWithRetry = { ...originalRequest, _refreshed: true };
-            return session.hasSession
+            return credential.hasSession
                 ? instance.request(replay)
                 : replayAsGuest(error, originalRequest);
         }
-        return session.refreshToken().then((token) => {
+        return credential.refreshToken().then((token) => {
             /**
              * A failed or tokenless refresh is a failed refresh. `refreshToken` already stored it
              * (or didn't, on a stale/failed attempt) — this interceptor only decides the replay.
              * A refresh that ended the session (a definitive 401/403) leaves none: replay as a
              * guest. One that failed in passing (network, 5xx) keeps the session, so no replay.
              */
-            if (!token && !session.hasSession) return replayAsGuest(error, originalRequest);
+            if (!token && !credential.hasSession) return replayAsGuest(error, originalRequest);
             if (!token || !originalRequest) return onResponseReject(error);
             const replay: AxiosRequestConfigWithRetry = { ...originalRequest, _refreshed: true };
             return instance.request(replay);
@@ -192,8 +192,12 @@ export const onResponseRejectWithRefresh = (
      * away): re-read them (`GET /account` carries them) so the menu and buttons follow. That read
      * itself is excluded, or a refused read would ask again forever.
      */
-    if (error.response?.status === 403 && session.isAuth && !isAccountRead(originalRequest))
+    if (
+        error.response?.status === 403 &&
+        useSessionStore().isAuth &&
+        !isAccountRead(originalRequest)
+    )
         // eslint-disable-next-line @typescript-eslint/no-floating-promises -- reloadAbilities never rejects (a failed read leaves the empty abilities)
-        void session.reloadAbilities();
+        void credential.reloadAbilities();
     return onResponseReject(error);
 };

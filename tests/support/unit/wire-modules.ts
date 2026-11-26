@@ -27,6 +27,7 @@ import { loadResponseSchemas } from '@/infrastructure/http/response-schema-map';
 import { shouldValidateResponses } from '@/infrastructure/http/validate';
 import { registerLocaleContributors } from '@/i18n';
 import { registerLocaleOverrides } from '@/infrastructure/locale-overrides.ts';
+import { wireSessionCredential } from './fake-session.ts';
 import { registerNotices } from '@/kernel/inbox-notices';
 import {
     registerAuditTargets,
@@ -40,14 +41,16 @@ import {
     collectModuleEventTargets,
     collectModuleNotices,
     collectModuleRecordRoutes,
-    collectModuleResponseSchemas
+    collectModuleResponseSchemas,
+    collectModuleSession
 } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 
-/** Wires every enabled module's dictionaries (and response schemas, when validating) into the core. */
+/** Wires every enabled module's dictionaries, session credential (and response schemas, when validating) into the core. */
 export const wireModulesIntoCore = (): void => {
     registerLocaleContributors(collectModuleLocales(enabledModules));
     registerLocaleOverrides(collectModuleLocaleOverrides(enabledModules));
+    wireSessionCredential(collectModuleSession(enabledModules));
     registerNotices(collectModuleNotices(enabledModules));
     registerRecordRoutes(collectModuleRecordRoutes(enabledModules));
     registerAuditTargets(collectModuleAuditTargets(enabledModules));

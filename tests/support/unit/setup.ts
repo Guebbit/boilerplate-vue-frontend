@@ -17,6 +17,7 @@ import { queryClient } from '@/infrastructure/query-client.ts';
 import { warnings } from './expect-warning.ts';
 import { PROPERTY_RUNS } from './knobs.ts';
 import { asStub } from '../stub.ts';
+import { restoreWiredCredential } from './fake-session.ts';
 
 // ResizeObserver — used by v-app-bar, v-number-input & friends
 class ResizeObserverStub {
@@ -76,6 +77,16 @@ Object.defineProperty(globalThis, 'visualViewport', {
  */
 beforeEach(() => {
     queryClient.clear();
+});
+
+/**
+ * Back to the session credential this file wired (none for a file that never wired one), so a
+ * test's `signInForTest()` or `signOutForTest()` does not leak into the next. Not "none":
+ * `wireModulesIntoCore` registers it once per file, and a reset to none would leave every later
+ * test in the file without `account`'s credential.
+ */
+afterEach(() => {
+    restoreWiredCredential();
 });
 
 /**

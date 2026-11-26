@@ -21,6 +21,7 @@ import type { RouteParamsRawGeneric, RouteRecordRaw } from 'vue-router';
 import type { ResponseSchemaRoute } from '@/infrastructure/http/response-schema-map';
 import type { TranslationDictionaries } from '@/i18n';
 import type { LocaleOverridesSource } from '@/infrastructure/locale-overrides';
+import type { SessionCredential } from '@/infrastructure/session';
 import type { SlotName, Slots } from '@/kernel/slots';
 
 /**
@@ -360,6 +361,13 @@ export interface AppModule {
     localeOverrides?: LocaleOverridesSource;
 
     /**
+     * How a session is proved: the bearer header, the refresh on a 401, the restore after a reload,
+     * the idle clock. At most one module declares it (`account`): with none, the app is a guest
+     * everywhere and sends no credential.
+     */
+    session?: SessionCredential;
+
+    /**
      * Boot work this domain owns, run once after the app is mounted (the shop loads its settings
      * here). Fire-and-forget: it must never throw, and the app does not wait for it.
      */
@@ -670,4 +678,18 @@ export const collectModuleLocaleOverrides = (
     if (sources.length > 1)
         throw new Error('Locale overrides are declared by more than one module.');
     return sources[0];
+};
+
+/**
+ * The one module's session credential, if any module declares it.
+ *
+ * @param appModules - the enabled module list
+ * @returns The declared credential, or `undefined` when no module proves a session.
+ * @throws {Error} when two modules declare one: the shell can consult only one.
+ */
+export const collectModuleSession = (appModules: AppModule[]): SessionCredential | undefined => {
+    const credentials = appModules.flatMap(({ session }) => (session ? [session] : []));
+    if (credentials.length > 1)
+        throw new Error('A session credential is declared by more than one module.');
+    return credentials[0];
 };

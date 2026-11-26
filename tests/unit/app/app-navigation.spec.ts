@@ -48,7 +48,7 @@ const session = {
     can: (action: string, subject: string) => held.value.includes(`${action} ${subject}`)
 };
 
-/** Stub for `persistLocalePreference`, which the language entries call. */
+/** Stub for the credential's `persistLocale`, which the language entries call. */
 const persistLocalePreference = vi.fn<(locale: string) => unknown>();
 
 /**
@@ -230,7 +230,14 @@ vi.mock('vue-router', () => ({
 }));
 
 vi.mock('@/infrastructure/session.ts', () => ({
-    useSessionStore: () => session
+    useSessionStore: () => session,
+    /** The credential the language entries hand the choice to: `persistLocale` is its one member used here. */
+    sessionCredential: () => ({
+        persistLocale: (locale: string) => {
+            persistLocalePreference(locale);
+            return Promise.resolve();
+        }
+    })
 }));
 
 /** The languages the caller is previewing as drafts; `isDraftLanguage` reads it. */
@@ -239,10 +246,6 @@ const drafts = vi.hoisted(() => new Set<string>());
 vi.mock('@/infrastructure/locale-overrides.ts', async (importOriginal) => ({
     ...(await importOriginal<Record<string, unknown>>()),
     isDraftLanguage: (tag: string) => drafts.has(tag)
-}));
-
-vi.mock('@/infrastructure/locale-preference.ts', () => ({
-    persistLocalePreference: (locale: string) => persistLocalePreference(locale)
 }));
 
 /**
@@ -631,6 +634,13 @@ describe('Navigation', () => {
         await mountNav().wrapper.find('[data-test="logout"]').trigger('click');
 
         expect(pushSpy).toHaveBeenCalledWith(expect.objectContaining({ name: 'Home' }));
+    });
+
+    it('offers no logout entry while `isAuth` is false, which is what a build with no session credential always reads', () => {
+        session.isAuth.value = false;
+        session.viewer.value = undefined;
+
+        expect(mountNav().wrapper.find('[data-test="logout"]').exists()).toBe(false);
     });
 
     it('offers no user menu to a guest', () => {

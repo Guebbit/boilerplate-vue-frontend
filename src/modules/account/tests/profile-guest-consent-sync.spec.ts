@@ -48,7 +48,7 @@ beforeEach(() => {
     /**
      * jsdom keeps `document.cookie` for the whole file, not per test — cleared through the same
      * toolkit function the store itself never gets to for a "never granted" starting point,
-     * same reasoning as `session.spec.ts`'s own `clearSession()` reset.
+     * same reasoning as `credential.spec.ts`'s own `clearSession()` reset.
      */
     deleteCookie('analyticsConsent');
     responses = {

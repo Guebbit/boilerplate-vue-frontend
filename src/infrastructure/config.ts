@@ -5,7 +5,7 @@
  * (`oauthProviders`), which human challenge a form asks for (`antibot`), who runs the site
  * (`operator`) and which Terms are in force (`termsVersion`).
  *
- * One call instead of three, shared by every reader: the session store (`loadSessionMode`), the
+ * One call instead of three, shared by every reader: the account credential store (`loadSessionMode`), the
  * OAuth buttons, the human check and the cookie table all go through {@link loadConfig}, so the
  * request is made once per tab however many of them ask. The core reads nothing the removable shop
  * owns: `GET /shop` is the `shop` module's own call.

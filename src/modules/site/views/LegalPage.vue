@@ -16,8 +16,8 @@ export default {
  * carries no prose of its own beyond a one-line introduction.
  */
 import { useI18n } from 'vue-i18n';
-import OperatorIdentityBlock from '@/app/components/OperatorIdentityBlock.vue';
-import StaticPageLinks from '@/app/components/StaticPageLinks.vue';
+import OperatorIdentityBlock from '../components/OperatorIdentityBlock.vue';
+import StaticPageLinks from '@/ui/molecules/StaticPageLinks.vue';
 
 /**
  * Translation function for the introduction.

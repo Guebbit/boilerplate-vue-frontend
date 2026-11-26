@@ -1,40 +1,59 @@
 /**
  * The request interceptor of `src/infrastructure/http/index.ts`.
  *
- * `onRequest` attaches the bearer token and the active language to every outgoing request, plus
+ * `onRequest` has the session credential attach the bearer token, and attaches the active language to every outgoing request, plus
  * the guest `Analytics-Consent` header when it applies. Failing to attach the token logs the
  * user out from the API's point of view while the UI still believes they are signed in; failing to
  * attach the language silently serves every response in the fallback locale.
  *
- * The refresh-exclusion list is covered in `http-refresh.spec.ts`, which drives the real
+ * The refresh-exclusion list is covered in `session-refresh.spec.ts` (account), which drives the real
  * interceptor chain against MSW and asserts on the server's own request log.
  */
 
 import { asStub } from '../../../support/stub';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
+import type { SessionCredential } from '@/infrastructure/session';
 import type { AxiosError, InternalAxiosRequestConfig } from 'axios';
 
-/** The access token the mocked session store holds. */
-const accessToken = ref<string | undefined>(undefined);
-
-/** Whether the mocked session store holds a `cookie`-mode session (a session with no token). */
-const cookieSession = ref(false);
-
-/** What the real store derives: a token OR a cookie session. */
-const hasSession = computed(() => Boolean(accessToken.value) || cookieSession.value);
+/** Whether the mocked session store holds a session (a token or a cookie), as the credential answers. */
+const hasSession = ref(false);
 
 /** Counts the requests the interceptor reports as the person acting. */
 const noteActivity = vi.fn();
 
+/** The credential the spec registers, or none: what `sessionCredential()` answers. */
+const registered = vi.hoisted(() => ({ value: undefined as SessionCredential | undefined }));
+
 vi.mock('@/infrastructure/session', () => ({
-    useSessionStore: () => ({ noteActivity })
+    useSessionStore: () => ({}),
+    sessionCredential: () => registered.value
 }));
 
 vi.mock('pinia', async (importOriginal) => ({
     ...(await importOriginal<typeof import('pinia')>()),
-    storeToRefs: () => ({ accessToken, hasSession })
+    storeToRefs: () => ({ hasSession })
 }));
+
+/**
+ * Registers a credential that holds a session and writes this bearer on a request; an empty token
+ * writes none, as a `cookie`-mode credential does.
+ *
+ * @param token - the bearer the credential adds
+ */
+const signIn = (token: string) => {
+    hasSession.value = true;
+    registered.value = {
+        authorize: (config) => {
+            if (token) config.headers.Authorization = `Bearer ${token}`;
+        },
+        authorizeFetch: () => {},
+        hasSession: () => true,
+        restore: () => Promise.resolve(),
+        onUnauthorized: (error) => Promise.reject(error),
+        noteActivity
+    };
+};
 
 /** Mutable per test — `useAnalyticsConsentStore().choice`'s current value. */
 const analyticsConsentChoice = { value: 'unknown' as 'unknown' | 'granted' | 'denied' };
@@ -69,8 +88,8 @@ const makeConfig = (headers: Record<string, string> = {}) =>
     asStub<InternalAxiosRequestConfig<unknown>>({ headers });
 
 beforeEach(() => {
-    accessToken.value = undefined;
-    cookieSession.value = false;
+    hasSession.value = false;
+    registered.value = undefined;
     analyticsConsentChoice.value = 'unknown';
     analyticsGuestConsentEnabled = false;
     vi.clearAllMocks();
@@ -78,7 +97,7 @@ beforeEach(() => {
 
 describe('onRequest', () => {
     it('counts a signed-in request as the person acting, and a passive one as not', () => {
-        accessToken.value = 'token';
+        signIn('token');
         noteActivity.mockClear();
 
         onRequest(makeConfig());
@@ -87,8 +106,8 @@ describe('onRequest', () => {
         expect(noteActivity).toHaveBeenCalledTimes(1);
     });
 
-    it('attaches the bearer token when authenticated', () => {
-        accessToken.value = 'abc.def.ghi';
+    it('lets the credential attach the bearer token when authenticated', () => {
+        signIn('abc.def.ghi');
 
         const config = onRequest(makeConfig());
 
@@ -109,8 +128,8 @@ describe('onRequest', () => {
         expect(config.headers.Authorization).toBeUndefined();
     });
 
-    it('omits the header for an empty-string token', () => {
-        accessToken.value = '';
+    it('omits the header for a credential that has no token to add', () => {
+        signIn('');
 
         expect(onRequest(makeConfig()).headers.Authorization).toBeUndefined();
     });
@@ -126,7 +145,6 @@ describe('onRequest', () => {
          * Public pages are localised too; tying the header to authentication would serve every
          * logged-out visitor the fallback locale.
          */
-        accessToken.value = undefined;
 
         expect(onRequest(makeConfig()).headers['Accept-Language']).toBe('it');
     });
@@ -170,7 +188,7 @@ describe('onRequest', () => {
          * The account's own stored preference is authoritative once signed in — see `onRequest`'s
          * own docblock for why a leftover guest-cookie choice must not override it.
          */
-        accessToken.value = 'abc.def.ghi';
+        signIn('abc.def.ghi');
         analyticsGuestConsentEnabled = true;
         analyticsConsentChoice.value = 'granted';
 
@@ -180,13 +198,13 @@ describe('onRequest', () => {
 
 describe('onRequest in cookie mode', () => {
     it('sends no Authorization header: the HttpOnly cookie is the credential', () => {
-        cookieSession.value = true;
+        signIn('');
 
         expect(onRequest(makeConfig()).headers.Authorization).toBeUndefined();
     });
 
     it('never adds Analytics-Consent for a signed-in caller, though it holds no token', () => {
-        cookieSession.value = true;
+        signIn('');
         analyticsGuestConsentEnabled = true;
         analyticsConsentChoice.value = 'granted';
 

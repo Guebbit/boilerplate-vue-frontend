@@ -32,7 +32,7 @@ const pushSpy = vi.fn();
 vi.mock('vue-router', () => ({
     RouterLink: { template: '<a><slot /></a>' },
     useRoute: () => ({ fullPath: '/', params: {}, query: currentQuery }),
-    useRouter: () => ({ push: pushSpy })
+    useRouter: () => ({ push: pushSpy, hasRoute: () => true })
 }));
 
 /**

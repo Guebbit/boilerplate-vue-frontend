@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
-import LegalPlaceholder from '@/app/components/LegalPlaceholder.vue';
+import LegalPlaceholder from '@/ui/molecules/LegalPlaceholder.vue';
 import vuetify from '@/ui/vuetify';
 
 vi.mock('vue-i18n', async (importOriginal) => {

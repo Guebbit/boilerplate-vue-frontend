@@ -17,6 +17,7 @@ import vuetify from '@/ui/vuetify';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { aLevel } from './inventory-fixtures.ts';
 import type { InventoryLevel } from '@types';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -29,7 +30,7 @@ wireModulesIntoCore();
  */
 const mountBoard = (rows: InventoryLevel[], abilities: [string, string][]) => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id: 'u1', email: 'staff@example.com', role: 'admin' };
     session.setAbilities({ tenant: abilities, platform: [] });
     const inventory = useInventoryStore();

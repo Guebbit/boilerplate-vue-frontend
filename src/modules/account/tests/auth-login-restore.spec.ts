@@ -10,6 +10,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { useAccountAuthStore } from '../stores/auth.ts';
 import { useAccountDeletionRestoreStore } from '../stores/deletion-restore.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
+import { useCredentialStore } from '../stores/credential.ts';
 import { orvalMutator } from '@/infrastructure/http';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import {
@@ -85,7 +86,7 @@ describe('the deletion-restore store', () => {
             .then(() => {
                 const session = useSessionStore();
                 expect(requestedUrls()).toContain('/account/login/restore');
-                expect(session.accessToken).toBe('restored-jwt');
+                expect(useCredentialStore().accessToken).toBe('restored-jwt');
                 expect(session.isAuth).toBe(true);
                 expect(useAccountDeletionRestoreStore().pending).toBeUndefined();
             }));

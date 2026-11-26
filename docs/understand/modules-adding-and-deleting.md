@@ -74,9 +74,11 @@ remembering:
 
 4. **One store split into four, along two different seams.** A single `infrastructure` store holding
    the access token _and_ the `User` record puts a domain entity in a delivery tier and makes the app
-   shell reach into a domain to render a name. The first seam is `infrastructure/session.ts` — token, plus
-   a `{ id, email, role, imageUrl, thumbnailUrl, verified }` projection and the calls a session needs
-   to restore or end itself — and the account module's own store. The second seam runs by the same
+   shell reach into a domain to render a name. The first seam is `infrastructure/session.ts` — a
+   `{ id, email, role, imageUrl, thumbnailUrl, verified }` projection, the caller's rules and the
+   `SessionCredential` slot — and the account module's own stores, which hold the token and the calls a
+   session needs to restore or end itself (`stores/credential.ts`, handed to the shell as
+   `AppModule.session`). The second seam runs by the same
    logic one level down: `modules/account/stores/auth.ts` establishes or ends a session (login,
    signup, password reset, logout), `stores/profile.ts` owns the editable record itself
    (fetch/update, role view, email verification, account deletion), and `stores/sessions.ts` /
@@ -87,7 +89,7 @@ remembering:
    that need a session but not the credential lifecycle — the step-up re-proof and the verification
    resend now sit in `account` (`stores/reauth.ts`, `email-verification.ts`), and the shell
    renders their dialog and banner through the `app-dialogs` and `app-banners` slots; the language
-   preference stays in its own file beside `session.ts` (`locale-preference.ts`).
+   preference is the credential's `persistLocale` (`account/locale-preference.ts`).
 
 ### The honest scorecard
 

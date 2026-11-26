@@ -12,6 +12,7 @@
  */
 
 export * from './stores/auth';
+export * from './stores/credential';
 export * from './stores/deletion-restore';
 export * from './stores/oauth-links';
 export * from './stores/oauth-providers';
@@ -38,6 +39,7 @@ export { default as TwoFactorBackupCodes } from './components/TwoFactorBackupCod
 export { default as TwoFactorEnroll } from './components/TwoFactorEnroll.vue';
 export * from './stores/reauth';
 export * from './email-verification';
+export { default as AccountStorageRows } from './components/AccountStorageRows.vue';
 export { default as AppStaffEnrollmentBanner } from './components/AppStaffEnrollmentBanner.vue';
 export { default as AppVerificationBanner } from './components/AppVerificationBanner.vue';
 export { default as IdleSessionDialog } from './components/IdleSessionDialog.vue';

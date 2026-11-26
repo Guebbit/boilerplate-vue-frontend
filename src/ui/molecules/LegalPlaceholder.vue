@@ -19,7 +19,7 @@ export default {
  */
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { staticPageParagraphs } from '@/app/utils/static-pages.ts';
+import { staticPageParagraphs } from '@/infrastructure/static-pages.ts';
 
 /**
  * Which page's copy to show.

@@ -228,7 +228,7 @@ describe('Authentication', () => {
      * (src/infrastructure/http/index.ts) sending the refresh cookie from :8085 to :3000 with the
      * real session store behind it. A forced 401 is used instead of reaching into Pinia to clear the
      * in-memory access token: it drives the exact same interceptor path
-     * (onResponseRejectWithRefresh -> POST /account/refresh -> retry) through a real network
+     * (onUnauthorized -> POST /account/refresh -> retry) through a real network
      * round-trip, without needing a test-only hook into application state.
      */
     describe('Live session refresh (live profile only)', () => {

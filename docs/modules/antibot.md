@@ -6,7 +6,7 @@ audience: [developer]
 # antibot
 
 ::: tip At a glance
-**Owns** — the human-challenge widget (`HumanCheck.vue`) and the one call it makes for a challenge.
+**Owns** — the human-challenge widget (`HumanCheck.vue`), the one call it makes for a challenge, the read of which provider the deployment runs (`fetchAntibotConfig`), and the Turnstile note on the privacy page.
 **Depends on** — nothing.
 **Breaks if you change** — the `human-check` slot's contract (the widget emits `solved(token)` and receives nothing). Five forms render it: signup, login, password reset, the payment panel and the contact form.
 :::
@@ -21,6 +21,11 @@ audience: [developer]
 The backend's antibot rung is off by default and an operator can turn it on
 ([Security](../understand/security.md#the-human-challenge-widget-rung-3)). Once on, some forms must
 send an `antibot-challenge-token` header. This module is the widget that gets the token.
+
+When the provider is Cloudflare Turnstile, Cloudflare becomes a third party on those forms, which the
+privacy page's cookies table must name. `components/TurnstileStorageNote.vue` does it, as a row under the
+table, contributed to the `privacy-storage` slot: it reads the same `fetchAntibotConfig` as the
+widget and draws nothing for any other provider.
 
 The forms never import it. Each renders `useSlot('human-check')` and listens for the `solved` event
 (`antibotToken = $event`), then sends the token through `withAntibotToken`
@@ -56,7 +61,7 @@ Method, path pattern, response schema and owning module of every operation: `con
 
 #### Slots
 
-Contributes `human-check` (see `src/kernel/slots.ts`). It owns no slot.
+Contributes `human-check` and `privacy-storage` (see `src/kernel/slots.ts`). It owns no slot.
 
 ## Libraries
 

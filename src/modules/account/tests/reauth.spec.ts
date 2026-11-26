@@ -1,6 +1,6 @@
 /**
  * `useReauthStore` — `src/modules/account/stores/reauth.ts`: the step-up re-proof. A successful proof
- * adopts the re-minted token into the real session store; a refusal leaves the old one alone.
+ * adopts the re-minted token into the real credential store; a refusal leaves the old one alone.
  * Only `@api` is mocked, at the network boundary.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -27,8 +27,8 @@ vi.mock('@api', () => ({
 /** The store under test, imported after the mocks are in place. */
 const { reauthMethods, sendReauthCode, useReauthStore } = await import('../stores/reauth.ts');
 
-/** The session store the proof renews, imported after the mocks are in place. */
-const { useSessionStore } = await import('@/infrastructure/session.ts');
+/** The credential store the proof renews, imported after the mocks are in place. */
+const { useCredentialStore } = await import('../stores/credential.ts');
 
 beforeEach(() => {
     setActivePinia(createPinia());
@@ -45,14 +45,14 @@ describe('reauth', () => {
         expect(reauthMock).toHaveBeenCalledWith({ method: 'password', password: 'hunter2' });
 
         return pending.then(() => {
-            expect(useSessionStore().accessToken).toBe('fresh');
+            expect(useCredentialStore().accessToken).toBe('fresh');
             expect(store.reauthing).toBe(false);
         });
     });
 
     it('lowers the flag and keeps the old token when the password is refused', () => {
         reauthMock.mockRejectedValue(new Error('401'));
-        useSessionStore().setAccessToken('token');
+        useCredentialStore().setAccessToken('token');
         const store = useReauthStore();
 
         return store
@@ -60,7 +60,7 @@ describe('reauth', () => {
             .catch(() => undefined)
             .then(() => {
                 expect(store.reauthing).toBe(false);
-                expect(useSessionStore().accessToken).toBe('token');
+                expect(useCredentialStore().accessToken).toBe('token');
             });
     });
 });

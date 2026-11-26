@@ -7,7 +7,8 @@
  * knows nothing about THIS app's own routes — only the module system's `hasRoute` contract — and a
  * module may reach kernel but never `src/app` (the module-boundary rules in `eslint.config.ts`).
  */
-import type { LocationQueryRaw, RouteParamsRawGeneric } from 'vue-router';
+import type { LocationQueryRaw, RouteLocationRaw, RouteParamsRawGeneric } from 'vue-router';
+import { routerLinkI18n } from '@/i18n/router-link.ts';
 
 /**
  * A route location naming `name`, or `undefined` when this build ships no such route — a caller
@@ -35,3 +36,20 @@ export const linkIfRouted = (
     router.hasRoute(name)
         ? { name, ...(parameters && { params: parameters }), ...(query && { query }) }
         : undefined;
+
+/**
+ * {@link linkIfRouted} for a route with no parameters, already under the visitor's locale — what a
+ * `RouterLink` takes. The one shape a sibling's page link needs: the privacy notice, which a build
+ * without `site` does not have.
+ *
+ * @param router - The active router, for the `hasRoute` check.
+ * @param name - The route name a sibling module owns.
+ * @returns The localized location, or `undefined` when this build ships no such route.
+ */
+export const localizedLinkIfRouted = (
+    router: { hasRoute: (name: string) => boolean },
+    name: string
+): RouteLocationRaw | undefined => {
+    const location = linkIfRouted(router, name);
+    return location && routerLinkI18n(location);
+};

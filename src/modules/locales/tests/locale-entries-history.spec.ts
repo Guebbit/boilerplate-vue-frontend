@@ -14,6 +14,7 @@ import { useSessionStore } from '@/infrastructure/session.ts';
 import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -53,7 +54,7 @@ const openEntries = () =>
  */
 const signIn = (canReadAuditLog: boolean) => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id: 'operator1', email: 'operator@example.com', role: 'admin' };
     session.setAbilities({
         tenant: canReadAuditLog ? [['read', 'AuditLog']] : [],

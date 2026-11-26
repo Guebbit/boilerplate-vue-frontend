@@ -27,6 +27,7 @@ import { anOrderListItem } from './order-fixtures.ts';
 import { nextRenderTick } from '../../../../tests/support/unit/mounted-vm.ts';
 import { noopWatchHandle } from '../../../../tests/support/unit/watch-handle.ts';
 import type { Order as OrderType } from '@types';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 /**
  * `reorder` alone is wrapped, real implementation and all (`vi.fn(actual.reorder)` calls through
@@ -144,7 +145,7 @@ const BASE_ORDER: Omit<OrderType, 'items'> = {
 /** Signs in a shopper: any signed-in account may shop. */
 const signInAsShopper = () => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id: 'u1', email: 'shopper@example.com', role: 'customer' };
 };
 
@@ -396,7 +397,7 @@ describe('the VAT summary', () => {
  */
 const signIn = (canReadAuditLog: boolean) => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id: 'operator1', email: 'operator@example.com', role: 'admin' };
     session.setAbilities({
         tenant: canReadAuditLog ? [['read', 'AuditLog']] : [],
@@ -674,7 +675,7 @@ describe('a preorder line', () => {
 /** Signs the viewer in holding exactly these abilities. */
 const signInWith = (tenant: [string, string][]) => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id: 'u1', email: 'someone@example.com', role: 'customer' };
     session.setAbilities({ tenant, platform: [] });
 };

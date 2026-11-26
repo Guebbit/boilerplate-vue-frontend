@@ -1,7 +1,8 @@
 /**
  * @module
  * App-module manifest: a route-less UI module. It contributes the human-check widget to the
- * `human-check` slot, which every form that sends an antibot token renders.
+ * `human-check` slot, which every form that sends an antibot token renders, and a note to the
+ * privacy page's storage table.
  */
 import { defineAsyncComponent } from 'vue';
 import type { AppModule } from '@/kernel/registry';
@@ -16,6 +17,10 @@ export default {
     name: 'antibot',
     routes: [],
     slots: {
-        'human-check': [defineAsyncComponent(() => import('./components/HumanCheck.vue'))]
+        'human-check': [defineAsyncComponent(() => import('./components/HumanCheck.vue'))],
+        // Names Cloudflare on the privacy page when the check is Turnstile.
+        'privacy-storage': [
+            defineAsyncComponent(() => import('./components/TurnstileStorageNote.vue'))
+        ]
     }
 } satisfies AppModule;

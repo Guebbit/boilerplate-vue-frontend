@@ -13,22 +13,28 @@ export default {
  * @module
  * Dedicated terms-of-service page, its own component rather than a shared paragraph renderer — real legal copy
  * needs its own structure (headings, lists, numbered clauses) that the shared paragraph
- * renderer does not support. Opens with the operator's identity, read from `GET /config`, then a
- * placeholder the operator replaces before going live: this repository ships no legal wording.
+ * renderer does not support. Opens with the operator's identity when a module supplies it (the
+ * `operator-identity` slot), then a placeholder the operator replaces before going live: this
+ * repository ships no legal wording.
  */
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { publicConfig } from '@/infrastructure/config.ts';
-import LegalPlaceholder from '@/app/components/LegalPlaceholder.vue';
-import OperatorIdentityBlock from '@/app/components/OperatorIdentityBlock.vue';
-import { staticPageParagraphs } from '@/app/utils/static-pages.ts';
-import StaticPageLinks from '@/app/components/StaticPageLinks.vue';
+import LegalPlaceholder from '@/ui/molecules/LegalPlaceholder.vue';
+import { useSlot } from '@/kernel/slots.ts';
+import { staticPageParagraphs } from '@/infrastructure/static-pages.ts';
+import StaticPageLinks from '@/ui/molecules/StaticPageLinks.vue';
 
 /**
  * Translation helpers: `t` for the version line, `tm`/`rt` for the accessibility checklist.
  */
 // eslint-disable-next-line @typescript-eslint/unbound-method -- vue-i18n's documented destructuring; the composer binds these itself
 const { t, tm, rt } = useI18n();
+
+/**
+ * What modules contribute where the page says who runs the site (`site`'s operator block).
+ */
+const operatorIdentity = useSlot('operator-identity');
 
 /**
  * The lines the operator's accessibility statement must cover (EAA Annex V).
@@ -41,7 +47,7 @@ const accessibilityItems = computed(() =>
 <template>
     <div id="static-page-terms">
         <v-card class="mx-auto mt-10 w-full max-w-2xl p-8">
-            <OperatorIdentityBlock />
+            <component :is="block" v-for="(block, index) in operatorIdentity" :key="index" />
 
             <p v-if="publicConfig" class="mb-4 text-sm opacity-75" data-test="terms-version">
                 {{ t('static-pages.terms.version', { version: publicConfig.termsVersion }) }}

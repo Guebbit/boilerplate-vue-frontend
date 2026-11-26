@@ -13,6 +13,7 @@ import type { RouteLocationRaw } from 'vue-router';
 import { useNotificationLink } from '../composables/use-notification-link';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import type { NoticeTarget } from '@/kernel/registry';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 /**
  * The router the composable reads: one open page, one gated page, and a catch-all like the app's.
@@ -96,7 +97,7 @@ describe('a path target', () => {
 
     it('opens the gated page for a reader who may', () => {
         const session = useSessionStore();
-        session.accessToken = 'test-token';
+        signInForTest();
         session.viewer = { id: 'u1', email: 'a@example.com', role: 'customer' };
         session.tenantAbility = createMongoAbility([{ action: 'read', subject: 'Example' }]);
 

@@ -22,7 +22,7 @@ export default {
  * @see boilerplate-node-backend/docs/modules/antibot.md
  */
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
-import { fetchAntibotConfig } from '@/infrastructure/http/antibot.ts';
+import { fetchAntibotConfig } from '../config.ts';
 import { fetchAntibotChallenge } from '../challenge.ts';
 import { logger } from '@/infrastructure/utils/logger.ts';
 import 'altcha';

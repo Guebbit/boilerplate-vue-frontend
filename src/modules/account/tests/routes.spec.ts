@@ -34,6 +34,7 @@ describe('account route access', () => {
         ['OAuthCallback', undefined],
         ['AccountExportDownload', 'auth'],
         ['Profile', 'auth'],
+        ['StaticTerms', undefined],
         ['Logout', undefined]
     ])('%s declares access: %s', (name, access) => {
         expect(byName(name)).toBeDefined();
@@ -58,6 +59,7 @@ describe('account route access', () => {
                 'OAuthCallback',
                 'AccountExportDownload',
                 'Profile',
+                'StaticTerms',
                 'Logout'
             ].toSorted()
         );

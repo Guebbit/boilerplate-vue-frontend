@@ -6,14 +6,24 @@
  * setup page of a staff-created account). The holder's own tick is the record; nothing here
  * pre-ticks it. Attributes (`data-test`, the field-error props) fall through to the checkbox.
  */
-import { RouterLink } from 'vue-router';
+import { computed } from 'vue';
+import { RouterLink, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
+import { localizedLinkIfRouted } from '@/kernel/route-link.ts';
 
 /**
  * Translation function.
  */
 const { t } = useI18n();
+
+const router = useRouter();
+
+/**
+ * Where the privacy notice lives, or `undefined` when this build ships no `site` module: the title
+ * is then shown as plain text. `site` is not a dependency, so the link is asked of the router.
+ */
+const privacyLink = computed(() => localizedLinkIfRouted(router, 'StaticPrivacy'));
 
 /**
  * Whether the box is ticked (`v-model`).
@@ -38,13 +48,10 @@ const accepted = defineModel<boolean>({ default: false });
                     </RouterLink>
                 </template>
                 <template #privacy>
-                    <RouterLink
-                        :to="routerLinkI18n({ name: 'StaticPrivacy' })"
-                        class="underline"
-                        @click.stop
-                    >
+                    <RouterLink v-if="privacyLink" :to="privacyLink" class="underline" @click.stop>
                         {{ t('static-pages.privacy.title') }}
                     </RouterLink>
+                    <template v-else>{{ t('static-pages.privacy.title') }}</template>
                 </template>
             </i18n-t>
         </template>

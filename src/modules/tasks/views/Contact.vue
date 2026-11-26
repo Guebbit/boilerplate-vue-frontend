@@ -18,7 +18,7 @@ import { fieldErrorProps } from '@/ui/vuetify/field-error.ts';
 import FormCard from '@/ui/organisms/FormCard.vue';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useNotificationsStore, useStructureFormValidation } from '@guebbit/vue-toolkit';
 import { useTasksStore } from '../store.ts';
 import { contactSchema, orderNumberMax } from '../schemas.ts';
@@ -29,7 +29,7 @@ import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import { useSlot } from '@/kernel/slots.ts';
 import { withAntibotToken } from '@/infrastructure/http/antibot.ts';
 import { loadConfig, publicConfig } from '@/infrastructure/config.ts';
-import { routerLinkI18n } from '@/i18n/router-link.ts';
+import { localizedLinkIfRouted } from '@/kernel/route-link.ts';
 
 /**
  * The public contact form. No login required — it exists for the visitor who cannot log in —
@@ -62,6 +62,15 @@ const { t, locale } = useI18n();
  * page links here so the visitor does not retype what the shop already knows).
  */
 const route = useRoute();
+
+const router = useRouter();
+
+/**
+ * Where the privacy notice lives, or `undefined` when this build ships no `site` module: the
+ * sentence that points to it is then left out. `site` is not a dependency of `tasks`, so the link
+ * is asked of the router.
+ */
+const privacyLink = computed(() => localizedLinkIfRouted(router, 'StaticPrivacy'));
 
 /**
  * The category a link named, when it is one the contract knows; anything else is ignored.
@@ -291,9 +300,9 @@ const submitForm = () =>
                 {{ t('contact-page.write-to-us') }}
                 <a :href="`mailto:${supportEmail}`">{{ supportEmail }}</a>
             </p>
-            <p class="mt-2 text-sm opacity-80" data-test="contact-privacy-line">
+            <p v-if="privacyLink" class="mt-2 text-sm opacity-80" data-test="contact-privacy-line">
                 {{ t('contact-page.privacy-line') }}
-                <RouterLink :to="routerLinkI18n({ name: 'StaticPrivacy' })">
+                <RouterLink :to="privacyLink">
                     {{ t('contact-page.privacy-link') }}
                 </RouterLink>
             </p>

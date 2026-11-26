@@ -5,11 +5,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import type { Ref } from 'vue';
-import PrivacyPage from '@/app/views/PrivacyPage.vue';
+import PrivacyPage from '../views/PrivacyPage.vue';
 import { publicConfig } from '@/infrastructure/config.ts';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
-import { configAnswer } from '../../support/unit/config-answer.ts';
+import { configAnswer } from '../../../../tests/support/unit/config-answer.ts';
 
 vi.mock('@/infrastructure/config.ts', async () => {
     const { ref } = await import('vue');

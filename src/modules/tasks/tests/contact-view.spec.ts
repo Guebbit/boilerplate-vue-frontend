@@ -54,11 +54,21 @@ const router = createRouter({
         {
             path: '/:locale',
             component: RouterView,
-            children: [
-                ...collectModuleRoutes(enabledModules),
-                // The privacy page belongs to the app tier, which this spec does not assemble.
-                { path: 'privacy', name: 'StaticPrivacy', component: { render: () => null } }
-            ]
+            children: collectModuleRoutes(enabledModules)
+        }
+    ]
+});
+
+/**
+ * The same router in a build with no `site` module: no privacy page to point to.
+ */
+const routerWithoutSite = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+        {
+            path: '/:locale',
+            component: RouterView,
+            children: collectModuleRoutes(enabledModules.filter(({ name }) => name !== 'site'))
         }
     ]
 });
@@ -68,19 +78,24 @@ const router = createRouter({
  *
  * @param address - the path and query the visitor arrived on
  * @param humanChecks - what modules contribute to the `human-check` slot; none is a build without `antibot`
+ * @param usedRouter - the router the page mounts under; the full build's by default
  * @returns The wrapper and the spy each case configures.
  */
-const openContact = (address: string, humanChecks = [solvedHumanCheck(SOLVED_TOKEN)]) => {
+const openContact = (
+    address: string,
+    humanChecks = [solvedHumanCheck(SOLVED_TOKEN)],
+    usedRouter = router
+) => {
     const submit = vi.spyOn(useTasksStore(), 'submitContact').mockResolvedValue(undefined);
 
-    return router
+    return usedRouter
         .push(address)
-        .then(() => router.isReady())
+        .then(() => usedRouter.isReady())
         .then(() => ({
             submit,
             wrapper: mount(Contact, {
                 global: {
-                    plugins: [router, vuetify, i18n],
+                    plugins: [usedRouter, vuetify, i18n],
                     provide: provideHumanChecks(humanChecks)
                 }
             })
@@ -153,6 +168,13 @@ describe('Contact', () => {
                     true
                 );
             }));
+
+    it('leaves the privacy sentence out of a build with no privacy page to point to', () =>
+        openContact('/en/contact', [solvedHumanCheck(SOLVED_TOKEN)], routerWithoutSite).then(
+            ({ wrapper }) => {
+                expect(wrapper.find('[data-test=contact-privacy-line]').exists()).toBe(false);
+            }
+        ));
 
     it('tells the visitor where the answer will go: the address they typed', () =>
         openContact('/en/contact')

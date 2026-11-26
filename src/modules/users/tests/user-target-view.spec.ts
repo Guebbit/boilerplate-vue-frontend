@@ -32,6 +32,7 @@ import {
 } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 
 import * as schemas from '@api/schemas';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -96,7 +97,7 @@ const mountPage = () =>
  */
 const signInHolding = (tenant: [string, string][]) => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id: 'operator1', email: 'operator@example.com', role: 'admin' };
     session.setAbilities({ tenant, platform: [] });
 };

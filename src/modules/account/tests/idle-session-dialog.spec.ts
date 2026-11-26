@@ -1,23 +1,35 @@
 /**
  * `IdleSessionDialog` — the "still there?" prompt of the staff idle timeout. It counts down from
- * the server's own numbers (`idle` and `lifetimeEndsAt` on the session store), opens two minutes
+ * the server's own numbers (`idle` and `lifetimeEndsAt` on the credential store), opens two minutes
  * before whichever limit ends the session first, asks the server on "stay", leaves on "sign out",
  * and ends the session here when the clock runs out. The staff lifetime cap warns too, but
  * activity cannot extend it, so it has no "stay".
- * The session store is mocked: its own calls are `session.spec.ts`'s job, this file's is the dialog.
+ * The credential store is mocked: its own calls are `credential.spec.ts`'s job, this file's is the dialog.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
 import { ref } from 'vue';
+import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import IdleSessionDialog from '../components/IdleSessionDialog.vue';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
+import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
+
+// The dialog's words live in this module's dictionary, which the app wires in at boot.
+wireModulesIntoCore();
 
 /** The idle clock the mocked store reports; `undefined` is a shopper. */
 const idle = ref<{ timeoutMs: number; endsAt: number } | undefined>();
 
 /** The lifetime cap's deadline the mocked store reports; `undefined` is no cap. */
 const lifetimeEndsAt = ref<number | undefined>();
+
+/** The counter the store bumps when a session ended for inactivity. */
+const idleSignal = ref(0);
+
+/** Stub for the router's `replace`, which re-runs the route guard once the session ended. */
+const replace = vi.fn();
 
 /** Stubs for the store actions the dialog drives. */
 const touchSession = vi.fn();
@@ -28,10 +40,16 @@ const signalExpired = vi.fn();
 
 const logout = vi.fn();
 
-vi.mock('@/infrastructure/session.ts', () => ({
-    useSessionStore: () => ({
+vi.mock('vue-router', () => ({
+    useRoute: () => ({ path: '/plain', query: { tab: '1' }, hash: '' }),
+    useRouter: () => ({ replace })
+}));
+
+vi.mock('../stores/credential.ts', () => ({
+    useCredentialStore: () => ({
         idle,
         lifetimeEndsAt,
+        idleSignal,
         touchSession,
         signalIdle,
         signalExpired,
@@ -68,6 +86,9 @@ const withCapIn = (seconds: number) => {
 
 beforeEach(() => {
     vi.useFakeTimers();
+    setActivePinia(createPinia());
+    idleSignal.value = 0;
+    replace.mockReset();
     idle.value = undefined;
     lifetimeEndsAt.value = undefined;
     touchSession.mockReset().mockResolvedValue(undefined);
@@ -82,6 +103,20 @@ afterEach(() => {
 });
 
 describe('IdleSessionDialog', () => {
+    it('says why and re-enters the current route through the guard when a session ended for inactivity', async () => {
+        mountDialog();
+
+        idleSignal.value += 1;
+        await flushPromises();
+
+        expect(useNotificationsStore().messages.map((entry) => entry.message)).toContain(
+            'Your session ended after a period of inactivity. Please sign in again.'
+        );
+        expect(replace).toHaveBeenCalledWith(
+            expect.objectContaining({ path: '/plain', query: { tab: '1' }, force: true })
+        );
+    });
+
     it('renders nothing for a shopper, whose session never idles out', () => {
         const wrapper = mountDialog();
 

@@ -10,6 +10,7 @@ import { mount } from '@vue/test-utils';
 import { createRouter, createMemoryHistory } from 'vue-router';
 import { useHistoryLink } from '@/kernel/history-link.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
+import { signInForTest } from '../../support/unit/fake-session.ts';
 
 /**
  * A router with, or without, the `AuditLog` route.
@@ -42,7 +43,7 @@ const routerWith = (withAuditLog: boolean) =>
  */
 const signIn = (canReadAuditLog: boolean) => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id: 'u1', email: 'staff@example.com', role: 'admin' };
     session.setAbilities({
         tenant: canReadAuditLog ? [['read', 'AuditLog']] : [],

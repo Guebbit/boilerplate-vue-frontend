@@ -34,6 +34,7 @@ import {
     contractRequest,
     parseOrvalFixture
 } from '../../../../tests/support/unit/orval-fixture-schema.ts';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -305,7 +306,7 @@ describe('ProductEdit — the preorder hint under the release date', () => {
  */
 const signIn = (rules: { action: PermissionAction; subject: PermissionSubject }[]) => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id: 'u1', email: 'manager@example.com', role: 'manager' };
     session.tenantAbility = createMongoAbility(rules);
 };

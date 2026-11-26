@@ -11,12 +11,12 @@ import { effectScope, nextTick } from 'vue';
 import type { EffectScope } from 'vue';
 import { useCartStockPoll } from '../composables/use-cart-stock-poll';
 import { useCartStore } from '../store';
-import { useSessionStore } from '@/infrastructure/session.ts';
 import { getCart } from '@api';
 import { aCart } from './cart-fixtures.ts';
 import { gate, answered, type Answer } from '../../../../tests/support/unit/async-answers.ts';
 import { ACTIONS, issue, signInAs } from './cart-interleave.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -54,7 +54,7 @@ let visibility: 'visible' | 'hidden';
  * @returns A promise settling once the store's watchers have run
  */
 const signedIn = () => {
-    useSessionStore().accessToken = 'test-token';
+    signInForTest();
     return signInAs('u1');
 };
 

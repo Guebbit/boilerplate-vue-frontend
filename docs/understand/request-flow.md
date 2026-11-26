@@ -44,7 +44,7 @@ flowchart LR
 
     HTTP -->|"2xx: typed data"| Store
     Store --> Resp
-    HTTP -->|"401: refresh, replay once"| Backend
+    HTTP -->|"401: the session credential\nonUnauthorized: refresh, replay once"| Backend
     HTTP -->|"401: REAUTH_REQUIRED"| Step["Step-up prompt\n(ReauthDialog)"]
     HTTP -->|"any other failure: normalised problem"| Store
     Store -->|rejects to| Caller["Call site\ntoast or in-place alert,\nreported to Faro"]

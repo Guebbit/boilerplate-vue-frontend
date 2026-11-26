@@ -11,14 +11,14 @@ The backend signs the tokens, hashes the passwords and stores the refresh token;
 
 ## Two session modes
 
-The backend keeps people signed in one of two ways, chosen per deployment by `NODE_SESSION_MODE`. The SPA has no switch of its own: `useSessionStore().loadSessionMode()` reads `GET /config` once per tab and every code path adapts. `src/infrastructure/config.ts` makes that one request and shares it with the OAuth buttons and the human check, which read their own members of the same answer. `GET /shop` is the `shop` module's own call, so the core reads nothing the removable shop owns.
+The backend keeps people signed in one of two ways, chosen per deployment by `NODE_SESSION_MODE`. The SPA has no switch of its own: the `account` module's credential store (`useCredentialStore().loadSessionMode()`) reads `GET /config` once per tab and every code path adapts. The shell knows none of this: it asks the one `session` credential the module declares (`AppModule.session`), and with no such module the app is a guest everywhere. `src/infrastructure/config.ts` makes that one request and shares it with the OAuth buttons and the human check, which read their own members of the same answer. `GET /shop` is the `shop` module's own call, so the core reads nothing the removable shop owns.
 
 | Mode            | What the SPA holds                                     | On a `401`                                       | After a reload                                                       |
 | --------------- | ------------------------------------------------------ | ------------------------------------------------ | -------------------------------------------------------------------- |
 | `jwt` (default) | an access token in memory, a rotating refresh cookie   | `POST /account/refresh`, then replay the request | `isAuth` hint cookie, then a refresh, then `GET /account`            |
 | `cookie`        | nothing readable: one `__Host-session` HttpOnly cookie | the session is over; no refresh (it is a 404)    | `isAuth` hint cookie, then `GET /account` (a `401` ends the session) |
 
-Both modes get the same `isAuth` hint cookie from the backend (it sets it beside the session cookie, with the same lifetime) and write the same `rememberMe` marker, and both use `__Host-session` as the credential cookie. `session.hasSession` answers "is a session held" in either mode; `session.isAuth` adds "and the viewer is known". Login-shaped responses (login, 2FA, step-up, password change) all go through `session.adoptSession()`, so no caller asks which mode is on. The sessions list shows when each sign-in began and, in `cookie` mode, a device label such as "Firefox on Linux".
+Both modes get the same `isAuth` hint cookie from the backend (it sets it beside the session cookie, with the same lifetime) and write the same `rememberMe` marker, and both use `__Host-session` as the credential cookie. The core store's `hasSession` answers "is a session held" in either mode, by asking the credential; `isAuth` adds "and the viewer is known". Login-shaped responses (login, 2FA, step-up, password change) all go through the credential store's `adoptSession()`, so no caller asks which mode is on. The sessions list shows when each sign-in began and, in `cookie` mode, a device label such as "Firefox on Linux".
 
 ```mermaid
 flowchart TD
@@ -112,7 +112,7 @@ flowchart TD
   not refresh again: it is replayed with the newer token, or as a guest when no session is left. A
   request that sent no token still takes the refresh, so a call made before the session restore
   finished is rescued.
-- The notice is the session store's own, one per ending (the refresh is single-flight), and is
+- The notice is the credential store's own, one per ending (the refresh is single-flight), and is
   not repeated per request. A refresh that failed in passing keeps the session and replays nothing.
 
 ### A staff session has a lifetime cap, and the idle prompt warns about it
@@ -130,14 +130,16 @@ The server enforces both limits either way; the dialog is the courtesy.
 
 ## Where token logic lives
 
-| Concern                            | File                                                                                                                                                  |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Token storage + session state      | `src/infrastructure/session.ts` — the mode, the token or cookie session, a `{ id, email, role, … }` projection, and the caller's own rules            |
-| The visitor's own account record   | `src/modules/account/stores/profile.ts`                                                                                                               |
-| Attaching Bearer token to requests | `src/infrastructure/http/interceptors.ts` (request interceptor)                                                                                       |
-| Handling `401` responses           | `src/infrastructure/http/refresh.ts` (refresh and replay in `jwt` mode, end the session in `cookie` mode; a replay as a guest once the session ended) |
-| Restoring auth on page reload      | `src/app/guards/authentications.ts` → `tryRestoreAuth`                                                                                                |
-| Route guards                       | `src/app/guards/authentications.ts` → `enforceRouteAccess`, which asks `canAccess` (`src/kernel/route-access.ts`)                                     |
+| Concern                                                | File                                                                                                                                                                                          |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Token or cookie session, refresh, idle clock, sign-out | `src/modules/account/stores/credential.ts` — the mode, the token or cookie session, the idle and lifetime clocks, cross-tab sync                                                              |
+| Who is signed in                                       | `src/infrastructure/session.ts` — a `{ id, email, role, … }` projection, the caller's own rules, `isAuth`, and the `SessionCredential` a module registers                                     |
+| What account hands the shell                           | `src/modules/account/module.ts` — the `session` credential: `authorize`, `restore`, `onUnauthorized`, `noteActivity`, `persistLocale`                                                         |
+| The visitor's own account record                       | `src/modules/account/stores/profile.ts`                                                                                                                                                       |
+| Attaching Bearer token to requests                     | `src/infrastructure/http/interceptors.ts` (request interceptor) → the credential's `authorize`                                                                                                |
+| Handling `401` responses                               | `src/modules/account/session-refresh.ts` → the credential's `onUnauthorized` (refresh and replay in `jwt` mode, end the session in `cookie` mode; a replay as a guest once the session ended) |
+| Restoring auth on page reload                          | `src/app/guards/authentications.ts` → `tryRestoreAuth` → the credential's `restore`, on every navigation                                                                                      |
+| Route guards                                           | `src/app/guards/authentications.ts` → `enforceRouteAccess`, which asks `canAccess` (`src/kernel/route-access.ts`)                                                                             |
 
 ## Route guards
 

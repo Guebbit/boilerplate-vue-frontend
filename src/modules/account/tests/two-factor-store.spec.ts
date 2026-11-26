@@ -11,6 +11,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { useAccountTwoFactorStore } from '../stores/two-factor.ts';
 import { useAccountDeletionRestoreStore } from '../stores/deletion-restore.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
+import { useCredentialStore } from '../stores/credential.ts';
 import { orvalMutator } from '@/infrastructure/http';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import {
@@ -485,7 +486,7 @@ describe('the login-time challenge', () => {
 
         return store.submitLoginCode('123456').then(() => {
             const session = useSessionStore();
-            expect(session.accessToken).toBe('stepped-up-jwt');
+            expect(useCredentialStore().accessToken).toBe('stepped-up-jwt');
             expect(session.isAuth).toBe(true);
             expect(store.challenge).toBeUndefined();
         });
@@ -631,7 +632,7 @@ describe('the OAuth-originated login-time challenge (1b)', () => {
             expect(contractRequest(schemas.LoginTwoFactorBody, last.data)).toEqual({
                 code: '123456'
             });
-            expect(useSessionStore().accessToken).toBe('stepped-up-jwt');
+            expect(useCredentialStore().accessToken).toBe('stepped-up-jwt');
         });
     });
 

@@ -9,6 +9,7 @@ import { nextTick } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import Cart from '../views/Cart.vue';
 import { useSessionStore } from '@/infrastructure/session.ts';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 vi.mock('../components/SignedInCart.vue', () => ({
     default: { template: '<div data-test="signed-in-cart" />' }
@@ -23,7 +24,7 @@ vi.mock('../components/GuestCart.vue', () => ({
  */
 const signIn = () => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id: 'u1', email: 'u1@example.com', role: 'customer' };
 };
 

@@ -8,7 +8,7 @@
  * provider is enabled.
  */
 import { computed } from 'vue';
-import { RouterLink, useRoute } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import {
@@ -18,11 +18,20 @@ import {
 } from '../stores/oauth-providers.ts';
 import { isSameOriginPath } from '../composables/use-post-login-redirect.ts';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
+import { localizedLinkIfRouted } from '@/kernel/route-link.ts';
 
 const { t, locale } = useI18n();
 
 /** Current route, read for its `?continue=` — forwarded onto the OAuth start URL. */
 const route = useRoute();
+
+const router = useRouter();
+
+/**
+ * Where the privacy notice lives, or `undefined` when this build ships no `site` module: the title
+ * is then shown as plain text. `site` is not a dependency, so the link is asked of the router.
+ */
+const privacyLink = computed(() => localizedLinkIfRouted(router, 'StaticPrivacy'));
 
 /**
  * Which OAuth providers to offer, fetched once — see the store's own doc for why a later mount
@@ -75,9 +84,10 @@ const continueTo = computed(() =>
                 </RouterLink>
             </template>
             <template #privacy>
-                <RouterLink :to="routerLinkI18n({ name: 'StaticPrivacy' })" class="underline">
+                <RouterLink v-if="privacyLink" :to="privacyLink" class="underline">
                     {{ t('static-pages.privacy.title') }}
                 </RouterLink>
+                <template v-else>{{ t('static-pages.privacy.title') }}</template>
             </template>
         </i18n-t>
     </template>

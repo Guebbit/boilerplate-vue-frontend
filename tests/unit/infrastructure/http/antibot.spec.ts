@@ -2,19 +2,10 @@
  * @module
  * Unit tests for the antibot helpers: `withAntibotToken` (the header merge every gated form's
  * submit goes through), `isAntibotVerificationFailed` (the retry signal login/payment read off a
- * 401), and `fetchAntibotConfig`, which `human-check.spec.ts` mocks away to test `HumanCheck.vue`'s own
- * branching, so this file is the only place proving it reads the public config.
+ * 401).
  */
-import { describe, expect, it, vi } from 'vitest';
-import {
-    withAntibotToken,
-    isAntibotVerificationFailed,
-    fetchAntibotConfig
-} from '@/infrastructure/http/antibot.ts';
-import { loadConfig } from '@/infrastructure/config.ts';
-import { asStub } from '../../../support/stub.ts';
-
-vi.mock('@/infrastructure/config.ts', () => ({ loadConfig: vi.fn() }));
+import { describe, expect, it } from 'vitest';
+import { withAntibotToken, isAntibotVerificationFailed } from '@/infrastructure/http/antibot.ts';
 
 /** A stand-in for a real per-call option, e.g. the one `signup` attaches. */
 const onUploadProgress = () => {};
@@ -64,17 +55,5 @@ describe('isAntibotVerificationFailed', () => {
     it('is false for a value with no structured error at all', () => {
         expect(isAntibotVerificationFailed(undefined)).toBe(false);
         expect(isAntibotVerificationFailed(new Error('network down'))).toBe(false);
-    });
-});
-
-describe('fetchAntibotConfig', () => {
-    it('answers the antibot member of the public config', () => {
-        vi.mocked(loadConfig).mockResolvedValue(asStub<never>({ antibot: 'antibot-config' }));
-        return expect(fetchAntibotConfig()).resolves.toBe('antibot-config');
-    });
-
-    it('rejects when the public config could not be read', () => {
-        vi.mocked(loadConfig).mockResolvedValue(undefined);
-        return expect(fetchAntibotConfig()).rejects.toThrow('public config');
     });
 });

@@ -11,15 +11,15 @@ password reset, scheduled deletion and its restore.
 **Depends on** — [`users`](./users.md), and only for its field rules.
 **Breaks if you change** — nothing outside this folder. The step-up prompt is this module's:
 `infrastructure/http/step-up.ts` parks a `REAUTH_REQUIRED` 401 and waits for
-`src/modules/account/components/ReauthDialog.vue`, which calls the session store's `reauth()`. Every flow behind the
+`src/modules/account/components/ReauthDialog.vue`, which calls the reauth store's `reauth()`. Every flow behind the
 backend's freshness gate — email change, account delete, session revoke, checkout, payments, 2FA
 management — is answered through that one prompt.
 :::
 
-| Fact          | This module                                                                                                                                                     |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Subdomain** | `generic` — A solved problem. Modelling effort here would be waste.                                                                                             |
-| **Stores**    | `account-auth` · `account-profile` · `account-sessions` · `account-oauth-providers` · `account-oauth-links` · `account-two-factor` · `account-deletion-restore` |
+| Fact          | This module                                                                                                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Subdomain** | `generic` — A solved problem. Modelling effort here would be waste.                                                                                                            |
+| **Stores**    | `credential` · `account-auth` · `account-profile` · `account-sessions` · `account-oauth-providers` · `account-oauth-links` · `account-two-factor` · `account-deletion-restore` |
 
 ## Its neighbourhood
 
@@ -32,13 +32,24 @@ The context map is drawn once, in [the whole map](./start.md#the-whole-map).
 Many screens, several stores, and the widest API surface of any module here — which makes it a
 misleadingly ordinary-looking domain. Five things about it are worth knowing before you edit it.
 
-**The session is not in here.** The credential (an access token in `jwt` mode, a held-cookie flag in `cookie` mode: the backend's `NODE_SESSION_MODE`, read from `GET /config`) lives in `infrastructure/session`, because
-`infrastructure/http` has to read it on every request and the router guards read `isAuth` and the
-caller's own rules before any domain code runs. A module cannot sit below the layer that needs it. This module owns the
-_editable record_, not the credential.
+**The credential is in here, and the shell asks for it through one declaration.** The credential
+(an access token in `jwt` mode, a held-cookie flag in `cookie` mode: the backend's `NODE_SESSION_MODE`,
+read from `GET /config`) lives in `stores/credential.ts`, with the refresh, the idle and lifetime
+clocks, cross-tab sign-out and every way a session ends. `module.ts` hands the shell the `session` credential
+(`AppModule.session`): the request interceptor, the keepalive, the step-up and the route guard ask it
+through `sessionCredential()`, and a build without this module is a guest everywhere. Who the visitor
+IS (`viewer`, the rules, `isAuth`) stays in `infrastructure/session`, because the router guards read
+it before any domain code runs. The 401 answer is `session-refresh.ts`; the language write is
+`locale-preference.ts`.
+
+**It also owns what the shell used to show for it.** The terms page (`views/TermsPage.vue`, the
+`StaticTerms` route) and its sign-up checkbox share the Terms version; the idle prompt
+(`components/IdleSessionDialog.vue`) and its `idle-session` words; and the session and OAuth rows of the privacy
+page's cookie table (`components/AccountStorageRows.vue`, through the `privacy-storage` slot). The
+terms page shows who runs the site by rendering the `operator-identity` slot, which [`site`](./site.md) fills.
 
 **One domain, one store per lifecycle.** They split by lifecycle, not by screen: `account-auth` establishes and
-ends a session, `account-profile` owns the editable record once one exists, and `account-sessions`,
+ends a session (over `credential`, the token and its clocks), `account-profile` owns the editable record once one exists, and `account-sessions`,
 `account-oauth-links`, `account-two-factor` and `account-deletion-restore` each own a panel's own
 slice, and `account-oauth-providers` holds the deployment's provider list — a public fact, not the visitor's.
 A store that outlives its panel would be a cache nobody invalidates.
@@ -206,11 +217,11 @@ the refresh branch can ever run.
 ```mermaid
 flowchart TD
     R["response error"] --> S{"401 with<br/>REAUTH_REQUIRED?"}
-    S -->|no| REF["onResponseRejectWithRefresh<br/>(refresh-and-retry, unchanged)"]
+    S -->|no| REF["the credential's onUnauthorized<br/>(refresh-and-retry, unchanged)"]
     S -->|yes| P["park the request"]
     P --> SF["requestFreshSession()<br/>single-flight"]
     SF --> D["ReauthDialog.vue<br/>one prompt, N parked requests"]
-    D -->|password or mailed code proven| RA["session store reauth()<br/>adopts the re-minted session"]
+    D -->|password or mailed code proven| RA["reauth store reauth()<br/>adopts the re-minted session"]
     RA --> RP["replay the request once<br/>(_dontRetry)"]
     D -->|canceled| REJ["normalized rejection"]
 

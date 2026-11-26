@@ -23,7 +23,7 @@ import {
     RememberTier
 } from '@api';
 import { getRetryAfter } from '@/infrastructure/http/envelope.ts';
-import { useSessionStore } from '@/infrastructure/session.ts';
+import { useCredentialStore } from './credential.ts';
 import { useCountdown } from '../composables/use-countdown.ts';
 import { useAccountProfileStore } from './profile.ts';
 import { useAccountDeletionRestoreStore } from './deletion-restore.ts';
@@ -439,7 +439,7 @@ export const useAccountTwoFactorStore = defineStore('account-two-factor', () => 
                     clearChallenge();
                     return 'deletion-pending' as const;
                 }
-                useSessionStore().adoptSession(data, remember);
+                useCredentialStore().adoptSession(data, remember);
                 return useAccountProfileStore()
                     .fetchProfile(true, data.account)
                     .then(finishSession);

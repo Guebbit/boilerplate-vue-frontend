@@ -17,7 +17,7 @@ import { useI18n } from 'vue-i18n';
 import { useLocale } from 'vuetify';
 import { localeDirections } from '@/i18n';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
-import { STATIC_PAGES, staticPageRouteName } from '@/app/utils/static-pages.ts';
+import { STATIC_PAGES, staticPageRouteName } from '@/infrastructure/static-pages.ts';
 import AppNavigation from '@/app/components/AppNavigation.vue';
 import AppHealthBanner from '@/app/components/AppHealthBanner.vue';
 import AppAnalyticsConsentBanner from '@/app/components/AppAnalyticsConsentBanner.vue';
@@ -32,8 +32,8 @@ import { useCoreStore, useIsLoading, useNotificationsStore } from '@guebbit/vue-
 import { MAIN_CONTENT } from '@/app/router/announcer.ts';
 import { queryClient } from '@/infrastructure/query-client.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
-import { publicConfig } from '@/infrastructure/config.ts';
 import { useSlot } from '@/kernel/slots.ts';
+import { linkIfRouted } from '@/kernel/route-link.ts';
 import { enforceRouteAccess } from '@/app/guards/authentications.ts';
 import { collectModuleLoadingKeys } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
@@ -116,13 +116,20 @@ watch(
 );
 
 /**
- * The shop's prose pages, cross-linked from the footer so a `contentinfo` landmark exists on every
- * page. Same five the router declares; the names are computed the same way.
+ * The router: the footer asks which prose pages it routes, and a dead session re-enters the
+ * current route through it below.
  */
-const legalLinks = STATIC_PAGES.map((page) => ({
-    page,
-    to: routerLinkI18n({ name: staticPageRouteName(page) })
-}));
+const router = useRouter();
+
+/**
+ * The shop's prose pages, cross-linked from the footer so a `contentinfo` landmark exists on every
+ * page. Same five the modules and the shell declare, the names computed the same way; a page whose
+ * module this build does not ship is left out.
+ */
+const legalLinks = STATIC_PAGES.flatMap((page) => {
+    const location = linkIfRouted(router, staticPageRouteName(page));
+    return location ? [{ page, to: routerLinkI18n(location) }] : [];
+});
 
 /**
  * Loading keys the full-page overlay answers to — the one thing allowed to block the whole
@@ -188,17 +195,9 @@ const appBanners = useSlot('app-banners');
 const appDialogs = useSlot('app-dialogs');
 
 /**
- * The footer's operator line: "© legal name · VAT number", or the name alone for an operator with no VAT
- * number. Empty until the config has loaded, and then the line is not drawn.
+ * What modules contribute under the footer links (`site`'s operator line).
  */
-const operatorLine = computed(() =>
-    publicConfig.value?.operator.vatNumber
-        ? t('footer.operator', {
-              legalName: publicConfig.value.operator.legalName,
-              vatNumber: publicConfig.value.operator.vatNumber
-          })
-        : t('footer.operator-no-vat', { legalName: publicConfig.value?.operator.legalName ?? '' })
-);
+const appFooter = useSlot('app-footer');
 
 /**
  * Reactive toast queue, rendered below as one `v-alert` per visible message.
@@ -258,15 +257,10 @@ const normalizeAlertType = (type?: string): 'success' | 'info' | 'warning' | 'er
     type === 'success' || type === 'warning' || type === 'error' ? type : 'info';
 
 /**
- * The router, for the re-evaluation a dead session triggers below.
- */
-const router = useRouter();
-
-/**
  * The session store's own counter, bumped only when a session died on its own (a refresh the
  * server definitively refused) and never on an explicit logout.
  */
-const { expiredSignal, idleSignal, abilitiesSignal } = storeToRefs(useSessionStore());
+const { expiredSignal, abilitiesSignal } = storeToRefs(useSessionStore());
 
 /**
  * A session that died on its own: say so, then re-enter the current route. A forced `replace` to
@@ -280,16 +274,6 @@ watch(expiredSignal, () => {
      * `force`: a navigation to the address already shown is otherwise dropped as a duplicate,
      * and the guard is exactly what has to run again.
      */
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises -- vue-router reports a failed navigation through router.onError (app/router/index.ts)
-    void router.replace({ path: route.path, query: route.query, hash: route.hash, force: true });
-});
-
-/**
- * A staff session that ended for inactivity: the same toast-and-redirect as a dead session, with
- * the sentence that says why.
- */
-watch(idleSignal, () => {
-    useNotificationsStore().addMessage(t('idle-session.ended'));
     // eslint-disable-next-line @typescript-eslint/no-floating-promises -- vue-router reports a failed navigation through router.onError (app/router/index.ts)
     void router.replace({ path: route.path, query: route.query, hash: route.hash, force: true });
 });
@@ -368,7 +352,7 @@ watch(abilitiesSignal, () => {
 
         <!--
             Minimal footer, so every page has a `contentinfo` landmark to jump to. The links are
-            the same five prose pages the About page cross-links, plus the operator line; nothing else belongs here.
+            the same five prose pages the About page cross-links (those this build routes), plus what modules contribute under them; nothing else belongs here.
         -->
         <v-footer
             tag="footer"
@@ -399,14 +383,8 @@ watch(abilitiesSignal, () => {
                     {{ t('analytics-consent.privacy-choices') }}
                 </button>
             </nav>
-            <!-- The operator, on every page (e-Commerce Directive Art. 5; Italy also wants the VAT number in view). -->
-            <p
-                v-if="publicConfig"
-                class="w-full text-center opacity-80"
-                data-test="footer-operator"
-            >
-                {{ operatorLine }}
-            </p>
+            <!-- Whatever modules contribute: the operator line, on every page (e-Commerce Directive Art. 5). -->
+            <component :is="line" v-for="(line, index) in appFooter" :key="index" />
         </v-footer>
 
         <!-- The one confirmation dialog, fed by `useDialogStore().confirm(...)` -->

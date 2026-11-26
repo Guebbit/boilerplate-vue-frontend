@@ -41,7 +41,7 @@ let currentQuery: Record<string, unknown> = {};
 vi.mock('vue-router', () => ({
     RouterLink: { template: '<a><slot /></a>' },
     useRoute: () => ({ fullPath: '/', params: {}, query: currentQuery }),
-    useRouter: () => ({ push: vi.fn(), replace: vi.fn() })
+    useRouter: () => ({ push: vi.fn(), replace: vi.fn(), hasRoute: () => true })
 }));
 
 /**

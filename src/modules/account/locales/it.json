@@ -260,5 +260,15 @@
     "staff-enrollment-banner": {
         "message": "Il tuo ruolo di staff è disattivato finché non configuri un'app di autenticazione. Puoi comunque acquistare come cliente.",
         "button": "Configura ora"
+    },
+    "idle-session": {
+        "title": "Sei ancora qui?",
+        "message": "Per la tua sicurezza questa sessione termina dopo un periodo di inattività. Termina tra {time}.",
+        "button-stay": "Resta connesso",
+        "button-leave": "Esci",
+        "ended": "La sessione è terminata per inattività. Accedi di nuovo.",
+        "lifetime-title": "La sessione sta per terminare",
+        "lifetime-message": "Per la tua sicurezza una sessione ha una durata massima, per quanto tu sia attivo. Questa termina tra {time}. Salva il lavoro ora, poi accedi di nuovo.",
+        "button-dismiss": "Salvo il lavoro"
     }
 }

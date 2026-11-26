@@ -6,7 +6,7 @@
  */
 import { storeToRefs } from 'pinia';
 import { getCurrentLocale } from '@/i18n';
-import { useSessionStore } from '@/infrastructure/session.ts';
+import { sessionCredential, useSessionStore } from '@/infrastructure/session.ts';
 import { instance } from './client.ts';
 
 /**
@@ -24,8 +24,14 @@ export const sendKeepalive = (
     path: string,
     body: unknown
 ): void => {
-    const { accessToken, hasSession } = storeToRefs(useSessionStore());
+    const { hasSession } = storeToRefs(useSessionStore());
     if (!hasSession.value) return;
+    const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, application/problem+json',
+        'Accept-Language': getCurrentLocale()
+    };
+    sessionCredential()?.authorizeFetch(headers);
     /**
      * https://developer.mozilla.org/docs/Web/API/Request/keepalive — `keepalive` lets the request
      * finish after the page is gone; the body is capped at 64 KiB, far above a quantity.
@@ -34,13 +40,8 @@ export const sendKeepalive = (
         method,
         keepalive: true,
         credentials: 'include',
-        headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json, application/problem+json',
-            // `cookie` mode has no token: `credentials: 'include'` carries the session cookie.
-            ...(accessToken.value && { Authorization: `Bearer ${accessToken.value}` }),
-            'Accept-Language': getCurrentLocale()
-        },
+        // `cookie` mode has no token to add: `credentials: 'include'` carries the session cookie.
+        headers,
         body: JSON.stringify(body)
     }).catch(() => undefined);
 };

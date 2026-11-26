@@ -1,15 +1,16 @@
 /**
  * `TermsPage` — names the version of the Terms in force, as `GET /config` states it, once the
- * config has loaded.
+ * config has loaded, and shows the operator block only when a module contributes one.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import type { Ref } from 'vue';
-import TermsPage from '@/app/views/TermsPage.vue';
+import TermsPage from '../views/TermsPage.vue';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { publicConfig } from '@/infrastructure/config.ts';
-import { configAnswer } from '../../support/unit/config-answer.ts';
+import { SLOTS_KEY } from '@/kernel/slots.ts';
+import { configAnswer } from '../../../../tests/support/unit/config-answer.ts';
 
 vi.mock('@/infrastructure/config.ts', async () => {
     const { ref } = await import('vue');
@@ -51,6 +52,23 @@ describe('TermsPage', () => {
         });
 
         expect(wrapper.find('[data-test="terms-version"]').exists()).toBe(false);
+    });
+
+    it('renders the operator block a module contributes, and none when no module does', () => {
+        const block = { template: '<dl data-test="operator-block">operator</dl>' };
+        const withSlot = mount(TermsPage, {
+            global: {
+                plugins: [vuetify, i18n],
+                stubs: { StaticPageLinks: true },
+                provide: { [SLOTS_KEY as symbol]: { 'operator-identity': [block] } }
+            }
+        });
+        const bare = mount(TermsPage, {
+            global: { plugins: [vuetify, i18n], stubs: { StaticPageLinks: true } }
+        });
+
+        expect(withSlot.find('[data-test="operator-block"]').exists()).toBe(true);
+        expect(bare.find('[data-test="operator-block"]').exists()).toBe(false);
     });
 
     it.each(['en', 'it'])(

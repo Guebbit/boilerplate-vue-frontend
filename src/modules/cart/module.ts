@@ -159,6 +159,8 @@ export default {
     },
     // The product page's "add to cart": lazy, so the button does not join the eager entry chunk.
     slots: {
-        'product-actions': [defineAsyncComponent(() => import('./components/AddToCartButton.vue'))]
+        'product-actions': [defineAsyncComponent(() => import('./components/AddToCartButton.vue'))],
+        // Its own cookies and storage keys, listed on the privacy page.
+        'privacy-storage': [defineAsyncComponent(() => import('./components/CartStorageRows.vue'))]
     }
 } satisfies AppModule;

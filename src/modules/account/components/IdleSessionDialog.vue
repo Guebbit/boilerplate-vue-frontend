@@ -16,11 +16,13 @@
  * @see boilerplate-node-backend/docs/understand/sessions.md#the-staff-idle-timeout
  */
 import { DIALOG_MAX_WIDTH } from '@/ui/organisms/dialog-width.ts';
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { storeToRefs } from 'pinia';
 import { useI18n } from 'vue-i18n';
 import { useFullscreenDialog } from '@/ui/composables/use-fullscreen-dialog.ts';
-import { useSessionStore } from '@/infrastructure/session.ts';
+import { useCredentialStore } from '../stores/credential.ts';
 
 /**
  * Translation function.
@@ -33,15 +35,35 @@ const { t } = useI18n();
 const fullscreen = useFullscreenDialog();
 
 /**
- * The session store: the idle clock to count down, and the two ways this prompt can end a session.
+ * The credential store: the idle clock to count down, and the two ways this prompt can end a session.
  */
-const session = useSessionStore();
+const session = useCredentialStore();
 
 /**
  * The idle clock and the lifetime cap's deadline; `undefined` for a shopper (and, for the cap,
- * when it is off), for whom this component renders nothing.
+ * when it is off), for whom this component renders nothing. `idleSignal` counts the sessions that
+ * ended for inactivity.
  */
-const { idle, lifetimeEndsAt } = storeToRefs(session);
+const { idle, lifetimeEndsAt, idleSignal } = storeToRefs(session);
+
+/**
+ * The current route and the router, for the re-evaluation an ended session triggers below.
+ */
+const route = useRoute();
+
+const router = useRouter();
+
+/**
+ * A staff session that ended for inactivity: a toast with the sentence that says why, then a
+ * forced `replace` to the same address, which runs the route guard again (a protected page goes to
+ * login, a public one stays). Lives here, not in the shell: this dialog is always mounted, and the
+ * clock is this module's.
+ */
+watch(idleSignal, () => {
+    useNotificationsStore().addMessage(t('idle-session.ended'));
+    // eslint-disable-next-line @typescript-eslint/no-floating-promises -- vue-router reports a failed navigation through router.onError (app/router/index.ts)
+    void router.replace({ path: route.path, query: route.query, hash: route.hash, force: true });
+});
 
 /**
  * How long before the end the prompt opens, in milliseconds.

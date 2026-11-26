@@ -21,6 +21,7 @@ import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules
 import { noopWatchHandle } from '../../../../tests/support/unit/watch-handle.ts';
 import type { User as UserType } from '@types';
 import { NO_USER_ACTIONS } from '../../../../tests/support/unit/fixtures.ts';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -54,7 +55,7 @@ const A_USER: UserType = {
  */
 const signIn = (canReadAuditLog: boolean) => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id: 'operator1', email: 'operator@example.com', role: 'admin' };
     session.setAbilities({
         tenant: canReadAuditLog ? [['read', 'AuditLog']] : [],

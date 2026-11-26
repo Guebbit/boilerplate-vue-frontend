@@ -23,6 +23,7 @@ import vuetify from '@/ui/vuetify';
 import type { Notification } from '@types';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { parseOrvalFixture } from '../../../../tests/support/unit/orval-fixture-schema.ts';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -81,7 +82,7 @@ const row = (id: string, overrides: RowOverrides = {}): Notification => ({
  */
 const signIn = () => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id: 'u1', email: 'shopper@example.com', role: 'customer' };
 };
 

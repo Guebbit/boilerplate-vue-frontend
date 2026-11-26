@@ -37,31 +37,8 @@
         "filter-deleted-only": "Solo eliminati",
         "deleted": "Eliminato"
     },
-    "idle-session": {
-        "title": "Sei ancora qui?",
-        "message": "Per la tua sicurezza questa sessione termina dopo un periodo di inattività. Termina tra {time}.",
-        "button-stay": "Resta connesso",
-        "button-leave": "Esci",
-        "ended": "La sessione è terminata per inattività. Accedi di nuovo.",
-        "lifetime-title": "La sessione sta per terminare",
-        "lifetime-message": "Per la tua sicurezza una sessione ha una durata massima, per quanto tu sia attivo. Questa termina tra {time}. Salva il lavoro ora, poi accedi di nuovo.",
-        "button-dismiss": "Salvo il lavoro"
-    },
     "session-expired": {
         "message": "La tua sessione è scaduta. Accedi di nuovo."
-    },
-    "operator-identity": {
-        "legal-name": "Gestore",
-        "address": "Indirizzo",
-        "email": "Email",
-        "phone": "Telefono",
-        "vat-number": "Partita IVA",
-        "trade-register": "Registro delle imprese",
-        "registration-number": "Numero di iscrizione"
-    },
-    "footer": {
-        "operator": "© {legalName} · P.IVA {vatNumber}",
-        "operator-no-vat": "© {legalName}"
     },
     "analytics-consent": {
         "banner-label": "Consenso analitico",

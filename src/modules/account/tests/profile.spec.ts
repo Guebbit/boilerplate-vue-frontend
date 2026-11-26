@@ -15,6 +15,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { useAccountProfileStore } from '../stores/profile.ts';
 import { useAccountAuthStore } from '../stores/auth.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
+import { useCredentialStore } from '../stores/credential.ts';
 import { orvalMutator } from '@/infrastructure/http';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import {
@@ -125,6 +126,26 @@ describe('fetchProfile', () => {
             .then(() => {
                 expect(useSessionStore().viewer).toMatchObject({ id: 'u1' });
             }));
+});
+
+describe('the idle clock a profile answer carries', () => {
+    it('reaches the credential through publishViewer, and the rules reach the shell', () => {
+        responses['GET /account'] = {
+            ...accountView(USER),
+            activity: {
+                lastActiveAt: '2026-01-01T00:00:00.000Z',
+                idleTimeoutSeconds: 1800,
+                idleRemainingSeconds: 1200
+            }
+        };
+
+        return useAccountProfileStore()
+            .fetchProfile(true)
+            .then(() => {
+                expect(useCredentialStore().idle?.timeoutMs).toBe(1_800_000);
+                expect(useSessionStore().viewer).toMatchObject({ id: 'u1' });
+            });
+    });
 });
 
 describe('updateProfile', () => {
@@ -251,7 +272,7 @@ describe('the account deletion flow', () => {
                     requestedAt: '2026-10-24T10:00:00.000Z',
                     purgeAt: '2026-11-23T10:00:00.000Z'
                 });
-                expect(session.accessToken).toBeUndefined();
+                expect(useCredentialStore().accessToken).toBeUndefined();
                 expect(session.isAuth).toBe(false);
                 expect(profile.profile).toBeUndefined();
             });
@@ -321,7 +342,7 @@ describe('the self-service actions', () => {
                  * The API revoked every other session and re-keyed this one; running on with the
                  * old token is the regression this pins against.
                  */
-                expect(useSessionStore().accessToken).toBe('rotated-jwt');
+                expect(useCredentialStore().accessToken).toBe('rotated-jwt');
             }));
 
     it('confirmEmailVerification refetches the profile only for a live session', () => {
@@ -359,7 +380,7 @@ describe('the self-service actions', () => {
             .then((before) => {
                 expect(requestedUrls().slice(before)).toEqual(['/account/email-change/undo']);
                 expect(useSessionStore().isAuth).toBe(false);
-                expect(useSessionStore().accessToken).toBeUndefined();
+                expect(useCredentialStore().accessToken).toBeUndefined();
                 expect(profile.profile).toBeUndefined();
             });
     });

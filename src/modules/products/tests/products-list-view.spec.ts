@@ -32,6 +32,7 @@ import { aProduct } from './product-fixtures.ts';
 import { contractResponse } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 import * as schemas from '@api/schemas';
 import type { ProductActions } from '@types';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -99,7 +100,7 @@ const answerWithActions = (actions: Partial<ProductActions>) =>
  */
 const signInWith = (tenant: [string, string][]) => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id: 'u1', email: 'someone@example.com', role: 'customer' };
     session.setAbilities({ tenant, platform: [] });
 };

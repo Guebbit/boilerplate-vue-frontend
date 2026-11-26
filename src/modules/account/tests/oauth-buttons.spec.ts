@@ -35,7 +35,7 @@ vi.mock('@/infrastructure/http', () => ({
 vi.mock('vue-router', () => ({
     RouterLink: { props: ['to'], template: '<a><slot /></a>' },
     useRoute: () => ({ fullPath: '/', params: {}, query: {} }),
-    useRouter: () => ({ push: vi.fn(), replace: vi.fn() })
+    useRouter: () => ({ push: vi.fn(), replace: vi.fn(), hasRoute: () => true })
 }));
 
 /** Mounts the block and waits out the provider fetch. */

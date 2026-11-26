@@ -14,6 +14,7 @@ import vuetify from '@/ui/vuetify';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import type { Product } from '@types';
 import { NO_PRODUCT_ACTIONS } from '@/modules/products/tests/product-fixtures.ts';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -33,7 +34,7 @@ const PRODUCT: Product = {
  */
 const signIn = () => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id: 'u1', email: 'shopper@example.com', role: 'customer' };
 };
 

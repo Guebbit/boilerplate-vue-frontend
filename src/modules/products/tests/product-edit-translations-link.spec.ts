@@ -21,6 +21,7 @@ import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { parseOrvalFixture } from '../../../../tests/support/unit/orval-fixture-schema.ts';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -62,7 +63,7 @@ const ADMIN_PRODUCT = {
 /** A signed-in session that CAN read translations — isolates the route check from the ability one. */
 const signInWithTranslationsPermission = () => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id: 'u1', email: 'editor@example.com', role: 'editor' };
     session.tenantAbility = createMongoAbility([{ action: 'read', subject: 'Translation' }]);
 };

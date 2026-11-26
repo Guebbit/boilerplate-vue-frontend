@@ -1,18 +1,19 @@
 /**
- * `persistLocalePreference` — `src/infrastructure/locale-preference.ts`.
+ * `persistLocalePreference` — `src/modules/account/locale-preference.ts`, the account's `persistLocale`.
  *
  * The write that is not about the session itself, and the reason `AppLanguageSwitcher` does not
  * know what a session is. Every case below is the same claim from a different side: **choosing a
  * language always succeeds, whatever the account endpoint does.**
  *
- * The session store is real — `isAuth` derives from token AND viewer, and stubbing it would test
- * the stub. Only `@api` is mocked, at the network boundary.
+ * The session store is real — `isAuth` derives from a held session AND a viewer, and stubbing it
+ * would test the stub. The held session is the test credential. Only `@api` is mocked, at the network boundary.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import * as schemas from '@api/schemas';
-import { contractResponse } from '../../support/unit/orval-fixture-schema.ts';
-import { anAccount } from '../../support/unit/fixtures.ts';
+import { contractResponse } from '../../../../tests/support/unit/orval-fixture-schema.ts';
+import { anAccount } from '../../../../tests/support/unit/fixtures.ts';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 // Deliberately untyped: the mock returns case-by-case fixture shapes the generated types refuse.
 const updateAccountMock = vi.fn();
@@ -23,15 +24,15 @@ vi.mock('@api', () => ({
 }));
 
 /** The code under test, imported after the mocks are in place. */
-const { persistLocalePreference } = await import('@/infrastructure/locale-preference.ts');
+const { persistLocalePreference } = await import('../locale-preference.ts');
 
 /** The session store, imported after the mocks are in place. */
 const { useSessionStore } = await import('@/infrastructure/session.ts');
 
-/** A store with a token AND a viewer, which is what `isAuth` actually requires. */
+/** A held session AND a viewer, which is what `isAuth` actually requires. */
 const signedIn = () => {
     const store = useSessionStore();
-    store.setAccessToken('token');
+    signInForTest();
     store.setViewer({ id: '1', email: 'a@b.c', role: 'customer' });
     return store;
 };
@@ -62,9 +63,9 @@ describe('persistLocalePreference', () => {
         });
     });
 
-    /* A token with no viewer is a session restored but not yet identified — not signed in. */
-    it('does not call the API for a token whose holder is still unknown', () => {
-        useSessionStore().setAccessToken('token');
+    /* A session with no viewer is one restored but not yet identified — not signed in. */
+    it('does not call the API for a session whose holder is still unknown', () => {
+        signInForTest();
         return persistLocalePreference('it').then(() => {
             expect(updateAccountMock).not.toHaveBeenCalled();
         });

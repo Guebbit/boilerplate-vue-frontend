@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import HumanCheck from '../components/HumanCheck.vue';
 import { fetchAntibotChallenge } from '../challenge.ts';
-import { fetchAntibotConfig } from '@/infrastructure/http/antibot.ts';
+import { fetchAntibotConfig } from '../config.ts';
 import { logger } from '@/infrastructure/utils/logger.ts';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 
@@ -19,8 +19,8 @@ import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
  */
 vi.mock('altcha', () => ({}));
 
-vi.mock('@/infrastructure/http/antibot.ts', async (importOriginal) => {
-    const actual = await importOriginal<typeof import('@/infrastructure/http/antibot.ts')>();
+vi.mock('../config.ts', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('../config.ts')>();
     return { ...actual, fetchAntibotConfig: vi.fn() };
 });
 

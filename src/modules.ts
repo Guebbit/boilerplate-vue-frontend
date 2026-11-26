@@ -28,6 +28,7 @@ import products from '@/modules/products/module';
 import returns from '@/modules/returns/module';
 import shop from '@/modules/shop/module';
 import shopTasks from '@/modules/shop-tasks/module';
+import site from '@/modules/site/module';
 import stats from '@/modules/stats/module';
 import stockAlerts from '@/modules/stock-alerts/module';
 import tasks from '@/modules/tasks/module';
@@ -56,6 +57,7 @@ export const enabledModules: AppModule[] = [
     returns,
     shop,
     shopTasks,
+    site,
     stats,
     stockAlerts,
     tasks,

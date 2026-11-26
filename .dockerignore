@@ -16,7 +16,7 @@ contracts/asyncapi.generated.ts
 contracts/permission-vocabulary.generated.ts
 contracts/rest.generated
 src/app/tours/tours.generated.ts
-src/app/utils/static-pages.generated.ts
+src/infrastructure/static-pages.generated.ts
 src/infrastructure/browser-storage.generated.ts
 
 # IDE

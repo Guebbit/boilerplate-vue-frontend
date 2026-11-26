@@ -4,12 +4,14 @@
  * by the kernel. Each entry pairs a path with an access requirement the route guard reads;
  * `Logout` is a routeless component whose `beforeRouteEnter` does the work instead of rendering.
  */
+import { staticPageRouteName } from '@/infrastructure/static-pages.ts';
 import { useAccountAuthStore } from './stores/auth.ts';
 import type { RouteRecordRaw } from 'vue-router';
 
 /**
  * Every route this module contributes: the login/signup/reset/verify/delete/email-change flows,
- * the authenticated profile page and data-export download, and the routeless `Logout` entry.
+ * the authenticated profile page and data-export download, the terms page, and the routeless
+ * `Logout` entry.
  */
 export default [
     {
@@ -131,6 +133,13 @@ export default [
         name: 'Profile',
         meta: { access: 'auth', title: 'profile-page.page-title' },
         component: () => import('./views/Profile.vue')
+    },
+    {
+        // The terms of service: this module owns the version it asks a visitor to accept at sign-up.
+        path: 'terms',
+        name: staticPageRouteName('terms'),
+        meta: { title: 'static-pages.terms.title' },
+        component: () => import('./views/TermsPage.vue')
     },
     {
         path: 'logout',

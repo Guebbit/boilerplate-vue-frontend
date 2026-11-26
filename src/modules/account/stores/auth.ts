@@ -7,7 +7,7 @@
 import { defineStore } from 'pinia';
 import { useStructureRestApi } from '@guebbit/vue-toolkit';
 import type { AxiosRequestConfig } from 'axios';
-import { useSessionStore } from '@/infrastructure/session.ts';
+import { useCredentialStore } from './credential.ts';
 import { queryClient } from '@/infrastructure/query-client.ts';
 import {
     login as apiLogin,
@@ -60,9 +60,9 @@ export type LoginOutcome =
  */
 export const useAccountAuthStore = defineStore('account-auth', () => {
     /**
-     * The session store, whose token and viewer this store writes.
+     * The credential store, whose token this store writes and whose sign-outs it calls.
      */
-    const session = useSessionStore();
+    const credential = useCredentialStore();
 
     /**
      * The toolkit's REST slice for this store: every action below goes
@@ -106,7 +106,7 @@ export const useAccountAuthStore = defineStore('account-auth', () => {
                 purgeAt: data.purgeAt
             } as const;
 
-        session.adoptSession(data, remember);
+        credential.adoptSession(data, remember);
         return useAccountProfileStore()
             .fetchProfile(true, data.account)
             .then(() => ({ kind: 'session' }) as const);
@@ -232,7 +232,7 @@ export const useAccountAuthStore = defineStore('account-auth', () => {
      */
     const setAvatarAfterSignup = (imageUpload: File, options?: AxiosRequestConfig) => {
         const profile = useAccountProfileStore();
-        return session
+        return credential
             .restoreFromCookies()
             .then(() => profile.fetchProfile(true))
             .then(() => profile.updateProfile({ imageUpload }, options));
@@ -288,7 +288,7 @@ export const useAccountAuthStore = defineStore('account-auth', () => {
      */
     const logout = () => {
         // The httpOnly jwt cookie can only be cleared server-side; isAuth is JS-accessible.
-        return session.logout().then(() => {
+        return credential.logout().then(() => {
             useAccountProfileStore().resetAll();
             // Back to the guest cookie's answer: the account's no longer applies.
             useAnalyticsConsentStore().syncTracker();
@@ -301,7 +301,7 @@ export const useAccountAuthStore = defineStore('account-auth', () => {
      * @returns A promise resolving once every refresh token is revoked and local state cleared.
      */
     const logoutEverywhere = () => {
-        return session.logoutAll().then(() => {
+        return credential.logoutAll().then(() => {
             useAccountProfileStore().resetAll();
             useAnalyticsConsentStore().syncTracker();
         });

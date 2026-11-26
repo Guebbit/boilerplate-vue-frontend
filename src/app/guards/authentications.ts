@@ -5,11 +5,14 @@
  * what is shown can never disagree. `tryRestoreAuth` silently rehydrates the session before it runs.
  */
 import { storeToRefs } from 'pinia';
-import { useSessionStore, type ActionOn, type PermissionSubject } from '@/infrastructure/session';
+import {
+    sessionCredential,
+    useSessionStore,
+    type ActionOn,
+    type PermissionSubject
+} from '@/infrastructure/session';
 import { canAccess } from '@/kernel/route-access';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
-import { getCookie } from '@guebbit/js-toolkit';
-import { BROWSER_STORAGE_NAME } from '@/infrastructure/browser-storage.ts';
 import { signInLocation } from '@/app/router/navigation';
 import { translate } from '@/i18n';
 import type { RouteLocationNormalized } from 'vue-router';
@@ -90,29 +93,9 @@ declare module 'vue-router' {
 }
 
 /**
- * Silently restores the session after a reload, in whichever mode the deployment runs.
- *
- * Only attempted when the `isAuth` cookie is present — avoids a pointless
- * network round-trip for every guest page view. The cookie is written by the session store when
- * it adopts a session, so its presence means one existed on this browser at some point.
- * The mode is read first (from `GET /config`, once per tab): `jwt` mints an access
- * token from the refresh cookie, `cookie` has nothing to mint and goes straight to asking who
- * the cookie belongs to.
- *
- * @returns A promise that always resolves: already-authenticated and guest
- *  cases resolve immediately, and a failed restore is swallowed.
- */
-const restoreSessionIfNeeded = () => {
-    const store = useSessionStore();
-    if (store.hasSession || !getCookie(BROWSER_STORAGE_NAME.isAuth)) return Promise.resolve();
-    return store
-        .loadSessionMode()
-        .then(() => store.restoreFromCookies())
-        .catch(() => undefined);
-};
-
-/**
- * Silently restores the session — token, then who it belongs to — without redirecting.
+ * Silently restores the session — token, then who it belongs to — without redirecting. The module
+ * that owns the sign-in does the work (`SessionCredential.restore`); with none registered there is
+ * nothing to restore and the visitor stays a guest.
  *
  * Safe to use as a global guard or on public routes that show different content
  * depending on whether the visitor is an authenticated user or admin.
@@ -120,25 +103,11 @@ const restoreSessionIfNeeded = () => {
  * @returns A promise resolving to `void` (a "proceed" verdict for the router)
  *  once the restore attempt has settled, successfully or not.
  */
-export const tryRestoreAuth = (): Promise<void> => {
-    const store = useSessionStore();
-    return (
-        restoreSessionIfNeeded()
-            .then(() => {
-                /**
-                 * The credential alone is not a session: `isAuth` stays false and the abilities stay
-                 * empty until the viewer is known, so a guard can never admit someone whose rules
-                 * it has not read. `!store.viewer` is what makes this a FIRST-navigation cost: once
-                 * known, the viewer is refreshed on login, on a token refresh and on a 403 (see
-                 * `http/refresh.ts` and `session.reloadAbilities`), never on every route change.
-                 */
-                if (store.hasSession && !store.viewer) return store.loadViewer();
-            })
-            // Discard the payload so the guard resolves to void (NavigationGuardReturn)
-            .then(() => undefined)
-            .catch(() => undefined)
-    );
-};
+export const tryRestoreAuth = (): Promise<void> =>
+    (sessionCredential()?.restore() ?? Promise.resolve())
+        // Discard the payload so the guard resolves to void (NavigationGuardReturn)
+        .then(() => undefined)
+        .catch(() => undefined);
 
 /**
  * Enforce a route's `meta.access` and `meta.can`, notifying the visitor about any redirect.

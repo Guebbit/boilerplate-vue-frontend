@@ -20,6 +20,7 @@ import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules
 import { mountBadge } from '../../../../tests/support/unit/badge-host.ts';
 import { asStub } from '../../../../tests/support/stub.ts';
 import { aSummary } from './summary-fixtures.ts';
+import { signInForTest, signOutForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -52,7 +53,7 @@ beforeEach(() => {
 const signIn = (can: [string, string][]) => {
     const session = useSessionStore();
     session.viewer = asStub<SessionViewer>({ id: 'staff-1', email: 'staff-1@example.com' });
-    session.accessToken = 'tok';
+    signInForTest();
     session.setAbilities({ tenant: can, platform: [] });
 };
 
@@ -115,7 +116,7 @@ describe('the shop work feed', () => {
         // The handler runs a tick after the request leaves, so wait for the read rather than for the microtask queue.
         await vi.waitFor(() => expect(reads).toHaveLength(2));
 
-        useSessionStore().accessToken = undefined;
+        signOutForTest();
         await flushPromises();
         expect(useWorkCount('salesOrders').value).toBeUndefined();
         expect(useWorkCount('returns').value).toBeUndefined();

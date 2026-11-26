@@ -28,7 +28,7 @@ wireModulesIntoCore();
 vi.mock('vue-router', () => ({
     RouterLink: { template: '<a><slot /></a>' },
     useRoute: () => ({ fullPath: '/', params: {}, query: {} }),
-    useRouter: () => ({ push: vi.fn() })
+    useRouter: () => ({ push: vi.fn(), hasRoute: () => true })
 }));
 
 /** The token a visitor would only have after solving the real widget. */

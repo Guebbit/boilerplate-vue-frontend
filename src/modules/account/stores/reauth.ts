@@ -1,9 +1,9 @@
 /**
  * @module
  * The step-up re-proof: the dialog's own spinner and write, plus the two stateless calls that feed
- * it (the ways an account may answer, and the mailed code). It renews the session through `useSessionStore().adoptSession` and shares no other
- * state with it. Lives in `infrastructure`, not in `account`, because the shell renders the prompt
- * on every page.
+ * it (the ways an account may answer, and the mailed code). It renews the session through
+ * `useCredentialStore().adoptSession` and shares no other state with it. The shell renders the
+ * prompt on every page, through the `app-dialogs` slot.
  */
 import { ref } from 'vue';
 import { defineStore } from 'pinia';
@@ -14,7 +14,7 @@ import {
 } from '@api';
 import { ERROR_CODES } from '@api/error-codes';
 import { getRetryAfter } from '@/infrastructure/http/envelope.ts';
-import { useSessionStore } from '@/infrastructure/session.ts';
+import { useCredentialStore } from './credential.ts';
 import type { ReauthMethod, ReauthRequest } from '@types';
 
 /**
@@ -68,7 +68,7 @@ export const useReauthStore = defineStore('reauth', () => {
         reauthing.value = true;
         return apiReauth(proof)
             .then((data) => {
-                useSessionStore().adoptSession(data);
+                useCredentialStore().adoptSession(data);
             })
             .finally(() => {
                 reauthing.value = false;

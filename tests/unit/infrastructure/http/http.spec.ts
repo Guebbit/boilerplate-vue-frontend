@@ -5,13 +5,13 @@ import { asStub } from '../../../support/stub.ts';
 
 vi.mock('@/infrastructure/session', () => ({
     useSessionStore: vi.fn(() => ({
-        accessToken: { value: undefined },
         hasSession: { value: false }
-    }))
+    })),
+    sessionCredential: () => undefined
 }));
 
 vi.mock('pinia', () => ({
-    storeToRefs: (store: { accessToken: { value: undefined } }) => store,
+    storeToRefs: (store: { hasSession: { value: boolean } }) => store,
     /**
      * `@/infrastructure/http` now pulls in `step-up.ts` → `reauth-prompt.ts`, whose
      * `defineStore('reauth-prompt', ...)` call runs at import time — never invoked by these

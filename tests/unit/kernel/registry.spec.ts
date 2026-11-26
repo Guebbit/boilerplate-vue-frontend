@@ -10,11 +10,13 @@ import {
     collectModuleNotices,
     collectModuleRecordRoutes,
     collectModuleRoutes,
+    collectModuleSession,
     collectModuleTours,
     groupNavigation,
     sortNavigation
 } from '@/kernel/registry';
 import type { AppModule, AppNavigationEntry } from '@/kernel/registry';
+import type { SessionCredential } from '@/infrastructure/session';
 
 /**
  * The registry decides what "this build" means, so its failures have to be loud and specific. A
@@ -362,5 +364,39 @@ describe('collectModuleLocaleOverrides', () => {
                 { ...makeModule('other'), localeOverrides: source }
             ])
         ).toThrow('Locale overrides are declared by more than one module.');
+    });
+});
+
+describe('collectModuleSession', () => {
+    /** A credential that holds nothing; only its identity matters here. */
+    const credential: SessionCredential = {
+        authorize: () => {},
+        authorizeFetch: () => {},
+        hasSession: () => false,
+        restore: () => Promise.resolve(),
+        onUnauthorized: (error) => Promise.reject(error),
+        noteActivity: () => {}
+    };
+
+    it('hands back the one module credential', () => {
+        expect(
+            collectModuleSession([
+                makeModule('quiet'),
+                { ...makeModule('account'), session: credential }
+            ])
+        ).toBe(credential);
+    });
+
+    it('answers nothing when no module proves a session', () => {
+        expect(collectModuleSession([makeModule('quiet')])).toBeUndefined();
+    });
+
+    it('refuses two modules that both declare one', () => {
+        expect(() =>
+            collectModuleSession([
+                { ...makeModule('account'), session: credential },
+                { ...makeModule('other'), session: credential }
+            ])
+        ).toThrow('A session credential is declared by more than one module.');
     });
 });

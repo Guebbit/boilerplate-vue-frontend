@@ -41,6 +41,12 @@ import type { Component, InjectionKey } from 'vue';
  * - `human-check`: any form view that sends an antibot token; receives nothing and emits
  *   `solved(token: string)`. `antibot` contributes the widget.
  * - `home`: the shell's Home page; receives nothing. `shop` puts the storefront landing here.
+ * - `app-footer`: the shell's footer, under the links; receives nothing. `site` puts the operator
+ *   line here.
+ * - `operator-identity`: `account`'s Terms page, where it says who runs the site; receives
+ *   nothing. `site` puts the operator block here.
+ * - `privacy-storage`: `site`'s cookies-and-storage table; receives nothing. A contribution is
+ *   one `<tbody>` holding the rows of the cookies and storage keys its own module leaves behind.
  */
 export type SlotName =
     | 'product-actions'
@@ -52,7 +58,10 @@ export type SlotName =
     | 'app-banners'
     | 'app-dialogs'
     | 'human-check'
-    | 'home';
+    | 'home'
+    | 'app-footer'
+    | 'operator-identity'
+    | 'privacy-storage';
 
 /**
  * The collected contributions: slot name to the components every enabled module put there, in

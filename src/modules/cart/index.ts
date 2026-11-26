@@ -26,6 +26,7 @@ export * from './domain';
 export { default as AddToCartButton } from './components/AddToCartButton.vue';
 export { default as CartEmptyState } from './components/CartEmptyState.vue';
 export { default as CartLineCard } from './components/CartLineCard.vue';
+export { default as CartStorageRows } from './components/CartStorageRows.vue';
 export { default as GuestCart } from './components/GuestCart.vue';
 export { default as MergeReportAlert } from './components/MergeReportAlert.vue';
 export { default as SignedInCart } from './components/SignedInCart.vue';

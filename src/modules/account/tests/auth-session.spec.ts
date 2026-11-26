@@ -15,6 +15,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { useAccountAuthStore } from '../stores/auth.ts';
 import { useAccountProfileStore } from '../stores/profile.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
+import { useCredentialStore } from '../stores/credential.ts';
 import { orvalMutator } from '@/infrastructure/http';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import {
@@ -83,7 +84,7 @@ describe('login', () => {
             .then(() => {
                 // One call: the answer carries the account, its rules and the idle clock.
                 expect(requestedUrls()).toEqual(['/account/login']);
-                expect(useSessionStore().accessToken).toBe('jwt-token');
+                expect(useCredentialStore().accessToken).toBe('jwt-token');
             }));
 
     /*
@@ -91,14 +92,14 @@ describe('login', () => {
      * browser now holds. Signed in means the viewer loaded, never a token.
      */
     it('in cookie mode, signs in from a login that carries no token', () => {
-        useSessionStore().mode = 'cookie';
+        useCredentialStore().mode = 'cookie';
         responses['POST /account/login'] = { account: accountView(USER) };
 
         return useAccountAuthStore()
             .login('ada@example.com', 'hunter2hunter2')
             .then(() => {
                 const session = useSessionStore();
-                expect(session.accessToken).toBeUndefined();
+                expect(useCredentialStore().accessToken).toBeUndefined();
                 expect(session.isAuth).toBe(true);
                 expect(requestedUrls()).toEqual(['/account/login']);
             });
@@ -117,7 +118,7 @@ describe('login', () => {
         });
         responses['POST /account/login'] = { account: accountView(USER) };
 
-        return useSessionStore()
+        return useCredentialStore()
             .loadSessionMode()
             .then(() => useAccountAuthStore().login('ada@example.com', 'hunter2hunter2'))
             .then(() => {
@@ -210,7 +211,7 @@ describe('login', () => {
                 const session = useSessionStore();
 
                 expect(session.can('delete', 'Locale')).toBe(true);
-                session.clearSession();
+                useCredentialStore().clearSession();
 
                 /**
                  * The empty abilities, not the previous visitor's: what a screen renders for a
@@ -245,7 +246,7 @@ describe('login', () => {
         return useAccountAuthStore()
             .login('ada@example.com', 'hunter2hunter2')
             .then(() => {
-                expect(useSessionStore().accessToken).toBeUndefined();
+                expect(useCredentialStore().accessToken).toBeUndefined();
             });
     });
 });
@@ -269,7 +270,7 @@ describe('logout', () => {
                  * The whole point of the action: a stale `isAuth` would let the guards wave the
                  * next navigation through with no token to back it.
                  */
-                expect(session.accessToken).toBeUndefined();
+                expect(useCredentialStore().accessToken).toBeUndefined();
                 expect(session.viewer).toBeUndefined();
                 expect(session.isAuth).toBe(false);
             });
@@ -338,7 +339,7 @@ describe('a reset opened in a tab that is still signed in', () => {
             .then(() => {
                 const session = useSessionStore();
 
-                expect(session.accessToken).toBeUndefined();
+                expect(useCredentialStore().accessToken).toBeUndefined();
                 expect(session.viewer).toBeUndefined();
                 expect(session.isAuth).toBe(false);
             });
@@ -369,14 +370,14 @@ describe('restoreFromCookies after a failed mode read', () => {
         });
         vi.mocked(orvalMutator).mockRejectedValueOnce(new Error('network down'));
 
-        return useSessionStore()
+        return useCredentialStore()
             .loadSessionMode()
             .then(() => {
-                expect(useSessionStore().mode).toBeUndefined();
-                return useSessionStore().restoreFromCookies();
+                expect(useCredentialStore().mode).toBeUndefined();
+                return useCredentialStore().restoreFromCookies();
             })
             .then(() => {
-                expect(useSessionStore().mode).toBe('cookie');
+                expect(useCredentialStore().mode).toBe('cookie');
                 expect(useSessionStore().hasSession).toBe(true);
                 expect(requestedUrls()).not.toContain('/account/refresh');
             });
@@ -385,7 +386,7 @@ describe('restoreFromCookies after a failed mode read', () => {
     it('does nothing, and does not refresh, while the mode stays unknown', () => {
         vi.mocked(orvalMutator).mockRejectedValue(new Error('network down'));
 
-        return useSessionStore()
+        return useCredentialStore()
             .restoreFromCookies()
             .then(() => {
                 expect(useSessionStore().hasSession).toBe(false);
