@@ -20,7 +20,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { MessageSquare } from 'lucide-vue-next';
-import StaticPageLinks from '@/app/components/StaticPageLinks.vue';
+import StaticPageLinks from '@/ui/molecules/StaticPageLinks.vue';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 
 /**

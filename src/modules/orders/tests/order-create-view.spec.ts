@@ -21,6 +21,7 @@ import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { aProblem, aUser } from '../../../../tests/support/unit/fixtures.ts';
 import { anOrder } from '@/modules/cart/tests/cart-fixtures.ts';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -71,7 +72,7 @@ const router = createRouter({
  */
 const signInAsStaff = (canReadUsers: boolean) => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id: 'staff-1', email: 'staff@example.com', role: 'manager' };
     session.setAbilities({
         tenant: canReadUsers

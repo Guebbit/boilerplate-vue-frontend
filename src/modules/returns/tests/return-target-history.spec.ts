@@ -18,6 +18,7 @@ import { enabledModules } from '@/modules';
 import { server } from '../../../../tests/support/unit/msw-server.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { aReturn } from './return-fixtures.ts';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -57,7 +58,7 @@ const openReturn = () => {
  */
 const signIn = (canReadAuditLog: boolean) => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id: 'operator1', email: 'operator@example.com', role: 'admin' };
     session.setAbilities({
         tenant: canReadAuditLog ? [['read', 'AuditLog']] : [],

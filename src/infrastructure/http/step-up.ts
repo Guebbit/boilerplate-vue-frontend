@@ -1,11 +1,12 @@
 /**
  * @module
  * Response interceptor for the step-up flow: a `REAUTH_REQUIRED` 401 is parked, answered by one
- * `ReauthDialog.vue` prompt (single-flight, like `refresh.ts`'s own refresh call), and the parked
- * request is replayed once a fresh session exists. Delegates every OTHER 401 to
- * `onResponseRejectWithRefresh` unchanged — this file only ever intercepts the one error code.
+ * `ReauthDialog.vue` prompt (single-flight, like the credential's own refresh call), and the parked
+ * request is replayed once a fresh session exists. Delegates every OTHER 401 to the credential's
+ * `onUnauthorized` unchanged — this file only ever intercepts the one error code. With no
+ * credential registered, the rejection is returned as it is.
  *
- * Ordering matters: a `REAUTH_REQUIRED` 401 is still a 401, and `onResponseRejectWithRefresh`
+ * Ordering matters: a `REAUTH_REQUIRED` 401 is still a 401, and the credential's `onUnauthorized`
  * would happily "fix" it by refreshing — the refresh cookie IS valid, so the refresh succeeds,
  * the request replays, and answers `REAUTH_REQUIRED` again with nothing left to do about it. This
  * interceptor has to see the error CODE before that branch ever runs.
@@ -15,7 +16,7 @@ import { instance } from './client.ts';
 import { getFirstApiError, isObjectRecord } from './envelope.ts';
 import { onResponseReject } from './interceptors.ts';
 import { readProblemBody } from './problem.ts';
-import { onResponseRejectWithRefresh } from './refresh.ts';
+import { sessionCredential } from '@/infrastructure/session.ts';
 import { useReauthPromptStore } from './reauth-prompt.ts';
 import { singleFlight } from './single-flight.ts';
 import { ERROR_CODES } from '@api/error-codes';
@@ -61,8 +62,8 @@ const methodsOf = (details: unknown): readonly string[] => {
  * Response error interceptor for the step-up flow.
  *
  * @param error - Axios error that triggered the interceptor.
- * @returns The replayed request's response once a fresh session exists; the normal
- *  refresh-and-retry outcome for every other 401; the normalized rejection when the visitor
+ * @returns The replayed request's response once a fresh session exists; the credential's
+ *  answer (refresh-and-retry) for every other 401; the normalized rejection when the visitor
  *  closes the prompt without re-proving their password.
  */
 export const onResponseRejectWithStepUp = (
@@ -94,5 +95,5 @@ export const onResponseRejectWithStepUp = (
                 .catch(() => onResponseReject(error));
         }
 
-        return onResponseRejectWithRefresh(error, body);
+        return sessionCredential()?.onUnauthorized(error, body) ?? onResponseReject(error);
     });

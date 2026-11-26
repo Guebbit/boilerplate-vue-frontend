@@ -8,7 +8,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory, createRouter } from 'vue-router';
-import { canAccess } from '@/app/guards/authentications';
+import { canAccess } from '@/kernel/route-access';
 import type { AppModule } from '@/kernel/registry';
 
 afterEach(() => {

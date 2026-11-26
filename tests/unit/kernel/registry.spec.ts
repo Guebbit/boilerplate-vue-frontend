@@ -6,14 +6,17 @@ import {
     collectModuleNavigation,
     collectModuleAuditTargets,
     collectModuleEventTargets,
+    collectModuleLocaleOverrides,
     collectModuleNotices,
     collectModuleRecordRoutes,
     collectModuleRoutes,
+    collectModuleSession,
     collectModuleTours,
     groupNavigation,
     sortNavigation
 } from '@/kernel/registry';
 import type { AppModule, AppNavigationEntry } from '@/kernel/registry';
+import type { SessionCredential } from '@/infrastructure/session';
 
 /**
  * The registry decides what "this build" means, so its failures have to be loud and specific. A
@@ -331,5 +334,69 @@ describe('collectModuleEventTargets', () => {
                 { ...makeModule('other'), eventTargets: { user: 'OtherTarget' } }
             ])
         ).toThrow('Event target "user" is declared by more than one module.');
+    });
+});
+
+describe('collectModuleLocaleOverrides', () => {
+    /** The two reads a module declares, as a fixed source. */
+    const source = {
+        listLocales: () => Promise.resolve({ locales: [], default: 'en', fallback: 'en' }),
+        getLocaleMessages: () => Promise.resolve({})
+    };
+
+    it('hands back the one module source', () => {
+        expect(
+            collectModuleLocaleOverrides([
+                makeModule('quiet'),
+                { ...makeModule('locales'), localeOverrides: source }
+            ])
+        ).toBe(source);
+    });
+
+    it('answers nothing when no module declares one', () => {
+        expect(collectModuleLocaleOverrides([makeModule('quiet')])).toBeUndefined();
+    });
+
+    it('refuses two modules that both declare one', () => {
+        expect(() =>
+            collectModuleLocaleOverrides([
+                { ...makeModule('locales'), localeOverrides: source },
+                { ...makeModule('other'), localeOverrides: source }
+            ])
+        ).toThrow('Locale overrides are declared by more than one module.');
+    });
+});
+
+describe('collectModuleSession', () => {
+    /** A credential that holds nothing; only its identity matters here. */
+    const credential: SessionCredential = {
+        authorize: () => {},
+        authorizeFetch: () => {},
+        hasSession: () => false,
+        restore: () => Promise.resolve(),
+        onUnauthorized: (error) => Promise.reject(error),
+        noteActivity: () => {}
+    };
+
+    it('hands back the one module credential', () => {
+        expect(
+            collectModuleSession([
+                makeModule('quiet'),
+                { ...makeModule('account'), session: credential }
+            ])
+        ).toBe(credential);
+    });
+
+    it('answers nothing when no module proves a session', () => {
+        expect(collectModuleSession([makeModule('quiet')])).toBeUndefined();
+    });
+
+    it('refuses two modules that both declare one', () => {
+        expect(() =>
+            collectModuleSession([
+                { ...makeModule('account'), session: credential },
+                { ...makeModule('other'), session: credential }
+            ])
+        ).toThrow('A session credential is declared by more than one module.');
     });
 });

@@ -78,7 +78,7 @@ const taskTarget = (
 /**
  * The task notice entry, shared by the three codes that differ only in their dictionary sentence.
  */
-const taskNotice: AppNotice = { describe: describeTask, target: taskTarget };
+const taskNotice: AppNotice<Notification> = { describe: describeTask, target: taskTarget };
 
 /**
  * The screen of the record a parked event was about, as the module that owns the event's family
@@ -98,7 +98,7 @@ const outboxDeadTarget = (eventName: string, id: string): NoticeTarget | undefin
 /**
  * The core's six notice codes, by code.
  */
-export const coreNotices: Record<string, AppNotice> = {
+export const coreNotices: Record<string, AppNotice<Notification>> = {
     'notifications.staff.task-opened': taskNotice,
     'notifications.staff.task-overdue': taskNotice,
     'notifications.staff.task-due-soon': taskNotice,

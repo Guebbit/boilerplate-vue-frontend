@@ -27,6 +27,7 @@ import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules
 import type { Availability } from '@types';
 import { clearAvailability, recordAvailability } from '@/modules/products';
 import { NO_PRODUCT_ACTIONS } from '@/modules/products/tests/product-fixtures.ts';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -95,7 +96,7 @@ const mountWishlist = (
 /** Signs in a shopper: any signed-in account may shop. */
 const signInAsShopper = () => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id: 'u1', email: 'shopper@example.com', role: 'customer' };
 };
 

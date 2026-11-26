@@ -36,7 +36,7 @@ flowchart LR
 | YAML                                | Generated file                                    | Read by                                                                          |
 | ----------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------- |
 | `shared/rules/browser-storage.yaml` | `src/infrastructure/browser-storage.generated.ts` | `browser-storage.ts` (names and items)                                           |
-| `shared/rules/static-pages.yaml`    | `src/app/utils/static-pages.generated.ts`         | `static-pages.ts`                                                                |
+| `shared/rules/static-pages.yaml`    | `src/infrastructure/static-pages.generated.ts`    | `static-pages.ts`                                                                |
 | `shared/rules/tours.yaml`           | `src/app/tours/tours.generated.ts`                | `app/tours/catalogue.ts`                                                         |
 | `shared/rules/copy-terms.yaml`      | `tests/support/copy-terms.generated.ts`           | `tests/cross-cutting/copy-style.spec.ts` (the words the copy avoids, per locale) |
 

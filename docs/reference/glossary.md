@@ -42,11 +42,11 @@ than rendering an answer. See [Security](../understand/security.md#route-guards)
 
 ## `account`
 
-| Term                 | What it means here                                                                                                                           |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Profile**          | The visitor’s own editable record. The same row `users` administers, seen from the inside.                                                   |
-| **Session**          | Whether someone is signed in. Owned by `infrastructure/session`, not by this module — the router guards read it before any domain code runs. |
-| **Account deletion** | A two-step exit: a request, then a confirm. Never one click.                                                                                 |
+| Term                 | What it means here                                                                                                                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Profile**          | The visitor’s own editable record. The same row `users` administers, seen from the inside.                                                                                                                                |
+| **Session**          | Whether someone is signed in. Who it is (`viewer`, `isAuth`) is `infrastructure/session`'s — the router guards read it before any domain code runs; what proves it (the token or cookie) is `account`'s credential store. |
+| **Account deletion** | A two-step exit: a request, then a confirm. Never one click.                                                                                                                                                              |
 
 ## `api-keys`
 

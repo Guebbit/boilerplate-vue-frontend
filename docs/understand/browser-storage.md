@@ -18,10 +18,12 @@ so the page cannot drift from what the browser holds.
 flowchart LR
     Data["cookies.yaml (backend, synced)\n+ browser-storage.yaml"] --> List["browser-storage.ts\nBROWSER_STORAGE_NAME + ITEMS"]
     List --> Code["code that sets or reads\nan item imports its name"]
-    List --> Table["BrowserStorageTable\n#cookies on the privacy page"]
+    List --> Table["site: BrowserStorageTable\n#cookies on the privacy page"]
     Locales["src/locales/*.json\nbrowser-storage.rows.id.purpose / .lifetime"] --> Table
     Config["Umami / Faro configured?"] --> Table
-    Antibot["GET /config"] -->|turnstile| Table
+    Account["account: AccountStorageRows"] -->|"privacy-storage slot"| Table
+    Cart["cart: CartStorageRows"] -->|"privacy-storage slot"| Table
+    Antibot["antibot: TurnstileStorageNote\nGET /config, turnstile"] -->|"privacy-storage slot"| Table
 ```
 
 ## One row
@@ -38,6 +40,23 @@ flowchart LR
 The purpose and lifetime cells are **translation keys**, `browser-storage.rows.<id>.purpose` and
 `.lifetime`, in English and Italian. Admins override them at runtime like any other text. A row
 without both keys in both languages fails `tests/unit/infrastructure/browser-storage.spec.ts`.
+
+## Who lists which row
+
+The table is `site`'s (`components/BrowserStorageTable.vue`), and it lists only what the shell itself
+sets: the theme, the consent choice, the tour record, the stale-deploy reload guard and the two tracker
+switches. Every other row belongs to the module whose code sets it and arrives as a `<tbody>` through
+the `privacy-storage` slot, drawn with the shared `ui/molecules/BrowserStorageRow.vue`:
+
+| Module    | Rows                                                                                               |
+| --------- | -------------------------------------------------------------------------------------------------- |
+| `account` | `session`, `isAuth`, `rememberMe`, `device` and the seven `oauth*` keys (`AccountStorageRows.vue`) |
+| `cart`    | `guestCart`, `guestCartMergeAttempt`, `checkoutDraft`, `checkoutAttempt` (`CartStorageRows.vue`)   |
+| `antibot` | the Cloudflare note, only for Turnstile (`TurnstileStorageNote.vue`)                               |
+
+A build without a module lists none of its rows, because its code is not there to set them. The
+order is the shell's rows, then each module's in module order. `tests/cross-cutting/browser-storage-owners.spec.ts`
+mounts the table with every enabled module and fails on a key nobody lists or one listed twice.
 
 ## What is in it
 
@@ -62,7 +81,7 @@ The inventory is data, not prose:
   (the row and its place in `order`) with its two translated cells; a backend one arrives through
   the sync and the build fails until `order` places it. No scan finds a forgotten frontend item, so
   the review does.
-- **Cloudflare** is named under the table when the human check is Turnstile, because it is the one
+- **Cloudflare** is named under the table (by `antibot`) when the human check is Turnstile, because it is the one
   third party a visitor meets that the list cannot hold: its script runs on the shop's page.
 
 See the paired backend's data-protection page for the legal reading of each row.

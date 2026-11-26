@@ -2,41 +2,24 @@
  * @module
  * `LayoutDefault.vue` — the shell the router now mounts once, as the layout for every
  * route, reading the hero's title/opt-out/centering straight off the matched route's own `meta`
- * instead of props a view used to pass it. The chrome components (`AppNavigation`, both banners,
- * the dialog hosts) are stubbed: none of that is this file's own behaviour, already proven by
+ * instead of props a view used to pass it. The chrome components (`AppNavigation`, the health and
+ * consent banners, the dialog host) are stubbed: none of that is this file's own behaviour, already proven by
  * their own specs.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import { createRouter, createMemoryHistory } from 'vue-router';
+import { createRouter, createMemoryHistory, type Router } from 'vue-router';
 import LayoutDefault from '@/app/layouts/LayoutDefault.vue';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useAnalyticsConsentStore } from '@/infrastructure/analytics-consent.ts';
-import { STATIC_PAGES, staticPageRouteName } from '@/app/utils/static-pages.ts';
-import type { Ref } from 'vue';
-import { publicConfig } from '@/infrastructure/config.ts';
-import { configAnswer } from '../../support/unit/config-answer.ts';
-
-vi.mock('@/infrastructure/config.ts', async () => {
-    const { ref } = await import('vue');
-    return {
-        publicConfig: ref(),
-        loadConfig: vi.fn(() => Promise.resolve()),
-        resetConfig: vi.fn()
-    };
-});
-
-/**
- * Makes `GET /config` read as this answer. `publicConfig` is a plain ref under the mock above, and
- * the real one is a readonly view of the same shape; the single cast bridges that.
- */
-const answerConfig = (answer: ReturnType<typeof configAnswer> | undefined): void => {
-    (publicConfig as Ref<unknown>).value = answer;
-};
+import { SLOTS_KEY } from '@/kernel/slots';
+import type { Slots } from '@/kernel/slots';
+import { STATIC_PAGES, staticPageRouteName } from '@/infrastructure/static-pages.ts';
+import { signOutForTest } from '../../support/unit/fake-session.ts';
 
 /** A trivial leaf component, so `<RouterView />` has something real to render. */
 const leaf = (text: string) => ({ template: `<p>${text}</p>` });
@@ -78,16 +61,23 @@ const router = createRouter({
 const CHROME_STUBS = {
     AppNavigation: true,
     AppHealthBanner: true,
-    AppVerificationBanner: true,
     AppAnalyticsConsentBanner: true,
-    DialogHost: true,
-    ReauthDialog: true
+    DialogHost: true
 };
 
-/** Mounts the layout with the real i18n, Vuetify and router. */
-const mountLayout = () =>
+/**
+ * Mounts the layout with the real i18n, Vuetify and router.
+ *
+ * @param slots - What modules contribute to the shell's slots (banners, dialogs, footer).
+ * @param usedRouter - The router the layout mounts under; the one declaring every prose page by default.
+ */
+const mountLayout = (slots: Slots = {}, usedRouter: Router = router) =>
     mount(LayoutDefault, {
-        global: { plugins: [vuetify, i18n, router], stubs: CHROME_STUBS }
+        global: {
+            plugins: [vuetify, i18n, usedRouter],
+            stubs: CHROME_STUBS,
+            provide: { [SLOTS_KEY as symbol]: slots }
+        }
     });
 
 beforeEach(() => {
@@ -162,7 +152,7 @@ describe('LayoutDefault — a session that died on its own', () => {
             replace.mockClear();
             mountLayout();
 
-            useSessionStore().clearSession();
+            signOutForTest();
 
             return flushPromises().then(() => {
                 expect(replace).not.toHaveBeenCalled();
@@ -170,52 +160,35 @@ describe('LayoutDefault — a session that died on its own', () => {
         }));
 });
 
-/** The identity the footer line prints. */
-const OPERATOR = {
-    legalName: 'Guebbit Demo Shop Srl',
-    street: 'Via Roma 1',
-    city: 'Milano',
-    zip: '20100',
-    country: 'IT',
-    email: 'shop@example.com'
-};
-
-/** Mounts the layout once `GET /config` has answered with this operator. */
-const mountWithOperator = (operator: Record<string, unknown>) => {
-    answerConfig(configAnswer({ operator }));
-    return router.push('/plain').then(() => {
-        const wrapper = mountLayout();
-        return flushPromises().then(() => wrapper);
-    });
-};
-
-describe('LayoutDefault — the operator line', () => {
-    beforeEach(() => answerConfig(undefined));
-
-    it('is not drawn until the config has loaded', () => {
-        return router.push('/plain').then(() => {
-            expect(mountLayout().find('[data-test="footer-operator"]').exists()).toBe(false);
-        });
-    });
-
-    it('prints the legal name and the VAT number on every page', () =>
-        mountWithOperator({ ...OPERATOR, vatNumber: 'IT12345678901' }).then((wrapper) => {
-            expect(wrapper.get('[data-test="footer-operator"]').text()).toBe(
-                '© Guebbit Demo Shop Srl · VAT IT12345678901'
-            );
-        }));
-
-    it('prints the name alone for an operator with no VAT number', () =>
-        mountWithOperator(OPERATOR).then((wrapper) => {
-            expect(wrapper.get('[data-test="footer-operator"]').text()).toBe(
-                '© Guebbit Demo Shop Srl'
-            );
-        }));
-
+describe('LayoutDefault — the footer links', () => {
     it('links the Legal notice page next to the other prose pages', () =>
         router.push('/plain').then(() => {
             expect(mountLayout().get('footer').text()).toContain('Legal notice');
         }));
+
+    it('links only the prose pages this build routes', () => {
+        // A build without `account` and `site`: the terms, privacy and legal routes are not there.
+        const shellOnly = createRouter({
+            history: createMemoryHistory(),
+            routes: [
+                { path: '/plain', name: 'Plain', component: leaf('plain content') },
+                ...(['about', 'faq'] as const).map((page) => ({
+                    path: `/${page}`,
+                    name: staticPageRouteName(page),
+                    component: leaf(page)
+                }))
+            ]
+        });
+
+        return shellOnly.push('/plain').then(() => {
+            const links = mountLayout({}, shellOnly)
+                .get('footer')
+                .findAll('a')
+                .map((link) => link.text());
+
+            expect(links).toEqual(['About this shop', 'FAQ']);
+        });
+    });
 });
 
 describe('LayoutDefault — the privacy choices link', () => {
@@ -241,4 +214,40 @@ describe('LayoutDefault — the privacy choices link', () => {
                 expect(useAnalyticsConsentStore().promptOpen).toBe(true);
             });
     });
+});
+
+describe('LayoutDefault — what modules contribute', () => {
+    /** A banner and a dialog a module would contribute. */
+    const slots: Slots = {
+        'app-banners': [{ template: '<p data-test="a-banner">banner</p>' }],
+        'app-dialogs': [{ template: '<p data-test="a-dialog">dialog</p>' }]
+    };
+
+    it('renders the banners and dialogs the modules contribute', () =>
+        router.push('/plain').then(() => {
+            const wrapper = mountLayout(slots);
+
+            expect(wrapper.find('[data-test=a-banner]').exists()).toBe(true);
+            expect(wrapper.find('[data-test=a-dialog]').exists()).toBe(true);
+        }));
+
+    it('renders what a module contributes under the footer links', () =>
+        router.push('/plain').then(() => {
+            const wrapper = mountLayout({
+                'app-footer': [{ template: '<p data-test="a-footer-line">footer line</p>' }]
+            });
+
+            expect(wrapper.get('footer').find('[data-test=a-footer-line]').exists()).toBe(true);
+        }));
+
+    it('renders no banner or dialog when no module contributes', () =>
+        router.push('/plain').then(() => {
+            const bare = mountLayout();
+            const filled = mountLayout(slots);
+
+            // What the two slots add is exactly their two elements: nothing else renders for them.
+            expect(filled.findAll('*').length - bare.findAll('*').length).toBe(2);
+            expect(bare.find('[data-test=a-banner]').exists()).toBe(false);
+            expect(bare.find('[data-test=a-dialog]').exists()).toBe(false);
+        }));
 });

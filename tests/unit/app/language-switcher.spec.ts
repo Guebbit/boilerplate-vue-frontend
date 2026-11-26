@@ -20,7 +20,7 @@ const push = vi.fn();
 /** The mocked current route, with a param and a query the switch must keep. */
 const currentRoute = { params: { id: '42' }, query: { tab: 'details' } };
 
-/** Stub for `persistLocalePreference`. */
+/** Stub for the credential's `persistLocale`. */
 const persistLocalePreference = vi.fn<(locale: string) => unknown>();
 
 /** The languages the caller is previewing as drafts; `isDraftLanguage` reads it. */
@@ -35,8 +35,14 @@ vi.mock('vue-router', () => ({
     useRouter: () => ({ replace, push })
 }));
 
-vi.mock('@/infrastructure/locale-preference.ts', () => ({
-    persistLocalePreference: (locale: string) => persistLocalePreference(locale)
+vi.mock('@/infrastructure/session.ts', () => ({
+    /** The credential the switcher hands the choice to: `persistLocale` is its one member used here. */
+    sessionCredential: () => ({
+        persistLocale: (locale: string) => {
+            persistLocalePreference(locale);
+            return Promise.resolve();
+        }
+    })
 }));
 
 vi.mock('vue-i18n', async (importOriginal) => {

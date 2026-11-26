@@ -18,8 +18,6 @@ import { defineStore } from 'pinia';
 import { getCookie, setCookie } from '@guebbit/js-toolkit';
 import { BROWSER_STORAGE_NAME, SIX_MONTHS_DAYS } from '@/infrastructure/browser-storage.ts';
 import { readFaroConfig, readUmamiConfig } from '@/infrastructure/observability/config.ts';
-import { createAnalyticsEvent } from '@api';
-import type { AnalyticsEventRequest } from '@types';
 import { logger } from '@/infrastructure/utils/logger.ts';
 import { useObservabilityStore } from '@/infrastructure/observability/store.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
@@ -154,12 +152,13 @@ export const useAnalyticsConsentStore = defineStore('analytics-consent', () => {
      * Nothing is sent, and nothing queued, until the visitor has agreed. A failed send is logged
      * and dropped: a lost page view must never cost the visitor anything.
      *
-     * @param event - One event from the contract's closed set.
+     * @param send - The call that reports the event, made only once the visitor has agreed. The
+     *  relay endpoint is the `analytics` module's, so the caller (a `products` view) brings it.
      */
-    const trackBrowsing = (event: AnalyticsEventRequest): void => {
+    const trackBrowsing = (send: () => Promise<unknown>): void => {
         if (!isAnalyticsConsentEnabled() || effective.value !== 'granted') return;
 
-        createAnalyticsEvent(event).catch((error: unknown) => {
+        send().catch((error: unknown) => {
             logger.debug('observability', '[Analytics] browsing event not sent', error);
         });
     };

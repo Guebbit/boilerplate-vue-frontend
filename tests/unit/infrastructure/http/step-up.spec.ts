@@ -1,10 +1,10 @@
 /**
  * The `REAUTH_REQUIRED` step-up flow, driven through the real interceptor chain — the same
- * MSW-against-a-real-server approach `http-refresh.spec.ts` uses, and for the same reason: a
+ * MSW-against-a-real-server approach `session-refresh.spec.ts` (account) uses, and for the same reason: a
  * broken park-and-retry does not throw, it just leaves a request hanging or an old-password
  * request going through un-stepped-up.
  *
- * `app/components/ReauthDialog.vue` is not mounted here — this is a unit test of the
+ * `ReauthDialog.vue` (in `account`) is not mounted here — this is a unit test of the
  * INTERCEPTOR's park/replay mechanics, so the dialog's outcome is driven directly through
  * `useReauthPromptStore()`, exactly as the real component would call it.
  */
@@ -15,6 +15,7 @@ import { server } from '../../../support/unit/msw-server.ts';
 import { createPinia, setActivePinia } from 'pinia';
 import { useReauthPromptStore } from '@/infrastructure/http/reauth-prompt.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
+import { useCredentialStore } from '@/modules/account/stores/credential.ts';
 import { aProblem } from '../../../support/unit/fixtures.ts';
 
 /** Origin of the stub API. */
@@ -61,6 +62,13 @@ const handlers = [
         requestLog.push({ route: 'POST /checkout', authorization });
         return scenario.requiresReauth ? reauthRequired() : HttpResponse.json({ orderId: 'o1' });
     }),
+    // A route that refuses everyone with a plain 401: nothing to step up, nothing to refresh.
+    http.get(`${API}/orders`, () => {
+        requestLog.push({ route: 'GET /orders' });
+        return HttpResponse.json(aProblem(401, [{ code: 'UNAUTHORIZED', message: 'no' }]), {
+            status: 401
+        });
+    }),
     // A file export: the success is bytes, the refusal is problem JSON the client reads as a Blob.
     http.get(`${API}/export`, () => {
         requestLog.push({ route: 'GET /export' });
@@ -72,6 +80,22 @@ const handlers = [
             : new HttpResponse('a,b', { headers: { 'content-type': 'text/csv' } });
     })
 ];
+
+/**
+ * Registers the account's credential on the freshly loaded session module: the cookie-mode case is
+ * about how its `onUnauthorized` answers a 401 the step-up must catch first.
+ *
+ * @param http - what {@link loadHttp} resolved with, passed through
+ * @returns A promise resolving with `http` once the credential is registered.
+ */
+const registerAccountCredential = <T>(http: T) =>
+    Promise.all([
+        import('@/infrastructure/session.ts'),
+        import('@/modules/account/module.ts')
+    ]).then(([{ registerSessionCredential }, { default: accountModule }]) => {
+        registerSessionCredential(accountModule.session);
+        return http;
+    });
 
 /** Loads a fresh copy of the http module, pointed at the stub API. */
 const loadHttp = () => {
@@ -224,34 +248,54 @@ describe('the REAUTH_REQUIRED step-up flow', () => {
 });
 
 /**
+ * With no module declaring a session credential the app is a guest everywhere: a 401 that is not a
+ * step-up has nothing to refresh, so it is rejected as it is.
+ */
+describe('a plain 401 with no session credential registered', () => {
+    it('is rejected without a refresh request', () =>
+        loadHttp().then(({ orvalMutator }) =>
+            expect(orvalMutator({ url: '/orders', method: 'GET' }))
+                .rejects.toMatchObject({
+                    status: 401
+                })
+                .then(() => {
+                    expect(routes()).toEqual(['GET /orders']);
+                })
+        ));
+});
+
+/**
  * `cookie` mode answers every other 401 by ending the session (there is nothing to refresh), so a
  * `REAUTH_REQUIRED` must be caught first: the session is still good, it is only not fresh.
  */
 describe('the step-up flow in cookie mode', () => {
     it('prompts and replays rather than ending the held session, with no token on either try', () => {
         const session = useSessionStore();
-        session.mode = 'cookie';
-        session.startCookieSession();
+        const credential = useCredentialStore();
+        credential.mode = 'cookie';
+        credential.startCookieSession();
 
-        return loadHttp().then(({ orvalMutator }) => {
-            const pending = orvalMutator({ url: '/checkout', method: 'POST', data: {} });
+        return loadHttp()
+            .then(registerAccountCredential)
+            .then(({ orvalMutator }) => {
+                const pending = orvalMutator({ url: '/checkout', method: 'POST', data: {} });
 
-            return waitForPrompt()
-                .then(() => {
-                    expect(session.hasSession).toBe(true);
-                    scenario.requiresReauth = false;
-                    useReauthPromptStore().resolveStepUp();
-                    return pending;
-                })
-                .then(() => {
-                    expect(routes()).toEqual(['POST /checkout', 'POST /checkout']);
-                    expect(requestLog.map(({ authorization }) => authorization)).toEqual([
-                        undefined,
-                        undefined
-                    ]);
-                    expect(session.hasSession).toBe(true);
-                    expect(session.expiredSignal).toBe(0);
-                });
-        });
+                return waitForPrompt()
+                    .then(() => {
+                        expect(credential.hasSession).toBe(true);
+                        scenario.requiresReauth = false;
+                        useReauthPromptStore().resolveStepUp();
+                        return pending;
+                    })
+                    .then(() => {
+                        expect(routes()).toEqual(['POST /checkout', 'POST /checkout']);
+                        expect(requestLog.map(({ authorization }) => authorization)).toEqual([
+                            undefined,
+                            undefined
+                        ]);
+                        expect(credential.hasSession).toBe(true);
+                        expect(session.expiredSignal).toBe(0);
+                    });
+            });
     });
 });

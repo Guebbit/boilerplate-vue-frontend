@@ -9,6 +9,7 @@
  * filtered list in each row's `params.work`, the one copy of that choice (the digest mail uses it too).
  */
 import type { AppNotice, NoticeContext, NoticeTarget } from '@/kernel/registry';
+import type { Notification } from '@types';
 import {
     describeHeld,
     describeLost,
@@ -88,7 +89,7 @@ const outcomeUnknownTarget = (
 /**
  * The entry of a summary row: "{n} things need you", linking to the filtered list the server named.
  */
-const summaryNotice: AppNotice = {
+const summaryNotice: AppNotice<Notification> = {
     describe: (notice: ShopNotice<SummaryCode>, { translate }: NoticeContext) =>
         translate(notice.code, { n: notice.params.count }),
     target: (notice: ShopNotice<SummaryCode>) => ({ path: notice.params.work })
@@ -102,7 +103,7 @@ const summaryNotices = Object.fromEntries(SUMMARY_CODES.map((code) => [code, sum
 /**
  * The shop's notice codes, by code.
  */
-export const shopNotices: Record<string, AppNotice> = {
+export const shopNotices: Record<string, AppNotice<Notification>> = {
     // The product is gone, so a product link would 404: the cart is where the buyer acts next.
     'shop-tasks.cart-line-removed': {
         describe: describeProduct,

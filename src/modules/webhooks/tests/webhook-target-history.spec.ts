@@ -19,6 +19,7 @@ import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules
 import { contractBody } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 import { GetWebhookSubscriptionResponse } from '@api/schemas';
 import type { WebhookSubscription } from '@types';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -82,7 +83,7 @@ const openSubscription = () => {
  */
 const signIn = (canReadAuditLog: boolean) => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id: 'operator1', email: 'operator@example.com', role: 'admin' };
     session.setAbilities({
         tenant: canReadAuditLog ? [['read', 'AuditLog']] : [],

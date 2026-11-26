@@ -41,7 +41,7 @@ let currentQuery: Record<string, unknown> = {};
 vi.mock('vue-router', () => ({
     RouterLink: { template: '<a><slot /></a>' },
     useRoute: () => ({ fullPath: '/', params: {}, query: currentQuery }),
-    useRouter: () => ({ push: vi.fn(), replace: vi.fn() })
+    useRouter: () => ({ push: vi.fn(), replace: vi.fn(), hasRoute: () => true })
 }));
 
 /**
@@ -53,14 +53,7 @@ vi.mock('vue-router', () => ({
 const mountView = (View: Component) => {
     const wrapper = mount(View, {
         global: {
-            plugins: [createPinia(), vuetify, i18n],
-            stubs: {
-                /**
-                 * Signup's human-check widget fetches its own config on mount — irrelevant here,
-                 * same stub `password-reset-request-view.spec.ts` uses for the same reason.
-                 */
-                HumanCheck: { template: '<div />' }
-            }
+            plugins: [createPinia(), vuetify, i18n]
         }
     });
     return flushPromises().then(() => wrapper);

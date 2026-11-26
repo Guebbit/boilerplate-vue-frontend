@@ -19,7 +19,7 @@ const TAG = 'de';
 
 /** What the JSON import brings: two nested keys, in the shape a translator's file has. */
 const IMPORTED = {
-    'home-page': { 'hero-title': 'Willkommen in Ihrem Vue-Boilerplate' },
+    'shop-landing': { 'hero-title': 'Willkommen in Ihrem Vue-Boilerplate' },
     generic: { reset: 'Zuruecksetzen' }
 };
 
@@ -163,7 +163,7 @@ describe('AT1 · Launch a new language', () => {
         cy.step('the export is exactly what is stored');
         cy.get('[data-test=entries-export]').click();
         downloadedExport().should('deep.equal', {
-            'home-page': IMPORTED['home-page'],
+            'shop-landing': IMPORTED['shop-landing'],
             generic: { reset: EDITED_RESET }
         });
 
@@ -177,7 +177,7 @@ describe('AT1 · Launch a new language', () => {
         cy.get('[data-test=language-switcher]').first().click();
         cy.get(`[data-test=language-option-${TAG}]`).click();
         cy.url().should('include', `/${TAG}`);
-        cy.get('h2').should('contain.text', IMPORTED['home-page']['hero-title']);
+        cy.get('h2').should('contain.text', IMPORTED['shop-landing']['hero-title']);
 
         cy.step('with German on, the default language is the product itself, never a translation');
         cy.loginAs('editor');

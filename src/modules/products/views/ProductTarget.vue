@@ -25,7 +25,7 @@ import { shelfStateOf } from '../domain';
 import { useSlot } from '@/kernel/slots';
 import { availabilityOf, stockCountOf } from '../availability.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
-import { useAnalyticsConsentStore } from '@/infrastructure/analytics-consent.ts';
+import { trackProductBrowsing } from '../browsing-events.ts';
 import { Calendar, Circle, Clock, Euro, FileText, Hash, Package, Tag } from 'lucide-vue-next';
 import ItemDetailField from '@/ui/molecules/ItemDetailField.vue';
 import ItemDetailLayout from '@/ui/organisms/ItemDetailLayout.vue';
@@ -128,12 +128,10 @@ const watchedIds = computed(() => (id ? [id] : []));
  * Reports the page view to the analytics relay, once per product opened. The response cache hides
  * most product reads from the server, so the page says it; a no-op until the visitor has agreed.
  */
-const { trackBrowsing } = useAnalyticsConsentStore();
-
 watch(
     () => id,
     (productId) => {
-        if (productId) trackBrowsing({ event: 'product_viewed', productId });
+        if (productId) trackProductBrowsing({ event: 'product_viewed', productId });
     },
     { immediate: true }
 );

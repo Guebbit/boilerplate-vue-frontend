@@ -20,6 +20,7 @@ import { aPreorderLevel } from './inventory-fixtures.ts';
 import { aPreorderSummary } from '@/modules/delivery/tests/delivery-fixtures.ts';
 import { parseOrvalFixture } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 import type { PreorderLevel, PreorderProductSummary } from '@types';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -57,7 +58,7 @@ const mountTable = (
     abilities: [string, string][] = []
 ) => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id: 'u1', email: 'staff@example.com', role: 'admin' };
     session.setAbilities({ tenant: abilities, platform: [] });
     answers = {

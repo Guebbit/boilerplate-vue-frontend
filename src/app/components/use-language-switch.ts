@@ -8,7 +8,7 @@ import { useI18n } from 'vue-i18n';
 import { supportedLanguages } from '@/i18n';
 import { languageLabel } from '@/i18n/language-label.ts';
 import { isDraftLanguage } from '@/infrastructure/locale-overrides.ts';
-import { persistLocalePreference } from '@/infrastructure/locale-preference.ts';
+import { sessionCredential } from '@/infrastructure/session.ts';
 
 /**
  * The choices, the active one, and the action. Call it from `setup`.
@@ -22,10 +22,10 @@ import { persistLocalePreference } from '@/infrastructure/locale-preference.ts';
  * a caller that switches before navigating makes every switch look like no switch at all, and a
  * product page keeps showing the title it fetched in the language the visitor just left.
  *
- * `persistLocalePreference` is deliberately NOT awaited: the page must be in the new language
- * before the account endpoint has answered, and a failed write must not un-switch it. `locale-preference.ts`
- * owns remembering the choice for whoever can have one remembered; this does not know whether
- * anyone is signed in.
+ * The credential's `persistLocale` is deliberately NOT awaited: the page must be in the new language
+ * before the account endpoint has answered, and a failed write must not un-switch it. The module
+ * that owns the sign-in remembers the choice for whoever can have one remembered; this does not
+ * know whether anyone is signed in, nor whether a build has such a module.
  *
  * @returns The language codes, the active one, a choice's label, whether a choice is a draft, and
  *  the switch.
@@ -51,10 +51,12 @@ export const useLanguageSwitch = () => {
      *  locale, or on `/` (locale recalculated) if that navigation fails.
      */
     const switchLanguage = (newLocale: string) => {
-        // A draft is previewed for this session only, never saved as the account's language
-        // (mail and the next sign-in would follow it).
-        // eslint-disable-next-line @typescript-eslint/no-floating-promises -- persistLocalePreference never rejects (a failed save is dropped)
-        if (!isDraftLanguage(newLocale)) void persistLocalePreference(newLocale);
+        /**
+         * A draft is previewed for this session only, never saved as the account's language
+         * (mail and the next sign-in would follow it).
+         */
+        // eslint-disable-next-line @typescript-eslint/no-floating-promises -- persistLocale never rejects (a failed save is dropped)
+        if (!isDraftLanguage(newLocale)) void sessionCredential()?.persistLocale?.(newLocale);
         return (
             router
                 .replace({

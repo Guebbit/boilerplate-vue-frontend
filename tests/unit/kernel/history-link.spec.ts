@@ -1,7 +1,7 @@
 /**
  * @module
  * `useHistoryLink` — the audit-log link of a staff record page: present only for a record that is
- * known, a build that ships an audit log, and a caller who may read it.
+ * known, a build that ships an audit log, and a caller the route's own access rule lets in.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
@@ -10,6 +10,7 @@ import { mount } from '@vue/test-utils';
 import { createRouter, createMemoryHistory } from 'vue-router';
 import { useHistoryLink } from '@/kernel/history-link.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
+import { signInForTest } from '../../support/unit/fake-session.ts';
 
 /**
  * A router with, or without, the `AuditLog` route.
@@ -22,7 +23,15 @@ const routerWith = (withAuditLog: boolean) =>
         routes: [
             { path: '/', name: 'Home', component: { render: () => null } },
             ...(withAuditLog
-                ? [{ path: '/audit', name: 'AuditLog', component: { render: () => null } }]
+                ? [
+                      {
+                          path: '/audit',
+                          name: 'AuditLog',
+                          // What observability/routes.ts declares: the rule the link asks.
+                          meta: { access: 'auth' as const, can: ['read', 'AuditLog'] as const },
+                          component: { render: () => null }
+                      }
+                  ]
                 : [])
         ]
     });
@@ -34,7 +43,7 @@ const routerWith = (withAuditLog: boolean) =>
  */
 const signIn = (canReadAuditLog: boolean) => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id: 'u1', email: 'staff@example.com', role: 'admin' };
     session.setAbilities({
         tenant: canReadAuditLog ? [['read', 'AuditLog']] : [],

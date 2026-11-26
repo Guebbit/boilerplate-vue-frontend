@@ -1,12 +1,12 @@
 /**
  * @module
  * Request/response axios interceptors: attach auth + language on the way out, normalize every
- * rejection to one envelope shape on the way back. No refresh logic here — see `refresh.ts`.
+ * rejection to one envelope shape on the way back. No refresh logic here — see `session-refresh.ts`.
  */
 
 import { storeToRefs } from 'pinia';
 import { translate, getCurrentLocale } from '@/i18n';
-import { useSessionStore } from '@/infrastructure/session.ts';
+import { sessionCredential, useSessionStore } from '@/infrastructure/session.ts';
 import {
     useAnalyticsConsentStore,
     isAnalyticsConsentEnabled
@@ -79,16 +79,16 @@ const getTransportErrorCode = (error: AxiosError): 'TIMEOUT' | 'CANCELED' | 'NET
  *  `Analytics-Consent` set.
  */
 export const onRequest = (config: InternalAxiosRequestConfig<AxiosRequestData>) => {
-    const { accessToken, hasSession } = storeToRefs(useSessionStore());
-    // `cookie` mode has no token: the HttpOnly cookie rides along on its own (`withCredentials`).
-    if (accessToken.value) config.headers.Authorization = `Bearer ${accessToken.value}`;
+    const { hasSession } = storeToRefs(useSessionStore());
+    // No credential module: no header, a guest everywhere.
+    sessionCredential()?.authorize(config);
     config.headers['Accept-Language'] = getCurrentLocale();
     /**
      * The server counts any request not marked passive as the person acting; this tab keeps its
      * copy of the idle clock in step, and tells the other tabs.
      */
     if (hasSession.value && config.headers['Session-Passive'] !== 'true')
-        useSessionStore().noteActivity();
+        sessionCredential()?.noteActivity();
 
     if (
         !hasSession.value &&
@@ -191,7 +191,7 @@ const rejectionOf = (
     if (!error.response) {
         const code = getTransportErrorCode(error);
         const message = translate('api-errors.network');
-        // Never a 5xx-worthy `logger.debug` below: nothing HERE answered at all.
+        /** Never a 5xx-worthy `logger.debug` below: nothing HERE answered at all. */
         // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the API's error ENVELOPE is this client's rejection contract; every catch downstream destructures it
         return Promise.reject({
             ...syntheticProblem(0, 'Network Error', code, message),

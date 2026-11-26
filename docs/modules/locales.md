@@ -8,7 +8,9 @@ audience: [developer]
 ::: tip At a glance
 **Owns** — the translation admin: which languages exist, and what has been edited into them.
 **Depends on** — nothing. It talks only to `/locales/*`.
-**Breaks if you change** — nothing outside this folder through an import. `products`' `ProductEdit`
+**Breaks if you change** — nothing outside this folder through an import; the one outside reader is
+`infrastructure/locale-overrides.ts`, which gets the override reads from this module's manifest
+(`localeOverrides`). `products`' `ProductEdit`
 checks `router.hasRoute('EntityTranslations')` before offering a link to it, guarded rather than
 assumed, so removing the route degrades that one link instead of breaking the build.
 :::
@@ -33,17 +35,18 @@ costs that one guarded link, checked rather than assumed.
 This module is the **author** half of a two-half feature, and reading it without that split is how
 you misunderstand it.
 
-The **consumer** half lives in `infrastructure/locale-overrides.ts` and needs no module at all:
-every visitor's locale switch reads it, on every page, whether or not anyone can edit a translation.
-This module is the screens an editor edits the dictionary _through_.
+The **consumer** half lives in `infrastructure/locale-overrides.ts`: every visitor's locale switch
+reads it, on every page, whether or not anyone can edit a translation. It makes no API call of its
+own; this module hands it the two reads (`localeOverrides` on its manifest), and without them the app
+renders from its bundled languages and asks nothing. This module is also the screens an editor edits
+the dictionary _through_.
 
 ::: tip What deleting this module costs, precisely
-The four admin screens. **Every language already translated keeps rendering**, because rendering never
-depended on this folder.
-
-The two reads it shares with the boot path — `GET /locales` and `GET /locales/{tag}/messages` — stay
-registered by `infrastructure` precisely so this folder can be `rm -rf`ed without touching them. That
-is not a coincidence in the layering; it is the layering doing its job.
+The four admin screens, and the two reads of the overrides (`GET /locales` and
+`GET /locales/{tag}/messages`), which this module registers for `infrastructure`. **Every language
+already bundled keeps rendering**, because rendering never depended on this folder: with no module
+registering the reads, the consumer half asks nothing and the bundled files stand alone. That is the
+layering doing its job.
 :::
 
 `dictionaries.ts` is this module's one-off: the merge that layers server rows over what the app

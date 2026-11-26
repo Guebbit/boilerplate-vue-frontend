@@ -4,14 +4,14 @@
       "count": 2
     }
   },
-  "src/app/components/ReauthDialog.vue": {
-    "local/field-autofill": {
-      "count": 4
-    }
-  },
   "src/modules/account/components/ProfileTwoFactor.vue": {
     "local/field-autofill": {
       "count": 3
+    }
+  },
+  "src/modules/account/components/ReauthDialog.vue": {
+    "local/field-autofill": {
+      "count": 4
     }
   },
   "src/modules/account/components/TwoFactorEnroll.vue": {

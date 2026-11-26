@@ -1,0 +1,14 @@
+{
+    "shop-landing": {
+        "hero-title": "Benvenuto nel tuo boilerplate Vue",
+        "hero-description": "Parti da una base pulita e riutilizzabile, poi trasformala nella prossima esperienza prodotto.",
+        "button-browse-products": "Sfoglia i prodotti",
+        "featured-title": "Prodotti in evidenza",
+        "featured-product-1-title": "Starter UI Kit",
+        "featured-product-1-description": "Componenti essenziali per creare interfacce coerenti più rapidamente.",
+        "featured-product-2-title": "Performance Bundle",
+        "featured-product-2-description": "Blocchi ottimizzati pensati per velocità ed esperienza fluida.",
+        "featured-product-3-title": "Growth Toolkit",
+        "featured-product-3-description": "Moduli flessibili per scalare le funzionalità mentre l’app cresce."
+    }
+}

@@ -12,7 +12,7 @@
  * dictionary sweep: the failure is a string literal, not something a compiler or a router
  * instance can check on its own. Permissive by construction — a name that happens to collide with
  * something OTHER than a route reference is excluded by intersecting against the real route-name
- * set below, and a guard is recognised by text (`hasRoute(` / `linkIfRouted(` naming the same
+ * set below, and a guard is recognised by text (`hasRoute(` / `linkIfRouted(` / `localizedLinkIfRouted(` naming the same
  * literal) rather than by fully evaluating the call.
  */
 import { globSync, readFileSync } from 'node:fs';
@@ -20,7 +20,7 @@ import { describe, expect, it } from 'vitest';
 import type { RouteRecordRaw } from 'vue-router';
 import { enabledModules } from '@/modules';
 import { moduleDependsOn } from '../../scripts/module-manifest';
-import { STATIC_PAGES, staticPageRouteName } from '@/app/utils/static-pages.ts';
+import { staticPageRouteName } from '@/infrastructure/static-pages.ts';
 
 /** Every route name a record tree declares, at any depth — mirrors `registry.spec.ts`'s own. */
 const routeNamesOf = (routes: RouteRecordRaw[]): string[] =>
@@ -33,7 +33,8 @@ const routeNamesOf = (routes: RouteRecordRaw[]): string[] =>
 const SHELL_ROUTE_NAMES = [
     'Home',
     'Error',
-    ...STATIC_PAGES.map((page) => staticPageRouteName(page))
+    staticPageRouteName('about'),
+    staticPageRouteName('faq')
 ];
 
 /** module name -> the route names IT declares. */
@@ -70,7 +71,7 @@ const listFiles = (directory: string): string[] =>
 
 /**
  * Whether `source` guards `name` before using it — a `router.hasRoute('Name')` check, or the
- * `linkIfRouted` helper that wraps one, naming the SAME literal.
+ * `linkIfRouted` helper (or its localized form) that wraps one, naming the SAME literal.
  *
  * @param source - one file's full text.
  * @param name - the route name a reference in it named.
@@ -79,7 +80,7 @@ const isGuarded = (source: string, name: string): boolean => {
     const quoted = `['"]${name}['"]`;
     return (
         new RegExp(String.raw`hasRoute\(\s*${quoted}`).test(source) ||
-        new RegExp(String.raw`linkIfRouted\([^)]*${quoted}`).test(source)
+        new RegExp(String.raw`[lL]inkIfRouted\([^)]*${quoted}`).test(source)
     );
 };
 

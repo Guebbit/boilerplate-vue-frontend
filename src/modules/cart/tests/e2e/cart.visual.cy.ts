@@ -76,7 +76,7 @@ sweepVisual(
         {
             name: 'home-signed-in',
             route: '/en',
-            readySelector: '#home-page',
+            readySelector: '#home-page [data-test=shop-landing]',
             viewports: ['desktop', 'phone']
         }
     ],

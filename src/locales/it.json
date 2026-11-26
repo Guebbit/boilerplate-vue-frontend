@@ -37,57 +37,8 @@
         "filter-deleted-only": "Solo eliminati",
         "deleted": "Eliminato"
     },
-    "idle-session": {
-        "title": "Sei ancora qui?",
-        "message": "Per la tua sicurezza questa sessione termina dopo un periodo di inattività. Termina tra {time}.",
-        "button-stay": "Resta connesso",
-        "button-leave": "Esci",
-        "ended": "La sessione è terminata per inattività. Accedi di nuovo.",
-        "lifetime-title": "La sessione sta per terminare",
-        "lifetime-message": "Per la tua sicurezza una sessione ha una durata massima, per quanto tu sia attivo. Questa termina tra {time}. Salva il lavoro ora, poi accedi di nuovo.",
-        "button-dismiss": "Salvo il lavoro"
-    },
     "session-expired": {
         "message": "La tua sessione è scaduta. Accedi di nuovo."
-    },
-    "reauth-dialog": {
-        "title": "Confermaci che sei tu",
-        "intro": "Questa azione richiede una verifica recente della password. Inserisci la tua password per continuare.",
-        "label-password": "Password",
-        "button-submit": "Conferma",
-        "error-wrong-password": "Password non corretta. Riprova.",
-        "intro-email": "Questa azione richiede una conferma recente. Il tuo account non ha una password, quindi ti inviamo un codice via email.",
-        "label-code": "Codice dall'email",
-        "button-send": "Invia codice",
-        "button-send-wait": "Invia di nuovo tra {seconds}s",
-        "sent": "Codice inviato. Controlla la posta.",
-        "error-wrong-code": "Quel codice non è corretto. Controllalo e riprova.",
-        "label-otp": "Codice a due fattori",
-        "hint-otp": "Dalla tua app di autenticazione, oppure uno dei tuoi codici di backup.",
-        "no-method": "Questo account non ha una password e non può ricevere un codice via email. Reimposta la password dalla pagina di accesso per crearne una."
-    },
-    "verification-banner": {
-        "message": "Il tuo indirizzo email non è ancora verificato. Controlla la posta o invia di nuovo il link.",
-        "button-resend": "Invia di nuovo",
-        "button-resend-wait": "Riprova tra {seconds}s",
-        "sent": "Email di verifica inviata, controlla la posta."
-    },
-    "staff-enrollment-banner": {
-        "message": "Il tuo ruolo di staff è disattivato finché non configuri un'app di autenticazione. Puoi comunque acquistare come cliente.",
-        "button": "Configura ora"
-    },
-    "operator-identity": {
-        "legal-name": "Gestore",
-        "address": "Indirizzo",
-        "email": "Email",
-        "phone": "Telefono",
-        "vat-number": "Partita IVA",
-        "trade-register": "Registro delle imprese",
-        "registration-number": "Numero di iscrizione"
-    },
-    "footer": {
-        "operator": "© {legalName} · P.IVA {vatNumber}",
-        "operator-no-vat": "© {legalName}"
     },
     "analytics-consent": {
         "banner-label": "Consenso analitico",
@@ -121,17 +72,7 @@
         "badge-items": "{n} elemento | {n} elementi"
     },
     "home-page": {
-        "page-title": "Home",
-        "hero-title": "Benvenuto nel tuo boilerplate Vue",
-        "hero-description": "Parti da una base pulita e riutilizzabile, poi trasformala nella prossima esperienza prodotto.",
-        "button-browse-products": "Sfoglia i prodotti",
-        "featured-title": "Prodotti in evidenza",
-        "featured-product-1-title": "Starter UI Kit",
-        "featured-product-1-description": "Componenti essenziali per creare interfacce coerenti più rapidamente.",
-        "featured-product-2-title": "Performance Bundle",
-        "featured-product-2-description": "Blocchi ottimizzati pensati per velocità ed esperienza fluida.",
-        "featured-product-3-title": "Growth Toolkit",
-        "featured-product-3-description": "Moduli flessibili per scalare le funzionalità mentre l’app cresce."
+        "page-title": "Home"
     },
     "error-page": {
         "page-title": "Errore",

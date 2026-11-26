@@ -21,7 +21,7 @@ import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { useOrderLink } from '@/kernel/order-link.ts';
-import { linkIfRouted } from '@/kernel/route-link.ts';
+import { linkIfRouted, localizedLinkIfRouted } from '@/kernel/route-link.ts';
 import { useSlot } from '@/kernel/slots.ts';
 import { useCartStore } from '../store.ts';
 import { useLineWarningText } from '../composables/use-line-warning-text';
@@ -68,6 +68,12 @@ const { t } = useI18n();
  * Router, for the post-checkout navigation to the new order's own page.
  */
 const router = useRouter();
+
+/**
+ * Where the privacy notice lives, or `undefined` when this build ships no `site` module: the title
+ * is then shown as plain text. `site` is not a dependency of `cart`, so the link is asked of the router.
+ */
+const privacyLink = computed(() => localizedLinkIfRouted(router, 'StaticPrivacy'));
 
 /**
  * What other modules contribute above the cart's lines (the purchase-hold notice, from `orders`).
@@ -384,7 +390,7 @@ const runCheckout = () =>
             const target = linkIfRouted(router, 'OrderTarget', { id: result.id }) ?? {
                 name: 'Home'
             };
-            // Fire-and-forget: a NavigationFailure here must not convert a completed checkout into an error toast.
+            /** Fire-and-forget: a NavigationFailure here must not convert a completed checkout into an error toast. */
             // eslint-disable-next-line @typescript-eslint/no-floating-promises -- vue-router reports a failed navigation through router.onError (app/router/index.ts)
             void router.push(routerLinkI18n(target));
         })
@@ -854,12 +860,10 @@ onMounted(() =>
                             </RouterLink>
                         </template>
                         <template #privacy>
-                            <RouterLink
-                                :to="routerLinkI18n({ name: 'StaticPrivacy' })"
-                                class="underline"
-                            >
+                            <RouterLink v-if="privacyLink" :to="privacyLink" class="underline">
                                 {{ t('static-pages.privacy.title') }}
                             </RouterLink>
+                            <template v-else>{{ t('static-pages.privacy.title') }}</template>
                         </template>
                     </i18n-t>
                     <v-btn

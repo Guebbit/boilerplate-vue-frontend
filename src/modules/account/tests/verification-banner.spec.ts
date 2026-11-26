@@ -1,0 +1,76 @@
+/**
+ * `AppVerificationBanner` — it keys on `viewer.verified`, not on a shop permission. A
+ * platform-only operator holding no `Cart` subject at all must still see it while unverified, and
+ * a verified customer must not see it just because they also hold `checkout:Cart`.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mount } from '@vue/test-utils';
+import { ref } from 'vue';
+import { createPinia } from 'pinia';
+import AppVerificationBanner from '../components/AppVerificationBanner.vue';
+import vuetify from '@/ui/vuetify';
+
+/** Stub for the resend call. */
+const resendEmailVerification = vi.fn<() => unknown>();
+
+/** The mocked session store: a viewer, or none. */
+const session = {
+    viewer: ref<{ email: string; verified: boolean } | undefined>(undefined)
+};
+
+vi.mock('@/infrastructure/session.ts', () => ({
+    useSessionStore: () => session
+}));
+
+vi.mock('../email-verification.ts', () => ({
+    resendEmailVerification: () => resendEmailVerification(),
+    emailVerifyResendRetryAfter: () => undefined
+}));
+
+vi.mock('vue-i18n', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('vue-i18n')>();
+    return {
+        ...actual,
+        useI18n: () => ({
+            t: (key: string, options?: { seconds: number }) =>
+                `${key}${options ? `:${options.seconds}` : ''}`
+        })
+    };
+});
+
+/** Mounts the banner with a real Pinia and Vuetify. */
+const mountBanner = () =>
+    mount(AppVerificationBanner, { global: { plugins: [createPinia(), vuetify] } });
+
+describe('AppVerificationBanner', () => {
+    beforeEach(() => {
+        session.viewer.value = undefined;
+        resendEmailVerification.mockReset();
+    });
+
+    it('shows no banner to a guest', () => {
+        expect(mountBanner().find('[data-test="verify-banner"]').exists()).toBe(false);
+    });
+
+    it('shows the banner to an unverified visitor, whatever their shop permissions', () => {
+        session.viewer.value = { email: 'ada@example.com', verified: false };
+
+        expect(mountBanner().find('[data-test="verify-banner"]').exists()).toBe(true);
+    });
+
+    /**
+     * The bug this reverses: the old `!can('checkout', 'Cart')` check hid the banner from any
+     * platform-only operator, since a build with no shop module declares no `Cart` subject at all.
+     */
+    it('shows the banner to an unverified operator on a platform-only build', () => {
+        session.viewer.value = { email: 'ops@example.com', verified: false };
+
+        expect(mountBanner().find('[data-test="verify-banner"]').exists()).toBe(true);
+    });
+
+    it('hides the banner once the visitor is verified', () => {
+        session.viewer.value = { email: 'ada@example.com', verified: true };
+
+        expect(mountBanner().find('[data-test="verify-banner"]').exists()).toBe(false);
+    });
+});

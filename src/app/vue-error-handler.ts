@@ -30,9 +30,11 @@ export const handleUncaughtVueError = (
 ): void => {
     logger.error('[Vue]', info, error);
 
-    // Neither store may be initialised yet — an error thrown during the app's own bootstrap,
-    // before `setActivePinia` runs. Reporting the ORIGINAL error must not itself throw a second
-    // one that replaces it.
+    /**
+     * Neither store may be initialised yet — an error thrown during the app's own bootstrap,
+     * before `setActivePinia` runs. Reporting the ORIGINAL error must not itself throw a second
+     * one that replaces it.
+     */
     // eslint-disable-next-line no-restricted-syntax -- an observability/notification failure must never mask the error it is trying to report
     try {
         useObservabilityStore().captureException(

@@ -13,6 +13,7 @@ import { useCartStore } from '../store.ts';
 import { readCheckoutDraft, writeCheckoutDraft } from '../composables/use-checkout-draft.ts';
 import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
 import { asStub } from '../../../../tests/support/stub.ts';
+import { signInForTest, signOutForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 /**
  * Runs the cart navigation entry's `badge` setup, as the shell does, inside a scope of its own.
@@ -28,7 +29,7 @@ const wireBadge = () => {
 const signIn = () => {
     const session = useSessionStore();
     session.viewer = asStub<SessionViewer>({ id: 'u1', email: 'u1@example.com' });
-    session.accessToken = 'tok';
+    signInForTest();
 };
 
 beforeEach(() => {
@@ -43,8 +44,7 @@ describe('the cart badge watching the session', () => {
         wireBadge();
         writeCheckoutDraft('u1', { notes: 'Ring twice' });
 
-        const session = useSessionStore();
-        session.accessToken = undefined;
+        signOutForTest();
 
         return nextTick().then(() => {
             expect(readCheckoutDraft('u1')).toEqual({ notes: '' });

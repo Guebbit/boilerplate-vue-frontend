@@ -15,6 +15,7 @@ import { server } from '../../../../tests/support/unit/msw-server.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { mountBadge } from '../../../../tests/support/unit/badge-host.ts';
 import { asStub } from '../../../../tests/support/stub.ts';
+import { signInForTest, signOutForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -60,7 +61,7 @@ const wireBadge = () => {
 const signIn = (can: [string, string][]) => {
     const session = useSessionStore();
     session.viewer = asStub<SessionViewer>({ id: 'staff-1', email: 's@example.com' });
-    session.accessToken = 'tok';
+    signInForTest();
     session.setAbilities({ tenant: can, platform: [] });
 };
 
@@ -93,7 +94,7 @@ describe('the webhooks badge', () => {
         const { result } = await wireBadge();
         await flushPromises();
 
-        useSessionStore().accessToken = undefined;
+        signOutForTest();
         await flushPromises();
 
         expect(result?.value).toBeUndefined();

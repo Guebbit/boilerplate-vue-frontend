@@ -33,7 +33,9 @@ flowchart LR
   and font families are wiped in `main.css`, and each colour it offers is an alias of a Vuetify
   runtime variable. `text-primary` and `<v-btn color="primary">` cannot drift apart, and both follow
   a light/dark switch.
-- **The cascade is fixed once.** The `@layer` statement at the top of `main.css` puts Tailwind's
+- **The cascade is fixed once.** The `@layer` statement at the top of `main.css`, repeated in
+  `index.html` so no chunk's CSS can name a layer first (`tests/cross-cutting/layer-order-pinned.spec.ts`
+  keeps the two equal), puts Tailwind's
   `utilities` after Vuetify's component styles. When both libraries generate the same class name
   (`rounded-xl` was the live example), the later layer wins, so the two must agree on what a name
   means: see [Names that mean two things](#names-that-mean-two-things).

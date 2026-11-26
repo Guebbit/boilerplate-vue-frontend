@@ -33,6 +33,15 @@
         -->
         <!-- The splash colours are the theme's `background` and `on-background` (src/ui/vuetify/theme.ts). -->
         <style>
+            /*
+              The cascade order of Vuetify's and Tailwind's layers, stated before any stylesheet
+              loads. The same statement opens `src/styles/main.css`, but a layer's place is fixed
+              by the FIRST rule that names it, and the bundler may load a component's chunk CSS
+              (`@layer vuetify-components { ... }`) before `main.css`: Vuetify's reset would then
+              outrank its own components (a small button rendered at 16px). Keep the two equal.
+            */
+            @layer vuetify-core, vuetify-components, vuetify-overrides, vuetify-utilities, theme,
+                base, components, utilities, vuetify-final;
             .app-splash {
                 display: flex;
                 align-items: center;

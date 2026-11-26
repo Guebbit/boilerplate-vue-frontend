@@ -33,6 +33,7 @@ import { noopWatchHandle } from '../../../../tests/support/unit/watch-handle.ts'
 import { OrderStatus } from '@api';
 import type { Order, OrderActions, PaidOutside, Refund } from '@types';
 import { useDialogStore } from '@/ui/dialog.ts';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -105,7 +106,7 @@ const router = createRouter({
  */
 const signInAsAdmin = (abilities: [string, string][] = [['create', 'Payment']]) => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id: 'u1', email: 'operator@example.com', role: 'admin' };
     session.setAbilities({ tenant: abilities, platform: [] });
 };

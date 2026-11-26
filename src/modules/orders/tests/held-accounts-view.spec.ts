@@ -20,6 +20,7 @@ import vuetify from '@/ui/vuetify';
 import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -83,7 +84,7 @@ const page = (items: HeldAccount[]): HeldAccountsResponse => ({
  */
 const signIn = (can: [string, string][]) => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id: 'staff-1', email: 'sam@example.com', role: 'moderator' };
     session.setAbilities({ tenant: can, platform: [] });
 };

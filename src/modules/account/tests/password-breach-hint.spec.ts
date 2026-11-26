@@ -77,13 +77,7 @@ const mountSignupPage = () =>
                  * `RouterLink` targets app-level static-page routes this test's module-only
                  * router never registers — irrelevant to the breach hint under test.
                  */
-                RouterLink: true,
-                /**
-                 * Antibot's own config fetch and branching are `human-check.spec.ts`'s job; a
-                 * real mount here would need `GET /config` mocked for no reason this
-                 * suite cares about.
-                 */
-                HumanCheck: true
+                RouterLink: true
             }
         }
     });

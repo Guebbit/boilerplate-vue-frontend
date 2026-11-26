@@ -32,10 +32,10 @@ import {
     ShoppingCart,
     SunMoon
 } from 'lucide-vue-next';
-import StaticPageLinks from '@/app/components/StaticPageLinks.vue';
+import StaticPageLinks from '@/ui/molecules/StaticPageLinks.vue';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { SIGN_UP_ROUTE_NAME } from '@/app/router/navigation.ts';
-import { staticPageParagraphs, staticPageRouteName } from '@/app/utils/static-pages.ts';
+import { staticPageParagraphs, staticPageRouteName } from '@/infrastructure/static-pages.ts';
 
 /**
  * Translation helpers: `t` for plain strings, `tm`/`rt` for the raw paragraph lists resolved by

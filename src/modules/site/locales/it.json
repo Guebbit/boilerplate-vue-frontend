@@ -1,0 +1,15 @@
+{
+    "footer": {
+        "operator": "© {legalName} · P.IVA {vatNumber}",
+        "operator-no-vat": "© {legalName}"
+    },
+    "operator-identity": {
+        "legal-name": "Gestore",
+        "address": "Indirizzo",
+        "email": "Email",
+        "phone": "Telefono",
+        "vat-number": "Partita IVA",
+        "trade-register": "Registro delle imprese",
+        "registration-number": "Numero di iscrizione"
+    }
+}

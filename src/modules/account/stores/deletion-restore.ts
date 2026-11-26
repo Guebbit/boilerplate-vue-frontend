@@ -10,7 +10,7 @@ import { ref } from 'vue';
 import { defineStore } from 'pinia';
 import { useStructureRestApi } from '@guebbit/vue-toolkit';
 import { queryClient } from '@/infrastructure/query-client.ts';
-import { useSessionStore } from '@/infrastructure/session.ts';
+import { useCredentialStore } from './credential.ts';
 import { loginRestore as apiLoginRestore, RememberTier } from '@api';
 import { useAccountProfileStore } from './profile.ts';
 import type { LoginOutcome } from './auth.ts';
@@ -99,7 +99,7 @@ export const useAccountDeletionRestoreStore = defineStore('account-deletion-rest
                 challenge,
                 remember: remember ? RememberTier.long : undefined
             }).then((data) => {
-                useSessionStore().adoptSession(data, remember ?? false);
+                useCredentialStore().adoptSession(data, remember ?? false);
                 return useAccountProfileStore().fetchProfile(true, data.account).then(clear);
             })
         );

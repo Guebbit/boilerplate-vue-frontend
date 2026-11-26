@@ -9,6 +9,7 @@ import { computed, ref, watch } from 'vue';
 import { defineStore } from 'pinia';
 import { useStructureRestApi } from '@guebbit/vue-toolkit';
 import { useSessionStore } from '@/infrastructure/session.ts';
+import { useCredentialStore } from './credential.ts';
 import { omitNulls, uploadThenClear } from '@/infrastructure/utils/forms.ts';
 import { queryClient } from '@/infrastructure/query-client.ts';
 import type { AxiosRequestConfig } from 'axios';
@@ -75,6 +76,11 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
     const session = useSessionStore();
 
     /**
+     * The credential store: the idle clock a profile answer carries, and the session's end.
+     */
+    const credential = useCredentialStore();
+
+    /**
      * The toolkit's REST slice, with `selectedRecord` renamed to `profile`: there is only ever
      * one record here, and it is the visitor's own. `isLoading` backs the two avatar computeds.
      */
@@ -111,7 +117,11 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
      * @param answer - The `abilities` and `activity` the same answer carried (`GET /account`, a
      *  sign-in). Omitted for a write's answer, which carries none: the rules held stay.
      */
-    const publishViewer = (user?: Account, answer?: Pick<AccountView, 'abilities' | 'activity'>) =>
+    const publishViewer = (
+        user?: Account,
+        answer?: Pick<AccountView, 'abilities' | 'activity'>
+    ) => {
+        if (answer) credential.applyActivity(answer.activity);
         session.setViewer(
             user && {
                 id: user.id,
@@ -122,8 +132,9 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
                 // Absent means unverified: the backend sends the field only once it's set.
                 verified: user.verifiedAt !== undefined
             },
-            answer
+            answer?.abilities
         );
+    };
 
     /**
      * Whether this store instance has already tried syncing a guest's cookie-held consent
@@ -439,7 +450,7 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
         fetchAny(() =>
             apiChangePassword({ currentPassword, password, passwordConfirm })
                 .then((data) => {
-                    session.adoptSession(data);
+                    credential.adoptSession(data);
                 })
                 .then(refetchProfile)
         );
@@ -519,7 +530,7 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
      */
     const clearSession = () => {
         resetAll();
-        session.clearSession();
+        credential.clearSession();
     };
 
     /**

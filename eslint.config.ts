@@ -186,8 +186,6 @@ const boundariesFiles = [
     { pattern: 'src/vite-env.d.ts', category: 'ambient' },
     { pattern: 'src/modules/*/tests/**/*.ts', category: 'spec' },
     { pattern: 'src/infrastructure/session.ts', category: 'infra-app-state' },
-    { pattern: 'src/infrastructure/reauth.ts', category: 'infra-app-state' },
-    { pattern: 'src/infrastructure/locale-preference.ts', category: 'infra-app-state' },
     { pattern: 'src/infrastructure/observability/**/*.ts', category: 'infra-app-state' }
 ];
 
@@ -1088,8 +1086,7 @@ export default defineConfigWithVueTs(
      *
      * A component's own logic is what it renders and what it hands to a click. The call behind that
      * click belongs one step away — in a module's `store.ts` or `composables/`, or in
-     * `src/infrastructure` for something no domain owns (`localeApi.persistLocalePreference` is the
-     * reference case). Moving it there is not ceremony; it is what makes the call testable without
+     * `src/infrastructure` for something no domain owns. Moving it there is not ceremony; it is what makes the call testable without
      * mounting anything, reusable by a second component, and mockable in one place.
      *
      * This rule is deliberately about `@api` rather than about line counts, because the import IS

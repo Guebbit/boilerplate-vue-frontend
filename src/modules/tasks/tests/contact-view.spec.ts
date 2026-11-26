@@ -18,6 +18,10 @@ import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules
 import { parseOrvalFixture } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 import { configAnswer } from '../../../../tests/support/unit/config-answer.ts';
 import { resetConfig } from '@/infrastructure/config.ts';
+import {
+    provideHumanChecks,
+    solvedHumanCheck
+} from '../../../../tests/support/unit/human-check-stub.ts';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 
 wireModulesIntoCore();
@@ -38,6 +42,9 @@ vi.mock('@/infrastructure/http', () => ({
     )
 }));
 
+/** What the widget would emit once solved. */
+const SOLVED_TOKEN = 'contact-token';
+
 /**
  * The real app router — the page reads the address it was opened on.
  */
@@ -47,11 +54,21 @@ const router = createRouter({
         {
             path: '/:locale',
             component: RouterView,
-            children: [
-                ...collectModuleRoutes(enabledModules),
-                // The privacy page belongs to the app tier, which this spec does not assemble.
-                { path: 'privacy', name: 'StaticPrivacy', component: { render: () => null } }
-            ]
+            children: collectModuleRoutes(enabledModules)
+        }
+    ]
+});
+
+/**
+ * The same router in a build with no `site` module: no privacy page to point to.
+ */
+const routerWithoutSite = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+        {
+            path: '/:locale',
+            component: RouterView,
+            children: collectModuleRoutes(enabledModules.filter(({ name }) => name !== 'site'))
         }
     ]
 });
@@ -60,24 +77,26 @@ const router = createRouter({
  * Opens the page on `address` and mounts it, with the store call spied BEFORE mount.
  *
  * @param address - the path and query the visitor arrived on
+ * @param humanChecks - what modules contribute to the `human-check` slot; none is a build without `antibot`
+ * @param usedRouter - the router the page mounts under; the full build's by default
  * @returns The wrapper and the spy each case configures.
  */
-const openContact = (address: string) => {
+const openContact = (
+    address: string,
+    humanChecks = [solvedHumanCheck(SOLVED_TOKEN)],
+    usedRouter = router
+) => {
     const submit = vi.spyOn(useTasksStore(), 'submitContact').mockResolvedValue(undefined);
 
-    return router
+    return usedRouter
         .push(address)
-        .then(() => router.isReady())
+        .then(() => usedRouter.isReady())
         .then(() => ({
             submit,
             wrapper: mount(Contact, {
                 global: {
-                    plugins: [router, vuetify, i18n],
-                    /**
-                     * HumanCheck's own branching is tests/unit/ui/human-check.spec.ts's job, and the
-                     * real thing would fire a real GET /config.
-                     */
-                    stubs: { HumanCheck: { template: '<div />' } }
+                    plugins: [usedRouter, vuetify, i18n],
+                    provide: provideHumanChecks(humanChecks)
                 }
             })
         }));
@@ -150,6 +169,13 @@ describe('Contact', () => {
                 );
             }));
 
+    it('leaves the privacy sentence out of a build with no privacy page to point to', () =>
+        openContact('/en/contact', [solvedHumanCheck(SOLVED_TOKEN)], routerWithoutSite).then(
+            ({ wrapper }) => {
+                expect(wrapper.find('[data-test=contact-privacy-line]').exists()).toBe(false);
+            }
+        ));
+
     it('tells the visitor where the answer will go: the address they typed', () =>
         openContact('/en/contact')
             .then(({ wrapper }) => fillAndSend(wrapper))
@@ -157,5 +183,23 @@ describe('Contact', () => {
                 const shown = useNotificationsStore().messages.map(({ message }) => message);
 
                 expect(shown.join(' ')).toContain('answer at ada@example.com');
+            }));
+
+    it('sends the token the human check emitted as antibot-challenge-token', () =>
+        openContact('/en/contact')
+            .then(({ wrapper, submit }) => fillAndSend(wrapper).then(() => submit))
+            .then((submit) => {
+                expect(vi.mocked(submit).mock.calls[0]?.[1]?.headers).toMatchObject({
+                    'antibot-challenge-token': SOLVED_TOKEN
+                });
+            }));
+
+    it('sends no header when no module contributes a human check', () =>
+        openContact('/en/contact', [])
+            .then(({ wrapper, submit }) => fillAndSend(wrapper).then(() => submit))
+            .then((submit) => {
+                // The form was sent, just with no token.
+                expect(submit).toHaveBeenCalledOnce();
+                expect(vi.mocked(submit).mock.calls[0]?.[1]).toBeUndefined();
             }));
 });

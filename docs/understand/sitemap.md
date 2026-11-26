@@ -32,6 +32,7 @@ Every screen the enabled modules contribute, generated from their route records 
 | [`account`](../modules/account.md)                                         | `oauth/callback`                       | `OAuthCallback`           | `public` | —                            | `views/OAuthCallback.vue`           |
 | [`account`](../modules/account.md)                                         | `account-export`                       | `AccountExportDownload`   | `auth`   | —                            | `views/AccountExportDownload.vue`   |
 | [`account`](../modules/account.md)                                         | `profile`                              | `Profile`                 | `auth`   | —                            | `views/Profile.vue`                 |
+| [`account`](../modules/account.md)                                         | `terms`                                | `StaticTerms`             | `public` | —                            | `views/TermsPage.vue`               |
 | [`account`](../modules/account.md)                                         | `logout`                               | `Logout`                  | `public` | —                            | `—`                                 |
 | [`api-keys`](../modules/api-keys.md)                                       | `api-keys`                             | `ApiKeysList`             | `auth`   | `read ApiKey`                | `views/ApiKeysList.vue`             |
 | [`api-keys`](../modules/api-keys.md)                                       | `api-keys/create`                      | `ApiKeyCreate`            | `auth`   | `create ApiKey`              | `views/ApiKeyCreate.vue`            |
@@ -64,6 +65,8 @@ Every screen the enabled modules contribute, generated from their route records 
 | [`returns`](../modules/returns.md)                                         | `returns`                              | `ReturnsList`             | `auth`   | —                            | `views/ReturnsList.vue`             |
 | [`returns`](../modules/returns.md)                                         | `sales/returns`                        | `SalesReturns`            | `auth`   | `read Return`                | `views/ReturnsList.vue`             |
 | [`returns`](../modules/returns.md)                                         | `returns/:id`                          | `ReturnTarget`            | `auth`   | —                            | `views/ReturnTarget.vue`            |
+| [`site`](../modules/site.md)                                               | `privacy`                              | `StaticPrivacy`           | `public` | —                            | `views/PrivacyPage.vue`             |
+| [`site`](../modules/site.md)                                               | `legal`                                | `StaticLegal`             | `public` | —                            | `views/LegalPage.vue`               |
 | [`stats`](../modules/stats.md)                                             | `sales/stats`                          | `StatsDashboard`          | `auth`   | `read Stats`                 | `views/StatsDashboard.vue`          |
 | [`stats`](../modules/stats.md)                                             | `sales/stats/products/:productId`      | `StatsProductSales`       | `auth`   | `read Stats`                 | `views/StatsProductSales.vue`       |
 | [`stock-alerts`](../modules/stock-alerts.md)                               | `stock-alerts`                         | `StockAlerts`             | `auth`   | —                            | `views/StockAlerts.vue`             |
@@ -81,7 +84,7 @@ Every screen the enabled modules contribute, generated from their route records 
 | [`webhooks`](../modules/webhooks.md)                                       | `webhooks/deliveries`                  | `WebhookDeliveries`       | `auth`   | `read WebhookSubscription`   | `views/WebhookDeliveries.vue`       |
 | [`wishlist`](../modules/wishlist.md)                                       | `wishlist`                             | `Wishlist`                | `auth`   | —                            | `views/Wishlist.vue`                |
 
-62 screens across 17 modules.
+65 screens across 18 modules.
 
 <!-- sitemap:end -->
 
@@ -117,12 +120,12 @@ The phone drawer opens from the **right**, under the hamburger that sits last in
 These come from `src/app/router/`, not from a module, which is why they are not in the table above.
 They exist whether or not any domain is enabled.
 
-| Route                                             | Route name      | Access                 |
-| ------------------------------------------------- | --------------- | ---------------------- |
-| `/:locale/`                                       | `Home`          | public                 |
-| `/:locale/error/:status/:message?`                | `Error`         | public                 |
-| `/:locale/about` · `/faq` · `/terms` · `/privacy` | `StaticAbout` … | public                 |
-| `/:locale/:catchAll(.*)`                          | —               | redirect → `Error 404` |
+| Route                              | Route name      | Access                 |
+| ---------------------------------- | --------------- | ---------------------- |
+| `/:locale/`                        | `Home`          | public                 |
+| `/:locale/error/:status/:message?` | `Error`         | public                 |
+| `/:locale/about` · `/faq`          | `StaticAbout` … | public                 |
+| `/:locale/:catchAll(.*)`           | —               | redirect → `Error 404` |
 
 ## Navigation flow
 
@@ -175,8 +178,8 @@ flowchart TD
 | `enforceRouteAccess` | `src/app/guards/authentications.ts` | `beforeEach` (second) | Applies `canAccess` to `meta.access`; redirects and notifies the visitor when it refuses                                                                                        |
 | `localeChoice`       | `src/app/guards/locale-choice.ts`   | `beforeResolve`       | Loads and activates the `:locale` dictionary; redirects with the default locale injected when the param is missing or unsupported                                               |
 
-`canAccess` in the same file is not a guard — it is the shared predicate both `enforceRouteAccess`
-and `AppNavigation` call.
+`canAccess` (`src/kernel/route-access.ts`) is not a guard — it is the shared predicate
+`enforceRouteAccess`, `AppNavigation` and the History link (`kernel/history-link.ts`) call.
 
 ### What a guard can reach
 

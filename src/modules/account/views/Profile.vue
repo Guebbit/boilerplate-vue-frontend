@@ -41,7 +41,7 @@ import ProfileExportData from '../components/ProfileExportData.vue';
 import { toRequestBody } from '@/infrastructure/utils/forms.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { useStaleRecord } from '@/infrastructure/utils/use-stale-record.ts';
-import { emailVerifyResendRetryAfter } from '@/infrastructure/email-verification.ts';
+import { emailVerifyResendRetryAfter } from '../email-verification.ts';
 import { useCountdown } from '../composables/use-countdown.ts';
 import { useSlot } from '@/kernel/slots.ts';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';

@@ -37,19 +37,7 @@ export const router = createRouter({
         {
             path: '/:locale',
             component: RouterView,
-            children: [
-                ...collectModuleRoutes(enabledModules),
-                // The shell's two legal pages, which the order button links to.
-                ...(['terms', 'privacy'] as const).map((page) => ({
-                    path: page,
-                    /**
-                     * The router's names for these pages (`src/app/utils/static-pages.ts`), spelled out: a module's
-                     * test harness cannot reach the app tier.
-                     */
-                    name: page === 'terms' ? 'StaticTerms' : 'StaticPrivacy',
-                    component: { template: '<div />' }
-                }))
-            ]
+            children: collectModuleRoutes(enabledModules)
         }
     ]
 });

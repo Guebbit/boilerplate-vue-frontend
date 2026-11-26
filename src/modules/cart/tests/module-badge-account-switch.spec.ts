@@ -12,6 +12,7 @@ import cartModule from '../module.ts';
 import { useCartStore } from '../store.ts';
 import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
 import { asStub } from '../../../../tests/support/stub.ts';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 beforeEach(() => {
     sessionStorage.clear();
@@ -23,13 +24,13 @@ describe('another account taking the tab over', () => {
         const seed = vi.spyOn(useCartStore(), 'seedAfterSignIn').mockResolvedValue(undefined);
         const session = useSessionStore();
         session.viewer = asStub<SessionViewer>({ id: 'a', email: 'a@example.com' });
-        session.accessToken = 'tok-a';
+        signInForTest();
         effectScope().run(() => cartModule.navigation?.[0]?.badge?.());
         await nextTick();
         expect(seed).toHaveBeenCalledTimes(1);
 
         session.viewer = asStub<SessionViewer>({ id: 'b', email: 'b@example.com' });
-        session.accessToken = 'tok-b';
+        signInForTest();
         await nextTick();
 
         expect(seed).toHaveBeenCalledTimes(2);

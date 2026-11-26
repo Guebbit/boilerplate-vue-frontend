@@ -22,6 +22,7 @@ import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules
 import { aProduct } from './product-fixtures.ts';
 import type { Product, ProductAvailability } from '@types';
 import { clearAvailability, recordAvailability } from '../availability.ts';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 // The shop states the backorder promise; these cases are about the wording around it.
 vi.mock('@/modules/shop', async (importOriginal) => {
@@ -191,7 +192,7 @@ describe('ProductCard — the contributed actions', () => {
 
     it('does not tell a signed-in shopper to sign in', () => {
         const session = useSessionStore();
-        session.accessToken = 'test-token';
+        signInForTest();
         session.viewer = { id: 'u1', email: 'shopper@example.com', role: 'customer' };
 
         expect(mountCard(aProduct()).find('[data-test=product-card-login]').exists()).toBe(false);

@@ -18,7 +18,7 @@ backend reads. axios' own default is `?id[]=a&id[]=b`, refused as an unknown fie
 
 ### Auth-first routing
 
-Route guards run on every navigation. A guard that refuses a guest redirects to Login with `?continue=` preserved so the user lands back after login. A `401` on an API call is not a redirect: the interceptor renews the token and replays the request once, and only a dead session (the refresh answered 401/403) signs the visitor out.
+Route guards run on every navigation. A guard that refuses a guest redirects to Login with `?continue=` preserved so the user lands back after login. A `401` on an API call is not a redirect: the interceptor hands it to the session credential's `onUnauthorized` (the `account` module's `session-refresh.ts`), which renews the token and replays the request once, and only a dead session (the refresh answered 401/403) signs the visitor out. With no module declaring a credential there is nothing to renew and the `401` is simply the answer.
 
 ### Interceptors own error shape
 

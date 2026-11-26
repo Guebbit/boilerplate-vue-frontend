@@ -31,6 +31,7 @@ import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules
 import { emitOn, nextRenderTick } from '../../../../tests/support/unit/mounted-vm.ts';
 import type { CartResponse, Order, Product } from '@types';
 import { NO_PRODUCT_ACTIONS, aProduct } from '@/modules/products/tests/product-fixtures.ts';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -1339,7 +1340,7 @@ describe('the stock poll on the page', () => {
     beforeEach(() => {
         // Only the interval is fake: `flushPromises` and the router need the real timers.
         vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-        useSessionStore().accessToken = 'test-token';
+        signInForTest();
     });
 
     afterEach(() => {

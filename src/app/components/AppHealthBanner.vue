@@ -7,9 +7,11 @@
 import { useI18n } from 'vue-i18n';
 import { CloudOff } from 'lucide-vue-next';
 import { useLivenessProbe } from '@guebbit/vue-toolkit';
-// Deliberate exception to "a component wires, it does not call the API": this is the one and
-// only caller of GET / in the whole app, and splitting it into its own composable/store just to
-// satisfy the rule would trade one banned import for a whole extra file wrapping a single line.
+/**
+ * Deliberate exception to "a component wires, it does not call the API": this is the one and
+ * only caller of GET / in the whole app, and splitting it into its own composable/store just to
+ * satisfy the rule would trade one banned import for a whole extra file wrapping a single line.
+ */
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- see above
 import { getHealth } from '@api';
 

@@ -51,7 +51,7 @@ remembering:
 
 1. **A route name is a string.** Three places in the app shell addressed a module's route by name,
    and neither the compiler, the type-checker nor lint could see any of them: `Home.vue`'s
-   call-to-action pointed at `ProductsList`, and `loginContinueTo` plus the sign-in/sign-up buttons
+   call-to-action (now `ShopLanding.vue`'s) pointed at `ProductsList`, and `loginContinueTo` plus the sign-in/sign-up buttons
    pointed at `Login` / `Signup`. Each rendered a control that navigated nowhere, and a 401 with no
    sign-in route aborted the navigation and stranded the visitor with nothing on screen. All now
    ask `router.hasRoute()` first. **This class of bug is invisible to every gate except actually
@@ -74,9 +74,11 @@ remembering:
 
 4. **One store split into four, along two different seams.** A single `infrastructure` store holding
    the access token _and_ the `User` record puts a domain entity in a delivery tier and makes the app
-   shell reach into a domain to render a name. The first seam is `infrastructure/session.ts` — token, plus
-   a `{ id, email, role, imageUrl, thumbnailUrl, verified }` projection and the calls a session needs
-   to restore or end itself — and the account module's own store. The second seam runs by the same
+   shell reach into a domain to render a name. The first seam is `infrastructure/session.ts` — a
+   `{ id, email, role, imageUrl, thumbnailUrl, verified }` projection, the caller's rules and the
+   `SessionCredential` slot — and the account module's own stores, which hold the token and the calls a
+   session needs to restore or end itself (`stores/credential.ts`, handed to the shell as
+   `AppModule.session`). The second seam runs by the same
    logic one level down: `modules/account/stores/auth.ts` establishes or ends a session (login,
    signup, password reset, logout), `stores/profile.ts` owns the editable record itself
    (fetch/update, role view, email verification, account deletion), and `stores/sessions.ts` /
@@ -84,9 +86,10 @@ remembering:
    one component that renders it. The shell knows only _someone is signed in, here is their name and
    picture, here is their role_ — the second seam divides responsibilities within the account
    domain, without moving anything across the session/account boundary. The shell's other calls
-   that need a session but not the credential lifecycle — the step-up re-proof, the verification
-   resend and the language preference — sit in their own files beside `session.ts`
-   (`reauth.ts`, `email-verification.ts`, `locale-preference.ts`).
+   that need a session but not the credential lifecycle — the step-up re-proof and the verification
+   resend now sit in `account` (`stores/reauth.ts`, `email-verification.ts`), and the shell
+   renders their dialog and banner through the `app-dialogs` and `app-banners` slots; the language
+   preference is the credential's `persistLocale` (`account/locale-preference.ts`).
 
 ### The honest scorecard
 

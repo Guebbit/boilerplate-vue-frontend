@@ -62,10 +62,12 @@ flowchart LR
     subgraph GENERIC["generic"]
         direction TB
         account["account"]
+        antibot["antibot"]
         apiKeys["api-keys"]
         tasks["tasks"]
         locales["locales"]
         observability["observability"]
+        site["site"]
         users["users"]
         webhooks["webhooks"]
     end
@@ -91,7 +93,7 @@ flowchart LR
     classDef generic fill:#ccfbf1,stroke:#0f766e,color:#111827;
     class cart,orders,products core;
     class addresses,delivery,inventory,notifications,payments,returns,shop,shopTasks,stats,stockAlerts,wishlist supporting;
-    class account,apiKeys,tasks,locales,observability,users,webhooks generic;
+    class account,antibot,apiKeys,tasks,locales,observability,site,users,webhooks generic;
     style CORE fill:#faf8ff,stroke:#cbd5e1
     style SUPPORTING fill:#f8fafc,stroke:#cbd5e1
     style GENERIC fill:#f8fdfc,stroke:#cbd5e1
@@ -158,6 +160,7 @@ story is [Adding & deleting a domain](../understand/modules-adding-and-deleting.
 | -------------------------------------------------------------------------------------- | ------------ | --------- |
 | [`account`](./account.md)                                                              | `generic`    | `core`    |
 | [`addresses`](./addresses.md)                                                          | `supporting` | `shop`    |
+| [`antibot`](./antibot.md)                                                              | `generic`    | `core`    |
 | [`api-keys`](./api-keys.md)                                                            | `generic`    | `core`    |
 | [`cart`](./cart.md)                                                                    | `core`       | `shop`    |
 | [`delivery`](./delivery.md)                                                            | `supporting` | `shop`    |
@@ -173,6 +176,7 @@ story is [Adding & deleting a domain](../understand/modules-adding-and-deleting.
 | [`returns`](./returns.md)                                                              | `supporting` | `shop`    |
 | [`shop`](./shop.md)                                                                    | `supporting` | `shop`    |
 | [`shop-tasks`](./shop-tasks.md)                                                        | `supporting` | `shop`    |
+| [`site`](./site.md)                                                                    | `generic`    | `core`    |
 | [`stats`](./stats.md)                                                                  | `supporting` | `shop`    |
 | [`stock-alerts`](./stock-alerts.md)                                                    | `supporting` | `shop`    |
 | [`users`](./users.md)                                                                  | `generic`    | `core`    |

@@ -1,0 +1,77 @@
+---
+type: concept
+audience: [developer]
+---
+
+# site
+
+::: tip At a glance
+**Owns** — who runs the shop: the operator line in the footer, the privacy page (with its cookies and storage table) and the legal notice, and the operator block shown on the terms page.
+**Depends on** — nothing.
+**Breaks if you change** — the three slots it fills or owns: `app-footer`, `operator-identity` and `privacy-storage` (see `src/kernel/slots.ts`).
+:::
+
+| Fact          | This module                                        |
+| ------------- | -------------------------------------------------- |
+| **Subdomain** | `generic` — A solved problem. No modelling effort. |
+| **Group**     | `core`, in every tier.                             |
+
+## The story
+
+An operator of a shop in the EU has to say who they are on every page, and has to tell visitors what
+the site leaves in their browser. Both are facts about the deployment, not about a domain: the operator
+comes from `GET /config` (`operator`), the paired backend's `site` module, and the list of cookies from
+the shared inventory (`infrastructure/browser-storage.ts`). This module is the frontend half.
+
+- **The footer line** (`components/FooterOperator.vue`): "© legal name · VAT number". It is
+  contributed to the shell's `app-footer` slot, so the shell never reads the operator.
+- **The operator block** (`components/OperatorIdentityBlock.vue`): the full identity (address, email,
+  trade register…). The privacy page and the legal notice render it; [`account`](./account.md)'s terms
+  page renders the `operator-identity` slot, and this module fills it.
+- **The privacy page and the legal notice** (`views/PrivacyPage.vue`, `views/LegalPage.vue`, routes
+  `StaticPrivacy` and `StaticLegal`, URLs unchanged). The terms page is `account`'s, because that module
+  owns the Terms version the sign-up box asks a visitor to accept.
+- **The cookies and storage table** (`components/BrowserStorageTable.vue`) lists what the shell itself
+  sets, then renders what each module contributes to the `privacy-storage` slot, one `<tbody>` each.
+  [Cookies and storage](../understand/browser-storage.md) says who lists which row.
+
+Nothing here imports a sibling: a build without `account` loses the terms page and the session rows, a
+build without `cart` loses the cart rows, and this module neither knows nor needs to. A page that
+links to the privacy notice from another module (the contact form, the sign-up box, the cart's order
+terms) asks the router first (`linkIfRouted`), so a build without `site` shows the title as plain text,
+or drops the sentence.
+
+## State
+
+None. The operator is read from the shared public config, which every other reader of `GET /config` also uses.
+
+## Screens
+
+Paths, route names, access and permission per screen: `src/modules/site/routes.ts`; every module's together are in the generated [sitemap](../understand/sitemap.md).
+
+## Wiring
+
+#### Endpoints called
+
+None of its own: it reads `operator` from `GET /config` (`src/infrastructure/config.ts`).
+
+#### Slots
+
+Contributes `app-footer` and `operator-identity`. Owns `privacy-storage`.
+
+## Files
+
+The folder is `src/modules/site/`; each file's own `@module` header says what it is.
+
+## Working on it
+
+```bash
+# this module's vitest suites
+npm run test:unit -- site
+```
+
+## Related pages
+
+- [Cookies and storage](../understand/browser-storage.md)
+- [account](./account.md)
+- [antibot](./antibot.md)

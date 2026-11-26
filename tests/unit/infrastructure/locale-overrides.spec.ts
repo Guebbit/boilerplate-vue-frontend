@@ -13,7 +13,8 @@ import { contractResponse } from '../../support/unit/orval-fixture-schema.ts';
  * one would let a single edited string delete every sibling under its group, which is the failure
  * this tier is most likely to ship with and the one nobody would report as a merge bug.
  *
- * `@api` is mocked at the network boundary; everything else is real.
+ * The source the `locales` module registers is replaced by a fake that answers from the mocks below,
+ * at the network boundary; everything else is real.
  */
 
 /**
@@ -25,19 +26,6 @@ const getLocalesMock = vi.fn();
 /** Stub for the locale-messages API call. */
 const getLocaleMessagesMock = vi.fn();
 
-vi.mock('@api', async (importOriginal) => ({
-    /**
-     * The generated const objects are not network calls — the module under test may compare
-     * against them, so the real ones have to survive the mock.
-     */
-    ...(await importOriginal<Record<string, unknown>>()),
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-return -- deliberately untyped vi.fn(), see above
-    listLocales: (options?: { timeout?: number }) => getLocalesMock(options),
-    getLocaleMessages: (locale: string, parameters?: { app?: string }) =>
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-return -- deliberately untyped vi.fn(), see above
-        getLocaleMessagesMock(locale, parameters)
-}));
-
 /** The fetch helpers under test, imported after the mocks are in place. */
 const {
     fetchRemoteLocales,
@@ -45,7 +33,8 @@ const {
     mergeRemoteLocales,
     isDraftLanguage,
     withLocaleOverrides,
-    refreshRunningLocale
+    refreshRunningLocale,
+    registerLocaleOverrides
 } = await import('@/infrastructure/locale-overrides.ts');
 
 /** The shared i18n instance and its language list. */
@@ -96,8 +85,19 @@ const manifest = (withDraft: boolean) =>
         fallback: 'en'
     });
 
+/** The fake source: what the `locales` module registers, answering from the mocks above. */
+const registerFakeSource = () =>
+    registerLocaleOverrides({
+        listLocales: (timeoutMs) => getLocalesMock({ timeout: timeoutMs }) as Promise<never>,
+        getLocaleMessages: (locale, app) =>
+            (getLocaleMessagesMock(locale, { app }) as Promise<{ messages: never }>).then(
+                (response) => response.messages
+            )
+    });
+
 beforeEach(() => {
     vi.clearAllMocks();
+    registerFakeSource();
     snapshot = [...supportedLanguages];
     getLocalesMock.mockResolvedValue(
         contractResponse(schemas.ListLocalesResponse, {
@@ -220,6 +220,24 @@ describe('fetchRemoteLocales', () => {
         getLocalesMock.mockResolvedValue(undefined);
         return expect(fetchRemoteLocales()).resolves.toEqual([]);
     });
+});
+
+describe('with no registered source', () => {
+    beforeEach(() => {
+        registerLocaleOverrides(undefined);
+    });
+
+    it('offers nothing and asks nothing: the bundled languages stand alone', () =>
+        fetchRemoteLocales().then((tags) => {
+            expect(tags).toEqual([]);
+            expect(getLocalesMock).not.toHaveBeenCalled();
+        }));
+
+    it('merges no override and asks nothing', () =>
+        fetchLocaleOverrides('it').then((overrides) => {
+            expect(overrides).toEqual({});
+            expect(getLocaleMessagesMock).not.toHaveBeenCalled();
+        }));
 });
 
 describe('fetchLocaleOverrides', () => {

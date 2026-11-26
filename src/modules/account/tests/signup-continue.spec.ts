@@ -32,7 +32,7 @@ const pushSpy = vi.fn();
 vi.mock('vue-router', () => ({
     RouterLink: { template: '<a><slot /></a>' },
     useRoute: () => ({ fullPath: '/', params: {}, query: currentQuery }),
-    useRouter: () => ({ push: pushSpy })
+    useRouter: () => ({ push: pushSpy, hasRoute: () => true })
 }));
 
 /**
@@ -65,10 +65,7 @@ const VALID_PASSWORD = 'Str0ng!Passw0rd';
 const signUp = () => {
     const wrapper = mount(Signup, {
         global: {
-            plugins: [vuetify, i18n],
-            stubs: {
-                HumanCheck: { template: '<div />' }
-            }
+            plugins: [vuetify, i18n]
         }
     });
     const passwordFields = wrapper.findAll('input[type=password]');

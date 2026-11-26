@@ -25,7 +25,7 @@ import { PackagePlus } from 'lucide-vue-next';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useProductsStore } from '../store';
 import { useSessionStore } from '@/infrastructure/session.ts';
-import { useAnalyticsConsentStore } from '@/infrastructure/analytics-consent.ts';
+import { trackProductBrowsing } from '../browsing-events.ts';
 import { notifyErrorMessages } from '@/infrastructure/utils/errors.ts';
 import { useAnyFilterChoice } from '@/ui/composables/use-any-filter-choice.ts';
 import { formatCurrency, formatDate } from '@/infrastructure/utils/formatters.ts';
@@ -73,11 +73,6 @@ const { addMessage } = useNotificationsStore();
  */
 const { watchSearchProducts, deleteProduct, hardDeleteProduct, restoreProduct, fetchFacets } =
     useProductsStore();
-
-/**
- * Reports the search to the analytics relay; a no-op until the visitor has agreed.
- */
-const { trackBrowsing } = useAnalyticsConsentStore();
 
 /**
  * Products store reactive state — filters, current page window and the facets list.
@@ -264,7 +259,7 @@ const { handleSearch: applySearch, handleReset } = useListSearch({
  */
 const handleSearch = () =>
     Promise.resolve(applySearch()).then(() =>
-        trackBrowsing({
+        trackProductBrowsing({
             event: 'products_searched',
             text: filters.value.text || undefined,
             resultCount: pageItemList.value.length,

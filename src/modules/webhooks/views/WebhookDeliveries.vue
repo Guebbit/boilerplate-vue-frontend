@@ -131,7 +131,7 @@ const handleReplay = (id: string) => {
         });
 };
 
-// The initial load: the store already holds the URL's filters, so run the first search.
+/** The initial load: the store already holds the URL's filters, so run the first search. */
 // eslint-disable-next-line @typescript-eslint/no-floating-promises -- search is the toolkit's watch-search: its onError handler reports a failure
 void search();
 </script>

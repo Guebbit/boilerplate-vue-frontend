@@ -19,6 +19,7 @@ import { server } from '../../../../tests/support/unit/msw-server.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { aTask } from '../../../../tests/support/unit/fixtures.ts';
 import type { Task } from '@types';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -186,7 +187,7 @@ describe('TaskDetail notes', () => {
  */
 const signIn = (canReadAuditLog: boolean) => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.setAbilities({
         tenant: canReadAuditLog ? [['read', 'AuditLog']] : [],
         platform: []

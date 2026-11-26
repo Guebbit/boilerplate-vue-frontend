@@ -1,7 +1,7 @@
 /**
  * @module
  * Shared type aliases for the http tier: the request/error payload shapes and the retry-loop-guard
- * config extension, referenced across `interceptors.ts`, `refresh.ts` and `index.ts`.
+ * config extension, referenced across `interceptors.ts`, `session-refresh.ts` and `index.ts`.
  */
 
 import type { AxiosRequestConfig } from 'axios';
@@ -53,7 +53,7 @@ export type AxiosResponseErrorBody = unknown;
  * refreshed once may still be stepped up once, and vice versa : each guard blocks only the
  * attempt it names, never the other.
  *
- * Optional so normal call sites never have to set either; only `refresh.ts` and `step-up.ts` do.
+ * Optional so normal call sites never have to set either; only `session-refresh.ts` and `step-up.ts` do.
  */
 export type AxiosRequestConfigWithRetry = AxiosRequestConfig & {
     /**

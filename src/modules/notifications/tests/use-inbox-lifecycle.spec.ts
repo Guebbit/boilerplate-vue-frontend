@@ -20,6 +20,7 @@ import type { SseClientCallbacks } from '@/infrastructure/create-sse-client';
 import type { Notification, SseEventName } from '@types';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { parseOrvalFixture } from '../../../../tests/support/unit/orval-fixture-schema.ts';
+import { signInForTest, signOutForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -86,7 +87,7 @@ const row = (id: string): Notification => ({
  */
 const signIn = (id = 'u1') => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id, email: `${id}@example.com`, role: 'customer' };
 };
 
@@ -225,7 +226,7 @@ describe('the end of a session', () => {
         start();
         await flushPromises();
 
-        useSessionStore().clearSession();
+        signOutForTest();
         await flushPromises();
 
         expect(close).toHaveBeenCalledTimes(1);

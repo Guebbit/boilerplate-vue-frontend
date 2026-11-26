@@ -26,10 +26,17 @@ import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { noopWatchHandle } from '../../../../tests/support/unit/watch-handle.ts';
+import { createAnalyticsEvent } from '@api';
 import type { Product as ProductType, ProductAvailability } from '@types';
 import { NO_PRODUCT_ACTIONS, aProduct } from './product-fixtures.ts';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
+
+vi.mock('@api', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@api')>()),
+    createAnalyticsEvent: vi.fn(() => Promise.resolve())
+}));
 
 /**
  * The real app router, scoped to the modules this test suite enables.
@@ -295,7 +302,7 @@ describe('a barebones product', () => {
 /** Signs the viewer in holding exactly these abilities. */
 const signInWith = (tenant: [string, string][]) => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id: 'u1', email: 'someone@example.com', role: 'customer' };
     session.setAbilities({ tenant, platform: [] });
 };
@@ -339,7 +346,10 @@ describe('the edit button', () => {
 
 describe('the page view', () => {
     it('is reported to the analytics relay once, with the product opened', () => {
-        const trackBrowsing = vi.spyOn(useAnalyticsConsentStore(), 'trackBrowsing');
+        // Lets the event through to the mocked relay call: consent is the consent store's own spec.
+        vi.spyOn(useAnalyticsConsentStore(), 'trackBrowsing').mockImplementation((send) => {
+            send().catch(() => undefined);
+        });
 
         mountProduct({
             id: 'p-viewed',
@@ -349,7 +359,7 @@ describe('the page view', () => {
             actions: NO_PRODUCT_ACTIONS
         });
 
-        expect(trackBrowsing).toHaveBeenCalledExactlyOnceWith({
+        expect(createAnalyticsEvent).toHaveBeenCalledExactlyOnceWith({
             event: 'product_viewed',
             productId: 'p-viewed'
         });
@@ -363,7 +373,7 @@ describe('the page view', () => {
  */
 const signInAsStaff = (canReadAuditLog: boolean) => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id: 'operator1', email: 'operator@example.com', role: 'admin' };
     session.setAbilities({
         tenant: canReadAuditLog ? [['read', 'AuditLog']] : [],

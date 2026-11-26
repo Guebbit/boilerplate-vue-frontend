@@ -4,11 +4,11 @@
  * person who may read tasks, wears unassigned plus mine, follows a task notice arriving in the
  * bell, and wears nothing for someone who may not read tasks or once they sign out.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { createPinia, setActivePinia } from 'pinia';
 import { effectScope, nextTick } from 'vue';
-import type { Ref } from 'vue';
+import type { EffectScope, Ref } from 'vue';
 import { flushPromises } from '@vue/test-utils';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import tasksModule from '../module.ts';
@@ -16,6 +16,7 @@ import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts
 import { server } from '../../../../tests/support/unit/msw-server.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { asStub } from '../../../../tests/support/stub.ts';
+import { signInForTest, signOutForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -27,13 +28,21 @@ let counts: { open: number; mine: number; overdue: number; unassigned: number };
 let reads: { passive: boolean }[];
 
 /**
+ * The scopes the badges run in. The registered credential is shared by every test, so a badge left
+ * running would react to the NEXT test's sign-in and read on its behalf.
+ */
+const scopes: EffectScope[] = [];
+
+/**
  * Runs the inbox navigation entry's `badge` accessor as the shell does, in a scope of its own.
  *
  * @returns The ref the shell would render.
  */
 const wireBadge = (): Ref<number | undefined> | undefined => {
     const entry = tasksModule.navigation.find(({ name }) => name === 'TaskInbox');
-    return effectScope().run(() => entry?.badge?.());
+    const scope = effectScope();
+    scopes.push(scope);
+    return scope.run(() => entry?.badge?.());
 };
 
 /**
@@ -44,9 +53,13 @@ const wireBadge = (): Ref<number | undefined> | undefined => {
 const signIn = (can: [string, string][]) => {
     const session = useSessionStore();
     session.viewer = asStub<SessionViewer>({ id: 'staff-1', email: 'sam@example.com' });
-    session.accessToken = 'tok';
+    signInForTest();
     session.setAbilities({ tenant: can, platform: [] });
 };
+
+afterEach(() => {
+    for (const scope of scopes.splice(0)) scope.stop();
+});
 
 beforeEach(() => {
     setActivePinia(createPinia());
@@ -86,7 +99,7 @@ describe('the task badge', () => {
         const badge = wireBadge();
         await flushPromises();
 
-        useSessionStore().accessToken = undefined;
+        signOutForTest();
         await flushPromises();
 
         expect(badge?.value).toBeUndefined();

@@ -11,14 +11,14 @@ The backend signs the tokens, hashes the passwords and stores the refresh token;
 
 ## Two session modes
 
-The backend keeps people signed in one of two ways, chosen per deployment by `NODE_SESSION_MODE`. The SPA has no switch of its own: `useSessionStore().loadSessionMode()` reads `GET /config` once per tab and every code path adapts. `src/infrastructure/config.ts` makes that one request and shares it with the OAuth buttons and the human check, which read their own members of the same answer. `GET /shop` is the `shop` module's own call, so the core reads nothing the removable shop owns.
+The backend keeps people signed in one of two ways, chosen per deployment by `NODE_SESSION_MODE`. The SPA has no switch of its own: the `account` module's credential store (`useCredentialStore().loadSessionMode()`) reads `GET /config` once per tab and every code path adapts. The shell knows none of this: it asks the one `session` credential the module declares (`AppModule.session`), and with no such module the app is a guest everywhere. `src/infrastructure/config.ts` makes that one request and shares it with the OAuth buttons and the human check, which read their own members of the same answer. `GET /shop` is the `shop` module's own call, so the core reads nothing the removable shop owns.
 
 | Mode            | What the SPA holds                                     | On a `401`                                       | After a reload                                                       |
 | --------------- | ------------------------------------------------------ | ------------------------------------------------ | -------------------------------------------------------------------- |
 | `jwt` (default) | an access token in memory, a rotating refresh cookie   | `POST /account/refresh`, then replay the request | `isAuth` hint cookie, then a refresh, then `GET /account`            |
 | `cookie`        | nothing readable: one `__Host-session` HttpOnly cookie | the session is over; no refresh (it is a 404)    | `isAuth` hint cookie, then `GET /account` (a `401` ends the session) |
 
-Both modes get the same `isAuth` hint cookie from the backend (it sets it beside the session cookie, with the same lifetime) and write the same `rememberMe` marker, and both use `__Host-session` as the credential cookie. `session.hasSession` answers "is a session held" in either mode; `session.isAuth` adds "and the viewer is known". Login-shaped responses (login, 2FA, step-up, password change) all go through `session.adoptSession()`, so no caller asks which mode is on. The sessions list shows when each sign-in began and, in `cookie` mode, a device label such as "Firefox on Linux".
+Both modes get the same `isAuth` hint cookie from the backend (it sets it beside the session cookie, with the same lifetime) and write the same `rememberMe` marker, and both use `__Host-session` as the credential cookie. The core store's `hasSession` answers "is a session held" in either mode, by asking the credential; `isAuth` adds "and the viewer is known". Login-shaped responses (login, 2FA, step-up, password change) all go through the credential store's `adoptSession()`, so no caller asks which mode is on. The sessions list shows when each sign-in began and, in `cookie` mode, a device label such as "Firefox on Linux".
 
 ```mermaid
 flowchart TD
@@ -112,13 +112,13 @@ flowchart TD
   not refresh again: it is replayed with the newer token, or as a guest when no session is left. A
   request that sent no token still takes the refresh, so a call made before the session restore
   finished is rescued.
-- The notice is the session store's own, one per ending (the refresh is single-flight), and is
+- The notice is the credential store's own, one per ending (the refresh is single-flight), and is
   not repeated per request. A refresh that failed in passing keeps the session and replays nothing.
 
 ### A staff session has a lifetime cap, and the idle prompt warns about it
 
 The server ends a staff session after its idle timeout, and also after a maximum length that
-activity cannot extend. `IdleSessionDialog.vue` counts both down from the server's own seconds (not
+activity cannot extend. `src/modules/account/components/IdleSessionDialog.vue` counts both down from the server's own seconds (not
 the browser clock) and opens two minutes before whichever ends first:
 
 - **Idle:** "Stay signed in" is a touch and keeps the session.
@@ -130,19 +130,21 @@ The server enforces both limits either way; the dialog is the courtesy.
 
 ## Where token logic lives
 
-| Concern                            | File                                                                                                                                                  |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Token storage + session state      | `src/infrastructure/session.ts` — the mode, the token or cookie session, a `{ id, email, role, … }` projection, and the caller's own rules            |
-| The visitor's own account record   | `src/modules/account/stores/profile.ts`                                                                                                               |
-| Attaching Bearer token to requests | `src/infrastructure/http/interceptors.ts` (request interceptor)                                                                                       |
-| Handling `401` responses           | `src/infrastructure/http/refresh.ts` (refresh and replay in `jwt` mode, end the session in `cookie` mode; a replay as a guest once the session ended) |
-| Restoring auth on page reload      | `src/app/guards/authentications.ts` → `tryRestoreAuth`                                                                                                |
-| Route guards                       | `src/app/guards/authentications.ts` → `canAccess`, `enforceRouteAccess`                                                                               |
+| Concern                                                | File                                                                                                                                                                                          |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Token or cookie session, refresh, idle clock, sign-out | `src/modules/account/stores/credential.ts` — the mode, the token or cookie session, the idle and lifetime clocks, cross-tab sync                                                              |
+| Who is signed in                                       | `src/infrastructure/session.ts` — a `{ id, email, role, … }` projection, the caller's own rules, `isAuth`, and the `SessionCredential` a module registers                                     |
+| What account hands the shell                           | `src/modules/account/module.ts` — the `session` credential: `authorize`, `restore`, `onUnauthorized`, `noteActivity`, `persistLocale`                                                         |
+| The visitor's own account record                       | `src/modules/account/stores/profile.ts`                                                                                                                                                       |
+| Attaching Bearer token to requests                     | `src/infrastructure/http/interceptors.ts` (request interceptor) → the credential's `authorize`                                                                                                |
+| Handling `401` responses                               | `src/modules/account/session-refresh.ts` → the credential's `onUnauthorized` (refresh and replay in `jwt` mode, end the session in `cookie` mode; a replay as a guest once the session ended) |
+| Restoring auth on page reload                          | `src/app/guards/authentications.ts` → `tryRestoreAuth` → the credential's `restore`, on every navigation                                                                                      |
+| Route guards                                           | `src/app/guards/authentications.ts` → `enforceRouteAccess`, which asks `canAccess` (`src/kernel/route-access.ts`)                                                                             |
 
 ## Route guards
 
 A route declares its requirement once, on its own record; `enforceRouteAccess` runs globally in
-`router.beforeEach` and applies `canAccess` to it. There is no `isAuth`/`isGuest` guard — one
+`router.beforeEach` and applies `canAccess` (`src/kernel/route-access.ts`) to it. There is no `isAuth`/`isGuest` guard — one
 predicate covers every case, and `AppNavigation` calls the same one to decide whether to show a
 link, so a visible link can never bounce you.
 
@@ -221,7 +223,10 @@ turn it on. Once on, `POST /account/signup`, `POST /account/password/reset` and 
 always require an `antibot-challenge-token` header; `POST /account/login` and
 `POST /payments/:id/confirm` only require it after a prior failure.
 
-`src/ui/organisms/HumanCheck.vue` is the one provider-neutral component every gated form mounts:
+`src/modules/antibot/components/HumanCheck.vue` is the one provider-neutral component every gated form
+renders. The `antibot` module contributes it to the `human-check` slot, and each form renders what the
+slot holds (`useSlot('human-check')`) and listens for its `solved` event, so a form never imports the
+widget:
 
 ```mermaid
 flowchart TD
@@ -229,24 +234,24 @@ flowchart TD
     B -->|provider: none| C[Renders nothing]
     B -->|provider: altcha| D[altcha-widget web component]
     B -->|provider: turnstile| E[Cloudflare vendor script + render]
-    D --> F[Solved token exposed as .token]
+    D --> F[Solved token emitted as the solved event]
     E --> F
     F --> G["Hosting form: withAntibotToken(token, options)"]
     G --> H[antibot-challenge-token header on submit]
 ```
 
-| Concern                                       | File                                                                                                      |
-| --------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| The widget itself                             | `src/ui/organisms/HumanCheck.vue`                                                                         |
-| Header attach + 403 detection                 | `src/infrastructure/http/antibot.ts`                                                                      |
-| Always-guarded forms (signup, reset, contact) | Mount `<HumanCheck>` unconditionally                                                                      |
-| Conditionally-guarded forms (login, payment)  | Mount `<HumanCheck>` only after `ANTIBOT_VERIFICATION_FAILED`, then let the visitor retry the same submit |
+| Concern                                       | File                                                                                                 |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| The widget itself                             | `src/modules/antibot/components/HumanCheck.vue`                                                      |
+| Header attach + 403 detection                 | `src/infrastructure/http/antibot.ts`                                                                 |
+| Always-guarded forms (signup, reset, contact) | Render the `human-check` slot unconditionally                                                        |
+| Conditionally-guarded forms (login, payment)  | Render the slot only after `ANTIBOT_VERIFICATION_FAILED`, then let the visitor retry the same submit |
 
 **Why `altcha` is the one npm dependency.** It is the official web component for the backend's
 self-hosted `altcha` provider — same project family as the backend's `altcha-lib` — MIT-licensed,
 actively maintained, and typed. Its `Challenge`/`ChallengeParameters` types match the backend's
 `AntibotChallenge` contract schema field-for-field, so `HumanCheck.vue` fetches a challenge through
-the generated client and hands it straight to the widget's `.configure()`, no translation layer.
+the generated client (`src/modules/antibot/challenge.ts`) and hands it straight to the widget's `.configure()`, no translation layer.
 **Turnstile gets no wrapper**: it is one vendor `<script>` tag and one `window.turnstile.render()`
 call, not worth a dependency — see `docs/reference/package-dependencies.md`.
 

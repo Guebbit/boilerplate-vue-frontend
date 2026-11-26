@@ -508,20 +508,45 @@ const centreOf = (element: Element, page: Page): { x: number; y: number } => {
     return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
 };
 
+/**
+ * Whether `element` sits inside the visible part of the screen and of every box that clips or
+ * scrolls its content. A control past the edge of a scrolling box is not covered by what is drawn
+ * there; it is scrolled to first, as a visitor would.
+ */
+const isInView = (element: Element, page: Page): boolean => {
+    const box = element.getBoundingClientRect();
+    if (box.left < 0 || box.top < 0 || box.right > page.width || box.bottom > page.height)
+        return false;
+    for (
+        let ancestor = element.parentElement;
+        ancestor && ancestor !== page.win.document.body;
+        ancestor = ancestor.parentElement
+    ) {
+        const { overflowX, overflowY } = page.win.getComputedStyle(ancestor);
+        if (overflowX === 'visible' && overflowY === 'visible') continue;
+        const clip = ancestor.getBoundingClientRect();
+        if (
+            box.left < clip.left ||
+            box.top < clip.top ||
+            box.right > clip.right ||
+            box.bottom > clip.bottom
+        )
+            return false;
+    }
+    return true;
+};
+
 /** Judges one control: reachable by scrolling something the user can scroll, and not covered. */
 const judgeControl = (
     element: Element,
     page: Page,
     scrollers: readonly Scroller[]
 ): Hit | undefined => {
-    const box = element.getBoundingClientRect();
-    const inView =
-        box.left >= 0 && box.top >= 0 && box.right <= page.width && box.bottom <= page.height;
     /**
      * Focus scrolls to a control and honours `scroll-padding`; so does this. Only when needed:
      * most controls are in view, and the scroll is the expensive step.
      */
-    if (!inView)
+    if (!isInView(element, page))
         element.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
     if (
         movedScrollers(scrollers).some(

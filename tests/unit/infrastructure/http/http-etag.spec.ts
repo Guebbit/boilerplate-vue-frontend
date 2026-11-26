@@ -3,7 +3,7 @@
  * on the next write, the write's own answer replaces it, an action without a tag forgets it, and a
  * refusal reaches the caller as the API's 412.
  *
- * Against a real HTTP server (MSW's node interceptor) for the same reason `http-refresh.spec.ts`
+ * Against a real HTTP server (MSW's node interceptor) for the same reason `session-refresh.spec.ts`
  * is: what matters is what ARRIVED at the server, and the interceptors' registration order on the
  * shared instance — neither is observable from a stubbed adapter. `etag.spec.ts` covers the same
  * rules on the two interceptors alone.

@@ -2,7 +2,7 @@
  * URL → pathname normalisation — `src/infrastructure/http/url.ts`.
  *
  * Two consumers match against this: the response-schema table's anchored route patterns and
- * `refresh.ts`'s excluded-paths set. Both are exact-shape comparisons, so every normalisation here
+ * `session-refresh.ts`'s excluded-paths set. Both are exact-shape comparisons, so every normalisation here
  * — the query string, the leading slash, the absolute-URL case — is the difference between a route
  * being recognised and being silently skipped.
  */

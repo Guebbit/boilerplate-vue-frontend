@@ -105,8 +105,10 @@ const {
     { items: [] },
     schema,
     {
-        // The `<form>` lives in `FormCard`; read through a getter so the element is resolved when a
-        // failed submit actually needs it, not while the card is still mounting.
+        /**
+         * The `<form>` lives in `FormCard`; read through a getter so the element is resolved when a
+         * failed submit actually needs it, not while the card is still mounting.
+         */
         // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-member-access -- TypeScript-ESLint cannot fully resolve a template ref's Vue SFC instance type (InstanceType<typeof FormCard>), even with `formElement` explicitly exposed via FormCard.vue's own defineExpose
         formElement: () => card.value?.formElement,
         revalidateOn: locale,
@@ -245,7 +247,7 @@ const submitForm = () => {
             .then((created) => {
                 markSaved();
                 addMessage(t('order-create-page.success-create'));
-                // Fire-and-forget: a NavigationFailure must not turn a completed create into an error.
+                /** Fire-and-forget: a NavigationFailure must not turn a completed create into an error. */
                 // eslint-disable-next-line @typescript-eslint/no-floating-promises -- vue-router reports a failed navigation through router.onError (app/router/index.ts)
                 void router.push(
                     routerLinkI18n({ name: 'OrderTarget', params: { id: created.id } })

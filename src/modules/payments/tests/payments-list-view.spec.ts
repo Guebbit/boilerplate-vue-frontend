@@ -17,6 +17,7 @@ import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { aPayment } from './payment-fixtures.ts';
 import { emitOn } from '../../../../tests/support/unit/mounted-vm.ts';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -144,7 +145,7 @@ describe('PaymentsList — the drawer and the reference lookup', () => {
         expect(hidden.findComponent({ name: 'OrderReferenceSearch' }).exists()).toBe(false);
 
         const session = useSessionStore();
-        session.accessToken = 'test-token';
+        signInForTest();
         session.viewer = { id: 'u1', email: 'operator@example.com', role: 'owner' };
         session.setAbilities({ tenant: [['create', 'Payment']], platform: [] });
         const shown = await mountAt('/en/sales/payments');
@@ -153,7 +154,7 @@ describe('PaymentsList — the drawer and the reference lookup', () => {
 
     it('jumps to the order’s edit page when the lookup finds one', async () => {
         const session = useSessionStore();
-        session.accessToken = 'test-token';
+        signInForTest();
         session.viewer = { id: 'u1', email: 'operator@example.com', role: 'owner' };
         session.setAbilities({ tenant: [['create', 'Payment']], platform: [] });
         const wrapper = await mountAt('/en/sales/payments');

@@ -22,6 +22,7 @@ const UNISSUED_TOKEN = 'a-token-nobody-issued';
 
 sweepA11y('account — guest', [
     ['login', '/en/login'],
+    ['terms', '/en/terms'],
     ['signup', '/en/signup'],
     ['password reset', '/en/password-reset'],
     ['password reset confirm', `/en/password-reset/confirm#token=${UNISSUED_TOKEN}`],

@@ -13,6 +13,7 @@
 import type { AppModule } from '@/kernel/registry';
 import account from '@/modules/account/module';
 import addresses from '@/modules/addresses/module';
+import antibot from '@/modules/antibot/module';
 import apiKeys from '@/modules/api-keys/module';
 import cart from '@/modules/cart/module';
 import delivery from '@/modules/delivery/module';
@@ -27,6 +28,7 @@ import products from '@/modules/products/module';
 import returns from '@/modules/returns/module';
 import shop from '@/modules/shop/module';
 import shopTasks from '@/modules/shop-tasks/module';
+import site from '@/modules/site/module';
 import stats from '@/modules/stats/module';
 import stockAlerts from '@/modules/stock-alerts/module';
 import tasks from '@/modules/tasks/module';
@@ -40,6 +42,7 @@ import wishlist from '@/modules/wishlist/module';
 export const enabledModules: AppModule[] = [
     account,
     addresses,
+    antibot,
     apiKeys,
     cart,
     delivery,
@@ -54,6 +57,7 @@ export const enabledModules: AppModule[] = [
     returns,
     shop,
     shopTasks,
+    site,
     stats,
     stockAlerts,
     tasks,

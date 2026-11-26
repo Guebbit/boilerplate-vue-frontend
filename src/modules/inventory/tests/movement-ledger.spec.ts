@@ -20,6 +20,7 @@ import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules
 import { asStub } from '../../../../tests/support/stub';
 import type { StockMovement } from '@types';
 import { NO_PRODUCT_ACTIONS } from '@/modules/products/tests/product-fixtures.ts';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -209,7 +210,7 @@ describe('MovementLedger URL state', () => {
 describe('MovementLedger sweep', () => {
     it('sweeps once when the button is pressed twice before the first answer', async () => {
         const session = useSessionStore();
-        session.accessToken = 'test-token';
+        signInForTest();
         session.viewer = { id: 'u1', email: 'staff@example.com', role: 'admin' };
         session.setAbilities({ tenant: [['sweep', 'StockLevel']], platform: [] });
         const sweep = vi.spyOn(useInventoryStore(), 'sweep').mockResolvedValue(0);

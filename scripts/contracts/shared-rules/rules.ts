@@ -163,7 +163,7 @@ export const SHARED_RULES = {
         inputs: ['shared/rules/static-pages.yaml'],
         schema: staticPagesSchema,
         generate: {
-            out: 'src/app/utils/static-pages.generated.ts',
+            out: 'src/infrastructure/static-pages.generated.ts',
             exports: [
                 {
                     exportName: 'STATIC_PAGE_NAMES',

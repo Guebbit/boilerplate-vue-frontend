@@ -88,9 +88,9 @@ Details that matter when a finding looks wrong:
   the content leaves its container, not every descendant.
 - **Modal scope.** While a dialog, menu or temporary drawer is open, `covered` checks only the
   controls inside it. The rest of the page is behind a scrim by design.
-- **Scrolling to look.** A control outside the screen is scrolled into view first, as focus would
-  (`scroll-padding` is honoured). If that moves a box whose overflow is hidden, the control was
-  unreachable. Every scroll offset is put back afterwards.
+- **Scrolling to look.** A control outside the screen, or past the edge of a box it sits in, is
+  scrolled into view first, as focus would (`scroll-padding` is honoured). If that moves a box
+  whose overflow is hidden, the control was unreachable. Every scroll offset is put back afterwards.
 - **A tall control.** The point tested is the centre of the part that is on screen.
 
 ### The focus walk

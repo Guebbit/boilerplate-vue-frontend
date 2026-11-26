@@ -11,6 +11,7 @@ import { createPinia, setActivePinia } from 'pinia';
 
 import { useAccountAuthStore } from '../stores/auth.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
+import { useCredentialStore } from '../stores/credential.ts';
 import { orvalMutator } from '@/infrastructure/http';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { parseOrvalFixture } from '../../../../tests/support/unit/orval-fixture-schema.ts';
@@ -88,7 +89,7 @@ describe('login — the mfa branch', () => {
             .login('ada@example.com', 'hunter2hunter2')
             .then(() => {
                 const session = useSessionStore();
-                expect(session.accessToken).toBeUndefined();
+                expect(useCredentialStore().accessToken).toBeUndefined();
                 expect(session.viewer).toBeUndefined();
                 expect(session.isAuth).toBe(false);
             });

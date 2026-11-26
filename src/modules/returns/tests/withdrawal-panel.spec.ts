@@ -19,6 +19,7 @@ import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules
 import { aReturn } from './return-fixtures.ts';
 import { emitOn } from '../../../../tests/support/unit/mounted-vm.ts';
 import type { ReturnOptions, WithdrawBlockedReason } from '@types';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -86,7 +87,7 @@ const mountPanel = (
  */
 const signInWith = (tenant: [string, string][]) => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id: 'u2', email: 'staff@example.com', role: 'owner' };
     session.setAbilities({ tenant, platform: [] });
 };

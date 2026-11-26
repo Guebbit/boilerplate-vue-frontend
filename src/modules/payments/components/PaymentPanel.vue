@@ -21,7 +21,7 @@ import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { formatCurrency, formatDateTime } from '@/infrastructure/utils/formatters.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
-import HumanCheck from '@/ui/organisms/HumanCheck.vue';
+import { useSlot } from '@/kernel/slots.ts';
 import { withAntibotToken, isAntibotVerificationFailed } from '@/infrastructure/http/antibot.ts';
 import { usePaymentsStore } from '../store.ts';
 import PaymentStatusChip from './PaymentStatusChip.vue';
@@ -205,13 +205,19 @@ const {
 /**
  * The human-challenge widget, shown only once rung 3 has actually engaged — `paymentDeclineChallengeGate`
  * only mounts `humanChallengeGate` once this account already has a prior decline on this order,
- * never on a first attempt. Read for its solved token on the retry below.
+ * never on a first attempt. Whatever the `human-check` slot holds renders there; its `solved`
+ * event fills {@link antibotToken}.
  */
-const humanCheck = ref<InstanceType<typeof HumanCheck>>();
+const humanChecks = useSlot('human-check');
+
+/**
+ * The token the human check emitted, `undefined` until the visitor solves it.
+ */
+const antibotToken = ref<string>();
 
 /**
  * Whether the last confirm was refused for a missing/invalid challenge token — the signal to show
- * {@link humanCheck} inline instead of the generic blocked-panel message.
+ * the human check inline instead of the generic blocked-panel message.
  */
 const requiresHumanCheck = ref(false);
 
@@ -219,27 +225,28 @@ const requiresHumanCheck = ref(false);
  * Pays the order with the chosen method, notifies the result, and tells the parent to re-read the
  * order once it actually settles. A decline rejects; an in-flight answer does not, and leaves the
  * panel showing the next step. An `ANTIBOT_VERIFICATION_FAILED` refusal instead reveals
- * {@link humanCheck}, so the visitor solves it and presses "pay" again with the same method.
+ * the human check, so the visitor solves it and presses "pay" again with the same method.
  */
 const submitPayment = () => {
     clearPaymentError();
-    return (
-        paymentsStore
-            // eslint-disable-next-line @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access -- TypeScript-ESLint cannot fully resolve a template ref's Vue SFC instance type (InstanceType<typeof HumanCheck>), even with `token` explicitly exposed via HumanCheck.vue's own defineExpose
-            .payForOrder(orderId, paymentMethodRef.value, withAntibotToken(humanCheck.value?.token))
-            .then(() => {
-                requiresHumanCheck.value = false;
-                announceIfSettled();
-            })
-            .catch((error: unknown) => {
-                if (isAntibotVerificationFailed(error)) {
-                    requiresHumanCheck.value = true;
-                    reportPaymentError(error);
-                    return;
-                }
+    return paymentsStore
+        .payForOrder(
+            orderId,
+            paymentMethodRef.value,
+            withAntibotToken(requiresHumanCheck.value ? antibotToken.value : undefined)
+        )
+        .then(() => {
+            requiresHumanCheck.value = false;
+            announceIfSettled();
+        })
+        .catch((error: unknown) => {
+            if (isAntibotVerificationFailed(error)) {
+                requiresHumanCheck.value = true;
                 reportPaymentError(error);
-            })
-    );
+                return;
+            }
+            reportPaymentError(error);
+        });
 };
 
 /**
@@ -307,7 +314,15 @@ watch(
         <form v-if="payable" novalidate @submit.prevent="submitPayment">
             <template v-if="cardOffered && TestCardPicker">
                 <TestCardPicker v-model="paymentMethodRef" :disabled="loading" />
-                <HumanCheck v-if="requiresHumanCheck" ref="humanCheck" class="mb-3" />
+                <template v-if="requiresHumanCheck">
+                    <component
+                        :is="check"
+                        v-for="(check, index) in humanChecks"
+                        :key="index"
+                        class="mb-3"
+                        @solved="antibotToken = $event"
+                    />
+                </template>
                 <v-btn type="submit" color="primary" data-test="payment-submit" :disabled="loading">
                     {{ t('payments-panel.button-pay') }}
                 </v-btn>

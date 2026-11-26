@@ -18,6 +18,7 @@ import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 import { aReturn } from './return-fixtures.ts';
 import type { Return } from '@types';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -54,7 +55,7 @@ beforeEach(() => {
  */
 const signInAs = (canRefund: boolean) => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id: 'u2', email: 'staff@example.com', role: 'owner' };
     session.setAbilities({
         tenant: [['receive', 'Return'], ...(canRefund ? [['create', 'Refund']] : [])],
@@ -718,7 +719,7 @@ describe('ReturnStaffActions', () => {
         expect(buyerView.wrapper.find('[data-test=return-restocked]').exists()).toBe(false);
 
         const session = useSessionStore();
-        session.accessToken = 'test-token';
+        signInForTest();
         session.viewer = { id: 'u2', email: 'staff@example.com', role: 'owner' };
         session.setAbilities({ tenant: [['read', 'Return']], platform: [] });
         const staffView = mountActions(received);

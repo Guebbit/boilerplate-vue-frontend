@@ -1,7 +1,7 @@
 /**
  * Router wiring.
  *
- * `tests/unit/app/guards/authentications.spec.ts` proves `canAccess` decides correctly. This
+ * `tests/unit/kernel/route-access.spec.ts` proves `canAccess` decides correctly. This
  * proves the enforcement is actually *attached*, and that every route declares the requirement it
  * should — a route that quietly loses its `meta.access` is indistinguishable from a public one.
  *
@@ -107,7 +107,7 @@ describe('document title and announcer', () => {
      * Every route that renders a page declares a title. The shell's own records are the ones
      * a platform spec may name; each module pins its own in `src/modules/<name>/tests/routes.spec.ts`.
      */
-    it.each(['Home', 'StaticAbout', 'StaticFaq', 'StaticTerms', 'StaticPrivacy', 'Error'])(
+    it.each(['Home', 'StaticAbout', 'StaticFaq', 'Error'])(
         'declares a title on the %s route',
         (name) =>
             loadRouter().then((router) => {
@@ -291,10 +291,11 @@ describe('static prose pages', () => {
         )
     );
 
+    // Terms lives with `account` and Privacy with `site`: their routes are the modules', spliced in.
     it.each([
         ['terms', 'StaticTerms'],
         ['privacy', 'StaticPrivacy']
-    ])('serves /%s as the route named %s, with its own component', (page, name) =>
+    ])('serves /%s as the route named %s, from its module', (page, name) =>
         loadRouter().then((router) =>
             router.push(`/en/${page}`).then(() => {
                 expect(router.currentRoute.value.name).toBe(name);

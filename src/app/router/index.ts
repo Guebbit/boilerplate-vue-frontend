@@ -26,7 +26,7 @@ import { logger } from '@/infrastructure/utils/logger.ts';
 
 import { assertUniqueRoutes, collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
-import { staticPageRouteName } from '@/app/utils/static-pages.ts';
+import { staticPageRouteName } from '@/infrastructure/static-pages.ts';
 import { brandName } from '@/app/utils/branding.ts';
 
 /*
@@ -42,7 +42,7 @@ import { brandName } from '@/app/utils/branding.ts';
 const moduleRoutes = collectModuleRoutes(enabledModules);
 
 /**
- * The shop's own routes under `/:locale` — Home, the five prose pages, and the Error shell —
+ * The shop's own routes under `/:locale` — Home, the About and FAQ pages, and the Error shell —
  * named separately from `moduleRoutes` so {@link assertUniqueRoutes} can check both against each
  * other below, and shared with `router.spec.ts`'s "app + module" duplicate-route cases.
  */
@@ -54,9 +54,10 @@ const shellChildRoutes: RouteRecordRaw[] = [
         component: () => import('@/app/views/Home.vue')
     },
     /*
-     * The shop's prose pages, one component each — every word comes from the dictionary, the
-     * structure (feature grid, FAQ topics, legal clauses) from the component. Declared by the
-     * shell rather than a module because they are about the SHOP, not a domain.
+     * The shop's prose pages the shell keeps, one component each — every word comes from the
+     * dictionary, the structure (feature grid, FAQ topics) from the component. About the SHOP, not a
+     * domain. Terms lives with `account` (it owns the sign-up checkbox), Privacy and Legal with
+     * `site`, which knows who runs the shop.
      */
     {
         path: 'about',
@@ -69,24 +70,6 @@ const shellChildRoutes: RouteRecordRaw[] = [
         name: staticPageRouteName('faq'),
         meta: { title: 'static-pages.faq.title' },
         component: () => import('@/app/views/FaqPage.vue')
-    },
-    {
-        path: 'terms',
-        name: staticPageRouteName('terms'),
-        meta: { title: 'static-pages.terms.title' },
-        component: () => import('@/app/views/TermsPage.vue')
-    },
-    {
-        path: 'privacy',
-        name: staticPageRouteName('privacy'),
-        meta: { title: 'static-pages.privacy.title' },
-        component: () => import('@/app/views/PrivacyPage.vue')
-    },
-    {
-        path: 'legal',
-        name: staticPageRouteName('legal'),
-        meta: { title: 'static-pages.legal.title' },
-        component: () => import('@/app/views/LegalPage.vue')
     },
     {
         path: 'error/:status/:message?',
@@ -268,8 +251,10 @@ const readLocaleParameter = ({ params }: RouteLocationNormalized): string | unde
 registerStaleDeployRecovery(globalThis);
 
 router.onError((error: Error, to: RouteLocationNormalized) => {
-    // Report unhandled router errors to Grafana Faro (if initialised) so they
-    // are visible in the error dashboard rather than silently swallowed.
+    /**
+     * Report unhandled router errors to Grafana Faro (if initialised) so they
+     * are visible in the error dashboard rather than silently swallowed.
+     */
     // eslint-disable-next-line no-restricted-syntax -- an analytics/observability failure must never abort a navigation; the catch reports and lets the route proceed
     try {
         useObservabilityStore().captureException(error);

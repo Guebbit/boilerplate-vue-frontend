@@ -20,6 +20,7 @@ import { nextRenderTick } from '../../../../tests/support/unit/mounted-vm.ts';
 import type { CartResponse, Product, ProductAvailability } from '@types';
 import { clearAvailability, recordAvailability } from '@/modules/products';
 import { NO_PRODUCT_ACTIONS } from '@/modules/products/tests/product-fixtures.ts';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 // The shop states the backorder promise; these cases are about the wording around it.
 vi.mock('@/modules/shop', async (importOriginal) => {
@@ -77,7 +78,7 @@ const IN_STOCK: Product = {
  */
 const signIn = () => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id: 'u1', email: 'shopper@example.com', role: 'customer' };
 };
 

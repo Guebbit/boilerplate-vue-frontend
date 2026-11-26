@@ -234,5 +234,41 @@
             "error-provider_error": "Something went wrong signing you in. Please try again.",
             "link-back-to-login": "Back to login"
         }
+    },
+    "reauth-dialog": {
+        "title": "Confirm it's you",
+        "intro": "This action needs a recent password check. Enter your password to continue.",
+        "label-password": "Password",
+        "button-submit": "Confirm",
+        "error-wrong-password": "That password is not right. Try again.",
+        "intro-email": "This action needs a recent confirmation. Your account has no password, so we email you a code instead.",
+        "label-code": "Code from the email",
+        "button-send": "Send code",
+        "button-send-wait": "Send again in {seconds}s",
+        "sent": "Code sent. Check your inbox.",
+        "error-wrong-code": "That code is not right. Check it and try again.",
+        "label-otp": "Two-factor code",
+        "hint-otp": "From your authenticator app, or one of your backup codes.",
+        "no-method": "This account has no password and no way to email a code. Reset the password from the sign-in page to set one."
+    },
+    "verification-banner": {
+        "message": "Your email address is not verified yet. Check your inbox, or resend the link.",
+        "button-resend": "Resend",
+        "button-resend-wait": "Resend in {seconds}s",
+        "sent": "Verification email sent, check your inbox."
+    },
+    "staff-enrollment-banner": {
+        "message": "Your staff role is switched off until you set up an authenticator app. You can still shop as a customer.",
+        "button": "Set up now"
+    },
+    "idle-session": {
+        "title": "Still there?",
+        "message": "For your security this session ends after a period of inactivity. It ends in {time}.",
+        "button-stay": "Stay signed in",
+        "button-leave": "Sign out",
+        "ended": "Your session ended after a period of inactivity. Please sign in again.",
+        "lifetime-title": "Your session is about to end",
+        "lifetime-message": "For your security a session has a maximum length, however active you are. This one ends in {time}. Save your work now, then sign in again.",
+        "button-dismiss": "I'll save my work"
     }
 }

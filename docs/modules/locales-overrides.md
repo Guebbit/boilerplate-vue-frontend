@@ -61,11 +61,10 @@ translated yet.
 | **Author**   | this module's four screens           | an admin, occasionally       |
 
 ::: tip Which is why deleting this module costs so little
-The four admin screens go. **Every language already translated keeps rendering**, because rendering
-runs through the consumer half, which sits in `infrastructure` and knows nothing about this folder.
-
-The two reads this module shares with the boot path — `GET /locales` and
-`GET /locales/{tag}/messages` — stay registered down there for exactly that reason.
+The four admin screens go, and with them the two reads of the overrides — `GET /locales` and
+`GET /locales/{tag}/messages` — which this module registers on its manifest (`localeOverrides`) for
+the consumer half. **Every language already bundled keeps rendering**: the consumer half sits in
+`infrastructure`, knows nothing about this folder, and with no registered reads asks nothing.
 :::
 
 ## The trap: existing is not the same as answerable

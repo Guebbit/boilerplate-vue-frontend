@@ -14,6 +14,7 @@ import { useSessionStore } from '@/infrastructure/session.ts';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -30,7 +31,7 @@ beforeEach(() => {
  */
 const mountFieldAs = (abilities: [string, string][]) => {
     const session = useSessionStore();
-    session.accessToken = 'test-token';
+    signInForTest();
     session.viewer = { id: 'u1', email: 'staff@example.com', role: 'editor' };
     session.setAbilities({ tenant: abilities, platform: [] });
     const receive = vi.spyOn(useInventoryStore(), 'receive').mockResolvedValue(undefined);

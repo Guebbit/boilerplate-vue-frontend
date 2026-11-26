@@ -10,7 +10,11 @@ import { createApp, watch } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import { i18n, loadBundledDictionary } from '@/i18n';
-import { mergeRemoteLocales, withLocaleOverrides } from '@/infrastructure/locale-overrides.ts';
+import {
+    mergeRemoteLocales,
+    registerLocaleOverrides,
+    withLocaleOverrides
+} from '@/infrastructure/locale-overrides.ts';
 import { useAnalyticsConsentStore } from '@/infrastructure/analytics-consent.ts';
 import { queryClient } from '@/infrastructure/query-client.ts';
 
@@ -29,18 +33,20 @@ import '@fontsource/roboto/700.css';
 import '@/styles/main.css';
 import vuetify from '@/ui/vuetify/index.ts';
 import { logger } from '@/infrastructure/utils/logger.ts';
-import { useSessionStore } from '@/infrastructure/session.ts';
+import { registerSessionCredential, useSessionStore } from '@/infrastructure/session.ts';
 import { loadResponseSchemas } from '@/infrastructure/http/response-schema-map.ts';
 import { shouldValidateResponses } from '@/infrastructure/http/validate.ts';
 import { installHttpInterceptors } from '@/infrastructure/http/install.ts';
 import { registerLocaleContributors } from '@/i18n';
 import {
+    collectModuleLocaleOverrides,
     collectModuleLocales,
     collectModuleAuditTargets,
     collectModuleEventTargets,
     collectModuleNotices,
     collectModuleRecordRoutes,
     collectModuleResponseSchemas,
+    collectModuleSession,
     collectModuleSlots,
     runModuleSetups
 } from '@/kernel/registry.ts';
@@ -68,6 +74,10 @@ import { enabledModules } from '@/modules.ts';
  * mount below.
  */
 registerLocaleContributors(collectModuleLocales(enabledModules));
+// The runtime-override reads, declared by the module that owns them; none means bundled languages only.
+registerLocaleOverrides(collectModuleLocaleOverrides(enabledModules));
+// How a session is proved: declared by the module that owns the sign-in; none means a guest-only app.
+registerSessionCredential(collectModuleSession(enabledModules));
 /**
  * The axios interceptors (auth, etag, download, step-up) read the session store, so the http tier
  * cannot register them itself without a cycle: this is where they are wired, before any request.
@@ -203,16 +213,9 @@ const bootstrapApp = () =>
 
             /**
              * Each module's own boot work (the shop's settings: currency for every price label and
-             * input); fire-and-forget, and never rejects.
+             * input; account's read of the public config); fire-and-forget, and never rejects.
              */
             runModuleSetups(enabledModules);
-
-            // The public config (`GET /config`: session mode, OAuth providers, human check), read
-            // once at boot with the module boot work above. A sign-in on a fresh tab adopts its session by the
-            // mode, and no `isAuth` cookie exists yet to trigger the read in the restore guard.
-            // Every other reader shares this one request; never rejects.
-            // eslint-disable-next-line @typescript-eslint/no-floating-promises -- loadSessionMode never rejects (a failed read is dropped and retried)
-            void useSessionStore().loadSessionMode();
 
             /**
              * The language manifest differs per caller (staff also see draft languages), but the
