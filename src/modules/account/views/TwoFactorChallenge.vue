@@ -202,7 +202,7 @@ onUnmounted(twoFactor.clearChallenge);
 
 <template>
     <div v-if="challenge || lockedOut" id="two-factor-challenge-page">
-        <v-card class="mx-auto mt-16 w-full max-w-md p-8">
+        <v-card class="narrow-column max-w-md p-8">
             <template v-if="lockedOut">
                 <InlineErrorAlert
                     :message="t('two-factor-challenge-page.locked-out')"

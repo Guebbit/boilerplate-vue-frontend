@@ -400,7 +400,7 @@ const cancelPendingEmail = () => {
 
 <template>
     <div id="profile-page">
-        <v-card class="mx-auto mt-10 w-full max-w-xl p-8">
+        <v-card class="narrow-column max-w-xl p-8">
             <ProfileAvatar />
 
             <form ref="formElement" novalidate @submit.prevent="submitForm">
@@ -553,7 +553,7 @@ const cancelPendingEmail = () => {
             <ProfileTwoFactor />
         </v-card>
 
-        <div class="mx-auto my-10 grid w-full max-w-xl gap-6">
+        <div class="narrow-column mt-6 grid max-w-xl gap-6">
             <ProfileConnectedAccounts />
             <ProfileSessions />
             <component :is="section" v-for="(section, index) in profileSections" :key="index" />

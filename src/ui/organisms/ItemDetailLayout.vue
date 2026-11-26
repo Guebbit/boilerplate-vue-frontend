@@ -26,15 +26,13 @@ const slots = useSlots();
 
 <template>
     <section
-        class="mx-auto flex w-full max-w-6xl flex-col gap-6"
+        class="flex w-full flex-col gap-6"
         :style="{ '--detail-accent': `var(--v-theme-${accent ?? 'primary'})` }"
     >
-        <!-- hero + stat cards -->
-        <div class="grid gap-6 lg:grid-cols-detail">
-            <slot name="hero" />
-            <div v-if="slots.stats" class="grid grid-cols-tiles gap-4">
-                <slot name="stats" />
-            </div>
+        <!-- hero, then the stat tiles in one row under it: beside it they stretched the hero -->
+        <slot name="hero" />
+        <div v-if="slots.stats" class="grid grid-cols-tiles gap-4">
+            <slot name="stats" />
         </div>
 
         <!-- main card + optional aside -->

@@ -42,7 +42,7 @@ const paragraphs = computed(() => staticPageParagraphs(tm, rt, 'static-pages.pri
 
 <template>
     <div id="static-page-privacy">
-        <v-card class="mx-auto mt-10 w-full max-w-4xl p-8">
+        <v-card class="narrow-column max-w-4xl p-8">
             <OperatorIdentityBlock />
 
             <LegalPlaceholder page="privacy" />

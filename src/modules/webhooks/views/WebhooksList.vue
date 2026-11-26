@@ -190,7 +190,7 @@ const handleDelete = (subscription: WebhookSubscription) =>
 
 <template>
     <div id="webhooks-list-page">
-        <v-card class="mb-6 p-5">
+        <v-card class="mb-6 p-5" variant="flat" border>
             <form novalidate @submit.prevent="handleSearch">
                 <div class="grid gap-x-4 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
                     <v-select
@@ -234,7 +234,7 @@ const handleDelete = (subscription: WebhookSubscription) =>
             </template>
 
             <template #[`item.eventTypes`]="{ item }">
-                <div class="flex flex-wrap gap-1">
+                <div class="flex flex-wrap gap-1 py-2">
                     <v-chip
                         v-for="eventType in item.eventTypes"
                         :key="eventType"
@@ -256,7 +256,7 @@ const handleDelete = (subscription: WebhookSubscription) =>
             </template>
 
             <template #[`item.actions`]="{ item }">
-                <div class="flex flex-wrap gap-1">
+                <div class="flex flex-wrap gap-1 py-2 sm:flex-nowrap">
                     <v-btn
                         :size="rowActionSize"
                         variant="tonal"

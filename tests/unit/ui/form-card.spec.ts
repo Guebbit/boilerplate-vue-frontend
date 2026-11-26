@@ -82,9 +82,7 @@ describe('FormCard — the seam between the page and its form', () => {
 describe('FormCard — size, back link and slots', () => {
     it('defaults to the wide card and narrows with size="md"', () => {
         expect(mountCard().classes()).toContain('max-w-xl');
-        expect(mountCard({ size: 'md' }).classes()).toEqual(
-            expect.arrayContaining(['max-w-md', 'mt-16'])
-        );
+        expect(mountCard({ size: 'md' }).classes()).toContain('max-w-md');
     });
 
     it('renders no back link without a target', () => {

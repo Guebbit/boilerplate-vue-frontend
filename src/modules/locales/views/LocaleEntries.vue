@@ -460,7 +460,7 @@ const handleExport = () => {
 
         <InlineErrorAlert :message="exportError" class="mb-4" data-test="entries-export-error" />
 
-        <v-card class="mb-6 p-5">
+        <v-card class="mb-6 p-5" variant="flat" border>
             <form novalidate @submit.prevent="handleSearch">
                 <div class="flex flex-wrap items-center gap-3">
                     <v-text-field

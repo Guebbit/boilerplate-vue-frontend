@@ -327,6 +327,7 @@ const toggleTheme = () => {
                 v-for="item in visibleSections.main"
                 :key="item.name"
                 :to="item.to"
+                :exact="item.name === 'Home'"
                 :label="item.title"
                 :icon="item.icon!"
                 :badge="item.badge"
@@ -523,7 +524,8 @@ const toggleTheme = () => {
                         >
                             {{ item.group }}
                         </v-list-subheader>
-                        <v-list-item :to="item.to" color="primary">
+                        <!-- `exact` on Home: an empty-path child is otherwise active on every page. -->
+                        <v-list-item :to="item.to" :exact="item.name === 'Home'" color="primary">
                             <template v-if="item.icon" #prepend>
                                 <component
                                     :is="item.icon"

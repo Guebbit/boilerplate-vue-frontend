@@ -240,7 +240,7 @@ const handleRowClick = (_event: Event, { item }: { item: T }) => select(item);
             :no-data-text="noDataText"
             items-per-page="-1"
             hide-default-footer
-            class="rounded-xl border"
+            class="overflow-hidden rounded-xl border"
             :row-props="rowProps"
             mobile-breakpoint="sm"
             @click:row="handleRowClick"

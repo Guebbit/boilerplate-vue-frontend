@@ -29,6 +29,7 @@ import { mount } from '@vue/test-utils';
 import { ref } from 'vue';
 import { createPinia } from 'pinia';
 import { deleteCookie } from '@guebbit/js-toolkit';
+import { VBtn, VListItem } from 'vuetify/components';
 import AppNavigation from '@/app/components/AppNavigation.vue';
 import { supportedLanguages } from '@/i18n';
 import { SLOTS_KEY } from '@/kernel/slots';
@@ -525,6 +526,22 @@ describe('Navigation', () => {
             expect(link.attributes('aria-label')).toBeUndefined();
             expect(link.find('svg').attributes('aria-hidden')).toBe('true');
         }
+    });
+
+    /**
+     * Home is an empty-path child, which the router calls active on every page under its parent.
+     * Only an exact match may draw it as the current page, in the bar and in the drawer; the
+     * other entries keep the loose match, which ignores a list page's query.
+     */
+    it('asks for an exact match on Home only, so it is not the current page everywhere', () => {
+        const { wrapper } = mountNav();
+
+        const inBar = wrapper.findAllComponents(VBtn).filter((link) => link.props('exact'));
+        const inDrawer = wrapper.findAllComponents(VListItem).filter((item) => item.props('exact'));
+        expect([...inBar, ...inDrawer].map((entry) => entry.text())).toEqual([
+            'navigation.label-home:1',
+            'navigation.label-home:1'
+        ]);
     });
 
     /**

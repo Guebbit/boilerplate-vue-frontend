@@ -123,7 +123,7 @@ const handleDownload = () => {
 
 <template>
     <div id="account-export-download-page">
-        <v-card class="mx-auto mt-10 w-full max-w-md p-8">
+        <v-card class="narrow-column max-w-md p-8">
             <p v-if="exportStatus?.status === 'ready'" class="mb-4 opacity-80">
                 {{ t('account-export-page.intro') }}
                 {{

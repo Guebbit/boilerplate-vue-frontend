@@ -49,7 +49,7 @@ const siblings = computed(() =>
         <RouterLink
             v-for="name in siblings"
             :key="'link-' + name"
-            class="inline-flex min-h-11 items-center underline opacity-80 sm:min-h-0"
+            class="inline-flex min-h-11 items-center text-link underline sm:min-h-0"
             :to="routerLinkI18n({ name: staticPageRouteName(name) })"
         >
             {{ t(`static-pages.${name}.title`) }}

@@ -25,6 +25,11 @@ defineProps<{
      */
     to: RouteLocationRaw;
     /**
+     * Current only on this very route. For a link to an empty-path child (Home), which the
+     * router otherwise calls active on every page under its parent.
+     */
+    exact?: boolean;
+    /**
      * A count worn on the glyph. Zero or absent renders no badge.
      */
     badge?: number;
@@ -52,7 +57,7 @@ defineProps<{
         :offset-x="16"
         :data-test="badge ? 'nav-badge' : undefined"
     >
-        <v-btn variant="text" class="px-3" :to="to">
+        <v-btn variant="text" class="px-3" :to="to" :exact="exact">
             <component :is="icon" :size="18" aria-hidden="true" />
             <!-- Own `text-transform`, so the dictionary's lowercase labels read as the drawer's do. -->
             <span class="ml-2 capitalize">{{ label }}</span>

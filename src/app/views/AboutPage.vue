@@ -99,7 +99,7 @@ const hasSignUp = computed(() => router.hasRoute(SIGN_UP_ROUTE_NAME));
 
 <template>
     <div id="static-page-about">
-        <div class="mx-auto mt-10 grid w-full max-w-4xl gap-8">
+        <div class="narrow-column grid max-w-4xl gap-8">
             <!-- Intro -->
             <v-card class="p-8">
                 <p class="text-lg font-medium">{{ t('static-pages.about.tagline') }}</p>
@@ -117,7 +117,8 @@ const hasSignUp = computed(() => router.hasRoute(SIGN_UP_ROUTE_NAME));
                     <v-card
                         v-for="feature in FEATURES"
                         :key="'feature-' + feature.key"
-                        variant="tonal"
+                        variant="flat"
+                        border
                         class="p-5"
                     >
                         <div class="flex items-start gap-4">
@@ -194,9 +195,9 @@ const hasSignUp = computed(() => router.hasRoute(SIGN_UP_ROUTE_NAME));
                 </v-card>
             </section>
 
-            <v-card class="px-8 pb-8 pt-2">
+            <div>
                 <StaticPageLinks current="about" />
-            </v-card>
+            </div>
         </div>
     </div>
 </template>

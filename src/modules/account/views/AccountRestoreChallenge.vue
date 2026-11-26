@@ -100,7 +100,7 @@ onUnmounted(restore.clear);
 
 <template>
     <div v-if="pending" id="account-restore-challenge-page">
-        <v-card class="mx-auto mt-16 w-full max-w-md p-8">
+        <v-card class="narrow-column max-w-md p-8">
             <h1 class="mb-2 text-xl">{{ t('account-restore-challenge-page.title') }}</h1>
             <p class="mb-6 opacity-80">
                 {{

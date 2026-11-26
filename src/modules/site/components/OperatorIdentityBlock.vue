@@ -43,7 +43,9 @@ const addressLine = computed(() => formatAddressLine(operator.value) ?? '');
         </DefinitionRow>
         <DefinitionRow :label="t('operator-identity.address')">{{ addressLine }}</DefinitionRow>
         <DefinitionRow :label="t('operator-identity.email')">
-            <a :href="`mailto:${operator.email}`" class="underline">{{ operator.email }}</a>
+            <a :href="`mailto:${operator.email}`" class="text-link underline">{{
+                operator.email
+            }}</a>
         </DefinitionRow>
         <DefinitionRow v-if="operator.phone" :label="t('operator-identity.phone')">
             {{ operator.phone }}

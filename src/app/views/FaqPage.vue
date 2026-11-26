@@ -83,7 +83,7 @@ const hasContact = computed(() => router.hasRoute('Contact'));
 
 <template>
     <div id="static-page-faq">
-        <div class="mx-auto mt-10 grid w-full max-w-3xl gap-8">
+        <div class="narrow-column grid max-w-3xl gap-8">
             <p class="m-0 text-lg opacity-80">{{ t('static-pages.faq.intro') }}</p>
 
             <section
@@ -123,9 +123,9 @@ const hasContact = computed(() => router.hasRoute('Contact'));
                 </div>
             </v-card>
 
-            <v-card class="px-8 pb-8 pt-2">
+            <div>
                 <StaticPageLinks current="faq" />
-            </v-card>
+            </div>
         </div>
     </div>
 </template>

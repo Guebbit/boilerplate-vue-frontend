@@ -211,7 +211,7 @@ const submitForm = () => {
                 v-bind="fieldErrorProps(showErrors ? formErrors.username : [])"
                 class="mb-2"
             />
-            <p class="mb-2 opacity-75" data-test="user-setup-email-note">
+            <p class="mb-4 opacity-75" data-test="user-setup-email-note">
                 {{ t('user-create-page.note-setup-email') }}
             </p>
             <FormImageUpload
@@ -219,9 +219,9 @@ const submitForm = () => {
                 v-bind="fieldErrorProps(showErrors ? formErrors.imageUpload : [])"
                 :progress="uploadProgress"
                 :disabled="isSubmitting"
-                class="my-2"
+                class="mb-4"
             />
-            <div class="flex flex-wrap gap-x-8">
+            <div class="grid gap-x-4 sm:grid-cols-2">
                 <!-- One list, not a free-text field: the server's `grantableRoles`. Hidden when the
                      caller may assign none: the account is then a plain customer. -->
                 <v-select

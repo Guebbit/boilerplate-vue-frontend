@@ -226,4 +226,22 @@
             ),
             rgb(var(--v-theme-surface));
     }
+
+    /**
+     * A page that is one narrow column: the column is centred, and the title the layout draws
+     * above it centres over it. The layout draws the title on the wide grid and cannot know the
+     * view's width, so the view says it here; the width itself stays a `max-w-*` on the element.
+     *
+     * `--page-title-bar-margin` is read by the bar under the title (`PageHeader.vue`).
+     */
+    .narrow-column {
+        width: 100%;
+        margin-inline: auto;
+    }
+
+    main:has(.narrow-column) > header {
+        --page-title-bar-margin: auto;
+
+        text-align: center;
+    }
 }
