@@ -151,6 +151,24 @@ describe('the layout checks, on planted fixtures', () => {
             });
         });
 
+        it('lets a control past the edge of a box the user can scroll be, though a sibling is drawn there', () => {
+            // Fixed at the top: the chip is inside the viewport, and only the box's edge hides it.
+            plant(
+                '<div style="position:fixed;top:0;left:0;z-index:99999">' +
+                    '<div data-test="plant-scrolling" style="width:120px;height:40px;overflow-y:auto">' +
+                    '<div style="height:100px"></div>' +
+                    '<button data-test="plant-chip">Tag</button></div>' +
+                    '<div data-test="plant-image" style="width:120px;height:200px;background:#fff"></div></div>'
+            );
+
+            findingsOf(['covered']).then((findings) => {
+                expect(about(findings, 'plant-chip')).to.have.length(0);
+            });
+            cy.get('[data-test=plant-scrolling]').then(($box) => {
+                expect($box[0]?.scrollTop).to.equal(0);
+            });
+        });
+
         it('lets ellipsis text be, and only advises about a table that scrolls on purpose', () => {
             plant(
                 '<div data-test="plant-ellipsis" style="width:100px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">a title that is cut with an ellipsis</div>' +

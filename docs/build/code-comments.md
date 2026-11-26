@@ -45,6 +45,9 @@ editor reads the same rules a developer does.
     Over budget: change form, never delete the content. Past 24 lines it belongs in `docs/`, with a
     link left behind. Never hand-maintain a row that restates something generated elsewhere.
 
+- A comment over one line is a `/** */` block, in a function body too; only a single line stays
+  `//`. A directive (`eslint-disable-next-line`, `Stryker disable`) stays `//` on its own line,
+  with its prose in a `/** */` above it.
 - One idea per comment. Never restate what the code or a good name already says.
 - Docs describing flow, architecture or process MUST include Mermaid diagrams.
 - Never narrate history — no "this used to...", "previously...", "was renamed from...". A comment

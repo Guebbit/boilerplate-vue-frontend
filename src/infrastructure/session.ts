@@ -734,7 +734,7 @@ export const useSessionStore = defineStore('session', () => {
          */
         const message = event.data as { type?: unknown; endsAt?: unknown } | undefined;
         if (message?.type === 'logout') clearSessionLocally();
-        // Another tab signed in: the shared session is now that person's, so this tab re-reads it.
+        /** Another tab signed in: the shared session is now that person's, so this tab re-reads it. */
         // eslint-disable-next-line @typescript-eslint/no-floating-promises -- rereadSession never rejects (a failed re-read is dropped)
         if (message?.type === 'login') void rereadSession();
         // Another tab acted: the server's one idle clock is shared by every tab of this session.

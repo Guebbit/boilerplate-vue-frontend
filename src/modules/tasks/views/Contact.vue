@@ -160,7 +160,7 @@ const {
  */
 const supportEmail = computed(() => publicConfig.value?.supportEmail);
 
-// `GET /config` is shared and cached per tab; asking here makes sure the address is there.
+/** `GET /config` is shared and cached per tab; asking here makes sure the address is there. */
 // eslint-disable-next-line @typescript-eslint/no-floating-promises -- `loadConfig` never rejects: it logs a failure and leaves the address unset
 loadConfig();
 

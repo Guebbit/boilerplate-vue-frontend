@@ -207,10 +207,12 @@ const bootstrapApp = () =>
              */
             runModuleSetups(enabledModules);
 
-            // The public config (`GET /config`: session mode, OAuth providers, human check), read
-            // once at boot with the module boot work above. A sign-in on a fresh tab adopts its session by the
-            // mode, and no `isAuth` cookie exists yet to trigger the read in the restore guard.
-            // Every other reader shares this one request; never rejects.
+            /**
+             * The public config (`GET /config`: session mode, OAuth providers, human check), read
+             * once at boot with the module boot work above. A sign-in on a fresh tab adopts its session by the
+             * mode, and no `isAuth` cookie exists yet to trigger the read in the restore guard.
+             * Every other reader shares this one request; never rejects.
+             */
             // eslint-disable-next-line @typescript-eslint/no-floating-promises -- loadSessionMode never rejects (a failed read is dropped and retried)
             void useSessionStore().loadSessionMode();
 

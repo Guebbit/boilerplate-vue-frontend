@@ -20,7 +20,7 @@ export default {
     routes: [],
     responseSchemas: () => import('./response-schemas').then((m) => m.shopResponseSchemas),
     setup: () => {
-        // loadShop never rejects (it logs and leaves the shop empty), so a floating promise is safe.
+        /** loadShop never rejects (it logs and leaves the shop empty), so a floating promise is safe. */
         // eslint-disable-next-line @typescript-eslint/no-floating-promises -- see above
         void loadShop();
     }

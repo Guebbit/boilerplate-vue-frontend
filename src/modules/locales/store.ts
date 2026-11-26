@@ -377,7 +377,7 @@ export const useLocalesStore = defineStore('locales', () => {
         fetchAny(() =>
             createLocaleEntry(tag, app, body).then((response) => {
                 addRecord(response);
-                // The new row's page position is the server's call, so cached pages are stale.
+                /** The new row's page position is the server's call, so cached pages are stale. */
                 // eslint-disable-next-line @typescript-eslint/no-floating-promises -- invalidateQueries resolves even when a refetch fails (no throwOnError)
                 void invalidateEntrySearches();
                 /**
@@ -458,7 +458,7 @@ export const useLocalesStore = defineStore('locales', () => {
                 ? replaceLocaleEntries(tag, app, { entries })
                 : updateLocaleEntries(tag, app, { entries })
             ).then((response) => {
-                // An import rewrote an unknown slice of the table; every cached page is stale.
+                /** An import rewrote an unknown slice of the table; every cached page is stale. */
                 // eslint-disable-next-line @typescript-eslint/no-floating-promises -- invalidateQueries resolves even when a refetch fails (no throwOnError)
                 void invalidateEntrySearches();
                 return response;

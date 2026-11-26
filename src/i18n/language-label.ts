@@ -34,9 +34,11 @@ export const languageLabel = (
 ): string => {
     if (translator.te(`generic.${code}`)) return translator.t(`generic.${code}`);
     if (localeNativeNames[code]) return localeNativeNames[code];
-    // Intl.DisplayNames throws for a malformed BCP-47 tag or an unsupported engine, and there is
-    // no non-throwing way to check either first; the fallback (the bare code) is exactly as good
-    // as a pre-check would have produced.
+    /**
+     * Intl.DisplayNames throws for a malformed BCP-47 tag or an unsupported engine, and there is
+     * no non-throwing way to check either first; the fallback (the bare code) is exactly as good
+     * as a pre-check would have produced.
+     */
     // eslint-disable-next-line no-restricted-syntax -- see above, no non-throwing check exists
     try {
         return new Intl.DisplayNames([viewingLocale], { type: 'language' }).of(code) ?? code;

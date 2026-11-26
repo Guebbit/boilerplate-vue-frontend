@@ -43,9 +43,12 @@ export const fetchLanguageApi = (locale: string): Promise<[string, TranslationDi
     if (!supportedLanguages.includes(locale)) return Promise.resolve([locale, {}]);
 
     return (
-        // Stryker disable next-line StringLiteral: mutating this template to "" leaves an
-        // `import("")` that Vite cannot statically analyse, so the whole module fails to
-        // transform and every suite errors out instead of one mutant surviving.
+        /**
+         * Mutating this template to "" leaves an `import("")` that Vite cannot statically analyse,
+         * so the whole module fails to transform and every suite errors out instead of one
+         * mutant surviving.
+         */
+        // Stryker disable next-line StringLiteral: see above
         import(`@/locales/${locale}.json`)
             /**
              * A dynamic import with a template-string specifier resolves to `any` — TypeScript
@@ -71,9 +74,11 @@ export const fetchLanguageApi = (locale: string): Promise<[string, TranslationDi
  * @param tag - a tag in any casing
  */
 const canonicalTag = (tag: string): string => {
-    // Intl.getCanonicalLocales throws a RangeError on a malformed tag and has no non-throwing
-    // form; the tag as written is exactly as good as a pre-check would have produced.
-    // https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales
+    /**
+     * Intl.getCanonicalLocales throws a RangeError on a malformed tag and has no non-throwing
+     * form; the tag as written is exactly as good as a pre-check would have produced.
+     * https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales
+     */
     // eslint-disable-next-line no-restricted-syntax -- see above, no non-throwing check exists
     try {
         return Intl.getCanonicalLocales(tag).at(0) ?? tag;
