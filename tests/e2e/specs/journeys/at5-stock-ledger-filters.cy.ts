@@ -56,15 +56,24 @@ describe('AT5 · Stock ledger filters', () => {
                 onlyReasons('Adjusted');
 
                 cy.step('all reasons: the ledger is back');
-                cy.pickOption('[data-test=movements-filter-reason]', 'All reasons');
+                /**
+                 * Vuetify 4.3 opens the list scrolled to the chosen row and renders only the rows near it,
+                 * so the first row is reached with Home and chosen with Enter, not found by its text.
+                 */
+                cy.get('[data-test=movements-filter-reason]').click();
+                cy.get('[role=listbox]').should('be.visible');
+                cy.get('[data-test=movements-filter-reason] input:not([type=hidden])').type(
+                    '{home}'
+                );
+                cy.focused().type('{enter}');
                 cy.get('[data-test=movement-reason]').should('have.length', total);
             });
 
             cy.step("product: only that product's movements");
             cy.subjectProduct('product.inStock').then(({ title }) => {
                 // Cleared first: the filter holds "All products" as its text until something else is chosen.
-                cy.get('[data-test=movements-filter-product] input').clear();
-                cy.get('[data-test=movements-filter-product] input').type(title);
+                cy.get('[data-test=movements-filter-product] input:not([type=hidden])').clear();
+                cy.get('[data-test=movements-filter-product] input:not([type=hidden])').type(title);
                 cy.get('[role=listbox] [role=option]').contains(title).click();
                 cy.subjectId('product.inStock').then((productId) => {
                     /**

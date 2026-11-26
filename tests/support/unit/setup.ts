@@ -10,7 +10,7 @@
  * `@tanstack/vue-query`, never the API client or a module.
  */
 import fc from 'fast-check';
-import { enableAutoUnmount } from '@vue/test-utils';
+import { config, enableAutoUnmount } from '@vue/test-utils';
 import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest';
 import { server } from './msw-server.ts';
 import { queryClient } from '@/infrastructure/query-client.ts';
@@ -29,10 +29,25 @@ class ResizeObserverStub {
 
 globalThis.ResizeObserver ??= ResizeObserverStub;
 
-// matchMedia — used by the "system" default theme
+/*
+ * Vuetify 4.3 wraps `v-alert` in a `<transition>`. VTU's default `transition` stub is a bare element
+ * that catches the fallthrough attrs (`role`, `class`, `data-test`) instead of the alert, which the
+ * browser never does, so transitions render for real.
+ * https://test-utils.vuejs.org/guide/advanced/transitions
+ */
+config.global.stubs = { ...config.global.stubs, transition: false };
+
+/*
+ * matchMedia — read by the "system" default theme and, since Vuetify 4.3, by `useDisplay()`:
+ * the breakpoint is the widest `(min-width: Npx)` the window matches. jsdom has no matchMedia,
+ * so the stub answers a min-width query from `window.innerWidth` (1024 in jsdom: a laptop, not a
+ * phone) and everything else (`prefers-color-scheme`…) with `false`.
+ */
 globalThis.matchMedia ??= (query: string) =>
     asStub<MediaQueryList>({
-        matches: false,
+        matches:
+            Number(/\(min-width:\s*(\d+(?:\.\d+)?)px\)/.exec(query)?.[1] ?? Infinity) <=
+            window.innerWidth,
         media: query,
         onchange: null,
         addListener: () => {},

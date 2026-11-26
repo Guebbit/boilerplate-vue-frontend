@@ -80,7 +80,7 @@
         "altcha": "^3.6.0",
         "axios": "^1.21.1",
         "content-disposition": "^3.0.0",
-        "driver.js": "1.11.0",
+        "driver.js": "~1.14.0",
         "lodash-es": "^4.18.1",
         "lucide-vue-next": "^1.0.0",
         "mermaid": "^12.3.0",
@@ -90,7 +90,7 @@
         "vue": "^3.5.45",
         "vue-i18n": "^11.4.20",
         "vue-router": "^5.5.1",
-        "vuetify": "~4.1.5",
+        "vuetify": "~4.3.4",
         "zod": "^4.4.3"
     },
     "devDependencies": {
@@ -114,7 +114,7 @@
         "@vitejs/plugin-vue": "^6.0.11",
         "@vitest/eslint-plugin": "^1.6.28",
         "@vue/eslint-config-typescript": "^14.7.0",
-        "@vue/test-utils": "~2.4.11",
+        "@vue/test-utils": "~2.6.0",
         "@vue/tsconfig": "^0.9.0",
         "axe-core": "^4.14.0",
         "chrome-launcher": "1.2.3",

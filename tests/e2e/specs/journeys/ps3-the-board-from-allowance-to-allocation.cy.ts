@@ -116,8 +116,8 @@ describe('PS3 · The preorder board, from allowance to allocation', () => {
                 .find('[data-test=preorder-outstanding]')
                 .should('have.text', '0');
             cy.visit('/en/inventory');
-            cy.get('[data-test=movements-filter-product] input').clear();
-            cy.get('[data-test=movements-filter-product] input').type(title);
+            cy.get('[data-test=movements-filter-product] input:not([type=hidden])').clear();
+            cy.get('[data-test=movements-filter-product] input:not([type=hidden])').type(title);
             cy.get('[role=listbox] [role=option]').contains(title).click();
             cy.get('[data-test=movement-reason]').should(($reasons) => {
                 const oldestFirst = $reasons
@@ -138,8 +138,8 @@ describe('PS3 · The preorder board, from allowance to allocation', () => {
                 shipThroughTheApi(orderId);
             });
             cy.visit('/en/inventory');
-            cy.get('[data-test=movements-filter-product] input').clear();
-            cy.get('[data-test=movements-filter-product] input').type(title);
+            cy.get('[data-test=movements-filter-product] input:not([type=hidden])').clear();
+            cy.get('[data-test=movements-filter-product] input:not([type=hidden])').type(title);
             cy.get('[role=listbox] [role=option]').contains(title).click();
             cy.get('[data-test=movement-reason]').first().should('have.text', 'Shipped');
         });

@@ -40,7 +40,7 @@ describe('IN1 · A key can do exactly what it was given', () => {
         cy.loginAs('admin');
         cy.visit('/en/api-keys/create');
         cy.get('[data-test=api-key-name] input').type(KEY_NAME);
-        cy.get('[data-test=api-key-permissions] input').type(`${GIVEN}{enter}`);
+        cy.get('[data-test=api-key-permissions] input:not([type=hidden])').type(`${GIVEN}{enter}`);
         cy.get('[data-test=api-key-expires-at] input').type(datetimeLocalIn(DAY_MS));
         cy.get('form').submit();
 

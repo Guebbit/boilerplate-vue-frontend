@@ -32,8 +32,9 @@ interface ProductLike {
  */
 const pickProduct = (field: string, title: string): void => {
     // Cleared first: the ledger's filter holds "All products" as its text until something else is chosen.
-    cy.get(`[data-test=${field}] input`).clear();
-    cy.get(`[data-test=${field}] input`).type(title);
+    // `:not([type=hidden])`: Vuetify 4.3 renders a hidden <input> per selected value ahead of the search box.
+    cy.get(`[data-test=${field}] input:not([type=hidden])`).clear();
+    cy.get(`[data-test=${field}] input:not([type=hidden])`).type(title);
     cy.get('[role=listbox] [role=option]').contains(title).click();
 };
 

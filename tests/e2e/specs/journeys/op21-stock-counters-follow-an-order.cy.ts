@@ -40,8 +40,8 @@ interface OrderLike {
  */
 const pickLedgerProduct = (title: string): void => {
     // Cleared first: the filter holds "All products" as its text until something else is chosen.
-    cy.get('[data-test=movements-filter-product] input').clear();
-    cy.get('[data-test=movements-filter-product] input').type(title);
+    cy.get('[data-test=movements-filter-product] input:not([type=hidden])').clear();
+    cy.get('[data-test=movements-filter-product] input:not([type=hidden])').type(title);
     cy.get('[role=listbox] [role=option]').contains(title).click();
 };
 
@@ -69,8 +69,8 @@ const boardShows = (title: string, expected: Counts): void => {
  * @param note - the reason typed in the note field
  */
 const adjustBy = (title: string, delta: number, note: string): void => {
-    cy.get('[data-test=adjust-product] input').clear();
-    cy.get('[data-test=adjust-product] input').type(title);
+    cy.get('[data-test=adjust-product] input:not([type=hidden])').clear();
+    cy.get('[data-test=adjust-product] input:not([type=hidden])').type(title);
     cy.get('[role=listbox] [role=option]').contains(title).click();
     cy.get('[data-test=adjust-delta] input').clear();
     cy.get('[data-test=adjust-delta] input').type(String(delta));

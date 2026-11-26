@@ -129,7 +129,7 @@ describe('AwaitingTransfersTable', () => {
 
         await wrapper.get('[data-test="awaiting-row"]').trigger('click');
 
-        expect(wrapper.emitted('select')?.[0]?.[0]).toMatchObject({ id: 'pay-3' });
+        expect(wrapper.emitted<[unknown]>('select')?.[0]?.[0]).toMatchObject({ id: 'pay-3' });
     });
 });
 
