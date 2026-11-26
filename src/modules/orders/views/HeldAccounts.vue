@@ -334,10 +334,10 @@ onMounted(() => {
             item-value="userId"
             :caption="t('held-accounts-page.table-caption')"
             :loading="loading"
-            :loading-text="t('generic.loading')"
+            :loading-text="t('generic.loading-state')"
             :no-data-text="t('held-accounts-page.empty')"
         >
-            <template v-slot:[`item.hold`]="{ item }">
+            <template #[`item.hold`]="{ item }">
                 <v-chip
                     v-if="item.hold"
                     size="small"
@@ -351,7 +351,7 @@ onMounted(() => {
                 <span v-else class="opacity-muted">{{ t('held-accounts-page.hold-none') }}</span>
             </template>
 
-            <template v-slot:[`item.flaggedAt`]="{ item }">
+            <template #[`item.flaggedAt`]="{ item }">
                 <v-chip
                     v-if="item.flaggedAt"
                     size="small"
@@ -368,7 +368,7 @@ onMounted(() => {
                 <span v-else class="opacity-muted">—</span>
             </template>
 
-            <template v-slot:[`item.actions`]="{ item }">
+            <template #[`item.actions`]="{ item }">
                 <div class="flex flex-wrap gap-1">
                     <v-btn
                         :size="rowActionSize"

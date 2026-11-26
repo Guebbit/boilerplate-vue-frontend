@@ -343,11 +343,11 @@ void load();
             :loading="loading"
             :no-data-text="t('generic.no-data')"
         >
-            <template v-slot:[`item.timestamp`]="{ item }">
+            <template #[`item.timestamp`]="{ item }">
                 <span class="whitespace-nowrap">{{ formatDateTime(item.timestamp) }}</span>
             </template>
 
-            <template v-slot:[`item.action`]="{ item }">
+            <template #[`item.action`]="{ item }">
                 <span class="inline-flex flex-wrap items-center gap-2">
                     {{ item.action }}
                     <!-- A flag the row carries (e.g. own money: allowed, and recorded as such). -->
@@ -366,7 +366,7 @@ void load();
                 <AuditMetadataDetail :metadata="item.metadata" />
             </template>
 
-            <template v-slot:[`item.targetId`]="{ item }">
+            <template #[`item.targetId`]="{ item }">
                 <component
                     :is="targetLink(item) ? RouterLink : 'span'"
                     v-if="item.targetId"
@@ -384,7 +384,7 @@ void load();
                 <template v-else>{{ EMPTY_VALUE }}</template>
             </template>
 
-            <template v-slot:[`item.actorRole`]="{ item }">
+            <template #[`item.actorRole`]="{ item }">
                 <v-chip
                     size="small"
                     variant="tonal"
@@ -394,7 +394,7 @@ void load();
                 </v-chip>
             </template>
 
-            <template v-slot:[`item.outcome`]="{ item }">
+            <template #[`item.outcome`]="{ item }">
                 <v-chip
                     size="small"
                     variant="tonal"
@@ -404,16 +404,16 @@ void load();
                 </v-chip>
             </template>
 
-            <template v-slot:[`item.ip`]="{ item }">
+            <template #[`item.ip`]="{ item }">
                 {{ item.ip ?? EMPTY_VALUE }}
             </template>
 
-            <template v-slot:[`item.requestId`]="{ item }">
+            <template #[`item.requestId`]="{ item }">
                 <!--
                     The truncated id is for the eye only (hidden from a reader); the copy button
                     carries the full id in its name, for a screen reader and a finger alike.
                 -->
-                <span class="inline-flex items-center gap-1" v-if="item.requestId">
+                <span v-if="item.requestId" class="inline-flex items-center gap-1">
                     <span class="font-mono text-xs" aria-hidden="true">
                         {{ truncateId(item.requestId) }}
                     </span>
@@ -427,12 +427,12 @@ void load();
                 <template v-else>{{ EMPTY_VALUE }}</template>
             </template>
 
-            <template v-slot:[`item.traceId`]="{ item }">
+            <template #[`item.traceId`]="{ item }">
                 <!--
                     The truncated id is for the eye only (hidden from a reader); the copy button
                     carries the full id in its name, for a screen reader and a finger alike.
                 -->
-                <span class="inline-flex items-center gap-1" v-if="item.traceId">
+                <span v-if="item.traceId" class="inline-flex items-center gap-1">
                     <span class="font-mono text-xs" aria-hidden="true">
                         {{ truncateId(item.traceId) }}
                     </span>

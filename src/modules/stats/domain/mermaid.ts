@@ -40,6 +40,7 @@ export const safeLabel = (text: string): string => {
  * @param value - Any number.
  * @returns At most two decimals; `0` for a value that is not finite.
  */
+// eslint-disable-next-line no-restricted-properties -- machine format: rounds chart-source data, not display
 const plotted = (value: number): number => (Number.isFinite(value) ? Number(value.toFixed(2)) : 0);
 
 /**

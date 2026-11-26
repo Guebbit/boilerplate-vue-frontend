@@ -27,6 +27,7 @@ import {
 import localRules from './scripts/eslint/index';
 import { DESIGN_POLICY } from './scripts/design-policy';
 import { designLintConfig } from './scripts/eslint/design-config';
+import { bannedLayoutReads, uiGuidelinesConfig } from './scripts/eslint/ui-guidelines-config';
 
 /**
  * The bodies that own most of a file, where "top-level" means their outermost level, not the
@@ -963,6 +964,11 @@ export default defineConfigWithVueTs(
     },
 
     /**
+     * The UI guidelines the code and templates can be read for: `scripts/eslint/ui-guidelines-config.ts`.
+     */
+    ...uiGuidelinesConfig(localPlugin),
+
+    /**
      * Every `eslint-disable` must say why — matching the paired backend.
      */
     comments.recommended,
@@ -1148,7 +1154,12 @@ export default defineConfigWithVueTs(
         files: ['src/**/*.{ts,mts,tsx,vue}'],
         ignores: ['src/**/__tests__/**', 'src/modules/*/tests/**'],
         rules: {
-            'no-restricted-syntax': ['error', ...bannedDoubleCasts, bannedTryCatch]
+            'no-restricted-syntax': [
+                'error',
+                ...bannedDoubleCasts,
+                bannedTryCatch,
+                ...bannedLayoutReads
+            ]
         }
     },
 
@@ -1169,6 +1180,7 @@ export default defineConfigWithVueTs(
                 'error',
                 ...bannedDoubleCasts,
                 bannedTryCatch,
+                ...bannedLayoutReads,
                 {
                     selector:
                         "TSTypeReference[typeName.name='Record'] > TSTypeParameterInstantiation > TSTypeReference:first-child[typeName.name=/Status$/]",

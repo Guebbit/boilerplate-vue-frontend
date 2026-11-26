@@ -37,3 +37,7 @@ CLAUDE.md
 # 2brain's generated documentation, index and state — the tool owns the formatting, and every
 # regeneration would otherwise fail `prettier:check` on files nobody edited.
 .2brain/
+
+# ESLint writes this file with two-space indents, Prettier with four: a run of either would rewrite
+# it, and `eslint --prune-suppressions` is the only thing that edits it.
+eslint-suppressions.json

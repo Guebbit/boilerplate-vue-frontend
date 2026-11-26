@@ -10,7 +10,7 @@
  * would now fire only on the very first navigation, never again. `router/index.ts`'s `afterEach`
  * is the sole place that still runs it, on every page change.
  */
-import { computed, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { useI18n } from 'vue-i18n';
@@ -204,6 +204,44 @@ const { messages } = storeToRefs(useNotificationsStore());
 const { hideMessage } = useNotificationsStore();
 
 /**
+ * The toast stack's box, measured, so the footer can reserve its height.
+ * The stack is `fixed`: without room below the footer, a toast stands on the last links of a
+ * page that has no more scroll left (WCAG 2.4.11, focus not obscured).
+ */
+const toastRegion = ref<HTMLElement>();
+
+/**
+ * Height of the toast stack in px; 0 while no toast shows.
+ */
+const toastHeight = ref(0);
+
+/**
+ * ResizeObserver: calls back whenever the observed box changes size.
+ * https://developer.mozilla.org/en-US/docs/Web/API/ResizeObserver
+ */
+const toastObserver = new ResizeObserver(([entry]) => {
+    toastHeight.value = entry.contentRect.height;
+});
+
+onMounted(() => {
+    if (toastRegion.value) toastObserver.observe(toastRegion.value);
+});
+
+/**
+ * Tells the page's own scroll how much the stack covers: anchored scrolls and focus moves then
+ * stop above it (`scroll-padding-bottom` in `main.css`), and the footer's reserve gives them room.
+ */
+watch(toastHeight, (height) => {
+    // No toast: drop the property, so the page is back to its default scroll-padding.
+    if (height === 0) document.documentElement.style.removeProperty('--toast-reserve');
+    else document.documentElement.style.setProperty('--toast-reserve', `calc(${height}px + 2rem)`);
+});
+
+onBeforeUnmount(() => {
+    toastObserver.disconnect();
+});
+
+/**
  * Coerces free-form message types into what `v-alert` accepts.
  *
  * @param type - Type carried by the notification, possibly unset or unknown.
@@ -326,7 +364,12 @@ watch(abilitiesSignal, () => {
             Minimal footer, so every page has a `contentinfo` landmark to jump to. The links are
             the same five prose pages the About page cross-links, plus the operator line; nothing else belongs here.
         -->
-        <v-footer tag="footer" border="t" class="flex-col justify-center gap-2 py-4 text-sm">
+        <v-footer
+            tag="footer"
+            border="t"
+            class="flex-col justify-center gap-2 py-4 text-sm"
+            :style="toastHeight ? { paddingBottom: 'var(--toast-reserve)' } : undefined"
+        >
             <nav
                 class="flex flex-wrap justify-center gap-4"
                 :aria-label="t('navigation.label-legal')"
@@ -377,6 +420,7 @@ watch(abilitiesSignal, () => {
             to be re-announced.
         -->
         <div
+            ref="toastRegion"
             class="fixed bottom-4 right-4 z-toast flex w-toast flex-col gap-2"
             role="region"
             :aria-label="t('generic.notifications')"

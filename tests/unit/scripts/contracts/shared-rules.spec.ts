@@ -10,6 +10,7 @@ import { buildBrowserStorage } from '../../../../scripts/contracts/shared-rules/
 import {
     SHARED_RULES,
     browserStorageSchema,
+    copyTermsSchema,
     syncedCookiesSchema
 } from '../../../../scripts/contracts/shared-rules/rules';
 import type { LoadRules } from '../../../../scripts/contracts/shared-rules/rules';
@@ -22,9 +23,10 @@ describe('the registry', () => {
         expect(() => load(rule.source, rule.schema)).not.toThrow();
     });
 
-    it('lists the three rules, so an emptied registry cannot pass', () => {
+    it('lists the four rules, so an emptied registry cannot pass', () => {
         expect(Object.keys(SHARED_RULES).toSorted()).toEqual([
             'browser-storage',
+            'copy-terms',
             'static-pages',
             'tours'
         ]);
@@ -34,6 +36,27 @@ describe('the registry', () => {
         const outs = Object.values(SHARED_RULES).map(({ generate }) => generate.out);
 
         expect(new Set(outs).size).toBe(outs.length);
+    });
+});
+
+describe('the copy-terms schema', () => {
+    it('refuses a locale with no term, a term replaced by itself, and a word that is not plain', () => {
+        expect(copyTermsSchema.safeParse({ terms: { en: {} } }).success).toBe(false);
+        expect(copyTermsSchema.safeParse({ terms: { en: { click: 'click' } } }).success).toBe(
+            false
+        );
+        expect(copyTermsSchema.safeParse({ terms: { en: { Click: 'select' } } }).success).toBe(
+            false
+        );
+        expect(copyTermsSchema.safeParse({ terms: { english: { click: 'select' } } }).success).toBe(
+            false
+        );
+    });
+
+    it('takes a multi-word term', () => {
+        expect(copyTermsSchema.safeParse({ terms: { en: { 'log in': 'sign in' } } }).success).toBe(
+            true
+        );
     });
 });
 

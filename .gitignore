@@ -35,6 +35,7 @@ reports/*
 /src/app/tours/tours.generated.ts
 /src/app/utils/static-pages.generated.ts
 /src/infrastructure/browser-storage.generated.ts
+/tests/support/copy-terms.generated.ts
 
 # vitepress
 docs/.vitepress/dist

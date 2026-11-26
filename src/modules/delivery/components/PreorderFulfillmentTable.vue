@@ -306,10 +306,10 @@ const STATE_COLORS = {
             :items="preorderBoard"
             :caption="t('preorder-board.caption-orders')"
             :loading="loading"
-            :loading-text="t('generic.loading')"
+            :loading-text="t('generic.loading-state')"
             row-test="preorder-order-row"
         >
-            <template v-slot:[`item.orderNumber`]="{ item }">
+            <template #[`item.orderNumber`]="{ item }">
                 <router-link
                     v-if="orderLink(item.orderId)"
                     :to="orderLink(item.orderId)!"
@@ -323,23 +323,23 @@ const STATE_COLORS = {
                     #{{ item.number }}
                 </span>
             </template>
-            <template v-slot:[`item.buyer`]="{ item }">
+            <template #[`item.buyer`]="{ item }">
                 {{ item.buyer.email }}
             </template>
-            <template v-slot:[`item.lines`]="{ item }">
+            <template #[`item.lines`]="{ item }">
                 <ul class="m-0 list-none p-0 text-sm">
                     <li v-for="line in item.lines" :key="'preorder-line-' + line.productId">
                         {{ line.title }} × {{ line.quantity }}
                     </li>
                 </ul>
             </template>
-            <template v-slot:[`item.paidAt`]="{ item }">
+            <template #[`item.paidAt`]="{ item }">
                 {{ formatDateTime(item.paidAt) }}
             </template>
-            <template v-slot:[`item.agreedAt`]="{ item }">
+            <template #[`item.agreedAt`]="{ item }">
                 {{ formatDay(item.agreedAt) }}
             </template>
-            <template v-slot:[`item.expectedAt`]="{ item }">
+            <template #[`item.expectedAt`]="{ item }">
                 <span v-if="!item.expectedAt" data-test="preorder-no-date">
                     {{ t('preorder-board.no-date-yet') }}
                 </span>
@@ -352,7 +352,7 @@ const STATE_COLORS = {
                     {{ t('preorder-board.slipped', { days: item.slippedDays }) }}
                 </span>
             </template>
-            <template v-slot:[`item.state`]="{ item }">
+            <template #[`item.state`]="{ item }">
                 <v-chip
                     size="small"
                     variant="tonal"
@@ -379,7 +379,7 @@ const STATE_COLORS = {
                     {{ t(`fulfillment-order-card.cancel-reason-${item.cancelReason}`) }}
                 </p>
             </template>
-            <template v-slot:[`item.lastNoticeAt`]="{ item }">
+            <template #[`item.lastNoticeAt`]="{ item }">
                 {{ item.lastNoticeAt ? formatDateTime(item.lastNoticeAt) : EMPTY_VALUE }}
             </template>
         </DataTable>

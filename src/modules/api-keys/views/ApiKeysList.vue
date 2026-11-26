@@ -178,20 +178,20 @@ const handleRevoke = (apiKey: ApiKey) =>
             :items="pageItemList"
             :caption="t('api-keys-list-page.table-caption')"
             :loading="loading"
-            :loading-text="t('generic.loading')"
+            :loading-text="t('generic.loading-state')"
             :no-data-text="t('generic.no-data')"
         >
-            <template v-slot:[`item.name`]="{ item }">
+            <template #[`item.name`]="{ item }">
                 <span :class="{ 'opacity-muted': item.status === 'revoked' }">{{ item.name }}</span>
             </template>
 
-            <template v-slot:[`item.publicPrefix`]="{ item }">
+            <template #[`item.publicPrefix`]="{ item }">
                 <span class="font-mono" :class="{ 'opacity-muted': item.status === 'revoked' }">
                     {{ item.publicPrefix }}
                 </span>
             </template>
 
-            <template v-slot:[`item.permissions`]="{ item }">
+            <template #[`item.permissions`]="{ item }">
                 <div class="flex flex-wrap gap-1">
                     <v-chip
                         v-for="permission in item.permissions"
@@ -205,7 +205,7 @@ const handleRevoke = (apiKey: ApiKey) =>
                 </div>
             </template>
 
-            <template v-slot:[`item.status`]="{ item }">
+            <template #[`item.status`]="{ item }">
                 <v-chip
                     size="small"
                     variant="tonal"
@@ -217,25 +217,25 @@ const handleRevoke = (apiKey: ApiKey) =>
                 </v-chip>
             </template>
 
-            <template v-slot:[`item.lastUsedAt`]="{ item }">
+            <template #[`item.lastUsedAt`]="{ item }">
                 <span data-test="api-key-last-used" :data-used="item.lastUsedAt ? 'yes' : 'no'">
                     {{ item.lastUsedAt ? formatDate(item.lastUsedAt) : EMPTY_VALUE }}
                 </span>
             </template>
 
-            <template v-slot:[`item.createdAt`]="{ item }">
+            <template #[`item.createdAt`]="{ item }">
                 {{ formatDate(item.createdAt) }}
             </template>
 
-            <template v-slot:[`item.expiresAt`]="{ item }">
+            <template #[`item.expiresAt`]="{ item }">
                 {{ item.expiresAt ? formatDateTime(item.expiresAt) : EMPTY_VALUE }}
             </template>
 
-            <template v-slot:[`item.revokedAt`]="{ item }">
+            <template #[`item.revokedAt`]="{ item }">
                 {{ item.revokedAt ? formatDateTime(item.revokedAt) : EMPTY_VALUE }}
             </template>
 
-            <template v-slot:[`item.actions`]="{ item }">
+            <template #[`item.actions`]="{ item }">
                 <v-btn
                     v-if="item.actions.revoke"
                     :size="rowActionSize"

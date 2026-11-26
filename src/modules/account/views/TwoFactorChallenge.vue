@@ -306,7 +306,7 @@ onUnmounted(twoFactor.clearChallenge);
                         color="primary"
                         size="large"
                         block
-                        :disabled="secondsUntilChallengeExpires <= 0"
+                        :disabled="loading || secondsUntilChallengeExpires <= 0"
                         :loading="loading"
                         data-test="two-factor-challenge-submit"
                     >

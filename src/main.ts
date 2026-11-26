@@ -9,8 +9,8 @@
 import { createApp, watch } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { VueQueryPlugin } from '@tanstack/vue-query';
-import { i18n } from '@/i18n';
-import { mergeRemoteLocales } from '@/infrastructure/locale-overrides.ts';
+import { i18n, loadBundledDictionary } from '@/i18n';
+import { mergeRemoteLocales, withLocaleOverrides } from '@/infrastructure/locale-overrides.ts';
 import { useAnalyticsConsentStore } from '@/infrastructure/analytics-consent.ts';
 import { queryClient } from '@/infrastructure/query-client.ts';
 
@@ -82,6 +82,34 @@ registerAuditTargets(collectModuleAuditTargets(enabledModules));
 registerEventTargets(collectModuleEventTargets(enabledModules));
 
 /**
+ * Whether this build carries the pseudo-locale `en-XA`: a development server, or an e2e build
+ * (`VITE_I18N_PSEUDO=true`, set by `build:e2e` so the design capture can lay the app out in it).
+ * Constant at build time: a production build folds it to `false`, which drops the dynamic import
+ * below, and `pseudo-localization` with it, from the bundle.
+ */
+const HAS_PSEUDO_LOCALE = import.meta.env.DEV || import.meta.env.VITE_I18N_PSEUDO === 'true';
+
+/**
+ * Registers `en-XA` with a copy of the English dictionary as the app shows it (bundled text plus
+ * the backend's overrides). Resolves at once in a build without the pseudo-locale, and never
+ * rejects: a dev tool that fails to load must not stop the app booting.
+ *
+ * @returns A promise resolving once `en-XA` is registered, or at once.
+ */
+const registerPseudoLocale = (): Promise<void> =>
+    HAS_PSEUDO_LOCALE
+        ? Promise.all([
+              import('@/i18n/pseudo.ts'),
+              loadBundledDictionary('en').then((own) => withLocaleOverrides('en', own))
+          ])
+              .then(([{ installPseudoLocale }, english]) => installPseudoLocale(english))
+              .then(() => undefined)
+              .catch((error: unknown) => {
+                  logger.error('[Bootstrap] The pseudo-locale failed to load:', error);
+              })
+        : Promise.resolve();
+
+/**
  * Boots the Vue application: plugin registration, mount,
  * then observability init and readiness signalling.
  *
@@ -117,8 +145,13 @@ const bootstrapApp = () =>
              * Never rejects: with the API unreachable this is a no-op and the languages
              * discovered from `src/locales/` stand on their own, which is what keeps the app
              * usable offline.
+             *
+             * The pseudo-locale registers first, for the same reason: the guard sends a tag it
+             * does not know to the default language.
              */
-            return mergeRemoteLocales().then(() => pinia);
+            return registerPseudoLocale()
+                .then(() => mergeRemoteLocales())
+                .then(() => pinia);
         })
         .then((pinia) => {
             // eslint-disable-next-line @typescript-eslint/no-unsafe-argument -- createApp(App) is TypeScript-ESLint's own documented case: it cannot fully resolve a .vue SFC's component type

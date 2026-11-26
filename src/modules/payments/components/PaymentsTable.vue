@@ -341,25 +341,25 @@ const orderLink = useOrderLink();
             :items="paymentsPage"
             :caption="t('payments-list-page.table-caption-all')"
             :loading="loading"
-            :loading-text="t('generic.loading')"
+            :loading-text="t('generic.loading-state')"
             row-test="payment-row"
         >
-            <template v-slot:[`item.createdAt`]="{ item }">
+            <template #[`item.createdAt`]="{ item }">
                 {{ formatDateTime(item.createdAt) }}
             </template>
-            <template v-slot:[`item.amount`]="{ item }">
+            <template #[`item.amount`]="{ item }">
                 {{ formatCurrency(item.amount, item.currency) }}
             </template>
-            <template v-slot:[`item.displayStatus`]="{ item }">
+            <template #[`item.displayStatus`]="{ item }">
                 <PaymentStatusChip :status="item.displayStatus" />
             </template>
-            <template v-slot:[`item.method`]="{ item }">
+            <template #[`item.method`]="{ item }">
                 {{ t(`payments-list-page.method-${item.method}`) }}
             </template>
-            <template v-slot:[`item.provider`]="{ item }">
+            <template #[`item.provider`]="{ item }">
                 {{ item.provider }}
             </template>
-            <template v-slot:[`item.orderNumber`]="{ item }">
+            <template #[`item.orderNumber`]="{ item }">
                 <router-link
                     v-if="orderLink(item.orderId)"
                     :to="orderLink(item.orderId)!"
@@ -371,10 +371,10 @@ const orderLink = useOrderLink();
                 </router-link>
                 <span v-else>{{ item.orderNumber ?? item.orderId }}</span>
             </template>
-            <template v-slot:[`item.email`]="{ item }">
+            <template #[`item.email`]="{ item }">
                 {{ item.email ?? EMPTY_VALUE }}
             </template>
-            <template v-slot:[`item.amountRefunded`]="{ item }">
+            <template #[`item.amountRefunded`]="{ item }">
                 {{
                     compareDecimals(item.amountRefunded, '0') > 0
                         ? formatCurrency(item.amountRefunded, item.currency)

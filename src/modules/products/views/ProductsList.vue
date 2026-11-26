@@ -599,9 +599,9 @@ const handleHardDelete = (productId: string, title: string) =>
             :items="pageItemList"
             :caption="t('products-list-page.table-caption')"
             :loading="loading"
-            :loading-text="t('generic.loading')"
+            :loading-text="t('generic.loading-state')"
         >
-            <template v-slot:[`item.image`]="{ item }">
+            <template #[`item.image`]="{ item }">
                 <LazyImage
                     :src="item.imageUrl"
                     :thumbnail-src="item.thumbnailUrl"
@@ -611,11 +611,11 @@ const handleHardDelete = (productId: string, title: string) =>
                 />
             </template>
 
-            <template v-slot:[`item.price`]="{ item }">
+            <template #[`item.price`]="{ item }">
                 {{ formatCurrency(item.price, item.currency) }}
             </template>
 
-            <template v-slot:[`item.purchasable`]="{ item }">
+            <template #[`item.purchasable`]="{ item }">
                 <v-chip
                     size="small"
                     variant="tonal"
@@ -629,18 +629,18 @@ const handleHardDelete = (productId: string, title: string) =>
                 </v-chip>
             </template>
 
-            <template v-slot:[`item.active`]="{ item }">
+            <template #[`item.active`]="{ item }">
                 <v-chip size="small" variant="tonal" :color="item.active ? 'success' : 'error'">
                     {{ item.active ? t('generic.enabled') : t('generic.disabled') }}
                 </v-chip>
                 <RowDeletedChip v-if="item.deletedAt" />
             </template>
 
-            <template v-slot:[`item.createdAt`]="{ item }">
+            <template #[`item.createdAt`]="{ item }">
                 {{ formatDate(item.createdAt) }}
             </template>
 
-            <template v-slot:[`item.actions`]="{ item }">
+            <template #[`item.actions`]="{ item }">
                 <div class="flex flex-wrap gap-1">
                     <v-btn
                         :size="rowActionSize"

@@ -236,23 +236,23 @@ const handlePageChange = (page: number) => {
             :items="props.deliveries"
             :caption="t('webhook-deliveries-page.table-caption')"
             :loading="props.loading"
-            :loading-text="t('generic.loading')"
+            :loading-text="t('generic.loading-state')"
             :no-data-text="t('generic.no-data')"
             row-test="webhook-delivery-row"
         >
-            <template v-slot:[`item.createdAt`]="{ item }">
+            <template #[`item.createdAt`]="{ item }">
                 <span class="whitespace-nowrap">{{ formatDateTime(item.createdAt) }}</span>
             </template>
 
-            <template v-slot:[`item.subscriptionId`]="{ item }">
+            <template #[`item.subscriptionId`]="{ item }">
                 {{ subscriptionLabel(item.subscriptionId) }}
             </template>
 
-            <template v-slot:[`item.eventType`]="{ item }">
+            <template #[`item.eventType`]="{ item }">
                 <span data-test="webhook-delivery-event">{{ item.eventType }}</span>
             </template>
 
-            <template v-slot:[`item.status`]="{ item }">
+            <template #[`item.status`]="{ item }">
                 <v-chip
                     size="small"
                     variant="tonal"
@@ -264,11 +264,11 @@ const handlePageChange = (page: number) => {
                 </v-chip>
             </template>
 
-            <template v-slot:[`item.responseCode`]="{ item }">
+            <template #[`item.responseCode`]="{ item }">
                 {{ item.responseCode ?? EMPTY_VALUE }}
             </template>
 
-            <template v-slot:[`item.durationMs`]="{ item }">
+            <template #[`item.durationMs`]="{ item }">
                 {{
                     item.durationMs !== undefined
                         ? t('webhook-deliveries-page.duration-ms', { ms: item.durationMs })
@@ -276,20 +276,20 @@ const handlePageChange = (page: number) => {
                 }}
             </template>
 
-            <template v-slot:[`item.error`]="{ item }">
+            <template #[`item.error`]="{ item }">
                 <span v-if="item.error" class="max-w-48 wrap-break-word text-xs">
                     {{ item.error }}
                 </span>
                 <span v-else>{{ EMPTY_VALUE }}</span>
             </template>
 
-            <template v-slot:[`item.nextAttemptAt`]="{ item }">
+            <template #[`item.nextAttemptAt`]="{ item }">
                 <span class="whitespace-nowrap">
                     {{ item.nextAttemptAt ? formatDateTime(item.nextAttemptAt) : EMPTY_VALUE }}
                 </span>
             </template>
 
-            <template v-slot:[`item.actions`]="{ item }">
+            <template #[`item.actions`]="{ item }">
                 <v-btn
                     v-if="item.actions.replay"
                     size="small"

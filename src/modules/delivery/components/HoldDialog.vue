@@ -128,10 +128,10 @@ const submit = () => {
 
 <template>
     <DialogShell
+        v-slot="{ titleId }"
         v-model="isOpen"
         :max-width="DIALOG_MAX_WIDTH.form"
         data-test="hold-dialog"
-        v-slot="{ titleId }"
     >
         <v-card class="p-5">
             <h2 :id="titleId" class="mb-4 text-lg font-semibold">

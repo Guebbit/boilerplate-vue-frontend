@@ -21,7 +21,9 @@ import {
     TEXT_SPACING_CSS,
     applyAllowances,
     blockingFindings,
+    focusVisibility,
     gateMessage,
+    type FocusCheckId,
     type LayoutAllowance,
     type LayoutCheckId,
     type LayoutFinding,
@@ -47,6 +49,16 @@ declare global {
             checkLayout(label: string, options: CheckLayoutOptions): Chainable<void>;
 
             /**
+             * Walks the first Tab stops of the page and fails when a focused element is entirely
+             * hidden by a fixed or sticky box (WCAG 2.4.11) or shows no focus indicator. Records
+             * every finding to `reports/a11y/<spec>.layout.json`, beside the layout checks.
+             *
+             * @param label - the audited state's name, the report entry's key
+             * @param options - the size and the case's allowances
+             */
+            checkFocusWalk(label: string, options: CheckFocusWalkOptions): Chainable<void>;
+
+            /**
              * Runs axe's `target-size` rule at the comfort tier (44 px, with the spacing allowance of
              * WCAG 2.5.8) and fails on its findings. Not WCAG 2.5.5: that criterion has no spacing
              * exception.
@@ -70,6 +82,14 @@ export interface CheckLayoutOptions {
     allow?: readonly LayoutAllowance[];
     /** Run the input-font and scroll-x checks too: true below 600 px. */
     narrow?: boolean;
+}
+
+/** What a `cy.checkFocusWalk` call is told. */
+export interface CheckFocusWalkOptions {
+    /** The matrix size the page is laid out at: it names the report entry and the allowances. */
+    viewport: ViewportName;
+    /** The case's acceptances of single elements. */
+    allow?: readonly LayoutAllowance[];
 }
 
 /** Name shared with the `recordLayoutFindings` task registered in `cypress.config.ts`. */
@@ -111,7 +131,7 @@ type Box = LayoutFinding['rect'];
 
 /** Everything one run of the collector needs to say about a hit. */
 interface Hit {
-    check: LayoutCheckId;
+    check: LayoutFinding['check'];
     element: Element;
     detail: string;
     severity?: LayoutFinding['severity'];
@@ -600,6 +620,138 @@ export const collectLayoutFindings = (
     ).flatMap((check) => runCheck(check, page, mode).map((hit) => toFinding(hit, mode)));
 };
 
+/**
+ * How many Tab stops the walk visits. A scripted walk costs a few milliseconds a stop, so the
+ * sweep grows by well under 1 % (`docs/build/layout-sweep.md#the-focus-walk`): the number is
+ * what a page's first screen of controls needs, not what the budget allows.
+ */
+export const FOCUS_STOPS = 15;
+
+/**
+ * The elements Tab would visit, in its order: positive `tabindex` first (lowest first), then the
+ * rest in document order. Shown, enabled and in reach of a modal when one is open.
+ */
+const tabStops = (page: Page): HTMLElement[] => {
+    const scope = modalScope(page.win);
+    const stops = [...page.win.document.querySelectorAll<HTMLElement>(CONTROL_SELECTOR)].filter(
+        (element) =>
+            !('disabled' in element && element.disabled === true) &&
+            !element.closest('[inert]') &&
+            element.getAttribute('tabindex') !== '-1' &&
+            element.checkVisibility({ checkVisibilityCSS: true }) &&
+            (!scope || scope.contains(element))
+    );
+    const order = (element: HTMLElement): number => {
+        const index = Number(element.getAttribute('tabindex'));
+        return index > 0 ? index : Infinity;
+    };
+    // `sort` is stable: equal keys keep document order.
+    return stops.toSorted((a, b) => order(a) - order(b));
+};
+
+/** The points a focused element is sampled at: its four corners, pulled 1 px in, and its centre. */
+const samplePoints = (element: Element, page: Page): { x: number; y: number }[] => {
+    const { left, right, top, bottom } = element.getBoundingClientRect();
+    const [x0, x1] = [Math.max(left, 0) + 1, Math.min(right, page.width) - 1];
+    const [y0, y1] = [Math.max(top, 0) + 1, Math.min(bottom, page.height) - 1];
+    return [
+        { x: x0, y: y0 },
+        { x: x1, y: y0 },
+        { x: x0, y: y1 },
+        { x: x1, y: y1 },
+        { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }
+    ];
+};
+
+/** What draws a focus indicator on an element itself: its outline and its shadow (an offset alone draws nothing). */
+const indicatorOf = (element: Element, win: Window): string => {
+    const style = win.getComputedStyle(element);
+    return [style.outlineStyle, style.outlineWidth, style.outlineColor, style.boxShadow].join('|');
+};
+
+/** One focus finding, in the same shape as a layout one. */
+const focusHit = (
+    check: FocusCheckId,
+    element: Element,
+    detail: string,
+    severity: LayoutFinding['severity'] = 'blocking'
+): LayoutFinding => toFinding({ check, element, detail, severity }, 'normal');
+
+/**
+ * Judges the element that has focus: is it on screen, and does it show it has focus?
+ *
+ * @param element - the element focus is on
+ * @param page - the page it is on
+ * @returns Zero, one or two findings.
+ */
+const judgeFocus = (element: HTMLElement, page: Page): LayoutFinding[] => {
+    const found: LayoutFinding[] = [];
+    // Focus scrolls the element in, honouring `scroll-padding`; the walk looks where the user would.
+    element.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+
+    const points = samplePoints(element, page);
+    const seen = points.filter(({ x, y }) =>
+        isTheControl(element, page.win.document.elementFromPoint(x, y))
+    );
+    const verdict = focusVisibility(seen.length, points.length);
+    if (verdict !== 'visible') {
+        const { x, y } = points.find((point) => !seen.includes(point)) ??
+            points[0] ?? { x: 0, y: 0 };
+        const cover = page.win.document.elementFromPoint(x, y);
+        found.push(
+            focusHit(
+                'focus-obscured',
+                element,
+                `${verdict === 'hidden' ? 'entirely hidden' : `${String(points.length - seen.length)} of ${String(points.length)} points hidden`} by ${cover ? describeElement(cover) : 'nothing'} while focused`,
+                verdict === 'hidden' ? 'blocking' : 'advisory'
+            )
+        );
+    }
+
+    // The same element without focus is the reference: an indicator is what focus ADDS.
+    const focused = indicatorOf(element, page.win);
+    element.blur();
+    const blurred = indicatorOf(element, page.win);
+    element.focus({ preventScroll: true });
+    if (focused === blurred)
+        found.push(
+            focusHit('focus-indicator', element, 'focus changes neither its outline nor its shadow')
+        );
+    return found;
+};
+
+/**
+ * Walks the first {@link FOCUS_STOPS} Tab stops and returns what each one shows.
+ *
+ * A script focuses each stop in Tab order rather than pressing the key: the checks are about what
+ * the focused element looks like, not about the key, and a key press per stop costs a Cypress
+ * command round trip each. Exported so the planted-offender spec can drive it.
+ *
+ * @param win - the app's window
+ * @returns The findings, in stop order; the page's own scroll and focus are put back.
+ */
+export const collectFocusFindings = (win: Window): LayoutFinding[] => {
+    const page: Page = {
+        win,
+        width: win.document.documentElement.clientWidth,
+        height: win.document.documentElement.clientHeight
+    };
+    const start: Box = { x: win.scrollX, y: win.scrollY, width: 0, height: 0 };
+    const before = win.document.activeElement;
+    const scrollers = scrollersOf(page);
+    const findings = tabStops(page)
+        .slice(0, FOCUS_STOPS)
+        .flatMap((element) => {
+            element.focus({ preventScroll: true });
+            return win.document.activeElement === element ? judgeFocus(element, page) : [];
+        });
+    restoreScrollers(scrollers, win, start);
+    // The app window's own `HTMLElement`: an `instanceof` against this realm's would always fail.
+    const AppHtmlElement = before?.ownerDocument.defaultView?.HTMLElement;
+    if (AppHtmlElement && before instanceof AppHtmlElement) before.focus({ preventScroll: true });
+    return findings;
+};
+
 /** Blocks until the page has laid out under a stylesheet just added or removed. */
 const nextFrames = (win: Window): Promise<void> =>
     new Promise((resolve) => {
@@ -671,6 +823,36 @@ Cypress.Commands.add(
                 const blocking = blockingFindings(findings);
                 if (blocking.length > 0)
                     throw new Error(gateMessage(label, options.viewport, blocking));
+            });
+        });
+    })
+);
+
+Cypress.Commands.add(
+    'checkFocusWalk',
+    asStub<Cypress.CommandFn<'checkFocusWalk'>>((label: string, options: CheckFocusWalkOptions) => {
+        waitForTransitions();
+        return cy.window({ log: false }).then((win) => {
+            const findings = applyAllowances(
+                collectFocusFindings(win),
+                options.viewport,
+                options.allow
+            );
+            cy.url({ log: false }).then((url) => {
+                const request: LayoutRecordRequest = {
+                    spec: Cypress.spec.relative,
+                    context: `${label} @ ${options.viewport} · focus walk`,
+                    url,
+                    findings
+                };
+                cy.task(LAYOUT_REPORT_TASK, request, { log: false });
+            });
+            cy.then(() => {
+                const blocking = blockingFindings(findings);
+                if (blocking.length > 0)
+                    throw new Error(
+                        gateMessage(`${label} · focus walk`, options.viewport, blocking)
+                    );
             });
         });
     })

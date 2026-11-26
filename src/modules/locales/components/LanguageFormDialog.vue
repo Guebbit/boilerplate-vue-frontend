@@ -134,7 +134,7 @@ defineExpose({ applyServerErrors });
 </script>
 
 <template>
-    <DialogShell v-model="isOpen" :max-width="DIALOG_MAX_WIDTH.form" v-slot="{ titleId }">
+    <DialogShell v-slot="{ titleId }" v-model="isOpen" :max-width="DIALOG_MAX_WIDTH.form">
         <v-card class="p-5" data-test="language-form">
             <h2 :id="titleId" class="mb-1 text-lg font-semibold">
                 {{ isEdit ? t('locale-form.title-edit') : t('locale-form.title-create') }}

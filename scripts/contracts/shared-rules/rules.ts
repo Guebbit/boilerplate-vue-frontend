@@ -91,6 +91,23 @@ export const toursSchema = z.strictObject({
         .refine((tours) => Object.keys(tours).length > 0, { message: 'no tour is listed' })
 });
 
+/** A word as copy writes it: lower case, single spaces, no punctuation. */
+const copyWord = z.string().regex(/^[a-z]+(?: [a-z]+)*$/);
+
+/** Shape of `shared/rules/copy-terms.yaml`: per locale, a word the copy avoids and the one it uses. */
+export const copyTermsSchema = z.strictObject({
+    /** Locale tag (`en`, `it`) to its avoided-word map. */
+    terms: z.record(
+        z.string().regex(/^[a-z]{2}$/),
+        z
+            .record(copyWord, copyWord)
+            .refine((terms) => Object.keys(terms).length > 0, { message: 'a locale lists no term' })
+            .refine((terms) => Object.entries(terms).every(([banned, used]) => banned !== used), {
+                message: 'a term is replaced by itself'
+            })
+    )
+});
+
 /** Reads and validates one YAML file by repo-relative path. */
 export type LoadRules = <T extends z.ZodType>(relative: string, schema: T) => z.infer<T>;
 
@@ -153,6 +170,23 @@ export const SHARED_RULES = {
                     shape: 'verbatim',
                     field: 'pages',
                     description: "The shop's prose pages, in the order they are linked everywhere."
+                }
+            ]
+        }
+    },
+    'copy-terms': {
+        source: 'shared/rules/copy-terms.yaml',
+        inputs: ['shared/rules/copy-terms.yaml'],
+        schema: copyTermsSchema,
+        generate: {
+            out: 'tests/support/copy-terms.generated.ts',
+            exports: [
+                {
+                    exportName: 'COPY_TERMS',
+                    shape: 'verbatim',
+                    field: 'terms',
+                    description:
+                        'The words the interface copy avoids, by locale, each with the word it uses instead.'
                 }
             ]
         }

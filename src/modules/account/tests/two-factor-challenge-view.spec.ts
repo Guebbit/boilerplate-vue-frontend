@@ -4,6 +4,7 @@
  * longer itself a live region — `use-countdown.spec.ts` already proves the announcement logic in
  * isolation, this proves the VIEW is actually wired to it — plus the "back to login" link an
  * expired challenge used to leave nobody without, a disabled submit button its only way forward.
+ * It also proves the code is sent once: the button is greyed while the check is in flight.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
@@ -26,6 +27,16 @@ vi.mock('vue-router', () => ({
     useRouter: () => ({ push, replace: vi.fn() })
 }));
 
+/** The login call, held open so a case can press the button again while it is in flight. */
+const { loginTwoFactor } = vi.hoisted(() => ({
+    loginTwoFactor: vi.fn(() => new Promise(() => undefined))
+}));
+
+vi.mock('@api', async (importOriginal) => ({
+    ...(await importOriginal<Record<string, unknown>>()),
+    loginTwoFactor
+}));
+
 /** A login-time MFA challenge, its `expiresAt` the one thing each case below controls. */
 const challengeExpiring = (expiresAt: string) => ({
     kind: 'mfa' as const,
@@ -38,8 +49,9 @@ const challengeExpiring = (expiresAt: string) => ({
 /**
  * Mounts the 2FA challenge view with the real i18n and Vuetify.
  */
-const mountChallenge = () =>
+const mountChallenge = (options: { attachTo?: HTMLElement } = {}) =>
     mount(TwoFactorChallenge, {
+        ...options,
         global: {
             plugins: [vuetify, i18n]
         }
@@ -196,5 +208,31 @@ describe('TwoFactorChallenge — the way back to login', () => {
                     expect.objectContaining({ name: 'AccountRestoreChallenge' })
                 );
             });
+    });
+});
+
+describe('TwoFactorChallenge — while the code is being checked', () => {
+    it('greys the submit button, so pressing it twice sends the code once', () => {
+        useAccountTwoFactorStore().beginLoginChallenge(
+            challengeExpiring(new Date(Date.now() + 300_000).toISOString()),
+            false
+        );
+        // Attached to the document: jsdom submits a form from a click only when it is connected.
+        const wrapper = mountChallenge({ attachTo: document.body });
+        const submit = wrapper.get('[data-test=two-factor-challenge-submit]');
+        loginTwoFactor.mockClear();
+
+        return wrapper
+            .get('[data-test=two-factor-challenge-code] input')
+            .setValue('123456')
+            .then(() => submit.trigger('click'))
+            .then(flushPromises)
+            .then(() => submit.trigger('click'))
+            .then(flushPromises)
+            .then(() => {
+                expect(loginTwoFactor).toHaveBeenCalledTimes(1);
+                expect(submit.attributes('disabled')).toBeDefined();
+            })
+            .finally(() => wrapper.unmount());
     });
 });

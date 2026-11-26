@@ -13,12 +13,15 @@ import type { ViewportName } from './viewports';
 export type LayoutCheckId =
     'overflow' | 'overlay-fit' | 'clipped' | 'covered' | 'input-font' | 'scroll-x';
 
+/** The focus walk's checks: what a Tab stop shows. Run apart from the layout checks. */
+export type FocusCheckId = 'focus-obscured' | 'focus-indicator';
+
 /** The text treatment the page was in when the check ran. */
 export type LayoutMode = 'normal' | 'text-spacing' | 'text-200';
 
 /** One thing wrong with the layout, as plain data: no DOM node survives into a finding. */
 export interface LayoutFinding {
-    check: LayoutCheckId;
+    check: LayoutCheckId | FocusCheckId;
     mode: LayoutMode;
     /** `blocking` fails the run; `advisory` is only written to the report. */
     severity: 'blocking' | 'advisory';
@@ -35,7 +38,7 @@ export interface LayoutFinding {
 
 /** A case's acceptance of one element for one check. Never a whole check (D2.8). */
 export interface LayoutAllowance {
-    check: LayoutCheckId;
+    check: LayoutCheckId | FocusCheckId;
     /** Matched against the finding's selector: equal, or a prefix followed by a space or `.`. */
     selector: string;
     /** Why the app is right and the check is not. */
@@ -147,6 +150,25 @@ export const sizesFor = (
 ): ViewportName[] => {
     const only = options?.only?.viewports;
     return only ? order.filter((name) => only.includes(name)) : [...order];
+};
+
+/** How much of a focused element a fixed or sticky box leaves visible. */
+export type FocusVisibility = 'visible' | 'partly-hidden' | 'hidden';
+
+/**
+ * Judges a focused element from the points sampled on it (its four corners and its centre): how
+ * many of them the element itself, or something inside it, is on top at.
+ *
+ * WCAG 2.4.11 (AA) fails only when the element is ENTIRELY hidden; 2.4.12 (AAA) fails when any
+ * part is, so a part-hidden element is reported as advisory.
+ *
+ * @param seen - how many sampled points show the element
+ * @param sampled - how many points were sampled
+ * @returns `hidden` when no point shows it, `partly-hidden` when some do not
+ */
+export const focusVisibility = (seen: number, sampled: number): FocusVisibility => {
+    if (seen === 0) return 'hidden';
+    return seen < sampled ? 'partly-hidden' : 'visible';
 };
 
 /** The text spacing of WCAG 1.4.12, as Understanding 1.4.12 words it. */

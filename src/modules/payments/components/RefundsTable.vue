@@ -242,16 +242,16 @@ const STATUS_COLORS = {
             :items="refundsPage"
             :caption="t('payments-list-page.table-caption-refunds')"
             :loading="loading"
-            :loading-text="t('generic.loading')"
+            :loading-text="t('generic.loading-state')"
             row-test="refund-row"
         >
-            <template v-slot:[`item.createdAt`]="{ item }">
+            <template #[`item.createdAt`]="{ item }">
                 {{ formatDateTime(item.createdAt) }}
             </template>
-            <template v-slot:[`item.amount`]="{ item }">
+            <template #[`item.amount`]="{ item }">
                 {{ formatCurrency(item.amount, item.currency) }}
             </template>
-            <template v-slot:[`item.status`]="{ item }">
+            <template #[`item.status`]="{ item }">
                 <v-chip size="small" variant="tonal" :color="STATUS_COLORS[item.status]">
                     {{ t(`payments-list-page.refund-status-${item.status}`) }}
                 </v-chip>
@@ -266,16 +266,16 @@ const STATUS_COLORS = {
                     }}
                 </p>
             </template>
-            <template v-slot:[`item.reason`]="{ item }">
+            <template #[`item.reason`]="{ item }">
                 {{ t(`payments-list-page.refund-reason-${item.reason}`) }}
             </template>
-            <template v-slot:[`item.settledAt`]="{ item }">
+            <template #[`item.settledAt`]="{ item }">
                 {{ formatDateTime(item.settledAt) }}
             </template>
-            <template v-slot:[`item.providerRefundRef`]="{ item }">
+            <template #[`item.providerRefundRef`]="{ item }">
                 <code class="text-xs">{{ item.providerRefundRef ?? EMPTY_VALUE }}</code>
             </template>
-            <template v-slot:[`item.orderId`]="{ item }">
+            <template #[`item.orderId`]="{ item }">
                 <router-link
                     v-if="orderLink(item.orderId)"
                     :to="orderLink(item.orderId)!"

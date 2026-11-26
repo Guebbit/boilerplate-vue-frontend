@@ -1,0 +1,183 @@
+{
+  "src/app/components/AppNavigation.vue": {
+    "local/navigation-is-a-link": {
+      "count": 2
+    }
+  },
+  "src/app/components/ReauthDialog.vue": {
+    "local/field-autofill": {
+      "count": 4
+    }
+  },
+  "src/modules/account/components/ProfileTwoFactor.vue": {
+    "local/field-autofill": {
+      "count": 3
+    }
+  },
+  "src/modules/account/components/TwoFactorEnroll.vue": {
+    "local/field-autofill": {
+      "count": 2
+    },
+    "local/img-dimensions": {
+      "count": 1
+    }
+  },
+  "src/modules/account/views/Profile.vue": {
+    "local/field-autofill": {
+      "count": 4
+    }
+  },
+  "src/modules/account/views/TwoFactorChallenge.vue": {
+    "local/field-autofill": {
+      "count": 2
+    }
+  },
+  "src/modules/delivery/components/ShipItemsDialog.vue": {
+    "local/field-autofill": {
+      "count": 4
+    },
+    "local/no-number-input": {
+      "count": 1
+    }
+  },
+  "src/modules/delivery/components/ShipmentRow.vue": {
+    "local/field-autofill": {
+      "count": 2
+    }
+  },
+  "src/modules/example/views/ExamplesList.vue": {
+    "local/field-autofill": {
+      "count": 2
+    }
+  },
+  "src/modules/inventory/components/MovementLedger.vue": {
+    "local/field-autofill": {
+      "count": 2
+    }
+  },
+  "src/modules/inventory/components/StockMovementForm.vue": {
+    "local/field-autofill": {
+      "count": 2
+    },
+    "local/no-number-input": {
+      "count": 1
+    }
+  },
+  "src/modules/locales/views/LocaleEntries.vue": {
+    "local/field-autofill": {
+      "count": 4
+    }
+  },
+  "src/modules/locales/views/LocalesDictionary.vue": {
+    "local/field-autofill": {
+      "count": 4
+    }
+  },
+  "src/modules/observability/components/AdminAuditTab.vue": {
+    "local/field-autofill": {
+      "count": 8
+    }
+  },
+  "src/modules/orders/views/HeldAccounts.vue": {
+    "local/field-autofill": {
+      "count": 2
+    }
+  },
+  "src/modules/orders/views/OrderCreate.vue": {
+    "local/field-autofill": {
+      "count": 4
+    },
+    "local/no-number-input": {
+      "count": 1
+    }
+  },
+  "src/modules/orders/views/OrdersList.vue": {
+    "local/field-autofill": {
+      "count": 18
+    }
+  },
+  "src/modules/payments/components/OrderReferenceSearch.vue": {
+    "local/field-autofill": {
+      "count": 2
+    }
+  },
+  "src/modules/payments/components/PaidOutsideFields.vue": {
+    "local/field-autofill": {
+      "count": 2
+    }
+  },
+  "src/modules/payments/components/PaymentsTable.vue": {
+    "local/field-autofill": {
+      "count": 18
+    },
+    "local/no-number-input": {
+      "count": 2
+    }
+  },
+  "src/modules/payments/components/RefundsTable.vue": {
+    "local/field-autofill": {
+      "count": 6
+    }
+  },
+  "src/modules/products/views/ProductCreate.vue": {
+    "local/field-autofill": {
+      "count": 8
+    }
+  },
+  "src/modules/products/views/ProductEdit.vue": {
+    "local/field-autofill": {
+      "count": 8
+    }
+  },
+  "src/modules/products/views/ProductsList.vue": {
+    "local/field-autofill": {
+      "count": 8
+    }
+  },
+  "src/modules/returns/components/ReturnRequestForm.vue": {
+    "local/field-autofill": {
+      "count": 2
+    },
+    "local/no-number-input": {
+      "count": 1
+    }
+  },
+  "src/modules/returns/components/ReturnStaffActions.vue": {
+    "local/field-autofill": {
+      "count": 2
+    },
+    "local/no-number-input": {
+      "count": 1
+    }
+  },
+  "src/modules/stats/components/StatsPeriodForm.vue": {
+    "local/field-autofill": {
+      "count": 4
+    }
+  },
+  "src/modules/tasks/views/Contact.vue": {
+    "local/field-autofill": {
+      "count": 3
+    }
+  },
+  "src/modules/tasks/views/TaskInbox.vue": {
+    "local/field-autofill": {
+      "count": 4
+    }
+  },
+  "src/modules/users/views/UsersList.vue": {
+    "local/field-autofill": {
+      "count": 8
+    }
+  },
+  "src/ui/molecules/FormImageUpload.vue": {
+    "local/img-dimensions": {
+      "count": 1
+    }
+  },
+  "src/ui/molecules/LazyImage.vue": {
+    "local/img-dimensions": {
+      "count": 2
+    }
+  }
+}

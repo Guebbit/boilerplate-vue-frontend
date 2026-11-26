@@ -329,9 +329,9 @@ const handleSave = () => {
             <v-tabs-window v-model="activeTab">
                 <v-tabs-window-item
                     v-for="tag in openTags"
+                    :id="`translation-panel-${tag}`"
                     :key="tag"
                     :value="tag"
-                    :id="`translation-panel-${tag}`"
                     role="tabpanel"
                     :aria-labelledby="`translation-tab-${tag}`"
                 >

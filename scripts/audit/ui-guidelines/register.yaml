@@ -1,0 +1,820 @@
+# One row per check of the UI-guideline group, existing and new, and the rules the app
+# does not apply. `tests/cross-cutting/ui-guidelines-register.spec.ts` checks every row against
+# the repo, so a renamed rule or a deleted spec fails there. Read by the audit's Step 0.
+#
+# check:  eslint | vitest | cypress | audit | excluded
+# where:  eslint -> a rule id configured for src/**/*.vue; vitest and cypress -> a file;
+#         audit -> <audit>:<item> (ui-guidelines items must be in SKILL.md; a sibling audit
+#         must name the item); excluded -> the reason the rule is not applied.
+# card:   the decision that shaped the row: plan, or a card id of .work/features/ui-guidelines.
+rows:
+    - id: wig-16
+      source: wig:16
+      rule: 'Icon-only buttons are named'
+      check: cypress
+      where: 'tests/support/e2e/a11y-sweep.ts'
+      card: plan
+    - id: wig-17
+      source: wig:17
+      rule: 'Controls are labelled'
+      check: eslint
+      where: 'vuejs-accessibility/form-control-has-label'
+      card: plan
+    - id: wig-18
+      source: wig:18
+      rule: 'Clickables answer the keyboard'
+      check: eslint
+      where: 'vuejs-accessibility/click-events-have-key-events'
+      card: plan
+    - id: wig-19a
+      source: wig:19
+      rule: 'A button for an action, a link for navigation'
+      check: eslint
+      where: 'vuejs-accessibility/no-static-element-interactions'
+      card: plan
+    - id: wig-19b
+      source: wig:19
+      rule: 'A click that only navigates is a link'
+      check: eslint
+      where: 'local/navigation-is-a-link'
+      card: plan
+    - id: wig-20
+      source: wig:20
+      rule: 'Images have alt text'
+      check: eslint
+      where: 'vuejs-accessibility/alt-text'
+      card: plan
+    - id: wig-21
+      source: wig:21
+      rule: 'Decorative icons are hidden from assistive technology'
+      check: audit
+      where: 'accessibility-manual:1.1.1'
+      card: Q7a
+    - id: wig-22
+      source: wig:22
+      rule: 'Async updates are announced'
+      check: audit
+      where: 'accessibility-manual:4.1.3'
+      card: plan
+    - id: wig-23a
+      source: wig:23
+      rule: 'Semantic HTML before ARIA'
+      check: eslint
+      where: 'vuejs-accessibility/no-redundant-roles'
+      card: plan
+    - id: wig-23b
+      source: wig:23
+      rule: 'ARIA misuse'
+      check: audit
+      where: 'ui-guidelines:G2'
+      card: plan
+    - id: wig-24
+      source: wig:24
+      rule: 'Heading order and skip link'
+      check: cypress
+      where: 'tests/support/e2e/a11y-sweep.ts'
+      card: plan
+    - id: wig-25
+      source: wig:25
+      rule: 'Anchored scrolls clear the fixed bars'
+      check: cypress
+      where: 'tests/e2e/specs/layout-checks.cy.ts'
+      card: plan
+    - id: wig-26
+      source: wig:26
+      rule: 'Media has captions'
+      check: eslint
+      where: 'vuejs-accessibility/media-has-caption'
+      card: plan
+    - id: wig-27
+      source: wig:27
+      rule: 'Media controls work from the keyboard'
+      check: audit
+      where: 'ui-guidelines:G3'
+      card: plan
+    - id: wig-31
+      source: wig:31
+      rule: 'Focus is visible'
+      check: cypress
+      where: 'tests/e2e/specs/layout-checks.cy.ts'
+      card: plan
+    - id: wig-32a
+      source: wig:32
+      rule: 'No outline removed without a replacement (classes)'
+      check: eslint
+      where: 'better-tailwindcss/no-restricted-classes'
+      card: plan
+    - id: wig-32b
+      source: wig:32
+      rule: 'No outline removed without a replacement (CSS)'
+      check: vitest
+      where: 'tests/cross-cutting/css-guidelines.spec.ts'
+      card: plan
+    - id: wig-33
+      source: wig:33
+      rule: ':focus-visible over :focus'
+      check: vitest
+      where: 'tests/cross-cutting/css-guidelines.spec.ts'
+      card: plan
+    - id: wig-34
+      source: wig:34
+      rule: ':focus-within on compound controls'
+      check: audit
+      where: 'ui-guidelines:G4'
+      card: plan
+    - id: wig-35
+      source: wig:35
+      rule: 'Sticky UI never covers the focused element'
+      check: cypress
+      where: 'tests/e2e/specs/layout-checks.cy.ts'
+      card: plan
+    - id: wig-39
+      source: wig:39
+      rule: 'autocomplete and a meaningful name'
+      check: eslint
+      where: 'local/field-autofill'
+      card: plan
+    - id: wig-40a
+      source: wig:40
+      rule: 'Correct type and inputmode'
+      check: eslint
+      where: 'local/field-autofill'
+      card: plan
+    - id: wig-40b
+      source: wig:40
+      rule: 'No type="number"'
+      check: eslint
+      where: 'local/no-number-input'
+      card: plan
+    - id: wig-41
+      source: wig:41
+      rule: 'Never block paste'
+      check: eslint
+      where: 'vue/no-restricted-v-on'
+      card: plan
+    - id: wig-42
+      source: wig:42
+      rule: 'Labels are clickable'
+      check: eslint
+      where: 'vuejs-accessibility/label-has-for'
+      card: plan
+    - id: wig-43
+      source: wig:43
+      rule: 'Spellcheck off on email, codes and usernames'
+      check: eslint
+      where: 'local/field-autofill'
+      card: plan
+    - id: wig-44
+      source: wig:44
+      rule: 'A checkbox and its label share one hit target'
+      check: cypress
+      where: 'tests/support/e2e/a11y-sweep.ts'
+      card: plan
+    - id: wig-45a
+      source: wig:45
+      rule: 'A button is never greyed out by isValid'
+      check: eslint
+      where: 'local/submit-button'
+      card: Q2
+    - id: wig-45b
+      source: wig:45
+      rule: 'One-field dialogs that grey Save while empty, and handlers outside handleSubmit'
+      check: audit
+      where: 'ui-guidelines:G15'
+      card: Q2
+    - id: wig-46
+      source: wig:46
+      rule: 'Inline errors, focus on the first'
+      check: vitest
+      where: 'tests/cross-cutting/form-idiom.spec.ts'
+      card: plan
+    - id: wig-47
+      source: wig:47
+      rule: 'Placeholders end with an ellipsis and show an example'
+      check: audit
+      where: 'ui-guidelines:C5'
+      card: plan
+    - id: wig-48
+      source: wig:48
+      rule: 'autocomplete="off" on non-auth fields'
+      check: eslint
+      where: 'local/field-autofill'
+      card: plan
+    - id: wig-49
+      source: wig:49
+      rule: 'Warn on unsaved changes'
+      check: vitest
+      where: 'tests/cross-cutting/form-idiom.spec.ts'
+      card: plan
+    - id: wig-53
+      source: wig:53
+      rule: 'Honour reduced motion'
+      check: vitest
+      where: 'tests/cross-cutting/css-guidelines.spec.ts'
+      card: plan
+    - id: wig-54
+      source: wig:54
+      rule: 'Animate transform and opacity only'
+      check: vitest
+      where: 'tests/cross-cutting/css-guidelines.spec.ts'
+      card: plan
+    - id: wig-55a
+      source: wig:55
+      rule: 'Never transition: all (classes)'
+      check: eslint
+      where: 'better-tailwindcss/no-restricted-classes'
+      card: plan
+    - id: wig-55b
+      source: wig:55
+      rule: 'Never transition: all (CSS)'
+      check: vitest
+      where: 'tests/cross-cutting/css-guidelines.spec.ts'
+      card: plan
+    - id: wig-56
+      source: wig:56
+      rule: 'Correct transform-origin'
+      check: audit
+      where: 'ui-guidelines:G5'
+      card: plan
+    - id: wig-57
+      source: wig:57
+      rule: 'SVG transform-box'
+      check: audit
+      where: 'ui-guidelines:G5'
+      card: plan
+    - id: wig-58
+      source: wig:58
+      rule: 'Animations are interruptible'
+      check: audit
+      where: 'ui-guidelines:G5'
+      card: plan
+    - id: wig-59
+      source: wig:59
+      rule: 'Autoplay over 5 s is pausable'
+      check: audit
+      where: 'accessibility-manual:2.2.2'
+      card: plan
+    - id: wig-60
+      source: wig:60
+      rule: 'Muted loops stop on reduced motion'
+      check: vitest
+      where: 'tests/cross-cutting/css-guidelines.spec.ts'
+      card: plan
+    - id: wig-64
+      source: wig:64
+      rule: 'An ellipsis character, not three dots'
+      check: vitest
+      where: 'tests/cross-cutting/copy-style.spec.ts'
+      card: Q5a
+    - id: wig-67
+      source: wig:67
+      rule: 'Loading labels end with an ellipsis'
+      check: vitest
+      where: 'tests/cross-cutting/copy-style.spec.ts'
+      card: Q5b
+    - id: wig-68
+      source: wig:68
+      rule: 'tabular-nums on number columns'
+      check: audit
+      where: 'ui-guidelines:G6'
+      card: plan
+    - id: wig-69
+      source: wig:69
+      rule: 'Headings balance their lines'
+      check: vitest
+      where: 'tests/cross-cutting/css-guidelines.spec.ts'
+      card: Q4
+    - id: wig-73a
+      source: wig:73
+      rule: 'Long content is handled (overflow, clipping)'
+      check: cypress
+      where: 'tests/support/e2e/a11y-sweep.ts'
+      card: plan
+    - id: wig-73b
+      source: wig:73
+      rule: 'Long content is handled (truncation)'
+      check: audit
+      where: 'design-manual:D7'
+      card: plan
+    - id: wig-74
+      source: wig:74
+      rule: 'min-w-0 on flex children'
+      check: cypress
+      where: 'tests/support/e2e/a11y-sweep.ts'
+      card: plan
+    - id: wig-75
+      source: wig:75
+      rule: 'Empty states'
+      check: audit
+      where: 'design-manual:D9'
+      card: plan
+    - id: wig-76
+      source: wig:76
+      rule: 'Short, average and long user content'
+      check: audit
+      where: 'ui-guidelines:G7'
+      card: Q7c
+    - id: wig-80a
+      source: wig:80
+      rule: 'An img reserves its box'
+      check: eslint
+      where: 'local/img-dimensions'
+      card: plan
+    - id: wig-80b
+      source: wig:80
+      rule: 'No unsized image on the built page'
+      check: audit
+      where: 'lighthouse:unsized-images'
+      card: plan
+    - id: wig-81
+      source: wig:81
+      rule: 'loading="lazy" below the fold'
+      check: audit
+      where: 'ui-guidelines:G8'
+      card: plan
+    - id: wig-82
+      source: wig:82
+      rule: 'fetchpriority="high" on the LCP image'
+      check: audit
+      where: 'ui-guidelines:G8'
+      card: plan
+    - id: wig-86
+      source: wig:86
+      rule: 'Virtualize lists over 50'
+      check: audit
+      where: 'ui-guidelines:G9'
+      card: plan
+    - id: wig-87
+      source: wig:87
+      rule: 'No layout reads in render'
+      check: eslint
+      where: 'no-restricted-syntax'
+      card: plan
+    - id: wig-88
+      source: wig:88
+      rule: 'Batch DOM reads and writes'
+      check: audit
+      where: 'ui-guidelines:G9'
+      card: plan
+    - id: wig-89
+      source: wig:89
+      rule: 'Cheap work per keystroke'
+      check: audit
+      where: 'ui-guidelines:G9'
+      card: plan
+    - id: wig-91
+      source: wig:91
+      rule: 'Preload the critical font'
+      check: audit
+      where: 'ui-guidelines:G8'
+      card: plan
+    - id: wig-97a
+      source: wig:97
+      rule: 'The URL reflects list state'
+      check: vitest
+      where: 'tests/cross-cutting/list-url-state.spec.ts'
+      card: plan
+    - id: wig-97b
+      source: wig:97
+      rule: 'The URL reflects tab and panel state'
+      check: audit
+      where: 'ui-guidelines:G10'
+      card: plan
+    - id: wig-98
+      source: wig:98
+      rule: 'Links take Cmd and middle click'
+      check: eslint
+      where: 'local/navigation-is-a-link'
+      card: plan
+    - id: wig-105
+      source: wig:105
+      rule: 'The tap highlight is set on purpose (Vuetify clears it)'
+      check: vitest
+      where: 'tests/cross-cutting/css-guidelines.spec.ts'
+      card: Q4
+    - id: wig-106
+      source: wig:106
+      rule: 'overscroll-behavior: contain in overlays'
+      check: audit
+      where: 'ui-guidelines:G11'
+      card: plan
+    - id: wig-108
+      source: wig:108
+      rule: 'Drag: no text selection, inert'
+      check: audit
+      where: 'ui-guidelines:G12'
+      card: plan
+    - id: wig-109
+      source: wig:109
+      rule: 'Gestures have a tap and a keyboard alternative'
+      check: audit
+      where: 'accessibility-manual:2.5.1'
+      card: Q7a
+    - id: wig-110
+      source: wig:110
+      rule: 'autofocus sparingly'
+      check: eslint
+      where: 'vuejs-accessibility/no-autofocus'
+      card: plan
+    - id: wig-114
+      source: wig:114
+      rule: 'Safe-area insets'
+      check: audit
+      where: 'ui-guidelines:G13'
+      card: plan
+    - id: wig-115
+      source: wig:115
+      rule: 'No unwanted scrollbars'
+      check: cypress
+      where: 'tests/support/e2e/a11y-sweep.ts'
+      card: plan
+    - id: wig-116
+      source: wig:116
+      rule: 'Flex and grid over JS measurement'
+      check: eslint
+      where: 'no-restricted-syntax'
+      card: plan
+    - id: wig-120
+      source: wig:120
+      rule: 'color-scheme is declared (Vuetify theme)'
+      check: vitest
+      where: 'tests/cross-cutting/css-guidelines.spec.ts'
+      card: Q4
+    - id: wig-121
+      source: wig:121
+      rule: 'theme-color matches the background'
+      check: vitest
+      where: 'tests/cross-cutting/design-tokens.spec.ts'
+      card: plan
+    - id: wig-122
+      source: wig:122
+      rule: 'A v-select, not a native select'
+      check: eslint
+      where: 'vue/no-restricted-html-elements'
+      card: plan
+    - id: wig-126
+      source: wig:126-127
+      rule: 'Intl for dates and numbers'
+      check: eslint
+      where: 'no-restricted-properties'
+      card: Q3
+    - id: wig-128
+      source: wig:128
+      rule: 'Language from navigator.languages, not the IP'
+      check: audit
+      where: 'ui-guidelines:G14'
+      card: plan
+    - id: wig-129
+      source: wig:129
+      rule: 'translate="no" on ids, codes and brand'
+      check: audit
+      where: 'ui-guidelines:G14'
+      card: plan
+    - id: wig-139
+      source: wig:139
+      rule: 'Hover feedback on buttons and links'
+      check: audit
+      where: 'ui-guidelines:G15'
+      card: Q4
+    - id: wig-140
+      source: wig:140
+      rule: 'States are more prominent than the rest'
+      check: audit
+      where: 'ui-guidelines:G15'
+      card: plan
+    - id: wig-144
+      source: wig:144
+      rule: 'Active voice'
+      check: audit
+      where: 'ui-guidelines:C1'
+      card: plan
+    - id: wig-147
+      source: wig:147
+      rule: 'Specific button labels'
+      check: audit
+      where: 'ui-guidelines:C2'
+      card: plan
+    - id: wig-148
+      source: wig:148
+      rule: 'Errors say how to fix'
+      check: audit
+      where: 'accessibility-manual:3.3.3'
+      card: Q7a
+    - id: wig-149
+      source: wig:149
+      rule: 'Second person'
+      check: audit
+      where: 'ui-guidelines:C4'
+      card: plan
+    - id: govuk-number
+      source: govuk
+      rule: 'No type="number"'
+      check: eslint
+      where: 'local/no-number-input'
+      card: plan
+    - id: vue-style-attribute-hyphenation
+      source: vue-style-guide
+      rule: 'Vue style guide: attribute-hyphenation'
+      check: eslint
+      where: 'vue/attribute-hyphenation'
+      card: Q1
+    - id: vue-style-component-definition-name-casing
+      source: vue-style-guide
+      rule: 'Vue style guide: component-definition-name-casing'
+      check: eslint
+      where: 'vue/component-definition-name-casing'
+      card: Q1
+    - id: vue-style-html-end-tags
+      source: vue-style-guide
+      rule: 'Vue style guide: html-end-tags'
+      check: eslint
+      where: 'vue/html-end-tags'
+      card: Q1
+    - id: vue-style-no-template-shadow
+      source: vue-style-guide
+      rule: 'Vue style guide: no-template-shadow'
+      check: eslint
+      where: 'vue/no-template-shadow'
+      card: Q1
+    - id: vue-style-one-component-per-file
+      source: vue-style-guide
+      rule: 'Vue style guide: one-component-per-file'
+      check: eslint
+      where: 'vue/one-component-per-file'
+      card: Q1
+    - id: vue-style-prop-name-casing
+      source: vue-style-guide
+      rule: 'Vue style guide: prop-name-casing'
+      check: eslint
+      where: 'vue/prop-name-casing'
+      card: Q1
+    - id: vue-style-require-explicit-emits
+      source: vue-style-guide
+      rule: 'Vue style guide: require-explicit-emits'
+      check: eslint
+      where: 'vue/require-explicit-emits'
+      card: Q1
+    - id: vue-style-require-prop-types
+      source: vue-style-guide
+      rule: 'Vue style guide: require-prop-types'
+      check: eslint
+      where: 'vue/require-prop-types'
+      card: Q1
+    - id: vue-style-v-bind-style
+      source: vue-style-guide
+      rule: 'Vue style guide: v-bind-style'
+      check: eslint
+      where: 'vue/v-bind-style'
+      card: Q1
+    - id: vue-style-v-on-event-hyphenation
+      source: vue-style-guide
+      rule: 'Vue style guide: v-on-event-hyphenation'
+      check: eslint
+      where: 'vue/v-on-event-hyphenation'
+      card: Q1
+    - id: vue-style-v-on-style
+      source: vue-style-guide
+      rule: 'Vue style guide: v-on-style'
+      check: eslint
+      where: 'vue/v-on-style'
+      card: Q1
+    - id: vue-style-v-slot-style
+      source: vue-style-guide
+      rule: 'Vue style guide: v-slot-style'
+      check: eslint
+      where: 'vue/v-slot-style'
+      card: Q1
+    - id: vue-style-no-lone-template
+      source: vue-style-guide
+      rule: 'Vue style guide: no-lone-template'
+      check: eslint
+      where: 'vue/no-lone-template'
+      card: Q1
+    - id: vue-style-no-multiple-slot-args
+      source: vue-style-guide
+      rule: 'Vue style guide: no-multiple-slot-args'
+      check: eslint
+      where: 'vue/no-multiple-slot-args'
+      card: Q1
+    - id: vue-style-no-required-prop-with-default
+      source: vue-style-guide
+      rule: 'Vue style guide: no-required-prop-with-default'
+      check: eslint
+      where: 'vue/no-required-prop-with-default'
+      card: Q1
+    - id: vue-style-attributes-order
+      source: vue-style-guide
+      rule: 'Vue style guide: attributes-order'
+      check: eslint
+      where: 'vue/attributes-order'
+      card: Q1
+    - id: vue-style-this-in-template
+      source: vue-style-guide
+      rule: 'Vue style guide: this-in-template'
+      check: eslint
+      where: 'vue/this-in-template'
+      card: Q1
+    - id: wcag-2.4.11
+      source: wcag:2.4.11
+      rule: 'Focus not obscured (minimum)'
+      check: cypress
+      where: 'tests/e2e/specs/layout-checks.cy.ts'
+      card: plan
+    - id: wcag-2.4.7
+      source: wcag:2.4.7
+      rule: 'Focus visible: an indicator shows'
+      check: cypress
+      where: 'tests/e2e/specs/layout-checks.cy.ts'
+      card: plan
+    - id: copy-terms
+      source: content-style
+      rule: 'Device-agnostic verbs and the glossary names'
+      check: vitest
+      where: 'tests/cross-cutting/copy-style.spec.ts'
+      card: plan
+    - id: copy-quotes
+      source: content-style
+      rule: 'Straight quotes and apostrophes only'
+      check: vitest
+      where: 'tests/cross-cutting/copy-style.spec.ts'
+      card: Q5
+    - id: pseudo-locale
+      source: pseudo-localization
+      rule: 'The pseudo-locale en-XA renders every message'
+      check: vitest
+      where: 'tests/unit/i18n/pseudo.spec.ts'
+      card: Q6a
+    - id: nielsen-1
+      source: nielsen:1
+      rule: 'Visibility of system status (flow level: progress across steps)'
+      check: audit
+      where: 'design-manual:D16'
+      card: Q7a
+    - id: nielsen-2
+      source: nielsen:2
+      rule: 'Match between system and the real world'
+      check: audit
+      where: 'ui-guidelines:F2'
+      card: plan
+    - id: nielsen-3
+      source: nielsen:3
+      rule: 'User control and freedom: back, forward, dead ends'
+      check: audit
+      where: 'ui-guidelines:F3'
+      card: plan
+    - id: nielsen-4
+      source: nielsen:4
+      rule: 'Consistency and standards'
+      check: audit
+      where: 'design-manual:D8'
+      card: Q7a
+    - id: nielsen-5
+      source: nielsen:5
+      rule: 'Error prevention'
+      check: audit
+      where: 'accessibility-manual:3.3.4'
+      card: Q7a
+    - id: nielsen-6
+      source: nielsen:6
+      rule: 'Recognition rather than recall'
+      check: audit
+      where: 'ui-guidelines:F6'
+      card: plan
+    - id: nielsen-7
+      source: nielsen:7
+      rule: 'Flexibility and efficiency of use'
+      check: audit
+      where: 'ui-guidelines:F7'
+      card: plan
+    - id: nielsen-8
+      source: nielsen:8
+      rule: 'Aesthetic and minimalist design'
+      check: audit
+      where: 'ui-guidelines:F8'
+      card: plan
+    - id: nielsen-9
+      source: nielsen:9
+      rule: 'Help users recognise and recover from errors'
+      check: audit
+      where: 'accessibility-manual:3.3.3'
+      card: Q7a
+    - id: nielsen-10
+      source: nielsen:10
+      rule: 'Help and documentation'
+      check: audit
+      where: 'accessibility-manual:3.2.6'
+      card: Q7a
+    - id: baymard-flows
+      source: baymard
+      rule: 'Cart, checkout and account flow patterns'
+      check: audit
+      where: 'ui-guidelines:F10'
+      card: plan
+    - id: eaa-statement
+      source: eaa:annex-v
+      rule: 'Accessibility statement published'
+      check: audit
+      where: 'compliance-frontend:accessibility-statement-published'
+      card: UIG-5
+    - id: omnibus-prior-price
+      source: omnibus
+      rule: 'Prior price on a reduction'
+      check: audit
+      where: 'compliance-frontend:price-reduction-prior-price'
+      card: UIG-5
+    - id: edpb-deceptive-design
+      source: edpb:03/2022
+      rule: 'Consent without deceptive design'
+      check: audit
+      where: 'compliance-frontend:consent-deceptive-design'
+      card: UIG-5
+    - id: wig-133
+      source: wig:133-135
+      rule: 'Hydration safety'
+      check: excluded
+      where: 'This app is a single-page app with no server rendering.'
+      card: plan
+    - id: wig-99
+      source: wig:99
+      rule: 'useState to the URL through nuqs'
+      check: excluded
+      where: 'React only; the idea is wig:97.'
+      card: plan
+    - id: wig-82x
+      source: wig:82
+      rule: 'Next.js priority prop'
+      check: excluded
+      where: 'Next.js only; fetchpriority is kept (wig:82).'
+      card: plan
+    - id: wig-89x
+      source: wig:89
+      rule: 'Prefer uncontrolled inputs'
+      check: excluded
+      where: 'A React model; v-model is the Vue idiom.'
+      card: plan
+    - id: wig-90
+      source: wig:90
+      rule: 'preconnect to CDNs'
+      check: excluded
+      where: 'The app uses no third-party origins (house rule: no external services).'
+      card: plan
+    - id: wig-92
+      source: wig:92-93
+      rule: 'Video instead of GIF; Safari loop sources'
+      check: excluded
+      where: 'No media in the app; re-add when media lands.'
+      card: plan
+    - id: wig-100
+      source: wig:100
+      rule: 'Destructive actions always confirm'
+      check: excluded
+      where: 'Clashes with CLAUDE.md: no extra confirmations for staff.'
+      card: plan
+    - id: wig-104
+      source: wig:104
+      rule: 'touch-action: manipulation'
+      check: excluded
+      where: 'With width=device-width the tap delay is gone in Chrome and in Safari at initial scale (developer.chrome.com/blog/300ms-tap-delay-gone-away, webkit.org/blog/5610/more-responsive-tapping-on-ios). Only a page the user pinch-zoomed still waits in Safari.'
+      card: plan
+    - id: wig-107
+      source: wig:107
+      rule: 'Page rubber-band suppression'
+      check: excluded
+      where: 'Its condition never fires: the app does not suppress page bounce; doing so costs trackpad back/forward and scroll chaining.'
+      card: Q4
+    - id: wig-145
+      source: wig:145
+      rule: 'Title Case'
+      check: excluded
+      where: 'A Vercel brand choice; the app uses sentence case.'
+      card: plan
+    - id: wig-146
+      source: wig:146
+      rule: 'Numerals for every count'
+      check: excluded
+      where: 'A Vercel brand choice.'
+      card: plan
+    - id: wig-150
+      source: wig:150
+      rule: '& over "and"'
+      check: excluded
+      where: 'A Vercel brand choice.'
+      card: plan
+    - id: wig-65
+      source: wig:65
+      rule: 'Curly double quotes'
+      check: excluded
+      where: 'House style is straight quotes (user, Q5); copy-style refuses the typographic ones instead.'
+      card: Q5
+    - id: wig-66
+      source: wig:66
+      rule: 'Non-breaking space before units'
+      check: excluded
+      where: 'Contradicts CLDR unit patterns and Intl, which use a plain space (Q5).'
+      card: Q5
+    - id: wig-154
+      source: wig:154-167
+      rule: 'Anti-patterns'
+      check: excluded
+      where: 'Each repeats a rule above; wig:154 (user-scalable=no) is axe meta-viewport.'
+      card: plan

@@ -179,6 +179,8 @@ A keyboard spec cannot tap either. Whether a control is reachable by a finger, w
 
 The whole set, nothing switched off. The rules that look at native `<label>`/`<input>` pairs see nothing in a Vuetify component (`v-text-field` renders its own associated label) and stay silent rather than noisy; the runtime sweep covers that gap, since an unlabelled field is a `critical` axe finding. Enabling the plugin on this codebase reported zero violations — the sweeps had already found and fixed what it looks for — which is the right order to discover that in.
 
+`local/field-autofill` (`docs/build/design-lint.md`) adds the autofill half of WCAG 1.3.5 (identify input purpose): a text field declares `autocomplete` and `name`, an `email` or `tel` token has its `type`, a one-time code has `inputmode="numeric"`, and an email, username or code field turns spellcheck off. axe's `autocomplete-valid` checks a token is a real one; it cannot ask for one where none is written.
+
 ## File map
 
 | Path                                        | Contents                                                                                                                                                                        |

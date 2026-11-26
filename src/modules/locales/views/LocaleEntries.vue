@@ -521,10 +521,10 @@ const handleExport = () => {
             :items="pageItemList"
             :caption="t('locale-entries-page.table-caption', { tag })"
             :loading="loading"
-            :loading-text="t('generic.loading')"
+            :loading-text="t('generic.loading-state')"
             :no-data-text="t('generic.no-data')"
         >
-            <template v-slot:[`item.app`]="{ item }">
+            <template #[`item.app`]="{ item }">
                 <v-chip
                     size="small"
                     variant="tonal"
@@ -534,7 +534,7 @@ const handleExport = () => {
                 </v-chip>
             </template>
 
-            <template v-slot:[`header.key`]="{ column }">
+            <template #[`header.key`]="{ column }">
                 <div class="flex flex-col">
                     <span>{{ column.title }}</span>
                     <!-- Visible, not a tooltip: a finger cannot hover, a reader gets it in the header. -->
@@ -544,11 +544,11 @@ const handleExport = () => {
                 </div>
             </template>
 
-            <template v-slot:[`item.key`]="{ item }">
+            <template #[`item.key`]="{ item }">
                 <span class="font-mono text-sm">{{ item.key }}</span>
             </template>
 
-            <template v-slot:[`item.value`]="{ item }">
+            <template #[`item.value`]="{ item }">
                 <v-text-field
                     :model-value="drafts[item.id] ?? item.value"
                     :aria-label="t('locale-entries-page.value-field-label', { key: item.key })"
@@ -571,11 +571,11 @@ const handleExport = () => {
                 </v-text-field>
             </template>
 
-            <template v-slot:[`item.updatedAt`]="{ item }">
+            <template #[`item.updatedAt`]="{ item }">
                 <span class="text-sm">{{ formatDateTime(item.updatedAt) }}</span>
             </template>
 
-            <template v-slot:[`item.actions`]="{ item }">
+            <template #[`item.actions`]="{ item }">
                 <v-btn
                     :size="rowActionSize"
                     variant="tonal"

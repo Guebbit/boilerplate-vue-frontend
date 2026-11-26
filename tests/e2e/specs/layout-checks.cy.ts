@@ -9,7 +9,7 @@
  */
 import type { LayoutCheckId, LayoutFinding } from '../../../scripts/e2e/layout-findings';
 import { applyViewport } from '../../support/e2e/apply-viewport';
-import { collectLayoutFindings } from '../../support/e2e/layout-checks';
+import { collectFocusFindings, collectLayoutFindings } from '../../support/e2e/layout-checks';
 import { switchToDarkTheme } from '../../support/e2e/sweep-state';
 
 /** Appends markup to the page, inside a container the cases can find. */
@@ -26,6 +26,9 @@ const findingsOf = (
     checks: readonly LayoutCheckId[],
     extra: { narrow?: boolean; mode?: 'normal' | 'text-spacing' } = {}
 ) => cy.window({ log: false }).then((win) => collectLayoutFindings(win, { checks, ...extra }));
+
+/** Walks the first Tab stops of the page as it stands. */
+const focusFindings = () => cy.window({ log: false }).then((win) => collectFocusFindings(win));
 
 /** The findings that name `fragment` in their selector. */
 const about = (findings: readonly LayoutFinding[], fragment: string): LayoutFinding[] =>
@@ -160,6 +163,61 @@ describe('the layout checks, on planted fixtures', () => {
                 expect(scroller.map(({ check }) => check)).to.deep.equal(['scroll-x']);
                 expect(scroller[0]?.severity).to.equal('advisory');
             });
+        });
+    });
+
+    describe('the focus walk', () => {
+        it('names a focused field a sticky bar sits entirely on', () => {
+            // `tabindex="1"` puts the planted field first in Tab order, so the walk reaches it.
+            plant(
+                '<input data-test="plant-field" tabindex="1" aria-label="planted" style="position:fixed;top:300px;left:10px;width:120px;height:30px">' +
+                    '<div data-test="plant-bar" style="position:fixed;top:280px;left:0;width:320px;height:80px;z-index:99999;background:#fff"></div>'
+            );
+
+            focusFindings().then((findings) => {
+                const hit = about(findings, 'plant-field').find(
+                    ({ check }) => check === 'focus-obscured'
+                );
+                expect(hit?.severity).to.equal('blocking');
+                expect(hit?.detail).to.contain('entirely hidden by');
+                expect(hit?.detail).to.contain('plant-bar');
+            });
+        });
+
+        it('only advises about a focused field a bar covers half of', () => {
+            plant(
+                '<input data-test="plant-half" tabindex="1" aria-label="planted" style="position:fixed;top:300px;left:10px;width:120px;height:30px">' +
+                    '<div data-test="plant-bar" style="position:fixed;top:280px;left:0;width:70px;height:80px;z-index:99999;background:#fff"></div>'
+            );
+
+            focusFindings().then((findings) => {
+                const hit = about(findings, 'plant-half').find(
+                    ({ check }) => check === 'focus-obscured'
+                );
+                expect(hit?.severity).to.equal('advisory');
+            });
+        });
+
+        it('names a focused control that draws nothing to say it has focus', () => {
+            plant(
+                '<button data-test="plant-bare" tabindex="1" style="outline:none;box-shadow:none">Go</button>'
+            );
+
+            focusFindings().then((findings) => {
+                const [hit] = about(findings, 'plant-bare');
+                expect(hit?.check).to.equal('focus-indicator');
+                expect(hit?.severity).to.equal('blocking');
+            });
+        });
+
+        it('says nothing about a control with the app focus ring, and puts focus back', () => {
+            plant('<button data-test="plant-ringed" tabindex="1">Go</button>');
+            cy.get('body').focus();
+
+            focusFindings().then((findings) => {
+                expect(about(findings, 'plant-ringed')).to.have.length(0);
+            });
+            cy.focused({ log: false }).should('not.have.attr', 'data-test', 'plant-ringed');
         });
     });
 

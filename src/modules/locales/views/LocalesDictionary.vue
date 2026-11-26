@@ -534,14 +534,14 @@ onMounted(() => {
                 :items="pageRows"
                 :caption="t('locales-dictionary-page.table-caption')"
                 :loading="loading"
-                :loading-text="t('generic.loading')"
+                :loading-text="t('generic.loading-state')"
                 :no-data-text="t('generic.no-data')"
                 item-value="key"
             >
                 <template
                     v-for="language in languages"
                     :key="`header-${language.tag}`"
-                    v-slot:[`header.${language.tag}`]="{ column }"
+                    #[`header.${language.tag}`]="{ column }"
                 >
                     <div class="flex flex-col">
                         <span>{{ column.title }}</span>
@@ -567,7 +567,7 @@ onMounted(() => {
                     </div>
                 </template>
 
-                <template v-slot:[`header.key`]="{ column }">
+                <template #[`header.key`]="{ column }">
                     <div class="flex flex-col">
                         <span>{{ column.title }}</span>
                         <!-- Visible, not a tooltip: a finger cannot hover, a reader gets it in the header. -->
@@ -577,7 +577,7 @@ onMounted(() => {
                     </div>
                 </template>
 
-                <template v-slot:[`item.key`]="{ item }">
+                <template #[`item.key`]="{ item }">
                     <span class="font-mono text-sm wrap-anywhere" data-test="dictionary-key">
                         {{ item.key }}
                     </span>
@@ -586,7 +586,7 @@ onMounted(() => {
                 <template
                     v-for="language in languages"
                     :key="language.tag"
-                    v-slot:[`item.${language.tag}`]="{ item }"
+                    #[`item.${language.tag}`]="{ item }"
                 >
                     <!--
                         Three looks for three states — see the component note. The baseline is a

@@ -699,15 +699,15 @@ const handleExport = () => {
             :items="pageItemList"
             :caption="t('orders-list-page.table-caption')"
             :loading="loading"
-            :loading-text="t('generic.loading')"
+            :loading-text="t('generic.loading-state')"
         >
             <!-- The number is what mails and invoices cite; the id stays the fallback, and the link's
                  own address, for an order that has none. -->
-            <template v-slot:[`item.id`]="{ item }">
+            <template #[`item.id`]="{ item }">
                 <span data-test="row-order-number">{{ item.orderNumber }}</span>
             </template>
 
-            <template v-slot:[`item.status`]="{ item }">
+            <template #[`item.status`]="{ item }">
                 <v-chip size="small" variant="tonal" :color="statusColor(item.status)">
                     {{ t(`orders-form.status-${item.status}`) }}
                 </v-chip>
@@ -722,7 +722,7 @@ const handleExport = () => {
                 <RowDeletedChip v-if="item.deletedAt" />
             </template>
 
-            <template v-slot:[`item.payment`]="{ item }">
+            <template #[`item.payment`]="{ item }">
                 <v-chip size="small" variant="tonal" data-test="row-payment-status">
                     {{ t(`order-target-page.payment-status-${item.paymentStatus}`) }}
                 </v-chip>
@@ -737,19 +737,19 @@ const handleExport = () => {
                 </v-chip>
             </template>
 
-            <template v-slot:[`item.totalPrice`]="{ item }">
+            <template #[`item.totalPrice`]="{ item }">
                 {{ formatCurrency(item.totalPrice, item.currency) }}
             </template>
 
-            <template v-slot:[`item.createdAt`]="{ item }">
+            <template #[`item.createdAt`]="{ item }">
                 {{ formatDate(item.createdAt) }}
             </template>
 
-            <template v-slot:[`item.paidAt`]="{ item }">
+            <template #[`item.paidAt`]="{ item }">
                 <span data-test="row-paid-at">{{ formatDate(item.paidAt) }}</span>
             </template>
 
-            <template v-slot:[`item.actions`]="{ item }">
+            <template #[`item.actions`]="{ item }">
                 <div class="flex flex-wrap gap-1">
                     <v-btn
                         :size="rowActionSize"

@@ -145,6 +145,7 @@ const isPreorderNow = computed(() => {
     // `en-CA` formats a date as `YYYY-MM-DD`, which compares as text like the plain days do; an
     // empty zone (shop not loaded yet) falls back to the browser's.
     // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat
+    // eslint-disable-next-line no-restricted-properties -- machine format: a YYYY-MM-DD input value to compare against, not display
     const today = new Intl.DateTimeFormat('en-CA', {
         timeZone: shopTimeZone.value || undefined
     }).format(new Date());
@@ -546,9 +547,9 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                         <v-tabs-window v-model="activeTab">
                             <v-tabs-window-item
                                 v-for="tag in openTags"
+                                :id="`translation-panel-${tag}`"
                                 :key="tag"
                                 :value="tag"
-                                :id="`translation-panel-${tag}`"
                                 role="tabpanel"
                                 :aria-labelledby="`translation-tab-${tag}`"
                             >

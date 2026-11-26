@@ -1,7 +1,6 @@
 {
     "generic": {
         "list": "list | lists",
-        "loading": "loading {load}",
         "it": "italian",
         "en": "english",
         "es": "spanish",

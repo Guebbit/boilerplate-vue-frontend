@@ -106,7 +106,7 @@ defineExpose({ applyServerErrors });
 </script>
 
 <template>
-    <DialogShell v-model="isOpen" :max-width="DIALOG_MAX_WIDTH.wide" v-slot="{ titleId }">
+    <DialogShell v-slot="{ titleId }" v-model="isOpen" :max-width="DIALOG_MAX_WIDTH.wide">
         <v-card class="p-5" data-test="entry-form">
             <h2 :id="titleId" class="mb-4 text-lg font-semibold">{{ t('entry-form.title') }}</h2>
             <form novalidate class="flex flex-col gap-3" @submit.prevent="handleSave">

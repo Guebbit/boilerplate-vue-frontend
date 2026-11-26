@@ -329,11 +329,11 @@ onMounted(() => {
             :items="capabilities"
             :caption="t('locales-list-page.table-caption')"
             :loading="loading"
-            :loading-text="t('generic.loading')"
+            :loading-text="t('generic.loading-state')"
             :no-data-text="t('generic.no-data')"
             item-value="tag"
         >
-            <template v-slot:[`item.tag`]="{ item }">
+            <template #[`item.tag`]="{ item }">
                 <span class="font-mono">{{ item.tag }}</span>
                 <v-chip
                     v-if="item.tag === defaultLocale"
@@ -354,15 +354,15 @@ onMounted(() => {
                 </v-chip>
             </template>
 
-            <template v-slot:[`item.nativeName`]="{ item }">
+            <template #[`item.nativeName`]="{ item }">
                 <span :dir="item.direction">{{ item.nativeName }}</span>
             </template>
 
-            <template v-slot:[`item.direction`]="{ item }">
+            <template #[`item.direction`]="{ item }">
                 {{ t(`locales-list-page.direction-${item.direction}`) }}
             </template>
 
-            <template v-slot:[`item.apps`]="{ item }">
+            <template #[`item.apps`]="{ item }">
                 <div class="flex gap-1">
                     <v-chip
                         v-for="app in item.apps"
@@ -376,11 +376,11 @@ onMounted(() => {
                 </div>
             </template>
 
-            <template v-slot:[`item.source`]="{ item }">
+            <template #[`item.source`]="{ item }">
                 {{ t(`locales-list-page.source-${item.source}`) }}
             </template>
 
-            <template v-slot:[`item.active`]="{ item }">
+            <template #[`item.active`]="{ item }">
                 <v-chip
                     size="small"
                     variant="tonal"
@@ -391,7 +391,7 @@ onMounted(() => {
                 </v-chip>
             </template>
 
-            <template v-slot:[`item.actions`]="{ item }">
+            <template #[`item.actions`]="{ item }">
                 <!--
                     A static-only language has no dynamic record behind it: nothing to list, edit
                     or delete until someone registers it with "Add language".
