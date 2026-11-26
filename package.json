@@ -71,7 +71,7 @@
         "@grafana/faro-web-sdk": "^2.14.0",
         "@grafana/faro-web-tracing": "^2.14.0",
         "@guebbit/js-toolkit": "^2.3.0",
-        "@guebbit/vue-toolkit": "^5.2.0",
+        "@guebbit/vue-toolkit": "^5.3.0",
         "@tanstack/vue-query": "^5.107.1",
         "@vue/devtools-api": "^8.2.1",
         "@zxcvbn-ts/core": "^4.3.0",
