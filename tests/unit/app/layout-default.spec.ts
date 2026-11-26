@@ -170,14 +170,7 @@ describe('LayoutDefault — the footer links', () => {
         // A build without `account` and `site`: the terms, privacy and legal routes are not there.
         const shellOnly = createRouter({
             history: createMemoryHistory(),
-            routes: [
-                { path: '/plain', name: 'Plain', component: leaf('plain content') },
-                ...(['about', 'faq'] as const).map((page) => ({
-                    path: `/${page}`,
-                    name: staticPageRouteName(page),
-                    component: leaf(page)
-                }))
-            ]
+            routes: [{ path: '/plain', name: 'Plain', component: leaf('plain content') }]
         });
 
         return shellOnly.push('/plain').then(() => {
@@ -186,7 +179,7 @@ describe('LayoutDefault — the footer links', () => {
                 .findAll('a')
                 .map((link) => link.text());
 
-            expect(links).toEqual(['About this shop', 'FAQ']);
+            expect(links).toEqual([]);
         });
     });
 });

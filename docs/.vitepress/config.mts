@@ -230,38 +230,9 @@ export default defineConfig({
                     items: [{ text: 'The whole map', link: '/modules/start' }]
                 },
                 {
-                    text: 'core',
-                    collapsed: false,
-                    items: [
-                        {
-                            text: 'cart',
-                            link: '/modules/cart',
-                            items: [
-                                { text: 'The guest cart', link: '/modules/cart-guest' },
-                                { text: 'The checkout flow', link: '/modules/cart-checkout' }
-                            ]
-                        },
-                        { text: 'orders', link: '/modules/orders' },
-                        { text: 'products', link: '/modules/products' }
-                    ]
-                },
-                {
                     text: 'supporting',
                     collapsed: false,
-                    items: [
-                        { text: 'addresses', link: '/modules/addresses' },
-                        { text: 'delivery', link: '/modules/delivery' },
-                        { text: 'inventory', link: '/modules/inventory' },
-                        { text: 'notifications', link: '/modules/notifications' },
-                        { text: 'payments', link: '/modules/payments' },
-                        { text: 'returns', link: '/modules/returns' },
-                        { text: 'shop', link: '/modules/shop' },
-                        { text: 'shop-tasks', link: '/modules/shop-tasks' },
-                        { text: 'stats', link: '/modules/stats' },
-                        { text: 'stock-alerts', link: '/modules/stock-alerts' },
-                        { text: 'webhooks', link: '/modules/webhooks' },
-                        { text: 'wishlist', link: '/modules/wishlist' }
-                    ]
+                    items: [{ text: 'webhooks', link: '/modules/webhooks' }]
                 },
                 {
                     text: 'generic',
@@ -273,7 +244,6 @@ export default defineConfig({
                             text: 'example',
                             link: '/understand/modules#the-module-template'
                         },
-                        { text: 'tasks', link: '/modules/tasks' },
                         {
                             text: 'locales',
                             link: '/modules/locales',

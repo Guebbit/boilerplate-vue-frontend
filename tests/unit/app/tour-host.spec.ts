@@ -100,9 +100,9 @@ describe('AppTourHost', () => {
     });
 
     it('opens a known ?tour= and strips the parameter, keeping the others', async () => {
-        const { router } = await mountHost('/?tour=checkout&page=2');
+        const { router } = await mountHost('/?tour=welcome&page=2');
 
-        expect(startTour).toHaveBeenCalledWith('checkout');
+        expect(startTour).toHaveBeenCalledWith('welcome');
         expect(router.currentRoute.value.query).toEqual({ page: '2' });
     });
 

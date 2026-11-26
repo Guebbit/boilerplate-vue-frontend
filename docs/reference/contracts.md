@@ -66,11 +66,11 @@ Gitignored: `postinstall` (`npm run regenerate`) rebuilds all of it on `npm inst
 The contract is the backend's, so it carries operations no screen here has a use for. These are
 generated into `contracts/rest.generated/index.ts` and deliberately unused:
 
-| Operation                                               | Why it sits unused                                                                    |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `removeCartItemByBody`                                  | A body-addressed alternative to `DELETE /cart/{id}` — see [Cart](../modules/cart.md). |
-| `updateProductWithMultipart`, `updateUserWithMultipart` | Superseded by the `updateXById*` forms, which take the same payload.                  |
-| `getObservabilityEvents`                                | Distinct from the `*Overview` / `*AuditLogs` operations the admin screens do call.    |
+| Operation                                               | Why it sits unused                                                                 |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `removeCartItemByBody`                                  | A body-addressed alternative to `DELETE /cart/{id}` — see Cart.                    |
+| `updateProductWithMultipart`, `updateUserWithMultipart` | Superseded by the `updateXById*` forms, which take the same payload.               |
+| `getObservabilityEvents`                                | Distinct from the `*Overview` / `*AuditLogs` operations the admin screens do call. |
 
 All four look like operations the backend should stop generating rather than ones this app should
 start calling — worth raising cross-repo rather than adopting here.

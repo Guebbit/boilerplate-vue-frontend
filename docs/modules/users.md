@@ -65,7 +65,7 @@ holding no role has nothing for `revoke-role` to take, and the role in force is 
 answer `409 USER_ROLE_ALREADY_ASSIGNED`). `/account` is a
 different schema, `Account`, with no `actions`.
 
-The purchase hold is not here: [`orders`](./orders.md#held-accounts) owns the held accounts page, its dialog and its badge.
+The purchase hold is not here: `orders` owns the held accounts page, its dialog and its badge.
 
 ## State
 

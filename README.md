@@ -8,6 +8,22 @@ Run `npm run docs:dev`, or read `docs/`.
 
 ---
 
+## This branch: core
+
+`core` holds the base frontend modules and no shop: `account`, `antibot`, `api-keys`, `locales`,
+`observability`, `site`, `users` and `webhooks`, plus the `example` module to copy. There is no
+storefront, cart, orders or payments screen.
+
+It is for people who want the shell, sign-in, accounts and the admin screens already done, and will
+add their own domain on top.
+
+Two other branches hold more or less:
+
+- `demo-shop`: every module, the shop included, answered by the paired backend's seeded data.
+- `main`: meant as an empty skeleton: the kernel and the `example` module.
+
+---
+
 ## Start here
 
 > Requires **[Node.js 24+](https://nodejs.org/)** (the repo and CI run 26, see `.nvmrc`) and `npm`.
@@ -23,8 +39,7 @@ npm --prefix ../boilerplate-node-backend run demo   # terminal 1
 npm run dev                                         # terminal 2 — http://localhost:8080
 ```
 
-That gives you a browsable storefront — products, cart, orders, a signed-in user — every screen of
-it answered by the real API.
+That gives you a browsable app with a signed-in user, every screen of it answered by the real API.
 
 Or start the full stack (`compose`) for real Redis/queue behaviour.
 

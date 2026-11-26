@@ -66,7 +66,6 @@ The same argument settles what has **no** photograph: reflow at 320 px (WCAG 1.4
 | `home`                                                                        | shell           | desktop, phone, tablet; phone dark | marketing content, cards, hero; the hamburger bar  |
 | `home-signed-in`                                                              | shell           | desktop, phone                     | the pinned cart and the account menu share 390 px  |
 | `drawer`, `drawer, every section`                                             | shell           | phone                              | the drawer exists only below `lg`; the longest one |
-| `about`, `faq`                                                                | shell           | desktop                            | long-form prose, accordions                        |
 | `not-found`                                                                   | shell           | desktop                            | error state, empty state                           |
 | `login`                                                                       | `account`       | desktop, phone                     | centred narrow form at full width                  |
 | `login, 2FA challenge`                                                        | `account`       | desktop                            | second step                                        |

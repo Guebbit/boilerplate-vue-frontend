@@ -1,8 +1,0 @@
-group: shop
-dependsOn:
-    - addresses
-    - delivery
-    - payments
-    - account
-    - products
-    - shop

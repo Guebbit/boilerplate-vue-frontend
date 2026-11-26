@@ -98,11 +98,11 @@ contracts/rest.generated/
 
 ```ts
 // Axios functions + TS types — always via @api alias
-import { listProducts, createProduct } from '@api';
-import type { Product, CreateProductRequest } from '@api';
+import { listExamples, createExample } from '@api';
+import type { Example, CreateExampleRequest } from '@api';
 
 // Zod schemas — always via @api/schemas alias
-import { CreateProductBody, ListProductsResponse } from '@api/schemas';
+import { CreateExampleBody, ListExamplesResponse } from '@api/schemas';
 ```
 
 Never import from the file path directly (`../../contracts/rest.generated/index.ts`) — always use the alias.
@@ -130,9 +130,9 @@ Naming convention: schema name + property name, PascalCase. Example: `ReauthPass
 
 ### Multipart operations generate two functions
 
-Eight operations accept the same payload as either JSON or `multipart/form-data` — everything
-with an optional image: replace/update the account, create and replace/update a user, create and
-replace/update a product. Orval only emits
+Several operations accept the same payload as either JSON or `multipart/form-data` — everything
+with an optional image: replace/update the account, create and replace/update a user, update an
+example. Orval only emits
 `FormData` encoding for operations with a **single** request content type; given two, it passes
 the body straight to the mutator and generates no encoding at all.
 
@@ -141,11 +141,11 @@ the body straight to the mutator and generates no encoding at all.
 
 | Call                               | Sends                                                  |
 | ---------------------------------- | ------------------------------------------------------ |
-| `createProduct(body)`              | `application/json`                                     |
-| `createProductWithMultipart(body)` | `multipart/form-data`, encoded by the generated client |
+| `updateAccount(body)`              | `application/json`                                     |
+| `updateAccountWithMultipart(body)` | `multipart/form-data`, encoded by the generated client |
 
 The JSON function keeps the plain operation name, so JSON call sites are unaffected by the split.
-Pick the `WithMultipart` variant only when there is a file to send — see `modules/products/store.ts`,
+Pick the `WithMultipart` variant only when there is a file to send — see `modules/account/stores/profile.ts`,
 which branches on `imageUpload` and is the reference for this pattern.
 
 Do not hand-roll `FormData` in a store. The generated encoder already omits unset optional fields
@@ -155,11 +155,11 @@ Do not hand-roll `FormData` in a store. The generated encoder already omits unse
 ### Per-call axios options
 
 `orvalMutator` declares a second `options` parameter, so every generated function takes an
-optional third argument forwarded to axios — this is how `ProductEdit.vue` passes
-`onUploadProgress` through `updateProduct` without bypassing the generated client:
+optional third argument forwarded to axios — this is how `ProfileAvatar.vue` passes
+`onUploadProgress` through `updateAccount` without bypassing the generated client:
 
 ```ts
-updateProductByIdWithMultipart(id, body, { onUploadProgress });
+updateAccountWithMultipart(body, { onUploadProgress });
 ```
 
 `options` cannot override the url, method or body: the codegen-built config is merged last.

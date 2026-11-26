@@ -4,7 +4,7 @@
  * KWD `"1.500"`). The text carries its own scale, so the client keeps no table of currencies.
  *
  * Arithmetic runs on whole minor units in `BigInt` and is written back at the same scale: no float
- * ever touches an amount. Pure, no Vue. See `docs/modules/cart.md` (Money on the wire).
+ * ever touches an amount. Pure, no Vue.
  */
 
 /**

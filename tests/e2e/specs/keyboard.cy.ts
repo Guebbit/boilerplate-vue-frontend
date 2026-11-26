@@ -65,20 +65,18 @@ describe('keyboard', () => {
         cy.get('h1').should('exist');
         cy.title().then((homeTitle) => {
             /**
-             * A real navigation by a real link, so the router's `afterEach` is what runs. `about`
-             * is a shell-owned static page (`src/app/router/index.ts`), not a module route, so
-             * this holds whatever domain modules this build ships.
-             * The drawer holds the same link, inert and hidden at this width: the visible one.
+             * A real navigation by a real link, so the router's `afterEach` is what runs: the footer's
+             * link to the terms page, which `account` routes in every build that ships sign-up.
              */
-            cy.get('nav a[href="/en/about"]').filter(':visible').first().click();
-            cy.location('pathname').should('eq', '/en/about');
+            cy.get('footer a[href="/en/terms"]').first().click();
+            cy.location('pathname').should('eq', '/en/terms');
 
             cy.focused().should('have.attr', 'data-main-content');
             // The new page's title first, then the app's name — and not the previous page's.
             cy.title().should('not.eq', homeTitle);
-            cy.title().should('match', /^About this shop — /);
+            cy.title().should('match', /^Terms of service — /);
             // The live region says the page part of the title (WCAG 4.1.3), not the app's name.
-            cy.get('[data-test=route-announcer]').should('have.text', 'About this shop');
+            cy.get('[data-test=route-announcer]').should('have.text', 'Terms of service');
         });
 
         /**
@@ -87,9 +85,9 @@ describe('keyboard', () => {
          */
         cy.go('back');
         cy.location('pathname').should('eq', '/en');
-        cy.get('[data-test=route-announcer]').should('not.have.text', 'About this shop');
+        cy.get('[data-test=route-announcer]').should('not.have.text', 'Terms of service');
         cy.go('forward');
-        cy.get('[data-test=route-announcer]').should('have.text', 'About this shop');
+        cy.get('[data-test=route-announcer]').should('have.text', 'Terms of service');
     });
 
     it('opens the drawer onto its first entry and returns focus to the hamburger on Escape', () => {

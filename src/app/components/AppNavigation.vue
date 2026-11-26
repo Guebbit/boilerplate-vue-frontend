@@ -16,7 +16,6 @@ import {
     CircleHelp,
     CircleUserRound,
     House,
-    Info,
     LogOut,
     Menu,
     Moon,
@@ -141,9 +140,7 @@ watch(drawer, (isOpen) => {
  * can interleave.
  */
 const shellNavEntries: AppNavigationEntry[] = [
-    { name: 'Home', label: 'navigation.label-home', plural: 1, order: 10, icon: House },
-    // One entry reaches all five prose pages — they cross-link at the bottom.
-    { name: 'StaticAbout', label: 'navigation.label-about', plural: 1, order: 99, icon: Info }
+    { name: 'Home', label: 'navigation.label-home', plural: 1, order: 10, icon: House }
 ];
 
 /**

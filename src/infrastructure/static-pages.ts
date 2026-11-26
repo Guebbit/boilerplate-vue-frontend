@@ -1,6 +1,6 @@
 /**
  * @module
- * Shared list of the shop's prose pages (about/FAQ/terms/privacy/legal) and the one formula that
+ * Shared list of the shop's prose pages (terms/privacy/legal) and the one formula that
  * turns a page name into its route name. The router, the footer and every page that cross-links
  * its siblings all read from here, so the mapping lives in exactly one place.
  */
@@ -17,7 +17,7 @@ export const STATIC_PAGES = STATIC_PAGE_NAMES;
 export type StaticPageName = (typeof STATIC_PAGES)[number];
 
 /**
- * The router name for a static page — `about` becomes `StaticAbout`, etc.
+ * The router name for a static page — `terms` becomes `StaticTerms`, etc.
  *
  * @param page - Which static page.
  * @returns The route name declared in the router.

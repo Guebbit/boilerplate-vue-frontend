@@ -1,3 +1,0 @@
-group: shop
-dependsOn:
-    - products

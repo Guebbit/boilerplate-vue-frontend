@@ -156,7 +156,7 @@ from inside a rule.
 **On a frontend, be honest about the size of the prize.** The API decides prices, totals and
 eligibility, so this layer is thin here by design and always will be — see
 [Why it is thin here](#why-it-is-thin-here-—-and-why-that-is-correct). The backend repo's
-`boilerplate-node-backend/src/modules/orders/domain/totals.ts` is property-tested over 3,900
+order totals are property-tested over 3,900
 generated baskets with no database; nothing
 on this side will ever be that dramatic. What it buys here is smaller and still real: a rule the
 template cannot silently delete, testable without mounting a component.

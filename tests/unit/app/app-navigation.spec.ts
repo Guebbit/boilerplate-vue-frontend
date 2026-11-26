@@ -349,8 +349,7 @@ describe('Navigation', () => {
         expect(wrapper.findAll('header nav a').map((link) => link.text())).toEqual([
             'navigation.label-home:1',
             'navigation.label-public:1',
-            'navigation.label-late:1',
-            'navigation.label-about:1'
+            'navigation.label-late:1'
         ]);
     });
 
@@ -458,7 +457,6 @@ describe('Navigation', () => {
         const { text } = mountNav();
 
         expect(text).toContain('navigation.label-home');
-        expect(text).toContain('navigation.label-about');
     });
 
     /**
@@ -518,8 +516,7 @@ describe('Navigation', () => {
         expect(links.map((link) => link.text())).toEqual([
             'navigation.label-home:1',
             'navigation.label-public:1',
-            'navigation.label-late:1',
-            'navigation.label-about:1'
+            'navigation.label-late:1'
         ]);
         for (const link of links) {
             expect(link.attributes('aria-label')).toBeUndefined();

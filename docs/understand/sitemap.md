@@ -36,14 +36,11 @@ Every screen the enabled modules contribute, generated from their route records 
 | [`account`](../modules/account.md)                                         | `logout`                               | `Logout`                  | `public` | —                            | `—`                                 |
 | [`api-keys`](../modules/api-keys.md)                                       | `api-keys`                             | `ApiKeysList`             | `auth`   | `read ApiKey`                | `views/ApiKeysList.vue`             |
 | [`api-keys`](../modules/api-keys.md)                                       | `api-keys/create`                      | `ApiKeyCreate`            | `auth`   | `create ApiKey`              | `views/ApiKeyCreate.vue`            |
-| [`cart`](../modules/cart.md)                                               | `cart`                                 | `Cart`                    | `open`   | —                            | `views/Cart.vue`                    |
 | [`example`](./modules-adding-and-deleting.md#adding-and-deleting-a-domain) | `examples`                             | `ExamplesList`            | `auth`   | `read Example`               | `views/ExamplesList.vue`            |
 | [`example`](./modules-adding-and-deleting.md#adding-and-deleting-a-domain) | `examples/create`                      | `ExampleCreate`           | `auth`   | `create Example`             | `views/ExampleCreate.vue`           |
 | [`example`](./modules-adding-and-deleting.md#adding-and-deleting-a-domain) | `examples/published/:id`               | `ExamplePublished`        | `public` | —                            | `views/ExamplePublished.vue`        |
 | [`example`](./modules-adding-and-deleting.md#adding-and-deleting-a-domain) | `examples/:id`                         | `ExampleTarget`           | `auth`   | `read Example`               | `views/ExampleTarget.vue`           |
 | [`example`](./modules-adding-and-deleting.md#adding-and-deleting-a-domain) | `examples/:id/edit`                    | `ExampleEdit`             | `auth`   | `update Example`             | `views/ExampleEdit.vue`             |
-| [`inventory`](../modules/inventory.md)                                     | `inventory`                            | `InventoryLedger`         | `auth`   | `read StockLevel`            | `views/InventoryLedger.vue`         |
-| [`inventory`](../modules/inventory.md)                                     | `sales/preorders`                      | `PreordersBoard`          | `auth`   | `display Order`              | `views/PreordersBoard.vue`          |
 | [`locales`](../modules/locales.md)                                         | `locales`                              | `LocalesList`             | `auth`   | `update Locale`              | `views/LocalesList.vue`             |
 | [`locales`](../modules/locales.md)                                         | `locales/dictionary`                   | `LocalesDictionary`       | `auth`   | `update Locale`              | `views/LocalesDictionary.vue`       |
 | [`locales`](../modules/locales.md)                                         | `locales/:tag`                         | `LocaleEntries`           | `auth`   | `update Locale`              | `views/LocaleEntries.vue`           |
@@ -51,28 +48,8 @@ Every screen the enabled modules contribute, generated from their route records 
 | [`observability`](../modules/observability.md)                             | `admin`                                | `Admin`                   | `auth`   | `read ObservabilitySnapshot` | `views/Admin.vue`                   |
 | [`observability`](../modules/observability.md)                             | `audit`                                | `AuditLog`                | `auth`   | `read AuditLog`              | `views/AuditLog.vue`                |
 | [`observability`](../modules/observability.md)                             | `playground/realtime`                  | `RealtimePlayground`      | `auth`   | `read ObservabilitySnapshot` | `views/RealtimePlayground.vue`      |
-| [`orders`](../modules/orders.md)                                           | `orders`                               | `OrdersList`              | `auth`   | —                            | `views/OrdersList.vue`              |
-| [`orders`](../modules/orders.md)                                           | `sales/orders`                         | `SalesOrders`             | `auth`   | `display Order`              | `views/OrdersList.vue`              |
-| [`orders`](../modules/orders.md)                                           | `sales/orders/new`                     | `OrderCreate`             | `auth`   | `create Order`               | `views/OrderCreate.vue`             |
-| [`orders`](../modules/orders.md)                                           | `sales/held-accounts`                  | `HeldAccounts`            | `auth`   | `read PurchaseHold`          | `views/HeldAccounts.vue`            |
-| [`orders`](../modules/orders.md)                                           | `orders/:id`                           | `OrderTarget`             | `auth`   | —                            | `views/OrderTarget.vue`             |
-| [`orders`](../modules/orders.md)                                           | `orders/:id/edit`                      | `OrderEdit`               | `auth`   | `update Order`               | `views/OrderEdit.vue`               |
-| [`payments`](../modules/payments.md)                                       | `sales/payments`                       | `PaymentsList`            | `auth`   | `display Payment`            | `views/PaymentsList.vue`            |
-| [`products`](../modules/products.md)                                       | `products`                             | `ProductsList`            | `public` | —                            | `views/ProductsList.vue`            |
-| [`products`](../modules/products.md)                                       | `products/create`                      | `ProductCreate`           | `auth`   | `create Product`             | `views/ProductCreate.vue`           |
-| [`products`](../modules/products.md)                                       | `products/:id`                         | `ProductTarget`           | `public` | —                            | `views/ProductTarget.vue`           |
-| [`products`](../modules/products.md)                                       | `products/:id/edit`                    | `ProductEdit`             | `auth`   | `update Product`             | `views/ProductEdit.vue`             |
-| [`returns`](../modules/returns.md)                                         | `returns`                              | `ReturnsList`             | `auth`   | —                            | `views/ReturnsList.vue`             |
-| [`returns`](../modules/returns.md)                                         | `sales/returns`                        | `SalesReturns`            | `auth`   | `read Return`                | `views/ReturnsList.vue`             |
-| [`returns`](../modules/returns.md)                                         | `returns/:id`                          | `ReturnTarget`            | `auth`   | —                            | `views/ReturnTarget.vue`            |
 | [`site`](../modules/site.md)                                               | `privacy`                              | `StaticPrivacy`           | `public` | —                            | `views/PrivacyPage.vue`             |
 | [`site`](../modules/site.md)                                               | `legal`                                | `StaticLegal`             | `public` | —                            | `views/LegalPage.vue`               |
-| [`stats`](../modules/stats.md)                                             | `sales/stats`                          | `StatsDashboard`          | `auth`   | `read Stats`                 | `views/StatsDashboard.vue`          |
-| [`stats`](../modules/stats.md)                                             | `sales/stats/products/:productId`      | `StatsProductSales`       | `auth`   | `read Stats`                 | `views/StatsProductSales.vue`       |
-| [`stock-alerts`](../modules/stock-alerts.md)                               | `stock-alerts`                         | `StockAlerts`             | `auth`   | —                            | `views/StockAlerts.vue`             |
-| [`tasks`](../modules/tasks.md)                                             | `contact`                              | `Contact`                 | `public` | —                            | `views/Contact.vue`                 |
-| [`tasks`](../modules/tasks.md)                                             | `tasks`                                | `TaskInbox`               | `auth`   | `read Task`                  | `views/TaskInbox.vue`               |
-| [`tasks`](../modules/tasks.md)                                             | `tasks/:id`                            | `TaskDetail`              | `auth`   | `read Task`                  | `views/TaskDetail.vue`              |
 | [`users`](../modules/users.md)                                             | `users`                                | `UsersList`               | `auth`   | `read User`                  | `views/UsersList.vue`               |
 | [`users`](../modules/users.md)                                             | `users/create`                         | `UserCreate`              | `auth`   | `create User`                | `views/UserCreate.vue`              |
 | [`users`](../modules/users.md)                                             | `users/:id`                            | `UserTarget`              | `auth`   | `read User`                  | `views/UserTarget.vue`              |
@@ -82,9 +59,8 @@ Every screen the enabled modules contribute, generated from their route records 
 | [`webhooks`](../modules/webhooks.md)                                       | `webhooks/subscriptions/:id`           | `WebhookTarget`           | `auth`   | `read WebhookSubscription`   | `views/WebhookTarget.vue`           |
 | [`webhooks`](../modules/webhooks.md)                                       | `webhooks/subscriptions/:id/edit`      | `WebhookEdit`             | `auth`   | `update WebhookSubscription` | `views/WebhookEdit.vue`             |
 | [`webhooks`](../modules/webhooks.md)                                       | `webhooks/deliveries`                  | `WebhookDeliveries`       | `auth`   | `read WebhookSubscription`   | `views/WebhookDeliveries.vue`       |
-| [`wishlist`](../modules/wishlist.md)                                       | `wishlist`                             | `Wishlist`                | `auth`   | —                            | `views/Wishlist.vue`                |
 
-65 screens across 18 modules.
+41 screens across 8 modules.
 
 <!-- sitemap:end -->
 
@@ -111,7 +87,7 @@ Every entry carries a lucide `icon`. Whether a section's chrome renders at all f
 
 An entry in a menu section can also be **`pinned`**: it is lifted out of its menu and rendered as its own button beside the account menu, on every width, wearing its `badge` count and the short live text its `detail` accessor returns. The cart is the canonical case — a shop's cart is never behind a dropdown — and it shows "3 items, €59.97" right on the bar. The drawer still lists a pinned entry under its section.
 
-An entry can also wear a **staff badge**: the count of open work behind its screen. Five of them (orders, payments, returns, preorders, inventory) come from one read, `GET /shop-tasks/summary`, written into `@/kernel/work-counts` by `shop-tasks` and read by each owning module's `badge` accessor; the Tasks, Users and Webhooks badges each read their own list. Every one re-reads on the same triggers (see [`shop-tasks`](../modules/shop-tasks.md#the-nav-badges)).
+An entry can also wear a **staff badge**: the count of open work behind its screen. Five of them (orders, payments, returns, preorders, inventory) come from one read, `GET /shop-tasks/summary`, written into `@/kernel/work-counts` by `shop-tasks` and read by each owning module's `badge` accessor; the Tasks, Users and Webhooks badges each read their own list. Every one re-reads on the same triggers (see `shop-tasks`).
 
 The phone drawer opens from the **right**, under the hamburger that sits last in the bar. On a phone the `main` section lives only in the drawer; the account and administration menus, the pinned buttons, sign-in and the footer's prose-page links stay on the bar and below the page at every width, so every entry is reachable without the drawer except the `main` ones.
 
@@ -120,12 +96,11 @@ The phone drawer opens from the **right**, under the hamburger that sits last in
 These come from `src/app/router/`, not from a module, which is why they are not in the table above.
 They exist whether or not any domain is enabled.
 
-| Route                              | Route name      | Access                 |
-| ---------------------------------- | --------------- | ---------------------- |
-| `/:locale/`                        | `Home`          | public                 |
-| `/:locale/error/:status/:message?` | `Error`         | public                 |
-| `/:locale/about` · `/faq`          | `StaticAbout` … | public                 |
-| `/:locale/:catchAll(.*)`           | —               | redirect → `Error 404` |
+| Route                              | Route name | Access                 |
+| ---------------------------------- | ---------- | ---------------------- |
+| `/:locale/`                        | `Home`     | public                 |
+| `/:locale/error/:status/:message?` | `Error`    | public                 |
+| `/:locale/:catchAll(.*)`           | —          | redirect → `Error 404` |
 
 ## Navigation flow
 

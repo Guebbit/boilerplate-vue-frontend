@@ -4,7 +4,7 @@
 # texts are not data: they are translation keys under `browser-storage.rows.<id>`.
 #
 # `order` lists every id, backend ones included: what keeps a visitor signed in, then their choices,
-# then the cart and checkout, then what exists only after consent. The build fails when a backend
+# then what exists only after consent. The build fails when a backend
 # row is missing from it, or an id is listed twice or has no row.
 #
 # `when`: the row exists only where that feature is configured (`analytics`: a consent banner
@@ -24,10 +24,6 @@ order:
     - themePreference
     - analyticsConsent
     - toursSeen
-    - guestCart
-    - guestCartMergeAttempt
-    - checkoutDraft
-    - checkoutAttempt
     - staleDeployReloaded
     - umamiDisabled
     - faroNavigation
@@ -53,27 +49,6 @@ items:
         name: toursSeen
         setter: frontend
         kind: localStorage
-        necessity: necessary
-    guestCart:
-        name: guest-cart
-        setter: frontend
-        kind: localStorage
-        necessity: necessary
-    guestCartMergeAttempt:
-        name: guest-cart-merge-attempt
-        setter: frontend
-        kind: localStorage
-        necessity: necessary
-    # A prefix: the signed-in user's id follows it.
-    checkoutDraft:
-        name: 'checkout-draft:'
-        setter: frontend
-        kind: sessionStorage
-        necessity: necessary
-    checkoutAttempt:
-        name: checkout-attempt
-        setter: frontend
-        kind: sessionStorage
         necessity: necessary
     staleDeployReloaded:
         name: 'app:stale-deploy-reloaded'

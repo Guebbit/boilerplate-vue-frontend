@@ -83,8 +83,8 @@ the same pair shares only the validation vocabulary, and the server remains the 
 because the two sides genuinely have different relationships to the same data.
 :::
 
-The profile page owns a `profile-sections` slot, and panels other modules contribute fill it ([`orders`](./orders.md#held-accounts) puts the buyer's purchase-hold notice there):
-[`addresses`](./addresses.md) puts the address book there, so a build without that module simply
+The profile page owns a `profile-sections` slot, and panels other modules contribute fill it (`orders` puts the buyer's purchase-hold notice there):
+`addresses` puts the address book there, so a build without that module simply
 has no address section and this module never names it.
 
 ## State

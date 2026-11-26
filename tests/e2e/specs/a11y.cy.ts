@@ -33,8 +33,6 @@ import { sweepA11y } from '../../support/e2e/a11y-sweep';
 
 sweepA11y('the shell', [
     ['home', '/en'],
-    ['about', '/en/about'],
-    ['faq', '/en/faq'],
     ['404', '/en/this-route-does-not-exist'],
     /**
      * The Error route by its own address: `:status` is required, `:message?` is an i18n key

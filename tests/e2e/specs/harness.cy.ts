@@ -235,9 +235,9 @@ describe('The journey harness', () => {
             cy.visit('/en');
             cy.stubWindowOpen();
 
-            cy.window().then((win) => win.open('/en/about', '_blank'));
+            cy.window().then((win) => win.open('/en/terms', '_blank'));
 
-            cy.get('@windowOpen').should('be.calledOnceWith', '/en/about', '_blank');
+            cy.get('@windowOpen').should('be.calledOnceWith', '/en/terms', '_blank');
         });
     });
 

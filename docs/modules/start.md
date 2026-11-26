@@ -21,7 +21,7 @@ this site is the horizontal one.
 
 The division is one rule: **a horizontal page owns a mechanism, a module page owns a decision.**
 [State & Routing](../understand/state-and-routing.md) explains what a Pinia store is; the
-[`cart`](./cart.md) page lists what its store holds and links back. Neither says the other's half.
+`cart` page lists what its store holds and links back. Neither says the other's half.
 
 The test that keeps it honest is the one this architecture is already built on — delete
 `src/modules/cart/` and exactly one page in this site dies with it. Every other page loses a link and
@@ -141,8 +141,8 @@ Every diagram under `/modules/` uses this and only this.
 One row per domain: its subdomain and its group. Everything countable about a module is read off
 the code, not kept here.
 
-One row is worth noticing before you read any page: [`delivery`](./delivery.md) has **no screens
-at all** — its published surface is a component another module mounts. [`payments`](./payments.md)
+One row is worth noticing before you read any page: `delivery` has **no screens
+at all** — its published surface is a component another module mounts. `payments`
 has one, the staff page; paying itself is a component too.
 
 **Group** is a second, independent axis from Subdomain: `core` ships with every deployment,
@@ -159,29 +159,29 @@ story is [Adding & deleting a domain](../understand/modules-adding-and-deleting.
 | Module                                                                                 | Subdomain    | Group     |
 | -------------------------------------------------------------------------------------- | ------------ | --------- |
 | [`account`](./account.md)                                                              | `generic`    | `core`    |
-| [`addresses`](./addresses.md)                                                          | `supporting` | `shop`    |
+| `addresses`                                                                            | `supporting` | `shop`    |
 | [`antibot`](./antibot.md)                                                              | `generic`    | `core`    |
 | [`api-keys`](./api-keys.md)                                                            | `generic`    | `core`    |
-| [`cart`](./cart.md)                                                                    | `core`       | `shop`    |
-| [`delivery`](./delivery.md)                                                            | `supporting` | `shop`    |
+| `cart`                                                                                 | `core`       | `shop`    |
+| `delivery`                                                                             | `supporting` | `shop`    |
 | [`example`](../understand/modules-adding-and-deleting.md#adding-and-deleting-a-domain) | —            | `example` |
-| [`tasks`](./tasks.md)                                                                  | `generic`    | `shop`    |
-| [`inventory`](./inventory.md)                                                          | `supporting` | `shop`    |
+| `tasks`                                                                                | `generic`    | `shop`    |
+| `inventory`                                                                            | `supporting` | `shop`    |
 | [`locales`](./locales.md)                                                              | `generic`    | `core`    |
-| [`notifications`](./notifications.md)                                                  | `supporting` | `shop`    |
+| `notifications`                                                                        | `supporting` | `shop`    |
 | [`observability`](./observability.md)                                                  | `generic`    | `core`    |
-| [`orders`](./orders.md)                                                                | `core`       | `shop`    |
-| [`payments`](./payments.md)                                                            | `supporting` | `shop`    |
-| [`products`](./products.md)                                                            | `core`       | `shop`    |
-| [`returns`](./returns.md)                                                              | `supporting` | `shop`    |
-| [`shop`](./shop.md)                                                                    | `supporting` | `shop`    |
-| [`shop-tasks`](./shop-tasks.md)                                                        | `supporting` | `shop`    |
+| `orders`                                                                               | `core`       | `shop`    |
+| `payments`                                                                             | `supporting` | `shop`    |
+| `products`                                                                             | `core`       | `shop`    |
+| `returns`                                                                              | `supporting` | `shop`    |
+| `shop`                                                                                 | `supporting` | `shop`    |
+| `shop-tasks`                                                                           | `supporting` | `shop`    |
 | [`site`](./site.md)                                                                    | `generic`    | `core`    |
-| [`stats`](./stats.md)                                                                  | `supporting` | `shop`    |
-| [`stock-alerts`](./stock-alerts.md)                                                    | `supporting` | `shop`    |
+| `stats`                                                                                | `supporting` | `shop`    |
+| `stock-alerts`                                                                         | `supporting` | `shop`    |
 | [`users`](./users.md)                                                                  | `generic`    | `core`    |
 | [`webhooks`](./webhooks.md)                                                            | `generic`    | `core`    |
-| [`wishlist`](./wishlist.md)                                                            | `supporting` | `shop`    |
+| `wishlist`                                                                             | `supporting` | `shop`    |
 
 Screens, stores and calls are not counted here: they are the generated [sitemap](../understand/sitemap.md) and each module's `module.ts`. Who depends on whom is [the whole map](#the-whole-map), checked against every `module.yaml`.
 

@@ -53,37 +53,37 @@ Always import from the `@api` alias:
 
 ```ts
 // Functions
-import { listProducts, createProduct } from '@api';
+import { listExamples, createExample } from '@api';
 
 // Types
-import type { Product, CreateProductRequest } from '@api';
+import type { Example, CreateExampleRequest } from '@api';
 
 // Zod schemas: one per request body / response, named after the operation
-import { CreateProductBody, ListProductsResponse } from '@api/schemas';
+import { CreateExampleBody, ListExamplesResponse } from '@api/schemas';
 ```
 
 Call generated functions from inside Pinia stores, not from view templates:
 
 ```ts
-// src/modules/products/store.ts
+// src/modules/example/store.ts
 import { defineStore } from 'pinia';
-import { listProducts } from '@api';
+import { listExamples } from '@api';
 
-export const useProductsStore = defineStore('products', () => {
-    const products = ref<Product[]>([]);
+export const useExampleStore = defineStore('example', () => {
+    const examples = ref<Example[]>([]);
 
-    const fetchProducts = () =>
-        listProducts().then(({ items }) => {
-            products.value = items;
+    const fetchExamples = () =>
+        listExamples().then(({ items }) => {
+            examples.value = items;
         });
 
-    return { products, fetchProducts };
+    return { examples, fetchExamples };
 });
 ```
 
 ## API style used in this repo
 
-- Resource-oriented URLs (`/products`, `/products/:id`, `/orders/search`).
+- Resource-oriented URLs (`/examples`, `/examples/:id`, `/users/search`).
 - Consistent shapes: the resource itself for success (a list is `{ items, meta }`, a result with nothing to say is `204`); RFC 9457 problem details (`AxiosResponseErrorData`) for errors (shaped by `src/infrastructure/http/index.ts`).
 - Auth levels: `none` → `user` → `admin`.
-- Treat sample entities (`users`, `products`, `orders`, `cart`, `admin`) as pattern examples, not product law.
+- Treat sample entities (`users`, `examples`, `webhooks`, `admin`) as pattern examples, not product law.

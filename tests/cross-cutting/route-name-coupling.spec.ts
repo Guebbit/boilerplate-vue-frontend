@@ -21,7 +21,6 @@ import { describe, expect, it } from 'vitest';
 import type { RouteRecordRaw } from 'vue-router';
 import { enabledModules } from '@/modules';
 import { moduleDependsOn } from '../../scripts/module-manifest';
-import { staticPageRouteName } from '@/infrastructure/static-pages.ts';
 
 /** Every route name a record tree declares, at any depth — mirrors `registry.spec.ts`'s own. */
 const routeNamesOf = (routes: RouteRecordRaw[]): string[] =>
@@ -31,12 +30,7 @@ const routeNamesOf = (routes: RouteRecordRaw[]): string[] =>
     ]);
 
 /** The shell's own routes — named nowhere in any module's `routes.ts`. */
-const SHELL_ROUTE_NAMES = [
-    'Home',
-    'Error',
-    staticPageRouteName('about'),
-    staticPageRouteName('faq')
-];
+const SHELL_ROUTE_NAMES = ['Home', 'Error'];
 
 /** module name -> the route names IT declares. */
 const ownRouteNames = new Map(

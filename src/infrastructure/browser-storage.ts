@@ -70,8 +70,7 @@ export interface BrowserStorageItem {
 
 /**
  * The name each item is stored under. The code that sets or reads an item imports its name from
- * here, so this list cannot drift from what the browser actually holds. Two entries are prefixes:
- * `checkoutDraft` is followed by the signed-in user's id.
+ * here, so this list cannot drift from what the browser actually holds.
  */
 export const BROWSER_STORAGE_NAME = BROWSER_STORAGE_NAMES;
 
@@ -83,7 +82,7 @@ export const SIX_MONTHS_DAYS = 183;
 
 /**
  * The full inventory, in the order the privacy page shows it: what keeps a visitor signed in,
- * then their choices, then the cart and checkout, then what exists only after consent. Built from
+ * then their choices, then what exists only after consent. Built from
  * the backend's synced cookie list and `shared/rules/browser-storage.yaml`.
  */
 export const BROWSER_STORAGE_ITEMS: readonly BrowserStorageItem[] = BROWSER_STORAGE_DATA.map(

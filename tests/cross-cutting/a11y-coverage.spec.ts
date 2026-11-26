@@ -197,7 +197,6 @@ describe('accessibility coverage', () => {
         expect(routedModules.length).toBeGreaterThan(0);
         expect(routedModules.flatMap(({ routes }) => routes).length).toBeGreaterThan(0);
         expect(shell.routes).toContain('error/:status/:message?');
-        expect(shell.routes).toContain('about');
         /**
          * An empty supportedLanguages would make LOCALE_PREFIX's alternation an empty group,
          * which matches ANY leading slash rather than none — every quoted path in a source file

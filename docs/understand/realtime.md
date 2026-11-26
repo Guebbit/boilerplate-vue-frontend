@@ -40,7 +40,7 @@ The contract has one constant per stream (`NOTIFICATIONS_CHANNELS`, `OBSERVABILI
 `contracts/asyncapi.generated.ts`), and the union of all event names is `SseEventName`. Each consumer subscribes to its
 own endpoint's events with `Object.values(<STREAM>_CHANNELS)`, which also narrows the payload types
 its handler sees. The notifications stream is documented in
-[`notifications`](../modules/notifications.md).
+`notifications`.
 
 ## Where the code lives
 

@@ -133,7 +133,7 @@ Nothing in this domain needs a page of its own — the story above is the whole 
 
 ## Related pages
 
-- [`tasks`](./tasks.md) — the other module with two navigation entries from one manifest
+- `tasks` — the other module with two navigation entries from one manifest
 - [OpenAPI Workflow](../build/openapi-workflow.md) — where the generated request schemas come from
 - [Sitemap & Access Control](../understand/sitemap.md) — the `admin` gate on every route here
 - [State & Routing](../understand/state-and-routing.md) — the store behind the five screens
