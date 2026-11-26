@@ -93,7 +93,7 @@ describe('ListPagination — the model', () => {
         const pageButtons = wrapper.findAll('.v-pagination__item button');
         await pageButtons[1].trigger('click');
 
-        expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toBe(2);
+        expect(wrapper.emitted<[unknown]>('update:modelValue')?.at(-1)?.[0]).toBe(2);
     });
 
     it('caps the visible page buttons rather than rendering one per page', async () => {

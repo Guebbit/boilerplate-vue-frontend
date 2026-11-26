@@ -16,7 +16,9 @@ actionTable('api-keys', [
         route: '/en/api-keys/create',
         prepare: () => {
             cy.get('[data-test=api-key-name] input').type('A key that fails to mint');
-            cy.get('[data-test=api-key-permissions] input').type('display:Product{enter}');
+            cy.get('[data-test=api-key-permissions] input:not([type=hidden])').type(
+                'display:Product{enter}'
+            );
             cy.get('[data-test=api-key-expires-at] input').type(weekAhead());
         },
         trigger: () => {

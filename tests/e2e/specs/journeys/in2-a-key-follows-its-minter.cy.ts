@@ -45,7 +45,9 @@ describe('IN2 · A key follows its minter', () => {
             enrolAuthenticatorApp();
             cy.visit('/en/api-keys/create');
             cy.get('[data-test=api-key-name] input').type('in2-reader');
-            cy.get('[data-test=api-key-permissions] input').type(`${GIVEN}{enter}`);
+            cy.get('[data-test=api-key-permissions] input:not([type=hidden])').type(
+                `${GIVEN}{enter}`
+            );
             cy.get('[data-test=api-key-expires-at] input').type(datetimeLocalIn(DAY_MS));
             cy.get('form').submit();
             cy.get('[data-test=secret-reveal-value]')

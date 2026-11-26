@@ -50,8 +50,8 @@ describe('OP28 · Demoted while at work', () => {
                         'GET',
                         `/inventory/movements?productId=${productId}`
                     ).then((before) => {
-                        cy.get('[data-test=receipt-product] input').clear();
-                        cy.get('[data-test=receipt-product] input').type(title);
+                        cy.get('[data-test=receipt-product] input:not([type=hidden])').clear();
+                        cy.get('[data-test=receipt-product] input:not([type=hidden])').type(title);
                         cy.get('[role=listbox] [role=option]').contains(title).click();
                         cy.get('[data-test=receipt-quantity] input').clear();
                         cy.get('[data-test=receipt-quantity] input').type('4');

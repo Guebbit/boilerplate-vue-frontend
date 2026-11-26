@@ -249,7 +249,7 @@ describe('FormImageUpload — the field', () => {
         await wrapper.setProps({ modelValue: asStub<File>([file]) });
         await nextRenderTick(wrapper);
 
-        const emitted = wrapper.emitted('update:modelValue');
+        const emitted = wrapper.emitted<[unknown]>('update:modelValue');
         expect(emitted?.at(-1)?.[0]).toBe(file);
     });
 });

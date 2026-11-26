@@ -43,7 +43,9 @@ sweepA11y(
             route: '/en/api-keys/create',
             prepare: () => {
                 cy.get('[data-test=api-key-name] input').type('a11y key');
-                cy.get('[data-test=api-key-permissions] input').type('display:Product{enter}');
+                cy.get('[data-test=api-key-permissions] input:not([type=hidden])').type(
+                    'display:Product{enter}'
+                );
                 cy.get('[data-test=api-key-expires-at] input').type(
                     new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 16)
                 );
