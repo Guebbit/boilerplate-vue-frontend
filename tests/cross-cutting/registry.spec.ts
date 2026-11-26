@@ -82,11 +82,18 @@ describe.each(moduleCases)('module %s', (_name, appModule) => {
  *
  * The co-owned namespaces are the deliberate exception. `navigation` takes a `label-*` slice from
  * every module; `task-kind`, `task-category` and `task-link` take one key per value of a contract
- * enum, from whichever module owns that value (the core, or the shop). That is exactly why
- * the merge has to be deep. They are checked one level lower instead: co-owning the namespace is
- * fine, claiming the same entry inside it is not.
+ * enum, from whichever module owns that value (the core, or the shop); `audit-flag` takes one key
+ * per flag, from the module that raises it. That is exactly why the merge has to be deep. They
+ * are checked one level lower instead: co-owning the namespace is fine, claiming the same entry
+ * inside it is not.
  */
-const CO_OWNED_NAMESPACES = ['navigation', 'task-kind', 'task-category', 'task-link'] as const;
+const CO_OWNED_NAMESPACES = [
+    'navigation',
+    'task-kind',
+    'task-category',
+    'task-link',
+    'audit-flag'
+] as const;
 
 /** Locale codes any enabled module ships, deduplicated. */
 const localeCodes = [

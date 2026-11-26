@@ -383,5 +383,8 @@
         "success-hold-set": "Checkout messo in pausa.",
         "success-hold-lifted": "Blocco acquisti di {name} tolto. Il conteggio delle cancellazioni riparte da ora.",
         "success-marked-reviewed": "{name} segnato come controllato. Il conteggio delle cancellazioni riparte da ora."
+    },
+    "audit-flag": {
+        "ownOrder": "Proprio ordine"
     }
 }

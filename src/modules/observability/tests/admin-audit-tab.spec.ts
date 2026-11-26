@@ -9,11 +9,12 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { VSelect } from 'vuetify/components';
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
 import { createPinia, setActivePinia } from 'pinia';
-import { AuditFlag, listObservabilityAuditEntries, listAuditEntries } from '@api';
+import { listObservabilityAuditEntries, listAuditEntries } from '@api';
 import * as schemas from '@api/schemas';
 import AdminAuditTab from '../components/AdminAuditTab.vue';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
+import { registerAuditFlags } from '@/kernel/audit-flags';
 import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { emitOn } from '../../../../tests/support/unit/mounted-vm.ts';
@@ -55,22 +56,34 @@ const mountTab = (props: { endpoint: 'platform' | 'shop'; target?: string }) => 
     return mount(AdminAuditTab, { props, global: { plugins: [vuetify, i18n, pinia, router] } });
 };
 
+/** A flag no module owns: the tab must work for any declared flag, not for `ownOrder` alone. */
+const SAMPLE_FLAG = 'sampleFlag';
+
 beforeEach(() => {
     vi.clearAllMocks();
+    registerAuditFlags([SAMPLE_FLAG]);
     // The tab writes its state into the current route's query, so a real route must be current.
-    return router.push('/en/audit').then(() => loadLocale('en'));
+    return router
+        .push('/en/audit')
+        .then(() => loadLocale('en'))
+        .then(() => {
+            // The label a module that raises the flag would ship under `audit-flag`.
+            i18n.global.mergeLocaleMessage('en', {
+                'audit-flag': { [SAMPLE_FLAG]: 'Sample flag' }
+            });
+        });
 });
 
 /**
- * Picks a flag in the flag select. Vuetify's select has no native control to drive, so the test
- * sets the model the form reads, on the one select labelled "Flag".
+ * Picks the sample flag in the flag select. Vuetify's select has no native control to drive, so
+ * the test sets the model the form reads, on the one select labelled "Flag".
  */
-const chooseFlag = (wrapper: ReturnType<typeof mountTab>, flag: AuditFlag) => {
+const chooseFlag = (wrapper: ReturnType<typeof mountTab>) => {
     const select = wrapper
         .findAllComponents(VSelect)
         .find((candidate) => candidate.props('label') === 'Flag');
     if (!select) throw new Error('the flag select is not on screen');
-    emitOn(select, 'update:modelValue', flag);
+    emitOn(select, 'update:modelValue', SAMPLE_FLAG);
     return flushPromises();
 };
 
@@ -163,13 +176,13 @@ describe('the target and flag filters (shop trail)', () => {
         return flushPromises()
             .then(() => {
                 vi.mocked(listAuditEntries).mockClear();
-                return chooseFlag(wrapper, AuditFlag.ownOrder);
+                return chooseFlag(wrapper);
             })
             .then(() => wrapper.get('form').trigger('submit'))
             .then(() => flushPromises())
             .then(() => {
                 expect(listAuditEntries).toHaveBeenCalledWith(
-                    expect.objectContaining({ flag: AuditFlag.ownOrder })
+                    expect.objectContaining({ flag: SAMPLE_FLAG })
                 );
             });
     });
@@ -180,14 +193,56 @@ describe('the target and flag filters (shop trail)', () => {
         return flushPromises()
             .then(() => {
                 vi.mocked(listAuditEntries).mockClear();
-                return chooseFlag(wrapper, AuditFlag.ownOrder);
+                return chooseFlag(wrapper);
             })
             .then(() => wrapper.get('[data-test=search-reset]').trigger('click'))
             .then(() => flushPromises())
             .then(() => {
                 expect(listAuditEntries).toHaveBeenLastCalledWith(
-                    expect.objectContaining({ target: undefined, flag: undefined })
+                    expect.objectContaining({ target: undefined })
                 );
+                // `flag` is not in every build's contract, so it is checked by key, not by name.
+                expect(vi.mocked(listAuditEntries).mock.lastCall?.[0]).not.toHaveProperty('flag');
+            });
+    });
+
+    it('offers the flag select only when a module declared a flag', () => {
+        registerAuditFlags([]);
+        const wrapper = mountTab({ endpoint: 'shop' });
+
+        return flushPromises().then(() => {
+            expect(wrapper.find('[data-test=filter-flag]').exists()).toBe(false);
+            expect(wrapper.find('[data-test=filter-target]').exists()).toBe(true);
+        });
+    });
+
+    it('sends the flag a link names when a module declared it', () =>
+        router
+            .push(`/en/audit?audit-flag=${SAMPLE_FLAG}`)
+            .then(() => {
+                mountTab({ endpoint: 'shop' });
+                return flushPromises();
+            })
+            .then(() => {
+                expect(listAuditEntries).toHaveBeenCalledWith(
+                    expect.objectContaining({ flag: SAMPLE_FLAG })
+                );
+            }));
+
+    it('sends no flag for a link naming one no module declared', () => {
+        registerAuditFlags([]);
+
+        return router
+            .push(`/en/audit?audit-flag=${SAMPLE_FLAG}&audit-actor=ada`)
+            .then(() => {
+                mountTab({ endpoint: 'shop' });
+                return flushPromises();
+            })
+            .then(() => {
+                expect(listAuditEntries).toHaveBeenCalledWith(
+                    expect.objectContaining({ actor: 'ada' })
+                );
+                expect(vi.mocked(listAuditEntries).mock.lastCall?.[0]).not.toHaveProperty('flag');
             });
     });
 });
@@ -281,7 +336,10 @@ describe('the correlation ids', () => {
     });
 });
 
-/** An audit row of a refund, with or without the flag a staff member handling their own order earns. */
+/**
+ * An audit row of a refund, with or without the flag a staff member handling their own order
+ * earns.
+ */
 const refundRow = (metadata: Record<string, unknown>) => ({
     actorUserId: 'u1',
     actorRole: 'admin',
@@ -299,7 +357,7 @@ describe('a flagged row', () => {
             contractBody<Awaited<ReturnType<typeof listAuditEntries>>>(
                 schemas.ListAuditEntriesResponse,
                 {
-                    items: [refundRow({ ownOrder: true }), refundRow({ amount: '5.00' })],
+                    items: [refundRow({ [SAMPLE_FLAG]: true }), refundRow({ amount: '5.00' })],
                     meta: { page: 1, pageSize: 50, totalItems: 2, totalPages: 1 }
                 }
             )
@@ -307,8 +365,8 @@ describe('a flagged row', () => {
         const wrapper = mountTab({ endpoint: 'shop' });
 
         return flushPromises().then(() => {
-            expect(wrapper.findAll('[data-test=audit-flag-ownOrder]')).toHaveLength(1);
-            expect(wrapper.get('[data-test=audit-flag-ownOrder]').text()).toBe('Own order');
+            expect(wrapper.findAll(`[data-test=audit-flag-${SAMPLE_FLAG}]`)).toHaveLength(1);
+            expect(wrapper.get(`[data-test=audit-flag-${SAMPLE_FLAG}]`).text()).toBe('Sample flag');
         });
     });
 });

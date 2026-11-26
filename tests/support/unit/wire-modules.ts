@@ -28,6 +28,7 @@ import { shouldValidateResponses } from '@/infrastructure/http/validate';
 import { registerLocaleContributors } from '@/i18n';
 import { registerLocaleOverrides } from '@/infrastructure/locale-overrides.ts';
 import { wireSessionCredential } from './fake-session.ts';
+import { registerAuditFlags } from '@/kernel/audit-flags';
 import { registerNotices } from '@/kernel/inbox-notices';
 import {
     registerAuditTargets,
@@ -37,6 +38,7 @@ import {
 import {
     collectModuleLocaleOverrides,
     collectModuleLocales,
+    collectModuleAuditFlags,
     collectModuleAuditTargets,
     collectModuleEventTargets,
     collectModuleNotices,
@@ -54,6 +56,7 @@ export const wireModulesIntoCore = (): void => {
     registerNotices(collectModuleNotices(enabledModules));
     registerRecordRoutes(collectModuleRecordRoutes(enabledModules));
     registerAuditTargets(collectModuleAuditTargets(enabledModules));
+    registerAuditFlags(collectModuleAuditFlags(enabledModules));
     registerEventTargets(collectModuleEventTargets(enabledModules));
     if (shouldValidateResponses()) {
         loadResponseSchemas(collectModuleResponseSchemas(enabledModules)).catch(

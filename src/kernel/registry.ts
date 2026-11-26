@@ -304,6 +304,14 @@ export interface AppModule {
     auditTargets?: Record<string, string>;
 
     /**
+     * The audit-log flags this module's entries carry (`metadata.<flag>` is `true`), by the
+     * contract's flag name. Declared by the module that raises the flag, so the audit log offers
+     * the filter and badges the rows without naming one: a build without that module has no flag
+     * filter. Each flag reads `audit-flag.<flag>` in the dictionary.
+     */
+    auditFlags?: readonly string[];
+
+    /**
      * The staff page of the record a parked outbox event was about, by the event name's first
      * segment (`order` for `order.paid`) or by the exact event name, which wins over its family.
      * Declared by the module that owns the event family, so the bell links it without knowing it.
@@ -542,6 +550,22 @@ export const collectModuleRecordRoutes = (appModules: AppModule[]): Record<strin
  */
 export const collectModuleAuditTargets = (appModules: AppModule[]): Record<string, string> =>
     mergeDeclared(appModules, (appModule) => appModule.auditTargets, 'Audit target type');
+
+/**
+ * Collect every enabled module's audit flags, in module order.
+ *
+ * @param appModules - the enabled module list
+ * @throws {Error} when two modules declare the same flag: the filter would offer it twice.
+ */
+export const collectModuleAuditFlags = (appModules: AppModule[]): string[] => {
+    const flags: string[] = [];
+    for (const flag of appModules.flatMap((appModule) => appModule.auditFlags ?? [])) {
+        if (flags.includes(flag))
+            throw new Error(`Audit flag "${flag}" is declared by more than one module.`);
+        flags.push(flag);
+    }
+    return flags;
+};
 
 /**
  * Merge every enabled module's event targets, by event family or exact event name.
