@@ -44,8 +44,8 @@ describe('OP39 · A new product arrives with its first count', () => {
             });
 
         cy.step('the ledger holds one Received row for it');
-        cy.get('[data-test=movements-filter-product] input').clear();
-        cy.get('[data-test=movements-filter-product] input').type(title);
+        cy.get('[data-test=movements-filter-product] input:not([type=hidden])').clear();
+        cy.get('[data-test=movements-filter-product] input:not([type=hidden])').type(title);
         cy.get('[role=listbox] [role=option]').contains(title).click();
         cy.get('[data-test=movement-reason]').should('have.length', 1).and('have.text', 'Received');
     });

@@ -114,7 +114,9 @@ describe('OP32 · People and keys ask a fresh session', () => {
             cy.travel(PAST_CRITICAL_MS);
             cy.visit('/en/api-keys/create');
             cy.get('[data-test=api-key-name] input').type('op32-reader');
-            cy.get('[data-test=api-key-permissions] input').type('read:WebhookSubscription{enter}');
+            cy.get('[data-test=api-key-permissions] input:not([type=hidden])').type(
+                'read:WebhookSubscription{enter}'
+            );
             cy.get('[data-test=api-key-expires-at] input').type(datetimeLocalIn(DAY_MS));
             cy.get('form').submit();
             wrongThenRight();

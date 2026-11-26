@@ -48,7 +48,9 @@ describe('IN7 · A key has limits', () => {
         });
         cy.visit('/en/api-keys/create');
         cy.get('[data-test=api-key-name] input').type(KEY_NAME);
-        cy.get('[data-test=api-key-permissions] input').type(`${NOT_THE_ADMINS}{enter}`);
+        cy.get('[data-test=api-key-permissions] input:not([type=hidden])').type(
+            `${NOT_THE_ADMINS}{enter}`
+        );
         cy.get('[data-test=api-key-expires-at] input').type(datetimeLocalIn(HOUR_MS));
         cy.get('form').submit();
         cy.get('[data-test=api-key-permissions]').should('contain.text', NOT_THE_ADMINS);
@@ -57,8 +59,10 @@ describe('IN7 · A key has limits', () => {
         cy.step('a key with one write and an hour to live is minted');
         cy.reload();
         cy.get('[data-test=api-key-name] input').type(KEY_NAME);
-        cy.get('[data-test=api-key-permissions] input').type(`${GIVEN}{enter}`);
-        cy.get('[data-test=api-key-permissions] input').type(`${READS_THE_EVENT}{enter}`);
+        cy.get('[data-test=api-key-permissions] input:not([type=hidden])').type(`${GIVEN}{enter}`);
+        cy.get('[data-test=api-key-permissions] input:not([type=hidden])').type(
+            `${READS_THE_EVENT}{enter}`
+        );
         cy.get('[data-test=api-key-expires-at] input').type(datetimeLocalIn(HOUR_MS));
         cy.get('form').submit();
         cy.get('[data-test=secret-reveal-value]')

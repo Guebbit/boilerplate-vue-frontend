@@ -102,7 +102,7 @@ describe('a replace-mode import', () => {
                     return nextRenderTick(wrapper)
                         .then(() => nextRenderTick(wrapper))
                         .then(() => {
-                            const emitted = wrapper.emitted('import');
+                            const emitted = wrapper.emitted<[unknown]>('import');
                             expect(emitted).toHaveLength(1);
                             expect(emitted?.[0]?.[0]).toMatchObject({
                                 mode: 'replace',
@@ -152,7 +152,7 @@ describe('a merge-mode import', () => {
                 return nextRenderTick(wrapper)
                     .then(() => nextRenderTick(wrapper))
                     .then(() => {
-                        const emitted = wrapper.emitted('import');
+                        const emitted = wrapper.emitted<[unknown]>('import');
                         expect(emitted).toHaveLength(1);
                         expect(emitted?.[0]?.[0]).toMatchObject({ mode: 'merge' });
                     });

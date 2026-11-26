@@ -61,8 +61,10 @@ describe('no module keeps a status transition table on the client', () => {
         }
         const offenders = files.filter((file) => {
             const source = readFileSync(path.join(domain, file), 'utf8');
-            // The `Record<XStatus, …>` shape is refused by lint (the `src/modules/*/domain` block
-            // in `eslint.config.ts`); the export NAME is what a regex can still see.
+            /**
+             * The `Record<XStatus, …>` shape is refused by lint (the `src/modules/<module>/domain` block
+             * in `eslint.config.ts`); the export NAME is what a regex can still see.
+             */
             return /export const (?:NEXT_STATUSES|TRANSITIONS)\b/.test(source);
         });
 

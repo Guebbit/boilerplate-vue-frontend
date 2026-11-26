@@ -169,7 +169,7 @@ describe('FR12 · A keyboard-only purchase', () => {
             cy.focused().realType(value);
         }
         focusVia('[data-test=address-country] input', () =>
-            cy.get('[data-test=address-country] input')
+            cy.get('[data-test=address-country] input:not([type=hidden])')
         );
         cy.focused().realType('Italy');
         // Arrow into the list only once it is shown: a list still fading in cannot take focus.
@@ -192,7 +192,7 @@ describe('FR12 · A keyboard-only purchase', () => {
 
         cy.step('the card is chosen from the list with the arrow keys and paid');
         focusVia('[data-test=payment-method-select] input', () =>
-            cy.get('[data-test=payment-method-select] input')
+            cy.get('[data-test=payment-method-select] input:not([type=hidden])')
         );
         cy.focused().realPress('Enter');
         cy.get('[role=listbox] [role=option]').then(($options) => {

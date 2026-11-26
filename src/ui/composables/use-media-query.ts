@@ -2,9 +2,10 @@
  * @module
  * A reactive CSS media query: `useMediaQuery('(hover: hover)')` is a ref that follows the device.
  *
- * Vuetify reads `matchMedia` only for its theme, and `@vueuse/core` is no dependency of ours, so
- * this is the one place a component asks the browser about its pointer. Input modality (hover,
- * pointer) is not width: see `docs/understand/design-system.md`.
+ * Vuetify reads `matchMedia` only for its theme and its width breakpoints (`useDisplay()`), and
+ * `@vueuse/core` is no dependency of ours, so this is the one place a component asks the browser
+ * about its pointer. Input modality (hover, pointer) is not width: see
+ * `docs/understand/design-system.md`.
  */
 import { onScopeDispose, readonly, ref, type Ref } from 'vue';
 

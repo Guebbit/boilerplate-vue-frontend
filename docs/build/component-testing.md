@@ -81,12 +81,12 @@ So the sequence is: component tests first, `.vue` into the mutation scope second
 
 ## File map
 
-| Path                                      | Contents                                                                                          |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `tests/unit/ui/form-image-upload.spec.ts` | The object-URL lifecycle, the preview precedence, the idle-vs-zero distinction, the model shape   |
-| `tests/unit/ui/list-pagination.spec.ts`   | The render boundary and the visible-page cap                                                      |
-| `tests/unit/app/app-navigation.spec.ts`   | Route-driven rendering                                                                            |
-| `tests/support/unit/setup.ts`             | jsdom polyfills Vuetify needs — `ResizeObserver`, `matchMedia`, pointer capture, `visualViewport` |
+| Path                                      | Contents                                                                                                                                                                                                                           |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/unit/ui/form-image-upload.spec.ts` | The object-URL lifecycle, the preview precedence, the idle-vs-zero distinction, the model shape                                                                                                                                    |
+| `tests/unit/ui/list-pagination.spec.ts`   | The render boundary and the visible-page cap                                                                                                                                                                                       |
+| `tests/unit/app/app-navigation.spec.ts`   | Route-driven rendering                                                                                                                                                                                                             |
+| `tests/support/unit/setup.ts`             | jsdom polyfills Vuetify needs — `ResizeObserver`, `matchMedia` (by `innerWidth`), pointer capture, `visualViewport` — and a real `transition` (4.3 wraps `v-alert` in one; VTU's stub would take its `role`, `class`, `data-test`) |
 
 ## Commands
 

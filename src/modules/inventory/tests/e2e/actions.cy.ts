@@ -21,8 +21,9 @@ const emptyPage = { items: [], meta: { page: 1, pageSize: 10, totalItems: 0, tot
  */
 const pickInStockProduct = (field: string): void => {
     cy.subjectProduct('product.inStock').then((product) => {
-        cy.get(`[data-test=${field}] input`).clear();
-        cy.get(`[data-test=${field}] input`).type(product.title);
+        // `:not([type=hidden])`: Vuetify 4.3 renders a hidden <input> per selected value ahead of the search box.
+        cy.get(`[data-test=${field}] input:not([type=hidden])`).clear();
+        cy.get(`[data-test=${field}] input:not([type=hidden])`).type(product.title);
         cy.get('[role=listbox] [role=option]').contains(product.title).click();
     });
 };
