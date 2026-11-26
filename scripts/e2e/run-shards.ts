@@ -320,7 +320,9 @@ const bootDemoBackends = async (count: number, antibotIndex: number): Promise<()
             return {
                 child: undefined,
                 port,
-                log: () => '(BACKEND_DEMO_COMMAND is unset, so nothing was booted on this port)'
+                log: () => '(BACKEND_DEMO_COMMAND is unset, so nothing was booted on this port)',
+                // No child, so nothing can exit: never settles, and the race falls to `ready`.
+                exited: new Promise<never>(() => undefined)
             };
         const [command, ...commandArguments] = demoCommand;
         /**
@@ -359,7 +361,20 @@ const bootDemoBackends = async (count: number, antibotIndex: number): Promise<()
         let output = '';
         child.stdout.on('data', (chunk: Buffer) => (output += chunk.toString()));
         child.stderr.on('data', (chunk: Buffer) => (output += chunk.toString()));
-        return { child, port, log: () => output };
+        /**
+         * Rejects the moment the backend exits, so `ready` fails at once instead of polling a port
+         * nothing listens on for 120 s. Only ever awaited inside `Promise.race`.
+         */
+        const exited = new Promise<never>((_resolve, reject) =>
+            child.once('exit', (code) =>
+                reject(
+                    new Error(
+                        `[e2e-shard] demo backend on :${port} exited with code ${String(code)} before becoming ready.\n${output}`
+                    )
+                )
+            )
+        );
+        return { child, port, log: () => output, exited };
     });
 
     const kill = () => {
@@ -406,7 +421,7 @@ const bootDemoBackends = async (count: number, antibotIndex: number): Promise<()
         }
     };
 
-    await Promise.all(children.map((backend) => ready(backend)));
+    await Promise.all(children.map((backend) => Promise.race([ready(backend), backend.exited])));
     console.log(
         `[e2e-shard] ${count} demo backend(s) ready on :${DEMO_PORT_BASE}–:${DEMO_PORT_BASE + count - 1}`
     );
@@ -526,4 +541,11 @@ const main = async () => {
     process.exit(failed > 0 ? 1 : 0);
 };
 
-main().catch(failScript);
+/**
+ * `failScript` only sets the exit code. Exiting here runs the `exit` hook that kills the detached
+ * backends, whose open pipes would otherwise keep this process alive.
+ */
+main().catch((error: unknown) => {
+    failScript(error);
+    process.exit();
+});
