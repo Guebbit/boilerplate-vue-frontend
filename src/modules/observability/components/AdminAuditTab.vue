@@ -19,9 +19,10 @@ import ListSearchActions from '@/ui/molecules/ListSearchActions.vue';
 import AuditMetadataDetail from './AuditMetadataDetail.vue';
 import { auditTargetLocation, shortTargetId } from '../audit-target.ts';
 import { useAuditTrail, type AuditEndpoint } from '../composables/use-audit-trail.ts';
-import { AuditFlag, ListAuditEntriesOutcome } from '../enums.ts';
+import { ListAuditEntriesOutcome } from '../enums.ts';
 import type { AuditEntryItem } from '@types';
 import type { AdminAuditFilters } from '../types.ts';
+import { declaredAuditFlags } from '@/kernel/audit-flags.ts';
 import { EMPTY_VALUE, formatDateTime } from '@/infrastructure/utils/formatters.ts';
 import { useAnyFilterChoice } from '@/ui/composables/use-any-filter-choice.ts';
 import { useListUrlState } from '@/ui/composables/use-list-url-state.ts';
@@ -50,6 +51,11 @@ const router = useRouter();
  * Whether the filters the platform trail's contract does not declare (`target`, `flag`) show.
  */
 const isShop = computed(() => props.endpoint === 'shop');
+
+/**
+ * The flags the enabled modules raise on audit entries. None: no flag filter, no flag badge.
+ */
+const auditFlags = declaredAuditFlags();
 
 /**
  * Rows, pagination totals and load/error state for {@link props.endpoint} — fetched by this
@@ -100,7 +106,7 @@ const { sync: syncUrl } = useListUrlState({
         outcome: Object.values(ListAuditEntriesOutcome),
         since: 'string',
         target: 'string',
-        flag: Object.values(AuditFlag)
+        flag: auditFlags
     }
 });
 
@@ -142,16 +148,16 @@ const outcomeChoice = useAnyFilterChoice(
 );
 
 /**
- * Options of the flag select: every flag the contract names, behind an "all entries" row whose
+ * Options of the flag select: every flag a module declared, behind an "all entries" row whose
  * value is `null` for the same reason as {@link outcomeOptions}.
  *
  * @returns The localized choices.
  */
 const flagOptions = computed(() => [
     { value: null, label: t('admin-page.audit-filter-flag-all') },
-    ...Object.values(AuditFlag).map((value) => ({
+    ...auditFlags.map((value) => ({
         value,
-        label: t(`admin-page.audit-flag-${value}`)
+        label: t(`audit-flag.${value}`)
     }))
 ]);
 
@@ -166,13 +172,13 @@ const flagChoice = useAnyFilterChoice(
 );
 
 /**
- * The flags a row carries, in the contract's order.
+ * The flags a row carries, in the order the modules declared them.
  *
  * @param item - The audit row.
  * @returns Each flag whose `metadata.<flag>` is `true`.
  */
 const flagsOf = (item: AuditEntryItem) =>
-    Object.values(AuditFlag).filter((flag) => item.metadata?.[flag] === true);
+    auditFlags.filter((flag) => item.metadata?.[flag] === true);
 
 /**
  * Selectable page sizes, bounded by the `maximum: 100` the contract declares — an option the API
@@ -305,7 +311,7 @@ void load();
                         hide-details
                     />
                     <v-select
-                        v-if="isShop"
+                        v-if="isShop && auditFlags.length > 0"
                         v-model="flagChoice"
                         data-test="filter-flag"
                         :items="flagOptions"
@@ -359,7 +365,7 @@ void load();
                         color="info"
                         :data-test="`audit-flag-${flag}`"
                     >
-                        {{ t(`admin-page.audit-flag-${flag}`) }}
+                        {{ t(`audit-flag.${flag}`) }}
                     </v-chip>
                 </span>
                 <!-- What the entry recorded beyond the action: an update's changed fields, among others. -->

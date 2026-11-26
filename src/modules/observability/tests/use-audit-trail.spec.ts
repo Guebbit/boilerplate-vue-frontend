@@ -8,14 +8,11 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { listObservabilityAuditEntries, listAuditEntries } from '@api';
-import type { AuditEntryItem, AuditFlag } from '@api';
+import type { AuditEntryItem } from '@api';
 import * as schemas from '@api/schemas';
 import { useAuditTrail } from '../composables/use-audit-trail.ts';
 import { contractResponse } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
-
-/** The one flag the shop adds; `@api` is mocked whole here, so the value is spelled out. */
-const OWN_ORDER: AuditFlag = 'ownOrder';
 
 /** A page's worth of meta, as `PaginationMeta` declares it. */
 const meta = () => ({
@@ -87,17 +84,13 @@ describe('useAuditTrail — platform endpoint', () => {
         });
     });
 
-    it('never sends target or flag — the contract declares neither', () => {
+    it('never sends target — the contract declares no such filter', () => {
         const { fetchPage } = useAuditTrail('platform');
 
-        return fetchPage({ target: 'some-user-id', flag: OWN_ORDER }).then(() => {
+        return fetchPage({ target: 'some-user-id' }).then(() => {
             expect(listObservabilityAuditEntries).toHaveBeenCalledWith(
                 // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- Vitest types `expect.anything()` as `any`, since it is a placeholder matcher usable against anything
                 expect.not.objectContaining({ target: expect.anything() })
-            );
-            expect(listObservabilityAuditEntries).toHaveBeenCalledWith(
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- same placeholder matcher
-                expect.not.objectContaining({ flag: expect.anything() })
             );
         });
     });
@@ -184,22 +177,5 @@ describe('useAuditTrail — shop endpoint', () => {
                 expect.objectContaining({ target: undefined })
             );
         });
-    });
-
-    it('sends the chosen flag, and nothing at all when none is chosen', () => {
-        const { fetchPage } = useAuditTrail('shop');
-
-        return fetchPage({ flag: OWN_ORDER })
-            .then(() => {
-                expect(listAuditEntries).toHaveBeenLastCalledWith(
-                    expect.objectContaining({ flag: OWN_ORDER })
-                );
-                return fetchPage({});
-            })
-            .then(() => {
-                expect(listAuditEntries).toHaveBeenLastCalledWith(
-                    expect.objectContaining({ flag: undefined })
-                );
-            });
     });
 });

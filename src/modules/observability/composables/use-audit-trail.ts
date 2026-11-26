@@ -66,18 +66,14 @@ export const useAuditTrail = (endpoint: AuditEndpoint): UseAuditTrailReturn => {
                       pageSize: filters.pageSize
                   })
                 : listAuditEntries({
-                      actor: filters.actor,
-                      action: filters.action,
-                      outcome: filters.outcome,
+                      ...filters,
                       since: filters.since ? new Date(filters.since).toISOString() : undefined,
                       /**
-                       * `target` and `flag` exist on the shop trail only. No chosen flag sends
-                       * nothing.
+                       * `target` and `flag` exist on the shop trail only. The spread carries
+                       * `flag` as it is: it is absent when none is chosen, and its type is
+                       * `never` on a build whose contract declares no flag.
                        */
-                      target: filters.target || undefined,
-                      flag: filters.flag,
-                      page: filters.page,
-                      pageSize: filters.pageSize
+                      target: filters.target || undefined
                   }),
         {
             fallbackErrorMessage: translate('admin-page.error-load-audit'),

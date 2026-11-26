@@ -5,6 +5,7 @@
  */
 import { defineAsyncComponent } from 'vue';
 import { ClipboardList, ReceiptText, ShieldAlert } from 'lucide-vue-next';
+import type { AuditFlag } from '@api';
 import { dictionary } from '@/kernel/registry';
 import type { AppModule } from '@/kernel/registry';
 import { useWorkCount } from '@/kernel/work-counts.ts';
@@ -30,6 +31,9 @@ export default {
     // parked events of the money, returns, shipping and stock families, which are ordered per
     // order and so key on the order id. Declared here because this module owns the route.
     auditTargets: { order: 'OrderTarget' },
+    // The audit log's "own order" filter and badge: a staff member acting on their own order.
+    // `satisfies` ties the name to the contract without a runtime `@api` import (specs mock it).
+    auditFlags: ['ownOrder' satisfies AuditFlag],
     eventTargets: {
         order: 'OrderTarget',
         payment: 'OrderTarget',

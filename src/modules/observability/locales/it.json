@@ -53,7 +53,6 @@
         "audit-col-role": "Ruolo",
         "audit-col-action": "Azione",
         "audit-col-target": "Destinazione",
-        "audit-flag-ownOrder": "Proprio ordine",
         "audit-details-show": "Cosa è cambiato",
         "audit-details-hide": "Nascondi dettagli",
         "audit-details-changes": "Cosa è cambiato",

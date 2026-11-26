@@ -8,7 +8,19 @@
  * come from `@types`, which re-exports the generated `@api` client types.
  * Only UI/composition-specific types belong here.
  */
-import type { AuditFlag, ListAuditEntriesOutcome, ObservabilityMetricsPayload } from '@types';
+import type {
+    ListAuditEntriesOutcome,
+    ListAuditEntriesParams,
+    ObservabilityMetricsPayload
+} from '@types';
+
+/**
+ * The type of the shop audit read's `flag` parameter: the contract's `AuditFlag` union where a
+ * module adds a flag, `never` where none does (the parameter is then absent from the contract).
+ */
+export type AuditFlagParameter = ListAuditEntriesParams extends { flag?: infer Flag }
+    ? Flag
+    : never;
 
 /**
  * Identifies each tab in the Admin dashboard.
@@ -44,7 +56,7 @@ export interface AdminAuditFilters {
     /** Shop trail only: the id of the record the action was taken on. */
     target?: string;
     /** Shop trail only: keeps the entries carrying this flag (`metadata.<flag>` is `true`). */
-    flag?: AuditFlag;
+    flag?: AuditFlagParameter;
     /** Requested page number, 1-based. */
     page?: number;
     /** Rows per page. */

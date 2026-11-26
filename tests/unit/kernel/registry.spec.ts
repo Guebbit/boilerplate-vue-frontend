@@ -4,6 +4,7 @@ import {
     assertUniqueRoutes,
     collectModuleLoadingKeys,
     collectModuleNavigation,
+    collectModuleAuditFlags,
     collectModuleAuditTargets,
     collectModuleEventTargets,
     collectModuleLocaleOverrides,
@@ -306,6 +307,31 @@ describe('collectModuleAuditTargets', () => {
                 { ...makeModule('other'), auditTargets: { user: 'OtherTarget' } }
             ])
         ).toThrow('Audit target type "user" is declared by more than one module.');
+    });
+});
+
+describe('collectModuleAuditFlags', () => {
+    it('collects the flags of every module that declares some, in module order', () => {
+        const flags = collectModuleAuditFlags([
+            { ...makeModule('orders'), auditFlags: ['ownOrder', 'ownRefund'] },
+            makeModule('quiet'),
+            { ...makeModule('other'), auditFlags: ['thing'] }
+        ]);
+
+        expect(flags).toEqual(['ownOrder', 'ownRefund', 'thing']);
+    });
+
+    it('collects nothing when no module declares a flag', () => {
+        expect(collectModuleAuditFlags([makeModule('quiet')])).toEqual([]);
+    });
+
+    it('refuses a flag two modules both declare, naming it', () => {
+        expect(() =>
+            collectModuleAuditFlags([
+                { ...makeModule('orders'), auditFlags: ['ownOrder'] },
+                { ...makeModule('other'), auditFlags: ['ownOrder'] }
+            ])
+        ).toThrow('Audit flag "ownOrder" is declared by more than one module.');
     });
 });
 

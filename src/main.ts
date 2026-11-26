@@ -41,6 +41,7 @@ import { registerLocaleContributors } from '@/i18n';
 import {
     collectModuleLocaleOverrides,
     collectModuleLocales,
+    collectModuleAuditFlags,
     collectModuleAuditTargets,
     collectModuleEventTargets,
     collectModuleNotices,
@@ -50,6 +51,7 @@ import {
     collectModuleSlots,
     runModuleSetups
 } from '@/kernel/registry.ts';
+import { registerAuditFlags } from '@/kernel/audit-flags.ts';
 import { registerNotices } from '@/kernel/inbox-notices.ts';
 import {
     registerAuditTargets,
@@ -89,6 +91,8 @@ registerNotices(collectModuleNotices(enabledModules));
 registerRecordRoutes(collectModuleRecordRoutes(enabledModules));
 // Which page an audit row's target and a parked event's record open: declared by the module that owns them.
 registerAuditTargets(collectModuleAuditTargets(enabledModules));
+// Which flags the audit log can filter and badge by: declared by the module that raises them.
+registerAuditFlags(collectModuleAuditFlags(enabledModules));
 registerEventTargets(collectModuleEventTargets(enabledModules));
 
 /**

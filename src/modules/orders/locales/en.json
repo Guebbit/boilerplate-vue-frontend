@@ -383,5 +383,8 @@
         "success-hold-set": "Checkout paused.",
         "success-hold-lifted": "Purchase hold on {name} lifted. The count of cancellations starts again from now.",
         "success-marked-reviewed": "{name} marked as reviewed. The count of cancellations starts again from now."
+    },
+    "audit-flag": {
+        "ownOrder": "Own order"
     }
 }
