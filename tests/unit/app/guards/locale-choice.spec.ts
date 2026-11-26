@@ -79,14 +79,20 @@ const getLocaleMessagesMock = vi.fn((_locale: string) =>
     )
 );
 
-vi.mock('@api', async (importOriginal) => ({
-    ...(await importOriginal<Record<string, unknown>>()),
-    listLocales: () => getLocalesMock(),
-    getLocaleMessages: (locale: string) => getLocaleMessagesMock(locale)
-}));
-
 /** The guard under test, imported after the mocks above are in place. */
 const { fetchLanguageApi, localeChoice } = await import('@/app/guards/locale-choice');
+
+/** The source the `locales` module registers, answering from the mocks above. */
+const { registerLocaleOverrides } = await import('@/infrastructure/locale-overrides');
+
+registerLocaleOverrides({
+    // `contractResponse` answers `unknown`: the fixtures are schema-checked, not statically typed.
+    listLocales: () => getLocalesMock() as Promise<never>,
+    getLocaleMessages: (locale) =>
+        (getLocaleMessagesMock(locale) as Promise<{ messages: never }>).then(
+            ({ messages }) => messages
+        )
+});
 
 /** Minimal route stub — the guard only reads name, params and query. */
 const routeTo = (overrides: Partial<RouteLocationNormalized> = {}) =>

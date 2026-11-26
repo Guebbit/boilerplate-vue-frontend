@@ -9,7 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { ref } from 'vue';
-import IdleSessionDialog from '@/app/components/IdleSessionDialog.vue';
+import IdleSessionDialog from '../components/IdleSessionDialog.vue';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 

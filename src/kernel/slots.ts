@@ -34,6 +34,13 @@ import type { Component, InjectionKey } from 'vue';
  * - `cart-notices`: the signed-in cart, above its lines; receives `{ refreshSignal }`, a counter the
  *   cart raises after a refused checkout so a notice reads the account again. `orders` puts the
  *   purchase-hold notice here, so `cart` never imports it (`orders` already imports `cart`).
+ * - `app-banners`: the shell, inside `<v-main>` above the hero; receives nothing. `account` puts
+ *   its verification and staff-enrollment banners here.
+ * - `app-dialogs`: the shell, beside `DialogHost`; receives nothing. `account` puts its re-auth
+ *   and idle-session dialogs here.
+ * - `human-check`: any form view that sends an antibot token; receives nothing and emits
+ *   `solved(token: string)`. `antibot` contributes the widget.
+ * - `home`: the shell's Home page; receives nothing. `shop` puts the storefront landing here.
  */
 export type SlotName =
     | 'product-actions'
@@ -41,7 +48,11 @@ export type SlotName =
     | 'availability-watch'
     | 'app-bar'
     | 'profile-sections'
-    | 'cart-notices';
+    | 'cart-notices'
+    | 'app-banners'
+    | 'app-dialogs'
+    | 'human-check'
+    | 'home';
 
 /**
  * The collected contributions: slot name to the components every enabled module put there, in

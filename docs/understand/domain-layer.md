@@ -210,9 +210,10 @@ Nine of the nineteen modules have one — `cart`, `delivery`, `example`, `invent
 `notifications`, `orders`, `products` and `stats` — and the rest have no rule that clears the floor
 above. `ls -d src/modules/*/domain` is the current list; this sentence is not checked against it.
 
-Worth noting: `canAccess()` in `app/guards/authentications.ts` is already exactly this pattern
-— a pure function, requirement in, boolean out. It stays in `app/` because it is a rule about _this
-application's route tree_, not about one domain.
+Worth noting: `canAccess()` in `src/kernel/route-access.ts` is already exactly this pattern
+— a pure function, requirement in, boolean out. It stays out of any domain because it is a rule
+about _this application's route tree_, not about one domain; the kernel holds it because the guard,
+the nav and the History link all ask it.
 
 ---
 

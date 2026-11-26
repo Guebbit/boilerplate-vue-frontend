@@ -24,7 +24,7 @@ import { useAccountAuthStore } from '../stores/auth.ts';
 import { usersSchema } from '@/modules/users';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
-import HumanCheck from '@/ui/organisms/HumanCheck.vue';
+import { useSlot } from '@/kernel/slots.ts';
 import { withAntibotToken } from '@/infrastructure/http/antibot.ts';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 
@@ -44,10 +44,15 @@ const { addMessage } = useNotificationsStore();
 const { requestPasswordReset } = useAccountAuthStore();
 
 /**
- * The human-challenge widget. `POST /account/password/reset` is always guarded by `humanChallengeGate`, so
- * this attaches unconditionally rather than waiting for a first refusal.
+ * The human-challenge widgets the `human-check` slot holds. `POST /account/password/reset` is always
+ * guarded by `humanChallengeGate`, so they attach unconditionally rather than waiting for a first refusal.
  */
-const humanCheck = ref<InstanceType<typeof HumanCheck>>();
+const humanChecks = useSlot('human-check');
+
+/**
+ * The token the human check emitted, `undefined` until the visitor solves it.
+ */
+const antibotToken = ref<string>();
 
 /**
  * Reference to the mounted `FormCard`, read for its `<form>` element.
@@ -95,12 +100,9 @@ const {
 const submitForm = () => {
     clearRequestError();
     return handleSubmit(() =>
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access -- TypeScript-ESLint cannot fully resolve a template ref's Vue SFC instance type (InstanceType<typeof HumanCheck>), even with `token` explicitly exposed via HumanCheck.vue's own defineExpose
-        requestPasswordReset(form.value.email!, withAntibotToken(humanCheck.value?.token)).then(
-            () => {
-                addMessage(t('password-reset-request-page.success'));
-            }
-        )
+        requestPasswordReset(form.value.email!, withAntibotToken(antibotToken.value)).then(() => {
+            addMessage(t('password-reset-request-page.success'));
+        })
     ).catch((error) => {
         applyServerErrors(error, { onUnmapped: () => reportRequestError(error) });
     });
@@ -126,7 +128,13 @@ const submitForm = () => {
                 :label="t('password-reset-request-page.label-email')"
                 v-bind="fieldErrorProps(showErrors ? formErrors.email : [])"
             />
-            <HumanCheck ref="humanCheck" class="mt-2" />
+            <component
+                :is="check"
+                v-for="(check, index) in humanChecks"
+                :key="index"
+                class="mt-2"
+                @solved="antibotToken = $event"
+            />
             <template #after-submit>
                 <InlineErrorAlert
                     :message="requestError"

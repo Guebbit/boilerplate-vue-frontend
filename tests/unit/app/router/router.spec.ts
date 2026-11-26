@@ -1,7 +1,7 @@
 /**
  * Router wiring.
  *
- * `tests/unit/app/guards/authentications.spec.ts` proves `canAccess` decides correctly. This
+ * `tests/unit/kernel/route-access.spec.ts` proves `canAccess` decides correctly. This
  * proves the enforcement is actually *attached*, and that every route declares the requirement it
  * should — a route that quietly loses its `meta.access` is indistinguishable from a public one.
  *

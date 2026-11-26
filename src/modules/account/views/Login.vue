@@ -33,9 +33,9 @@ import { loginPasswordSchema } from '../schemas.ts';
 import { useTouchFriendlySize } from '@/ui/composables/use-touch-friendly-size.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
-import HumanCheck from '@/ui/organisms/HumanCheck.vue';
 import { withAntibotToken, isAntibotVerificationFailed } from '@/infrastructure/http/antibot.ts';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
+import { useSlot } from '@/kernel/slots.ts';
 import type { LoginRequest } from '@types';
 
 /**
@@ -134,14 +134,19 @@ const {
 /**
  * The human-challenge widget, shown only once rung 3 has actually engaged — `POST /account/login`
  * only mounts `humanChallengeGate` behind `loginChallengeGate`, which delegates to it once the
- * per-identity failure budget is mostly spent, never on an honest first attempt. Read for its
- * solved token on the retry below.
+ * per-identity failure budget is mostly spent, never on an honest first attempt. Whatever
+ * the `human-check` slot holds renders there; its `solved` event fills {@link antibotToken}.
  */
-const humanCheck = ref<InstanceType<typeof HumanCheck>>();
+const humanChecks = useSlot('human-check');
+
+/**
+ * The token the human check emitted, `undefined` until the visitor solves it.
+ */
+const antibotToken = ref<string>();
 
 /**
  * Whether the last attempt was refused for a missing/invalid challenge token — the signal to show
- * {@link humanCheck} inline instead of the generic blocked-form message.
+ * the human check inline instead of the generic blocked-form message.
  */
 const requiresHumanCheck = ref(false);
 
@@ -154,7 +159,7 @@ const requiresHumanCheck = ref(false);
  *  restore offer to the deletion store and pushes `AccountRestoreChallenge`. Invalid input is revealed, announced and focused by
  *  the toolkit before the handler is ever reached; API failures are attached to the field the
  *  server named, or blocked in place ({@link loginError}) when it named none. An
- *  `ANTIBOT_VERIFICATION_FAILED` refusal instead reveals {@link humanCheck} and leaves the form
+ *  `ANTIBOT_VERIFICATION_FAILED` refusal instead reveals the human check and leaves the form
  *  filled in, so the visitor solves it and presses submit again.
  */
 const submitForm = () => {
@@ -165,8 +170,7 @@ const submitForm = () => {
                 form.value.email,
                 form.value.password,
                 form.value.remember,
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access -- TypeScript-ESLint cannot fully resolve a template ref's Vue SFC instance type (InstanceType<typeof HumanCheck>), even with `token` explicitly exposed via HumanCheck.vue's own defineExpose
-                withAntibotToken(humanCheck.value?.token)
+                withAntibotToken(requiresHumanCheck.value ? antibotToken.value : undefined)
             )
             .then((outcome) => {
                 requiresHumanCheck.value = false;
@@ -252,7 +256,15 @@ const submitForm = () => {
                     {{ t('login-page.link-password-reset') }}
                 </RouterLink>
             </div>
-            <HumanCheck v-if="requiresHumanCheck" ref="humanCheck" class="mt-2" />
+            <template v-if="requiresHumanCheck">
+                <component
+                    :is="check"
+                    v-for="(check, index) in humanChecks"
+                    :key="index"
+                    class="mt-2"
+                    @solved="antibotToken = $event"
+                />
+            </template>
             <template #after-submit>
                 <InlineErrorAlert
                     :message="loginError"

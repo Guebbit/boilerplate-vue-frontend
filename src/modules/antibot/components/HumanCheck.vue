@@ -13,23 +13,23 @@ export default {
  * @module
  * Provider-neutral human-challenge widget. Reads `antibot` on `GET /config` on mount and renders
  * whichever vendor is currently active: nothing for `none`, ALTCHA's web component for `altcha`,
- * Cloudflare Turnstile's vendor script for `turnstile`. A hosting form reads {@link token} through
- * a template ref once the visitor passes, and attaches it as `antibot-challenge-token` on its
- * own submit via `withAntibotToken` — this component never calls the route it protects.
+ * Cloudflare Turnstile's vendor script for `turnstile`. A hosting form listens for `solved` once the
+ * visitor passes, and attaches the token as `antibot-challenge-token` on its own submit via
+ * `withAntibotToken` — this component never calls the route it protects.
  *
  * Rung 3 of the ladder; the provider registry and the ladder are in the paired backend's page.
  *
  * @see boilerplate-node-backend/docs/modules/antibot.md
  */
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
-import { fetchAntibotConfig, fetchAntibotChallenge } from '@/infrastructure/http/antibot.ts';
+import { fetchAntibotConfig } from '@/infrastructure/http/antibot.ts';
+import { fetchAntibotChallenge } from '../challenge.ts';
 import { logger } from '@/infrastructure/utils/logger.ts';
 import 'altcha';
 import type { AltchaWidgetElement } from 'altcha';
 
 /**
- * Emitted the moment either vendor hands back a usable token — a hosting form may listen to
- * auto-enable its own retry button rather than polling {@link token}.
+ * Emitted the moment either vendor hands back a usable token: how a hosting form gets it.
  */
 const emit = defineEmits<(event: 'solved', token: string) => void>();
 
@@ -38,12 +38,6 @@ const emit = defineEmits<(event: 'solved', token: string) => void>();
  * `'none'` renders nothing; anything else picks one branch below.
  */
 const provider = ref<string>();
-
-/**
- * The solved challenge token, `undefined` until the visitor passes. Read by the hosting form
- * through a template ref (`humanCheckRef.value?.token`).
- */
-const token = ref<string>();
 
 /** The mounted `<altcha-widget>`, once the `altcha` branch renders it. */
 const altchaElement = ref<AltchaWidgetElement>();
@@ -144,13 +138,12 @@ const configureAltcha = (): Promise<void> =>
     });
 
 /**
- * Reads the solved payload off ALTCHA's `verified` event and stores it as {@link token}.
+ * Reads the solved payload off ALTCHA's `verified` event and emits it.
  * https://github.com/altcha-org/altcha#events
  */
 const onAltchaVerified = (event: Event): void => {
     const { payload } = (event as CustomEvent<{ payload?: string }>).detail;
     if (!payload) return;
-    token.value = payload;
     emit('solved', payload);
 };
 
@@ -167,7 +160,6 @@ const renderTurnstile = (siteKey: string): void => {
     turnstileWidgetId = turnstile.render(container, {
         sitekey: siteKey,
         callback: (solvedToken: string) => {
-            token.value = solvedToken;
             emit('solved', solvedToken);
         }
     });
@@ -217,11 +209,6 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
     if (turnstileWidgetId) turnstileGlobal()?.remove(turnstileWidgetId);
-});
-
-defineExpose({
-    /** The solved token, or `undefined` until the visitor passes. */
-    token
 });
 </script>
 

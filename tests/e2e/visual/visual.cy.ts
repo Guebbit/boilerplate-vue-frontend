@@ -1,4 +1,4 @@
-// requires-module: none
+// requires-module: shop
 /**
  * Visual regression for the screens that belong to no module — the shell.
  *
@@ -18,13 +18,13 @@ sweepVisual('the shell', [
     {
         name: 'home',
         route: '/en',
-        readySelector: '#home-page',
+        readySelector: '#home-page [data-test=shop-landing]',
         viewports: ['desktop', 'phone', 'tablet']
     },
     {
         name: 'home',
         route: '/en',
-        readySelector: '#home-page',
+        readySelector: '#home-page [data-test=shop-landing]',
         viewports: ['phone'],
         theme: 'dark'
     },
@@ -32,7 +32,7 @@ sweepVisual('the shell', [
         // The drawer exists only below `lg`, so it has no desktop photograph.
         name: 'drawer',
         route: '/en',
-        readySelector: '#home-page',
+        readySelector: '#home-page [data-test=shop-landing]',
         viewports: ['phone'],
         prepare: () => {
             cy.get('[aria-controls=app-drawer]').click();
@@ -56,7 +56,7 @@ sweepVisual(
         {
             name: 'drawer, every section',
             route: '/en',
-            readySelector: '#home-page',
+            readySelector: '#home-page [data-test=shop-landing]',
             viewports: ['phone'],
             prepare: () => {
                 cy.get('[aria-controls=app-drawer]').click();

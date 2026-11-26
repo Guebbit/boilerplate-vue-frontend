@@ -6,11 +6,11 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
-import HumanCheck from '@/ui/organisms/HumanCheck.vue';
-import { fetchAntibotConfig, fetchAntibotChallenge } from '@/infrastructure/http/antibot.ts';
+import HumanCheck from '../components/HumanCheck.vue';
+import { fetchAntibotChallenge } from '../challenge.ts';
+import { fetchAntibotConfig } from '@/infrastructure/http/antibot.ts';
 import { logger } from '@/infrastructure/utils/logger.ts';
-import { asStub } from '../../support/stub.ts';
-import { aProblem } from '../../support/unit/fixtures.ts';
+import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 
 /**
  * Side-effect only: HumanCheck imports 'altcha' to register <altcha-widget>. Mocked to an empty
@@ -21,8 +21,10 @@ vi.mock('altcha', () => ({}));
 
 vi.mock('@/infrastructure/http/antibot.ts', async (importOriginal) => {
     const actual = await importOriginal<typeof import('@/infrastructure/http/antibot.ts')>();
-    return { ...actual, fetchAntibotConfig: vi.fn(), fetchAntibotChallenge: vi.fn() };
+    return { ...actual, fetchAntibotConfig: vi.fn() };
 });
+
+vi.mock('../challenge.ts', () => ({ fetchAntibotChallenge: vi.fn() }));
 
 beforeEach(() => {
     /**
@@ -101,13 +103,21 @@ describe('HumanCheck — provider branching', () => {
         ).not.toBeNull();
     });
 
-    it('exposes no token until the visitor solves the challenge', async () => {
+    it('emits solved with the token once the visitor solves the challenge', async () => {
         vi.mocked(fetchAntibotConfig).mockResolvedValue(config('altcha'));
 
         const wrapper = mount(HumanCheck);
         await flushPromises();
+        expect(wrapper.emitted('solved')).toBeUndefined();
 
-        expect(asStub<{ token?: string }>(wrapper.vm).token).toBeUndefined();
+        // ALTCHA's `verified` event carries the solved payload.
+        wrapper
+            .find('altcha-widget')
+            .element.dispatchEvent(
+                new CustomEvent('verified', { detail: { payload: 'solved-token' } })
+            );
+
+        expect(wrapper.emitted('solved')).toEqual([['solved-token']]);
     });
 });
 

@@ -186,7 +186,6 @@ const boundariesFiles = [
     { pattern: 'src/vite-env.d.ts', category: 'ambient' },
     { pattern: 'src/modules/*/tests/**/*.ts', category: 'spec' },
     { pattern: 'src/infrastructure/session.ts', category: 'infra-app-state' },
-    { pattern: 'src/infrastructure/reauth.ts', category: 'infra-app-state' },
     { pattern: 'src/infrastructure/locale-preference.ts', category: 'infra-app-state' },
     { pattern: 'src/infrastructure/observability/**/*.ts', category: 'infra-app-state' }
 ];

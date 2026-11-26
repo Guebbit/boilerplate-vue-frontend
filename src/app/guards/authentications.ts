@@ -1,22 +1,18 @@
 /**
  * @module
- * Route access control. `canAccess` is the single predicate both the router guard
- * (`enforceRouteAccess`) and the nav (`AppNavigation`) call, so what is reachable and what is
- * shown can never disagree. `tryRestoreAuth` silently rehydrates the session before it runs.
+ * Route access control. `enforceRouteAccess` asks `canAccess` (`src/kernel/route-access.ts`), the
+ * single predicate the router guard, the nav and the History link share, so what is reachable and
+ * what is shown can never disagree. `tryRestoreAuth` silently rehydrates the session before it runs.
  */
 import { storeToRefs } from 'pinia';
-import {
-    useSessionStore,
-    type ActionOn,
-    type PermissionAction,
-    type PermissionSubject
-} from '@/infrastructure/session';
+import { useSessionStore, type ActionOn, type PermissionSubject } from '@/infrastructure/session';
+import { canAccess } from '@/kernel/route-access';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { getCookie } from '@guebbit/js-toolkit';
 import { BROWSER_STORAGE_NAME } from '@/infrastructure/browser-storage.ts';
 import { signInLocation } from '@/app/router/navigation';
 import { translate } from '@/i18n';
-import type { RouteLocationNormalized, RouteMeta } from 'vue-router';
+import type { RouteLocationNormalized } from 'vue-router';
 
 /**
  * What a visitor must be to enter a route. Absent means public.
@@ -92,41 +88,6 @@ declare module 'vue-router' {
         centered?: boolean;
     }
 }
-
-/**
- * Whether a visitor may enter a route, given both halves of its requirement.
- *
- * The single expression of the access rule, so navigation and rendering cannot disagree: the
- * router calls it through {@link enforceRouteAccess} to decide whether to *allow* a page, and
- * `AppNavigation` calls it directly to decide whether to *show* the link to it. When those were
- * two separate lists, changing one silently produced either a visible link that bounced you or a
- * reachable page with no way to find it.
- *
- * The two halves are ANDed, and `meta.can` implies a session: a rule is answered from rules the
- * server published for a caller it identified, so an anonymous visitor is refused before the
- * abilities are consulted at all. The one exception is `access: 'open'`, which lets the anonymous
- * through and asks `meta.can` only of a signed-in visitor.
- *
- * @param meta - the route's requirement: `access` (standing) and `can` (permission). Both absent
- *  means public. A staff screen asks the staff action (`['display', 'Order']`), which a customer
- *  holding only `read:Order` does not satisfy.
- * @param visitor - `isAuth`, plus the `can` the session store answers rules with.
- * @returns `true` when the route may be entered and its link shown.
- */
-export const canAccess = (
-    meta: Pick<RouteMeta, 'access' | 'can'>,
-    visitor: {
-        isAuth: boolean;
-        can: (action: PermissionAction, subject: PermissionSubject) => boolean;
-    }
-): boolean => {
-    if (meta.access === 'guest') return !visitor.isAuth;
-    if (meta.access === 'auth' && !visitor.isAuth) return false;
-    if (meta.access === 'open' && !visitor.isAuth) return true;
-    if (!meta.can) return true;
-
-    return visitor.isAuth && visitor.can(meta.can[0], meta.can[1]);
-};
 
 /**
  * Silently restores the session after a reload, in whichever mode the deployment runs.

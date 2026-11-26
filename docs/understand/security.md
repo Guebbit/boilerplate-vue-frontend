@@ -118,7 +118,7 @@ flowchart TD
 ### A staff session has a lifetime cap, and the idle prompt warns about it
 
 The server ends a staff session after its idle timeout, and also after a maximum length that
-activity cannot extend. `IdleSessionDialog.vue` counts both down from the server's own seconds (not
+activity cannot extend. `src/modules/account/components/IdleSessionDialog.vue` counts both down from the server's own seconds (not
 the browser clock) and opens two minutes before whichever ends first:
 
 - **Idle:** "Stay signed in" is a touch and keeps the session.
@@ -137,12 +137,12 @@ The server enforces both limits either way; the dialog is the courtesy.
 | Attaching Bearer token to requests | `src/infrastructure/http/interceptors.ts` (request interceptor)                                                                                       |
 | Handling `401` responses           | `src/infrastructure/http/refresh.ts` (refresh and replay in `jwt` mode, end the session in `cookie` mode; a replay as a guest once the session ended) |
 | Restoring auth on page reload      | `src/app/guards/authentications.ts` → `tryRestoreAuth`                                                                                                |
-| Route guards                       | `src/app/guards/authentications.ts` → `canAccess`, `enforceRouteAccess`                                                                               |
+| Route guards                       | `src/app/guards/authentications.ts` → `enforceRouteAccess`, which asks `canAccess` (`src/kernel/route-access.ts`)                                     |
 
 ## Route guards
 
 A route declares its requirement once, on its own record; `enforceRouteAccess` runs globally in
-`router.beforeEach` and applies `canAccess` to it. There is no `isAuth`/`isGuest` guard — one
+`router.beforeEach` and applies `canAccess` (`src/kernel/route-access.ts`) to it. There is no `isAuth`/`isGuest` guard — one
 predicate covers every case, and `AppNavigation` calls the same one to decide whether to show a
 link, so a visible link can never bounce you.
 
@@ -221,7 +221,10 @@ turn it on. Once on, `POST /account/signup`, `POST /account/password/reset` and 
 always require an `antibot-challenge-token` header; `POST /account/login` and
 `POST /payments/:id/confirm` only require it after a prior failure.
 
-`src/ui/organisms/HumanCheck.vue` is the one provider-neutral component every gated form mounts:
+`src/modules/antibot/components/HumanCheck.vue` is the one provider-neutral component every gated form
+renders. The `antibot` module contributes it to the `human-check` slot, and each form renders what the
+slot holds (`useSlot('human-check')`) and listens for its `solved` event, so a form never imports the
+widget:
 
 ```mermaid
 flowchart TD
@@ -229,24 +232,24 @@ flowchart TD
     B -->|provider: none| C[Renders nothing]
     B -->|provider: altcha| D[altcha-widget web component]
     B -->|provider: turnstile| E[Cloudflare vendor script + render]
-    D --> F[Solved token exposed as .token]
+    D --> F[Solved token emitted as the solved event]
     E --> F
     F --> G["Hosting form: withAntibotToken(token, options)"]
     G --> H[antibot-challenge-token header on submit]
 ```
 
-| Concern                                       | File                                                                                                      |
-| --------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| The widget itself                             | `src/ui/organisms/HumanCheck.vue`                                                                         |
-| Header attach + 403 detection                 | `src/infrastructure/http/antibot.ts`                                                                      |
-| Always-guarded forms (signup, reset, contact) | Mount `<HumanCheck>` unconditionally                                                                      |
-| Conditionally-guarded forms (login, payment)  | Mount `<HumanCheck>` only after `ANTIBOT_VERIFICATION_FAILED`, then let the visitor retry the same submit |
+| Concern                                       | File                                                                                                 |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| The widget itself                             | `src/modules/antibot/components/HumanCheck.vue`                                                      |
+| Header attach + 403 detection                 | `src/infrastructure/http/antibot.ts`                                                                 |
+| Always-guarded forms (signup, reset, contact) | Render the `human-check` slot unconditionally                                                        |
+| Conditionally-guarded forms (login, payment)  | Render the slot only after `ANTIBOT_VERIFICATION_FAILED`, then let the visitor retry the same submit |
 
 **Why `altcha` is the one npm dependency.** It is the official web component for the backend's
 self-hosted `altcha` provider — same project family as the backend's `altcha-lib` — MIT-licensed,
 actively maintained, and typed. Its `Challenge`/`ChallengeParameters` types match the backend's
 `AntibotChallenge` contract schema field-for-field, so `HumanCheck.vue` fetches a challenge through
-the generated client and hands it straight to the widget's `.configure()`, no translation layer.
+the generated client (`src/modules/antibot/challenge.ts`) and hands it straight to the widget's `.configure()`, no translation layer.
 **Turnstile gets no wrapper**: it is one vendor `<script>` tag and one `window.turnstile.render()`
 call, not worth a dependency — see `docs/reference/package-dependencies.md`.
 

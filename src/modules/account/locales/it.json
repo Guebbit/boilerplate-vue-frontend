@@ -234,5 +234,31 @@
             "error-provider_error": "Si è verificato un problema durante l'accesso. Riprova.",
             "link-back-to-login": "Torna al login"
         }
+    },
+    "reauth-dialog": {
+        "title": "Confermaci che sei tu",
+        "intro": "Questa azione richiede una verifica recente della password. Inserisci la tua password per continuare.",
+        "label-password": "Password",
+        "button-submit": "Conferma",
+        "error-wrong-password": "Password non corretta. Riprova.",
+        "intro-email": "Questa azione richiede una conferma recente. Il tuo account non ha una password, quindi ti inviamo un codice via email.",
+        "label-code": "Codice dall'email",
+        "button-send": "Invia codice",
+        "button-send-wait": "Invia di nuovo tra {seconds}s",
+        "sent": "Codice inviato. Controlla la posta.",
+        "error-wrong-code": "Quel codice non è corretto. Controllalo e riprova.",
+        "label-otp": "Codice a due fattori",
+        "hint-otp": "Dalla tua app di autenticazione, oppure uno dei tuoi codici di backup.",
+        "no-method": "Questo account non ha una password e non può ricevere un codice via email. Reimposta la password dalla pagina di accesso per crearne una."
+    },
+    "verification-banner": {
+        "message": "Il tuo indirizzo email non è ancora verificato. Controlla la posta o invia di nuovo il link.",
+        "button-resend": "Invia di nuovo",
+        "button-resend-wait": "Riprova tra {seconds}s",
+        "sent": "Email di verifica inviata, controlla la posta."
+    },
+    "staff-enrollment-banner": {
+        "message": "Il tuo ruolo di staff è disattivato finché non configuri un'app di autenticazione. Puoi comunque acquistare come cliente.",
+        "button": "Configura ora"
     }
 }

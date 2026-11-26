@@ -11,7 +11,7 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
-import { getCatalogFacets, searchProducts } from '@api';
+import { createAnalyticsEvent, getCatalogFacets, searchProducts } from '@api';
 import { createPinia, setActivePinia } from 'pinia';
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
 import SortSelect from '@/ui/molecules/SortSelect.vue';
@@ -38,6 +38,7 @@ wireModulesIntoCore();
 vi.mock('@api', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@api')>()),
     searchProducts: vi.fn(),
+    createAnalyticsEvent: vi.fn(() => Promise.resolve()),
     getCatalogFacets: vi.fn(() => Promise.resolve({ categories: [], tags: [] }))
 }));
 
@@ -297,17 +298,27 @@ describe('ProductsList — sorting on the server', () => {
     });
 });
 
+/**
+ * Lets every browsing event through to the mocked relay call: whether the visitor consented is
+ * the consent store's own spec, not this view's.
+ */
+const sendBrowsingEvents = () => {
+    vi.spyOn(useAnalyticsConsentStore(), 'trackBrowsing').mockImplementation((send) => {
+        send().catch(() => undefined);
+    });
+};
+
 describe('ProductsList — reporting a search to the analytics relay', () => {
     it('reports the term, the page and the result count when the search form is submitted', async () => {
         answerWith('Walnut desk', 'Oak desk');
-        const trackBrowsing = vi.spyOn(useAnalyticsConsentStore(), 'trackBrowsing');
+        sendBrowsingEvents();
         const wrapper = await mountList();
         useProductsStore().filters.text = 'desk';
 
         await wrapper.get('form').trigger('submit');
         await flushPromises();
 
-        expect(trackBrowsing).toHaveBeenCalledExactlyOnceWith({
+        expect(createAnalyticsEvent).toHaveBeenCalledExactlyOnceWith({
             event: 'products_searched',
             text: 'desk',
             resultCount: 2,
@@ -317,13 +328,13 @@ describe('ProductsList — reporting a search to the analytics relay', () => {
 
     it('does not report a sort change: it refines a search rather than making one', async () => {
         answerWith('Walnut desk');
-        const trackBrowsing = vi.spyOn(useAnalyticsConsentStore(), 'trackBrowsing');
+        sendBrowsingEvents();
         const wrapper = await mountList();
 
         emitOn(wrapper.findComponent(SortSelect), 'update:modelValue', '-price');
         await flushPromises();
 
-        expect(trackBrowsing).not.toHaveBeenCalled();
+        expect(createAnalyticsEvent).not.toHaveBeenCalled();
     });
 });
 

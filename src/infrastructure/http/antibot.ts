@@ -1,15 +1,13 @@
 /**
  * @module
- * Everything a form fronting the backend's `humanChallengeGate` needs, and the two calls
- * `HumanCheck.vue` itself makes — no domain module owns rung 3, so this is where they live rather
- * than in a component (`no-restricted-imports` bars `.vue` files from calling `@api` directly).
+ * Everything a form fronting the backend's `humanChallengeGate` needs, and the config read
+ * `HumanCheck.vue` makes — a `.vue` file calls this rather than `@api` (`no-restricted-imports`).
  * `withAntibotToken` attaches a solved token to a request's headers, and
  * `isAntibotVerificationFailed` detects the 403 that means "show the widget and let the visitor
  * retry the same submit." See the paired backend's
  * `<paired-backend>/src/infrastructure/http/middlewares/human-challenge.ts`.
  */
 import type { AxiosRequestConfig } from 'axios';
-import { getAntibotChallenge } from '@api';
 import { loadConfig } from '@/infrastructure/config.ts';
 import { getFirstApiError } from './envelope.ts';
 import { ERROR_CODES } from '@api/error-codes';
@@ -21,7 +19,7 @@ const ANTIBOT_TOKEN_HEADER = 'antibot-challenge-token';
  * Merges a solved `HumanCheck` token into a request's headers, alongside whatever the caller
  * already set (e.g. `onUploadProgress`).
  *
- * @param token - `HumanCheck`'s exposed token, or `undefined` when the active provider is `none`
+ * @param token - The token `HumanCheck` emitted, or `undefined` when the active provider is `none`
  *  or the visitor has not solved it yet — either way there is nothing to attach.
  * @param options - Per-call axios overrides to merge into, forwarded from the caller.
  * @returns `options` unchanged when there is no token; otherwise a shallow copy carrying the
@@ -59,9 +57,3 @@ export const fetchAntibotConfig = () =>
         if (!config) throw new Error('The public config could not be read');
         return config.antibot;
     });
-
-/**
- * A fresh ALTCHA challenge for the widget to solve. Only meaningful once `fetchAntibotConfig`
- * reports the `altcha` provider — every other provider 404s here.
- */
-export const fetchAntibotChallenge = () => getAntibotChallenge();

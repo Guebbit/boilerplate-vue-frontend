@@ -18,9 +18,9 @@
 
 import type { Component, Ref } from 'vue';
 import type { RouteParamsRawGeneric, RouteRecordRaw } from 'vue-router';
-import type { Notification } from '@types';
 import type { ResponseSchemaRoute } from '@/infrastructure/http/response-schema-map';
 import type { TranslationDictionaries } from '@/i18n';
+import type { LocaleOverridesSource } from '@/infrastructure/locale-overrides';
 import type { SlotName, Slots } from '@/kernel/slots';
 
 /**
@@ -223,23 +223,34 @@ export type NoticeTarget =
       };
 
 /**
+ * What the kernel knows of a stored notification: its code. The module that owns the code types
+ * the rest (`AppNotice<TNotice>`), so the kernel carries no notification vocabulary.
+ */
+export interface StoredNotice {
+    /** The notification code, which `AppModule.notices` is keyed by. */
+    code: string;
+}
+
+/**
  * How one notification code is worded and where it links. Declared with method syntax on purpose:
  * an entry narrows `notice` to its own code's variant, which method bivariance allows.
+ *
+ * @template TNotice - The stored row the owning module types; the kernel only needs its code.
  */
-export interface AppNotice {
+export interface AppNotice<TNotice extends StoredNotice = StoredNotice> {
     /**
      * The sentence the reader sees.
      *
      * @param notice - The stored row, of this entry's code.
      * @param context - Language, translate function and date spelling.
      */
-    describe(notice: Notification, context: NoticeContext): string;
+    describe(notice: TNotice, context: NoticeContext): string;
     /**
      * The screen the notice is about. Omitted for a notice that points nowhere.
      *
      * @param notice - The stored row, of this entry's code.
      */
-    target?(notice: Notification): NoticeTarget | undefined;
+    target?(notice: TNotice): NoticeTarget | undefined;
 }
 
 /**
@@ -340,6 +351,13 @@ export interface AppModule {
      * visitor downloads one language, for the enabled domains only.
      */
     locales?: Record<string, () => Promise<TranslationDictionaries>>;
+
+    /**
+     * The two reads of the runtime translation overrides (`GET /locales`, `GET /locales/{locale}/messages`).
+     * At most one module declares it: with none, the app renders from its bundled languages and
+     * asks nothing.
+     */
+    localeOverrides?: LocaleOverridesSource;
 
     /**
      * Boot work this domain owns, run once after the app is mounted (the shop loads its settings
@@ -634,4 +652,22 @@ export const collectModuleLocales = (
             (byLocale[locale] ??= []).push(load);
 
     return byLocale;
+};
+
+/**
+ * The one module's runtime-override source, if any module declares it.
+ *
+ * @param appModules - the enabled module list
+ * @returns The declared source, or `undefined` when no module reads the overrides.
+ * @throws {Error} when two modules declare one: the app cannot read two sources.
+ */
+export const collectModuleLocaleOverrides = (
+    appModules: AppModule[]
+): LocaleOverridesSource | undefined => {
+    const sources = appModules.flatMap(({ localeOverrides }) =>
+        localeOverrides ? [localeOverrides] : []
+    );
+    if (sources.length > 1)
+        throw new Error('Locale overrides are declared by more than one module.');
+    return sources[0];
 };

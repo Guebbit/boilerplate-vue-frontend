@@ -19,10 +19,7 @@ import { onUnmounted, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useI18n } from 'vue-i18n';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
-import {
-    emailVerifyResendRetryAfter,
-    resendEmailVerification
-} from '@/infrastructure/email-verification.ts';
+import { emailVerifyResendRetryAfter, resendEmailVerification } from '../email-verification.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { notifyErrorMessages } from '@/infrastructure/utils/errors.ts';
 

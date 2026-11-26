@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { ref } from 'vue';
 import { createPinia } from 'pinia';
-import AppStaffEnrollmentBanner from '@/app/components/AppStaffEnrollmentBanner.vue';
+import AppStaffEnrollmentBanner from '../components/AppStaffEnrollmentBanner.vue';
 import vuetify from '@/ui/vuetify';
 
 /** The mocked session store: a viewer (or none) and the flag the abilities answer published. */

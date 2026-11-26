@@ -1,15 +1,15 @@
 /**
  * @module
- * Mounts the real Signup page and proves the one new behaviour rung 3 adds: a solved `HumanCheck`
- * token reaches the wire as `antibot-challenge-token` on `POST /account/signup`. `HumanCheck`
- * itself is stubbed with a fixed token — its own branching (`none`/`altcha`/`turnstile`) is
- * `tests/unit/ui/human-check.spec.ts`'s job — and `auth-signup.spec.ts` already proves the store
- * forwards `options` unchanged, so this is only about the VIEW wiring the two together.
+ * Mounts the real Signup page and proves the one new behaviour rung 3 adds: the token a
+ * `human-check` slot contribution emits as `solved` reaches the wire as `antibot-challenge-token`
+ * on `POST /account/signup`. The widget itself is stubbed with a fixed token — its own branching
+ * (`none`/`altcha`/`turnstile`) is `src/modules/antibot/tests/human-check.spec.ts`'s job — and
+ * `auth-signup.spec.ts` already proves the store forwards `options` unchanged, so this is only
+ * about the VIEW wiring the two together.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import { ref } from 'vue';
 import Signup from '../views/Signup.vue';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
@@ -17,6 +17,10 @@ import { orvalMutator } from '@/infrastructure/http';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { parseOrvalFixture } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 import { configAnswer } from '../../../../tests/support/unit/config-answer.ts';
+import {
+    provideHumanChecks,
+    solvedHumanCheck
+} from '../../../../tests/support/unit/human-check-stub.ts';
 import { resetConfig } from '@/infrastructure/config.ts';
 
 wireModulesIntoCore();
@@ -30,12 +34,8 @@ vi.mock('vue-router', () => ({
 /** The token a visitor would only have after solving the real widget. */
 const SOLVED_TOKEN = 'solved-token-xyz';
 
-/** Stands in for the real widget: exposes {@link SOLVED_TOKEN} as if already solved. */
-const HumanCheckStub = {
-    name: 'HumanCheck',
-    template: '<div />',
-    setup: () => ({ token: ref(SOLVED_TOKEN) })
-};
+/** Stands in for the real widget: emits {@link SOLVED_TOKEN} as if already solved. */
+const HumanCheckStub = solvedHumanCheck(SOLVED_TOKEN);
 
 /** Canned responses, keyed `${METHOD} ${url}` — both routes this page calls on mount/submit. */
 let responses: Record<string, unknown>;
@@ -72,15 +72,15 @@ const calls = () =>
 const signupRequest = () => calls().findLast((call) => call.url === '/account/signup');
 
 /**
- * Mounts the signup page with the real i18n and Vuetify; the human check is stubbed.
+ * Mounts the signup page with the real i18n and Vuetify.
+ *
+ * @param humanChecks - What modules contribute to the `human-check` slot.
  */
-const mountSignup = () =>
+const mountSignup = (humanChecks = [HumanCheckStub]) =>
     mount(Signup, {
         global: {
             plugins: [vuetify, i18n],
-            stubs: {
-                HumanCheck: HumanCheckStub
-            }
+            provide: provideHumanChecks(humanChecks)
         }
     });
 
@@ -126,11 +126,21 @@ beforeEach(() => {
 });
 
 describe('Signup — the antibot header', () => {
-    it('attaches the solved HumanCheck token as antibot-challenge-token', () => {
+    it('attaches the token the human check emitted as antibot-challenge-token', () => {
         const wrapper = mountSignup();
 
         return fillAndSubmit(wrapper).then(() => {
             expect(signupRequest()?.headers?.['antibot-challenge-token']).toBe(SOLVED_TOKEN);
+        });
+    });
+
+    it('sends no header when no module contributes a human check', () => {
+        const wrapper = mountSignup([]);
+
+        return fillAndSubmit(wrapper).then(() => {
+            // The signup was sent, just with no token.
+            expect(signupRequest()).toBeDefined();
+            expect(signupRequest()?.headers?.['antibot-challenge-token']).toBeUndefined();
         });
     });
 });

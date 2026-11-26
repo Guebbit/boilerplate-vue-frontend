@@ -2,24 +2,17 @@
  * @module
  * Unit tests for the antibot helpers: `withAntibotToken` (the header merge every gated form's
  * submit goes through), `isAntibotVerificationFailed` (the retry signal login/payment read off a
- * 401), and the two thin `@api` re-exports — `human-check.spec.ts` mocks both of those away
- * entirely to test `HumanCheck.vue`'s own branching, so this file is the only place proving they
- * actually delegate to the right generated call.
+ * 401), and `fetchAntibotConfig`, which `human-check.spec.ts` mocks away to test `HumanCheck.vue`'s own
+ * branching, so this file is the only place proving it reads the public config.
  */
 import { describe, expect, it, vi } from 'vitest';
 import {
     withAntibotToken,
     isAntibotVerificationFailed,
-    fetchAntibotConfig,
-    fetchAntibotChallenge
+    fetchAntibotConfig
 } from '@/infrastructure/http/antibot.ts';
-import { getAntibotChallenge } from '@api';
 import { loadConfig } from '@/infrastructure/config.ts';
 import { asStub } from '../../../support/stub.ts';
-
-vi.mock('@api', () => ({
-    getAntibotChallenge: vi.fn()
-}));
 
 vi.mock('@/infrastructure/config.ts', () => ({ loadConfig: vi.fn() }));
 
@@ -83,12 +76,5 @@ describe('fetchAntibotConfig', () => {
     it('rejects when the public config could not be read', () => {
         vi.mocked(loadConfig).mockResolvedValue(undefined);
         return expect(fetchAntibotConfig()).rejects.toThrow('public config');
-    });
-});
-
-describe('fetchAntibotChallenge', () => {
-    it('delegates to GET /antibot/challenge', () => {
-        vi.mocked(getAntibotChallenge).mockResolvedValue('challenge-response' as never);
-        return expect(fetchAntibotChallenge()).resolves.toBe('challenge-response');
     });
 });

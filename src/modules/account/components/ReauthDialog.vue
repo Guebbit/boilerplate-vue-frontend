@@ -23,7 +23,7 @@ import {
     reauthSendRetryAfter,
     sendReauthCode,
     useReauthStore
-} from '@/infrastructure/reauth.ts';
+} from '../stores/reauth.ts';
 import { absentIs, getErrorMessage } from '@/infrastructure/utils/errors.ts';
 import type { ReauthMethod, ReauthRequest } from '@types';
 

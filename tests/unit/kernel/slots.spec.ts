@@ -76,4 +76,22 @@ describe('useSlot', () => {
     it('renders nothing for a slot no module contributed to', () => {
         expect(mountOwner({}).text()).toBe('');
     });
+
+    it('renders a shell-owned slot in contribution order', () => {
+        const Shell = defineComponent({
+            setup() {
+                const banners = useSlot('app-banners');
+                return () =>
+                    h(
+                        'div',
+                        banners.map((banner) => h(banner))
+                    );
+            }
+        });
+        const wrapper = mount(Shell, {
+            global: { provide: { [SLOTS_KEY as symbol]: { 'app-banners': [Beta, Alpha] } } }
+        });
+
+        expect(wrapper.text()).toBe('betaalpha');
+    });
 });

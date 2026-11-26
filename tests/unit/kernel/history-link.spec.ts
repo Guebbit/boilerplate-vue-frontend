@@ -1,7 +1,7 @@
 /**
  * @module
  * `useHistoryLink` — the audit-log link of a staff record page: present only for a record that is
- * known, a build that ships an audit log, and a caller who may read it.
+ * known, a build that ships an audit log, and a caller the route's own access rule lets in.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
@@ -22,7 +22,15 @@ const routerWith = (withAuditLog: boolean) =>
         routes: [
             { path: '/', name: 'Home', component: { render: () => null } },
             ...(withAuditLog
-                ? [{ path: '/audit', name: 'AuditLog', component: { render: () => null } }]
+                ? [
+                      {
+                          path: '/audit',
+                          name: 'AuditLog',
+                          // What observability/routes.ts declares: the rule the link asks.
+                          meta: { access: 'auth' as const, can: ['read', 'AuditLog'] as const },
+                          component: { render: () => null }
+                      }
+                  ]
                 : [])
         ]
     });

@@ -2,13 +2,15 @@
  * @module
  * The "History" link of a staff record page: the audit log filtered on that record
  * (`GET /audit?target=<id>`). The route is a sibling's, reached by name and only when the build
- * ships it (`linkIfRouted`); the caller must also be allowed to read it (`read:AuditLog`) — the
- * first says "is there an audit log", the second "may THIS visitor see it".
+ * ships it (`linkIfRouted`); the caller must also be allowed into it, by the access rule the
+ * route itself declares (`canAccess` on its `meta`) — the first says "is there an audit log", the
+ * second "may THIS visitor see it".
  */
 import { computed, toValue, type MaybeRefOrGetter } from 'vue';
 import { useRouter } from 'vue-router';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { linkIfRouted } from '@/kernel/route-link.ts';
+import { canAccess } from '@/kernel/route-access.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 
 /**
@@ -26,15 +28,17 @@ export const useHistoryLink = (target: MaybeRefOrGetter<string | undefined>) => 
     const router = useRouter();
 
     /**
-     * The session, for `read:AuditLog`.
+     * The session, for the route's access rule.
      */
     const session = useSessionStore();
 
     return computed(() => {
         const id = toValue(target);
-        if (!id || !session.can('read', 'AuditLog')) return undefined;
+        if (!id) return undefined;
 
         const link = linkIfRouted(router, 'AuditLog', undefined, { target: id });
-        return link ? routerLinkI18n(link) : undefined;
+        return link && canAccess(router.resolve(link).meta, session)
+            ? routerLinkI18n(link)
+            : undefined;
     });
 };

@@ -8,16 +8,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { setCookie, deleteCookie } from '@guebbit/js-toolkit';
 
-/** The relay call, replaced so a spec can count what the page would have sent. */
-const { createAnalyticsEvent } = vi.hoisted(() => ({
-    createAnalyticsEvent: vi.fn(() => Promise.resolve())
-}));
-
-vi.mock('@api', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('@api')>()),
-    createAnalyticsEvent
-}));
-
 /** Every cookie jsdom currently holds, as a plain map — same helper as `session.spec.ts`'s own. */
 const cookieJar = () =>
     Object.fromEntries(
@@ -234,59 +224,60 @@ describe('syncTracker while a signed-in account answer is still on its way', () 
 });
 
 describe('trackBrowsing', () => {
-    const VIEW = { event: 'product_viewed', productId: 'abc' } as const;
+    /** The relay call a view hands over, so a spec can count what would have been sent. */
+    const send = vi.fn(() => Promise.resolve());
 
     beforeEach(() => {
         vi.stubEnv('VITE_UMAMI_WEBSITE_ID', 'site-1');
         vi.stubEnv('VITE_UMAMI_SRC', 'https://umami.example.com/script.js');
-        createAnalyticsEvent.mockClear();
+        send.mockClear();
     });
 
     it('sends nothing before the visitor answers', () => {
-        useAnalyticsConsentStore().trackBrowsing(VIEW);
+        useAnalyticsConsentStore().trackBrowsing(send);
 
-        expect(createAnalyticsEvent).not.toHaveBeenCalled();
+        expect(send).not.toHaveBeenCalled();
     });
 
     it('sends nothing after a denial', () => {
         const store = useAnalyticsConsentStore();
         store.deny();
-        store.trackBrowsing(VIEW);
+        store.trackBrowsing(send);
 
-        expect(createAnalyticsEvent).not.toHaveBeenCalled();
+        expect(send).not.toHaveBeenCalled();
     });
 
     it('does not replay an event from before consent once it is granted', () => {
         const store = useAnalyticsConsentStore();
-        store.trackBrowsing(VIEW);
+        store.trackBrowsing(send);
         store.grant();
 
-        expect(createAnalyticsEvent).not.toHaveBeenCalled();
+        expect(send).not.toHaveBeenCalled();
     });
 
     it('sends the event once the visitor has granted', () => {
         const store = useAnalyticsConsentStore();
         store.grant();
-        store.trackBrowsing(VIEW);
+        store.trackBrowsing(send);
 
-        expect(createAnalyticsEvent).toHaveBeenCalledExactlyOnceWith(VIEW);
+        expect(send).toHaveBeenCalledOnce();
     });
 
     it('stops sending after a withdrawal', () => {
         const store = useAnalyticsConsentStore();
         store.grant();
         store.deny();
-        store.trackBrowsing(VIEW);
+        store.trackBrowsing(send);
 
-        expect(createAnalyticsEvent).not.toHaveBeenCalled();
+        expect(send).not.toHaveBeenCalled();
     });
 
     it('swallows a failed send: a lost page view costs the visitor nothing', async () => {
-        createAnalyticsEvent.mockRejectedValueOnce(new Error('offline'));
+        send.mockRejectedValueOnce(new Error('offline'));
         const store = useAnalyticsConsentStore();
         store.grant();
 
-        expect(() => store.trackBrowsing(VIEW)).not.toThrow();
+        expect(() => store.trackBrowsing(send)).not.toThrow();
         await Promise.resolve();
     });
 });

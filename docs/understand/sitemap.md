@@ -175,8 +175,8 @@ flowchart TD
 | `enforceRouteAccess` | `src/app/guards/authentications.ts` | `beforeEach` (second) | Applies `canAccess` to `meta.access`; redirects and notifies the visitor when it refuses                                                                                        |
 | `localeChoice`       | `src/app/guards/locale-choice.ts`   | `beforeResolve`       | Loads and activates the `:locale` dictionary; redirects with the default locale injected when the param is missing or unsupported                                               |
 
-`canAccess` in the same file is not a guard — it is the shared predicate both `enforceRouteAccess`
-and `AppNavigation` call.
+`canAccess` (`src/kernel/route-access.ts`) is not a guard — it is the shared predicate
+`enforceRouteAccess`, `AppNavigation` and the History link (`kernel/history-link.ts`) call.
 
 ### What a guard can reach
 

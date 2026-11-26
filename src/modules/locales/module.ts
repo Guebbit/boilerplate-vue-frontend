@@ -3,22 +3,23 @@
  * Module manifest: declares this domain's routes, navigation entry, response-schema rows and
  * locale loaders through the `AppModule` shape the kernel registry reads.
  */
+import { listLocales, getLocaleMessages } from '@api';
 import { Languages } from 'lucide-vue-next';
 import { dictionary } from '@/kernel/registry';
 import type { AppModule } from '@/kernel/registry';
+import type { TranslationDictionaries } from '@/i18n';
 import routes from './routes';
 
 /**
  * The translation admin surface: which languages exist, and what has been edited into them.
  *
- * The CONSUMER half of the dynamic tier lives in `infrastructure/locale-overrides.ts` and
- * needs no module — every visitor's locale switch reads it. This module is the AUTHOR half: the
- * screens a translator edits through. Deleting it removes the screens and nothing else; every
- * language already translated keeps rendering, because rendering never depended on it.
+ * The CONSUMER half of the dynamic tier lives in `infrastructure/locale-overrides.ts`, which
+ * every visitor's locale switch reads; this module hands it the two calls (`localeOverrides`).
+ * It is also the AUTHOR half: the screens a translator edits through. Deleting it removes the
+ * screens and the overrides read; every language already bundled keeps rendering, because
+ * rendering never depended on it.
  *
- * Depends on nothing. It talks only to `/locales/*`, and the two infrastructure reads it shares
- * with the boot path (`GET /locales`, `GET /locales/{tag}/messages`) stay registered by the
- * bottom tier precisely so this folder can be `rm -rf`ed without touching them.
+ * Depends on nothing. It talks only to `/locales/*`.
  *
  * Translation management is a solved problem — every CMS grows one of these screens and none
  * of them differ. The modelling effort lives server-side, where the rows are.
@@ -50,5 +51,14 @@ export default {
     locales: {
         en: () => import('./locales/en.json').then(dictionary),
         it: () => import('./locales/it.json').then(dictionary)
+    },
+    // The two reads `infrastructure/locale-overrides.ts` makes at boot and on every locale switch.
+    localeOverrides: {
+        listLocales: (timeoutMs) => listLocales({ timeout: timeoutMs }),
+        getLocaleMessages: (locale, app) =>
+            getLocaleMessages(locale, { app }).then(
+                // `messages` is generated as an open object; the API serves a nested dictionary.
+                (response) => response.messages as TranslationDictionaries
+            )
     }
 } satisfies AppModule;

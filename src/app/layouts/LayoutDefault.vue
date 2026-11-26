@@ -20,16 +20,12 @@ import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { STATIC_PAGES, staticPageRouteName } from '@/app/utils/static-pages.ts';
 import AppNavigation from '@/app/components/AppNavigation.vue';
 import AppHealthBanner from '@/app/components/AppHealthBanner.vue';
-import AppVerificationBanner from '@/app/components/AppVerificationBanner.vue';
-import AppStaffEnrollmentBanner from '@/app/components/AppStaffEnrollmentBanner.vue';
 import AppAnalyticsConsentBanner from '@/app/components/AppAnalyticsConsentBanner.vue';
 import {
     isAnalyticsConsentEnabled,
     useAnalyticsConsentStore
 } from '@/infrastructure/analytics-consent.ts';
 import DialogHost from '@/ui/organisms/DialogHost.vue';
-import ReauthDialog from '@/app/components/ReauthDialog.vue';
-import IdleSessionDialog from '@/app/components/IdleSessionDialog.vue';
 import AppTourHost from '@/app/tours/AppTourHost.vue';
 import PageHeader from '@/ui/molecules/PageHeader.vue';
 import { useCoreStore, useIsLoading, useNotificationsStore } from '@guebbit/vue-toolkit';
@@ -37,6 +33,7 @@ import { MAIN_CONTENT } from '@/app/router/announcer.ts';
 import { queryClient } from '@/infrastructure/query-client.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { publicConfig } from '@/infrastructure/config.ts';
+import { useSlot } from '@/kernel/slots.ts';
 import { enforceRouteAccess } from '@/app/guards/authentications.ts';
 import { collectModuleLoadingKeys } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
@@ -179,6 +176,16 @@ const analyticsConsentEnabled = isAnalyticsConsentEnabled();
  * The guest consent store, whose `reopen()` the footer link calls.
  */
 const analyticsConsent = useAnalyticsConsentStore();
+
+/**
+ * What modules contribute above the page hero (`account`'s verification and staff-enrollment banners).
+ */
+const appBanners = useSlot('app-banners');
+
+/**
+ * What modules contribute beside the dialog host (`account`'s step-up and idle-session dialogs).
+ */
+const appDialogs = useSlot('app-dialogs');
 
 /**
  * The footer's operator line: "© legal name · VAT number", or the name alone for an operator with no VAT
@@ -342,15 +349,12 @@ watch(abilitiesSignal, () => {
         <v-main tabindex="-1" data-main-content>
             <!--
                 Rides every page on purpose: the checkout is too late to learn the address is
-                unproved. Inside `<v-main>`, not beside the app bar: a plain alert is not part of
-                Vuetify's layout, so up there it sat underneath the fixed bar, unseen and
-                unclickable.
+                unproved, and a staff menu that is missing for want of an authenticator app needs
+                saying so on whatever page the person is on. Inside `<v-main>`, not beside the app
+                bar: a plain alert is not part of Vuetify's layout, so up there it sat underneath
+                the fixed bar, unseen and unclickable.
             -->
-            <AppVerificationBanner />
-
-            <!-- Same reasoning: a staff menu that is missing for want of an authenticator app
-                 needs saying so on whatever page the person is on. -->
-            <AppStaffEnrollmentBanner />
+            <component :is="banner" v-for="(banner, index) in appBanners" :key="index" />
 
             <!-- Page hero: every view gets a consistent, accessible title area, unless its own
                  route opted out (`meta.customHero`) to render `ui/molecules/PageHeader.vue`
@@ -408,9 +412,8 @@ watch(abilitiesSignal, () => {
         <!-- The one confirmation dialog, fed by `useDialogStore().confirm(...)` -->
         <DialogHost />
 
-        <!-- The step-up prompt, opened by the http layer's `REAUTH_REQUIRED` interceptor -->
-        <ReauthDialog />
-        <IdleSessionDialog />
+        <!-- The step-up prompt and the idle-session warning: whatever modules contribute. -->
+        <component :is="dialog" v-for="(dialog, index) in appDialogs" :key="index" />
         <AppTourHost />
 
         <!--

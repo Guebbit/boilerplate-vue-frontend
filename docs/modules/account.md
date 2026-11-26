@@ -9,9 +9,9 @@ audience: [developer]
 **Owns** — the visitor's own account: login (password, social, second factor), signup, profile,
 password reset, scheduled deletion and its restore.
 **Depends on** — [`users`](./users.md), and only for its field rules.
-**Breaks if you change** — nothing outside this folder. The step-up prompt lives with the session:
+**Breaks if you change** — nothing outside this folder. The step-up prompt is this module's:
 `infrastructure/http/step-up.ts` parks a `REAUTH_REQUIRED` 401 and waits for
-`app/components/ReauthDialog.vue`, which calls the session store's `reauth()`. Every flow behind the
+`src/modules/account/components/ReauthDialog.vue`, which calls the session store's `reauth()`. Every flow behind the
 backend's freshness gate — email change, account delete, session revoke, checkout, payments, 2FA
 management — is answered through that one prompt.
 :::
@@ -221,7 +221,7 @@ flowchart TD
 ```
 
 **Which proof the dialog asks for is the server's answer, not the client's guess.** On open it calls
-`GET /account/reauth` (`reauthMethods()` in `infrastructure/reauth.ts`) and shows the first method listed:
+`GET /account/reauth` (`reauthMethods()` in `src/modules/account/stores/reauth.ts`) and shows the first method listed:
 
 - `password` — the password field.
 - `email` — an account with no password (it signed up through a provider): a "send code" button
@@ -245,9 +245,12 @@ Both this and the token refresh de-duplicate through the same `infrastructure/ht
 helper: several requests failing in the same tick must join one attempt, never start one each. For
 the dialog that is the difference between one prompt and five stacked on top of each other.
 
-`ReauthDialog.vue` lives in `app/` and the call it makes lives in the session store (`infrastructure/session.ts`),
-so the shell never imports this module — nor does the "resend verification" banner, which reads the
-session viewer's `verified` flag and calls `resendEmailVerification()` from `infrastructure/email-verification.ts`. The
+The shell's banners and dialogs are this module's too, and the shell never imports it: `account`
+contributes `AppVerificationBanner.vue` and `AppStaffEnrollmentBanner.vue` to the `app-banners`
+slot and `ReauthDialog.vue` and `IdleSessionDialog.vue` to `app-dialogs` (`module.ts`, all lazy),
+and `LayoutDefault.vue` renders whatever arrived. The "resend verification" banner reads the
+session viewer's `verified` flag and calls `resendEmailVerification()` from
+`src/modules/account/email-verification.ts`. The
 store holding the dialog's open/closed state lives in
 `infrastructure/http/` rather than `ui/` — the interceptor reads it directly, and the
 infrastructure tier may not import `ui`. See [Layers](../understand/layers.md) for the rule.

@@ -15,13 +15,17 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
-import { nextRenderTick } from '../../support/unit/mounted-vm';
+import { nextRenderTick } from '../../../../tests/support/unit/mounted-vm';
 import { createPinia, setActivePinia } from 'pinia';
 import { ref } from 'vue';
-import ReauthDialog from '@/app/components/ReauthDialog.vue';
+import ReauthDialog from '../components/ReauthDialog.vue';
 import { useReauthPromptStore } from '@/infrastructure/http/reauth-prompt.ts';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
+import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
+
+// The dialog's copy is `account`'s own dictionary, registered by the module wiring.
+wireModulesIntoCore();
 
 /** Stub for the reauth store's `reauth`. */
 const reauth = vi.fn();
@@ -35,7 +39,7 @@ const sendReauthCode = vi.fn<() => Promise<number>>();
 /** Whether the mocked store reports a re-authentication in flight. */
 const reauthing = ref(false);
 
-vi.mock('@/infrastructure/reauth.ts', () => ({
+vi.mock('../stores/reauth.ts', () => ({
     reauthSendRetryAfter: (error: { retryAfter?: number }) => error.retryAfter,
     reauthMethods: () => reauthMethods(),
     sendReauthCode: () => sendReauthCode(),

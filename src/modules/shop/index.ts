@@ -12,3 +12,4 @@
  */
 
 export * from './shop';
+export { default as ShopLanding } from './components/ShopLanding.vue';

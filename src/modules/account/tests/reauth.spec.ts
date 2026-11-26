@@ -1,12 +1,12 @@
 /**
- * `useReauthStore` — `src/infrastructure/reauth.ts`: the step-up re-proof. A successful proof
+ * `useReauthStore` — `src/modules/account/stores/reauth.ts`: the step-up re-proof. A successful proof
  * adopts the re-minted token into the real session store; a refusal leaves the old one alone.
  * Only `@api` is mocked, at the network boundary.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import * as schemas from '@api/schemas';
-import { contractResponse } from '../../support/unit/orval-fixture-schema.ts';
+import { contractResponse } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 
 // Deliberately untyped: the mocks return case-by-case fixture shapes the generated types refuse.
 const reauthMock = vi.fn();
@@ -25,8 +25,7 @@ vi.mock('@api', () => ({
 }));
 
 /** The store under test, imported after the mocks are in place. */
-const { reauthMethods, sendReauthCode, useReauthStore } =
-    await import('@/infrastructure/reauth.ts');
+const { reauthMethods, sendReauthCode, useReauthStore } = await import('../stores/reauth.ts');
 
 /** The session store the proof renews, imported after the mocks are in place. */
 const { useSessionStore } = await import('@/infrastructure/session.ts');

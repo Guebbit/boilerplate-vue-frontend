@@ -136,7 +136,7 @@ const KNOWN: Record<Rule, { why: string; hits: [string, string, string?][] }> = 
             ['src/locales/en.json', 'browser-storage.rows.session.lifetimeStaff'],
             ['src/locales/en.json', 'browser-storage.rows.rememberMe.purpose'],
             ['src/locales/en.json', 'browser-storage.rows.umamiDisabled.purpose'],
-            ['src/locales/it.json', 'home-page.featured-product-3-description'],
+            ['src/modules/shop/locales/it.json', 'shop-landing.featured-product-3-description'],
             ['src/locales/it.json', 'api-errors.unauthorized'],
             ['src/locales/it.json', 'browser-storage.rows.session.lifetime'],
             ['src/locales/it.json', 'browser-storage.rows.session.lifetimeStaff'],

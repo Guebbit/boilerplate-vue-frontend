@@ -31,7 +31,7 @@ import { usePostLoginRedirect } from '../composables/use-post-login-redirect.ts'
 import FormImageUpload from '@/ui/molecules/FormImageUpload.vue';
 import PasswordStrengthMeter from '../components/PasswordStrengthMeter.vue';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
-import HumanCheck from '@/ui/organisms/HumanCheck.vue';
+import { useSlot } from '@/kernel/slots.ts';
 import { usersSchema, usersPasswordSchema } from '@/modules/users';
 import { signupPasswordConfirmSchema } from '../schemas.ts';
 import { usePasswordBreachCheck } from '../composables/use-password-breach-check.ts';
@@ -147,11 +147,16 @@ const { progress: uploadProgress, trackUpload } = useAxiosUploadProgress();
 const { signup, setAvatarAfterSignup } = useAccountAuthStore();
 
 /**
- * The human-challenge widget — rendered only once a provider is active, and read here for its
- * solved token. `POST /account/signup` is always guarded by `humanChallengeGate`, so this attaches
+ * The human-challenge widgets the `human-check` slot holds — rendered only once a provider is
+ * active. `POST /account/signup` is always guarded by `humanChallengeGate`, so they attach
  * unconditionally rather than waiting for a first refusal, unlike the login/payment retries.
  */
-const humanCheck = ref<InstanceType<typeof HumanCheck>>();
+const humanChecks = useSlot('human-check');
+
+/**
+ * The token the human check emitted, `undefined` until the visitor solves it.
+ */
+const antibotToken = ref<string>();
 
 /**
  * This submit's own blocked state — an API failure that names no field lands here instead of a
@@ -209,8 +214,7 @@ const submitForm = () => {
                 termsAccepted: form.value.termsAccepted as true,
                 analyticsConsent: form.value.analyticsConsent
             },
-            // eslint-disable-next-line @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access -- TypeScript-ESLint cannot fully resolve a template ref's Vue SFC instance type (InstanceType<typeof HumanCheck>), even with `token` explicitly exposed via HumanCheck.vue's own defineExpose
-            withAntibotToken(humanCheck.value?.token)
+            withAntibotToken(antibotToken.value)
         )
             .then(() => uploadPickedAvatar())
             .then(() => redirectAfterLogin())
@@ -291,7 +295,13 @@ const submitForm = () => {
                 data-test="signup-analytics-consent"
                 :label="t('signup-page.text-analytics-consent')"
             />
-            <HumanCheck ref="humanCheck" class="mb-2" />
+            <component
+                :is="check"
+                v-for="(check, index) in humanChecks"
+                :key="index"
+                class="mb-2"
+                @solved="antibotToken = $event"
+            />
             <template #after-submit>
                 <InlineErrorAlert
                     :message="signupError"

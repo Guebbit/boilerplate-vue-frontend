@@ -13,7 +13,7 @@
  */
 
 /** The key the typo fix and the clear are made on: a string the home page hero shows. */
-const HERO_KEY = 'home-page.hero-title';
+const HERO_KEY = 'shop-landing.hero-title';
 
 /** What the storefront says in English when Spanish has no override. */
 const HERO_ENGLISH = 'Welcome to your Vue boilerplate';

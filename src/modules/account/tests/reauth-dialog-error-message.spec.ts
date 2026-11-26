@@ -13,14 +13,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DOMWrapper, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { ref } from 'vue';
-import ReauthDialog from '@/app/components/ReauthDialog.vue';
+import ReauthDialog from '../components/ReauthDialog.vue';
 import { useReauthPromptStore } from '@/infrastructure/http/reauth-prompt.ts';
 import vuetify from '@/ui/vuetify';
 
 /** Stub for the reauth store's `reauth`. */
 const reauthMock = vi.fn();
 
-vi.mock('@/infrastructure/reauth.ts', () => ({
+vi.mock('../stores/reauth.ts', () => ({
     reauthSendRetryAfter: () => undefined,
     reauthMethods: () => Promise.resolve(['password']),
     useReauthStore: () => ({ reauth: reauthMock, reauthing: ref(false) })

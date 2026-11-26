@@ -50,32 +50,6 @@
     "session-expired": {
         "message": "Your session has expired. Please sign in again."
     },
-    "reauth-dialog": {
-        "title": "Confirm it's you",
-        "intro": "This action needs a recent password check. Enter your password to continue.",
-        "label-password": "Password",
-        "button-submit": "Confirm",
-        "error-wrong-password": "That password is not right. Try again.",
-        "intro-email": "This action needs a recent confirmation. Your account has no password, so we email you a code instead.",
-        "label-code": "Code from the email",
-        "button-send": "Send code",
-        "button-send-wait": "Send again in {seconds}s",
-        "sent": "Code sent. Check your inbox.",
-        "error-wrong-code": "That code is not right. Check it and try again.",
-        "label-otp": "Two-factor code",
-        "hint-otp": "From your authenticator app, or one of your backup codes.",
-        "no-method": "This account has no password and no way to email a code. Reset the password from the sign-in page to set one."
-    },
-    "verification-banner": {
-        "message": "Your email address is not verified yet. Check your inbox, or resend the link.",
-        "button-resend": "Resend",
-        "button-resend-wait": "Resend in {seconds}s",
-        "sent": "Verification email sent, check your inbox."
-    },
-    "staff-enrollment-banner": {
-        "message": "Your staff role is switched off until you set up an authenticator app. You can still shop as a customer.",
-        "button": "Set up now"
-    },
     "operator-identity": {
         "legal-name": "Operator",
         "address": "Address",
@@ -121,17 +95,7 @@
         "badge-items": "{n} item | {n} items"
     },
     "home-page": {
-        "page-title": "Home",
-        "hero-title": "Welcome to your Vue boilerplate",
-        "hero-description": "Start from a clean and reusable foundation, then shape it into your next product experience.",
-        "button-browse-products": "Browse products",
-        "featured-title": "Featured products",
-        "featured-product-1-title": "Starter UI Kit",
-        "featured-product-1-description": "Essential components to build consistent interfaces faster.",
-        "featured-product-2-title": "Performance Bundle",
-        "featured-product-2-description": "Optimized building blocks focused on speed and smooth UX.",
-        "featured-product-3-title": "Growth Toolkit",
-        "featured-product-3-description": "Flexible modules to scale features as your app evolves."
+        "page-title": "Home"
     },
     "error-page": {
         "page-title": "Error",

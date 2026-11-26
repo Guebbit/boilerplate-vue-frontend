@@ -38,7 +38,7 @@ import {
     SIGN_IN_ROUTE_NAME,
     SIGN_UP_ROUTE_NAME
 } from '@/app/router/navigation.ts';
-import { canAccess } from '@/app/guards/authentications.ts';
+import { canAccess } from '@/kernel/route-access.ts';
 import { readToursEnabled } from '@/infrastructure/runtime-config.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import * as logger from '@/infrastructure/utils/logger.ts';

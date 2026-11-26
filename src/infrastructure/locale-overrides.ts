@@ -5,12 +5,12 @@
  * floor the app always renders from.
  *
  * Lives in this app rather than in `@/i18n` (the extractable tier) because it is contract-specific:
- * it calls `@api`, the client generated from this app's own OpenAPI bundle, which the extractable
- * runtime must not depend on.
+ * the two reads it makes are the ones the `locales` module registers ({@link registerLocaleOverrides}),
+ * calls on `@api`, the client generated from this app's own OpenAPI bundle, which the extractable
+ * runtime must not depend on. With no module registered, nothing here asks the network.
  */
 
 import { reactive } from 'vue';
-import { listLocales, getLocaleMessages } from '@api';
 import { runtimeValue } from '@/infrastructure/runtime-config';
 import {
     loadBundledDictionary,
@@ -51,6 +51,54 @@ import {
  */
 
 /**
+ * The rows of the language manifest `readRemoteLocales` reads: only the fields it uses, so the
+ * module that makes the call is free to hand back its generated response unchanged.
+ */
+export interface RemoteLocaleList {
+    /** One row per language the API knows. */
+    locales: {
+        tag: string;
+        active: boolean;
+        source: string;
+        apps: string[];
+        direction: 'ltr' | 'rtl';
+        nativeName: string;
+    }[];
+    /** The deployment's default language. */
+    default: string;
+    /** The deployment's fallback language. */
+    fallback: string;
+}
+
+/**
+ * The two reads of the runtime overrides, which the module that owns them declares as
+ * `AppModule.localeOverrides`. Without a source the app renders from its bundled languages and
+ * asks nothing.
+ */
+export interface LocaleOverridesSource {
+    /** The manifest of languages the API offers; `timeoutMs` bounds the boot-blocking read. */
+    listLocales: (timeoutMs: number) => Promise<RemoteLocaleList>;
+    /** The edited overrides of one language, for one app's keyspace. */
+    getLocaleMessages: (locale: string, app: string) => Promise<TranslationDictionaries>;
+}
+
+/**
+ * The registered source of the runtime overrides, filled once at boot from the enabled modules.
+ */
+let overridesSource: LocaleOverridesSource | undefined;
+
+/**
+ * Registers the module-declared source of the runtime overrides (or none, which leaves the app on
+ * its bundled languages). Called by the composition root before the boot read, and by the unit
+ * wiring.
+ *
+ * @param source - What `collectModuleLocaleOverrides` found, if anything.
+ */
+export const registerLocaleOverrides = (source: LocaleOverridesSource | undefined): void => {
+    overridesSource = source;
+};
+
+/**
  * This frontend's APP — whose dictionary `GET /locales/{locale}/messages` builds for it.
  *
  * An app is one keyspace, authored by one team; the API lists the ones it serves under
@@ -81,6 +129,11 @@ interface RemoteLocales {
     /** The deployment's default and fallback languages: never taken away, so a redirect has a target. */
     keep: string[];
 }
+
+/**
+ * The answer when there is nothing to read: no source registered, or the API unreachable.
+ */
+const NO_REMOTE_LOCALES: RemoteLocales = { offered: [], switchedOff: [], drafts: [], keep: [] };
 
 /**
  * The offered languages that are drafts for this caller, refilled on every manifest read so a
@@ -118,8 +171,10 @@ const isSwitchedOffForThisCaller = (language: { active: boolean; source: string 
  * Never rejects: an unreachable or older API is an empty answer, and the folder stands alone.
  */
 const readRemoteLocales = (): Promise<RemoteLocales> =>
-    listLocales({ timeout: BOOT_READ_TIMEOUT_MS })
+    // No registered source: no request, and the bundled languages stand alone.
+    (overridesSource?.listLocales(BOOT_READ_TIMEOUT_MS) ?? Promise.resolve(undefined))
         .then((response): RemoteLocales => {
+            if (!response) return NO_REMOTE_LOCALES;
             const offered: string[] = [];
             const switchedOff: string[] = [];
             const drafts: string[] = [];
@@ -146,7 +201,7 @@ const readRemoteLocales = (): Promise<RemoteLocales> =>
                 keep: [response.default, response.fallback]
             };
         })
-        .catch((): RemoteLocales => ({ offered: [], switchedOff: [], drafts: [], keep: [] }));
+        .catch((): RemoteLocales => NO_REMOTE_LOCALES);
 
 /**
  * Languages the deployment offers, from the API's manifest.
@@ -186,9 +241,9 @@ export const fetchRemoteLocales = (): Promise<string[]> =>
  * @returns The overrides, or an empty dictionary. Never rejects.
  */
 export const fetchLocaleOverrides = (locale: string): Promise<TranslationDictionaries> =>
-    getLocaleMessages(locale, { app: localeApp() })
-        .then((response) => response.messages as TranslationDictionaries)
-        .catch(() => ({}));
+    (overridesSource?.getLocaleMessages(locale, localeApp()) ?? Promise.resolve({})).catch(
+        () => ({})
+    );
 
 /**
  * Brings {@link supportedLanguages} in line with the API's manifest: adds the languages the API

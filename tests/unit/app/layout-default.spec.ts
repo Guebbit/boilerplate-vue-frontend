@@ -2,8 +2,8 @@
  * @module
  * `LayoutDefault.vue` — the shell the router now mounts once, as the layout for every
  * route, reading the hero's title/opt-out/centering straight off the matched route's own `meta`
- * instead of props a view used to pass it. The chrome components (`AppNavigation`, both banners,
- * the dialog hosts) are stubbed: none of that is this file's own behaviour, already proven by
+ * instead of props a view used to pass it. The chrome components (`AppNavigation`, the health and
+ * consent banners, the dialog host) are stubbed: none of that is this file's own behaviour, already proven by
  * their own specs.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,6 +16,8 @@ import vuetify from '@/ui/vuetify';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useAnalyticsConsentStore } from '@/infrastructure/analytics-consent.ts';
+import { SLOTS_KEY } from '@/kernel/slots';
+import type { Slots } from '@/kernel/slots';
 import { STATIC_PAGES, staticPageRouteName } from '@/app/utils/static-pages.ts';
 import type { Ref } from 'vue';
 import { publicConfig } from '@/infrastructure/config.ts';
@@ -78,16 +80,22 @@ const router = createRouter({
 const CHROME_STUBS = {
     AppNavigation: true,
     AppHealthBanner: true,
-    AppVerificationBanner: true,
     AppAnalyticsConsentBanner: true,
-    DialogHost: true,
-    ReauthDialog: true
+    DialogHost: true
 };
 
-/** Mounts the layout with the real i18n, Vuetify and router. */
-const mountLayout = () =>
+/**
+ * Mounts the layout with the real i18n, Vuetify and router.
+ *
+ * @param slots - What modules contribute to the shell's `app-banners` and `app-dialogs` slots.
+ */
+const mountLayout = (slots: Slots = {}) =>
     mount(LayoutDefault, {
-        global: { plugins: [vuetify, i18n, router], stubs: CHROME_STUBS }
+        global: {
+            plugins: [vuetify, i18n, router],
+            stubs: CHROME_STUBS,
+            provide: { [SLOTS_KEY as symbol]: slots }
+        }
     });
 
 beforeEach(() => {
@@ -241,4 +249,31 @@ describe('LayoutDefault — the privacy choices link', () => {
                 expect(useAnalyticsConsentStore().promptOpen).toBe(true);
             });
     });
+});
+
+describe('LayoutDefault — what modules contribute', () => {
+    /** A banner and a dialog a module would contribute. */
+    const slots: Slots = {
+        'app-banners': [{ template: '<p data-test="a-banner">banner</p>' }],
+        'app-dialogs': [{ template: '<p data-test="a-dialog">dialog</p>' }]
+    };
+
+    it('renders the banners and dialogs the modules contribute', () =>
+        router.push('/plain').then(() => {
+            const wrapper = mountLayout(slots);
+
+            expect(wrapper.find('[data-test=a-banner]').exists()).toBe(true);
+            expect(wrapper.find('[data-test=a-dialog]').exists()).toBe(true);
+        }));
+
+    it('renders no banner or dialog when no module contributes', () =>
+        router.push('/plain').then(() => {
+            const bare = mountLayout();
+            const filled = mountLayout(slots);
+
+            // What the two slots add is exactly their two elements: nothing else renders for them.
+            expect(filled.findAll('*').length - bare.findAll('*').length).toBe(2);
+            expect(bare.find('[data-test=a-banner]').exists()).toBe(false);
+            expect(bare.find('[data-test=a-dialog]').exists()).toBe(false);
+        }));
 });

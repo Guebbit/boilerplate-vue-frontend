@@ -4,6 +4,7 @@
  * registry by name — the routes, nav entry, response schemas and locale loaders declared here are
  * what "having this module enabled" means.
  */
+import { defineAsyncComponent } from 'vue';
 import { IdCard } from 'lucide-vue-next';
 import { dictionary } from '@/kernel/registry';
 import type { AppModule } from '@/kernel/registry';
@@ -48,5 +49,16 @@ export default {
     locales: {
         en: () => import('./locales/en.json').then(dictionary),
         it: () => import('./locales/it.json').then(dictionary)
+    },
+    // The shell's banners and dialogs: lazy, so none joins the eager entry chunk.
+    slots: {
+        'app-banners': [
+            defineAsyncComponent(() => import('./components/AppVerificationBanner.vue')),
+            defineAsyncComponent(() => import('./components/AppStaffEnrollmentBanner.vue'))
+        ],
+        'app-dialogs': [
+            defineAsyncComponent(() => import('./components/ReauthDialog.vue')),
+            defineAsyncComponent(() => import('./components/IdleSessionDialog.vue'))
+        ]
     }
 } satisfies AppModule;

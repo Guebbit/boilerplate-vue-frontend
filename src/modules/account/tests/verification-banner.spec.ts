@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { ref } from 'vue';
 import { createPinia } from 'pinia';
-import AppVerificationBanner from '@/app/components/AppVerificationBanner.vue';
+import AppVerificationBanner from '../components/AppVerificationBanner.vue';
 import vuetify from '@/ui/vuetify';
 
 /** Stub for the resend call. */
@@ -22,7 +22,7 @@ vi.mock('@/infrastructure/session.ts', () => ({
     useSessionStore: () => session
 }));
 
-vi.mock('@/infrastructure/email-verification.ts', () => ({
+vi.mock('../email-verification.ts', () => ({
     resendEmailVerification: () => resendEmailVerification(),
     emailVerifyResendRetryAfter: () => undefined
 }));

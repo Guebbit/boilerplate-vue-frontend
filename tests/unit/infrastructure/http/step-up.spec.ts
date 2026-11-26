@@ -4,7 +4,7 @@
  * broken park-and-retry does not throw, it just leaves a request hanging or an old-password
  * request going through un-stepped-up.
  *
- * `app/components/ReauthDialog.vue` is not mounted here — this is a unit test of the
+ * `ReauthDialog.vue` (in `account`) is not mounted here — this is a unit test of the
  * INTERCEPTOR's park/replay mechanics, so the dialog's outcome is driven directly through
  * `useReauthPromptStore()`, exactly as the real component would call it.
  */

@@ -10,7 +10,11 @@ import { createApp, watch } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import { i18n, loadBundledDictionary } from '@/i18n';
-import { mergeRemoteLocales, withLocaleOverrides } from '@/infrastructure/locale-overrides.ts';
+import {
+    mergeRemoteLocales,
+    registerLocaleOverrides,
+    withLocaleOverrides
+} from '@/infrastructure/locale-overrides.ts';
 import { useAnalyticsConsentStore } from '@/infrastructure/analytics-consent.ts';
 import { queryClient } from '@/infrastructure/query-client.ts';
 
@@ -35,6 +39,7 @@ import { shouldValidateResponses } from '@/infrastructure/http/validate.ts';
 import { installHttpInterceptors } from '@/infrastructure/http/install.ts';
 import { registerLocaleContributors } from '@/i18n';
 import {
+    collectModuleLocaleOverrides,
     collectModuleLocales,
     collectModuleAuditTargets,
     collectModuleEventTargets,
@@ -68,6 +73,8 @@ import { enabledModules } from '@/modules.ts';
  * mount below.
  */
 registerLocaleContributors(collectModuleLocales(enabledModules));
+// The runtime-override reads, declared by the module that owns them; none means bundled languages only.
+registerLocaleOverrides(collectModuleLocaleOverrides(enabledModules));
 /**
  * The axios interceptors (auth, etag, download, step-up) read the session store, so the http tier
  * cannot register them itself without a cycle: this is where they are wired, before any request.

@@ -51,7 +51,7 @@ remembering:
 
 1. **A route name is a string.** Three places in the app shell addressed a module's route by name,
    and neither the compiler, the type-checker nor lint could see any of them: `Home.vue`'s
-   call-to-action pointed at `ProductsList`, and `loginContinueTo` plus the sign-in/sign-up buttons
+   call-to-action (now `ShopLanding.vue`'s) pointed at `ProductsList`, and `loginContinueTo` plus the sign-in/sign-up buttons
    pointed at `Login` / `Signup`. Each rendered a control that navigated nowhere, and a 401 with no
    sign-in route aborted the navigation and stranded the visitor with nothing on screen. All now
    ask `router.hasRoute()` first. **This class of bug is invisible to every gate except actually
@@ -84,9 +84,10 @@ remembering:
    one component that renders it. The shell knows only _someone is signed in, here is their name and
    picture, here is their role_ — the second seam divides responsibilities within the account
    domain, without moving anything across the session/account boundary. The shell's other calls
-   that need a session but not the credential lifecycle — the step-up re-proof, the verification
-   resend and the language preference — sit in their own files beside `session.ts`
-   (`reauth.ts`, `email-verification.ts`, `locale-preference.ts`).
+   that need a session but not the credential lifecycle — the step-up re-proof and the verification
+   resend now sit in `account` (`stores/reauth.ts`, `email-verification.ts`), and the shell
+   renders their dialog and banner through the `app-dialogs` and `app-banners` slots; the language
+   preference stays in its own file beside `session.ts` (`locale-preference.ts`).
 
 ### The honest scorecard
 
