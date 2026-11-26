@@ -24,7 +24,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveStripModules } from '../module-manifest';
 import { removeModuleFolders, stripModuleRegistry } from './demo-remove-registry';
-import { pruneSpecSeconds, removeResidueSpecs } from './demo-remove-tests';
+import { pruneEslintSuppressions, pruneSpecSeconds, removeResidueSpecs } from './demo-remove-tests';
 
 /** The repo root. `import.meta.url` rather than `__dirname`: this script runs as ESM. */
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -85,6 +85,12 @@ console.info('\n[demo-remove] spec weights:');
 // The committed median seconds name specs by path; the ones just deleted would linger.
 for (const spec of pruneSpecSeconds(REPO_ROOT))
     console.info(`  scripts/e2e/spec-seconds.json — dropped ${spec}`);
+
+console.info('\n[demo-remove] frozen lint hits:');
+// eslint-suppressions.json names files by path; the ones just deleted would fail its spec.
+console.info(
+    `  eslint-suppressions.json — pruned ${pruneEslintSuppressions(REPO_ROOT).length} row(s)`
+);
 
 console.info('\n[demo-remove] done. Next:');
 console.info('  1. npm run type-check-only   — the module-owned specs are already gone');

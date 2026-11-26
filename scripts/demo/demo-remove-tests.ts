@@ -160,6 +160,35 @@ export const pruneSpecSeconds = (repoRoot: string): string[] => {
     return [...gone];
 };
 
+/** ESLint's frozen-hit file, under the repo root. */
+const ESLINT_SUPPRESSIONS = 'eslint-suppressions.json';
+
+/**
+ * Drop every row of `eslint-suppressions.json` whose file no longer exists, so the file names only
+ * files the stripped tree still has (`eslint-suppressions.spec.ts` checks exactly that).
+ *
+ * Written the way ESLint writes it (two-space JSON, no trailing newline), so a later
+ * `eslint --prune-suppressions` finds nothing to reformat.
+ *
+ * @param repoRoot - the checkout root
+ * @returns the file paths dropped, in file order
+ */
+export const pruneEslintSuppressions = (repoRoot: string): string[] => {
+    const file = path.join(repoRoot, ESLINT_SUPPRESSIONS);
+    if (!existsSync(file)) return [];
+
+    // ESLint's own writer output: file path to rule id to `{ count }`.
+    const frozen = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+    const gone = Object.keys(frozen).filter((entry) => !existsSync(path.join(repoRoot, entry)));
+    if (gone.length === 0) return [];
+
+    const kept = Object.fromEntries(
+        Object.entries(frozen).filter(([entry]) => !gone.includes(entry))
+    );
+    writeFileSync(file, JSON.stringify(kept, null, 2));
+    return gone;
+};
+
 /**
  * The files `headerProblems` reads: every `.ts` under `tests/e2e/specs/`. Exported so a spec can
  * count them against an independent glob and refuse a scan that found nothing.

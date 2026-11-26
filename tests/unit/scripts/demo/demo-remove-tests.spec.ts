@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
     headerProblems,
+    pruneEslintSuppressions,
     pruneSpecSeconds,
     removeResidueSpecs,
     requiredModules
@@ -193,5 +194,35 @@ describe('pruneSpecSeconds', () => {
 
     it('has nothing to do when there is no weights file', () => {
         expect(pruneSpecSeconds(root)).toEqual([]);
+    });
+});
+
+describe('pruneEslintSuppressions', () => {
+    const rule = { 'local/field-autofill': { count: 2 } };
+
+    it("drops the row of a file that is gone, keeps the others, and writes ESLint's format", () => {
+        write('src/kept.vue', '<template />\n');
+        write(
+            'eslint-suppressions.json',
+            JSON.stringify({ 'src/kept.vue': rule, 'src/gone.vue': rule })
+        );
+
+        expect(pruneEslintSuppressions(root)).toEqual(['src/gone.vue']);
+        expect(readFileSync(path.join(root, 'eslint-suppressions.json'), 'utf8')).toBe(
+            JSON.stringify({ 'src/kept.vue': rule }, null, 2)
+        );
+    });
+
+    it('leaves the file byte-identical when every file it names is still there', () => {
+        write('src/kept.vue', '<template />\n');
+        const original = '{"src/kept.vue":{"local/field-autofill":{"count":2}}}';
+        write('eslint-suppressions.json', original);
+
+        expect(pruneEslintSuppressions(root)).toEqual([]);
+        expect(readFileSync(path.join(root, 'eslint-suppressions.json'), 'utf8')).toBe(original);
+    });
+
+    it('has nothing to do when there is no suppressions file', () => {
+        expect(pruneEslintSuppressions(root)).toEqual([]);
     });
 });
