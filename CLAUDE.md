@@ -199,6 +199,9 @@ likelier one and build it.
 - **Exception:** an explicit "be autonomous" / "don't ask" / "just do it". Then run the whole task
   end to end, and put the assumptions, the trade-offs and what *would* have been a question into
   the summary at the end instead.
+  - Crew roles: not this line. Their autonomy is the `crew-override:` lines and the bands.
+
+crew-override: must-ask — a card at ≥ 90 % after the skeptic is decided alone, whatever its class; push, full gate, mutation and visual runs still need the user's word — the user, 2026-11-25: the crew is autonomous in a controlled way.
 
 ## Researching an open question (`card it`)
 
@@ -265,6 +268,7 @@ Conventional Commits, enforced by commitlint on the `commit-msg` hook.
   `npm run check && npm run type-check-only && npm run test:unit`.
 - A lane merges on `npm run complete:light:fix`, plus every Cypress spec it adds or changes, run by file.
   CI on push is authoritative.
+- The full gate (`npm run complete`) runs only on the user's yes, each time.
 - Before the commit, run every test the hook does not run that the change touches: a new Cypress
   journey or live e2e, AND every existing one whose screen, flow or response shape the change
   alters, by file. If the stack cannot run it, the change does not merge until it has. The commit
