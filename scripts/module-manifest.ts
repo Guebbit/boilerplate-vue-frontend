@@ -19,7 +19,7 @@
  *
  * Read by `eslint.config.ts` (coupling and core-may-not-import-shop), the demo scripts,
  * and the cross-cutting specs. A module with no `module.yaml`, or an invalid `group`, is
- * reported in `problems` and fails `tests/cross-cutting/module-groups.spec.ts`.
+ * reported in `problems` and fails the module-groups cross-cutting spec.
  */
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';

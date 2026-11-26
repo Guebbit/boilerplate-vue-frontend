@@ -1,7 +1,7 @@
 /**
  * @module
  * Request/response axios interceptors: attach auth + language on the way out, normalize every
- * rejection to one envelope shape on the way back. No refresh logic here — see `session-refresh.ts`.
+ * rejection to one envelope shape on the way back. No refresh logic here — see the session credential's `onUnauthorized` in `src/infrastructure/session.ts`.
  */
 
 import { storeToRefs } from 'pinia';

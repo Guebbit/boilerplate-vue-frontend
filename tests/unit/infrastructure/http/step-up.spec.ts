@@ -1,3 +1,4 @@
+// requires-module: account
 /**
  * The `REAUTH_REQUIRED` step-up flow, driven through the real interceptor chain — the same
  * MSW-against-a-real-server approach `session-refresh.spec.ts` (account) uses, and for the same reason: a

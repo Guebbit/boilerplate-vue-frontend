@@ -22,7 +22,7 @@ import itMessages from '@/locales/it.json';
 /**
  * The locale machinery itself, against a REAL vue-i18n instance.
  *
- * The other locale spec, `tests/unit/app/guards/locale-choice.spec.ts`, mocks
+ * The other locale spec, the locale-choice spec, mocks
  * `@/i18n` wholesale: it asserts that `changeLanguage` *was called with* `'it'` and
  * never that anything became Italian. That is the right way to test a router guard, and it leaves
  * everything underneath to this file.

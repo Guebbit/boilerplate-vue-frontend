@@ -1,3 +1,4 @@
+// requires-module: account, locales, tasks
 /**
  * Route → response-schema lookup — `src/infrastructure/http/response-schema-map.ts`.
  *

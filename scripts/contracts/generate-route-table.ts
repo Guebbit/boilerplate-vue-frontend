@@ -1,14 +1,14 @@
 #!/usr/bin/env tsx
 /*
  * Emits the response-schema ROUTE table from `openapi.yaml`: one row per operation, giving
- * `infrastructure/http/response-schema-map.ts` and every module's own `response-schemas.ts` the
+ * `infrastructure/http/response-schema-map.ts` and every module's own `<module>/response-schemas.ts` the
  * method, an anchored URL pattern, the `@api/schemas` export name for its response body, and
  * the `x-module` owner (the backend's `<paired-backend>/scripts/contracts/openapi-bundle.ts`) — the same source
  * `generate-operation-modules.ts` already reads for `OPERATION_MODULES`.
  *
  * Carries NO import of `@api/schemas` itself, on purpose: `response-schema-map.ts` needs this
  * table BEFORE the ~350 KB zod chunk has loaded, and a module's own
- * `response-schemas.ts` is lazy-loaded as a whole — either way, `schemaName` stays a bare string
+ * `<module>/response-schemas.ts` is lazy-loaded as a whole — either way, `schemaName` stays a bare string
  * here and is resolved against the real schemas namespace only once that namespace is in hand.
  *
  * A row's pattern is fully anchored (`^…$`), which stops a `[^/]+` segment absorbing an adjacent

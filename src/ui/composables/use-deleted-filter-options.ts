@@ -10,7 +10,13 @@
  */
 import { computed, type ComputedRef, type WritableComputedRef } from 'vue';
 import { useI18n } from 'vue-i18n';
-import type { DeletedFilter } from '@types';
+
+/**
+ * The three values of the API's `deleted` filter. Declared here, not imported from the contract:
+ * the lists that pass it on (products, users, orders) hand it to their own contract-typed calls,
+ * so a drift fails `vue-tsc` there.
+ */
+export type DeletedFilter = 'exclude' | 'include' | 'only';
 
 /** One option of the filter's select. */
 export interface DeletedFilterOption {

@@ -39,7 +39,7 @@ import { ROUTES } from '@api/routes';
  * Every pattern is anchored at both ends (`^…$`) — what stops a `[^/]+` segment absorbing an
  * adjacent literal one, so `^/orders/[^/]+$` cannot also match `/orders/abc/invoice` — which is
  * also why registration order never matters. Checked by
- * `tests/unit/infrastructure/http/response-schema-map.spec.ts`.
+ * the response-schema-map unit spec.
  */
 export interface ResponseSchemaRoute {
     /**
@@ -66,9 +66,9 @@ export interface ResponseSchemaRoute {
  * Backend `x-module` names with no owning frontend module at all — `analytics`' browsing-event
  * relay (called by the consent store, which is infrastructure), `antibot`'s public
  * config/challenge (rendered by whichever form is being guarded, not a module of its own),
- * `shop`'s public record (read once by the shell's shop store, `src/modules/shop/shop.ts`) and
+ * `shop`'s public record (read once by the shell's shop store, `<module>/shop.ts`) and
  * `audit-logs`' shop-scoped trail (`GET /audit`: `observability`'s `use-audit-trail` reads it, but
- * no module's own `response-schemas.ts` claims it, so it stays on this shelf) and `sitemap`'s XML
+ * no module's own `<module>/response-schemas.ts` claims it, so it stays on this shelf) and `sitemap`'s XML
  * files (read by search engines, never by this app's own client). A row here moves
  * out the day some module's own file starts claiming it.
  */
@@ -82,7 +82,7 @@ const UNCLAIMED_BACKEND_MODULES: ReadonlySet<string> = new Set([
 /**
  * Response schemas kept on the core shelf despite belonging to a module that DOES exist —
  * `infrastructure/session.ts` and the i18n boot path both need these validated before any module
- * is known to be enabled, so `account`'s and `locales`' own `response-schemas.ts` explicitly
+ * is known to be enabled, so `account`'s and `locales`' own `<module>/response-schemas.ts` explicitly
  * exclude these same names rather than duplicating them.
  */
 const SESSION_AND_BOOT_SCHEMA_NAMES: ReadonlySet<string> = new Set([
@@ -124,8 +124,8 @@ const resolveGeneratedSchema = (
 
 /**
  * A module's own rows: every generated row whose backend `x-module` is in `ownedBackendModules`,
- * resolved against the real schemas namespace. The one call every `src/modules/<name>/
- * response-schemas.ts` makes — see this file's own header for which modules own more than
+ * resolved against the real schemas namespace. The one call every module's own
+ * `<module>/response-schemas.ts` makes — see this file's own header for which modules own more than
  * their own name, and {@link SESSION_AND_BOOT_SCHEMA_NAMES} for the handful excluded even so.
  *
  * @param schemas - the generated `@api/schemas` namespace, already resolved
@@ -203,7 +203,7 @@ export const isResponseSchemaTableLoading = (): boolean => !schemasReady;
  * enabled module's own — and installs them.
  *
  * The one place `@api/schemas` (and the zod it pulls in, ~350 KB together) is
- * imported: a single dynamic `import()`, shared by every module's own `response-schemas.ts`
+ * imported: a single dynamic `import()`, shared by every module's own `<module>/response-schemas.ts`
  * loader through Vite's normal chunk deduplication, so the contract is fetched once no matter how
  * many rows need it. Callers gate this behind `shouldValidateResponses()` — there is no point
  * downloading the chunk for a build that will never parse a response through it.

@@ -339,7 +339,7 @@ export interface AppModule {
      * method + path pattern. Contributed here rather than held in one shared table so that a
      * domain's contract validation arrives and leaves with its folder.
      *
-     * A loader, not the rows themselves: each one imports its `response-schemas.ts`, which pulls
+     * A loader, not the rows themselves: each one imports its `<module>/response-schemas.ts`, which pulls
      * in `@api/schemas` — invoking it is what triggers that ~350 KB chunk to download, so
      * it stays unopened until `loadResponseSchemas` decides validation is actually running.
      */

@@ -18,7 +18,7 @@ import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { server } from '../../../../tests/support/unit/msw-server.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
-import { aTask, aTaskListItem } from '../../../../tests/support/unit/fixtures.ts';
+import { aTask, aTaskListItem } from '../../../../tests/support/unit/fixtures-tasks.ts';
 import type { Task } from '@types';
 
 wireModulesIntoCore();

@@ -514,8 +514,8 @@ const unicornTuningRules = {
     // unchecked (see below).
     //
     // `.spec.ts` / `.cy.ts` / `.visual.cy.ts` need no exemption: `multipleFileExtensions`
-    // defaults on, so only the part before the FIRST dot is checked — `use-audit-trail`
-    // in `use-audit-trail.spec.ts`. A spec is therefore named after the file it covers,
+    // defaults on, so only the part before the FIRST dot is checked — `<name>`
+    // in `<name>.spec.ts`. A spec is therefore named after the file it covers,
     // spelled identically, which is what makes the pair greppable.
     'unicorn/filename-case': [
         'error',
@@ -1106,7 +1106,7 @@ export default defineConfigWithVueTs(
      * — a runtime value never reaches `@types` at all — so this rule exists for the day someone
      * widens that back to `export *` without reading why. The one runtime exception, a generated
      * enum a template branches on (a status badge's color, a select's options), is re-exported by
-     * its owning module's `enums.ts` — a plain relative or `@/modules/*` path the group below
+     * its owning module's `<module>/enums.ts` — a plain relative or `@/modules/*` path the group below
      * does not match.
      */
     /*

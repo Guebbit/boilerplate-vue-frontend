@@ -2,7 +2,7 @@
  * @module
  * The one rule for turning an Axios request URL into the pathname the HTTP layer matches on:
  * strips scheme/host and query string, guarantees a leading slash. A leaf both
- * `response-schema-map.ts` (route patterns) and `session-refresh.ts` (the exclusion set) read, so the two
+ * `response-schema-map.ts` (route patterns) and the session credential's `onUnauthorized` (the exclusion set) read, so the two
  * cannot recognise different sets of URLs.
  */
 

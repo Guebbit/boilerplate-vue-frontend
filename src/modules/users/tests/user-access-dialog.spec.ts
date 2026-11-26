@@ -17,7 +17,7 @@ import type {
     UserAccessDialogRequestOptions,
     UserAccessDialogTarget
 } from '../composables/use-user-access-dialog.ts';
-import { ALL_USER_ACTIONS, userActionsOf } from '../../../../tests/support/unit/fixtures.ts';
+import { ALL_USER_ACTIONS, userActionsOf } from '../../../../tests/support/unit/fixtures-users.ts';
 
 wireModulesIntoCore();
 

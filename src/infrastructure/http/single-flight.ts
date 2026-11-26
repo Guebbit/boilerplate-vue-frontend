@@ -1,7 +1,7 @@
 /**
  * @module
- * One shared in-flight promise for a de-duplicated async operation — the pattern `session-refresh.ts`'s
- * token renewal and `step-up.ts`'s reauth prompt both need: two callers arriving while the first
+ * One shared in-flight promise for a de-duplicated async operation — the pattern the session credential's
+ * token renewal (`onUnauthorized`) and `step-up.ts`'s reauth prompt both need: two callers arriving while the first
  * attempt is still running must join THAT attempt rather than each starting a new one.
  */
 

@@ -2,7 +2,7 @@
  * @module
  * A stand-in for the `human-check` slot's widget, for specs of the forms that host it: it emits
  * `solved` with a fixed token the moment it mounts, as the real widget does once a visitor passes.
- * The widget's own branching is `src/modules/antibot/tests/human-check.spec.ts`'s job.
+ * The widget's own branching is `src/modules/<name>/tests/human-check.spec.ts`'s job.
  */
 import { defineComponent } from 'vue';
 import { SLOTS_KEY } from '@/kernel/slots';

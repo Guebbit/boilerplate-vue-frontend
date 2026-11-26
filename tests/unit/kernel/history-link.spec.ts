@@ -1,3 +1,4 @@
+// requires-module: observability
 /**
  * @module
  * `useHistoryLink` — the audit-log link of a staff record page: present only for a record that is

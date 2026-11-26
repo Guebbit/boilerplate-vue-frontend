@@ -1,3 +1,4 @@
+// requires-module: notifications, observability
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asStub } from '../../support/stub.ts';
 

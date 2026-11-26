@@ -8,7 +8,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { setCookie, deleteCookie } from '@guebbit/js-toolkit';
 
-/** Every cookie jsdom currently holds, as a plain map — same helper as `credential.spec.ts`'s own. */
+/** Every cookie jsdom currently holds, as a plain map — same helper as `src/modules/<name>/tests/credential.spec.ts`'s own. */
 const cookieJar = () =>
     Object.fromEntries(
         document.cookie

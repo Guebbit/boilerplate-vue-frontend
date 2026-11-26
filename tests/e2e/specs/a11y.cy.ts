@@ -16,7 +16,7 @@
  * keystroke; the account and administration menus only exist for someone signed in, which is
  * why those two states run as their own sweeps, under a role.
  *
- * What guarantees the coverage is complete is `tests/cross-cutting/a11y-coverage.spec.ts`, which
+ * What guarantees the coverage is complete is the a11y-coverage cross-cutting spec, which
  * parses `src/app/router/index.ts` against this file and fails on any route it does not visit.
  *
  * WHAT FAILS A RUN: `serious` and `critical` only. Everything lighter is run, logged and written

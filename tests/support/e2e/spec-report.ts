@@ -16,7 +16,7 @@ interface SpecReport {
     entries: Record<string, unknown>;
 }
 
-/** `src/modules/users/tests/e2e/a11y.cy.ts` → `src-modules-users-tests-e2e-a11y-cy`. */
+/** `src/modules/<name>/tests/e2e/a11y.cy.ts` → `src-modules-users-tests-e2e-a11y-cy`. */
 export const specSafeName = (spec: string): string =>
     spec.replace(/\.ts$/, '').replaceAll(/[^\dA-Z]+/gi, '-');
 

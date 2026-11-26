@@ -26,7 +26,7 @@ export interface ScopeInput {
     scope: string;
     /** Every module that has an accessibility sweep. */
     modules: readonly string[];
-    /** Whether a repo-relative file exists: `actions.cy.ts` is optional. */
+    /** Whether a repo-relative file exists: `<folder>/actions.cy.ts` is optional. */
     exists: (file: string) => boolean;
     /** The files the working tree touches, for `--diff`. */
     changedFiles?: readonly string[];

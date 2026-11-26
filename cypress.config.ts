@@ -422,7 +422,7 @@ export default defineConfig({
          * That takes both halves of the funnel down at once, not just the browser's: the API
          * forwards the caller's user-agent so its own events attribute to the same visitor, which
          * means a headless run makes the SERVER's events look like bot traffic too. Without this,
-         * `analytics.cy.ts` can prove nothing — and it is written to fail rather than pass when it
+         * the analytics journey can prove nothing — and it is written to fail rather than pass when it
          * cannot see the browser's own events, so this line is what keeps that check honest.
          *
          * Not settable per-spec: the user-agent is fixed when the browser launches, so it belongs
@@ -461,7 +461,7 @@ export default defineConfig({
             liveScenarioFile: LIVE_SCENARIO_FILE,
             /*
              * Where the live profile reads its analytics back from. Both repos write into ONE
-             * Umami website, and `analytics.cy.ts` is the only thing that can prove each event
+             * Umami website, and the analytics journey is the only thing that can prove each event
              * arrives once rather than twice — a claim no unit test on either side can make,
              * because neither can see what the other wrote.
              *

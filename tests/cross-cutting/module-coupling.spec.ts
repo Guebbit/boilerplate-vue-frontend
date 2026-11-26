@@ -1,3 +1,4 @@
+// requires-any-module
 /**
  * A module's `@api` calls stay inside its declared coupling (`dependsOn`).
  *

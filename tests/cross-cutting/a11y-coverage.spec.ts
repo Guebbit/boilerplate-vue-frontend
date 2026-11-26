@@ -1,3 +1,4 @@
+// requires-any-module
 /**
  * Every route the app serves is swept for accessibility — checked route by route.
  *

@@ -1,3 +1,4 @@
+// requires-module: locales
 /**
  * Locale router guard — `src/app/guards/locale-choice.ts`.
  *

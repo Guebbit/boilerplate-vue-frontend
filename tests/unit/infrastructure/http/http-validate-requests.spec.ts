@@ -1,3 +1,4 @@
+// requires-module: account
 /**
  * `orvalMutator`'s request-validation layer (`VITE_VALIDATE_REQUESTS`): the twin of the response
  * one, against a real HTTP server so the whole mutator path runs. It validates and never rewrites —

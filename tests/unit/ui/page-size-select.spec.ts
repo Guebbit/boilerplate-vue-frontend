@@ -5,7 +5,7 @@
  *
  * Asserted through the mounted `VSelect`'s own `items`/`modelValue` props rather than by opening
  * its dropdown: the overlay teleports to `document.body` the same way `v-dialog` does (see
- * `reauth-dialog.spec.ts`), and what is under test here is this component's mapping, not
+ * `src/modules/<name>/tests/reauth-dialog.spec.ts`), and what is under test here is this component's mapping, not
  * Vuetify's own menu.
  */
 import { beforeAll, describe, it, expect } from 'vitest';

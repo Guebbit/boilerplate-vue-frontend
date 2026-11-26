@@ -1,3 +1,4 @@
+// requires-any-module
 /**
  * Every enabled module sits on the `core | shop` axis — the `group` in its own
  * `src/modules/<name>/module.yaml`, the FE mirror of the backend's `module.yaml#group` field,

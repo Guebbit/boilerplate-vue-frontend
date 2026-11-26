@@ -20,7 +20,7 @@ import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { noopWatchHandle } from '../../../../tests/support/unit/watch-handle.ts';
 import type { User as UserType } from '@types';
-import { NO_USER_ACTIONS } from '../../../../tests/support/unit/fixtures.ts';
+import { NO_USER_ACTIONS } from '../../../../tests/support/unit/fixtures-users.ts';
 import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();

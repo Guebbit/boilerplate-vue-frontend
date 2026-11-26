@@ -5,7 +5,7 @@
  * `cypress.config.ts` (`specPattern`), `eslint.config.ts` (which parser claims a file),
  * `scripts/e2e/run-shards.ts` (what the default gate schedules), and the `--spec` arguments in
  * `package.json`. Three of them read the constants below; `package.json` cannot import anything, so
- * `tests/unit/scripts/e2e/cypress-spec-globs.spec.ts` asserts its strings resolve to the same files instead.
+ * the cypress-spec-globs unit spec asserts its strings resolve to the same files instead.
  *
  * Getting this wrong is silent in the direction that matters. Cypress INTERSECTS `--spec` with
  * `specPattern`, so a spec outside the pattern cannot be run even when named explicitly — and a

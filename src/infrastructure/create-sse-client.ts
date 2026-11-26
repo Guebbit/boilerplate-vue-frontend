@@ -102,8 +102,10 @@ const passesContract = (eventName: SseEventName, payload: unknown): boolean => {
     const issues = result.error.issues
         .map((issue) => `  - ${issue.path.join('.') || '(root)'}: ${issue.message}`)
         .join('\n');
+    // Read as plain text: a build whose contract declares no SSE event has `never` for the name, which a template refuses.
+    const name: string = eventName;
     logger.error(
-        `[contract] SSE frame "${eventName}" ${CONTRACT_MISMATCH_TEXT} AsyncAPI schema:\n${issues}`
+        `[contract] SSE frame "${name}" ${CONTRACT_MISMATCH_TEXT} AsyncAPI schema:\n${issues}`
     );
     return isReportOnly();
 };

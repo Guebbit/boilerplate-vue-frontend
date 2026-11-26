@@ -9,7 +9,7 @@
  *
  * ── Why a budget, and why this number ────────────────────────────────────────────────────────
  * Before the schemas loaded lazily, `@api/schemas` (the generated Zod contract, ~1,700 schemas)
- * was imported at module scope from every domain's `response-schemas.ts`, so it rode into the
+ * was imported at module scope from every domain's `<module>/response-schemas.ts`, so it rode into the
  * entry chunk whether or not a build ever validated a response with it. Measured on this branch
  * before the fix: 767 KB raw / 171 KB gzip. After moving the schemas behind a lazy `import()`
  * (`main.ts`, gated on `shouldValidateResponses()`) and stripping their generated `.describe()`

@@ -1,3 +1,4 @@
+// requires-module: tasks, users
 /**
  * The fixture factories prove what they build against the generated response schema: a value the
  * contract refuses fails at the factory, and what comes back is the object the test wrote, not
@@ -6,7 +7,8 @@
 import * as zod from 'zod';
 import { describe, expect, it } from 'vitest';
 import { contractBody } from '../../support/unit/orval-fixture-schema.ts';
-import { aTask, aUser } from '../../support/unit/fixtures.ts';
+import { aTask } from '../../support/unit/fixtures-tasks.ts';
+import { aUser } from '../../support/unit/fixtures-users.ts';
 import { asStub } from '../../support/stub.ts';
 
 describe('fixture factories', () => {

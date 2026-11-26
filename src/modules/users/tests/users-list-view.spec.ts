@@ -24,7 +24,7 @@ import {
     ALL_USER_ACTIONS,
     NO_USER_ACTIONS,
     userActionsOf
-} from '../../../../tests/support/unit/fixtures.ts';
+} from '../../../../tests/support/unit/fixtures-users.ts';
 import { contractResponse } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 import * as schemas from '@api/schemas';
 

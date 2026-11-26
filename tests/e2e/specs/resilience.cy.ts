@@ -10,7 +10,7 @@
  * core module serves renders its page and logs nothing unexpected, and that no page scrolls
  * sideways. `cart`, `orders` and `products` carry the SAME two assertions, plus their own
  * dataset-shaped cases (empty lists, pagination, a sparse record) — see their own
- * `tests/e2e/resilience.cy.ts`.
+ * `src/modules/<name>/tests/e2e/resilience.cy.ts`.
  *
  * ## Why this needs no random data
  *
@@ -42,7 +42,7 @@ describe('Resilience', () => {
      *
      * Every route below is core — a module every deployment of this boilerplate
      * ships. `cart`, `orders`, `products`, `inventory` and `tasks` carry their own equivalent case
-     * in their own `tests/e2e/resilience.cy.ts`, so this file does not depend on the shop being present.
+     * in their own `src/modules/<name>/tests/e2e/resilience.cy.ts`, so this file does not depend on the shop being present.
      */
     describe('every route renders, quietly, inside the viewport', () => {
         it('public routes: home, a published example', () => {

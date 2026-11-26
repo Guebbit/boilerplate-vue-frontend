@@ -1,3 +1,4 @@
+// requires-module: locales
 /**
  * `RoutePermission` and `can()` refuse a pair no declared rule carries, at compile time.
  * The assertions live in the `@ts-expect-error` lines: `vue-tsc` fails when one stops erroring.

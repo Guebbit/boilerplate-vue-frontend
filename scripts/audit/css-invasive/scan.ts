@@ -1,7 +1,7 @@
 /**
  * @module
  * The invasive-CSS scanner: every automated check behind `npm run audit:css` and
- * `tests/cross-cutting/css-invasiveness.spec.ts`, in one module so they share one gate.
+ * the css-invasiveness cross-cutting spec, in one module so they share one gate.
  *
  * Three readers feed one list of findings:
  * - CSS (`main.css`, SFC `<style>`, the `index.html` splash), parsed with PostCSS and

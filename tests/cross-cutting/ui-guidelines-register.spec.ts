@@ -1,3 +1,4 @@
+// requires-any-module
 /**
  * The UI-guidelines register (`scripts/audit/ui-guidelines/register.yaml`) cannot rot: every row
  * names a thing that exists. A lint rule that is not configured, a spec or Cypress file that was

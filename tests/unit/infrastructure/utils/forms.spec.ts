@@ -1,3 +1,4 @@
+// requires-module: locales, users, webhooks
 import { describe, expect, it, vi } from 'vitest';
 import * as zod from 'zod';
 import * as schemas from '@api/schemas';

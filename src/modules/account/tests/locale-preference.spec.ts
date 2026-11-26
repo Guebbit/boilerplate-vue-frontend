@@ -12,7 +12,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import * as schemas from '@api/schemas';
 import { contractResponse } from '../../../../tests/support/unit/orval-fixture-schema.ts';
-import { anAccount } from '../../../../tests/support/unit/fixtures.ts';
+import { anAccount } from '../../../../tests/support/unit/fixtures-account.ts';
 import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 // Deliberately untyped: the mock returns case-by-case fixture shapes the generated types refuse.

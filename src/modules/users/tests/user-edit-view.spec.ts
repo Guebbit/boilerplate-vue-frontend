@@ -20,13 +20,13 @@ import { orvalMutator } from '@/infrastructure/http';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { emitOn, nextRenderTick } from '../../../../tests/support/unit/mounted-vm.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
+import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 import {
     aUser,
     ALL_USER_ACTIONS,
     NO_USER_ACTIONS,
-    userActionsOf,
-    aProblem
-} from '../../../../tests/support/unit/fixtures.ts';
+    userActionsOf
+} from '../../../../tests/support/unit/fixtures-users.ts';
 import {
     contractRequest,
     parseOrvalFixture
