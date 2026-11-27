@@ -13,6 +13,7 @@
         "enabled": "Enabled",
         "disabled": "Disabled",
         "no-data": "No data available",
+        "load-failed": "Couldn't load this list. Try again.",
         "cancel": "Cancel",
         "confirm": "Confirm",
         "error-stale-record": "Someone else changed this while you were editing. Reload to see their version — your unsaved changes will be replaced.",

@@ -2,6 +2,7 @@
     "orders-list-page": {
         "page-title": "I miei ordini",
         "empty-orders": "Non hai ancora effettuato ordini",
+        "load-failed": "Impossibile caricare gli ordini",
         "button-go-to-cart": "Vai al carrello",
         "button-view": "Visualizza",
         "button-edit": "Modifica",

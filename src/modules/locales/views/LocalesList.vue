@@ -19,7 +19,7 @@ import ListEmptyState from '@/ui/molecules/ListEmptyState.vue';
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
-import { BookOpenText, Languages, Plus } from 'lucide-vue-next';
+import { BookOpenText, Languages, Plus, TriangleAlert } from 'lucide-vue-next';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { useLocalesStore } from '../store.ts';
@@ -285,10 +285,26 @@ const appKind = (id: string) => apps.value.find((app) => app.id === id)?.kind ??
  */
 const onAmbientError = useAmbientError();
 
-onMounted(() => {
-    localesStore.fetchLanguages().catch(onAmbientError);
+/**
+ * Whether the languages read failed: the rows are the languages, so with none to show "no
+ * languages" would be a lie. A failed apps read alone is only toasted.
+ */
+const loadFailed = ref(false);
+
+/**
+ * Reads the languages and the apps; both failures toast, and the languages' also sets
+ * {@link loadFailed}.
+ */
+const load = () => {
+    loadFailed.value = false;
+    localesStore.fetchLanguages().catch((error: unknown) => {
+        loadFailed.value = true;
+        onAmbientError(error);
+    });
     localesStore.fetchApps().catch(onAmbientError);
-});
+};
+
+onMounted(load);
 </script>
 
 <template>
@@ -317,7 +333,19 @@ onMounted(() => {
         />
 
         <ListEmptyState
-            v-if="!loading && capabilities.length === 0"
+            v-if="loadFailed && !loading && capabilities.length === 0"
+            :title="t('locales-list-page.load-failed')"
+            :icon="TriangleAlert"
+            data-test="locales-load-failed"
+        >
+            <template #actions>
+                <v-btn variant="tonal" data-test="locales-load-retry" @click="load">
+                    {{ t('generic.retry') }}
+                </v-btn>
+            </template>
+        </ListEmptyState>
+        <ListEmptyState
+            v-else-if="!loading && capabilities.length === 0"
             :title="t('locales-list-page.empty')"
             :icon="Languages"
         >

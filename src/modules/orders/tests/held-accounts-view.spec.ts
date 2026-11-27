@@ -221,3 +221,15 @@ describe('the held-accounts page', () => {
         expect(wrapper.findAll('[data-test=list-row]')).toHaveLength(2);
     });
 });
+
+describe('the held-accounts page — a failed load', () => {
+    it('tells the table the load failed, not "nothing held", when the read fails', async () => {
+        signIn(MANAGER);
+        vi.mocked(listPurchaseHolds).mockRejectedValue(new Error('network down'));
+
+        const wrapper = mountPage();
+        await flushPromises();
+
+        expect(wrapper.get('table').text()).toContain("Couldn't load this list. Try again.");
+    });
+});

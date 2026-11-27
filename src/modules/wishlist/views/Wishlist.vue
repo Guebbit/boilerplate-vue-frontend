@@ -19,11 +19,11 @@ export default {
  * moves into nothing, and the answer says so.
  */
 import ListEmptyState from '@/ui/molecules/ListEmptyState.vue';
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
-import { Heart, ShoppingCart } from 'lucide-vue-next';
+import { Heart, ShoppingCart, TriangleAlert } from 'lucide-vue-next';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { linkIfRouted } from '@/kernel/route-link.ts';
 import { useWishlistStore } from '../store.ts';
@@ -31,6 +31,7 @@ import { availabilityOf, useProductLines } from '@/modules/products';
 import { useSlot } from '@/kernel/slots.ts';
 import { EToastType, useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
+import { useAmbientError } from '@/infrastructure/utils/use-ambient-error.ts';
 
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 
@@ -148,17 +149,52 @@ const handleRemove = (productId: string) => {
 };
 
 /**
- * Loads the wishlist on mount, then the saved products in one batch so each line has a name to
- * render.
+ * Toasts a failed wishlist read; the page has no form to host an inline error.
  */
-onMounted(() =>
-    fetchWishlist().then((lines) => loadProducts((lines ?? []).map(({ productId }) => productId)))
-);
+const onAmbientError = useAmbientError();
+
+/**
+ * Whether the last wishlist read failed: with no lines to show, "nothing saved yet" would be a lie.
+ */
+const loadFailed = ref(false);
+
+/**
+ * Loads the wishlist, then the saved products in one batch so each line has a name to render. A
+ * failed wishlist read is toasted and sets {@link loadFailed}, so the empty page can offer Retry.
+ */
+const load = () => {
+    loadFailed.value = false;
+    return fetchWishlist().then(
+        (lines) => loadProducts((lines ?? []).map(({ productId }) => productId)),
+        (error: unknown) => {
+            loadFailed.value = true;
+            onAmbientError(error);
+        }
+    );
+};
+
+onMounted(load);
 </script>
 
 <template>
     <div id="wishlist-page">
-        <ListEmptyState v-if="items.length === 0" :title="t('wishlist-page.empty')" :icon="Heart">
+        <ListEmptyState
+            v-if="loadFailed && !loading && items.length === 0"
+            :title="t('wishlist-page.load-failed')"
+            :icon="TriangleAlert"
+            data-test="wishlist-load-failed"
+        >
+            <template #actions>
+                <v-btn variant="tonal" data-test="wishlist-load-retry" @click="load">
+                    {{ t('generic.retry') }}
+                </v-btn>
+            </template>
+        </ListEmptyState>
+        <ListEmptyState
+            v-else-if="!loading && items.length === 0"
+            :title="t('wishlist-page.empty')"
+            :icon="Heart"
+        >
             <template v-if="productsListTo" #actions>
                 <v-btn color="primary" :to="routerLinkI18n(productsListTo)">
                     {{ t('wishlist-page.button-go-to-products') }}

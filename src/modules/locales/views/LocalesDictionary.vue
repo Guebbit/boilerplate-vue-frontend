@@ -20,8 +20,18 @@ import { fieldErrorProps } from '@/ui/vuetify/field-error.ts';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { debounce } from 'lodash-es';
-import { ArrowLeft, Check, CircleAlert, FileText, Pencil, Plus, Search } from 'lucide-vue-next';
+import {
+    ArrowLeft,
+    Check,
+    CircleAlert,
+    FileText,
+    Pencil,
+    Plus,
+    Search,
+    TriangleAlert
+} from 'lucide-vue-next';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
+import ListEmptyState from '@/ui/molecules/ListEmptyState.vue';
 import ListPagination from '@/ui/molecules/ListPagination.vue';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { useLocalesStore } from '../store.ts';
@@ -102,6 +112,7 @@ const {
     baselineAt,
     isMissing,
     cellState,
+    loadFailed,
     loadBoard,
     loadLanguage,
     afterWrite,
@@ -512,8 +523,20 @@ onMounted(() => {
             </li>
         </ul>
 
+        <ListEmptyState
+            v-if="loadFailed && !loading && languages.length === 0"
+            :title="t('locales-dictionary-page.load-failed')"
+            :icon="TriangleAlert"
+            data-test="dictionary-load-failed"
+        >
+            <template #actions>
+                <v-btn variant="tonal" data-test="dictionary-load-retry" @click="loadBoard">
+                    {{ t('generic.retry') }}
+                </v-btn>
+            </template>
+        </ListEmptyState>
         <v-empty-state
-            v-if="!loading && languages.length === 0"
+            v-else-if="!loading && languages.length === 0"
             :title="t('locales-dictionary-page.no-languages')"
             data-test="dictionary-no-languages"
         />

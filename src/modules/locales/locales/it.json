@@ -2,6 +2,7 @@
     "locales-list-page": {
         "page-title": "Lingue",
         "intro": "Ogni lingua offerta da questa installazione, da entrambi i livelli. Una lingua aggiunta qui si può tradurre subito, ma l’API risponde in quella lingua solo dopo il deploy di un file di dizionario. Ogni chip è un app — uno spazio di chiavi, un team: l’API stessa, questo frontend o un altro client.",
+        "load-failed": "Impossibile caricare le lingue",
         "column-tag": "Tag",
         "column-name": "Nome",
         "column-native-name": "Nome nativo",
@@ -90,6 +91,7 @@
         "error-merge-removed": "Il merge riporta righe eliminate, cosa che un merge non deve mai fare. Controlla il server.",
         "value-field-label": "Traduzione per {key}",
         "empty-hint": "Qui ci sono solo le righe modificate. Ogni chiave usata dall'app e dall'API, modificata o no, è nel dizionario.",
+        "load-failed": "Impossibile caricare le voci",
         "button-dictionary": "Dizionario",
         "filter-app": "App",
         "filter-app-all": "Tutti i app",
@@ -111,6 +113,7 @@
         "button-add-language": "Aggiungi lingua",
         "empty": "Nessuna chiave — aggiungine una, o importa un dizionario dalla pagina voci di una lingua",
         "no-languages": "Nessuna lingua è ancora registrata per la traduzione",
+        "load-failed": "Impossibile caricare il dizionario",
         "cell-label": "{key} in {language}",
         "confirm-clear": "Rimuovere \"{key}\" da {language}? Le altre lingue mantengono la loro.",
         "success-save": "Salvato.",

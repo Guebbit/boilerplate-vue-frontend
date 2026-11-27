@@ -12,7 +12,7 @@
  * the id would fail here rather than pass by coincidence.
  */
 import { describe, expect, it, beforeEach, vi } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
 import Wishlist from '../views/Wishlist.vue';
@@ -211,4 +211,54 @@ describe('each line wears its availability', () => {
         ).toBeDefined();
         expect(wrapper.get('[data-test=wishlist-remove]').attributes('disabled')).toBeUndefined();
     });
+});
+
+/**
+ * Mounts the page with the wishlist read failing, then answering with one saved line on the
+ * retry; nothing else is under test.
+ */
+const mountFailing = () => {
+    const wishlist = useWishlistStore();
+    const fetchWishlist = vi
+        .spyOn(wishlist, 'fetchWishlist')
+        .mockRejectedValueOnce(new Error('network down'))
+        .mockImplementation(() => {
+            wishlist.items = [{ productId: PRODUCT_ID }];
+            return Promise.resolve(wishlist.items);
+        });
+    spyOnProductReads().mockResolvedValue([]);
+    const wrapper = mount(Wishlist, { global: { plugins: [router, vuetify, i18n] } });
+    return flushPromises().then(() => ({ wrapper, fetchWishlist }));
+};
+
+describe('a failed load', () => {
+    it('says the load failed, not "nothing saved yet", and fetches again on Retry', () =>
+        mountFailing().then(({ wrapper, fetchWishlist }) => {
+            expect(wrapper.find('[data-test=wishlist-load-failed]').exists()).toBe(true);
+            expect(wrapper.text()).not.toContain('Nothing saved yet');
+
+            return wrapper
+                .get('[data-test=wishlist-load-retry]')
+                .trigger('click')
+                .then(flushPromises)
+                .then(() => {
+                    expect(fetchWishlist).toHaveBeenCalledTimes(2);
+                    expect(wrapper.find('[data-test=wishlist-load-failed]').exists()).toBe(false);
+                    expect(wrapper.findAll('[data-test=wishlist-item]')).toHaveLength(1);
+                });
+        }));
+
+    it('shows the plain empty state when the retry succeeds with nothing saved', () =>
+        mountFailing().then(({ wrapper, fetchWishlist }) => {
+            fetchWishlist.mockReset().mockResolvedValue([]);
+
+            return wrapper
+                .get('[data-test=wishlist-load-retry]')
+                .trigger('click')
+                .then(flushPromises)
+                .then(() => {
+                    expect(wrapper.find('[data-test=wishlist-load-failed]').exists()).toBe(false);
+                    expect(wrapper.text()).toContain('Nothing saved yet');
+                });
+        }));
 });

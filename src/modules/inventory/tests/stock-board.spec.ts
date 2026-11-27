@@ -110,3 +110,56 @@ describe('StockBoard preorder columns', () => {
             });
     });
 });
+
+describe('StockBoard a failed load', () => {
+    it('keeps the rows when a later read fails: the toast says it, not a panel', () => {
+        const wrapper = mountBoard([aLevel()], [['read', 'StockLevel']]);
+        const read = vi.mocked(useInventoryStore().fetchLevels);
+
+        return flushPromises()
+            .then(() => {
+                read.mockClear();
+                read.mockRejectedValue(new Error('network down'));
+                return wrapper.get('[data-test=levels-low-only] input').setValue(true);
+            })
+            .then(flushPromises)
+            .then(() => {
+                expect(read).toHaveBeenCalledTimes(1);
+                expect(wrapper.find('[data-test=levels-load-failed]').exists()).toBe(false);
+                expect(wrapper.findAll('[data-test=level-row]')).toHaveLength(1);
+            });
+    });
+
+    it('says the load failed with no rows, and reads again on Retry', () => {
+        const session = useSessionStore();
+        signInForTest();
+        session.viewer = { id: 'u1', email: 'staff@example.com', role: 'admin' };
+        session.setAbilities({ tenant: [['read', 'StockLevel']], platform: [] });
+        const inventory = useInventoryStore();
+        const read = vi
+            .spyOn(inventory, 'fetchLevels')
+            .mockRejectedValueOnce(new Error('network down'))
+            .mockImplementation(() => {
+                inventory.levels = [aLevel()];
+                inventory.levelsTotal = 1;
+                return Promise.resolve(inventory.levels);
+            });
+        const router = createRouter({
+            history: createMemoryHistory(),
+            routes: [{ path: '/', component: { template: '<div />' } }]
+        });
+        const wrapper = mount(StockBoard, { global: { plugins: [vuetify, i18n, router] } });
+
+        return flushPromises()
+            .then(() => {
+                expect(wrapper.find('[data-test=levels-load-failed]').exists()).toBe(true);
+                return wrapper.get('[data-test=levels-load-retry]').trigger('click');
+            })
+            .then(flushPromises)
+            .then(() => {
+                expect(read).toHaveBeenCalledTimes(2);
+                expect(wrapper.find('[data-test=levels-load-failed]').exists()).toBe(false);
+                expect(wrapper.findAll('[data-test=level-row]')).toHaveLength(1);
+            });
+    });
+});

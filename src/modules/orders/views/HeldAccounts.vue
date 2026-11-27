@@ -121,12 +121,23 @@ const tableHeaders = computed<CoreDataTableHeader<HeldAccount>[]>(() => [
 ]);
 
 /**
- * Reads the page, reporting a failure as a toast (ambient: the table has not refreshed).
+ * Whether the last read failed, so an empty table says so instead of "nothing held".
+ */
+const loadFailed = ref(false);
+
+/**
+ * Reads the page, reporting a failure as a toast (ambient: the table has not refreshed) and in
+ * {@link loadFailed}.
  *
  * @returns A promise that always settles.
  */
-const search = (): Promise<void> =>
-    store.load().catch((error: unknown) => notifyErrorMessages(addMessage, error));
+const search = (): Promise<void> => {
+    loadFailed.value = false;
+    return store.load().catch((error: unknown) => {
+        loadFailed.value = true;
+        notifyErrorMessages(addMessage, error);
+    });
+};
 
 /**
  * Keeps the filters and page in the URL: a deep link renders filtered, and a reload keeps the view.
@@ -335,7 +346,7 @@ onMounted(() => {
             :caption="t('held-accounts-page.table-caption')"
             :loading="loading"
             :loading-text="t('generic.loading-state')"
-            :no-data-text="t('held-accounts-page.empty')"
+            :no-data-text="loadFailed ? t('generic.load-failed') : t('held-accounts-page.empty')"
         >
             <template #[`item.hold`]="{ item }">
                 <v-chip

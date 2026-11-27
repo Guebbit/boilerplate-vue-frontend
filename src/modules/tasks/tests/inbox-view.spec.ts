@@ -193,3 +193,67 @@ describe('TaskInbox take', () => {
             });
     });
 });
+
+/**
+ * Makes every search answer with a server error, noting each body it arrived with.
+ */
+const failSearch = () =>
+    server.use(
+        http.post('*/tasks/search', async ({ request }) => {
+            searchBodies.push((await request.json()) as Record<string, unknown>);
+            return HttpResponse.json({}, { status: 500 });
+        })
+    );
+
+describe('TaskInbox failed load', () => {
+    it('says the load failed, not "no messages yet", when the first search fails', () => {
+        failSearch();
+
+        return openInbox('/en/tasks').then((wrapper) => {
+            expect(wrapper.find('[data-test=tasks-load-failed]').exists()).toBe(true);
+            expect(wrapper.text()).not.toContain('No messages yet');
+        });
+    });
+
+    it('searches again when Retry is pressed, and lists what it gets', () => {
+        failSearch();
+
+        return openInbox('/en/tasks').then((wrapper) => {
+            server.use(
+                http.post('*/tasks/search', async ({ request }) => {
+                    searchBodies.push((await request.json()) as Record<string, unknown>);
+                    return HttpResponse.json({
+                        items: [aTaskListItem()],
+                        meta: { page: 1, pageSize: 10, totalItems: 1, totalPages: 1 }
+                    });
+                })
+            );
+            return wrapper
+                .get('[data-test=tasks-load-retry]')
+                .trigger('click')
+                .then(flushPromises)
+                .then(() => {
+                    // The failed first search, then the retry.
+                    expect(searchBodies).toHaveLength(2);
+                    expect(wrapper.find('[data-test=tasks-load-failed]').exists()).toBe(false);
+                    expect(wrapper.findAll('[data-test=task-item]')).toHaveLength(1);
+                });
+        });
+    });
+
+    it('keeps the old rows when a later search fails: the toast says it, not a panel', () =>
+        openInbox('/en/tasks').then((wrapper) => {
+            failSearch();
+            searchBodies = [];
+            // Reset searches again whatever the filters, where a plain submit skips an unchanged query.
+            return wrapper
+                .get('[data-test=search-reset]')
+                .trigger('click')
+                .then(flushPromises)
+                .then(() => {
+                    expect(searchBodies).toHaveLength(1);
+                    expect(wrapper.find('[data-test=tasks-load-failed]').exists()).toBe(false);
+                    expect(wrapper.findAll('[data-test=task-item]')).toHaveLength(1);
+                });
+        }));
+});

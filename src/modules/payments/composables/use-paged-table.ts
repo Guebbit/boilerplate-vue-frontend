@@ -23,6 +23,8 @@ export interface PagedTable {
     page: Ref<number>;
     /** How many pages the store's total spans. */
     pageTotal: Ref<number>;
+    /** Whether the last read failed, so an empty tab can say so instead of "no rows". */
+    loadFailed: Ref<boolean>;
     /** Reads the current page; a failure is toasted, never rethrown. */
     load: () => Promise<unknown>;
 }
@@ -54,14 +56,22 @@ export const usePagedTable = (
     const pageTotal = computed(() => Math.ceil(total.value / PAYMENTS_TABLE_PAGE_SIZE));
 
     /**
+     * Whether the last read failed; cleared when the next one starts.
+     */
+    const loadFailed = ref(false);
+
+    /**
      * Reads the current page.
      *
      * @returns A promise resolving once the read settles, failure included.
      */
-    const load = () =>
-        fetchPage(page.value, PAYMENTS_TABLE_PAGE_SIZE).catch((error: unknown) =>
-            notifyErrorMessages(addMessage, error)
-        );
+    const load = () => {
+        loadFailed.value = false;
+        return fetchPage(page.value, PAYMENTS_TABLE_PAGE_SIZE).catch((error: unknown) => {
+            loadFailed.value = true;
+            notifyErrorMessages(addMessage, error);
+        });
+    };
 
     // eslint-disable-next-line @typescript-eslint/no-floating-promises -- load records or toasts its own failure
     watch(page, () => void load());
@@ -71,5 +81,5 @@ export const usePagedTable = (
         void load();
     });
 
-    return { page, pageTotal, load };
+    return { page, pageTotal, loadFailed, load };
 };

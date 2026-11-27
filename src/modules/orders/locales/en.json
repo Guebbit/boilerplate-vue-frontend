@@ -2,6 +2,7 @@
     "orders-list-page": {
         "page-title": "My Orders",
         "empty-orders": "You have no orders yet",
+        "load-failed": "Orders could not be loaded",
         "button-go-to-cart": "Go to cart",
         "button-view": "View",
         "button-edit": "Edit",

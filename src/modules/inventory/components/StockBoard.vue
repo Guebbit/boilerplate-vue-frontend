@@ -16,9 +16,10 @@ export default {
  * parent view owns jumping the ledger below to that product.
  */
 import { computed, onMounted, ref, watch } from 'vue';
-import { Settings2 } from 'lucide-vue-next';
+import { Settings2, TriangleAlert } from 'lucide-vue-next';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
+import ListEmptyState from '@/ui/molecules/ListEmptyState.vue';
 import ListPagination from '@/ui/molecules/ListPagination.vue';
 import DataTable from '@/ui/organisms/DataTable.vue';
 import type { CoreDataTableHeader } from '@/ui/organisms/data-table-headers.ts';
@@ -153,6 +154,11 @@ const levelsPageTotal = computed(() => Math.ceil(levelsTotal.value / PAGE_SIZE))
 const onAmbientError = useAmbientError();
 
 /**
+ * Whether the last read failed: with no rows to show the board says so, not nothing.
+ */
+const loadFailed = ref(false);
+
+/**
  * Loads the board page matching the current filters.
  */
 const loadLevels = () =>
@@ -162,13 +168,22 @@ const loadLevels = () =>
         lowOnly: lowOnly.value || undefined
     });
 
+/**
+ * Reads the board page, toasting a failure and recording it in {@link loadFailed}.
+ */
+const loadBoard = () => {
+    loadFailed.value = false;
+    return loadLevels().catch((error: unknown) => {
+        loadFailed.value = true;
+        onAmbientError(error);
+    });
+};
+
 watch(lowOnly, syncUrl);
 
-watch([levelsPage, lowOnly], () => loadLevels().catch(onAmbientError));
+watch([levelsPage, lowOnly], loadBoard);
 
-onMounted(() => {
-    loadLevels().catch(onAmbientError);
-});
+onMounted(loadBoard);
 </script>
 
 <template>
@@ -188,8 +203,21 @@ onMounted(() => {
         </span>
     </div>
 
+    <ListEmptyState
+        v-if="loadFailed && !loading && levels.length === 0"
+        :title="t('generic.load-failed')"
+        :icon="TriangleAlert"
+        data-test="levels-load-failed"
+    >
+        <template #actions>
+            <v-btn variant="tonal" data-test="levels-load-retry" @click="loadBoard">
+                {{ t('generic.retry') }}
+            </v-btn>
+        </template>
+    </ListEmptyState>
+
     <DataTable
-        v-if="levels.length > 0"
+        v-else-if="levels.length > 0"
         class="mb-2"
         :headers="levelHeaders"
         :items="levels"

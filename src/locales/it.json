@@ -13,6 +13,7 @@
         "enabled": "Attivo",
         "disabled": "Disattivato",
         "no-data": "Nessun dato disponibile",
+        "load-failed": "Impossibile caricare questa lista. Riprova.",
         "cancel": "Annulla",
         "confirm": "Conferma",
         "error-stale-record": "Qualcun altro ha modificato questo elemento mentre lo stavi modificando. Ricarica per vedere la sua versione: le modifiche non salvate andranno perse.",

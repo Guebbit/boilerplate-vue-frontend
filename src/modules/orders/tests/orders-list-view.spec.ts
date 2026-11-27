@@ -14,6 +14,7 @@ import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { searchOrders } from '@api';
 import { downloadBlob } from '@guebbit/js-toolkit';
+import { ref } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
 import OrdersList from '../views/OrdersList.vue';
@@ -79,7 +80,8 @@ const mountList = (scope: 'mine' | 'all' = 'mine') => {
     const orders = useOrdersStore();
     vi.spyOn(orders, 'watchSearchOrders').mockReturnValue(
         asStub<ReturnType<typeof orders.watchSearchOrders>>({
-            search: vi.fn(() => Promise.resolve())
+            search: vi.fn(() => Promise.resolve()),
+            error: ref(null)
         })
     );
 
@@ -795,5 +797,67 @@ describe('OrdersList — the CSV export', () => {
         expect(wrapper.get('[data-test="orders-export-error"]').text()).toContain(
             'Export unavailable'
         );
+    });
+});
+
+/**
+ * Mounts the page over the real store and search.
+ */
+const mountReal = () => {
+    const wrapper = mount(OrdersList, { global: { plugins: [router, vuetify, i18n] } });
+    return flushPromises().then(() => wrapper);
+};
+
+/**
+ * Makes the search answer with the given orders.
+ *
+ * @param ids - The orders the server lists.
+ */
+const answerWith = (ids: string[]) =>
+    vi.mocked(searchOrders).mockResolvedValue(
+        asStub<Awaited<ReturnType<typeof searchOrders>>>(
+            contractResponse(schemas.SearchOrdersResponse, {
+                items: ids.map((id) => order(id)),
+                meta: { page: 1, pageSize: 10, totalItems: ids.length, totalPages: 1 }
+            })
+        )
+    );
+
+describe('OrdersList — a failed load', () => {
+    it('says the load failed, not "no orders yet", when the first search fails', async () => {
+        vi.mocked(searchOrders).mockRejectedValue(new Error('network down'));
+
+        const wrapper = await mountReal();
+
+        expect(wrapper.find('[data-test=orders-load-failed]').exists()).toBe(true);
+        expect(wrapper.text()).not.toContain('You have no orders yet');
+    });
+
+    it('searches again when Retry is pressed, and lists what it gets', async () => {
+        vi.mocked(searchOrders).mockRejectedValueOnce(new Error('network down'));
+        answerWith(['o1']);
+        const wrapper = await mountReal();
+        vi.mocked(searchOrders).mockClear();
+
+        await wrapper.get('[data-test=orders-load-retry]').trigger('click');
+        await flushPromises();
+
+        expect(searchOrders).toHaveBeenCalledTimes(1);
+        expect(wrapper.find('[data-test=orders-load-failed]').exists()).toBe(false);
+        expect(wrapper.findAll('tbody tr')).toHaveLength(1);
+    });
+
+    it('keeps the old rows when a later search fails: the toast says it, not a panel', async () => {
+        answerWith(['o1']);
+        const wrapper = await mountReal();
+        vi.mocked(searchOrders).mockRejectedValue(new Error('network down'));
+
+        // Reset searches again whatever the filters, where a plain submit skips an unchanged query.
+        await wrapper.get('[data-test=search-reset]').trigger('click');
+        await flushPromises();
+
+        expect(searchOrders).toHaveBeenCalledTimes(2);
+        expect(wrapper.find('[data-test=orders-load-failed]').exists()).toBe(false);
+        expect(wrapper.findAll('tbody tr')).toHaveLength(1);
     });
 });

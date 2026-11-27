@@ -19,7 +19,7 @@ import ListEmptyState from '@/ui/molecules/ListEmptyState.vue';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
-import { Undo2 } from 'lucide-vue-next';
+import { TriangleAlert, Undo2 } from 'lucide-vue-next';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { useReturnsStore } from '../store.ts';
@@ -140,14 +140,23 @@ const { sync: syncUrl } = useListUrlState({
 });
 
 /**
- * Search bound to the store's reactive filters and pagination; a failed request is a toast.
+ * Search bound to the store's reactive filters and pagination; a failed request is a toast, and
+ * `error` (null after a success) tells a failed load from an empty one.
  * `partial`: a row is a list item, merged over a full return already cached and never replacing it,
  * so the detail page still reads the whole return.
  */
-const { search } = watchSearchReturns({
+const { search, error: searchError } = watchSearchReturns({
     partial: true,
     onError: (error) => notifyErrorMessages(addMessage, error)
 });
+
+/**
+ * Whether the list has nothing to show because the search failed: with rows on screen a failed
+ * later search keeps them (and toasts); with none, "no returns" would be a lie.
+ */
+const loadFailed = computed(
+    () => Boolean(searchError.value) && !loading.value && pageItemList.value.length === 0
+);
 
 /**
  * Apply and clear, both restarting from the first page and keeping the URL in step.
@@ -199,7 +208,19 @@ const { handleSearch, handleReset } = useListSearch({
         </v-card>
 
         <ListEmptyState
-            v-if="pageItemList.length === 0"
+            v-if="loadFailed"
+            :title="t('returns-list-page.load-failed')"
+            :icon="TriangleAlert"
+            data-test="returns-load-failed"
+        >
+            <template #actions>
+                <v-btn variant="tonal" data-test="returns-load-retry" @click="search(true)">
+                    {{ t('generic.retry') }}
+                </v-btn>
+            </template>
+        </ListEmptyState>
+        <ListEmptyState
+            v-else-if="!loading && pageItemList.length === 0"
             :title="isFiltered ? t('returns-list-page.empty-search') : t('returns-list-page.empty')"
             :icon="Undo2"
         >

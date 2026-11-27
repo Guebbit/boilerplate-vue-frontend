@@ -20,6 +20,7 @@
         "page-title-sales": "All returns",
         "empty": "No returns yet",
         "empty-search": "No returns match this search",
+        "load-failed": "Returns could not be loaded",
         "filter-status": "Status",
         "filter-status-any": "Any status",
         "filter-reason": "Reason",

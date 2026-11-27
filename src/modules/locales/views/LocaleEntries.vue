@@ -21,10 +21,20 @@ import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import { omit } from 'lodash-es';
-import { ArrowLeft, BookOpenText, Check, Download, Plus, Search, Upload } from 'lucide-vue-next';
+import {
+    ArrowLeft,
+    BookOpenText,
+    Check,
+    Download,
+    Plus,
+    Search,
+    TriangleAlert,
+    Upload
+} from 'lucide-vue-next';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { downloadBlob } from '@guebbit/js-toolkit';
 import ListPagination from '@/ui/molecules/ListPagination.vue';
+import ListEmptyState from '@/ui/molecules/ListEmptyState.vue';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { refreshRunningLocale } from '@/infrastructure/locale-overrides.ts';
 import { useLocalesStore } from '../store.ts';
@@ -202,11 +212,20 @@ const { sync: syncUrl } = useListUrlState({
 filters.value.tag = tag.value;
 
 /**
- * Search function bound to the store's reactive filters and pagination.
+ * Search function bound to the store's reactive filters and pagination, and its last failure (null
+ * after a success): with no rows to show, the page says so instead of "no entries yet".
  */
-const { search } = localesStore.watchSearchEntries({
+const { search, error: searchError } = localesStore.watchSearchEntries({
     onError: (error) => notifyErrorMessages(addMessage, error)
 });
+
+/**
+ * Whether the page has nothing to show because the search failed: with rows on screen a failed
+ * later search keeps them (and toasts); with none, "no entries yet" would be a lie.
+ */
+const loadFailed = computed(
+    () => Boolean(searchError.value) && !loading.value && pageItemList.value.length === 0
+);
 
 watch(tag, (nextTag) => {
     filters.value.tag = nextTag;
@@ -492,8 +511,20 @@ const handleExport = () => {
             data-test="entries-row-action-error"
         />
 
+        <ListEmptyState
+            v-if="loadFailed"
+            :title="t('locale-entries-page.load-failed')"
+            :icon="TriangleAlert"
+            data-test="entries-load-failed"
+        >
+            <template #actions>
+                <v-btn variant="tonal" data-test="entries-load-retry" @click="search(true)">
+                    {{ t('generic.retry') }}
+                </v-btn>
+            </template>
+        </ListEmptyState>
         <v-empty-state
-            v-if="!loading && pageItemList.length === 0"
+            v-else-if="!loading && pageItemList.length === 0"
             :title="t('locale-entries-page.empty')"
             :text="t('locale-entries-page.empty-hint')"
             data-test="entries-empty"

@@ -20,6 +20,7 @@
         "page-title-sales": "Tutti i resi",
         "empty": "Ancora nessun reso",
         "empty-search": "Nessun reso corrisponde alla ricerca",
+        "load-failed": "Impossibile caricare i resi",
         "filter-status": "Stato",
         "filter-status-any": "Qualsiasi stato",
         "filter-reason": "Motivo",

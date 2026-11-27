@@ -99,9 +99,9 @@ const tableHeaders = computed<CoreDataTableHeader<ApiKey>[]>(() => [
 
 /**
  * Search function bound to the store's reactive pagination, reporting a failed request as a
- * toast.
+ * toast, and `error` (null after a success) for the table's empty text.
  */
-watchApiKeysSearch({
+const { error: searchError } = watchApiKeysSearch({
     onError: (error) => notifyErrorMessages(addMessage, error)
 });
 
@@ -179,7 +179,7 @@ const handleRevoke = (apiKey: ApiKey) =>
             :caption="t('api-keys-list-page.table-caption')"
             :loading="loading"
             :loading-text="t('generic.loading-state')"
-            :no-data-text="t('generic.no-data')"
+            :no-data-text="searchError ? t('generic.load-failed') : t('generic.no-data')"
         >
             <template #[`item.name`]="{ item }">
                 <span :class="{ 'opacity-muted': item.status === 'revoked' }">{{ item.name }}</span>

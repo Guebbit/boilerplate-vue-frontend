@@ -2,6 +2,7 @@
     "locales-list-page": {
         "page-title": "Languages",
         "intro": "Every language this deployment offers, from both tiers. A language added here can be translated immediately, but the API only answers in it once a dictionary file is deployed. Each chip is an app — one keyspace, one team: the API itself, this frontend, or another client.",
+        "load-failed": "Languages could not be loaded",
         "column-tag": "Tag",
         "column-name": "Name",
         "column-native-name": "Native name",
@@ -90,6 +91,7 @@
         "error-merge-removed": "The merge reported deleted rows, which a merge must never do. Check the server.",
         "value-field-label": "Translation for {key}",
         "empty-hint": "Only edited rows are listed here. Every key the app and the API use, edited or not, is on the dictionary board.",
+        "load-failed": "Entries could not be loaded",
         "button-dictionary": "Dictionary",
         "filter-app": "App",
         "filter-app-all": "Every app",
@@ -111,6 +113,7 @@
         "button-add-language": "Add language",
         "empty": "No keys yet — add one, or import a dictionary from a language's entries page",
         "no-languages": "No language is registered for translation yet",
+        "load-failed": "The dictionary could not be loaded",
         "cell-label": "{key} in {language}",
         "confirm-clear": "Remove \"{key}\" from {language}? The other languages keep theirs.",
         "success-save": "Saved.",

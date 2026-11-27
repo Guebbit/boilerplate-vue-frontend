@@ -85,3 +85,14 @@ describe('NotesList — sorting on the server', () => {
         expect(vi.mocked(listNotes).mock.calls.at(0)?.[0]?.sort).toBeUndefined();
     });
 });
+
+describe('NotesList — a failed load', () => {
+    it('tells the table the load failed, not "no data", when the search fails', async () => {
+        vi.mocked(listNotes).mockRejectedValue(new Error('network down'));
+
+        const wrapper = await mountList();
+
+        expect(wrapper.get('table').text()).toContain("Couldn't load this list. Try again.");
+        expect(wrapper.get('table').text()).not.toContain('No data available');
+    });
+});

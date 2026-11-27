@@ -19,7 +19,7 @@ import ListEmptyState from '@/ui/molecules/ListEmptyState.vue';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
-import { Inbox } from 'lucide-vue-next';
+import { Inbox, TriangleAlert } from 'lucide-vue-next';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useTasksStore } from '../store.ts';
 import { taskRef } from '../task-ref.ts';
@@ -220,11 +220,19 @@ const { sync: syncUrl } = useListUrlState({
 
 /**
  * Search function bound to the store's reactive `filters`/pagination, reporting a failed request
- * as a toast.
+ * as a toast, and `error` (null after a success) to tell a failed load from an empty one.
  */
-const { search } = watchSearchRequests({
+const { search, error: searchError } = watchSearchRequests({
     onError: (error) => notifyErrorMessages(addMessage, error)
 });
+
+/**
+ * Whether the inbox has nothing to show because the search failed: with rows on screen a failed
+ * later search keeps them (and toasts); with none, "no messages" would be a lie.
+ */
+const loadFailed = computed(
+    () => Boolean(searchError.value) && !loading.value && pageItemList.value.length === 0
+);
 
 /**
  * Apply and clear, both restarting from the first page and keeping the URL in step.
@@ -402,7 +410,19 @@ const handleDelete = (requestId: string, subject: string) =>
         </v-card>
 
         <ListEmptyState
-            v-if="pageItemList.length === 0"
+            v-if="loadFailed"
+            :title="t('tasks-page.load-failed')"
+            :icon="TriangleAlert"
+            data-test="tasks-load-failed"
+        >
+            <template #actions>
+                <v-btn variant="tonal" data-test="tasks-load-retry" @click="search(true)">
+                    {{ t('generic.retry') }}
+                </v-btn>
+            </template>
+        </ListEmptyState>
+        <ListEmptyState
+            v-else-if="!loading && pageItemList.length === 0"
             :title="isFiltered ? t('tasks-page.empty-search') : t('tasks-page.empty')"
             :icon="Inbox"
         >

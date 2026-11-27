@@ -16,10 +16,12 @@ export default {
  * the payer quotes and the amount; a row opens the payment's drawer, like the All tab.
  */
 import { computed } from 'vue';
+import { TriangleAlert } from 'lucide-vue-next';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import { formatCurrency, formatDateTime, EMPTY_VALUE } from '@/infrastructure/utils/formatters.ts';
 import DataTable from '@/ui/organisms/DataTable.vue';
+import ListEmptyState from '@/ui/molecules/ListEmptyState.vue';
 import ListPagination from '@/ui/molecules/ListPagination.vue';
 import type { CoreDataTableHeader } from '@/ui/organisms/data-table-headers.ts';
 import type { Payment } from '@types';
@@ -56,7 +58,7 @@ const { awaitingPage, awaitingTotal, loading } = storeToRefs(store);
 /**
  * The page shown and the page count; the read runs on mount and on every page change.
  */
-const { page, pageTotal } = usePagedTable(awaitingTotal, (pageNumber, pageSize) =>
+const { page, pageTotal, loadFailed, load } = usePagedTable(awaitingTotal, (pageNumber, pageSize) =>
     store.fetchAwaitingPage(pageNumber, pageSize)
 );
 
@@ -86,8 +88,21 @@ const orderLink = useOrderLink();
     <div data-test="payments-awaiting">
         <p class="mb-4 text-sm opacity-75">{{ t('payments-list-page.awaiting-hint') }}</p>
 
+        <ListEmptyState
+            v-if="loadFailed && awaitingPage.length === 0 && !loading"
+            :title="t('payments-list-page.load-failed-awaiting')"
+            :icon="TriangleAlert"
+            data-test="awaiting-load-failed"
+        >
+            <template #actions>
+                <v-btn variant="tonal" data-test="awaiting-load-retry" @click="load">
+                    {{ t('generic.retry') }}
+                </v-btn>
+            </template>
+        </ListEmptyState>
+
         <v-empty-state
-            v-if="awaitingPage.length === 0 && !loading"
+            v-else-if="awaitingPage.length === 0 && !loading"
             :title="t('payments-list-page.empty-awaiting')"
         />
 

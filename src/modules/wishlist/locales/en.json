@@ -6,6 +6,7 @@
     "wishlist-page": {
         "page-title": "Wishlist",
         "empty": "Nothing saved yet",
+        "load-failed": "Your wishlist could not be loaded",
         "button-go-to-products": "Browse products",
         "button-move-to-cart": "Move to cart",
         "button-remove": "Remove",

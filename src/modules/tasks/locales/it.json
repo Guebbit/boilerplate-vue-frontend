@@ -23,6 +23,7 @@
         "page-title": "Attività",
         "empty": "Nessun messaggio",
         "empty-search": "Nessun task corrisponde alla ricerca",
+        "load-failed": "Impossibile caricare i task",
         "filter-text": "Cerca nel testo",
         "filter-email": "Email",
         "filter-status": "Stato",

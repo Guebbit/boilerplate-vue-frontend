@@ -17,6 +17,7 @@ export default {
  * server's logs.
  */
 import { computed, ref } from 'vue';
+import { TriangleAlert } from 'lucide-vue-next';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import { formatCurrency, formatDateTime, EMPTY_VALUE } from '@/infrastructure/utils/formatters.ts';
@@ -27,6 +28,7 @@ import { useAnyFilterChoice } from '@/ui/composables/use-any-filter-choice.ts';
 import { useListSearch } from '@/ui/composables/use-list-search.ts';
 import { useListUrlState } from '@/ui/composables/use-list-url-state.ts';
 import DataTable from '@/ui/organisms/DataTable.vue';
+import ListEmptyState from '@/ui/molecules/ListEmptyState.vue';
 import ListPagination from '@/ui/molecules/ListPagination.vue';
 import ListSearchActions from '@/ui/molecules/ListSearchActions.vue';
 import type { CoreDataTableHeader } from '@/ui/organisms/data-table-headers.ts';
@@ -74,7 +76,7 @@ const filters = ref<RefundFilters>({});
  * The page shown, the page count and the read of the page the current filters name; it runs on
  * mount and on every page change.
  */
-const { page, pageTotal, load } = usePagedTable(refundsTotal, (pageNumber, pageSize) =>
+const { page, pageTotal, loadFailed, load } = usePagedTable(refundsTotal, (pageNumber, pageSize) =>
     store.fetchRefundsPage({
         page: pageNumber,
         pageSize,
@@ -231,8 +233,21 @@ const STATUS_COLORS = {
             </form>
         </v-card>
 
+        <ListEmptyState
+            v-if="loadFailed && refundsPage.length === 0 && !loading"
+            :title="t('payments-list-page.load-failed-refunds')"
+            :icon="TriangleAlert"
+            data-test="refunds-load-failed"
+        >
+            <template #actions>
+                <v-btn variant="tonal" data-test="refunds-load-retry" @click="load">
+                    {{ t('generic.retry') }}
+                </v-btn>
+            </template>
+        </ListEmptyState>
+
         <v-empty-state
-            v-if="refundsPage.length === 0 && !loading"
+            v-else-if="refundsPage.length === 0 && !loading"
             :title="t('payments-list-page.empty-refunds')"
         />
 

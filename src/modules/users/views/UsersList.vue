@@ -180,10 +180,11 @@ const { sync: syncUrl } = useListUrlState({
 
 /**
  * Search function bound to the store's reactive `filters`/pagination, reporting
- * a failed request as a toast. `partial`: a row is a list item, merged over a full account already
+ * a failed request as a toast, and `error` (null after a success) for the table's empty text.
+ * `partial`: a row is a list item, merged over a full account already
  * cached and never replacing it, so the detail page still reads the whole account.
  */
-const { search } = watchSearchUsers({
+const { search, error: searchError } = watchSearchUsers({
     partial: true,
     onError: (error) => notifyErrorMessages(addMessage, error)
 });
@@ -410,6 +411,7 @@ const handleHardDelete = (userId: string, username: string) =>
             :caption="t('users-list-page.table-caption')"
             :loading="loading"
             :loading-text="t('generic.loading-state')"
+            :no-data-text="searchError ? t('generic.load-failed') : t('generic.no-data')"
         >
             <template #[`item.image`]="{ item }">
                 <LazyImage

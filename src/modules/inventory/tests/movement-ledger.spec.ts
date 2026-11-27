@@ -226,3 +226,31 @@ describe('MovementLedger sweep', () => {
         expect(sweep).toHaveBeenCalledTimes(1);
     });
 });
+
+describe('MovementLedger a failed load', () => {
+    it('says the load failed with no rows, and reads again on Retry', () => {
+        const inventory = useInventoryStore();
+        const read = vi
+            .spyOn(inventory, 'fetchMovements')
+            .mockRejectedValueOnce(new Error('network down'))
+            .mockImplementation(() => {
+                inventory.movements = [movement('m1', 'p1')];
+                return Promise.resolve(inventory.movements);
+            });
+        const wrapper = mount(MovementLedger, {
+            global: { plugins: [vuetify, i18n, memoryRouter()] }
+        });
+
+        return flushPromises()
+            .then(() => {
+                expect(wrapper.find('[data-test=movements-load-failed]').exists()).toBe(true);
+                return wrapper.get('[data-test=movements-load-retry]').trigger('click');
+            })
+            .then(flushPromises)
+            .then(() => {
+                expect(read).toHaveBeenCalledTimes(2);
+                expect(wrapper.find('[data-test=movements-load-failed]').exists()).toBe(false);
+                expect(wrapper.findAll('[data-test=movement-row]')).toHaveLength(1);
+            });
+    });
+});

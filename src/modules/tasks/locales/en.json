@@ -23,6 +23,7 @@
         "page-title": "Tasks",
         "empty": "No messages yet",
         "empty-search": "No tasks match this search",
+        "load-failed": "Tasks could not be loaded",
         "filter-text": "Search text",
         "filter-email": "Email",
         "filter-status": "Status",

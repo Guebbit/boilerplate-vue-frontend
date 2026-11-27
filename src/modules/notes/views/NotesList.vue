@@ -147,9 +147,10 @@ const { sync: syncUrl } = useListUrlState({
 
 /**
  * Search bound to the store's reactive filters and pagination, reporting a failed request as a
- * toast: a list that did not refresh is ambient, not a blocked workflow.
+ * toast: a list that did not refresh is ambient, not a blocked workflow. `error` (null after a
+ * success) tells the table's empty text a failed load from an empty one.
  */
-const { search } = watchNotesSearch({
+const { search, error: searchError } = watchNotesSearch({
     onError: (error) => notifyErrorMessages(addMessage, error)
 });
 
@@ -259,7 +260,7 @@ const handleDelete = (note: Note) =>
             :caption="t('notes-list-page.table-caption')"
             :loading="loading"
             :loading-text="t('generic.loading-state')"
-            :no-data-text="t('generic.no-data')"
+            :no-data-text="searchError ? t('generic.load-failed') : t('generic.no-data')"
         >
             <template #[`item.status`]="{ item }">
                 <v-chip

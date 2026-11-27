@@ -24,9 +24,10 @@ import { useRouter } from 'vue-router';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
-import { Download } from 'lucide-vue-next';
+import { Download, TriangleAlert } from 'lucide-vue-next';
 import { saveDownload } from '@/infrastructure/http/download.ts';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
+import ListEmptyState from '@/ui/molecules/ListEmptyState.vue';
 import { useOrdersStore } from '../store.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { OrderReferenceSearch } from '@/modules/payments';
@@ -215,13 +216,22 @@ pinOwner();
 
 /**
  * Search function bound to the store's reactive `filters`/pagination, reporting
- * a failed request as a toast. `partial`: a row is a list item, merged over a full order already
+ * a failed request as a toast, and `error` (null after a success) to tell a failed load from an
+ * empty one. `partial`: a row is a list item, merged over a full order already
  * cached and never replacing it, so the detail page still reads the whole order.
  */
-const { search } = watchSearchOrders({
+const { search, error: searchError } = watchSearchOrders({
     partial: true,
     onError: (error) => notifyErrorMessages(addMessage, error)
 });
+
+/**
+ * Whether the list has nothing to show because the search failed: with rows on screen a failed
+ * later search keeps them (and toasts); with none, "no orders" would be a lie.
+ */
+const loadFailed = computed(
+    () => Boolean(searchError.value) && !loading.value && ordersList.value.length === 0
+);
 
 /**
  * Semantic theme color per order status. `satisfies` requires every `OrderStatus` member to
@@ -675,8 +685,20 @@ const handleExport = () => {
             data-test="orders-list-row-action-error"
         />
 
+        <ListEmptyState
+            v-if="loadFailed"
+            :title="t('orders-list-page.load-failed')"
+            :icon="TriangleAlert"
+            data-test="orders-load-failed"
+        >
+            <template #actions>
+                <v-btn variant="tonal" data-test="orders-load-retry" @click="search(true)">
+                    {{ t('generic.retry') }}
+                </v-btn>
+            </template>
+        </ListEmptyState>
         <v-empty-state
-            v-if="ordersList.length === 0"
+            v-else-if="!loading && ordersList.length === 0"
             :title="
                 isStaff
                     ? t('orders-list-page.empty-orders-staff')

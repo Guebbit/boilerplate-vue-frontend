@@ -19,7 +19,7 @@ import ListEmptyState from '@/ui/molecules/ListEmptyState.vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
-import { BookOpen, Timer } from 'lucide-vue-next';
+import { BookOpen, Timer, TriangleAlert } from 'lucide-vue-next';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import DataTable from '@/ui/organisms/DataTable.vue';
 import ListPagination from '@/ui/molecules/ListPagination.vue';
@@ -274,6 +274,11 @@ watch(movements, (rows) => void loadMissingTitles(rows), { immediate: true });
 const onAmbientError = useAmbientError();
 
 /**
+ * Whether the last read failed: with no rows to show the ledger says so, not "no movements yet".
+ */
+const loadFailed = ref(false);
+
+/**
  * Loads the ledger page matching the current filters.
  */
 const loadMovements = () =>
@@ -284,9 +289,18 @@ const loadMovements = () =>
         reason: movementsReason.value
     });
 
-watch([movementsPage, movementsProductId, movementsReason], () =>
-    loadMovements().catch(onAmbientError)
-);
+/**
+ * Reads the ledger page, toasting a failure and recording it in {@link loadFailed}.
+ */
+const loadLedger = () => {
+    loadFailed.value = false;
+    return loadMovements().catch((error: unknown) => {
+        loadFailed.value = true;
+        onAmbientError(error);
+    });
+};
+
+watch([movementsPage, movementsProductId, movementsReason], loadLedger);
 
 watch([movementsProductId, movementsReason], syncUrl);
 
@@ -333,9 +347,7 @@ const handleSweep = singleFlight(() =>
         })
 );
 
-onMounted(() => {
-    loadMovements().catch(onAmbientError);
-});
+onMounted(loadLedger);
 </script>
 
 <template>
@@ -395,7 +407,19 @@ onMounted(() => {
     <InlineErrorAlert :message="sweepError" class="mb-4" data-test="sweep-error" />
 
     <ListEmptyState
-        v-if="movements.length === 0"
+        v-if="loadFailed && !loading && movements.length === 0"
+        :title="t('generic.load-failed')"
+        :icon="TriangleAlert"
+        data-test="movements-load-failed"
+    >
+        <template #actions>
+            <v-btn variant="tonal" data-test="movements-load-retry" @click="loadLedger">
+                {{ t('generic.retry') }}
+            </v-btn>
+        </template>
+    </ListEmptyState>
+    <ListEmptyState
+        v-else-if="!loading && movements.length === 0"
         :title="t('inventory-page.empty')"
         :icon="BookOpen"
     >

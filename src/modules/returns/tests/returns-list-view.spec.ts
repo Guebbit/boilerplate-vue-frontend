@@ -144,4 +144,42 @@ describe('ReturnsList — the proof of sending filter', () => {
 
         expect(wrapper.findAll('[data-test=return-item]')).toHaveLength(2);
     });
+
+    it('says the load failed, not "no returns yet", when the first search fails', async () => {
+        vi.mocked(listReturns).mockRejectedValue(new Error('network down'));
+
+        const wrapper = await openAt('/en/sales/returns');
+
+        expect(wrapper.find('[data-test=returns-load-failed]').exists()).toBe(true);
+        expect(wrapper.text()).not.toContain('No returns yet');
+    });
+
+    it('searches again when Retry is pressed, and lists what it gets', async () => {
+        vi.mocked(listReturns).mockRejectedValueOnce(new Error('network down'));
+        answerSearchWith([aReturnListItem({ id: 'r1' })]);
+        const wrapper = await openAt('/en/sales/returns');
+        vi.mocked(listReturns).mockClear();
+
+        await wrapper.get('[data-test=returns-load-retry]').trigger('click');
+        await flushPromises();
+
+        expect(listReturns).toHaveBeenCalledTimes(1);
+        expect(wrapper.find('[data-test=returns-load-failed]').exists()).toBe(false);
+        expect(wrapper.findAll('[data-test=return-item]')).toHaveLength(1);
+    });
+
+    it('keeps the old rows when a later search fails: the toast says it, not a panel', async () => {
+        answerSearchWith([aReturnListItem({ id: 'r1' })]);
+        const wrapper = await openAt('/en/sales/returns');
+        vi.mocked(listReturns).mockClear();
+        vi.mocked(listReturns).mockRejectedValue(new Error('network down'));
+
+        // Reset searches again whatever the filters, where a plain submit skips an unchanged query.
+        await wrapper.get('[data-test=search-reset]').trigger('click');
+        await flushPromises();
+
+        expect(listReturns).toHaveBeenCalledTimes(1);
+        expect(wrapper.find('[data-test=returns-load-failed]').exists()).toBe(false);
+        expect(wrapper.findAll('[data-test=return-item]')).toHaveLength(1);
+    });
 });

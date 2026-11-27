@@ -122,6 +122,26 @@ describe('AwaitingTransfersTable', () => {
         expect(wrapper.text()).toContain('No bank transfer is owed');
     });
 
+    it('says the load failed, not "no transfer is owed", and reads again on Retry', async () => {
+        const store = usePaymentsStore();
+        const read = vi
+            .spyOn(store, 'fetchAwaitingPage')
+            .mockRejectedValueOnce(new Error('network down'));
+        answerAwaitingWith([aPayment({ method: 'bank_transfer' })]);
+        const wrapper = mount(AwaitingTransfersTable, { global: GLOBAL });
+        await flushPromises();
+
+        expect(wrapper.find('[data-test="awaiting-load-failed"]').exists()).toBe(true);
+        expect(wrapper.text()).not.toContain('No bank transfer is owed');
+
+        await wrapper.get('[data-test="awaiting-load-retry"]').trigger('click');
+        await flushPromises();
+
+        expect(read).toHaveBeenCalledTimes(2);
+        expect(wrapper.find('[data-test="awaiting-load-failed"]').exists()).toBe(false);
+        expect(wrapper.findAll('[data-test="awaiting-row"]')).toHaveLength(1);
+    });
+
     it('emits the payment of the row the visitor picked', async () => {
         answerAwaitingWith([aPayment({ id: 'pay-3', method: 'bank_transfer' })]);
         const wrapper = mount(AwaitingTransfersTable, { global: GLOBAL });
@@ -301,6 +321,42 @@ describe('PaymentsTable', () => {
 
         expect(toast).toHaveBeenCalledTimes(1);
     });
+
+    it('keeps the rows when a later read fails: the toast says it, not a panel', async () => {
+        const read = answerPaymentsWith([aPayment()]);
+        const wrapper = mount(PaymentsTable, { global: GLOBAL });
+        await flushPromises();
+        read.mockClear();
+        read.mockRejectedValue(new Error('network down'));
+
+        // Reset reads the page again whatever the filters.
+        await wrapper.get('[data-test="payments-search-reset"]').trigger('click');
+        await flushPromises();
+
+        expect(read).toHaveBeenCalledTimes(1);
+        expect(wrapper.find('[data-test="payments-load-failed"]').exists()).toBe(false);
+        expect(wrapper.findAll('[data-test="payment-row"]')).toHaveLength(1);
+    });
+
+    it('says the load failed, not "no payment matches", and reads again on Retry', async () => {
+        const store = usePaymentsStore();
+        const read = vi
+            .spyOn(store, 'fetchPaymentsPage')
+            .mockRejectedValueOnce(new Error('network down'));
+        answerPaymentsWith([aPayment()]);
+        const wrapper = mount(PaymentsTable, { global: GLOBAL });
+        await flushPromises();
+
+        expect(wrapper.find('[data-test="payments-load-failed"]').exists()).toBe(true);
+        expect(wrapper.text()).not.toContain('No payment matches these filters');
+
+        await wrapper.get('[data-test="payments-load-retry"]').trigger('click');
+        await flushPromises();
+
+        expect(read).toHaveBeenCalledTimes(2);
+        expect(wrapper.find('[data-test="payments-load-failed"]').exists()).toBe(false);
+        expect(wrapper.findAll('[data-test="payment-row"]')).toHaveLength(1);
+    });
 });
 
 describe('RefundsTable', () => {
@@ -317,6 +373,26 @@ describe('RefundsTable', () => {
         failureReason: 'lost_or_stolen_card',
         createdAt: '2026-03-04T10:00:00Z'
     };
+
+    it('says the load failed, not "no refund matches", and reads again on Retry', async () => {
+        const store = usePaymentsStore();
+        const read = vi
+            .spyOn(store, 'fetchRefundsPage')
+            .mockRejectedValueOnce(new Error('network down'));
+        answerRefundsWith([REFUND]);
+        const wrapper = mount(RefundsTable, { global: GLOBAL });
+        await flushPromises();
+
+        expect(wrapper.find('[data-test="refunds-load-failed"]').exists()).toBe(true);
+        expect(wrapper.text()).not.toContain('No refund matches these filters');
+
+        await wrapper.get('[data-test="refunds-load-retry"]').trigger('click');
+        await flushPromises();
+
+        expect(read).toHaveBeenCalledTimes(2);
+        expect(wrapper.find('[data-test="refunds-load-failed"]').exists()).toBe(false);
+        expect(wrapper.findAll('[data-test="refund-row"]')).toHaveLength(1);
+    });
 
     it('shows the refund, the reason it failed in words, and the provider reference', async () => {
         answerRefundsWith([REFUND]);

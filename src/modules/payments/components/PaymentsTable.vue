@@ -16,6 +16,7 @@ export default {
  * same screen must not share them. A row opens the payment's drawer.
  */
 import { computed, ref } from 'vue';
+import { TriangleAlert } from 'lucide-vue-next';
 import { useI18n } from 'vue-i18n';
 import { getCurrentLocale } from '@/i18n';
 import { storeToRefs } from 'pinia';
@@ -29,6 +30,7 @@ import { useListSearch } from '@/ui/composables/use-list-search.ts';
 import { useListUrlState } from '@/ui/composables/use-list-url-state.ts';
 import { useServerSort } from '@/ui/composables/use-server-sort.ts';
 import DataTable from '@/ui/organisms/DataTable.vue';
+import ListEmptyState from '@/ui/molecules/ListEmptyState.vue';
 import ListPagination from '@/ui/molecules/ListPagination.vue';
 import ListSearchActions from '@/ui/molecules/ListSearchActions.vue';
 import type { CoreDataTableHeader } from '@/ui/organisms/data-table-headers.ts';
@@ -102,7 +104,7 @@ const sortableKeys = sortFieldsOf(PaymentSortItem);
  * The page shown, the page count and the read of the page the current filters name; it runs on
  * mount and on every page change.
  */
-const { page, pageTotal, load } = usePagedTable(paymentsTotal, (pageNumber, pageSize) =>
+const { page, pageTotal, loadFailed, load } = usePagedTable(paymentsTotal, (pageNumber, pageSize) =>
     store.fetchPaymentsPage({
         page: pageNumber,
         pageSize,
@@ -327,8 +329,21 @@ const orderLink = useOrderLink();
             </form>
         </v-card>
 
+        <ListEmptyState
+            v-if="loadFailed && paymentsPage.length === 0 && !loading"
+            :title="t('payments-list-page.load-failed')"
+            :icon="TriangleAlert"
+            data-test="payments-load-failed"
+        >
+            <template #actions>
+                <v-btn variant="tonal" data-test="payments-load-retry" @click="load">
+                    {{ t('generic.retry') }}
+                </v-btn>
+            </template>
+        </ListEmptyState>
+
         <v-empty-state
-            v-if="paymentsPage.length === 0 && !loading"
+            v-else-if="paymentsPage.length === 0 && !loading"
             :title="t('payments-list-page.empty-payments')"
         />
 

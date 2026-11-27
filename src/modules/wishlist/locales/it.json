@@ -6,6 +6,7 @@
     "wishlist-page": {
         "page-title": "Lista dei desideri",
         "empty": "Non hai ancora salvato nulla",
+        "load-failed": "Impossibile caricare la lista dei desideri",
         "button-go-to-products": "Sfoglia i prodotti",
         "button-move-to-cart": "Sposta nel carrello",
         "button-remove": "Rimuovi",
