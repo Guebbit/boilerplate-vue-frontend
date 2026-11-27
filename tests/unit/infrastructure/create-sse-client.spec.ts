@@ -1,4 +1,4 @@
-// requires-module: notifications, observability
+// requires-module: none
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asStub } from '../../support/stub.ts';
 
@@ -291,7 +291,7 @@ describe('createSseClient', () => {
 
         it('opens a new source after 1 s, then 2 s, then 4 s', () =>
             import('@/infrastructure/create-sse-client').then(({ createSseClient }) => {
-                createSseClient('/notifications/stream', []);
+                createSseClient('/observability/events', []);
                 expect(EventSource).toHaveBeenCalledTimes(1);
 
                 closeForGood();
@@ -313,7 +313,7 @@ describe('createSseClient', () => {
 
         it('starts the waits again once a connection opens', () =>
             import('@/infrastructure/create-sse-client').then(({ createSseClient }) => {
-                createSseClient('/notifications/stream', []);
+                createSseClient('/observability/events', []);
                 closeForGood();
                 vi.advanceTimersByTime(1000);
                 closeForGood();
@@ -328,7 +328,7 @@ describe('createSseClient', () => {
 
         it('stays at the longest wait', () =>
             import('@/infrastructure/create-sse-client').then(({ createSseClient }) => {
-                createSseClient('/notifications/stream', []);
+                createSseClient('/observability/events', []);
                 for (let attempt = 0; attempt < 8; attempt += 1) {
                     closeForGood();
                     vi.advanceTimersByTime(30_000);
@@ -339,7 +339,7 @@ describe('createSseClient', () => {
 
         it('does nothing for an error on a source the browser is still retrying', () =>
             import('@/infrastructure/create-sse-client').then(({ createSseClient }) => {
-                createSseClient('/notifications/stream', []);
+                createSseClient('/observability/events', []);
 
                 source.readyState = 0;
                 source.emit('error', new Event('error'));
@@ -350,7 +350,7 @@ describe('createSseClient', () => {
 
         it('opens nothing once the caller has closed the client', () =>
             import('@/infrastructure/create-sse-client').then(({ createSseClient }) => {
-                const client = createSseClient('/notifications/stream', []);
+                const client = createSseClient('/observability/events', []);
                 closeForGood();
 
                 client.close();

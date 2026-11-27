@@ -1,4 +1,4 @@
-// requires-module: account, locales, tasks
+// requires-module: account, example, locales
 /**
  * Route → response-schema lookup — `src/infrastructure/http/response-schema-map.ts`.
  *
@@ -289,8 +289,8 @@ describe('operations this app actually imports', () => {
 const widgetRows: ResponseSchemaRoute[] = [
     { method: 'GET', pattern: /^\/widgets$/, schema: schemas.GetHealthResponse },
     { method: 'POST', pattern: /^\/widgets$/, schema: schemas.ListLocalesResponse },
-    { method: 'PUT', pattern: /^\/widgets$/, schema: schemas.ListTasksResponse },
-    { method: 'DELETE', pattern: /^\/widgets$/, schema: schemas.CreateContactTaskResponse },
+    { method: 'PUT', pattern: /^\/widgets$/, schema: schemas.ListExamplesResponse },
+    { method: 'DELETE', pattern: /^\/widgets$/, schema: schemas.CreateExampleResponse },
     {
         method: 'GET',
         pattern: /^\/widgets\/[^/]+\/detail$/,
@@ -299,7 +299,7 @@ const widgetRows: ResponseSchemaRoute[] = [
     {
         method: 'GET',
         pattern: /^\/widgets\/[^/]+$/,
-        schema: schemas.ResolveTaskResponse
+        schema: schemas.GetExampleByIdResponse
     }
 ];
 
@@ -323,12 +323,12 @@ describe('resolveResponseSchema', () => {
          */
         expect(resolveResponseSchema('GET', '/widgets')).toBe(schemas.GetHealthResponse);
         expect(resolveResponseSchema('POST', '/widgets')).toBe(schemas.ListLocalesResponse);
-        expect(resolveResponseSchema('PUT', '/widgets')).toBe(schemas.ListTasksResponse);
-        expect(resolveResponseSchema('DELETE', '/widgets')).toBe(schemas.CreateContactTaskResponse);
+        expect(resolveResponseSchema('PUT', '/widgets')).toBe(schemas.ListExamplesResponse);
+        expect(resolveResponseSchema('DELETE', '/widgets')).toBe(schemas.CreateExampleResponse);
     });
 
     it('resolves a parameterised route', () => {
-        expect(resolveResponseSchema('GET', `/widgets/${ID}`)).toBe(schemas.ResolveTaskResponse);
+        expect(resolveResponseSchema('GET', `/widgets/${ID}`)).toBe(schemas.GetExampleByIdResponse);
     });
 
     it('accepts a lowercase method', () => {
@@ -349,7 +349,7 @@ describe('resolveResponseSchema', () => {
         const widget = resolveResponseSchema('GET', `/widgets/${ID}`);
 
         expect(detail).toBe(schemas.GetLocaleDictionaryResponse);
-        expect(widget).toBe(schemas.ResolveTaskResponse);
+        expect(widget).toBe(schemas.GetExampleByIdResponse);
         expect(detail).not.toBe(widget);
     });
 
