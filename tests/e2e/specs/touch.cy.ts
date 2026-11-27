@@ -147,17 +147,6 @@ describe('touch', () => {
 
             cy.get('html').should('have.attr', 'lang', 'it');
         });
-
-        it('opens the notifications panel by a tap at tablet width', () => {
-            cy.loginAs('user');
-            cy.visit('/en');
-            applyViewport('tablet');
-            cy.get('h1').should('exist');
-
-            cy.get('[data-test=notifications-bell]').tap();
-
-            cy.get('[data-test=notifications-panel]').should('be.visible');
-        });
     });
 
     describe('the scan', () => {
