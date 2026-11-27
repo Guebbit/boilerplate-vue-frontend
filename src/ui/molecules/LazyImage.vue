@@ -190,14 +190,22 @@ const boxStyle = computed(() =>
             `loading` and `decoding` are the native pair, in preference to an IntersectionObserver:
             the browser's own heuristics account for scroll velocity and connection type, which an
             observer with a fixed root margin cannot.
+
+            The placeholder is an icon, not a photo: it is never cropped, and in a box larger than
+            6rem (a card cover) it stays icon-sized in the middle instead of filling the box.
         -->
         <img
             :src="displayedSource"
             :alt="isPlaceholder && alt !== '' ? t('image.placeholder-alt') : alt"
             :loading="eager ? 'eager' : 'lazy'"
             decoding="async"
-            class="relative size-full object-cover transition-opacity duration-300"
-            :class="thumbnailSource && !loaded ? 'opacity-0' : 'opacity-100'"
+            class="size-full transition-opacity duration-300"
+            :class="[
+                isPlaceholder
+                    ? 'absolute inset-0 m-auto max-h-24 max-w-24 object-contain'
+                    : 'relative object-cover',
+                thumbnailSource && !loaded ? 'opacity-0' : 'opacity-100'
+            ]"
             @load="loaded = true"
             @error="failed = true"
         />
