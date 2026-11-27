@@ -50,11 +50,11 @@ describe('AT11 · A staff member walks away', () => {
                 expect(activity.idleTimeoutSeconds).to.equal(undefined);
             });
 
-        cy.step('half an hour passes: no prompt, and the orders page still loads');
+        cy.step('half an hour passes: no prompt, and the profile page still loads');
         cy.travelEverywhere(PAST_IDLE_MS);
         cy.get(DIALOG).should('not.exist');
-        cy.navigateViaMenu('account', '/en/orders');
-        cy.location('pathname').should('equal', '/en/orders');
+        cy.navigateViaMenu('account', '/en/profile');
+        cy.location('pathname').should('equal', '/en/profile');
         cy.get('[data-test=user-menu]').should('exist');
     });
 
@@ -87,7 +87,7 @@ describe('AT11 · A staff member walks away', () => {
         cy.get('[data-test=user-menu]').should('exist');
 
         cy.step('ignored, the tab is signed out and sent to login, remembering the page');
-        cy.navigateViaMenu('account', '/en/orders');
+        cy.navigateViaMenu('account', '/en/profile');
         cy.travelEverywhere(PAST_IDLE_MS);
         cy.contains(ENDED).should('exist');
         cy.url().should('include', '/login').and('include', 'continue');
@@ -99,7 +99,7 @@ describe('AT11 · A staff member walks away', () => {
             // A staff account asks the code of its authenticator app next.
             if (totpSecret) answerChallengePage(totpSecret);
         });
-        cy.location('pathname').should('equal', '/en/orders');
+        cy.location('pathname').should('equal', '/en/profile');
 
         cy.step('the idled session is not listed, only this sign-in');
         cy.visit('/en/profile');
@@ -115,7 +115,7 @@ describe('AT11 · A staff member walks away', () => {
             cy.get(DIALOG).should('not.exist');
 
             cy.step('the next click is refused as idle, and the page says so');
-            cy.navigateViaMenu('account', '/en/orders');
+            cy.navigateViaMenu('account', '/en/profile');
             cy.contains(ENDED).should('exist');
             cy.get('#login-page').should('exist');
 

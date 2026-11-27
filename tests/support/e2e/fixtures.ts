@@ -69,6 +69,11 @@ interface WebhookSubscriptionLike {
     eventTypes: string[];
 }
 
+/** The `Example` field a spec reads off a row it created (structural, like {@link ProductLike}). */
+interface ExampleLike {
+    id: string;
+}
+
 /** The `ApiKey` fields the a11y sweep reads (structural, like {@link WebhookSubscriptionLike}). */
 interface ApiKeyLike {
     id: string;
@@ -217,6 +222,27 @@ declare global {
              * @param overrides - fields to send instead of, or beside, the defaults
              */
             mintApiKey(overrides?: Record<string, unknown>): Chainable<ApiKeyLike>;
+
+            /**
+             * Creates an `example` as admin, server-side, and yields it as the API serialised it.
+             * The `example` module is the one translatable subject every tier ships, so a spec
+             * that needs "an entity with a translations screen" makes one rather than finding a
+             * product the core cut does not have. `GET /examples` lists only the caller's own
+             * rows, so a seeded row is not something to look up.
+             *
+             * @param overrides - fields to send instead of, or beside, the defaults
+             */
+            createExample(overrides?: Record<string, unknown>): Chainable<ExampleLike>;
+
+            /**
+             * Gives an example translation rows, written through the door the translations screen
+             * itself uses. The screen opens one tab per existing row, so a spec that wants a
+             * language to edit, or a sweep that wants an open panel, seeds it first.
+             *
+             * @param id - the example's id
+             * @param titles - the translated title per locale tag
+             */
+            seedExampleTranslations(id: string, titles: Record<string, string>): Chainable<unknown>;
         }
     }
 }
@@ -380,14 +406,36 @@ Cypress.Commands.add('createWebhookSubscription', (overrides: Record<string, unk
     )
 );
 
+Cypress.Commands.add('createExample', (overrides: Record<string, unknown> = {}) =>
+    adminApi<ExampleLike>('/examples', 'POST', {
+        // Unique per test, so a title assertion cannot pass on a row some other case created.
+        title: `e2e ${asStub<CypressWithRunnableState>(Cypress).state('runnable').id}`,
+        body: 'Created by an end-to-end spec.',
+        ...overrides
+    })
+);
+
+Cypress.Commands.add('seedExampleTranslations', (id: string, titles: Record<string, string>) =>
+    adminApi(
+        `/locales/translations/example/${id}`,
+        'PATCH',
+        Object.fromEntries(
+            Object.entries(titles).map(([tag, title]) => [
+                tag,
+                { fields: { title }, origin: 'human' }
+            ])
+        )
+    )
+);
+
 Cypress.Commands.add('mintApiKey', (overrides: Record<string, unknown> = {}) =>
     adminApi<ApiKeyLike>('/api-keys', 'POST', {
         /**
-         * Unique per test; `display:Product` is a real declared tenant key — an invented
+         * Unique per test; `display:Locale` is a real declared tenant key — an invented
          * string, or the ungranted `products.read`, is a 422, mint's own floor.
          */
         name: `e2e ${asStub<CypressWithRunnableState>(Cypress).state('runnable').id}`,
-        permissions: ['display:Product'],
+        permissions: ['display:Locale'],
         // Every key expires, at most a year ahead — the mint refuses a request without one.
         expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
         ...overrides

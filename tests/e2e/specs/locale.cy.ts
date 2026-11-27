@@ -23,10 +23,10 @@ describe('Italian locale', () => {
     });
 
     it('renders page copy in Italian, not the fallback', () => {
-        cy.visit('/it');
+        cy.visit('/it/legal');
 
-        cy.get('#home-page').should('exist');
-        cy.get('h2').should('contain.text', 'Benvenuto nel tuo boilerplate Vue');
+        cy.get('#static-page-legal').should('exist');
+        cy.get('h1').should('contain.text', 'Note legali');
     });
 
     it('renders form labels in Italian', () => {
@@ -90,16 +90,16 @@ describe('switching the language in place', () => {
     });
 
     it('re-translates the current page and moves the URL under the new locale', () => {
-        cy.visit('/en');
-        cy.contains('Welcome to your Vue boilerplate').should('exist');
+        cy.visit('/en/legal');
+        cy.get('h1').should('contain.text', 'Legal notice');
 
         cy.get('[data-test=language-switcher]').first().click();
         cy.get('[data-test=language-option-it]').click();
 
         cy.get('html').should('have.attr', 'lang', 'it');
         cy.url().should('include', '/it');
-        cy.contains('Benvenuto nel tuo boilerplate Vue').should('exist');
-        cy.contains('Welcome to your Vue boilerplate').should('not.exist');
+        cy.get('h1').should('contain.text', 'Note legali');
+        cy.get('h1').should('not.contain.text', 'Legal notice');
     });
 });
 

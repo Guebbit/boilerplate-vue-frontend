@@ -11,14 +11,15 @@ the backend. The backend's `docs/build/fork-tiers.md` is the twin of this page.
 
 ## What runs where
 
-| Trigger                                        | Where it runs                                                                   |
-| ---------------------------------------------- | ------------------------------------------------------------------------------- |
-| Push (`ci`, `codeql`, `image-scan`)            | The branch pushed: `main`, `core` or `demo-shop`.                               |
-| Pull request                                   | Its own head, paired with the backend branch named like the PR's **base**.      |
-| `audit`, `codeql`, `image-scan` cron           | All three tiers: one matrix job each, `ref:` set to the tier.                   |
-| `order-random` cron                            | A matrix over `core` and `demo-shop`; the empty `main` has no tests to shuffle. |
-| `e2e-live`, `lighthouse`, `visual`, `mutation` | `demo-shop` only: the full tree, against the backend's `demo-shop`.             |
-| Dependabot version updates                     | `target-branch` entries for `core` and `demo-shop` beside the default branch.   |
+| Trigger                                        | Where it runs                                                                                     |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Push (`ci`, `codeql`, `image-scan`)            | The branch pushed: `main`, `core` or `demo-shop`.                                                 |
+| Pull request                                   | Its own head, paired with the backend branch named like the PR's **base**.                        |
+| `audit`, `codeql`, `image-scan` cron           | All three tiers: one matrix job each, `ref:` set to the tier.                                     |
+| `publish-image` (`ci`)                         | Push to `core` or `demo-shop` only, never `main`: `<branch>-<sha>` and the moving `<branch>` tag. |
+| `order-random` cron                            | A matrix over `core` and `demo-shop`; the empty `main` has no tests to shuffle.                   |
+| `e2e-live`, `lighthouse`, `visual`, `mutation` | `demo-shop` only: the full tree, against the backend's `demo-shop`.                               |
+| Dependabot version updates                     | `target-branch` entries for `core` and `demo-shop` beside the default branch.                     |
 
 A cron schedule runs the workflow file of the **default branch** (`main`). That is why every scheduled
 job names the tier it checks out instead of trusting `github.ref`.

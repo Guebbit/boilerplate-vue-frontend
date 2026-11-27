@@ -44,6 +44,19 @@ time; that is the operator's check, and stays alert-only
 Every Monday `image-scan.yml` re-scans the digest `latest` points at, so a CVE disclosed after the
 release is found without a new release. There is no `latest` before the first release: only a registry "not found" answer then makes the job say so and pass. Any other error (login, permission, network) fails it.
 
+## Tier images
+
+The `core` and `demo-shop` branches also publish an image on every green push, by a path that has nothing
+to do with a release: the `publish-image` job in `ci.yml`. It pushes `boilerplate-frontend:<branch>-<sha>`
+and the moving `boilerplate-frontend:<branch>`, with no git tag and no GitHub Release. `release.yml` and the
+`vX` and `latest` tags above are not involved.
+
+- It needs the registry settings: the variable `IMAGE_REGISTRY` (host and namespace), the variable
+  `IMAGE_REGISTRY_USER` and the secret `IMAGE_REGISTRY_TOKEN`. With `IMAGE_REGISTRY` unset the job is skipped, not failed.
+- A scan of the pushed digest is report only; it never holds a merge back.
+- Every Monday `image-scan.yml` re-scans the digest each moving `<branch>` tag points at, one cell per tier. A
+  missing tag, a login error or a fixable High finding turns that cell red and opens the tracking issue.
+
 ## When `scan` is red
 
 A red scan stops before the tag, and the release PR stays `autorelease: pending`.

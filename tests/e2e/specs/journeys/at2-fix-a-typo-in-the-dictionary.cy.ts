@@ -2,7 +2,7 @@
 /**
  * @module
  * AT2 · Fix a typo in the dictionary. An editor works the dictionary board, where every language
- * is a column: they fix a Spanish string and the storefront shows it, clear it and the storefront
+ * is a column: they fix a Spanish string and the legal notice shows it, clear it and the legal notice
  * falls back to English (Spanish ships no file, so English is the only thing left), complete a
  * new key in all five languages so the "incomplete only" switch drops it, and replace Spanish's
  * dictionary from a file, which removes what the file does not name but leaves the API's own
@@ -12,14 +12,14 @@
  * and to English only where it does not: Spanish is the language with nothing shipped.
  */
 
-/** The key the typo fix and the clear are made on: a string the home page hero shows. */
-const HERO_KEY = 'shop-landing.hero-title';
+/** The key the typo fix and the clear are made on: the title of the legal notice, a page core ships. */
+const HERO_KEY = 'static-pages.legal.title';
 
-/** What the storefront says in English when Spanish has no override. */
-const HERO_ENGLISH = 'Welcome to your Vue boilerplate';
+/** What the legal notice says in English when Spanish has no override. */
+const HERO_ENGLISH = 'Legal notice';
 
 /** The corrected Spanish string. */
-const HERO_SPANISH = 'Bienvenido a tu plantilla Vue';
+const HERO_SPANISH = 'Aviso legal';
 
 /** A key that exists nowhere yet, completed in every language. */
 const NEW_KEY = 'e2e.at2.typo';
@@ -58,7 +58,7 @@ describe('AT2 · Fix a typo in the dictionary', () => {
     });
 
     it('edits a cell, clears it back to English, completes a key and replaces a dictionary', () => {
-        cy.step('the board opens on the frontend dictionary; Spanish has no hero string yet');
+        cy.step('the board opens on the frontend dictionary; Spanish has no legal title yet');
         cy.loginAs('editor');
         cy.visit('/en/locales/dictionary');
         filterBoardTo(HERO_KEY);
@@ -73,11 +73,11 @@ describe('AT2 · Fix a typo in the dictionary', () => {
             .filter('[data-state=entry]')
             .should('have.length', 1);
 
-        cy.step('the storefront shows the corrected Spanish');
-        cy.visit('/es');
-        cy.get('h2').should('contain.text', HERO_SPANISH);
+        cy.step('the legal notice shows the corrected Spanish');
+        cy.visit('/es/legal');
+        cy.get('h1').should('contain.text', HERO_SPANISH);
 
-        cy.step('clearing the cell asks first, then the storefront falls back to English');
+        cy.step('clearing the cell asks first, then the legal notice falls back to English');
         cy.visit('/en/locales/dictionary');
         filterBoardTo(HERO_KEY);
         // The icon shows on hover only, hence the force: the press itself is what is under test.
@@ -89,8 +89,8 @@ describe('AT2 · Fix a typo in the dictionary', () => {
         cy.get(`[data-test=dictionary-cell][data-key="${HERO_KEY}"]`)
             .filter('[data-state=entry]')
             .should('not.exist');
-        cy.visit('/es');
-        cy.get('h2').should('contain.text', HERO_ENGLISH);
+        cy.visit('/es/legal');
+        cy.get('h1').should('contain.text', HERO_ENGLISH);
 
         cy.step('a new key completed in every language leaves the "incomplete only" view');
         cy.visit('/en/locales/dictionary');

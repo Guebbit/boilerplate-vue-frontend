@@ -8,13 +8,15 @@ name: CI
 # a red square names the thing that broke (formatting? contract? e2e?) without anyone opening a
 # log. The trade is repeated checkout/setup/install boilerplate in each.
 #
-# The jobs fall into four groups:
+# The jobs fall into five groups:
 #   - style           commitlint, lint, prettier
 #   - contract        check — the spec is a copy of the backend's, and the paired backend still
 #                     agrees with it (the generated code is not committed: `npm ci` rebuilds it)
 #   - correctness     typecheck, build, test-unit, test-e2e
 #   - supply chain    audit — report-only: it is not in the `ci` job's `needs:`; the same audit
 #                     also runs weekly in audit.yml, which opens an issue when it goes red
+#   - publishing      publish-image — pushes the tier's image once `ci` is green; off until a
+#                     registry is set, and not in the `ci` job's `needs:`
 #
 # The slow and non-hermetic suites live in their own workflows: e2e-live.yml (against a real
 # backend; this file calls it as the `test-e2e-live` job and it also runs nightly) and
@@ -642,3 +644,134 @@ jobs:
               with:
                   results: ${{ join(needs.*.result, ',') }}
                   workflow-name: 'CI'
+
+    publish-image:
+        # Builds the production image ONCE per push to a published tier (`core`, `demo-shop`; the empty
+        # `main` publishes nothing) and pushes it, so a deploy pulls the exact bytes CI proved by digest
+        # instead of rebuilding on the host. Switched OFF until a registry exists: with `vars.IMAGE_REGISTRY`
+        # unset the job is skipped, not failed, and a run shows it as skipped. Any OCI registry works; none is
+        # named here on purpose. `release.yml` is a separate path (GHCR, release tags) and is not touched.
+        # Inputs (repository settings, set once a registry is picked):
+        #   vars.IMAGE_REGISTRY         host and namespace, e.g. `registry.example/team`
+        #   vars.IMAGE_REGISTRY_USER    the login name
+        #   secrets.IMAGE_REGISTRY_TOKEN the login token or password
+        # Needs `ci` (the whole merge gate) and `docker-image` (the production image starts). Runbook: the
+        # paired backend's `boilerplate-node-backend/docs/operate/deploy-and-rollback.md`, "With a registry".
+        # Tags: `<branch>-<sha>` (immutable in practice) and the moving `<branch>`, which the Monday re-scan
+        # in image-scan.yml reads. docs/build/fork-tiers.md
+        # Not in the `ci` job's `needs:`: a registry outage must never turn the merge gate red. `ci` runs with
+        # `if: always()`, so the `needs.ci.result == 'success'` term below is what holds the publish back.
+        # After the push: a signed provenance attestation on the digest, and a REPORT-ONLY scan of it
+        # (alert, never gate: this repo publishes on every push to a tier and has no release to hold back).
+        # The paired backend's `boilerplate-node-backend/docs/operate/deployment-hardening.md`, "Supply-chain provenance".
+        if: >-
+            github.event_name == 'push'
+            && contains(fromJSON('["refs/heads/core","refs/heads/demo-shop"]'), github.ref)
+            && vars.IMAGE_REGISTRY != ''
+            && needs.ci.result == 'success' && needs.docker-image.result == 'success'
+        needs:
+            - ci
+            - docker-image
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        permissions:
+            contents: read
+            id-token: write # the signing identity of the attestation (Sigstore, keyless)
+            attestations: write # the attestation itself
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false # no step after the checkout needs the token on disk
+
+            # Buildx: the default docker driver cannot write SBOM attestations.
+            # https://github.com/docker/setup-buildx-action
+            - name: Set up Buildx
+              uses: docker/setup-buildx-action@594f3bf4285d9ea8dc53c9a0c9c4092420091003 # v4.4.0
+
+            # Logs in to the registry named by `registry`; the token never reaches a build step.
+            # https://github.com/docker/login-action
+            - name: Log in to the registry
+              uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+              with:
+                  registry: ${{ vars.IMAGE_REGISTRY }}
+                  username: ${{ vars.IMAGE_REGISTRY_USER }}
+                  password: ${{ secrets.IMAGE_REGISTRY_TOKEN }}
+
+            # The ISO week is the build's `APK_REFRESH`: a cache key that makes the Dockerfile's
+            # `apk upgrade` layer re-run once a week.
+            - name: Resolve the week
+              id: week
+              run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+
+            # `file`: the production Dockerfile. `push`: send it. `sbom`: attach the software bill of
+            # materials to the image. `provenance: false`: BuildKit's own provenance is unsigned; the signed one
+            # is the attestation step below. `build-args`: see the week above.
+            # https://github.com/docker/build-push-action
+            - name: Build and push
+              id: push
+              uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+              with:
+                  context: .
+                  file: docker/Dockerfile.production
+                  push: true
+                  provenance: false
+                  sbom: true
+                  build-args: |
+                      APK_REFRESH=${{ steps.week.outputs.week }}
+                  tags: |
+                      ${{ vars.IMAGE_REGISTRY }}/boilerplate-frontend:${{ github.ref_name }}-${{ github.sha }}
+                      ${{ vars.IMAGE_REGISTRY }}/boilerplate-frontend:${{ github.ref_name }}
+
+            # Signed SLSA build provenance on the digest (never a tag), pushed next to the image in the
+            # registry (`push-to-registry`) so any OCI registry carries it. `create-storage-record: false`:
+            # GitHub's own artifact-metadata record is not needed and would ask for one more permission.
+            # Needs a registry that accepts OCI referrers and, on GitHub, a repository allowed to attest.
+            # https://github.com/actions/attest-build-provenance
+            - name: Sign the image with build provenance
+              uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+              with:
+                  subject-name: ${{ vars.IMAGE_REGISTRY }}/boilerplate-frontend
+                  subject-digest: ${{ steps.push.outputs.digest }}
+                  push-to-registry: true
+                  create-storage-record: false
+
+            # Report only: the table lands in the run's summary and never fails the job. A finding in a
+            # base-image package must not block the merge that published it; the Monday re-scan in
+            # image-scan.yml opens the issue. Grype pulls the digest from the registry (`registry:`),
+            # using the login above.
+            # https://github.com/anchore/scan-action
+            - name: Scan the pushed digest with Grype (report only)
+              uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+              with:
+                  image: registry:${{ vars.IMAGE_REGISTRY }}/boilerplate-frontend@${{ steps.push.outputs.digest }}
+                  fail-build: false
+                  severity-cutoff: high
+                  only-fixed: true
+                  output-format: table
+                  output-file: grype-report.txt
+
+            - name: Show the scan in the job summary
+              if: always()
+              run: |
+                  {
+                    echo '### Pushed image: fixable High or worse (report only)'
+                    echo '```'
+                    cat grype-report.txt 2>/dev/null || echo 'no report written'
+                    echo '```'
+                  } >> "$GITHUB_STEP_SUMMARY"
+
+            # The digest is what a deploy should pull: a tag can move, a digest cannot.
+            - name: Print the digest
+              env:
+                  REF: ${{ vars.IMAGE_REGISTRY }}/boilerplate-frontend@${{ steps.push.outputs.digest }}
+              run: |
+                  {
+                    echo '### Pushed image'
+                    echo
+                    echo 'Pull it by digest:'
+                    echo
+                    echo '```'
+                    echo "$REF"
+                    echo '```'
+                  } >> "$GITHUB_STEP_SUMMARY"

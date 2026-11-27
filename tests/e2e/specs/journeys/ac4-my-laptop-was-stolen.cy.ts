@@ -43,10 +43,10 @@ describe('AC4 · My laptop was stolen', () => {
     });
 
     it('the stolen device is cut at once and cannot renew its session', () => {
-        cy.step('this tab is the stolen laptop, open on the profile');
+        cy.step('this tab is the stolen laptop, open on the home page');
         cy.loginAs('user');
-        cy.navigateViaMenu('account', '/en/profile');
-        cy.get('#profile-page').should('exist');
+        cy.visit('/en');
+        cy.location('pathname').should('equal', '/en');
 
         loginDevice('user').then((owner) => {
             cy.step('the owner logs out everywhere from their own device');
@@ -56,7 +56,7 @@ describe('AC4 · My laptop was stolen', () => {
 
             cy.step('the tab’s session is already dead: its next click is refused');
             cy.intercept('POST', '**/account/refresh').as('refresh');
-            cy.navigateViaMenu('account', '/en/orders');
+            cy.navigateViaMenu('account', '/en/profile');
             // Only `jwt` mode tries to renew first; a `cookie` session has nothing to renew.
             cy.env(['sessionMode']).then(({ sessionMode }) => {
                 if (sessionMode === 'jwt')

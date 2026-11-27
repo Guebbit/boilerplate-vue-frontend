@@ -4,22 +4,20 @@
  * AT1 · Launch a new language. An editor registers German switched off, fills its dictionary
  * three ways (one key by hand, a JSON import that merges, an inline edit), trims it, exports it
  * back, then switches it on: a guest sees it in the switcher and reads a German string on the
- * storefront, and a product's German text, drafted while it was off, shows on the product page.
- * Last, the fallback `en` refuses to be deleted and the new language deletes.
+ * legal notice. Last, the fallback `en` refuses to be deleted and the new language deletes. A
+ * product's German text, drafted while it was off, is the shop half: `at1b-…`.
  *
  * The editor holds every `locales.any.*` key (`shared/rules/authorization-roles.yaml`), so this is
  * their story, not the admin's. An editor also READS inactive languages, which is why the
  * "not offered yet" check is made as a guest, not from the editor's own switcher.
  */
 
-import { loginDevice, requestAsDevice } from '../../../support/e2e/harness';
-
 /** The language this story launches: a tag the seed does not know and the app ships no file for. */
 const TAG = 'de';
 
 /** What the JSON import brings: two nested keys, in the shape a translator's file has. */
 const IMPORTED = {
-    'shop-landing': { 'hero-title': 'Willkommen in Ihrem Vue-Boilerplate' },
+    'static-pages': { legal: { title: 'Impressum' } },
     generic: { reset: 'Zuruecksetzen' }
 };
 
@@ -163,11 +161,11 @@ describe('AT1 · Launch a new language', () => {
         cy.step('the export is exactly what is stored');
         cy.get('[data-test=entries-export]').click();
         downloadedExport().should('deep.equal', {
-            'shop-landing': IMPORTED['shop-landing'],
+            'static-pages': IMPORTED['static-pages'],
             generic: { reset: EDITED_RESET }
         });
 
-        cy.step('switched on, it is offered to a guest and renders on the storefront');
+        cy.step('switched on, it is offered to a guest and renders the legal notice');
         cy.visit('/en/locales');
         cy.get(`[data-language=${TAG}] [data-test=row-activate]`).click();
         cy.get(`[data-language=${TAG}] [data-test=row-deactivate]`).should('exist');
@@ -177,78 +175,13 @@ describe('AT1 · Launch a new language', () => {
         cy.get('[data-test=language-switcher]').first().click();
         cy.get(`[data-test=language-option-${TAG}]`).click();
         cy.url().should('include', `/${TAG}`);
-        cy.get('h2').should('contain.text', IMPORTED['shop-landing']['hero-title']);
-
-        cy.step('with German on, the default language is the product itself, never a translation');
-        cy.loginAs('editor');
-        const originalTitle = `AT1 product ${String(Date.now())}`;
-        cy.createProduct({ title: originalTitle }).then((product) => {
-            cy.visit(`/en/locales/translations/product/${product.id}`);
-            // The translations screen offers no tab for the default language.
-            cy.get('#entity-translations-page').should('exist');
-            cy.get('[data-test=translation-tab-en]').should('not.exist');
-            loginDevice('editor').then((device) => {
-                requestAsDevice(device, 'PATCH', `/locales/translations/product/${product.id}`, {
-                    en: { fields: { title: 'Replaced' }, origin: 'human' }
-                })
-                    .its('status')
-                    .should('equal', 422);
-            });
-            cy.apiAs<{ title: string }>('editor', 'GET', `/products/${product.id}`)
-                .its('title')
-                .should('equal', originalTitle);
-
-            cy.step('with German switched off, an editor can still draft German text');
-            cy.visit('/en/locales');
-            cy.get(`[data-language=${TAG}] [data-test=row-deactivate]`).click();
-            cy.get(`[data-language=${TAG}] [data-test=row-activate]`).should('exist');
-            // A draft: the write is taken, and the public reads leave an inactive language out.
-            loginDevice('editor').then((device) => {
-                requestAsDevice(device, 'PATCH', `/locales/translations/product/${product.id}`, {
-                    [TAG]: { fields: { title: 'Hundekorb 2' }, origin: 'human' }
-                })
-                    .its('status')
-                    .should('equal', 200);
-            });
-            // The editor previews the draft: the switcher marks it, and the page reads the German title.
-            cy.visit('/en');
-            cy.get('[data-test=language-switcher]').first().click();
-            cy.get(`[data-test=language-draft-${TAG}]`).should('exist');
-            cy.visit(`/${TAG}/products/${product.id}`);
-            cy.contains('Hundekorb 2').should('exist');
-            // A guest asking for the draft language gets the fallback text, labelled as English.
-            cy.env(['apiUrl'])
-                .then(({ apiUrl }) =>
-                    cy.task<{
-                        body: { title: string };
-                        headers: Record<string, string>;
-                    }>('guestApi', {
-                        apiUrl: String(apiUrl),
-                        path: `/products/${product.id}`,
-                        headers: { 'Accept-Language': TAG }
-                    })
-                )
-                .then((response) => {
-                    expect(response.body.title).not.to.equal('Hundekorb 2');
-                    expect(response.headers['content-language']).to.equal('en');
-                });
-            cy.visit('/en/locales');
-            // Switched back on so the deletion below keeps its place in the story.
-            cy.get(`[data-language=${TAG}] [data-test=row-activate]`).click();
-            cy.get(`[data-language=${TAG}] [data-test=row-deactivate]`).should('exist');
-
-            /**
-             * The language has rows and no deployed file, and it is served all the same: one
-             * language per request, so the product text drafted above reaches the page now.
-             */
-            cy.step('with German back on, the product page reads the German title');
-            cy.visit(`/${TAG}/products/${product.id}`);
-            cy.contains('Hundekorb 2').should('exist');
-        });
+        cy.visit(`/${TAG}/legal`);
+        cy.get('h1').should('contain.text', IMPORTED['static-pages'].legal.title);
 
         cy.step(
             'the fallback language offers no deletion, the new one is deleted while still live'
         );
+        cy.loginAs('editor');
         cy.visit('/en/locales');
         // The server's flags decide: the fallback has neither a delete nor a deactivate button.
         cy.get('[data-language=en] [data-test=row-delete]').should('not.exist');

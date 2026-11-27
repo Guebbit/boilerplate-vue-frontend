@@ -19,7 +19,6 @@
         "src/modules/example/tests/e2e/roles.cy.ts": 17,
         "src/modules/locales/tests/e2e/a11y.cy.ts": 27,
         "src/modules/locales/tests/e2e/actions.cy.ts": 8,
-        "src/modules/locales/tests/e2e/entity-translations.cy.ts": 10,
         "src/modules/locales/tests/e2e/roles.cy.ts": 23,
         "src/modules/observability/tests/e2e/a11y.cy.ts": 23,
         "src/modules/observability/tests/e2e/realtime.cy.ts": 8,
@@ -68,7 +67,6 @@
         "tests/e2e/specs/layout-checks.cy.ts": 6,
         "tests/e2e/specs/locale.cy.ts": 16,
         "tests/e2e/specs/resilience.cy.ts": 10,
-        "tests/e2e/specs/sitemap-addresses.cy.ts": 13,
         "tests/e2e/specs/touch.cy.ts": 25,
         "tests/e2e/specs/uploads.cy.ts": 8
     },
@@ -92,7 +90,6 @@
         "src/modules/example/tests/e2e/roles.cy.ts": 17,
         "src/modules/locales/tests/e2e/a11y.cy.ts": 27,
         "src/modules/locales/tests/e2e/actions.cy.ts": 8,
-        "src/modules/locales/tests/e2e/entity-translations.cy.ts": 10,
         "src/modules/locales/tests/e2e/roles.cy.ts": 23,
         "src/modules/observability/tests/e2e/a11y.cy.ts": 23,
         "src/modules/observability/tests/e2e/realtime.cy.ts": 8,
@@ -141,7 +138,6 @@
         "tests/e2e/specs/layout-checks.cy.ts": 6,
         "tests/e2e/specs/locale.cy.ts": 16,
         "tests/e2e/specs/resilience.cy.ts": 10,
-        "tests/e2e/specs/sitemap-addresses.cy.ts": 13,
         "tests/e2e/specs/touch.cy.ts": 25,
         "tests/e2e/specs/uploads.cy.ts": 8
     }
