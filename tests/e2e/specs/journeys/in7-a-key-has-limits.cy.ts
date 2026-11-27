@@ -22,7 +22,7 @@ const NOT_THE_ADMINS = 'read:ObservabilitySnapshot';
 const GIVEN = 'create:WebhookSubscription';
 
 /** What the subscribed event's stream needs: a webhook can only carry events its writer may read. */
-const READS_THE_EVENT = 'display:Order';
+const READS_THE_EVENT = 'read:User';
 
 /** A name for the key, unique enough that two runs on one backend never read each other's row. */
 const KEY_NAME = `in7-writer-${String(Date.now())}`;
@@ -76,7 +76,7 @@ describe('IN7 · A key has limits', () => {
                 cy.step('it makes the write it was given');
                 requestWithKey(secret, 'POST', '/webhooks/subscriptions', {
                     url: subscribed,
-                    eventTypes: ['order.created']
+                    eventTypes: ['user.updated']
                 })
                     .its('status')
                     .should('equal', 201);
@@ -115,7 +115,7 @@ describe('IN7 · A key has limits', () => {
                     cy.travel(2 * HOUR_MS);
                     requestWithKey(secret, 'POST', '/webhooks/subscriptions', {
                         url: `${subscribed}-late`,
-                        eventTypes: ['order.created']
+                        eventTypes: ['user.updated']
                     })
                         .its('status')
                         .should('equal', 401);
