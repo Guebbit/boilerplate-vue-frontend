@@ -60,13 +60,14 @@ const normalizedMessage = computed(() =>
             </h1>
         </PageHeader>
 
-        <v-empty-state :title="status" :text="normalizedMessage">
+        <v-empty-state :title="normalizedMessage">
             <template #media>
                 <SearchX :size="72" class="text-primary" aria-hidden="true" />
             </template>
             <template #actions>
                 <v-btn color="primary" :to="routerLinkI18n({ name: 'Home' })">
-                    {{ t('navigation.label-home') }}
+                    <!-- Own `text-transform`: the dictionary's label is lowercase, as in the nav. -->
+                    <span class="capitalize">{{ t('navigation.label-home') }}</span>
                 </v-btn>
             </template>
         </v-empty-state>

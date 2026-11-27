@@ -1,8 +1,8 @@
 /**
  * @module
- * Mounts the real user detail page against a real, memory-history router — same template as
- * `orders/tests/order-view.spec.ts`. Scoped to one thing: the "History" link only renders for a
- * visitor who actually holds `read:AuditLog` (CASL subject `AuditLog`).
+ * Mounts the real user detail page against a real, memory-history router. Scoped to one thing:
+ * the "History" link only renders for a visitor who actually holds `read:AuditLog` (CASL subject
+ * `AuditLog`).
  * `watchUser` is stubbed so the store's own fetch never runs; the user is seeded directly into
  * the dictionary instead.
  */

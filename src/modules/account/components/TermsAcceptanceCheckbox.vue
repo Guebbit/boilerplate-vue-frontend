@@ -41,14 +41,19 @@ const accepted = defineModel<boolean>({ default: false });
                 <template #terms>
                     <RouterLink
                         :to="routerLinkI18n({ name: 'StaticTerms' })"
-                        class="underline"
+                        class="text-link underline"
                         @click.stop
                     >
                         {{ t('static-pages.terms.title') }}
                     </RouterLink>
                 </template>
                 <template #privacy>
-                    <RouterLink v-if="privacyLink" :to="privacyLink" class="underline" @click.stop>
+                    <RouterLink
+                        v-if="privacyLink"
+                        :to="privacyLink"
+                        class="text-link underline"
+                        @click.stop
+                    >
                         {{ t('static-pages.privacy.title') }}
                     </RouterLink>
                     <template v-else>{{ t('static-pages.privacy.title') }}</template>

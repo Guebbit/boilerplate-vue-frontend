@@ -187,13 +187,13 @@ onMounted(() => {
 
 <template>
     <div id="oauth-callback-page">
-        <v-card v-if="errorMessage" class="mx-auto mt-16 w-full max-w-md p-8 text-center">
+        <v-card v-if="errorMessage" class="narrow-column max-w-md p-8 text-center">
             <p class="mb-4">{{ errorMessage }}</p>
             <RouterLink :to="routerLinkI18n({ name: 'Login' })" class="text-link underline">
                 {{ t('oauth.callback-page.link-back-to-login') }}
             </RouterLink>
         </v-card>
-        <div v-else class="mx-auto mt-16 flex w-full max-w-md justify-center p-8">
+        <div v-else class="narrow-column flex max-w-md justify-center p-8">
             <v-progress-circular indeterminate color="primary" />
         </div>
     </div>

@@ -357,17 +357,17 @@ watch(abilitiesSignal, () => {
         <v-footer
             tag="footer"
             border="t"
-            class="flex-col justify-center gap-2 py-4 text-sm"
+            class="flex-none flex-col justify-center gap-2 py-4 text-sm"
             :style="toastHeight ? { paddingBottom: 'var(--toast-reserve)' } : undefined"
         >
             <nav
-                class="flex flex-wrap justify-center gap-4"
+                class="flex flex-wrap justify-center gap-x-4"
                 :aria-label="t('navigation.label-legal')"
             >
                 <RouterLink
                     v-for="link in legalLinks"
                     :key="'footer-' + link.page"
-                    class="inline-flex min-h-11 items-center underline opacity-80 sm:min-h-0"
+                    class="inline-flex min-h-11 items-center text-link underline sm:min-h-0"
                     :to="link.to"
                 >
                     {{ t(`static-pages.${link.page}.title`) }}
@@ -376,7 +376,7 @@ watch(abilitiesSignal, () => {
                 <button
                     v-if="analyticsConsentEnabled"
                     type="button"
-                    class="inline-flex min-h-11 cursor-pointer items-center border-0 bg-transparent p-0 text-on-surface underline opacity-80 sm:min-h-0"
+                    class="inline-flex min-h-11 cursor-pointer items-center border-0 bg-transparent p-0 text-link underline sm:min-h-0"
                     data-test="privacy-choices-link"
                     @click="analyticsConsent.reopen()"
                 >

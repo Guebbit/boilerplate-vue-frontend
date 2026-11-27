@@ -259,7 +259,7 @@ describe('useUsersStore', () => {
         });
 
         /**
-         * The same rule `products/store.ts` already enforces for its own `imageUrl`: the LOCAL
+         * The rule for the image URL: the LOCAL
          * `User` never holds a `null` image, only a real value or absence, so an in-flight clear
          * must not null out the cached one ahead of the response that actually confirms it.
          */

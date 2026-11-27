@@ -192,7 +192,7 @@ const handleRevoke = (apiKey: ApiKey) =>
             </template>
 
             <template #[`item.permissions`]="{ item }">
-                <div class="flex flex-wrap gap-1">
+                <div class="flex flex-wrap gap-1 py-2">
                     <v-chip
                         v-for="permission in item.permissions"
                         :key="permission"

@@ -304,7 +304,7 @@ onMounted(() => {
                 <BookOpenText :size="16" class="mr-1" aria-hidden="true" />
                 {{ t('locales-list-page.button-dictionary') }}
             </v-btn>
-            <v-btn color="primary" data-test="language-create" @click="openCreate">
+            <v-btn color="secondary" data-test="language-create" @click="openCreate">
                 <Plus :size="16" class="mr-1" aria-hidden="true" />
                 {{ t('locales-list-page.button-create') }}
             </v-btn>
@@ -398,7 +398,7 @@ onMounted(() => {
                 -->
                 <div
                     v-if="item.source !== 'static'"
-                    class="flex flex-wrap gap-1"
+                    class="flex flex-wrap gap-1 py-2"
                     :data-language="item.tag"
                 >
                     <v-btn

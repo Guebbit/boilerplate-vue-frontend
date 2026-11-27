@@ -190,7 +190,7 @@ const handleSecretDone = () => {
                 :hint="t('webhook-create-page.hint-url')"
                 persistent-hint
                 v-bind="fieldErrorProps(showErrors ? formErrors.url : [])"
-                class="mb-2"
+                class="mb-4"
             />
             <v-text-field
                 v-model="form.description"

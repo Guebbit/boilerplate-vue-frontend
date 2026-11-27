@@ -3,8 +3,8 @@
  * Unit tests for the SSE composable behind the observability dashboard, driven by a mocked
  * `createSseClient` rather than a real `EventSource`: what this file owns is the wiring — which
  * url is opened, which store action each event name reaches, and that the module-level singleton
- * is torn down before a second connection replaces it. The transport itself is
- * `tests/unit/infrastructure/create-sse-client.spec.ts`.
+ * is torn down before a second connection replaces it. The transport's own spec is on
+ * demo-shop and main.
  *
  * Every case re-imports the module through `vi.resetModules()`, because `activeClient` lives at
  * module scope — see `loadComposable`: without a fresh module a test would inherit the previous

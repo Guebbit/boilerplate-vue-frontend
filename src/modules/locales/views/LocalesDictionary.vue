@@ -416,13 +416,13 @@ onMounted(() => {
             <span class="text-sm opacity-muted" role="status" data-test="dictionary-key-count">
                 {{ t('locales-dictionary-page.meta-keys', { count: filteredKeys.length }) }}
             </span>
-            <v-btn color="primary" data-test="language-create" @click="languageFormOpen = true">
+            <v-btn color="secondary" data-test="language-create" @click="languageFormOpen = true">
                 <Plus :size="16" class="mr-1" aria-hidden="true" />
                 {{ t('locales-dictionary-page.button-add-language') }}
             </v-btn>
         </div>
 
-        <v-card class="mb-6 p-5">
+        <v-card class="mb-6 p-5" variant="flat" border>
             <form novalidate @submit.prevent="handleSearch">
                 <div class="flex flex-wrap items-center gap-3">
                     <v-text-field

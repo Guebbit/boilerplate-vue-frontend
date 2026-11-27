@@ -379,7 +379,7 @@ void load();
                     class="whitespace-nowrap"
                     :class="
                         targetLink(item)
-                            ? 'inline-flex min-h-11 items-center sm:min-h-0'
+                            ? 'inline-flex min-h-11 items-center text-link underline sm:min-h-0'
                             : undefined
                     "
                     data-test="audit-target"

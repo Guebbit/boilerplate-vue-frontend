@@ -241,7 +241,7 @@ const handlePageChange = (page: number) => {
             row-test="webhook-delivery-row"
         >
             <template #[`item.createdAt`]="{ item }">
-                <span class="whitespace-nowrap">{{ formatDateTime(item.createdAt) }}</span>
+                {{ formatDateTime(item.createdAt) }}
             </template>
 
             <template #[`item.subscriptionId`]="{ item }">
@@ -284,9 +284,7 @@ const handlePageChange = (page: number) => {
             </template>
 
             <template #[`item.nextAttemptAt`]="{ item }">
-                <span class="whitespace-nowrap">
-                    {{ item.nextAttemptAt ? formatDateTime(item.nextAttemptAt) : EMPTY_VALUE }}
-                </span>
+                {{ item.nextAttemptAt ? formatDateTime(item.nextAttemptAt) : EMPTY_VALUE }}
             </template>
 
             <template #[`item.actions`]="{ item }">

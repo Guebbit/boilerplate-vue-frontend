@@ -27,7 +27,7 @@ const { t } = useI18n();
 
 <template>
     <div id="static-page-legal">
-        <v-card class="mx-auto mt-10 w-full max-w-2xl p-8">
+        <v-card class="narrow-column max-w-2xl p-8">
             <p class="mb-4">{{ t('static-pages.legal.intro') }}</p>
 
             <OperatorIdentityBlock />

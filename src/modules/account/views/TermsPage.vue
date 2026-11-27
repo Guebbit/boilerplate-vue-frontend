@@ -46,7 +46,7 @@ const accessibilityItems = computed(() =>
 
 <template>
     <div id="static-page-terms">
-        <v-card class="mx-auto mt-10 w-full max-w-2xl p-8">
+        <v-card class="narrow-column max-w-2xl p-8">
             <component :is="block" v-for="(block, index) in operatorIdentity" :key="index" />
 
             <p v-if="publicConfig" class="mb-4 text-sm opacity-75" data-test="terms-version">

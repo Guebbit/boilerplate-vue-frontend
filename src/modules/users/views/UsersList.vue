@@ -333,7 +333,7 @@ const handleHardDelete = (userId: string, username: string) =>
 
 <template>
     <div id="users-list-page">
-        <v-card class="mb-6 p-5">
+        <v-card class="mb-6 p-5" variant="flat" border>
             <form novalidate @submit.prevent="handleSearch">
                 <div class="grid gap-x-4 gap-y-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
                     <v-text-field
@@ -451,7 +451,7 @@ const handleHardDelete = (userId: string, username: string) =>
             </template>
 
             <template #[`item.actions`]="{ item }">
-                <div class="flex flex-wrap gap-1">
+                <div class="flex flex-wrap gap-1 py-2">
                     <v-btn
                         :size="rowActionSize"
                         variant="tonal"

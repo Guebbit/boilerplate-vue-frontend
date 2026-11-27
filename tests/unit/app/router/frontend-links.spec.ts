@@ -13,7 +13,8 @@ import { enabledModules } from '@/modules';
 
 /**
  * The router's guards are not under test: `resolve` never runs them, but importing the router
- * pulls the modules in, so the two it imports at load are stubbed as `router.spec.ts` stubs them.
+ * pulls the modules in, so the two it imports at load are stubbed the way the router's own spec
+ * (on demo-shop and main) stubs them.
  */
 vi.mock('@/app/guards/authentications.ts', () => ({
     tryRestoreAuth: () => Promise.resolve(),
@@ -74,7 +75,10 @@ const isServed = (key: string): boolean => {
     return owner === undefined || served.has(owner);
 };
 
-/** Pay for the router's module graph once, outside any test's budget (see `router.spec.ts`). */
+/**
+ * Pay for the router's module graph once, outside any test's budget, as the router's own spec
+ * (on demo-shop and main) does.
+ */
 beforeAll(async () => {
     await import('@/app/router');
 }, 60_000);

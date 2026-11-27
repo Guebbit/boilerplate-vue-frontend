@@ -225,7 +225,7 @@ const handleSecretDone = () => {
                 :hint="t('api-key-create-page.hint-permissions')"
                 persistent-hint
                 v-bind="fieldErrorProps(showFormErrors ? formErrors.permissions : [])"
-                class="mb-2"
+                class="mb-4"
             />
             <v-text-field
                 v-model="form.expiresAt"
@@ -236,6 +236,7 @@ const handleSecretDone = () => {
                 :hint="t('api-key-create-page.hint-expires-at')"
                 persistent-hint
                 v-bind="fieldErrorProps(showFormErrors ? formErrors.expiresAt : [])"
+                class="mb-4"
             />
 
             <InlineErrorAlert :message="submitError" data-test="api-key-create-error" />

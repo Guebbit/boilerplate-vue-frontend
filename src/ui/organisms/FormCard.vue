@@ -20,11 +20,11 @@ import type { RouteLocationRaw } from 'vue-router';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 
 /**
- * Card width and top margin per size: `md` is the narrow auth card, `xl` the wide create-form card.
+ * Card width per size: `md` is the narrow auth card, `xl` the wide create-form card.
  */
 const SIZE_CLASSES = {
-    md: 'mt-16 max-w-md',
-    xl: 'mt-10 max-w-xl'
+    md: 'max-w-md',
+    xl: 'max-w-xl'
 } as const;
 
 /**
@@ -104,7 +104,7 @@ defineExpose({ formElement });
 </script>
 
 <template>
-    <v-card class="mx-auto w-full p-8" :class="SIZE_CLASSES[size]">
+    <v-card class="narrow-column p-8" :class="SIZE_CLASSES[size]">
         <slot name="before" />
         <form ref="formElement" novalidate @submit.prevent="emit('submit')">
             <slot />

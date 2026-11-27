@@ -43,7 +43,7 @@ const border = computed(() => `t-lg ${props.accent ?? 'primary'} opacity-100`);
     <v-card class="min-w-44" :border="border">
         <v-card-text>
             <p class="text-xs font-medium uppercase tracking-widest opacity-80">{{ title }}</p>
-            <p class="mt-2 text-3xl/tight font-semibold">{{ value }}</p>
+            <p class="mt-2 text-2xl/tight font-semibold wrap-anywhere">{{ value }}</p>
             <p v-if="subtitle" class="mt-2 text-sm opacity-80">{{ subtitle }}</p>
         </v-card-text>
     </v-card>

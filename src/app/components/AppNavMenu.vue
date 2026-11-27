@@ -146,7 +146,8 @@ const focusFirstItemOnOpen = () => {
                     <template v-if="item.icon" #prepend>
                         <component :is="item.icon" :size="20" class="mr-3" aria-hidden="true" />
                     </template>
-                    <v-list-item-title>
+                    <!-- `capitalize`, as the bar and the drawer do: the dictionary's labels are lowercase. -->
+                    <v-list-item-title class="capitalize">
                         {{ item.title }}
                         <v-badge
                             v-if="item.badge"

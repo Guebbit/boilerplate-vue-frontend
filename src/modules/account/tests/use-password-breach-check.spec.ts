@@ -1,9 +1,8 @@
 /**
  * @module
  * `use-password-breach-check.ts` — the debounce that keeps a hint form from hammering
- * `POST /account/password/check` on every keystroke, same fake-timers approach as
- * `cart/tests/use-line-quantity.spec.ts`: the delay is the subject, so a real wait would make this
- * suite slow AND flaky.
+ * `POST /account/password/check` on every keystroke, tested with fake timers:
+ * the delay is the subject, so a real wait would make this suite slow AND flaky.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';

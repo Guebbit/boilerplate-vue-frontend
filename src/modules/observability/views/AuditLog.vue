@@ -58,7 +58,8 @@ const heroTitle = computed(() =>
         <!-- `meta.customHero` on this route (observability/routes.ts) tells LayoutDefault to render no
              hero of its own — the title depends on `?target=`, which a static meta key cannot
              carry. -->
-        <PageHeader :title="heroTitle" />
+        <!-- `-mx-4`: the header brings its own gutter, and this one sits inside the layout's. -->
+        <PageHeader :title="heroTitle" class="-mx-4" />
         <AdminAuditTab endpoint="shop" :target="target" />
     </div>
 </template>
