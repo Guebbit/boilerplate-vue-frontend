@@ -123,7 +123,7 @@ const router = useRouter();
 
 /**
  * The shop's prose pages, cross-linked from the footer so a `contentinfo` landmark exists on every
- * page. Same five the modules and the shell declare, the names computed the same way; a page whose
+ * page. Same pages the modules and the shell declare, the names computed the same way; a page whose
  * module this build does not ship is left out.
  */
 const legalLinks = STATIC_PAGES.flatMap((page) => {
@@ -352,7 +352,7 @@ watch(abilitiesSignal, () => {
 
         <!--
             Minimal footer, so every page has a `contentinfo` landmark to jump to. The links are
-            the same five prose pages the About page cross-links (those this build routes), plus what modules contribute under them; nothing else belongs here.
+            the prose pages listed in `static-pages.yaml` (those this build routes), plus what modules contribute under them; nothing else belongs here.
         -->
         <v-footer
             tag="footer"
