@@ -4,7 +4,8 @@
  * AT9 · The platform operator is not the shop. The operator holds one platform role and no shop
  * membership: it runs the installation (health, metrics, the realtime stream) and sees nothing
  * of the shop's customers. Its menu is the platform pages, and every shop page turns it back.
- * The seeded `root` is both an administrator and the operator, so root sees both halves.
+ * The seeded `root` is both an administrator and the operator, so root sees both halves. What
+ * the operator does in the shop (a basket, no orders, no inventory) is `at9b-…`.
  */
 import {
     adminMenuLinks,
@@ -51,7 +52,6 @@ describe('AT9 · The platform operator is not the shop', () => {
         cy.step('the shop pages turn the operator back, typed in by hand');
         isTurnedBack('/en/users');
         isTurnedBack('/en/audit');
-        isTurnedBack('/en/inventory');
 
         cy.step('root is the shop owner and the operator: both halves');
         cy.switchUser('admin');
@@ -65,7 +65,8 @@ describe('AT9 · The platform operator is not the shop', () => {
         cy.visit('/en/users');
         cy.get('#users-list-page').should('exist');
     });
-    it('the operator reads the incident trail with no addresses and no protected-role rows, and shops like anyone', () => {
+
+    it('the operator reads the incident trail with no addresses and no protected-role rows', () => {
         cy.step('two incidents: a refused sign-in, and support reaching for a staff account');
         refuseALogin();
         cy.accountInRole('warehouse').then(({ id: warehouseId }) => {
@@ -106,14 +107,6 @@ describe('AT9 · The platform operator is not the shop', () => {
             cy.get('[data-test=realtime-connect]').click();
             cy.get('[data-test=realtime-status]').should('contain.text', 'open');
             cy.get('[data-test=realtime-feed-summary]').should('contain.text', 'snapshot');
-
-            cy.step('the operator is a customer of the shop: a basket, no orders, no staff list');
-            cy.get('[data-test=pinned-Cart]').should('exist');
-            cy.intercept('POST', '**/orders/search').as('ordersSearch');
-            cy.visit('/en/orders');
-            cy.wait('@ordersSearch');
-            cy.get('[data-test=list-row]').should('not.exist');
-            isTurnedBack('/en/sales/orders');
 
             cy.step('the administrator does see the protected-role refusal');
             cy.switchUser('admin');

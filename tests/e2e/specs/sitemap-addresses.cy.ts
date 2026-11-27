@@ -1,4 +1,4 @@
-// requires-module: none
+// requires-module: products
 /**
  * @module
  * Every address the backend's sitemap lists opens a real page of this app: not the error page, and
