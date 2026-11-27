@@ -26,7 +26,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const KEY_NAME = `in1-reader-${String(Date.now())}`;
 
 /** A subscription body the key is not allowed to create. */
-const A_WRITE = { url: 'https://127.0.0.1:1/in1', eventTypes: ['order.created'] };
+const A_WRITE = { url: 'https://127.0.0.1:1/in1', eventTypes: ['example.published'] };
 
 describe('IN1 · A key can do exactly what it was given', () => {
     beforeEach(() => {

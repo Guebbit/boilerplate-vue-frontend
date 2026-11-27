@@ -400,7 +400,7 @@ Cypress.Commands.add('createWebhookSubscription', (overrides: Record<string, unk
         (url) =>
             adminApi<WebhookSubscriptionLike>('/webhooks/subscriptions', 'POST', {
                 url,
-                eventTypes: ['order.created'],
+                eventTypes: ['user.updated'],
                 ...overrides
             })
     )

@@ -16,6 +16,12 @@ import {
     requestAsDevice,
     webhookSink
 } from '../../support/e2e/harness';
+import { eventually } from '../../support/e2e/steps';
+
+/** The one slice of `GET /webhooks/deliveries` the sink case reads. */
+interface DeliveriesBody {
+    items: { id: string; eventType: string }[];
+}
 
 /** One hour, in milliseconds. */
 const HOUR_MS = 3_600_000;
@@ -163,19 +169,29 @@ describe('The journey harness', () => {
 
             webhookSink.clear();
 
-            cy.step('picks a delivery the shop build left behind');
-            cy.apiAs<{ items: { id: string }[] }>('admin', 'GET', '/webhooks/deliveries').then(
-                (deliveries) => {
-                    expect(deliveries?.items, 'seeded deliveries').to.have.length.greaterThan(0);
-
-                    cy.step('replays it');
-                    cy.apiAs(
-                        'admin',
-                        'POST',
-                        `/webhooks/deliveries/${deliveries!.items[0].id}/replay`
-                    );
-                }
+            cy.step('publishes an example, which the seeded subscription is told about');
+            cy.createExample().then((example) =>
+                cy.apiAs('admin', 'POST', `/examples/${example.id}/publish`)
             );
+            eventually(
+                () => cy.apiAs<DeliveriesBody>('admin', 'GET', '/webhooks/deliveries'),
+                (deliveries) => deliveries?.items[0]?.eventType === 'example.published'
+            ).then((deliveries) => {
+                expect(deliveries?.items[0]?.eventType, 'newest delivery').to.equal(
+                    'example.published'
+                );
+
+                // The demo has no broker: the delivery waits as `pending` until the sweep sends it.
+                cy.runJob('sweep-webhook-retries');
+                eventually(
+                    () => webhookSink.requests(),
+                    (requests) => requests.length > 0
+                ).should('have.length.greaterThan', 0);
+                webhookSink.clear();
+
+                cy.step('replays that delivery');
+                cy.apiAs('admin', 'POST', `/webhooks/deliveries/${deliveries!.items[0].id}/replay`);
+            });
 
             cy.step('reads what arrived');
             webhookSink.requests().then((requests) => {
