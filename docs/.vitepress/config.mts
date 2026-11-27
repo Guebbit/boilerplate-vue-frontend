@@ -240,10 +240,7 @@ export default defineConfig({
                     items: [
                         { text: 'account', link: '/modules/account' },
                         { text: 'api-keys', link: '/modules/api-keys' },
-                        {
-                            text: 'example',
-                            link: '/understand/modules#the-module-template'
-                        },
+                        { text: 'notes', link: '/modules/notes' },
                         {
                             text: 'locales',
                             link: '/modules/locales',

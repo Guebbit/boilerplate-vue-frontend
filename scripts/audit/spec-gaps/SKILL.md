@@ -22,7 +22,7 @@ Report path and file names: RULES.md rules 4 and 5. A `whole-repo` run: see the 
 ### A whole-repo run
 
 - **Slices:** module families whose rules depend on each other, plus one `SYS` slice. Every module
-  is in exactly one slice (not `example`). Suggested families:
+  is in exactly one slice. Suggested families:
     - `account+users+api-keys` (security);
     - `cart+orders+payments`;
     - `inventory+stock-alerts+products`;

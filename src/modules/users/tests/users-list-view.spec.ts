@@ -289,3 +289,15 @@ describe('UsersList — the row actions follow each row’s own `actions`', () =
         expect(row.find('[data-test=row-edit]').exists()).toBe(false);
     });
 });
+
+describe('UsersList — a failed load', () => {
+    it('tells the table the load failed, not "no data", when the search fails', async () => {
+        vi.mocked(searchUsers).mockRejectedValue(new Error('network down'));
+
+        const wrapper = mount(UsersList, { global: { plugins: [router, vuetify, i18n] } });
+        await flushPromises();
+
+        expect(wrapper.get('table').text()).toContain("Couldn't load this list. Try again.");
+        expect(wrapper.get('table').text()).not.toContain('No data available');
+    });
+});

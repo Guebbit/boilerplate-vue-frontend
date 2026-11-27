@@ -50,11 +50,11 @@ only after the fact. `cart` and `products` once needed each other; the product p
 now reach it as contributions to a slot (`src/kernel/slots.ts`) instead of imports, so every edge
 points one way.
 
-The modules in this build are `account`, `antibot`, `api-keys`, `cart`, `delivery`, `example`, `inventory`,
+The modules in this build are `account`, `antibot`, `api-keys`, `cart`, `delivery`, `notes`, `inventory`,
 `locales`, `notifications`, `observability`, `orders`, `payments`, `products`, `returns`,
 `shop`, `shop-tasks`, `site`, `stats`, `stock-alerts`, `tasks`, `users`, `webhooks` and `wishlist`.
 
-`example` is the odd one: it serves no business at all. It is a small note domain with its own
+`notes` is the odd one: it serves no business at all. It is a small note domain with its own
 screens, store, form, teaching route guard and provide/inject pair: everything that exists to show
 the shape of a module rather than to run a shop. A module rather than part of the app shell
 precisely because that makes it deletable in one `rm -rf` plus one line, which is the first thing
@@ -79,7 +79,7 @@ flowchart LR
     account --> users
 
     api-keys:::leaf
-    example:::leaf
+    notes:::leaf
     locales:::leaf
     notifications:::leaf
     observability:::leaf

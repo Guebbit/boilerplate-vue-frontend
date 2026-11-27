@@ -2,7 +2,7 @@
 /**
  * `npm run demo:remove` — deletes every module
  * a `module.yaml` puts in the `shop` group (or only the ones `--modules a,b,c` names;
- * `example` goes only when listed), and their entry in `src/modules.ts`.
+ * `notes` goes only when listed), and their entry in `src/modules.ts`.
  * A module's `group` and `dependsOn` live in its own folder, so deleting the folder deletes them. Everything else that reaches a domain module — `src/app/router/index.ts`,
  * `src/infrastructure/http/response-schema-map.ts` — already reads `enabledModules` generically,
  * so a module's own folder is the only place its name is written down.

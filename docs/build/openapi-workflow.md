@@ -98,11 +98,11 @@ contracts/rest.generated/
 
 ```ts
 // Axios functions + TS types — always via @api alias
-import { listExamples, createExample } from '@api';
-import type { Example, CreateExampleRequest } from '@api';
+import { listNotes, createNote } from '@api';
+import type { Note, CreateNoteRequest } from '@api';
 
 // Zod schemas — always via @api/schemas alias
-import { CreateExampleBody, ListExamplesResponse } from '@api/schemas';
+import { CreateNoteBody, ListNotesResponse } from '@api/schemas';
 ```
 
 Never import from the file path directly (`../../contracts/rest.generated/index.ts`) — always use the alias.

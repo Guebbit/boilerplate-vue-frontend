@@ -71,7 +71,7 @@ flowchart LR
         users["users"]
         webhooks["webhooks"]
     end
-    demo["example"]
+    demo["notes"]
     account -.-> users
     cart -.-> account
     cart -.-> addresses
@@ -111,7 +111,7 @@ beside it.
 | 🟪 violet | `core`       | The reason the product exists. Worth its own client-side rules.                                                                                         |
 | 🟦 blue   | `supporting` | Specific to this business but not a differentiator. Kept plain.                                                                                         |
 | 🟩 teal   | `generic`    | A solved problem. Modelling effort here is waste — a `domain/` folder inside one is a rule of thumb this codebase asks a reviewer to catch, not a spec. |
-| ⬜ none   | —            | `example` only: the template a domain is copied from, which is not a subdomain.                                                                         |
+| ⬜ none   | —            | `notes` only: the template a domain is copied from, which is not a subdomain.                                                                           |
 
 ::: warning Read `core` with one caveat, on a client
 This application owns almost none of the domain it displays. Prices, totals, eligibility and
@@ -146,15 +146,15 @@ at all** — its published surface is a component another module mounts. `paymen
 has one, the staff page; paying itself is a component too.
 
 **Group** is a second, independent axis from Subdomain: `core` ships with every deployment,
-`shop` is the removable pet-supply demo domain (`npm run demo:remove`), and `example` is the one
-module that exists only to be copied when a new domain starts: it has no page of its own, its
-story is [Adding & deleting a domain](../understand/modules-adding-and-deleting.md#adding-and-deleting-a-domain), and
-`demo:remove` leaves it standing unless `--modules example` names it. Every module declares its `group` (and `dependsOn`) in its own `module.yaml`, the same field names the paired backend uses; `scripts/module-manifest.ts` reads them, and
+`shop` is the removable pet-supply demo domain (`npm run demo:remove`). `notes` is `core`, and also the
+module to copy when a new domain starts: [its page](./notes.md) says what it is, the story is
+[Adding & deleting a domain](../understand/modules-adding-and-deleting.md#adding-and-deleting-a-domain), and
+`demo:remove` leaves it standing unless `--modules notes` names it. Every module declares its `group` (and `dependsOn`) in its own `module.yaml`, the same field names the paired backend uses; `scripts/module-manifest.ts` reads them, and
 `eslint.config.ts` refuses a `core` module importing a `shop` one.
 
 `module.yaml` may also carry `tags:`, a list of short lowercase words for people: nothing reads it and nothing enforces it (the only check is "a tag is a string").
 
-`example` is unclassified: it is the template a new domain is copied from, not a subdomain.
+`notes` is unclassified: it is the template a new domain is copied from, not a subdomain.
 
 | Module                                                                                 | Subdomain    | Group     |
 | -------------------------------------------------------------------------------------- | ------------ | --------- |

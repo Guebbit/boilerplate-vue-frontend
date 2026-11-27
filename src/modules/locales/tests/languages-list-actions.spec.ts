@@ -171,3 +171,62 @@ describe('editing a language', () => {
         expect(fetch).toHaveBeenCalledTimes(2);
     });
 });
+
+/**
+ * Mounts the board with nothing loaded, the languages read failing once and then answering with
+ * one row.
+ */
+const mountFailing = async () => {
+    const store = useLocalesStore();
+    const fetchLanguages = vi
+        .spyOn(store, 'fetchLanguages')
+        .mockRejectedValueOnce(new Error('network down'))
+        .mockImplementation(() => {
+            store.capabilities = [language('it', true, {})];
+            return Promise.resolve(undefined);
+        });
+    const fetchApps = vi.spyOn(store, 'fetchApps').mockResolvedValue(undefined);
+    const wrapper = mount(LocalesList, { global: { plugins: [router, vuetify, i18n] } });
+    await flushPromises();
+    return { wrapper, fetchLanguages, fetchApps };
+};
+
+describe('a failed load', () => {
+    it('says the load failed, not "no languages", and reads both again on Retry', async () => {
+        const { wrapper, fetchLanguages, fetchApps } = await mountFailing();
+
+        expect(wrapper.find('[data-test=locales-load-failed]').exists()).toBe(true);
+
+        await wrapper.get('[data-test=locales-load-retry]').trigger('click');
+        await flushPromises();
+
+        expect(fetchLanguages).toHaveBeenCalledTimes(2);
+        expect(fetchApps).toHaveBeenCalledTimes(2);
+        expect(wrapper.find('[data-test=locales-load-failed]').exists()).toBe(false);
+        expect(wrapper.find('[data-language=it]').exists()).toBe(true);
+    });
+
+    it('keeps the rows the store holds when a later languages read fails: toast, no panel', async () => {
+        const store = useLocalesStore();
+        store.capabilities = [language('it', true, {})];
+        vi.spyOn(store, 'fetchLanguages').mockRejectedValue(new Error('network down'));
+        vi.spyOn(store, 'fetchApps').mockResolvedValue(undefined);
+
+        const wrapper = mount(LocalesList, { global: { plugins: [router, vuetify, i18n] } });
+        await flushPromises();
+
+        expect(wrapper.find('[data-test=locales-load-failed]').exists()).toBe(false);
+        expect(wrapper.find('[data-language=it]').exists()).toBe(true);
+    });
+
+    it('shows no panel when only the apps read fails', async () => {
+        const store = useLocalesStore();
+        vi.spyOn(store, 'fetchLanguages').mockResolvedValue(undefined);
+        vi.spyOn(store, 'fetchApps').mockRejectedValue(new Error('network down'));
+
+        const wrapper = mount(LocalesList, { global: { plugins: [router, vuetify, i18n] } });
+        await flushPromises();
+
+        expect(wrapper.find('[data-test=locales-load-failed]').exists()).toBe(false);
+    });
+});

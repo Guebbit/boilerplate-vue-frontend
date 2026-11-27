@@ -32,11 +32,6 @@
       "count": 2
     }
   },
-  "src/modules/example/views/ExamplesList.vue": {
-    "local/field-autofill": {
-      "count": 2
-    }
-  },
   "src/modules/locales/views/LocaleEntries.vue": {
     "local/field-autofill": {
       "count": 4
@@ -45,6 +40,11 @@
   "src/modules/locales/views/LocalesDictionary.vue": {
     "local/field-autofill": {
       "count": 4
+    }
+  },
+  "src/modules/notes/views/NotesList.vue": {
+    "local/field-autofill": {
+      "count": 2
     }
   },
   "src/modules/observability/components/AdminAuditTab.vue": {

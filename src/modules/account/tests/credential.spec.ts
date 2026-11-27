@@ -318,14 +318,14 @@ describe('loadViewer', () => {
     it.each([
         [
             'an own-rows read answers read, not display',
-            [['read', 'Example', { userId: 'u1', tenantId: 't1' }]],
+            [['read', 'Note', { userId: 'u1', tenantId: 't1' }]],
             { read: true, display: false }
         ],
         [
             'a staff display (with its implied read) answers both',
             [
-                ['display', 'Example', { tenantId: 't1' }],
-                ['read', 'Example', { tenantId: 't1' }]
+                ['display', 'Note', { tenantId: 't1' }],
+                ['read', 'Note', { tenantId: 't1' }]
             ],
             { read: true, display: true }
         ],
@@ -335,8 +335,8 @@ describe('loadViewer', () => {
         useSessionStore().setAbilities({ tenant: rules.map((rule) => [...rule]), platform: [] });
 
         expect({
-            read: useSessionStore().can('read', 'Example'),
-            display: useSessionStore().can('display', 'Example')
+            read: useSessionStore().can('read', 'Note'),
+            display: useSessionStore().can('display', 'Note')
         }).toEqual(expected);
     });
 

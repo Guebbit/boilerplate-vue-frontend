@@ -136,9 +136,9 @@ const { sync: syncUrl } = useListUrlState({
 
 /**
  * Search function bound to the store's reactive `filters`/pagination, reporting a failed request
- * as a toast.
+ * as a toast, and `error` (null after a success) for the table's empty text.
  */
-const { search } = watchSubscriptionsSearch({
+const { search, error: searchError } = watchSubscriptionsSearch({
     onError: (error) => notifyErrorMessages(addMessage, error)
 });
 
@@ -227,7 +227,7 @@ const handleDelete = (subscription: WebhookSubscription) =>
             :caption="t('webhooks-list-page.table-caption')"
             :loading="loading"
             :loading-text="t('generic.loading-state')"
-            :no-data-text="t('generic.no-data')"
+            :no-data-text="searchError ? t('generic.load-failed') : t('generic.no-data')"
         >
             <template #[`item.description`]="{ item }">
                 {{ item.description ?? EMPTY_VALUE }}

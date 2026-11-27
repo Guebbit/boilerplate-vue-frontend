@@ -1,4 +1,4 @@
-// requires-module: example, users
+// requires-module: notes, users
 import { asStub } from '../../../support/stub';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
@@ -142,17 +142,17 @@ describe('enforceRouteAccess', () => {
 
     it('turns a customer away from a route that needs the staff action, staff through', () => {
         visitorStanding.isAuth.value = true;
-        held.add('read Example');
+        held.add('read Note');
 
-        expect(enforceRouteAccess(route('auth', ['display', 'Example']), routerWithLogin)).toEqual({
+        expect(enforceRouteAccess(route('auth', ['display', 'Note']), routerWithLogin)).toEqual({
             name: 'Home',
             params: { locale: 'en' }
         });
         expect(addMessageMock).toHaveBeenCalledWith('navigation.error-forbidden');
 
-        held.add('display Example');
+        held.add('display Note');
         expect(
-            enforceRouteAccess(route('auth', ['display', 'Example']), routerWithLogin)
+            enforceRouteAccess(route('auth', ['display', 'Note']), routerWithLogin)
         ).toBeUndefined();
     });
 

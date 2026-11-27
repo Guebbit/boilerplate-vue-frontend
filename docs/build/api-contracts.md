@@ -53,37 +53,37 @@ Always import from the `@api` alias:
 
 ```ts
 // Functions
-import { listExamples, createExample } from '@api';
+import { listNotes, createNote } from '@api';
 
 // Types
-import type { Example, CreateExampleRequest } from '@api';
+import type { Note, CreateNoteRequest } from '@api';
 
 // Zod schemas: one per request body / response, named after the operation
-import { CreateExampleBody, ListExamplesResponse } from '@api/schemas';
+import { CreateNoteBody, ListNotesResponse } from '@api/schemas';
 ```
 
 Call generated functions from inside Pinia stores, not from view templates:
 
 ```ts
-// src/modules/example/store.ts
+// src/modules/notes/store.ts
 import { defineStore } from 'pinia';
-import { listExamples } from '@api';
+import { listNotes } from '@api';
 
-export const useExampleStore = defineStore('example', () => {
-    const examples = ref<Example[]>([]);
+export const useNoteStore = defineStore('note', () => {
+    const notes = ref<Note[]>([]);
 
-    const fetchExamples = () =>
-        listExamples().then(({ items }) => {
-            examples.value = items;
+    const fetchNotes = () =>
+        listNotes().then(({ items }) => {
+            notes.value = items;
         });
 
-    return { examples, fetchExamples };
+    return { notes, fetchNotes };
 });
 ```
 
 ## API style used in this repo
 
-- Resource-oriented URLs (`/examples`, `/examples/:id`, `/users/search`).
+- Resource-oriented URLs (`/notes`, `/notes/:id`, `/users/search`).
 - Consistent shapes: the resource itself for success (a list is `{ items, meta }`, a result with nothing to say is `204`); RFC 9457 problem details (`AxiosResponseErrorData`) for errors (shaped by `src/infrastructure/http/index.ts`).
 - Auth levels: `none` → `user` → `admin`.
-- Treat sample entities (`users`, `examples`, `webhooks`, `admin`) as pattern examples, not product law.
+- Treat sample entities (`users`, `notes`, `webhooks`, `admin`) as pattern examples, not product law.

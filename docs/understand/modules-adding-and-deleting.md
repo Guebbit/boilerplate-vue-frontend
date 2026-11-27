@@ -13,16 +13,16 @@ One folder and one line, in both directions. The procedure — the manifest fiel
 is [Adding & removing a module](../build/module-lifecycle.md). What belongs here is
 what the exercise taught.
 
-The template to copy is `src/modules/example` ([The module template](./modules.md#the-module-template)): a small note domain with a list, a detail, a create
+The template to copy is `src/modules/notes` ([The module template](./modules.md#the-module-template)): a small note domain with a list, a detail, a create
 form, an edit form (with a cover upload) and one public screen, a store over the generated client,
 the Zod schemas, the response-schema rows, a provide/inject pair and both
-languages. It has no page of its own and a barrel exporting all of it (unused on purpose); `demo:remove` leaves it standing unless `--modules example` names it, so copy it first. Copy
+languages. [Its page](../modules/notes.md) says what it does. It has a barrel exporting all of it (unused on purpose); `demo:remove` leaves it standing unless `--modules notes` names it, so copy it first. Copy
 the folder, rename it, and delete the screens you do not need; delete the folder, and its line in
 `src/modules.ts`, once you have your own domain.
 
 ```mermaid
 flowchart LR
-    Add["add a domain"] --> A1["copy src/modules/example"] --> A2["one line in src/modules.ts"]
+    Add["add a domain"] --> A1["copy src/modules/notes"] --> A2["one line in src/modules.ts"]
     Del["delete a domain"] --> D1["remove its folder"] --> D2["remove its line"] --> D3["type-check, build and parity gate name what still points at it"]
 ```
 

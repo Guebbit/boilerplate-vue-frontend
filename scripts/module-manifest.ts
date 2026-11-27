@@ -1,6 +1,6 @@
 /**
  * @module
- * Each FE module's place on the `core | shop | example` axis and the siblings it may
+ * Each FE module's place on the `core | shop` axis and the siblings it may
  * reach, read from `src/modules/<name>/module.yaml` — the same two fields, `group` and
  * `dependsOn`, the paired backend keeps in its own `module.yaml`. Deleting a module folder
  * deletes its metadata, so nothing here goes stale.
@@ -8,7 +8,6 @@
  * Group:
  * - `core` ships with every deployment.
  * - `shop` is the removable demo domain.
- * - `example` exists only to be copied.
  * - `npm run demo:remove` deletes the `shop` group only ({@link demoModuleNames}), or the
  *   modules `--modules a,b,c` names ({@link resolveStripModules}).
  *
@@ -29,7 +28,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 
 /** The groups a module may declare. */
-export const MODULE_GROUP_NAMES = ['core', 'shop', 'example'] as const;
+export const MODULE_GROUP_NAMES = ['core', 'shop'] as const;
 
 /** One module's place on the axis. */
 export type ModuleGroup = (typeof MODULE_GROUP_NAMES)[number];
@@ -132,7 +131,7 @@ export const moduleDependsOn: Record<string, string[]> = real.edges;
 export const moduleManifestProblems: readonly string[] = real.problems;
 
 /**
- * Every module `npm run demo:remove` deletes by default: the `shop` group. `core` and `example` stay.
+ * Every module `npm run demo:remove` deletes by default: the `shop` group. `core` stays.
  *
  * @param groups - the group map to read; this checkout's by default
  * @returns the module names, in map order
@@ -144,7 +143,7 @@ export const demoModuleNames = (groups: Record<string, ModuleGroup> = moduleGrou
 
 /**
  * The modules a strip takes: the `--modules` list when the command line has one, else every `shop`
- * module. A named list is taken as written, so `example` goes only when it is on the list.
+ * module. A named list is taken as written, so `notes` goes only when it is on the list.
  *
  * @param argv - the script's own arguments (`process.argv.slice(2)`)
  * @param folders - the module folders that exist; this checkout's by default

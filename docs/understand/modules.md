@@ -114,7 +114,7 @@ Each is meaningless in an app with no modules.
 Three near misses show where the line falls, because each survives perfectly well in an app with no
 modules and none is imported by the registry: `src/ui/molecules/PageSizeSelect.vue` imports
 nothing at all, `src/app/components/AppLanguageSwitcher.vue` reads this app's locale list and
-drives its locale-prefixed routes, and `src/modules/example/store.ts` is one domain's own state
+drives its locale-prefixed routes, and `src/modules/notes/store.ts` is one domain's own state
 rather than shared state. None of the three belongs to the module system; each
 belongs to the tier its dependencies name.
 
@@ -213,30 +213,30 @@ reach a listed sibling's `tests/**` (the doubles its siblings seed with); it nev
 
 ## The module template
 
-`src/modules/example` is this template in code: the module to copy when you start a new domain, and
+`src/modules/notes` is this template in code: the module to copy when you start a new domain, and
 to delete once you have your own. Every non-test file opens with the same header —
-`In any module:` (the pattern the file is), `Here:` (what it does in `example`), an optional
+`In any module:` (the pattern the file is), `Here:` (what it does in `notes`), an optional
 `Delete it if:`, an optional `Instead see:` and a closing `See:` — and a spec holds them to it.
-Its backend twin, `../boilerplate-node-backend/src/modules/example`, shows the same patterns.
+Its backend twin, `../boilerplate-node-backend/src/modules/notes`, shows the same patterns. [Its page](../modules/notes.md) says what it does.
 
 | Pattern                                 | Show / point | Where                                                      |
 | --------------------------------------- | ------------ | ---------------------------------------------------------- |
 | Manifest, routes, loading keys, locales | show         | `module.ts`, `routes.ts`, `locales/`                       |
 | Store over the generated client         | show         | `store.ts`                                                 |
-| Server-decided controls (`actions`)     | show         | list rows, detail, `components/ExampleStatusActions.vue`   |
-| An action door and its 409              | show         | `composables/use-example-transition.ts`                    |
-| A stale edit (412, "reload latest")     | show         | `views/ExampleEdit.vue`                                    |
+| Server-decided controls (`actions`)     | show         | list rows, detail, `components/NoteStatusActions.vue`      |
+| An action door and its 409              | show         | `composables/use-note-transition.ts`                       |
+| A stale edit (412, "reload latest")     | show         | `views/NoteEdit.vue`                                       |
 | An idempotent create                    | show         | `store.ts` (`useIdempotencyKey`)                           |
 | A reading rule in `domain/`             | show         | `domain/publication.ts`                                    |
-| Upload with progress                    | show         | `views/ExampleEdit.vue`                                    |
+| Upload with progress                    | show         | `views/NoteEdit.vue`                                       |
 | Typed provide/inject                    | show         | `provided.ts`                                              |
-| A barrel                                | point        | `example/index.ts`                                         |
+| A barrel                                | point        | `notes/index.ts`                                           |
 | A slot contribution                     | point        | `wishlist/module.ts`                                       |
 | Step-up, antibot, realtime              | point        | `infrastructure/http/step-up.ts`, `tasks`, `observability` |
 
 ```mermaid
 flowchart LR
-    List["list / detail / edit<br/>render example.actions"] -->|"press a move"| Door["POST /examples/{id}/publish, archive, unarchive"]
+    List["list / detail / edit<br/>render note.actions"] -->|"press a move"| Door["POST /notes/{id}/publish, archive, unarchive"]
     Door -->|"200 + new actions"| Cache["store replaces the record"]
     Door -->|"409: a peer moved it"| Reread["re-read past the cache<br/>buttons show the server's new answer"]
     Cache --> List
@@ -256,7 +256,7 @@ lists where each one lives.
 | A refused lifecycle move is 409 + a code | shows the message in place, re-reads the record past the cache    |
 
 Copy the folder, rename it, delete the screens and the patterns you do not need (each header says
-when), and delete `example` once you have your own domain. The transition table lives on the
+when), and delete `notes` once you have your own domain. The transition table lives on the
 backend; a client never holds one (`actions.publish`, `archive` and `unarchive` are the server's answer).
 
 ## Related pages

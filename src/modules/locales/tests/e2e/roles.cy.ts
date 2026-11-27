@@ -28,7 +28,7 @@ sweepRoles('locales', [
     },
     {
         name: 'entity translations',
-        route: () => cy.createExample().then(({ id }) => `/en/locales/translations/example/${id}`),
+        route: () => cy.createNote().then(({ id }) => `/en/locales/translations/note/${id}`),
         can: ['read', 'Translation'],
         pageRoot: '#entity-translations-page'
     }

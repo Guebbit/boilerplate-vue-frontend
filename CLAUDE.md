@@ -104,7 +104,8 @@ How to judge a package: `docs/build/dependency-vetting.md`.
   `tests/cross-cutting/entry-chunk-budget.spec.ts` guards the entry chunk.
 - **Write it down in the same change:** its group and purpose in
   `docs/reference/package-dependencies.md`. A library only one module imports goes in that module's
-  page under `docs/modules/`, in a `## Libraries` section. `example` has no page by design.
+  page under `docs/modules/`, in a `## Libraries` section. `notes` is a real core module with its own page, and also the module template:
+  `docs/understand/modules.md#the-module-template` says how to copy it.
 
 ## Module barrels
 

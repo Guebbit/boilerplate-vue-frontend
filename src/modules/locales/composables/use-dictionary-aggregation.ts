@@ -175,12 +175,23 @@ export function useDictionaryAggregation(app: Ref<string>) {
         });
 
     /**
-     * Loads the registry and the manifest, then every writable language's column.
+     * Whether the last {@link loadBoard} failed; cleared when the next one starts.
      */
-    const loadBoard = () =>
-        Promise.all([localesStore.fetchApps(), localesStore.fetchLanguages()])
+    const loadFailed = ref(false);
+
+    /**
+     * Loads the registry and the manifest, then every writable language's column. A failure is
+     * toasted and recorded in {@link loadFailed}.
+     */
+    const loadBoard = () => {
+        loadFailed.value = false;
+        return Promise.all([localesStore.fetchApps(), localesStore.fetchLanguages()])
             .then(() => Promise.all(languages.value.map((language) => loadLanguage(language.tag))))
-            .catch((error: unknown) => notifyErrorMessages(addMessage, error));
+            .catch((error: unknown) => {
+                loadFailed.value = true;
+                notifyErrorMessages(addMessage, error);
+            });
+    };
 
     /**
      * What every write does afterwards: the column, the manifest's counts, the running app.
@@ -214,6 +225,7 @@ export function useDictionaryAggregation(app: Ref<string>) {
         baselineAt,
         isMissing,
         cellState,
+        loadFailed,
         loadBoard,
         loadLanguage,
         afterWrite,

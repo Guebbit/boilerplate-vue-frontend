@@ -27,7 +27,7 @@ info:
     so it carries both.
     One exception, for staff: a caller allowed to read draft languages (`display:Locale`) whose
     FIRST `Accept-Language` choice is a switched-off language is answered in it by the product
-    reads (`GET /products`, `POST /products/search`, `GET /products/{id}`) and the example
+    reads (`GET /products`, `POST /products/search`, `GET /products/{id}`) and the note
     read: draft text where it exists, the live chain field by field where it does not. That
     answer says `Content-Language: <draft tag>` and `Cache-Control: private, no-store`, and the
     server never stores it. Anyone else asking for a draft gets the normal pick.
@@ -90,9 +90,9 @@ tags:
   - name: ApiKeys
     x-family: Core
     description: Machine-to-machine credentials — list, mint, revoke.
-  - name: Examples
-    x-family: Example
-    description: The example module - the small, complete domain to copy when starting a new one. Safe to delete.
+  - name: Notes
+    x-family: Core
+    description: The note module - the small, complete domain to copy when starting a new one. Safe to delete.
 paths:
   /:
     get:
@@ -6776,19 +6776,19 @@ paths:
         "403":
           - FORBIDDEN
           - SECOND_FACTOR_ENROLLMENT_REQUIRED
-  /examples:
+  /notes:
     x-versioned:
       - post
     get:
       x-cache: private-no-cache
       tags:
-        - Examples
-      summary: List examples
-      description: Returns the caller's own examples, newest first by default. A caller holding `display:Example` sees everyone's.
-      operationId: listExamples
+        - Notes
+      summary: List notes
+      description: Returns the caller's own notes, newest first by default. A caller holding `display:Note` sees everyone's.
+      operationId: listNotes
       security:
         - bearerAuth:
-            - read:Example
+            - read:Note
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/PageParam"
@@ -6799,20 +6799,20 @@ paths:
           style: form
           explode: false
           schema:
-            $ref: "#/components/schemas/ExampleSort"
+            $ref: "#/components/schemas/NoteSort"
         - $ref: "#/components/parameters/TextParam"
         - name: status
           in: query
           required: false
           schema:
-            $ref: "#/components/schemas/ExampleStatus"
+            $ref: "#/components/schemas/NoteStatus"
       responses:
         "200":
-          description: Example list
+          description: Note list
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ExamplesResponse"
+                $ref: "#/components/schemas/NotesResponse"
           headers:
             x-request-id:
               $ref: "#/components/headers/RequestId"
@@ -6842,17 +6842,17 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
-      x-module: example
+      x-module: notes
       x-error-codes:
         "403":
           - FORBIDDEN
           - SECOND_FACTOR_ENROLLMENT_REQUIRED
     post:
       tags:
-        - Examples
-      summary: Create an example
-      description: Creates a draft example owned by the caller. Sending `Idempotency-Key` makes a retry safe, since the same key replays the first answer.
-      operationId: createExample
+        - Notes
+      summary: Create a note
+      description: Creates a draft note owned by the caller. Sending `Idempotency-Key` makes a retry safe, since the same key replays the first answer.
+      operationId: createNote
       x-error-codes:
         "403":
           - FORBIDDEN
@@ -6863,7 +6863,7 @@ paths:
           - IDEMPOTENCY_KEY_MISMATCH
       security:
         - bearerAuth:
-            - create:Example
+            - create:Note
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdempotencyKeyHeader"
@@ -6872,10 +6872,10 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateExampleRequest"
+              $ref: "#/components/schemas/CreateNoteRequest"
       responses:
         "201":
-          description: Created example
+          description: Created note
           headers:
             Location:
               $ref: "#/components/headers/Location"
@@ -6900,7 +6900,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Example"
+                $ref: "#/components/schemas/Note"
         "400":
           $ref: "#/components/responses/BadRequestReplayable"
         "401":
@@ -6921,32 +6921,32 @@ paths:
           $ref: "#/components/responses/InternalErrorReplayable"
         "503":
           $ref: "#/components/responses/ServiceUnavailableReplayable"
-      x-module: example
-  /examples/search:
+      x-module: notes
+  /notes/search:
     post:
       tags:
-        - Examples
-      summary: Search examples (DTO-friendly)
-      description: Searches and filters examples via a JSON request body. Functionally equivalent to `GET /examples` with query parameters.
-      operationId: searchExamples
-      x-alias-of: listExamples
+        - Notes
+      summary: Search notes (DTO-friendly)
+      description: Searches and filters notes via a JSON request body. Functionally equivalent to `GET /notes` with query parameters.
+      operationId: searchNotes
+      x-alias-of: listNotes
       security:
         - bearerAuth:
-            - read:Example
+            - read:Note
         - cookieAuth: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SearchExamplesRequest"
+              $ref: "#/components/schemas/SearchNotesRequest"
       responses:
         "200":
-          description: Example search results
+          description: Note search results
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ExamplesResponse"
+                $ref: "#/components/schemas/NotesResponse"
           headers:
             x-request-id:
               $ref: "#/components/headers/RequestId"
@@ -6978,12 +6978,12 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
-      x-module: example
+      x-module: notes
       x-error-codes:
         "403":
           - FORBIDDEN
           - SECOND_FACTOR_ENROLLMENT_REQUIRED
-  /examples/{id}:
+  /notes/{id}:
     x-versioned:
       - get
       - put
@@ -6992,10 +6992,10 @@ paths:
     get:
       x-cache: private-no-cache
       tags:
-        - Examples
-      summary: Read an example
-      description: Returns one example, scoped by the caller as `GET /products/{id}` is. A `published` example is open to anyone, signed in or not. The owner also reads their own drafts and archived ones, and a caller holding `display:Example` reads any. Everything else answers `404`, never `403`, so an id reveals nothing about who owns it or whether a draft exists. The answer varies by caller and language, so it is never shared-cached.
-      operationId: getExampleById
+        - Notes
+      summary: Read a note
+      description: Returns one note, scoped by the caller as `GET /products/{id}` is. A `published` note is open to anyone, signed in or not. The owner also reads their own drafts and archived ones, and a caller holding `display:Note` reads any. Everything else answers `404`, never `403`, so an id reveals nothing about who owns it or whether a draft exists. The answer varies by caller and language, so it is never shared-cached.
+      operationId: getNoteById
       security:
         - {}
         - bearerAuth: []
@@ -7004,11 +7004,11 @@ paths:
         - $ref: "#/components/parameters/IdPathParam"
       responses:
         "200":
-          description: The example
+          description: The note
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Example"
+                $ref: "#/components/schemas/Note"
           headers:
             ETag:
               $ref: "#/components/headers/ETag"
@@ -7036,16 +7036,16 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
-      x-module: example
+      x-module: notes
     put:
       tags:
-        - Examples
-      summary: Replace an example
-      description: Replaces the example's writable fields (RFC 9110 §9.3.4). `title` and `body` are required, since a PUT names the whole representation. The status moves through `POST /examples/{id}/publish|archive|unarchive`.
-      operationId: replaceExampleById
+        - Notes
+      summary: Replace a note
+      description: Replaces the note's writable fields (RFC 9110 §9.3.4). `title` and `body` are required, since a PUT names the whole representation. The status moves through `POST /notes/{id}/publish|archive|unarchive`.
+      operationId: replaceNoteById
       security:
         - bearerAuth:
-            - update:Example
+            - update:Note
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -7055,14 +7055,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ReplaceExampleRequest"
+              $ref: "#/components/schemas/ReplaceNoteRequest"
       responses:
         "200":
-          description: Replaced example
+          description: Replaced note
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Example"
+                $ref: "#/components/schemas/Note"
           headers:
             x-request-id:
               $ref: "#/components/headers/RequestId"
@@ -7098,20 +7098,20 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
-      x-module: example
+      x-module: notes
       x-error-codes:
         "403":
           - FORBIDDEN
           - SECOND_FACTOR_ENROLLMENT_REQUIRED
     patch:
       tags:
-        - Examples
-      summary: Update an example
-      description: Merges a change into the example (RFC 7396, an omitted field is left unchanged).
-      operationId: updateExampleById
+        - Notes
+      summary: Update a note
+      description: Merges a change into the note (RFC 7396, an omitted field is left unchanged).
+      operationId: updateNoteById
       security:
         - bearerAuth:
-            - update:Example
+            - update:Note
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -7121,17 +7121,17 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/UpdateExampleRequest"
+              $ref: "#/components/schemas/UpdateNoteRequest"
           application/merge-patch+json:
             schema:
-              $ref: "#/components/schemas/UpdateExampleRequest"
+              $ref: "#/components/schemas/UpdateNoteRequest"
       responses:
         "200":
-          description: Updated example
+          description: Updated note
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Example"
+                $ref: "#/components/schemas/Note"
           headers:
             ETag:
               $ref: "#/components/headers/ETag"
@@ -7169,20 +7169,20 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
-      x-module: example
+      x-module: notes
       x-error-codes:
         "403":
           - FORBIDDEN
           - SECOND_FACTOR_ENROLLMENT_REQUIRED
     delete:
       tags:
-        - Examples
-      summary: Delete an example
-      description: Permanently removes the example identified by `{id}`, and its cover image with it.
-      operationId: deleteExampleById
+        - Notes
+      summary: Delete a note
+      description: Permanently removes the note identified by `{id}`, and its cover image with it.
+      operationId: deleteNoteById
       security:
         - bearerAuth:
-            - delete:Example
+            - delete:Note
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -7206,39 +7206,39 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
-      x-module: example
+      x-module: notes
       x-error-codes:
         "403":
           - FORBIDDEN
           - SECOND_FACTOR_ENROLLMENT_REQUIRED
-  /examples/{id}/publish:
+  /notes/{id}/publish:
     x-versioned:
       - post
     post:
       tags:
-        - Examples
-      summary: Publish an example
-      description: Moves a draft to `published`. Stamps `publishedAt` the first time, announces `example.published` and mails the owner. Whether the door is open is the caller's `Example.actions.publish`. Another person's example answers `404`, as every write here does. Answers `409` `EXAMPLE_NOT_PUBLISHABLE` from any other status.
-      operationId: publishExample
+        - Notes
+      summary: Publish a note
+      description: Moves a draft to `published`. Stamps `publishedAt` the first time, announces `note.published` and mails the owner. Whether the door is open is the caller's `Note.actions.publish`. Another person's note answers `404`, as every write here does. Answers `409` `NOTE_NOT_PUBLISHABLE` from any other status.
+      operationId: publishNote
       x-error-codes:
         "403":
           - FORBIDDEN
           - SECOND_FACTOR_ENROLLMENT_REQUIRED
         "409":
-          - EXAMPLE_NOT_PUBLISHABLE
+          - NOTE_NOT_PUBLISHABLE
       security:
         - bearerAuth:
-            - update:Example
+            - update:Note
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
       responses:
         "200":
-          description: The example, published
+          description: The note, published
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Example"
+                $ref: "#/components/schemas/Note"
           headers:
             ETag:
               $ref: "#/components/headers/ETag"
@@ -7272,35 +7272,35 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
-      x-module: example
-  /examples/{id}/archive:
+      x-module: notes
+  /notes/{id}/archive:
     x-versioned:
       - post
     post:
       tags:
-        - Examples
-      summary: Archive an example
-      description: Moves a draft or a published example to `archived`. Whether the door is open is the caller's `Example.actions.archive`. Another person's example answers `404`. Answers `409` `EXAMPLE_NOT_ARCHIVABLE` from any other status.
-      operationId: archiveExample
+        - Notes
+      summary: Archive a note
+      description: Moves a draft or a published note to `archived`. Whether the door is open is the caller's `Note.actions.archive`. Another person's note answers `404`. Answers `409` `NOTE_NOT_ARCHIVABLE` from any other status.
+      operationId: archiveNote
       x-error-codes:
         "403":
           - FORBIDDEN
           - SECOND_FACTOR_ENROLLMENT_REQUIRED
         "409":
-          - EXAMPLE_NOT_ARCHIVABLE
+          - NOTE_NOT_ARCHIVABLE
       security:
         - bearerAuth:
-            - update:Example
+            - update:Note
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
       responses:
         "200":
-          description: The example, archived
+          description: The note, archived
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Example"
+                $ref: "#/components/schemas/Note"
           headers:
             ETag:
               $ref: "#/components/headers/ETag"
@@ -7334,35 +7334,35 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
-      x-module: example
-  /examples/{id}/unarchive:
+      x-module: notes
+  /notes/{id}/unarchive:
     x-versioned:
       - post
     post:
       tags:
-        - Examples
-      summary: Return an archived example to draft
-      description: Moves an archived example back to `draft`; publishing it again keeps the original `publishedAt`. Whether the door is open is the caller's `Example.actions.unarchive`. Another person's example answers `404`. Answers `409` `EXAMPLE_NOT_UNARCHIVABLE` from any other status.
-      operationId: unarchiveExample
+        - Notes
+      summary: Return an archived note to draft
+      description: Moves an archived note back to `draft`; publishing it again keeps the original `publishedAt`. Whether the door is open is the caller's `Note.actions.unarchive`. Another person's note answers `404`. Answers `409` `NOTE_NOT_UNARCHIVABLE` from any other status.
+      operationId: unarchiveNote
       x-error-codes:
         "403":
           - FORBIDDEN
           - SECOND_FACTOR_ENROLLMENT_REQUIRED
         "409":
-          - EXAMPLE_NOT_UNARCHIVABLE
+          - NOTE_NOT_UNARCHIVABLE
       security:
         - bearerAuth:
-            - update:Example
+            - update:Note
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
       responses:
         "200":
-          description: The example, back in draft
+          description: The note, back in draft
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Example"
+                $ref: "#/components/schemas/Note"
           headers:
             ETag:
               $ref: "#/components/headers/ETag"
@@ -7396,17 +7396,17 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
-      x-module: example
-  /examples/{id}/cover:
+      x-module: notes
+  /notes/{id}/cover:
     put:
       tags:
-        - Examples
-      summary: Set an example's cover image
-      description: Replaces the cover image of the example identified by `{id}`. The image is digested in the background; until it is, `imageUrl` is a placeholder.
-      operationId: replaceExampleCover
+        - Notes
+      summary: Set a note's cover image
+      description: Replaces the cover image of the note identified by `{id}`. The image is digested in the background; until it is, `imageUrl` is a placeholder.
+      operationId: replaceNoteCover
       security:
         - bearerAuth:
-            - update:Example
+            - update:Note
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -7415,17 +7415,17 @@ paths:
         content:
           multipart/form-data:
             schema:
-              $ref: "#/components/schemas/ReplaceExampleCoverRequestMultipart"
+              $ref: "#/components/schemas/ReplaceNoteCoverRequestMultipart"
             encoding:
               imageUpload:
                 contentType: image/png, image/jpeg, image/webp
       responses:
         "200":
-          description: The example, with its new cover
+          description: The note, with its new cover
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Example"
+                $ref: "#/components/schemas/Note"
           headers:
             x-request-id:
               $ref: "#/components/headers/RequestId"
@@ -7459,7 +7459,7 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
-      x-module: example
+      x-module: notes
       x-error-codes:
         "403":
           - FORBIDDEN
@@ -10723,13 +10723,13 @@ components:
         updatedAt:
           type: string
           format: date-time
-    ExampleStatus:
+    NoteStatus:
       type: string
       enum:
         - draft
         - published
         - archived
-    ExportExample:
+    ExportNote:
       type: object
       additionalProperties: false
       required:
@@ -10748,7 +10748,7 @@ components:
         body:
           type: string
         status:
-          $ref: "#/components/schemas/ExampleStatus"
+          $ref: "#/components/schemas/NoteStatus"
         userId:
           $ref: "#/components/schemas/Id"
         ownerName:
@@ -10778,7 +10778,7 @@ components:
         - signInMethods
         - apiKeys
         - roles
-        - examples
+        - notes
       properties:
         exportedAt:
           type: string
@@ -10817,10 +10817,10 @@ components:
                 enum:
                   - tenant
                   - platform
-        examples:
+        notes:
           type: array
           items:
-            $ref: "#/components/schemas/ExportExample"
+            $ref: "#/components/schemas/ExportNote"
     UserSort:
       type: array
       minItems: 1
@@ -11088,7 +11088,7 @@ components:
       maxLength: 100
       description: One event name from `GET /webhooks/events`, or `*` for every event.
       enum:
-        - example.published
+        - note.published
         - user.erased
         - user.updated
         - "*"
@@ -11351,7 +11351,7 @@ components:
       type: string
       description: The name of one event a subscription can receive, as `GET /webhooks/events` lists it.
       enum:
-        - example.published
+        - note.published
         - user.erased
         - user.updated
     WebhookDeliveryActions:
@@ -11606,7 +11606,7 @@ components:
         secret:
           type: string
           description: The newly minted credential, in plaintext — `sk_<prefix>_<secret>`. Shown here once, on creation, and never again.
-    ExampleSort:
+    NoteSort:
       type: array
       minItems: 1
       maxItems: 3
@@ -11619,7 +11619,7 @@ components:
           - -title
           - status
           - -status
-    ExampleActions:
+    NoteActions:
       type: object
       additionalProperties: false
       required:
@@ -11628,24 +11628,24 @@ components:
         - unarchive
         - update
         - delete
-      description: "What the requesting caller may do to this example, decided by the server. A client renders its controls from this instead of re-implementing the lifecycle or the ownership rule: both depend on who asks, and a second copy in a separately deployed client is how the two come to disagree."
+      description: "What the requesting caller may do to this note, decided by the server. A client renders its controls from this instead of re-implementing the lifecycle or the ownership rule: both depend on who asks, and a second copy in a separately deployed client is how the two come to disagree."
       properties:
         publish:
           type: boolean
-          description: Whether `POST /examples/{id}/publish` would be accepted for this caller, from the status the example holds now.
+          description: Whether `POST /notes/{id}/publish` would be accepted for this caller, from the status the note holds now.
         archive:
           type: boolean
-          description: Whether `POST /examples/{id}/archive` would be accepted for this caller, from the status the example holds now.
+          description: Whether `POST /notes/{id}/archive` would be accepted for this caller, from the status the note holds now.
         unarchive:
           type: boolean
-          description: Whether `POST /examples/{id}/unarchive` would be accepted for this caller, from the status the example holds now.
+          description: Whether `POST /notes/{id}/unarchive` would be accepted for this caller, from the status the note holds now.
         update:
           type: boolean
-          description: Whether `PATCH`/`PUT /examples/{id}` and `PUT /examples/{id}/cover` would be accepted for this caller.
+          description: Whether `PATCH`/`PUT /notes/{id}` and `PUT /notes/{id}/cover` would be accepted for this caller.
         delete:
           type: boolean
-          description: Whether `DELETE /examples/{id}` would be accepted for this caller.
-    Example:
+          description: Whether `DELETE /notes/{id}` would be accepted for this caller.
+    Note:
       type: object
       additionalProperties: false
       required:
@@ -11662,11 +11662,11 @@ components:
           $ref: "#/components/schemas/Id"
         title:
           type: string
-          description: The title in the request's language, falling back to the stored default-language one. Other languages are written through `/locales/translations/example/{id}`; the default language is this title itself.
+          description: The title in the request's language, falling back to the stored default-language one. Other languages are written through `/locales/translations/note/{id}`; the default language is this title itself.
         body:
           type: string
         status:
-          $ref: "#/components/schemas/ExampleStatus"
+          $ref: "#/components/schemas/NoteStatus"
         userId:
           $ref: "#/components/schemas/Id"
         ownerName:
@@ -11679,7 +11679,7 @@ components:
         publishedAt:
           type: string
           format: date-time
-          description: Stamped the first time the example is published, never moved again.
+          description: Stamped the first time the note is published, never moved again.
         createdAt:
           type: string
           format: date-time
@@ -11687,8 +11687,8 @@ components:
           type: string
           format: date-time
         actions:
-          $ref: "#/components/schemas/ExampleActions"
-    ExamplesResponse:
+          $ref: "#/components/schemas/NoteActions"
+    NotesResponse:
       type: object
       additionalProperties: false
       required:
@@ -11698,10 +11698,10 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/Example"
+            $ref: "#/components/schemas/Note"
         meta:
           $ref: "#/components/schemas/PaginationMeta"
-    CreateExampleRequest:
+    CreateNoteRequest:
       type: object
       additionalProperties: false
       required:
@@ -11716,7 +11716,7 @@ components:
           type: string
           minLength: 1
           maxLength: 20000
-    SearchExamplesRequest:
+    SearchNotesRequest:
       type: object
       additionalProperties: false
       properties:
@@ -11725,12 +11725,12 @@ components:
         pageSize:
           $ref: "#/components/schemas/PageSize"
         sort:
-          $ref: "#/components/schemas/ExampleSort"
+          $ref: "#/components/schemas/NoteSort"
         text:
           $ref: "#/components/schemas/Text"
         status:
-          $ref: "#/components/schemas/ExampleStatus"
-    ReplaceExampleRequest:
+          $ref: "#/components/schemas/NoteStatus"
+    ReplaceNoteRequest:
       type: object
       additionalProperties: false
       required:
@@ -11745,7 +11745,7 @@ components:
           type: string
           minLength: 1
           maxLength: 20000
-    UpdateExampleRequest:
+    UpdateNoteRequest:
       type: object
       additionalProperties: false
       properties:
@@ -11757,7 +11757,7 @@ components:
           type: string
           minLength: 1
           maxLength: 20000
-    ReplaceExampleCoverRequestMultipart:
+    ReplaceNoteCoverRequestMultipart:
       type: object
       additionalProperties: false
       required:
@@ -11927,15 +11927,6 @@ x-error-codes:
   EMAIL_VERIFY_RESEND_TOO_SOON:
     status: 429
     description: A verification email was already sent recently — carries `details.retryAfter`.
-  EXAMPLE_NOT_ARCHIVABLE:
-    status: 409
-    description: Only a draft or a published example can be archived, or another request moved it first. `errors[].details` is `{ status }`; `Example.actions.archive` says whether the door is open.
-  EXAMPLE_NOT_PUBLISHABLE:
-    status: 409
-    description: Only a draft can be published, or another request moved the example first. `errors[].details` is `{ status }`, the status it holds now; `Example.actions.publish` says whether the door is open.
-  EXAMPLE_NOT_UNARCHIVABLE:
-    status: 409
-    description: Only an archived example can go back to draft, or another request moved it first. `errors[].details` is `{ status }`; `Example.actions.unarchive` says whether the door is open.
   FORBIDDEN:
     scope: app
     status: 403
@@ -12025,6 +12016,15 @@ x-error-codes:
     scope: app
     status: 400
     description: A multipart file part carries no field name (multer).
+  NOTE_NOT_ARCHIVABLE:
+    status: 409
+    description: Only a draft or a published note can be archived, or another request moved it first. `errors[].details` is `{ status }`; `Note.actions.archive` says whether the door is open.
+  NOTE_NOT_PUBLISHABLE:
+    status: 409
+    description: Only a draft can be published, or another request moved the note first. `errors[].details` is `{ status }`, the status it holds now; `Note.actions.publish` says whether the door is open.
+  NOTE_NOT_UNARCHIVABLE:
+    status: 409
+    description: Only an archived note can go back to draft, or another request moved it first. `errors[].details` is `{ status }`; `Note.actions.unarchive` says whether the door is open.
   NOT_FOUND:
     scope: app
     status: 404
@@ -12129,6 +12129,4 @@ x-tagGroups:
       - Users
       - Webhooks
       - ApiKeys
-  - name: Example
-    tags:
-      - Examples
+      - Notes

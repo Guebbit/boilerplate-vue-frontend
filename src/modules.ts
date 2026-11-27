@@ -14,8 +14,8 @@ import type { AppModule } from '@/kernel/registry';
 import account from '@/modules/account/module';
 import antibot from '@/modules/antibot/module';
 import apiKeys from '@/modules/api-keys/module';
-import example from '@/modules/example/module';
 import locales from '@/modules/locales/module';
+import notes from '@/modules/notes/module';
 import observability from '@/modules/observability/module';
 import site from '@/modules/site/module';
 import users from '@/modules/users/module';
@@ -28,8 +28,8 @@ export const enabledModules: AppModule[] = [
     account,
     antibot,
     apiKeys,
-    example,
     locales,
+    notes,
     observability,
     site,
     users,

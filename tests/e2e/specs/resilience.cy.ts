@@ -45,12 +45,12 @@ describe('Resilience', () => {
      * in their own `src/modules/<name>/tests/e2e/resilience.cy.ts`, so this file does not depend on the shop being present.
      */
     describe('every route renders, quietly, inside the viewport', () => {
-        it('public routes: home, a published example', () => {
+        it('public routes: home, a published note', () => {
             assertRouteIsHealthy('/en', '#home-page');
-            // Seeded by the backend's demo scenario (`<paired-backend>/scenarios/examples.ts`, `adminPublished`).
+            // Seeded by the backend's demo scenario (`<paired-backend>/scenarios/notes.ts`, `adminPublished`).
             assertRouteIsHealthy(
-                '/en/examples/published/65e1a0000000000000000e04',
-                '#example-published-page'
+                '/en/notes/published/65e1a0000000000000000e04',
+                '#note-published-page'
             );
         });
 
@@ -59,10 +59,10 @@ describe('Resilience', () => {
             assertRouteIsHealthy('/en/signup', '#signup-page');
         });
 
-        it('authenticated routes: profile, examples', () => {
+        it('authenticated routes: profile, notes', () => {
             cy.loginAs('editor');
             assertRouteIsHealthy('/en/profile', '#profile-page');
-            assertRouteIsHealthy('/en/examples', '#examples-list-page');
+            assertRouteIsHealthy('/en/notes', '#notes-list-page');
         });
 
         it('admin-only routes: admin, users', () => {

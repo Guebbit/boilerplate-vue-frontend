@@ -20,7 +20,7 @@ actionTable('webhooks', [
                 cy.get('[data-test=webhook-url] input').type(url);
             });
             cy.get('[data-test=webhook-description] input').type('typed before the fault');
-            cy.pickOption('[data-test=webhook-event-types]', 'example.published');
+            cy.pickOption('[data-test=webhook-event-types]', 'note.published');
             cy.get('body').type('{esc}');
             /**
              * The runner reads every input on the page as the form's typed values: the picker's list
@@ -46,7 +46,7 @@ actionTable('webhooks', [
         route: () =>
             sinkEndpoint(`/hook-${unique()}`)
                 .then((url) =>
-                    cy.createWebhookSubscription({ url, eventTypes: ['example.published'] })
+                    cy.createWebhookSubscription({ url, eventTypes: ['note.published'] })
                 )
                 .then((subscription) => `/en/webhooks/subscriptions/${subscription.id}/edit`),
         prepare: () => {
@@ -71,7 +71,7 @@ actionTable('webhooks', [
         route: () =>
             sinkEndpoint(`/hook-${unique()}`)
                 .then((url) =>
-                    cy.createWebhookSubscription({ url, eventTypes: ['example.published'] })
+                    cy.createWebhookSubscription({ url, eventTypes: ['note.published'] })
                 )
                 .then(() => '/en/webhooks/subscriptions'),
         trigger: () => {
@@ -94,7 +94,7 @@ actionTable('webhooks', [
         route: () =>
             sinkEndpoint(`/hook-${unique()}`)
                 .then((url) =>
-                    cy.createWebhookSubscription({ url, eventTypes: ['example.published'] })
+                    cy.createWebhookSubscription({ url, eventTypes: ['note.published'] })
                 )
                 .then((subscription) => `/en/webhooks/subscriptions/${subscription.id}/edit`),
         // The edit page reads the subscription by its own id.

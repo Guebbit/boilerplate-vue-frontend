@@ -1,0 +1,89 @@
+{
+    "navigation": {
+        "label-notes": "nota | note"
+    },
+    "note-status": {
+        "draft": "Bozza",
+        "published": "Pubblicata",
+        "archived": "Archiviata"
+    },
+    "note-status-actions": {
+        "event-publish": "Pubblica",
+        "event-archive": "Archivia",
+        "event-unarchive": "Torna a bozza"
+    },
+    "note-form": {
+        "title-required": "Inserisci un titolo",
+        "title-too-long": "Il titolo è troppo lungo",
+        "body-required": "Scrivi qualcosa nel testo",
+        "body-too-long": "Il testo è troppo lungo"
+    },
+    "notes-list-page": {
+        "page-title": "Note",
+        "button-create": "Nuova nota",
+        "column-title": "Titolo",
+        "column-status": "Stato",
+        "column-owner": "Proprietario",
+        "column-created-at": "Creato",
+        "column-actions": "Azioni",
+        "filter-text": "Cerca",
+        "filter-status": "Stato",
+        "filter-status-all": "Qualsiasi",
+        "table-caption": "Note",
+        "button-view": "Apri",
+        "button-view-named": "Apri la nota {title}",
+        "button-edit": "Modifica",
+        "button-edit-named": "Modifica la nota {title}",
+        "button-delete": "Elimina",
+        "button-delete-named": "Elimina la nota {title}",
+        "confirm-delete": "Eliminare la nota \"{title}\"? L'operazione non si può annullare.",
+        "success-delete": "Nota eliminata",
+        "column-publication": "Pubblicazione"
+    },
+    "note-create-page": {
+        "page-title": "Nuova nota",
+        "label-title": "Titolo",
+        "label-body": "Testo",
+        "button-submit": "Crea nota",
+        "button-go-to-list": "Torna alle note",
+        "success-create": "Nota creata"
+    },
+    "note-target-page": {
+        "page-title": "Nota",
+        "label-id": "ID",
+        "label-body": "Testo",
+        "label-owner": "Proprietario",
+        "label-status": "Stato",
+        "label-cover": "Copertina",
+        "cover-alt": "Immagine di copertina di {title}",
+        "label-created-at": "Creato il",
+        "label-updated-at": "Aggiornato il",
+        "section-status": "Stato",
+        "button-go-to-edit": "Modifica",
+        "button-go-to-list": "Torna alle note",
+        "button-delete": "Elimina",
+        "confirm-delete": "Eliminare la nota \"{title}\"? L'operazione non si può annullare.",
+        "success-delete": "Nota eliminata",
+        "success-status": "Stato cambiato",
+        "label-publication": "Pubblicazione"
+    },
+    "note-edit-page": {
+        "page-title": "Modifica nota",
+        "label-title": "Titolo",
+        "label-body": "Testo",
+        "label-cover": "Immagine di copertina",
+        "button-submit": "Salva le modifiche",
+        "reset-form": "Ripristina",
+        "success-update": "Nota aggiornata",
+        "read-only": "Puoi leggere questa nota ma non modificarla."
+    },
+    "note-published-page": {
+        "page-title": "Nota pubblicata",
+        "published-by": "Pubblicata da {owner} il {date}"
+    },
+    "note-publication": {
+        "live": "Online, pubblicata per la prima volta il {date}",
+        "withdrawn": "Ritirata, pubblicata per la prima volta il {date}",
+        "never": "Mai pubblicata"
+    }
+}

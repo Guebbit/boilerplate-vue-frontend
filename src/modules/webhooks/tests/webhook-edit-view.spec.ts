@@ -41,7 +41,7 @@ const router = createRouter({
 const V_SELECT_STUB = {
     props: ['modelValue'],
     emits: ['update:modelValue'],
-    template: "<select multiple @change=\"$emit('update:modelValue', ['example.published'])\" />"
+    template: "<select multiple @change=\"$emit('update:modelValue', ['note.published'])\" />"
 };
 
 /** The record every test loads and edits, carrying a description to clear. */
@@ -49,7 +49,7 @@ const SUBSCRIPTION: WebhookSubscription = {
     id: 'sub-1',
     url: 'https://hooks.example.com/in',
     description: 'Orders feed',
-    eventTypes: ['example.published'],
+    eventTypes: ['note.published'],
     enabled: true,
     consecutiveFailures: 0,
     secretIds: ['sec-1'],

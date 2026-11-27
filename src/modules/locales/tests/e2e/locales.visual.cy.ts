@@ -30,7 +30,7 @@ sweepVisual(
         },
         {
             /**
-             * The generic translation door has no static path — it needs a real example's id —
+             * The generic translation door has no static path — it needs a real note's id —
              * so `route`/`readySelector` only get the sweep past its own list-row wait; `prepare`
              * re-navigates to the real target and repeats the ready/settle wait against IT,
              * before the freeze and the snapshot below run.
@@ -38,13 +38,13 @@ sweepVisual(
             name: 'entity-translations',
             route: '/en/locales',
             readySelector: '[data-test=list-row]',
-            // The example is made fresh each run, so its id in the subject line differs every time.
+            // The note is made fresh each run, so its id in the subject line differs every time.
             redact: ['[data-test=entity-subject]'],
             prepare: () => {
-                cy.createExample().then(({ id }) => {
+                cy.createNote().then(({ id }) => {
                     // An `it` row, so a panel is open; fixed text, so the baseline is stable.
-                    cy.seedExampleTranslations(id, { it: 'Titolo di prova' });
-                    cy.visit(`/en/locales/translations/example/${id}`);
+                    cy.seedNoteTranslations(id, { it: 'Titolo di prova' });
+                    cy.visit(`/en/locales/translations/note/${id}`);
                 });
                 cy.get('[data-test=translation-tabs]').should('exist');
                 cy.get('h1').should('be.visible');

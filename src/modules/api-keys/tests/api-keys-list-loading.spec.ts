@@ -2,11 +2,13 @@
  * @module
  * While the credentials list loads, its table says the loading label of the app (`generic.loading-state`),
  * not the half-filled `generic.loading` ("loading {load}") that every data table passed by mistake.
+ * When the read fails instead, the empty table says so rather than "no data".
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router';
+import { listApiKeys } from '@api';
 import ApiKeysList from '../views/ApiKeysList.vue';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
@@ -49,6 +51,27 @@ describe('ApiKeysList loading text', () => {
                 expect(wrapper.get('.v-data-table-rows-loading').text()).toBe(
                     i18n.global.t('generic.loading-state')
                 );
+            });
+    });
+});
+
+describe('ApiKeysList failed load', () => {
+    it('tells the table the load failed, not "no data", when the read fails', () => {
+        vi.mocked(listApiKeys).mockRejectedValueOnce(new Error('network down'));
+
+        return router
+            .push('/en/api-keys')
+            .then(() => {
+                const wrapper = mount(ApiKeysList, {
+                    global: { plugins: [router, vuetify, i18n] }
+                });
+                return flushPromises().then(() => wrapper);
+            })
+            .then((wrapper) => {
+                expect(wrapper.get('table').text()).toContain(
+                    "Couldn't load this list. Try again."
+                );
+                expect(wrapper.get('table').text()).not.toContain('No data available');
             });
     });
 });

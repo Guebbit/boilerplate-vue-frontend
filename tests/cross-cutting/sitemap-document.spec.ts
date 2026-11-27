@@ -14,7 +14,7 @@
  * Rows are compared as cell lists, not as text, so Prettier's column padding never matters.
  */
 import { describe, expect, it } from 'vitest';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { RouteRecordRaw } from 'vue-router';
@@ -43,14 +43,8 @@ const viewOf = (route: RouteRecordRaw): string => {
     return /\/(views\/[^"']+\.vue)["']/.exec(source)?.[1] ?? '—';
 };
 
-/**
- * Where a module's cell links: its own page, or, for the one module that has none (`example`,
- * which exists to be copied), the section of the theory page that explains it.
- */
-const pageLinkOf = (moduleName: string): string =>
-    existsSync(path.resolve(PAGE, '../../modules', `${moduleName}.md`))
-        ? `../modules/${moduleName}.md`
-        : './modules-adding-and-deleting.md#adding-and-deleting-a-domain';
+/** Where a module's cell links: its own page under `docs/modules/`. */
+const pageLinkOf = (moduleName: string): string => `../modules/${moduleName}.md`;
 
 /**
  * One row's cells, in the table's column order.

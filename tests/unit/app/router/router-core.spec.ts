@@ -1,4 +1,4 @@
-// requires-module: account, example, site
+// requires-module: account, notes, site
 /**
  * Router wiring — the twin of router.spec.ts, for the core cut, which keeps no About, FAQ or
  * Contact route.
@@ -73,7 +73,7 @@ beforeEach(() => {
  * `afterEach` from the route's `meta.title`.
  *
  * `Home` is the platform's own route and its key is in the shared dictionary, so the assertion
- * is on a TRANSLATED title. `ExamplePublished` is a module route whose dictionary is not registered
+ * is on a TRANSLATED title. `NotePublished` is a module route whose dictionary is not registered
  * here, so its key comes back as itself — which still proves the record carries one.
  */
 describe('document title and announcer', () => {
@@ -91,16 +91,16 @@ describe('document title and announcer', () => {
 
     it('follows the route', () =>
         loadRouter().then((router) =>
-            router.push('/en/examples/published/an-example').then(() => {
-                expect(document.title).toBe('example-published-page.page-title — Guebbit');
+            router.push('/en/notes/published/an-example').then(() => {
+                expect(document.title).toBe('note-published-page.page-title — Guebbit');
             })
         ));
 
     it('tells the announcer the same title', () =>
         loadRouter().then((router) =>
             import('@/app/router/announcer.ts').then(({ routeAnnouncement }) =>
-                router.push('/en/examples/published/an-example').then(() => {
-                    expect(routeAnnouncement.value).toBe('example-published-page.page-title');
+                router.push('/en/notes/published/an-example').then(() => {
+                    expect(routeAnnouncement.value).toBe('note-published-page.page-title');
                 })
             )
         ));
@@ -126,15 +126,15 @@ describe('document title and announcer', () => {
             const titleBefore = document.title;
             // A guard that blocks only the target route, so the block is scoped to this test.
             const unregister = router.beforeEach((to) =>
-                to.name === 'ExamplePublished' ? false : undefined
+                to.name === 'NotePublished' ? false : undefined
             );
 
-            return router.push('/en/examples/published/an-example').then((failure) =>
+            return router.push('/en/notes/published/an-example').then((failure) =>
                 import('@/app/router/announcer.ts').then(({ routeAnnouncement }) => {
                     unregister();
                     expect(failure).toBeTruthy();
                     expect(document.title).toBe(titleBefore);
-                    expect(routeAnnouncement.value).not.toBe('example-published-page.page-title');
+                    expect(routeAnnouncement.value).not.toBe('note-published-page.page-title');
                 })
             );
         }));
@@ -304,7 +304,7 @@ describe('global auth restore', () => {
         loadRouter().then((router) => {
             const callsAfterBoot = tryRestoreAuth.mock.calls.length;
 
-            return router.push('/en/examples/published/an-example').then(() => {
+            return router.push('/en/notes/published/an-example').then(() => {
                 expect(tryRestoreAuth.mock.calls.length).toBeGreaterThan(callsAfterBoot);
             });
         }));
@@ -313,7 +313,7 @@ describe('global auth restore', () => {
 describe('access enforcement', () => {
     it('runs on every navigation, public routes included', () =>
         loadRouter().then((router) =>
-            router.push('/en/examples/published/an-example').then(() => {
+            router.push('/en/notes/published/an-example').then(() => {
                 /**
                  * Enforcement is global, so it is reached even where it has nothing to enforce.
                  * That is the point: a route cannot opt out of being checked by omission.
@@ -335,7 +335,7 @@ describe('access enforcement', () => {
             });
 
             // Reversed, an authenticated visitor who reloads is bounced to login on every hit.
-            return router.push('/en/examples/published/an-example').then(() => {
+            return router.push('/en/notes/published/an-example').then(() => {
                 expect(order).toEqual(['restore', 'enforce']);
             });
         }));
@@ -366,7 +366,7 @@ const failNavigationWith = (error: Error) =>
          * correct redirect indistinguishable from no redirect at all, and the helper reported
          * `still on /en` for behaviour that was right.
          */
-        router.push('/en/examples/published/an-example').then(() => {
+        router.push('/en/notes/published/an-example').then(() => {
             const before = router.currentRoute.value.fullPath;
             enforceRouteAccess.mockImplementationOnce(() => {
                 throw error;
@@ -398,7 +398,7 @@ describe('onError redirects', () => {
              * `navigation.spec.ts` covers both of the helper's own branches directly.
              */
             expect(router.currentRoute.value.name).toBe(
-                signInLocation(router, '/en/examples/published/an-example', 'en').name
+                signInLocation(router, '/en/notes/published/an-example', 'en').name
             );
             /**
              * The point of the 401 branch: a recoverable status must not dead-end on the error
@@ -488,7 +488,7 @@ describe('stale-deploy recovery', () => {
                     .then(() => {
                         expect(sessionStorage.getItem(key)).toBe('1');
 
-                        return router.push('/en/examples/published/an-example');
+                        return router.push('/en/notes/published/an-example');
                     });
             })
             .then(() => {
@@ -530,7 +530,7 @@ describe('router navigation tracing', () => {
         const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
 
         return loadRouterWithDebug(true)
-            .then((router) => router.push('/en/examples/published/an-example'))
+            .then((router) => router.push('/en/notes/published/an-example'))
             .then(() => {
                 /**
                  * The logger prefixes its own scope, so the assertion is on the whole line rather
@@ -546,7 +546,7 @@ describe('router navigation tracing', () => {
         const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
 
         return loadRouterWithDebug(false)
-            .then((router) => router.push('/en/examples/published/an-example'))
+            .then((router) => router.push('/en/notes/published/an-example'))
             .then(() => {
                 /**
                  * Scoped to the navigation line rather than asserting console silence outright:
@@ -566,7 +566,7 @@ describe('router navigation tracing', () => {
                 enforceRouteAccess.mockImplementationOnce(() => {
                     throw new Error('boom');
                 });
-                return router.push('/en/examples/published/an-example').catch(() => router);
+                return router.push('/en/notes/published/an-example').catch(() => router);
             })
             .then(() =>
                 vi.waitFor(() => {

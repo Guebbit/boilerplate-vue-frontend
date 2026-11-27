@@ -1,7 +1,7 @@
 /**
  * @module
- * End-to-end coverage of the generic translation door's own screen on an `example`, the one
- * translatable subject every tier ships: an editor changes a translation and the example's own
+ * End-to-end coverage of the generic translation door's own screen on a `note`, the one
+ * translatable subject every tier ships: an editor changes a translation and the note's own
  * page shows it, and a swipe inside a field leaves the language alone.
  *
  * The product twin (`products/tests/e2e/entity-translations.cy.ts`) adds what only the shop can
@@ -9,20 +9,20 @@
  */
 import { applyViewport } from '../../../../../tests/support/e2e/apply-viewport';
 
-describe('Entity translations on an example — the generic admin door', () => {
+describe('Entity translations on a note — the generic admin door', () => {
     beforeEach(() => {
         cy.visit('/en');
         cy.restore();
         cy.loginAs('admin');
     });
 
-    it('an edited translation reaches the example page', () => {
+    it('an edited translation reaches the note page', () => {
         const originalItTitle = `IT original ${Date.now()}`;
         const editedItTitle = `IT edited ${Date.now()}`;
 
-        cy.createExample({ title: `EN ${Date.now()}` }).then(({ id }) => {
-            cy.seedExampleTranslations(id, { it: originalItTitle });
-            cy.visit(`/en/locales/translations/example/${id}`);
+        cy.createNote({ title: `EN ${Date.now()}` }).then(({ id }) => {
+            cy.seedNoteTranslations(id, { it: originalItTitle });
+            cy.visit(`/en/locales/translations/note/${id}`);
 
             cy.get('[data-test=translation-tab-it]').click();
             // Scoped to the `it` PANEL: every open locale's fields stay in the DOM, so `:visible` races the tab transition.
@@ -35,7 +35,7 @@ describe('Entity translations on an example — the generic admin door', () => {
             cy.get('[data-test=entity-translations-save]').click();
             cy.contains('Translations saved').should('exist');
 
-            cy.visit(`/it/examples/${id}`);
+            cy.visit(`/it/notes/${id}`);
             cy.contains(editedItTitle).should('exist');
             cy.contains(originalItTitle).should('not.exist');
         });
@@ -48,16 +48,16 @@ describe('Entity translations on an example — the generic admin door', () => {
     describe('on a touch screen', () => {
         it('keeps the language when a swipe starts inside a field', () => {
             /**
-             * Two languages besides the default one: the default is the example's own text and has
+             * Two languages besides the default one: the default is the note's own text and has
              * no tab here. Rows come back sorted by locale, so Spanish opens first.
              */
-            cy.createExample({ title: `EN swipe ${Date.now()}` }).then(({ id }) => {
-                cy.seedExampleTranslations(id, {
+            cy.createNote({ title: `EN swipe ${Date.now()}` }).then(({ id }) => {
+                cy.seedNoteTranslations(id, {
                     es: `ES swipe ${Date.now()}`,
                     it: `IT swipe ${Date.now()}`
                 });
                 applyViewport('phone');
-                cy.visit(`/en/locales/translations/example/${id}`);
+                cy.visit(`/en/locales/translations/note/${id}`);
 
                 cy.get('[data-test=translation-tab-es]').should(
                     'have.attr',

@@ -25,7 +25,7 @@ Current scope of `asyncapi.yaml`:
 | payments      | webhook   | `payment.succeeded`, `.failed`, `.refunded`, `.refund_failed`, `.refund_reversed`, `.dispute_opened`, `.dispute_updated` |
 | returns       | webhook   | `return.requested`, `.received`, `.closed`                                                                               |
 | users         | webhook   | `user.erased`, `user.updated`                                                                                            |
-| example       | webhook   | `example.published`                                                                                                      |
+| notes         | webhook   | `note.published`                                                                                                         |
 
 SSE channels are streams this app opens. Webhook channels bind to `subscriberEndpoint`: outbound HTTPS deliveries from the backend to a subscriber URL, which a browser never receives, so only their contract is shared. The backend's RabbitMQ worker queues are not here — see below.
 

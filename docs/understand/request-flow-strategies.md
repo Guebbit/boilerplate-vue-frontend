@@ -165,7 +165,11 @@ to see it":
   stays ignorant of both.
 - **Ambient** — a list's own search/refresh, a background poll, and a badge or count fetch. None
   of these stopped something the visitor just asked for in this view; the view keeps working
-  either way, so `notifyErrorMessages`'s toast is where the failure belongs.
+  either way, so `notifyErrorMessages`'s toast is where the failure belongs. The one exception: a
+  list's own load (a search or a fetch) that fails with no rows left to show. "No results" would be
+  a lie there, so the list also shows an error state with a Retry (`ProductsList.vue`'s
+  `products-load-failed`); a list that is only a table says so in its empty text
+  (`generic.load-failed`).
 
 - **The record itself is not there** — a detail page (`ProductTarget.vue`, `OrderTarget.vue`, `ReturnTarget.vue`,
   `UserTarget.vue`) whose id the API answers 404 or 403. There is no view left to keep working, so
