@@ -124,6 +124,11 @@ describe('FR12 · A keyboard-only purchase', () => {
                 }));
                 const [narrowest] = shelves.toSorted((first, second) => first.count - second.count);
                 const label = new RegExp(String.raw`^\s*${narrowest?.category ?? ''} \(\d+\)\s*$`);
+                // A shelf past the first few sits behind "Show all": opened with the keyboard too.
+                cy.get('[data-test=facet-chips]').then(($facets) => {
+                    if ($facets.find('[data-test=facet-show-all-categories]').length > 0)
+                        enterOn('[data-test=facet-show-all-categories]');
+                });
                 focusVia('the category chip', () =>
                     cy
                         .get('[data-test=category-chip]')

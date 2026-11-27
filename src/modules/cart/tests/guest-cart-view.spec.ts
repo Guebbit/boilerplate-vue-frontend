@@ -148,6 +148,28 @@ describe('a guest cart with lines', () => {
         expect(prices[1]).toContain('€4.50');
     });
 
+    it('shows each line its product’s small picture, the full one failing that, else a stand-in', async () => {
+        const { wrapper: page } = await mountPage(
+            [
+                ['p1', 1],
+                ['p2', 1],
+                ['p3', 1]
+            ],
+            [
+                { ...aProduct('p1', '10.00'), thumbnailUrl: '/t/p1.webp', imageUrl: '/i/p1.jpg' },
+                { ...aProduct('p2', '10.00'), imageUrl: '/i/p2.jpg' },
+                aProduct('p3', '10.00')
+            ]
+        );
+
+        const pictures = page
+            .findAll('[data-test=guest-cart-item] [data-test=lazy-image] img')
+            .map((image) => image.attributes('src'));
+        expect(pictures[0]).toContain('/t/p1.webp');
+        expect(pictures[1]).toContain('/i/p2.jpg');
+        expect(pictures[2]).toBe('/images/no-image-placeholder.svg');
+    });
+
     it('states the items total once every line is priced', async () => {
         const { wrapper: page } = await mountPage(
             [

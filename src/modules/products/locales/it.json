@@ -58,6 +58,8 @@
         "filter-purchasable-no": "Fuori vendita",
         "label-categories": "Categorie:",
         "label-tags": "Tag:",
+        "button-facets-all": "Mostra tutto ({count})",
+        "button-facets-fewer": "Mostra meno",
         "table-caption": "Prodotti",
         "button-view-named": "Visualizza {name}",
         "button-edit-named": "Modifica {name}",

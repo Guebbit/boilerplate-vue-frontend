@@ -227,6 +227,10 @@ onMounted(refreshLines);
                     <CartLineCard
                         test-prefix="guest-cart"
                         :title="titleOf(line.productId)"
+                        :image-url="
+                            productOf(line.productId)?.thumbnailUrl ??
+                            productOf(line.productId)?.imageUrl
+                        "
                         :quantity="line.quantity"
                         :unit-price="productOf(line.productId)?.price"
                         :currency="productOf(line.productId)?.currency ?? ''"
@@ -279,7 +283,7 @@ onMounted(refreshLines);
 
             <div class="flex flex-col gap-4">
                 <v-card data-test="guest-cart-summary" class="p-5 lg:sticky lg:top-20">
-                    <h2 class="text-lg font-semibold">{{ t('cart-page.label-summary') }}</h2>
+                    <h2 class="m-0 text-lg font-semibold">{{ t('cart-page.label-summary') }}</h2>
                     <dl class="mt-3 grid grid-cols-summary gap-y-1">
                         <dt class="opacity-muted">{{ t('cart-page.label-items-count') }}</dt>
                         <dd class="text-right font-medium">{{ guestLines.length }}</dd>

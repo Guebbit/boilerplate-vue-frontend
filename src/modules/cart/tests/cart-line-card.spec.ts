@@ -1,7 +1,8 @@
 /**
  * `CartLineCard.vue` — one line of either cart. The card holds no rule: the spec pins that the
  * flags it is given disable the right buttons, that a move leaves as an event with its delta, that
- * the hooks follow the prefix, and that no price renders before one is known.
+ * the hooks follow the prefix, that no price renders before one is known, and that the line shows
+ * the picture it is handed or a stand-in.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { mount } from '@vue/test-utils';
@@ -78,6 +79,22 @@ describe('CartLineCard', () => {
 
         // The English locale is loaded: `,` groups thousands and `.` is the decimal mark.
         expect(text.split('=', 2)[1]).toContain(total);
+    });
+
+    it('shows the product picture it is handed', () => {
+        const image = mountCard({ imageUrl: '/images/shirt-thumb.webp' }).get(
+            '[data-test=lazy-image]'
+        );
+
+        expect(image.attributes('data-placeholder')).toBeUndefined();
+        expect(image.get('img').attributes('src')).toContain('/images/shirt-thumb.webp');
+    });
+
+    it('shows the placeholder when the product has no picture', () => {
+        const image = mountCard().get('[data-test=lazy-image]');
+
+        expect(image.attributes('data-placeholder')).toBe('true');
+        expect(image.get('img').attributes('src')).toBe('/images/no-image-placeholder.svg');
     });
 
     it('renders the badges slot beside the quantity', () => {

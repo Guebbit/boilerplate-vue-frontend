@@ -30,6 +30,7 @@ describe('Storefront', () => {
                 const [category, count] = [...counts].toSorted((a, b) => a[1] - b[1])[0];
 
                 cy.visit('/en/products');
+                cy.showEveryFacet('categories');
                 cy.get('[data-test=category-chip]')
                     .contains(`${category} (${String(count)})`)
                     .should('exist')

@@ -58,6 +58,8 @@
         "filter-purchasable-no": "Off sale",
         "label-categories": "Categories:",
         "label-tags": "Tags:",
+        "button-facets-all": "Show all ({count})",
+        "button-facets-fewer": "Show fewer",
         "table-caption": "Products",
         "button-view-named": "View {name}",
         "button-edit-named": "Edit {name}",

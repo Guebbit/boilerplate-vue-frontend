@@ -146,6 +146,17 @@ declare global {
             filterByNarrowestCategoryOf(name: string): Chainable<JQuery>;
 
             /**
+             * Opens a facet group on the products list, so a chip past the first few can be
+             * clicked. A group short enough to show every chip has no button, and one already
+             * open is left alone.
+             *
+             * Run on `/en/products`; waits for the facets to land.
+             *
+             * @param group - which facet group to open
+             */
+            showEveryFacet(group: 'categories' | 'tags'): Chainable<JQuery>;
+
+            /**
              * The seeded account `cy.loginAs(role)` signs in as, as the API serialises it.
              *
              * A page addressed by a user's id — `/en/users/{id}` and its edit form — needs one,
@@ -360,6 +371,13 @@ Cypress.Commands.add(
         apiAs<T>(role, path, method, body)
 );
 
+Cypress.Commands.add('showEveryFacet', (group: 'categories' | 'tags') =>
+    cy.get('[data-test=facet-chips]').then(($facets) => {
+        const toggle = $facets.find(`[data-test=facet-show-all-${group}][aria-expanded=false]`);
+        if (toggle.length > 0) cy.wrap(toggle).click();
+    })
+);
+
 Cypress.Commands.add('filterByNarrowestCategoryOf', (name: string) =>
     cy.subjectProduct(name).then((product) =>
         cy.publicProducts().then((products) => {
@@ -369,6 +387,7 @@ Cypress.Commands.add('filterByNarrowestCategoryOf', (name: string) =>
             }));
             const [narrowest] = shelves.toSorted((first, second) => first.count - second.count);
             if (!narrowest) throw new Error(`${name} has no category to filter by`);
+            cy.showEveryFacet('categories');
             cy.get('[data-test=category-chip]')
                 .contains(`${narrowest.category} (${String(narrowest.count)})`)
                 .click();

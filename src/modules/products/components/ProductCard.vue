@@ -91,54 +91,61 @@ const shelfText = computed(() =>
 </script>
 
 <template>
-    <article
-        class="flex h-full flex-col overflow-hidden rounded-xl border"
-        data-test="product-card"
-    >
+    <!--
+        One target: the title link's `after:` layer covers the card, and the buttons sit above it.
+        Still a single link, so a reader hears the product once.
+    -->
+    <v-card tag="article" hover class="relative flex h-full flex-col" data-test="product-card">
         <!-- Decorative: the title link right below already names the product. -->
         <LazyImage
             :src="product.imageUrl"
             :thumbnail-src="product.thumbnailUrl"
             alt=""
-            :width="320"
+            :width="360"
             :height="240"
             fill
             rounded-class="rounded-none"
         />
-        <div class="flex flex-1 flex-col gap-2 p-4">
-            <h3 class="text-base font-semibold">
+        <div class="flex flex-1 flex-col gap-3 p-4">
+            <!-- Two lines reserved where cards sit side by side, so a row's prices line up. -->
+            <h3 class="m-0 text-base font-medium sm:min-h-12">
                 <RouterLink
                     :to="routerLinkI18n({ name: 'ProductTarget', params: { id: product.id } })"
+                    class="text-on-surface no-underline after:absolute after:inset-0"
                     data-test="product-card-link"
                 >
                     {{ product.title }}
                 </RouterLink>
             </h3>
-            <p class="text-lg font-semibold" data-test="product-card-price">
-                {{ formatCurrency(product.price, product.currency) }}
-            </p>
-            <v-chip
-                v-if="shelf"
-                size="small"
-                variant="tonal"
-                class="self-start"
-                :color="SHELF_COLORS[shelf]"
-                :data-shelf="shelf"
-                data-test="product-card-availability"
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="m-0 text-xl font-bold" data-test="product-card-price">
+                    {{ formatCurrency(product.price, product.currency) }}
+                </p>
+                <v-chip
+                    v-if="shelf"
+                    size="small"
+                    variant="tonal"
+                    :color="SHELF_COLORS[shelf]"
+                    :data-shelf="shelf"
+                    data-test="product-card-availability"
+                >
+                    {{ shelfText }}
+                </v-chip>
+            </div>
+            <div
+                v-if="productActions.length > 0"
+                class="relative z-1 mt-auto flex flex-wrap items-start gap-2"
             >
-                {{ shelfText }}
-            </v-chip>
-            <div class="mt-auto flex flex-wrap items-start gap-2 pt-2">
                 <component
                     :is="action"
                     v-for="(action, index) in productActions"
                     :key="index"
                     :product="product"
                 />
-                <p v-if="!isAuth" class="text-sm opacity-muted" data-test="product-card-login">
-                    {{ t('product-card.login-to-buy') }}
-                </p>
             </div>
+            <p v-if="!isAuth" class="m-0 text-xs opacity-muted" data-test="product-card-login">
+                {{ t('product-card.login-to-buy') }}
+            </p>
         </div>
-    </article>
+    </v-card>
 </template>

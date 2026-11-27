@@ -667,6 +667,10 @@ onMounted(() =>
                     <CartLineCard
                         test-prefix="cart"
                         :title="titleOf(item.productId)"
+                        :image-url="
+                            productOf(item.productId)?.thumbnailUrl ??
+                            productOf(item.productId)?.imageUrl
+                        "
                         :quantity="lineQuantity(item)"
                         :unit-price="productOf(item.productId)?.price"
                         :currency="productOf(item.productId)?.currency ?? ''"
@@ -746,7 +750,7 @@ onMounted(() =>
                     data-tour="checkout-summary"
                     class="p-5 lg:sticky lg:top-20"
                 >
-                    <h2 class="text-lg font-semibold">{{ t('cart-page.label-summary') }}</h2>
+                    <h2 class="m-0 text-lg font-semibold">{{ t('cart-page.label-summary') }}</h2>
                     <dl class="mt-3 grid grid-cols-summary gap-y-1">
                         <dt class="opacity-muted">{{ t('cart-page.label-items-count') }}</dt>
                         <dd class="text-right font-medium">{{ cartSummary.itemsCount }}</dd>

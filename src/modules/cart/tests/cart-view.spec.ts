@@ -263,6 +263,33 @@ beforeEach(() => {
     return loadLocale('en').then(() => router.push('/en/cart').then(() => router.isReady()));
 });
 
+/**
+ * The picture the cart line shows for this product.
+ */
+const pictureOf = (product: Product) =>
+    mountCart({ products: [product] }).then(({ wrapper }) =>
+        wrapper.get('[data-test=cart-item] [data-test=lazy-image] img').attributes('src')
+    );
+
+describe('a line’s picture', () => {
+    it('is the product’s small picture', () =>
+        pictureOf(aProduct({ id: 'p1', thumbnailUrl: '/t/p1.webp', imageUrl: '/i/p1.jpg' })).then(
+            (source) => {
+                expect(source).toContain('/t/p1.webp');
+            }
+        ));
+
+    it('is the full picture for a product with no small one', () =>
+        pictureOf(aProduct({ id: 'p1', imageUrl: '/i/p1.jpg' })).then((source) => {
+            expect(source).toContain('/i/p1.jpg');
+        }));
+
+    it('is a stand-in for a product with no picture', () =>
+        pictureOf(aProduct({ id: 'p1' })).then((source) => {
+            expect(source).toBe('/images/no-image-placeholder.svg');
+        }));
+});
+
 describe('the order button', () => {
     it('has the terms and the privacy notice linked right above it', () =>
         mountCart().then(({ wrapper }) => {

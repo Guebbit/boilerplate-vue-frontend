@@ -21,7 +21,7 @@ import { useSlot } from '@/kernel/slots';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
-import { PackagePlus } from 'lucide-vue-next';
+import { Check, PackagePlus, SearchX } from 'lucide-vue-next';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useProductsStore } from '../store';
 import { useSessionStore } from '@/infrastructure/session.ts';
@@ -47,6 +47,7 @@ import RowDeletedChip from '@/ui/molecules/RowDeletedChip.vue';
 import DataTable from '@/ui/organisms/DataTable.vue';
 import LazyImage from '@/ui/molecules/LazyImage.vue';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
+import ListEmptyState from '@/ui/molecules/ListEmptyState.vue';
 import type { CoreDataTableHeader } from '@/ui/organisms/data-table-headers.ts';
 import {
     useTouchChipSize,
@@ -316,8 +317,65 @@ const handleTagChip = (name: string) => {
 };
 
 /**
+ * How many chips a facet group shows before its "Show all" button: the big shelves, without the
+ * long tail of one-product ones.
+ */
+const FACET_PREVIEW = 6;
+
+/**
+ * How many of those a phone shows: the template hides the rest with a class, since its chips are
+ * finger-sized.
+ */
+const PHONE_FACET_PREVIEW = 3;
+
+/**
+ * The facet groups showing every chip rather than the first {@link FACET_PREVIEW}.
+ */
+const expandedFacets = ref({ categories: false, tags: false });
+
+/**
+ * The facet groups as the template draws them, empty ones left out. A collapsed group still
+ * shows its selected chip wherever it ranks: a deep link must show what it filters by.
+ *
+ * @returns Each group's label, chips on screen and total, with the filter a chip toggles.
+ */
+const facetGroups = computed(() =>
+    (
+        [
+            {
+                key: 'categories',
+                chipHook: 'category-chip',
+                label: t('products-list-page.label-categories'),
+                selected: filters.value.category,
+                toggle: handleCategoryChip
+            },
+            {
+                key: 'tags',
+                chipHook: 'tag-chip',
+                label: t('products-list-page.label-tags'),
+                selected: filters.value.tag,
+                toggle: handleTagChip
+            }
+        ] as const
+    )
+        .map((group) => {
+            const all = facets.value?.[group.key] ?? [];
+            return {
+                ...group,
+                total: all.length,
+                shown: expandedFacets.value[group.key]
+                    ? all
+                    : all.filter(
+                          (facet, index) => index < FACET_PREVIEW || facet.name === group.selected
+                      )
+            };
+        })
+        .filter(({ total }) => total > 0)
+);
+
+/**
  * Whether the facets read has settled, either way: until then their block shows a skeleton of
- * the same reserved height, so the results below do not move when the chips land.
+ * about the collapsed block's height, so the results below barely move when the chips land.
  */
 const facetsSettled = ref(false);
 
@@ -484,58 +542,85 @@ const handleHardDelete = (productId: string, title: string) =>
 
         <!--
             Below the filters, not above: the facets arrive after first paint, and chips above the
-            form would push the whole form down when they land. The block is capped (a scroll box
-            of at most 10rem, a skeleton of that height while loading), so the results below
-            do not move far either.
+            form would push the whole form down when they land. A group shows its first chips and
+            a "Show all" button; the skeleton holds about that room while the read is in flight.
         -->
         <v-skeleton-loader
             v-if="!facetsSettled"
             type="chip, chip, chip"
-            class="mb-6 h-40"
+            class="mb-6 h-64 sm:h-20"
             aria-hidden="true"
             data-test="facet-chips-skeleton"
         />
         <div
-            v-else-if="facets && (facets.categories.length > 0 || facets.tags.length > 0)"
-            class="mb-6 max-h-40 overflow-y-auto"
+            v-else-if="facetGroups.length > 0"
+            class="mb-6 flex flex-col gap-3"
             data-test="facet-chips"
         >
-            <div v-if="facets.categories.length > 0" class="flex flex-wrap items-center gap-2">
-                <span class="text-sm opacity-muted">{{
-                    t('products-list-page.label-categories')
-                }}</span>
-                <!--
-                    A chip with `@click` is already a keyboard stop in Vuetify (tabindex, Enter and
-                    Space); what it lacks is a role and a stated state, so the selected chip is
-                    announced as pressed rather than only coloured.
-                -->
-                <v-chip
-                    v-for="facet in facets.categories"
-                    :key="'category-' + facet.name"
-                    :size="facetChipSize"
-                    role="button"
-                    data-test="category-chip"
-                    :aria-pressed="filters.category === facet.name ? 'true' : 'false'"
-                    :color="filters.category === facet.name ? 'primary' : undefined"
-                    @click="handleCategoryChip(facet.name)"
+            <div
+                v-for="group in facetGroups"
+                :key="group.key"
+                role="group"
+                :aria-labelledby="`facet-label-${group.key}`"
+                class="flex flex-col gap-2 sm:flex-row sm:items-baseline sm:gap-3"
+            >
+                <span
+                    :id="`facet-label-${group.key}`"
+                    class="text-sm opacity-muted sm:w-24 sm:shrink-0"
                 >
-                    {{ facet.name }} ({{ facet.count }})
-                </v-chip>
-            </div>
-            <div v-if="facets.tags.length > 0" class="mt-2 flex flex-wrap items-center gap-2">
-                <span class="text-sm opacity-muted">{{ t('products-list-page.label-tags') }}</span>
-                <v-chip
-                    v-for="facet in facets.tags"
-                    :key="'tag-' + facet.name"
-                    :size="facetChipSize"
-                    role="button"
-                    data-test="tag-chip"
-                    :aria-pressed="filters.tag === facet.name ? 'true' : 'false'"
-                    :color="filters.tag === facet.name ? 'primary' : undefined"
-                    @click="handleTagChip(facet.name)"
-                >
-                    {{ facet.name }} ({{ facet.count }})
-                </v-chip>
+                    {{ group.label }}
+                </span>
+                <div :id="`facet-list-${group.key}`" class="flex flex-wrap items-center gap-2">
+                    <!--
+                        A chip with `@click` is already a keyboard stop in Vuetify (tabindex, Enter
+                        and Space); what it lacks is a role and a stated state, so the selected chip
+                        is announced as pressed, and ticked rather than only coloured.
+
+                        A phone folds a group to three chips, not six: its chips are finger-sized,
+                        and six of them push the results a screen down. Only a group with a
+                        "Show all" button folds, or its chips could not be brought back.
+                    -->
+                    <v-chip
+                        v-for="(facet, index) in group.shown"
+                        :key="facet.name"
+                        :size="facetChipSize"
+                        role="button"
+                        :class="{
+                            'max-sm:hidden':
+                                group.total > FACET_PREVIEW &&
+                                !expandedFacets[group.key] &&
+                                index >= PHONE_FACET_PREVIEW &&
+                                group.selected !== facet.name
+                        }"
+                        :data-test="group.chipHook"
+                        :aria-pressed="group.selected === facet.name ? 'true' : 'false'"
+                        :color="group.selected === facet.name ? 'primary' : undefined"
+                        @click="group.toggle(facet.name)"
+                    >
+                        <Check
+                            v-if="group.selected === facet.name"
+                            :size="14"
+                            class="mr-1"
+                            aria-hidden="true"
+                        />
+                        {{ facet.name }} <span class="ml-1 opacity-muted">({{ facet.count }})</span>
+                    </v-chip>
+                    <v-btn
+                        v-if="group.total > FACET_PREVIEW"
+                        variant="text"
+                        :size="rowActionSize"
+                        :aria-expanded="expandedFacets[group.key] ? 'true' : 'false'"
+                        :aria-controls="`facet-list-${group.key}`"
+                        :data-test="`facet-show-all-${group.key}`"
+                        @click="expandedFacets[group.key] = !expandedFacets[group.key]"
+                    >
+                        {{
+                            expandedFacets[group.key]
+                                ? t('products-list-page.button-facets-fewer')
+                                : t('products-list-page.button-facets-all', { count: group.total })
+                        }}
+                    </v-btn>
+                </div>
             </div>
         </div>
 
@@ -546,11 +631,18 @@ const handleHardDelete = (productId: string, title: string) =>
         />
 
         <template v-if="!isStaff">
-            <v-empty-state
+            <ListEmptyState
                 v-if="!loading && pageItemList.length === 0"
                 :title="t('products-list-page.empty-products')"
+                :icon="SearchX"
                 data-test="products-empty"
-            />
+            >
+                <template #actions>
+                    <v-btn variant="tonal" data-test="products-empty-reset" @click="handleReset">
+                        {{ t('generic.reset') }}
+                    </v-btn>
+                </template>
+            </ListEmptyState>
             <section
                 v-else
                 :aria-label="t('products-list-page.grid-caption')"
@@ -566,7 +658,9 @@ const handleHardDelete = (productId: string, title: string) =>
                     :product-ids="pageProductIds"
                     :stale-time="30 * 1000"
                 />
-                <ul class="grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                <ul
+                    class="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
+                >
                     <!-- First read in flight: reserve the cards' room, so nothing below drops (CLS). -->
                     <template v-if="loading && pageItemList.length === 0">
                         <li v-for="n in 4" :key="'skeleton-' + n">

@@ -245,6 +245,19 @@ describe('ProductsList — grid for shoppers, table for staff', () => {
         expect(wrapper.find('[data-test=product-card]').exists()).toBe(false);
     });
 
+    it('offers a way out of the empty state: Reset clears the filters and searches again', async () => {
+        answerWith();
+        const wrapper = await mountList();
+        useProductsStore().filters.text = 'no such thing';
+        vi.mocked(searchProducts).mockClear();
+
+        await wrapper.get('[data-test=products-empty-reset]').trigger('click');
+        await flushPromises();
+
+        expect(useProductsStore().filters.text).toBeUndefined();
+        expect(searchProducts).toHaveBeenCalledTimes(1);
+    });
+
     it('keeps the by-id filter for staff: a shopper has no use for it', async () => {
         answerWith('Walnut desk');
         const guest = await mountList();
@@ -336,6 +349,76 @@ describe('ProductsList — reporting a search to the analytics relay', () => {
         await flushPromises();
 
         expect(createAnalyticsEvent).not.toHaveBeenCalled();
+    });
+});
+
+/**
+ * Eight tags, most carried first, as the facets read orders them.
+ */
+const EIGHT_TAGS = Array.from({ length: 8 }, (_, index) => ({
+    name: `tag-${String(index + 1)}`,
+    count: 8 - index
+}));
+
+/**
+ * The names on the tag chips on screen, in order.
+ */
+const shownTags = (wrapper: Awaited<ReturnType<typeof mountList>>) =>
+    wrapper.findAll('[data-test=tag-chip]').map((chip) => chip.text().split(' ', 1)[0]);
+
+describe('ProductsList — the facet chips', () => {
+    it('shows the first six chips of a long group, and the rest once Show all is pressed', async () => {
+        answerWith('Walnut desk');
+        vi.mocked(getCatalogFacets).mockResolvedValueOnce({ categories: [], tags: EIGHT_TAGS });
+        const wrapper = await mountList();
+        const toggle = wrapper.get('[data-test=facet-show-all-tags]');
+
+        expect(shownTags(wrapper)).toEqual(EIGHT_TAGS.slice(0, 6).map(({ name }) => name));
+        // The journeys find a chip by this exact text, so the muted count must not split it.
+        expect(wrapper.get('[data-test=tag-chip]').text()).toBe('tag-1 (8)');
+        expect(toggle.text()).toContain('8');
+        expect(toggle.attributes('aria-expanded')).toBe('false');
+
+        await toggle.trigger('click');
+
+        expect(shownTags(wrapper)).toEqual(EIGHT_TAGS.map(({ name }) => name));
+        expect(toggle.attributes('aria-expanded')).toBe('true');
+
+        await toggle.trigger('click');
+
+        expect(shownTags(wrapper)).toHaveLength(6);
+    });
+
+    it('keeps the selected chip on screen when its group is folded again', async () => {
+        answerWith('Walnut desk');
+        vi.mocked(getCatalogFacets).mockResolvedValueOnce({ categories: [], tags: EIGHT_TAGS });
+        const wrapper = await mountList();
+        const toggle = wrapper.get('[data-test=facet-show-all-tags]');
+
+        await toggle.trigger('click');
+        await wrapper.findAll('[data-test=tag-chip]')[7].trigger('click');
+        await flushPromises();
+        await toggle.trigger('click');
+
+        expect(shownTags(wrapper)).toEqual([
+            ...EIGHT_TAGS.slice(0, 6).map(({ name }) => name),
+            'tag-8'
+        ]);
+        expect(wrapper.get('[data-test=tag-chip][aria-pressed=true]').text()).toContain('tag-8');
+    });
+
+    it('offers no Show all for a group that fits', async () => {
+        answerWith('Walnut desk');
+        vi.mocked(getCatalogFacets).mockResolvedValueOnce({
+            categories: EIGHT_TAGS.slice(0, 6),
+            tags: []
+        });
+        const wrapper = await mountList();
+
+        expect(wrapper.findAll('[data-test=category-chip]')).toHaveLength(6);
+        expect(wrapper.find('[data-test=facet-show-all-categories]').exists()).toBe(false);
+        // With no button to bring them back, a phone must not fold any of them away.
+        expect(wrapper.find('[data-test=category-chip].max-sm\\:hidden').exists()).toBe(false);
     });
 });
 

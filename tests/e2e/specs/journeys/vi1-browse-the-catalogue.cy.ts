@@ -109,6 +109,7 @@ describe('VI1 · Browse the catalogue like a person', () => {
             expect(inBand.length, 'a band that still holds something').to.be.greaterThan(0);
 
             cy.step('a tag chip narrows the shelf to what carries it');
+            cy.showEveryFacet('tags');
             cy.contains('[data-test=tag-chip]', `${tag} (${String(carrying.length)})`).click();
             settled();
             cy.get('[data-test=product-card]').should(
