@@ -7,7 +7,7 @@
 #          src/modules/delivery/asyncapi.webhooks.yaml
 #          src/modules/payments/asyncapi.webhooks.yaml
 #          src/modules/returns/asyncapi.webhooks.yaml
-#          src/modules/example/asyncapi.webhooks.yaml
+#          src/modules/notes/asyncapi.webhooks.yaml
 #          src/modules/users/asyncapi.webhooks.yaml
 #          src/modules/shop-tasks/asyncapi.notifications.yaml
 asyncapi: 3.0.0
@@ -238,15 +238,15 @@ channels:
         messages:
             ReturnClosedEvent:
                 $ref: '#/components/messages/ReturnClosedEvent'
-    example.published:
-        address: example.published
+    note.published:
+        address: note.published
         x-read-rule: public
-        description: An example was published. The `example` module's one webhook, there to be copied.
+        description: A note was published. The `note` module's one webhook, there to be copied.
         servers:
             - $ref: '#/servers/subscriberEndpoint'
         messages:
-            ExamplePublishedEvent:
-                $ref: '#/components/messages/ExamplePublishedEvent'
+            NotePublishedEvent:
+                $ref: '#/components/messages/NotePublishedEvent'
     user.erased:
         address: user.erased
         x-read-rule: read:User
@@ -470,15 +470,15 @@ operations:
             One-to-one with the `return.closed` domain event — see `returns/services/close.ts`. Fired when the refund settles: straight after the goods were received, or later when the payment sweep completed a refund the provider first refused. A return born closed (a withdrawal before dispatch, a canceled remainder) fires it at birth, right after `return.requested`, while the money may still be owed. A return whose refund could not be opened (the payment had nothing left) stays `received` until staff close it by hand, and that fires nothing. For the money itself follow `payment.refunded` and `payment.refund_failed`, and join them on the refund's `returnId`.
         messages:
             - $ref: '#/channels/return.closed/messages/ReturnClosedEvent'
-    webhookExamplePublished:
+    webhookNotePublished:
         action: send
         channel:
-            $ref: '#/channels/example.published'
-        summary: An example was published.
+            $ref: '#/channels/note.published'
+        summary: A note was published.
         description: >-
-            One-to-one with the `example.published` domain event — see `example/services/crud.ts`. Fired each time an example moves to `published`, including after being archived and brought back.
+            One-to-one with the `note.published` domain event — see `note/services/crud.ts`. Fired each time a note moves to `published`, including after being archived and brought back.
         messages:
-            - $ref: '#/channels/example.published/messages/ExamplePublishedEvent'
+            - $ref: '#/channels/note.published/messages/NotePublishedEvent'
     webhookUserErased:
         action: send
         channel:
@@ -657,13 +657,13 @@ components:
                 $ref: '#/components/schemas/WebhookHeaders'
             payload:
                 $ref: '#/components/schemas/ReturnRequestedEnvelope'
-        ExamplePublishedEvent:
-            name: ExamplePublishedEvent
-            title: Example published
+        NotePublishedEvent:
+            name: NotePublishedEvent
+            title: Note published
             headers:
                 $ref: '#/components/schemas/WebhookHeaders'
             payload:
-                $ref: '#/components/schemas/ExamplePublishedEnvelope'
+                $ref: '#/components/schemas/NotePublishedEnvelope'
         UserErasedEvent:
             name: UserErasedEvent
             title: User erased
@@ -1472,19 +1472,19 @@ components:
                 data:
                     $ref: '#/components/schemas/ReturnClosedPayload'
             additionalProperties: false
-        ExamplePublishedPayload:
+        NotePublishedPayload:
             type: object
             required:
-                - exampleId
+                - noteId
                 - title
             properties:
-                exampleId:
+                noteId:
                     $ref: '#/components/schemas/Id'
                 title:
                     type: string
                     description: The fallback-language title.
             additionalProperties: false
-        ExamplePublishedEnvelope:
+        NotePublishedEnvelope:
             type: object
             required:
                 - type
@@ -1492,15 +1492,15 @@ components:
                 - data
             properties:
                 type:
-                    title: ExamplePublishedEventType
+                    title: NotePublishedEventType
                     type: string
                     enum:
-                        - example.published
+                        - note.published
                 timestamp:
                     type: string
                     format: date-time
                 data:
-                    $ref: '#/components/schemas/ExamplePublishedPayload'
+                    $ref: '#/components/schemas/NotePublishedPayload'
             additionalProperties: false
         UserIdPayload:
             type: object

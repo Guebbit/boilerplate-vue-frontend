@@ -270,7 +270,7 @@ export default defineConfig({
                         { text: 'account', link: '/modules/account' },
                         { text: 'api-keys', link: '/modules/api-keys' },
                         {
-                            text: 'example',
+                            text: 'notes',
                             link: '/understand/modules#the-module-template'
                         },
                         { text: 'tasks', link: '/modules/tasks' },

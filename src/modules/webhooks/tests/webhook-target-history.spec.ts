@@ -45,7 +45,7 @@ const openSubscription = () => {
                 contractBody<WebhookSubscription>(GetWebhookSubscriptionResponse, {
                     id: 's1',
                     url: 'https://example.com/hook',
-                    eventTypes: ['example.published'],
+                    eventTypes: ['note.published'],
                     enabled: true,
                     consecutiveFailures: 0,
                     secretIds: ['k1'],

@@ -144,7 +144,7 @@ export const demoModuleNames = (groups: Record<string, ModuleGroup> = moduleGrou
 
 /**
  * The modules a strip takes: the `--modules` list when the command line has one, else every `shop`
- * module. A named list is taken as written, so `example` goes only when it is on the list.
+ * module. A named list is taken as written, so `notes` goes only when it is on the list.
  *
  * @param argv - the script's own arguments (`process.argv.slice(2)`)
  * @param folders - the module folders that exist; this checkout's by default

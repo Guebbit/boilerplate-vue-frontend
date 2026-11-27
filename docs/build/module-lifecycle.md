@@ -100,7 +100,7 @@ Nothing needs rescoping to add one: `src/modules/<name>/tests/` is already outsi
 than the app's), `tsconfig.vitest.json` excludes it, and both `cypress.config.ts` and
 `scripts/e2e/run-shards.ts` discover the two homes by glob rather than by list.
 
-`example` is the template to copy ([The module template](../understand/modules.md#the-module-template)); `cart`
+`notes` is the template to copy ([The module template](../understand/modules.md#the-module-template)); `cart`
 is the next read — it has one of everything, including the `domain/` folder that nothing may import a
 framework into.
 

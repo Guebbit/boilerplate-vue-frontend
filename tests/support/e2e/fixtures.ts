@@ -69,8 +69,8 @@ interface WebhookSubscriptionLike {
     eventTypes: string[];
 }
 
-/** The `Example` field a spec reads off a row it created (structural, like {@link ProductLike}). */
-interface ExampleLike {
+/** The `Note` field a spec reads off a row it created (structural, like {@link ProductLike}). */
+interface NoteLike {
     id: string;
 }
 
@@ -235,25 +235,25 @@ declare global {
             mintApiKey(overrides?: Record<string, unknown>): Chainable<ApiKeyLike>;
 
             /**
-             * Creates an `example` as admin, server-side, and yields it as the API serialised it.
-             * The `example` module is the one translatable subject every tier ships, so a spec
+             * Creates a `note` as admin, server-side, and yields it as the API serialised it.
+             * The `note` module is the one translatable subject every tier ships, so a spec
              * that needs "an entity with a translations screen" makes one rather than finding a
-             * product the core cut does not have. `GET /examples` lists only the caller's own
+             * product the core cut does not have. `GET /notes` lists only the caller's own
              * rows, so a seeded row is not something to look up.
              *
              * @param overrides - fields to send instead of, or beside, the defaults
              */
-            createExample(overrides?: Record<string, unknown>): Chainable<ExampleLike>;
+            createNote(overrides?: Record<string, unknown>): Chainable<NoteLike>;
 
             /**
-             * Gives an example translation rows, written through the door the translations screen
+             * Gives a note translation rows, written through the door the translations screen
              * itself uses. The screen opens one tab per existing row, so a spec that wants a
              * language to edit, or a sweep that wants an open panel, seeds it first.
              *
-             * @param id - the example's id
+             * @param id - the note's id
              * @param titles - the translated title per locale tag
              */
-            seedExampleTranslations(id: string, titles: Record<string, string>): Chainable<unknown>;
+            seedNoteTranslations(id: string, titles: Record<string, string>): Chainable<unknown>;
         }
     }
 }
@@ -425,8 +425,8 @@ Cypress.Commands.add('createWebhookSubscription', (overrides: Record<string, unk
     )
 );
 
-Cypress.Commands.add('createExample', (overrides: Record<string, unknown> = {}) =>
-    adminApi<ExampleLike>('/examples', 'POST', {
+Cypress.Commands.add('createNote', (overrides: Record<string, unknown> = {}) =>
+    adminApi<NoteLike>('/notes', 'POST', {
         // Unique per test, so a title assertion cannot pass on a row some other case created.
         title: `e2e ${asStub<CypressWithRunnableState>(Cypress).state('runnable').id}`,
         body: 'Created by an end-to-end spec.',
@@ -434,9 +434,9 @@ Cypress.Commands.add('createExample', (overrides: Record<string, unknown> = {}) 
     })
 );
 
-Cypress.Commands.add('seedExampleTranslations', (id: string, titles: Record<string, string>) =>
+Cypress.Commands.add('seedNoteTranslations', (id: string, titles: Record<string, string>) =>
     adminApi(
-        `/locales/translations/example/${id}`,
+        `/locales/translations/note/${id}`,
         'PATCH',
         Object.fromEntries(
             Object.entries(titles).map(([tag, title]) => [

@@ -1,4 +1,4 @@
-// requires-module: example, users
+// requires-module: notes, users
 /**
  * App navigation.
  *
@@ -83,7 +83,7 @@ const routePermission: Record<string, RoutePermission | undefined> = {
     StaffThing: ['read', 'User'],
     GroupedFirst: ['assign', 'Role'],
     GroupedSecond: ['assign', 'Role'],
-    OthersThing: ['display', 'Example']
+    OthersThing: ['display', 'Note']
 };
 
 /** The live count behind the member entry's badge; `0` renders no badge at all. */
@@ -401,13 +401,13 @@ describe('Navigation', () => {
     describe('an entry that asks the staff action', () => {
         it('is hidden from someone who holds only the plain read of their own rows', () => {
             session.isAuth.value = true;
-            held.value = ['read Example'];
+            held.value = ['read Note'];
             expect(mountNav().text).not.toContain('navigation.label-others');
         });
 
         it('is shown to someone who holds the staff action', () => {
             session.isAuth.value = true;
-            held.value = ['read Example', 'display Example'];
+            held.value = ['read Note', 'display Note'];
             expect(mountNav().text).toContain('navigation.label-others');
         });
     });

@@ -169,16 +169,14 @@ describe('The journey harness', () => {
 
             webhookSink.clear();
 
-            cy.step('publishes an example, which the seeded subscription is told about');
-            cy.createExample().then((example) =>
-                cy.apiAs('admin', 'POST', `/examples/${example.id}/publish`)
-            );
+            cy.step('publishes a note, which the seeded subscription is told about');
+            cy.createNote().then((note) => cy.apiAs('admin', 'POST', `/notes/${note.id}/publish`));
             eventually(
                 () => cy.apiAs<DeliveriesBody>('admin', 'GET', '/webhooks/deliveries'),
-                (deliveries) => deliveries?.items[0]?.eventType === 'example.published'
+                (deliveries) => deliveries?.items[0]?.eventType === 'note.published'
             ).then((deliveries) => {
                 expect(deliveries?.items[0]?.eventType, 'newest delivery').to.equal(
-                    'example.published'
+                    'note.published'
                 );
 
                 // The demo has no broker: the delivery waits as `pending` until the sweep sends it.

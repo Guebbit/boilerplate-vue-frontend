@@ -28,18 +28,18 @@ sweepA11y(
         },
         {
             /**
-             * The generic translation door's own screen — on an `example` made for the run, with an
-             * `it` row so a panel is open (`A11ySweepRoute`'s function form). The example is the one
+             * The generic translation door's own screen — on a `note` made for the run, with an
+             * `it` row so a panel is open (`A11ySweepRoute`'s function form). The note is the one
              * translatable subject every tier ships.
              */
             name: 'entity translations',
             route: () =>
                 cy
-                    .createExample()
+                    .createNote()
                     .then(({ id }) =>
                         cy
-                            .seedExampleTranslations(id, { it: 'Titolo di prova' })
-                            .then(() => `/en/locales/translations/example/${id}`)
+                            .seedNoteTranslations(id, { it: 'Titolo di prova' })
+                            .then(() => `/en/locales/translations/note/${id}`)
                     )
         }
     ],

@@ -25,7 +25,7 @@ const router = createRouter({
         {
             path: '/:locale/secret',
             name: 'Secret',
-            meta: { can: ['read', 'Example'] },
+            meta: { can: ['read', 'Note'] },
             component: { template: '<div />' }
         },
         { path: '/:catchAll(.*)', name: 'NotFound', component: { template: '<div />' } }
@@ -99,7 +99,7 @@ describe('a path target', () => {
         const session = useSessionStore();
         signInForTest();
         session.viewer = { id: 'u1', email: 'a@example.com', role: 'customer' };
-        session.tenantAbility = createMongoAbility([{ action: 'read', subject: 'Example' }]);
+        session.tenantAbility = createMongoAbility([{ action: 'read', subject: 'Note' }]);
 
         expect(mountLink()({ path: 'secret' })).toBeTruthy();
     });

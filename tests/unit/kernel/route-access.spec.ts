@@ -1,4 +1,4 @@
-// requires-module: example, users
+// requires-module: notes, users
 /**
  * @module
  * `canAccess`: the one access rule the router guard, the nav and the History link share. A pure
@@ -23,11 +23,11 @@ const customer = visitor(true);
 /** A signed-in visitor who may update locales and read translations. */
 const editor = visitor(true, 'update Locale', 'read Translation');
 
-/** A customer: reads examples, but only their own rows. */
-const rowReader = visitor(true, 'read Example');
+/** A customer: reads notes, but only their own rows. */
+const rowReader = visitor(true, 'read Note');
 
 /** Staff: reads every row, so holds the staff action `display` beside the plain read. */
-const rowStaff = visitor(true, 'read Example', 'display Example');
+const rowStaff = visitor(true, 'read Note', 'display Note');
 
 /** A signed-in visitor who may also read users. */
 const owner = visitor(true, 'update Locale', 'read Translation', 'read User');
@@ -80,11 +80,11 @@ describe('canAccess', () => {
          * The staff action: a customer's own-rows `read` opens the plain route and not the
          * `display` one; staff, who hold both, open either.
          */
-        ['own-rows', { access: 'auth', can: ['read', 'Example'] }, rowReader, true],
-        ['staff-rows', { access: 'auth', can: ['display', 'Example'] }, rowReader, false],
-        ['staff-rows', { access: 'auth', can: ['display', 'Example'] }, rowStaff, true],
-        ['staff-rows', { access: 'auth', can: ['display', 'Example'] }, guest, false],
-        ['staff-rows', { access: 'auth', can: ['display', 'Example'] }, customer, false]
+        ['own-rows', { access: 'auth', can: ['read', 'Note'] }, rowReader, true],
+        ['staff-rows', { access: 'auth', can: ['display', 'Note'] }, rowReader, false],
+        ['staff-rows', { access: 'auth', can: ['display', 'Note'] }, rowStaff, true],
+        ['staff-rows', { access: 'auth', can: ['display', 'Note'] }, guest, false],
+        ['staff-rows', { access: 'auth', can: ['display', 'Note'] }, customer, false]
     ] as const)('%s route -> %s', (_label, meta, who, expected) => {
         expect(canAccess(meta, who)).toBe(expected);
     });

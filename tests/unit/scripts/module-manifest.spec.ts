@@ -84,22 +84,22 @@ describe('demoModuleNames', () => {
 });
 
 describe('resolveStripModules', () => {
-    const folders = ['users', 'cart', 'orders', 'example'];
+    const folders = ['users', 'cart', 'orders', 'notes'];
     const edges = { orders: ['cart'] };
 
-    it('takes the shop modules when the flag is absent, and keeps example', () => {
+    it('takes the shop modules when the flag is absent, and keeps notes', () => {
         expect(resolveStripModules([])).toEqual(demoModuleNames());
     });
 
-    it('takes exactly the named modules, so `example` stays unless it is listed', () => {
+    it('takes exactly the named modules, so `notes` stays unless it is listed', () => {
         expect(resolveStripModules(['--modules', 'orders, cart,orders'], folders, edges)).toEqual([
             'orders',
             'cart'
         ]);
-        expect(resolveStripModules(['--modules=cart,orders,example'], folders, edges)).toEqual([
+        expect(resolveStripModules(['--modules=cart,orders,notes'], folders, edges)).toEqual([
             'cart',
             'orders',
-            'example'
+            'notes'
         ]);
     });
 

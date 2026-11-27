@@ -201,12 +201,12 @@ ordering, a client-only state machine.
 | Check                                                    | What it refuses                                                             |
 | -------------------------------------------------------- | --------------------------------------------------------------------------- |
 | lint, `src/modules/*/domain` block of `eslint.config.ts` | a `Record<XStatus, …>`: a table keyed by a server status                    |
-| `example-template.spec.ts`                               | a `NEXT_STATUSES` or `TRANSITIONS` export                                   |
+| `notes-template.spec.ts`                                 | a `NEXT_STATUSES` or `TRANSITIONS` export                                   |
 | audit `ddd-drift`, class F2                              | what a tool cannot see: a string comparison, a hard-coded limit or duration |
 
 ### The folder is optional
 
-Nine of the nineteen modules have one — `cart`, `delivery`, `example`, `inventory`, `locales`,
+Nine of the nineteen modules have one — `cart`, `delivery`, `notes`, `inventory`, `locales`,
 `notifications`, `orders`, `products` and `stats` — and the rest have no rule that clears the floor
 above. `ls -d src/modules/*/domain` is the current list; this sentence is not checked against it.
 

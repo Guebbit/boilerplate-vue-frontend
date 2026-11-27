@@ -1,0 +1,89 @@
+{
+    "navigation": {
+        "label-notes": "note | notes"
+    },
+    "note-status": {
+        "draft": "Draft",
+        "published": "Published",
+        "archived": "Archived"
+    },
+    "note-status-actions": {
+        "event-publish": "Publish",
+        "event-archive": "Archive",
+        "event-unarchive": "Back to draft"
+    },
+    "note-form": {
+        "title-required": "Enter a title",
+        "title-too-long": "The title is too long",
+        "body-required": "Write something in the body",
+        "body-too-long": "The body is too long"
+    },
+    "notes-list-page": {
+        "page-title": "Notes",
+        "button-create": "New note",
+        "column-title": "Title",
+        "column-status": "Status",
+        "column-owner": "Owner",
+        "column-created-at": "Created",
+        "column-actions": "Actions",
+        "filter-text": "Search",
+        "filter-status": "Status",
+        "filter-status-all": "Any",
+        "table-caption": "Notes",
+        "button-view": "View",
+        "button-view-named": "View note {title}",
+        "button-edit": "Edit",
+        "button-edit-named": "Edit note {title}",
+        "button-delete": "Delete",
+        "button-delete-named": "Delete note {title}",
+        "confirm-delete": "Delete the note \"{title}\"? This cannot be undone.",
+        "success-delete": "Note deleted",
+        "column-publication": "Publication"
+    },
+    "note-create-page": {
+        "page-title": "New note",
+        "label-title": "Title",
+        "label-body": "Body",
+        "button-submit": "Create note",
+        "button-go-to-list": "Back to notes",
+        "success-create": "Note created"
+    },
+    "note-target-page": {
+        "page-title": "Note",
+        "label-id": "ID",
+        "label-body": "Body",
+        "label-owner": "Owner",
+        "label-status": "Status",
+        "label-cover": "Cover",
+        "cover-alt": "Cover image of {title}",
+        "label-created-at": "Created at",
+        "label-updated-at": "Updated at",
+        "section-status": "Status",
+        "button-go-to-edit": "Edit",
+        "button-go-to-list": "Back to notes",
+        "button-delete": "Delete",
+        "confirm-delete": "Delete the note \"{title}\"? This cannot be undone.",
+        "success-delete": "Note deleted",
+        "success-status": "Status changed",
+        "label-publication": "Publication"
+    },
+    "note-edit-page": {
+        "page-title": "Edit note",
+        "label-title": "Title",
+        "label-body": "Body",
+        "label-cover": "Cover image",
+        "button-submit": "Save changes",
+        "reset-form": "Reset",
+        "success-update": "Note updated",
+        "read-only": "You can read this note but not change it."
+    },
+    "note-published-page": {
+        "page-title": "Published note",
+        "published-by": "Published by {owner} on {date}"
+    },
+    "note-publication": {
+        "live": "Live, first published {date}",
+        "withdrawn": "Withdrawn, first published {date}",
+        "never": "Never published"
+    }
+}

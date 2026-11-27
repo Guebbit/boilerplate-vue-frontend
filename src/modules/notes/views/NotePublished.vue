@@ -1,0 +1,116 @@
+<script lang="ts">
+/**
+ * Named component block: gives the SFC a stable `name` for devtools/`<KeepAlive>`,
+ * required alongside `<script setup>` since the latter cannot declare one itself.
+ */
+export default {
+    name: 'NotePublishedPage'
+};
+</script>
+
+<script setup lang="ts">
+/**
+ * @module
+ * In any module: a public screen reads through a call that needs no session and holds the answer
+ * locally, apart from the signed-in cache.
+ * Here: one published note; a draft, an archived one and a missing id all answer 404.
+ * Delete it if: the module has nothing public.
+ * @see docs/understand/request-flow.md
+ */
+import { ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { NotebookPen } from 'lucide-vue-next';
+import { useNoteStore } from '../store';
+import { useMissingRecord } from '@/infrastructure/utils/use-missing-record.ts';
+import { formatDateTime, formatText } from '@/infrastructure/utils/formatters.ts';
+import LazyImage from '@/ui/molecules/LazyImage.vue';
+import ItemDetailLayout from '@/ui/organisms/ItemDetailLayout.vue';
+import ItemDetailHero from '@/ui/organisms/ItemDetailHero.vue';
+import CardDetail from '@/ui/organisms/CardDetail.vue';
+import type { Note } from '@types';
+
+/**
+ * Translation function.
+ */
+const { t } = useI18n();
+
+/**
+ * Route note id.
+ */
+const { id } = defineProps<{
+    id?: string;
+}>();
+
+/**
+ * Store action.
+ */
+const { fetchPublished } = useNoteStore();
+
+/**
+ * The note being displayed, `undefined` while it loads.
+ */
+const note = ref<Note>();
+
+/**
+ * What a 404 does: the Error page, not a page left on its placeholders.
+ */
+const onMissingRecord = useMissingRecord();
+
+/**
+ * Reads the note whenever the route id changes.
+ */
+watch(
+    () => id,
+    (current) => {
+        note.value = undefined;
+        if (!current) return;
+        return fetchPublished(current)
+            .then((found) => {
+                note.value = found;
+            })
+            .catch(onMissingRecord);
+    },
+    { immediate: true }
+);
+</script>
+
+<template>
+    <div id="note-published-page">
+        <ItemDetailLayout accent="secondary">
+            <template #hero>
+                <ItemDetailHero
+                    :title="note?.title ?? t('note-published-page.page-title')"
+                    :description="formatText(note?.ownerName)"
+                >
+                    <template #icon><NotebookPen :size="32" /></template>
+                </ItemDetailHero>
+            </template>
+
+            <CardDetail>
+                <template v-if="note">
+                    <LazyImage
+                        v-if="note.imageUrl"
+                        :src="note.imageUrl"
+                        :thumbnail-src="note.thumbnailUrl"
+                        :alt="t('note-target-page.cover-alt', { title: note.title })"
+                        :width="320"
+                        :height="200"
+                        class="mb-4"
+                    />
+                    <p class="whitespace-pre-line" data-test="note-published-body">
+                        {{ note.body }}
+                    </p>
+                    <p class="mt-6 text-sm opacity-75">
+                        {{
+                            t('note-published-page.published-by', {
+                                owner: note.ownerName,
+                                date: formatDateTime(note.publishedAt)
+                            })
+                        }}
+                    </p>
+                </template>
+                <p v-else class="m-0 opacity-75">{{ t('generic.loading-state') }}</p>
+            </CardDetail>
+        </ItemDetailLayout>
+    </div>
+</template>

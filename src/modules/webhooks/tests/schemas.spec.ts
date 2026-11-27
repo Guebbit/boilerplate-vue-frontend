@@ -10,7 +10,7 @@ import { webhookCreateSchema, webhookEditSchema } from '../schemas';
 /** A form payload that passes, for tests that vary one field away from valid. */
 const validSubscription = {
     url: 'https://example.com/hook',
-    eventTypes: ['example.published']
+    eventTypes: ['note.published']
 };
 
 describe('webhookCreateSchema', () => {
@@ -45,7 +45,7 @@ describe('webhookCreateSchema', () => {
         expect(
             webhookCreateSchema.safeParse({
                 ...validSubscription,
-                eventTypes: ['example.published', 'user.erased']
+                eventTypes: ['note.published', 'user.erased']
             }).success
         ).toBe(true);
     });

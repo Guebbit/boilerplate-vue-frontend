@@ -72,12 +72,12 @@ than rendering an answer. See [Security](../understand/security.md#route-guards)
 | **Shipping method** | A named way to ship, with a price the server quotes. Chosen in the cart, frozen on the order.                         |
 | **Shipment**        | The parcel panel on an order — read-only once shipped; staff records the handover and arrival through it before that. |
 
-## `example`
+## `notes`
 
-| Term        | What it means here                                                                      |
-| ----------- | --------------------------------------------------------------------------------------- |
-| **Example** | A small note with an owner and a draft, published, archived life. Written to be copied. |
-| **Cover**   | The optional image an example carries, uploaded through its own route.                  |
+| Term      | What it means here                                                                      |
+| --------- | --------------------------------------------------------------------------------------- |
+| **Note**  | A small note with an owner and a draft, published, archived life. Written to be copied. |
+| **Cover** | The optional image a note carries, uploaded through its own route.                      |
 
 ## `tasks`
 

@@ -44,7 +44,7 @@ const viewOf = (route: RouteRecordRaw): string => {
 };
 
 /**
- * Where a module's cell links: its own page, or, for the one module that has none (`example`,
+ * Where a module's cell links: its own page, or, for the one module that has none (`notes`,
  * which exists to be copied), the section of the theory page that explains it.
  */
 const pageLinkOf = (moduleName: string): string =>
