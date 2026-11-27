@@ -127,7 +127,7 @@ tags:
     x-family: Core
     description: Machine-to-machine credentials — list, mint, revoke.
   - name: Notes
-    x-family: Example
+    x-family: Core
     description: The note module - the small, complete domain to copy when starting a new one. Safe to delete.
   - name: Notifications
     x-family: Core
@@ -29962,6 +29962,7 @@ x-tagGroups:
       - Tasks
       - Webhooks
       - ApiKeys
+      - Notes
       - Notifications
   - name: Catalogue
     tags:
@@ -29984,6 +29985,3 @@ x-tagGroups:
     tags:
       - Stats
       - Shop
-  - name: Example
-    tags:
-      - Notes

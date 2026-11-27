@@ -217,7 +217,7 @@ reach a listed sibling's `tests/**` (the doubles its siblings seed with); it nev
 to delete once you have your own. Every non-test file opens with the same header —
 `In any module:` (the pattern the file is), `Here:` (what it does in `notes`), an optional
 `Delete it if:`, an optional `Instead see:` and a closing `See:` — and a spec holds them to it.
-Its backend twin, `../boilerplate-node-backend/src/modules/notes`, shows the same patterns.
+Its backend twin, `../boilerplate-node-backend/src/modules/notes`, shows the same patterns. [Its page](../modules/notes.md) says what it does.
 
 | Pattern                                 | Show / point | Where                                                      |
 | --------------------------------------- | ------------ | ---------------------------------------------------------- |

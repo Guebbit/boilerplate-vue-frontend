@@ -16,7 +16,7 @@ what the exercise taught.
 The template to copy is `src/modules/notes` ([The module template](./modules.md#the-module-template)): a small note domain with a list, a detail, a create
 form, an edit form (with a cover upload) and one public screen, a store over the generated client,
 the Zod schemas, the response-schema rows, a provide/inject pair and both
-languages. It has no page of its own and a barrel exporting all of it (unused on purpose); `demo:remove` leaves it standing unless `--modules notes` names it, so copy it first. Copy
+languages. [Its page](../modules/notes.md) says what it does. It has a barrel exporting all of it (unused on purpose); `demo:remove` leaves it standing unless `--modules notes` names it, so copy it first. Copy
 the folder, rename it, and delete the screens you do not need; delete the folder, and its line in
 `src/modules.ts`, once you have your own domain.
 

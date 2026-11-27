@@ -78,8 +78,8 @@ describe('loadModuleManifest', () => {
 });
 
 describe('demoModuleNames', () => {
-    it('picks the shop group, never core or example', () => {
-        expect(demoModuleNames({ a: 'core', b: 'shop', c: 'example', d: 'core' })).toEqual(['b']);
+    it('picks the shop group, never core', () => {
+        expect(demoModuleNames({ a: 'core', b: 'shop', c: 'core' })).toEqual(['b']);
     });
 });
 
