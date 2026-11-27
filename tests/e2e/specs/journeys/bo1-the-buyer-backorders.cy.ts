@@ -2,7 +2,7 @@
 /**
  * @module
  * BO1 · The buyer backorders. A released product with an empty shelf, backorder switched on and
- * room under its limit, is bought like any other: the page says "Backorder" with its promise, the
+ * room under its limit, is bought like any other: the page's chip says "Backorder · ships by {date}", the
  * cart line says so too, the placed order names what is owed and by when, and stock arriving serves
  * the order: the owed part is released and ships.
  *
@@ -38,7 +38,7 @@ describe('BO1 · The buyer backorders', () => {
         cy.visit('/en');
     });
 
-    it('is offered Backorder with its promise, owes the part the shelf lacks, and is served when stock arrives', () => {
+    it('is bought as a backorder, owes the part the shelf lacks, and is served when stock arrives', () => {
         cy.step(
             'the editor makes a product that keeps selling when out of stock, with a restock date'
         );

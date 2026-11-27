@@ -21,7 +21,7 @@ import { useSlot } from '@/kernel/slots';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
-import { Check, PackagePlus, SearchX } from 'lucide-vue-next';
+import { Check, PackagePlus, SearchX, TriangleAlert } from 'lucide-vue-next';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useProductsStore } from '../store';
 import { useSessionStore } from '@/infrastructure/session.ts';
@@ -237,11 +237,20 @@ const { sync: syncUrl } = useListUrlState({
 });
 
 /**
- * Search trigger bound to the store's current filters.
+ * Search trigger bound to the store's current filters, and the last search's failure (null after a
+ * success): with no rows to show, the list says so instead of "no products match".
  */
-const { search } = watchSearchProducts({
+const { search, error: searchError } = watchSearchProducts({
     onError: (error) => notifyErrorMessages(addMessage, error)
 });
+
+/**
+ * Whether the storefront has nothing to show because the search failed: with rows on screen, a
+ * failed later search keeps them (and toasts); with none, "no products match" would be a lie.
+ */
+const loadFailed = computed(
+    () => Boolean(searchError.value) && !loading.value && pageItemList.value.length === 0
+);
 
 /**
  * Apply and clear, both restarting from the first page and keeping the URL in step.
@@ -390,7 +399,8 @@ onMounted(() =>
  * are write actions behind a confirm dialog rather than a form with its own field to block: the
  * table keeps working either way, so one alert above it is where a failure belongs. A search
  * failure is a different kind of thing (ambient, the table just hasn't refreshed) and keeps
- * toasting through {@link notifyErrorMessages} above — see docs/understand/request-flow.md.
+ * toasting through {@link notifyErrorMessages} above, unless no rows are left to show: then the
+ * list says so with a Retry ({@link loadFailed}) — see docs/understand/request-flow-strategies.md.
  */
 const {
     message: rowActionError,
@@ -632,7 +642,19 @@ const handleHardDelete = (productId: string, title: string) =>
 
         <template v-if="!isStaff">
             <ListEmptyState
-                v-if="!loading && pageItemList.length === 0"
+                v-if="loadFailed"
+                :title="t('products-list-page.load-failed')"
+                :icon="TriangleAlert"
+                data-test="products-load-failed"
+            >
+                <template #actions>
+                    <v-btn variant="tonal" data-test="products-load-retry" @click="search(true)">
+                        {{ t('generic.retry') }}
+                    </v-btn>
+                </template>
+            </ListEmptyState>
+            <ListEmptyState
+                v-else-if="!loading && pageItemList.length === 0"
                 :title="t('products-list-page.empty-products')"
                 :icon="SearchX"
                 data-test="products-empty"
@@ -689,6 +711,7 @@ const handleHardDelete = (productId: string, title: string) =>
             :caption="t('products-list-page.table-caption')"
             :loading="loading"
             :loading-text="t('generic.loading-state')"
+            :no-data-text="searchError ? t('products-list-page.load-failed') : undefined"
         >
             <template #[`item.image`]="{ item }">
                 <LazyImage

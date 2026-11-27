@@ -22,15 +22,6 @@ import { clearAvailability, recordAvailability } from '@/modules/products';
 import { NO_PRODUCT_ACTIONS } from '@/modules/products/tests/product-fixtures.ts';
 import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
-// The shop states the backorder promise; these cases are about the wording around it.
-vi.mock('@/modules/shop', async (importOriginal) => {
-    const { ref } = await import('vue');
-    return {
-        ...(await importOriginal<typeof import('@/modules/shop')>()),
-        backorderPromiseDays: ref(30)
-    };
-});
-
 /**
  * `addCartItem` alone is wrapped, real implementation and all (`vi.fn(actual.addCartItem)`
  * calls through unless a test overrides it): most cases spy on the STORE's own `addCartItem`
@@ -106,26 +97,24 @@ beforeEach(() => {
 });
 
 describe('the shelf', () => {
-    it('blocks buying what is out of stock', () => {
+    it("offers no button for what is sold out: the product's chip says so", () => {
         signIn();
         const wrapper = mountButton(IN_STOCK, { availability: 'out_of_stock' });
 
-        expect(wrapper.get('[data-test=add-to-cart]').attributes('disabled')).toBeDefined();
-        expect(wrapper.get('[data-test=add-to-cart]').text()).toContain('Out of stock');
+        expect(wrapper.find('[data-test=add-to-cart]').exists()).toBe(false);
     });
 
-    it('blocks buying what is off sale, and says so instead of "Out of stock"', () => {
+    it('offers no button for what is off sale either', () => {
         signIn();
         const wrapper = mountButton(
             { ...IN_STOCK, purchasable: false },
             { availability: 'out_of_stock' }
         );
 
-        expect(wrapper.get('[data-test=add-to-cart]').attributes('disabled')).toBeDefined();
-        expect(wrapper.get('[data-test=add-to-cart]').text()).toContain('Not available right now');
+        expect(wrapper.find('[data-test=add-to-cart]').exists()).toBe(false);
     });
 
-    it('holds the button back until the availability is known', () => {
+    it('holds a disabled button back until the availability is known', () => {
         signIn();
         const wrapper = mount(AddToCartButton, {
             props: { product: IN_STOCK },
@@ -146,29 +135,26 @@ describe('the shelf', () => {
         expect(wrapper.get('[data-test=add-to-cart]').text()).toContain('Preorder');
     });
 
-    it('lets a backorder be bought and states its promise, a date or 30 days', () => {
+    it('lets a backorder be bought as "Add to cart", with no promise line under it', () => {
         signIn();
-        const dated = mountButton(
+        const wrapper = mountButton(
             { ...IN_STOCK, restockDate: '2027-03-15' },
             { availability: 'backorder', availabilityDate: '2027-03-15' }
         );
-        const undated = mountButton(
-            { ...IN_STOCK, id: 'p-undated' },
-            { availability: 'backorder', availabilityDate: '2027-01-20' }
-        );
 
-        expect(dated.get('[data-test=add-to-cart]').attributes('disabled')).toBeUndefined();
-        expect(dated.get('[data-test=add-to-cart]').text()).toContain('Backorder');
-        expect(dated.get('[data-test=add-to-cart-promise]').text()).toMatch(/Ships by .*2027/);
-        expect(undated.get('[data-test=add-to-cart-promise]').text()).toContain('within 30 days');
+        expect(wrapper.get('[data-test=add-to-cart]').attributes('disabled')).toBeUndefined();
+        expect(wrapper.get('[data-test=add-to-cart]').text()).toContain('Add to cart');
+        expect(wrapper.find('[data-test=add-to-cart-promise]').exists()).toBe(false);
     });
 
-    it('shuts a preorder whose allowance is full, as out of stock', () => {
+    it('offers no button for a preorder whose allowance is full', () => {
         signIn();
-        const wrapper = mountButton(IN_STOCK, { availability: 'out_of_stock' });
+        const wrapper = mountButton(
+            { ...IN_STOCK, releaseDate: '2999-01-01' },
+            { availability: 'out_of_stock' }
+        );
 
-        expect(wrapper.get('[data-test=add-to-cart]').attributes('disabled')).toBeDefined();
-        expect(wrapper.get('[data-test=add-to-cart]').text()).not.toContain('Preorder');
+        expect(wrapper.find('[data-test=add-to-cart]').exists()).toBe(false);
     });
 
     it('allows buying what is in stock', () => {

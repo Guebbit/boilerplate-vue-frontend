@@ -116,7 +116,24 @@ describe('the shelf', () => {
             { availability: 'out_of_stock' }
         );
 
-        expect(wrapper.get('[data-test=product-stock]').text()).toContain('Out of stock');
+        expect(wrapper.get('[data-test=product-stock]').text()).toContain('Sold out');
+    });
+
+    it('shows a preorder whose allowance is full as "Preorders full"', () => {
+        const wrapper = mountProduct(
+            {
+                id: 'p-preorders-full',
+                title: 'Preorder widget',
+                price: '9.99',
+                currency: 'EUR',
+                releaseDate: '2999-01-01',
+                actions: NO_PRODUCT_ACTIONS
+            },
+            [],
+            { availability: 'out_of_stock' }
+        );
+
+        expect(wrapper.get('[data-test=product-stock]').text()).toContain('Preorders full');
     });
 
     it('tells the shopper a made-to-order product has no right of withdrawal', () => {

@@ -258,6 +258,51 @@ describe('ProductsList — grid for shoppers, table for staff', () => {
         expect(searchProducts).toHaveBeenCalledTimes(1);
     });
 
+    it('says the load failed, not "no products match", when the first search fails', async () => {
+        vi.mocked(searchProducts).mockRejectedValue(new Error('network down'));
+
+        const wrapper = await mountList();
+
+        expect(wrapper.find('[data-test=products-load-failed]').exists()).toBe(true);
+        expect(wrapper.find('[data-test=products-empty]').exists()).toBe(false);
+    });
+
+    it('searches again when Retry is pressed, and shows the products it gets', async () => {
+        vi.mocked(searchProducts).mockRejectedValueOnce(new Error('network down'));
+        answerWith('Walnut desk');
+        const wrapper = await mountList();
+        vi.mocked(searchProducts).mockClear();
+
+        await wrapper.get('[data-test=products-load-retry]').trigger('click');
+        await flushPromises();
+
+        expect(searchProducts).toHaveBeenCalledTimes(1);
+        expect(wrapper.find('[data-test=products-load-failed]').exists()).toBe(false);
+        expect(wrapper.findAll('[data-test=product-card]')).toHaveLength(1);
+    });
+
+    it('keeps the old cards when a later search fails: the toast says it, not a panel', async () => {
+        answerWith('Walnut desk');
+        const wrapper = await mountList();
+        vi.mocked(searchProducts).mockRejectedValue(new Error('network down'));
+
+        await useProductsStore().watchSearchProducts().search(true);
+        await flushPromises();
+
+        expect(searchProducts).toHaveBeenCalledTimes(2);
+        expect(wrapper.find('[data-test=products-load-failed]').exists()).toBe(false);
+        expect(wrapper.findAll('[data-test=product-card]')).toHaveLength(1);
+    });
+
+    it('tells staff the load failed in their table, not "no data"', async () => {
+        signInWith([['update', 'Product']]);
+        vi.mocked(searchProducts).mockRejectedValue(new Error('network down'));
+
+        const wrapper = await mountList();
+
+        expect(wrapper.get('table').text()).toContain('Products could not be loaded');
+    });
+
     it('keeps the by-id filter for staff: a shopper has no use for it', async () => {
         answerWith('Walnut desk');
         const guest = await mountList();

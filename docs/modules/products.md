@@ -148,15 +148,21 @@ be bought, stock aside), and tells shoppers what stock allows through `availabil
 `src/modules/products/domain/shelf-state.ts`, so the card, the product page and the add-to-cart
 button never disagree: **off sale outranks the availability**.
 
-| `purchasable` | `availability` | Shelf state    | Card badge                | Add to cart                                                          |
-| ------------- | -------------- | -------------- | ------------------------- | -------------------------------------------------------------------- |
-| `false`       | any            | `off-sale`     | "Not available right now" | disabled, "Not available right now"                                  |
-| `true`        | `preorder`     | `preorder`     | "Preorder · ships {date}" | enabled, "Preorder"                                                  |
-| `true`        | `backorder`    | `backorder`    | "Backorder · ships by …"  | enabled, "Backorder"                                                 |
-| `true`        | `out_of_stock` | `out-of-stock` | "Out of stock"            | disabled, "Out of stock"                                             |
-| `true`        | `in_stock`     | `low-stock`    | "Only {n} left"           | enabled (`quantityAvailable` below the frontend's threshold, 5)      |
-| `true`        | `in_stock`     | `in-stock`     | "In stock"                | enabled                                                              |
-| any           | not loaded yet | none           | no badge                  | disabled (an off-sale product still reads "Not available right now") |
+| `purchasable` | `availability` | Shelf state      | Card badge                | Add to cart                                                        |
+| ------------- | -------------- | ---------------- | ------------------------- | ------------------------------------------------------------------ |
+| `false`       | any            | `off-sale`       | "Not available right now" | no button                                                          |
+| `true`        | `preorder`     | `preorder`       | "Preorder · ships {date}" | enabled, "Preorder"                                                |
+| `true`        | `backorder`    | `backorder`      | "Backorder · ships by …"  | enabled, "Add to cart"                                             |
+| `true`        | `out_of_stock` | `preorders-full` | "Preorders full"          | no button (a release date still ahead of the clock)                |
+| `true`        | `out_of_stock` | `out-of-stock`   | "Sold out"                | no button                                                          |
+| `true`        | `in_stock`     | `low-stock`      | "Only {n} left"           | enabled (`quantityAvailable` below the frontend's threshold, 5)    |
+| `true`        | `in_stock`     | `in-stock`       | "In stock"                | enabled                                                            |
+| any           | not loaded yet | none             | no badge                  | disabled placeholder (an off-sale product shows no button already) |
+
+The chip says the state; the button only offers an action. Where the product is known to be
+unbuyable there is no button, and Notify me (`stock-alerts`) and the wishlist heart stay as the
+alternatives. `preorders-full` is a sold-out product whose release date is after now; the clock is a
+parameter of `shelfStateOf`, compared as an instant like the backend's `isPreorder`.
 
 ```mermaid
 flowchart TD
@@ -164,7 +170,7 @@ flowchart TD
     B -- yes --> C[off-sale]
     B -- no --> D{availability loaded?}
     D -- no --> N[no state yet]
-    D -- yes --> E[in-stock · low-stock · preorder · backorder · out-of-stock]
+    D -- yes --> E[in-stock · low-stock · preorder · backorder · preorders-full · out-of-stock]
 ```
 
 "Low stock" is a frontend constant (`LOW_STOCK_THRESHOLD`): the server serves the number

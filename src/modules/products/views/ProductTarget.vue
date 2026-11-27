@@ -172,7 +172,7 @@ const stockLabel = computed(() => {
     const availability = availabilityOf(shown.id);
     // A stock reader's shelf count, read by the watcher; `undefined` for everyone else.
     const count = stockCountOf(shown.id);
-    const shelf = shelfStateOf(shown, availability);
+    const shelf = shelfStateOf(shown, availability, new Date());
     // Not read yet: the empty-value glyph, not a guess.
     if (shelf === undefined) return formatText(undefined);
     // Off sale outranks the stock badge: the product is listed, but cannot be bought.
@@ -190,6 +190,8 @@ const stockLabel = computed(() => {
               })
             : t('product-target-page.backorder-undated', { days: backorderPromiseDays.value });
     if (shelf === 'out-of-stock') return t('product-target-page.out-of-stock');
+    // Sold out before its release date: the preorders are all taken.
+    if (shelf === 'preorders-full') return t('product-target-page.preorders-full');
     // "Only N left" below the frontend's threshold: the number any shopper may read.
     if (shelf === 'low-stock')
         return t('product-target-page.low-stock', { count: availability?.quantityAvailable ?? 0 });

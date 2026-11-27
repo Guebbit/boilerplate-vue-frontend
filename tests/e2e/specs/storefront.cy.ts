@@ -41,14 +41,15 @@ describe('Storefront', () => {
     });
 
     describe('product page', () => {
-        it('shows the shelf and blocks buying what is out of stock', () => {
+        it('shows the shelf and offers no button for what is sold out', () => {
             cy.loginAs('user');
             cy.subjectId('product.outOfStock').then((id) => {
                 cy.visit(`/en/products/${id}`);
             });
 
-            cy.get('[data-test=add-to-cart]').should('be.disabled');
-            cy.contains('Out of stock').should('exist');
+            // The chip first: it proves the availability landed, so "no button" is not a page still loading.
+            cy.contains('Sold out').should('exist');
+            cy.get('[data-test=add-to-cart]').should('not.exist');
         });
     });
 

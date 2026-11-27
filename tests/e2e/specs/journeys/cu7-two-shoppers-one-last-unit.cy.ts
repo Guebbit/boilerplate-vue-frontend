@@ -7,7 +7,7 @@
  *
  * The second shopper is the seeded `secondShopper` customer, whose address book carries the billing
  * address the invoice needs. Both shoppers also
- * read the product page's stock flag along the way (in stock, then "Out of stock"): it follows the
+ * read the product page's stock flag along the way (in stock, then "Sold out"): it follows the
  * hold and the release, because every stock write clears the server cache and the browser
  * revalidates the page. The exact count is checked as the admin, not read off the page.
  */
@@ -58,14 +58,14 @@ describe('CU7 · Two shoppers, one last unit', () => {
                 cy.get('#order-target').should('exist');
                 expectAvailable(productId, 0);
                 idFromLocation().then((orderId) => {
-                    cy.step("the customer's own page for it now says out of stock");
+                    cy.step("the customer's own page for it now says sold out");
                     cy.visit(`/en/products/${productId}`);
-                    cy.get('[data-test=product-stock]').should('contain.text', 'Out of stock');
+                    cy.get('[data-test=product-stock]').should('contain.text', 'Sold out');
 
                     cy.step('the second shopper sees it gone, and the cart holds checkout back');
                     cy.switchUser('secondShopper');
                     cy.visit(`/en/products/${productId}`);
-                    cy.get('[data-test=product-stock]').should('contain.text', 'Out of stock');
+                    cy.get('[data-test=product-stock]').should('contain.text', 'Sold out');
                     cy.goToCart();
                     cy.get('[data-test=cart-item]').should('have.length', 1);
                     cy.get('[data-test=shipping-method-pickup]').click();
@@ -83,12 +83,12 @@ describe('CU7 · Two shoppers, one last unit', () => {
                     cy.get('[data-test=order-cancel]').should('not.exist');
                     expectAvailable(productId, 1);
                     cy.visit(`/en/products/${productId}`);
-                    cy.get('[data-test=product-stock]').should('not.contain.text', 'Out of stock');
+                    cy.get('[data-test=product-stock]').should('not.contain.text', 'Sold out');
 
                     cy.step('the second shopper tries again and gets it');
                     cy.switchUser('secondShopper');
                     cy.visit(`/en/products/${productId}`);
-                    cy.get('[data-test=product-stock]').should('not.contain.text', 'Out of stock');
+                    cy.get('[data-test=product-stock]').should('not.contain.text', 'Sold out');
                     cy.goToCart();
                     cy.get('[data-test=cart-checkout]').should('not.be.disabled').click();
                     cy.get('#order-target').should('exist');

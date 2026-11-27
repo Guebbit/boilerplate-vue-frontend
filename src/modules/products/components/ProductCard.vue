@@ -52,6 +52,7 @@ const SHELF_LABELS: Record<ShelfState, string> = {
     preorder: 'product-card.preorder',
     backorder: 'product-card.backorder',
     'out-of-stock': 'product-card.out-of-stock',
+    'preorders-full': 'product-card.preorders-full',
     'off-sale': 'product-card.off-sale'
 };
 
@@ -64,6 +65,7 @@ const SHELF_COLORS = {
     preorder: 'info',
     backorder: 'warning',
     'out-of-stock': 'error',
+    'preorders-full': 'error',
     'off-sale': 'error'
 } satisfies Record<ShelfState, ThemeColor>;
 
@@ -71,7 +73,7 @@ const SHELF_COLORS = {
  * The shelf as the shopper reads it: off sale outranks the server's availability. Absent while the
  * availability is still loading: the card shows no badge rather than a wrong one.
  */
-const shelf = computed(() => shelfStateOf(product, availabilityOf(product.id)));
+const shelf = computed(() => shelfStateOf(product, availabilityOf(product.id), new Date()));
 
 /**
  * The badge text. A preorder and a backorder name the day the server promises

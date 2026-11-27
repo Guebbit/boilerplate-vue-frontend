@@ -6,7 +6,7 @@
  * still reserved: the units leave at shipment), a second order is placed and canceled (held,
  * then released), and the administrator writes the unsold units off. At each step the board's
  * on-hand, reserved and available counts say what the order did, the ledger names the movement
- * and links it to the order, and a guest who looked at the product before sees "out of stock" the
+ * and links it to the order, and a guest who looked at the product before sees "Sold out" the
  * moment it is true.
  *
  * Staff read the live counters; a guest's product page is cached, and a stock write clears that
@@ -107,7 +107,7 @@ describe('OP21 · The stock counters follow an order', () => {
         cy.createProduct({ title, onHand: SHELF }).then((product) => {
             cy.step('a guest looks at the product while it is in stock');
             cy.visit(`/en/products/${product.id}`);
-            cy.get('[data-test=product-stock]').should('not.contain.text', 'Out of stock');
+            cy.get('[data-test=product-stock]').should('not.contain.text', 'Sold out');
 
             cy.step('the shelf is full: nothing held');
             cy.loginAs('admin');
@@ -201,10 +201,10 @@ describe('OP21 · The stock counters follow an order', () => {
                     .should('exist');
             });
 
-            cy.step('the guest’s page says out of stock at once');
+            cy.step('the guest’s page says sold out at once');
             cy.logout();
             cy.visit(`/en/products/${product.id}`);
-            cy.get('[data-test=product-stock]').should('contain.text', 'Out of stock');
+            cy.get('[data-test=product-stock]').should('contain.text', 'Sold out');
         });
     });
 });

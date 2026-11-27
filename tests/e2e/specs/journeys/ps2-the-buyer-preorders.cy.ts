@@ -66,7 +66,7 @@ describe('PS2 · The buyer preorders', () => {
         });
     });
 
-    it('tells the next shopper "Out of stock" once the allowance is taken', () => {
+    it('tells the next shopper "Preorders full" once the allowance is taken', () => {
         cy.step('a preorder with room for one, and one shopper takes the place and pays');
         preorderOnSale({ releaseInDays: 60, limit: 1 }).then((id) => {
             cy.apiAs('user', 'POST', '/cart/items', { productId: id, quantity: 1 });
@@ -77,12 +77,11 @@ describe('PS2 · The buyer preorders', () => {
                 });
             });
 
-            cy.step('the next shopper reads "Out of stock" on a disabled button');
+            cy.step('the next shopper reads "Preorders full" and is offered no button');
             cy.loginAs('support');
             cy.visit(`/en/products/${id}`);
-            cy.get('[data-test=add-to-cart]')
-                .should('contain.text', 'Out of stock')
-                .and('be.disabled');
+            cy.get('[data-test=product-stock]').should('contain.text', 'Preorders full');
+            cy.get('[data-test=add-to-cart]').should('not.exist');
         });
     });
 });

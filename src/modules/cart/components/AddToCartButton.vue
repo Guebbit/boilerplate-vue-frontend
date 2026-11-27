@@ -16,9 +16,7 @@ import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import type { Product } from '@types';
 import { availabilityOf, shelfStateOf } from '@/modules/products';
-import { formatDay } from '@/infrastructure/utils/formatters.ts';
 import { useCartStore } from '../store';
-import { backorderPromiseDays } from '@/modules/shop';
 
 /**
  * The product the button adds a unit of.
@@ -56,45 +54,28 @@ const cartStore = useCartStore();
 const { loading } = storeToRefs(cartStore);
 
 /**
- * The shelf as the shopper reads it: `purchasable` and the server's availability. Off sale and sold
- * out both hold the button back; a preorder does not, it is bought now and ships from its release
- * date, and a backorder is bought now and ships by its restock date (or within the shop's promised
- * days), which the button states under itself. Absent while the availability is loading.
+ * The shelf as the shopper reads it: `purchasable` and the server's availability. Absent while the
+ * availability is loading. A preorder is bought now and ships from its release date, a backorder
+ * is bought now and ships by its restock date: the product's chip says so, not this button.
  */
-const shelf = computed(() => shelfStateOf(product, availabilityOf(product.id)));
+const shelf = computed(() => shelfStateOf(product, availabilityOf(product.id), new Date()));
 
 /**
- * Whether the product can be ordered now: anything but sold out, off sale, or not known yet.
+ * Whether the product is known to be unbuyable (sold out, preorders full, off sale): the button is
+ * not offered then, the product's chip says why. Not known yet is not unbuyable.
  */
-const orderable = computed(
+const unbuyable = computed(
     () =>
-        shelf.value === 'in-stock' ||
-        shelf.value === 'low-stock' ||
-        shelf.value === 'preorder' ||
-        shelf.value === 'backorder'
+        shelf.value === 'out-of-stock' ||
+        shelf.value === 'preorders-full' ||
+        shelf.value === 'off-sale'
 );
 
 /**
- * The label the button wears: the action, or why it is not on offer.
+ * The action the button offers: "Preorder" for a preorder, "Add to cart" for the rest.
  */
-const label = computed(() => {
-    if (shelf.value === 'off-sale') return t('add-to-cart-button.off-sale');
-    if (shelf.value === 'preorder') return t('add-to-cart-button.preorder');
-    if (shelf.value === 'backorder') return t('add-to-cart-button.backorder');
-    return shelf.value === 'out-of-stock'
-        ? t('add-to-cart-button.out-of-stock')
-        : t('add-to-cart-button.label');
-});
-
-/**
- * What a backorder promises, always: the restock date, or "within 30 days" when the shop named none.
- */
-const promise = computed(() =>
-    product.restockDate
-        ? t('add-to-cart-button.backorder-ships-by', {
-              date: formatDay(availabilityOf(product.id)?.availabilityDate)
-          })
-        : t('add-to-cart-button.backorder-ships-undated', { days: backorderPromiseDays.value })
+const label = computed(() =>
+    t(shelf.value === 'preorder' ? 'add-to-cart-button.preorder' : 'add-to-cart-button.label')
 );
 
 /**
@@ -141,23 +122,17 @@ const handleAddToCart = () => {
 </script>
 
 <template>
-    <div class="flex flex-col gap-2">
+    <div v-if="!unbuyable" class="flex flex-col gap-2">
+        <!-- Disabled while the availability is not known yet, so the row does not jump when it lands. -->
         <v-btn
             color="primary"
             data-test="add-to-cart"
-            :disabled="!orderable || loading"
+            :disabled="shelf === undefined || loading"
             @click="handleAddToCart"
         >
             <ShoppingCart :size="18" class="mr-1" aria-hidden="true" />
             {{ label }}
         </v-btn>
-        <p
-            v-if="shelf === 'backorder'"
-            class="m-0 text-sm opacity-75"
-            data-test="add-to-cart-promise"
-        >
-            {{ promise }}
-        </p>
         <InlineErrorAlert :message="error" data-test="add-to-cart-error" />
     </div>
 </template>

@@ -94,11 +94,13 @@ describe('OP10b · The product flags through the form', () => {
             cy.get('[data-test=filter-text] input').type(`${title}{enter}`);
             cy.get('[data-test=row-view]').should('have.length', 1);
 
-            cy.step('a guest sees it, switched off and with nothing to add');
+            cy.step('a guest sees it, switched off and with no button to add it');
             cy.logout();
             cy.visit(`/en/products/${product.id}`);
             cy.get('[data-test=product-purchasable]').should('exist');
-            cy.get('[data-test=add-to-cart]').should('be.disabled');
+            // The stock stat first: it proves the shelf was read, so "no button" is not a page still loading.
+            cy.get('[data-test=product-stock]').should('contain.text', 'Not available right now');
+            cy.get('[data-test=add-to-cart]').should('not.exist');
         });
     });
 });

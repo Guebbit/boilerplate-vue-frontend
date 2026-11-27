@@ -44,7 +44,7 @@ describe('CU33 · Taken off sale at the till', () => {
     it('an off-sale product says so on its card and page, in the wishlist and in the cart', () => {
         cy.subjectId('product.offSale').then((offSaleId) => {
             cy.subjectProduct('product.offSale').then(({ title }) => {
-                cy.step('a guest sees it on its card and cannot add it from its page');
+                cy.step('a guest sees it on its card and has no button to add it on its page');
                 cy.visit('/en/products');
                 cy.get('[data-test=filter-text] input').type(`${title}{enter}`);
                 cy.contains('[data-test=product-card]', title)
@@ -52,7 +52,7 @@ describe('CU33 · Taken off sale at the till', () => {
                     .should('contain.text', NOT_AVAILABLE);
                 cy.visit(`/en/products/${offSaleId}`);
                 cy.get('[data-test=product-stock]').should('contain.text', NOT_AVAILABLE);
-                cy.get('[data-test=add-to-cart]').should('be.disabled');
+                cy.get('[data-test=add-to-cart]').should('not.exist');
 
                 cy.step('saved to the wishlist it carries the same marker');
                 cy.loginAs('user');

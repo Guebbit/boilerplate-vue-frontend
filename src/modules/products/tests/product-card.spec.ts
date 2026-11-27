@@ -92,10 +92,10 @@ describe('ProductCard — what a shopper reads', () => {
         expect(wrapper.get('[data-test=product-card-price]').text()).toMatch(/€|EUR/);
     });
 
-    it('marks a product with nothing left as out of stock', () => {
+    it('marks a product with nothing left as sold out', () => {
         const wrapper = mountCard(aProduct(), [], { availability: 'out_of_stock' });
 
-        expect(wrapper.get('[data-test=product-card-availability]').text()).toBe('Out of stock');
+        expect(wrapper.get('[data-test=product-card-availability]').text()).toBe('Sold out');
     });
 
     it('marks an off-sale product as not available, ahead of its stock', () => {
@@ -111,14 +111,14 @@ describe('ProductCard — what a shopper reads', () => {
         );
     });
 
-    it('reads a preorder whose allowance is full as sold out', () => {
-        const wrapper = mountCard(aProduct({ releaseDate: '2027-03-15' }), [], {
+    it('reads a preorder whose allowance is full as "Preorders full", not sold out', () => {
+        const wrapper = mountCard(aProduct({ releaseDate: '2999-01-01' }), [], {
             availability: 'out_of_stock'
         });
         const badge = wrapper.get('[data-test=product-card-availability]');
 
-        expect(badge.text()).toBe('Out of stock');
-        expect(badge.attributes('data-shelf')).toBe('out-of-stock');
+        expect(badge.text()).toBe('Preorders full');
+        expect(badge.attributes('data-shelf')).toBe('preorders-full');
     });
 
     it('tells a preorder from sold out, with the date the server says it ships from', () => {

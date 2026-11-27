@@ -1,15 +1,10 @@
 {
     "add-to-cart-button": {
         "label": "Aggiungi al carrello",
-        "out-of-stock": "Esaurito",
-        "off-sale": "Non disponibile al momento",
         "success": "Prodotto aggiunto al carrello.",
         "not-added": "Non se ne possono aggiungere altri al momento: il carrello contiene già tutto ciò che si può acquistare.",
         "guest-full": "Il tuo carrello contiene già il massimo di prodotti diversi. Rimuovine uno, o accedi, per aggiungerne un altro.",
-        "preorder": "Preordina",
-        "backorder": "Ordina",
-        "backorder-ships-by": "Esaurito al momento. Spedizione entro il {date}.",
-        "backorder-ships-undated": "Esaurito al momento. Spedizione entro {days} giorni."
+        "preorder": "Preordina"
     },
     "cart-page": {
         "page-title": "Il mio carrello",
