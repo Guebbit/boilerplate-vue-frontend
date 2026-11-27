@@ -17,7 +17,7 @@ actionTable('api-keys', [
         prepare: () => {
             cy.get('[data-test=api-key-name] input').type('A key that fails to mint');
             cy.get('[data-test=api-key-permissions] input:not([type=hidden])').type(
-                'display:Product{enter}'
+                'display:Locale{enter}'
             );
             cy.get('[data-test=api-key-expires-at] input').type(weekAhead());
         },
@@ -36,7 +36,7 @@ actionTable('api-keys', [
             cy
                 .apiAs('admin', 'POST', '/api-keys', {
                     name: `fault-${String(Date.now())}`,
-                    permissions: ['display:Product'],
+                    permissions: ['display:Locale'],
                     expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString()
                 })
                 .then(() => '/en/api-keys'),

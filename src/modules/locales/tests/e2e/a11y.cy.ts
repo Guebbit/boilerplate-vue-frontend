@@ -28,14 +28,19 @@ sweepA11y(
         },
         {
             /**
-             * The generic translation door's own screen — a real product's id, resolved off the
-             * running backend rather than baked into a literal (`A11ySweepRoute`'s function form).
+             * The generic translation door's own screen — on an `example` made for the run, with an
+             * `it` row so a panel is open (`A11ySweepRoute`'s function form). The example is the one
+             * translatable subject every tier ships.
              */
             name: 'entity translations',
             route: () =>
                 cy
-                    .subjectId('product.inStock')
-                    .then((id) => `/en/locales/translations/product/${id}`)
+                    .createExample()
+                    .then(({ id }) =>
+                        cy
+                            .seedExampleTranslations(id, { it: 'Titolo di prova' })
+                            .then(() => `/en/locales/translations/example/${id}`)
+                    )
         }
     ],
     'admin'

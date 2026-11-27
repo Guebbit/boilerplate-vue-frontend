@@ -155,4 +155,14 @@ describe('Cart', () => {
             cy.get('#order-target').should('exist');
         });
     });
+
+    describe('Guest cart', () => {
+        it('lets an unauthenticated user keep a cart on /cart, without a redirect to login', () => {
+            cy.clearCookies();
+            cy.visit('/en/cart');
+            cy.get('[data-test=guest-cart]').should('exist');
+            cy.url().should('include', '/cart');
+            cy.url().should('not.include', '/login');
+        });
+    });
 });

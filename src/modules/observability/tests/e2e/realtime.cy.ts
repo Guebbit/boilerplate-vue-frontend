@@ -35,7 +35,7 @@ describe('Realtime observability stream', () => {
                 // Requests the backend's own counter must see — public reads, no session needed.
                 cy.env(['apiUrl']).then(({ apiUrl }) => {
                     for (let index = 0; index < TRAFFIC; index++)
-                        cy.request(`${String(apiUrl)}/products`);
+                        cy.request(`${String(apiUrl)}/locales`);
                 });
 
                 // The server pushes `metrics.updated` every 5s; allow a few ticks under load.

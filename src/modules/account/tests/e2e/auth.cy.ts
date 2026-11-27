@@ -1,6 +1,6 @@
 /**
  * @module
- * End-to-end authentication flows: login, signup, the route guards that gate `/orders`,
+ * End-to-end authentication flows: login, signup, the route guards that gate `/profile`,
  * `/admin` and `/users`, logout, and a live-only session-refresh case that crosses the app/API
  * origin boundary.
  */
@@ -136,17 +136,9 @@ describe('Authentication', () => {
     });
 
     describe('Route guards', () => {
-        it('lets an unauthenticated user keep a cart on /cart, without a redirect to login', () => {
+        it('redirects an unauthenticated user from /profile to login', () => {
             cy.clearCookies();
-            cy.visit('/en/cart');
-            cy.get('[data-test=guest-cart]').should('exist');
-            cy.url().should('include', '/cart');
-            cy.url().should('not.include', '/login');
-        });
-
-        it('redirects an unauthenticated user from /orders to login', () => {
-            cy.clearCookies();
-            cy.visit('/en/orders');
+            cy.visit('/en/profile');
             cy.url().should('include', '/login');
         });
 
@@ -178,7 +170,7 @@ describe('Authentication', () => {
 
         it('keeps authentication after page reload (F5)', () => {
             cy.loginAs('user');
-            cy.visit('/en/cart');
+            cy.visit('/en/profile');
             cy.url().should('not.include', '/login');
             cy.reload();
             cy.url().should('not.include', '/login');
