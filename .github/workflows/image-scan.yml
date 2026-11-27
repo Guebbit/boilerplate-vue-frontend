@@ -7,6 +7,8 @@ name: Image scan (SBOM + vulnerabilities)
 #   production  the SPA behind nginx-unprivileged: `docker/Dockerfile.production`
 #   docs        the documentation site (nginx): `docker/Dockerfile.docs`
 #   published   the last released image, `ghcr.io/<repo>:latest` (the Monday run only; see `published` below)
+#   published-tier  the last image `publish-image` (ci.yml) pushed for each of `core` and `demo-shop`, from the
+#               registry the repository variables name (the Monday run only; see `published-tier` below)
 # Not scanned: `docker/Dockerfile`, the Vite dev server. It runs only in the dev stack
 # (`docker-compose.yml`); no production file uses it, so nothing ships it. The compose files pull
 # no third-party image, so there are no pinned digests to scan beside the two above.
@@ -224,11 +226,74 @@ jobs:
                     echo '```'
                   } >> "$GITHUB_STEP_SUMMARY"
 
+    # The Monday re-scan of what `publish-image` (ci.yml) last pushed. That job scans each push once,
+    # report only; a base-image CVE disclosed later is only found here. One cell per published tier: it
+    # scans the registry digest the tier's moving tag points at, with no build, so what a deploy pulls is
+    # what is scanned. `main` publishes nothing (the empty tier), so it has no cell. No registry set: no
+    # cells. A registry set and the tag missing, or a login or network error, turns the cell RED: a
+    # re-scan that silently found nothing would look like a clean image. Not on a push.
+    published-tier:
+        if: github.event_name != 'push' && vars.IMAGE_REGISTRY != ''
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        strategy:
+            fail-fast: false
+            matrix:
+                tier: [core, demo-shop]
+        permissions:
+            contents: read
+        env:
+            # The one place that names what is scanned: swap it to follow another tag.
+            IMAGE_REF: ${{ vars.IMAGE_REGISTRY }}/boilerplate-frontend:${{ matrix.tier }}
+        steps:
+            # Same login as `publish-image`.
+            # https://github.com/docker/login-action
+            - name: Log in to the registry
+              uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+              with:
+                  registry: ${{ vars.IMAGE_REGISTRY }}
+                  username: ${{ vars.IMAGE_REGISTRY_USER }}
+                  password: ${{ secrets.IMAGE_REGISTRY_TOKEN }}
+
+            # `imagetools inspect` asks the registry for the manifest the tag points at, with no pull.
+            # It fails when the tag does not exist, and that fails the cell.
+            # https://docs.docker.com/reference/cli/docker/buildx/imagetools/inspect/
+            - name: Resolve the digest behind the tier tag
+              id: digest
+              run: |
+                  digest=$(docker buildx imagetools inspect "$IMAGE_REF" --format '{{.Manifest.Digest}}')
+                  echo "ref=${IMAGE_REF%:*}@$digest" >> "$GITHUB_OUTPUT"
+
+            # Grype pulls the digest from the registry (`registry:`), so what is scanned is the image a
+            # deploy pulls. Fixable High or worse fails the Monday run.
+            # https://github.com/anchore/scan-action
+            - name: Scan the published image with Grype
+              uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+              with:
+                  image: registry:${{ steps.digest.outputs.ref }}
+                  fail-build: ${{ github.event_name == 'schedule' }}
+                  severity-cutoff: high
+                  only-fixed: true
+                  output-format: table
+                  output-file: grype-report.txt
+
+            - name: Show the report in the job summary
+              if: always() && steps.digest.outputs.ref != ''
+              env:
+                  REF: ${{ steps.digest.outputs.ref }}
+              run: |
+                  {
+                    echo "### $REF (fixable findings)"
+                    echo '```'
+                    cat grype-report.txt 2>/dev/null || echo 'no report written'
+                    echo '```'
+                  } >> "$GITHUB_STEP_SUMMARY"
+
     image-scan-notify:
         # Only the scheduled run gates, so only it speaks. One issue, updated in place; shares
         # `notify-failure` with `mutation.yml`. Separate from the build job on purpose: this one
         # holds `issues: write`, that one runs a Docker build.
-        needs: [build-and-scan, published]
+        needs: [build-and-scan, published, published-tier]
         if: ${{ !cancelled() && github.event_name == 'schedule' }}
         runs-on: ubuntu-latest
         timeout-minutes: 5
@@ -268,13 +333,19 @@ jobs:
                       const published = data.jobs.some((job) => job.name === 'published' && job.conclusion === 'failure')
                           ? 'published image (ghcr.io latest): a fixable high finding, or the scan failed'
                           : '';
+                      // The re-scan of the last published tier image: one `published-tier (<tier>)` cell per tier.
+                      const publishedTierFailed = data.jobs.filter((job) => job.name.startsWith('published-tier (') && job.conclusion === 'failure');
+                      const publishedTier = publishedTierFailed.length
+                          ? ['Published tier images that failed to resolve or scan (tier):', ...publishedTierFailed.map((job) => `- ${job.name.slice('published-tier ('.length, -1)}`)].join('\n')
+                          : '';
                       // One issue per red streak, so a broken build and a CVE ride in the same body, each under its own heading.
                       core.setOutput(
                           'details',
                           [
                               list('Cells with a fixable high finding (tier / image):', failed.filter(onlyTheScan)),
                               list('Cells that failed to build or scan (tier / image):', failed.filter((job) => !onlyTheScan(job))),
-                              published
+                              published,
+                              publishedTier
                           ]
                               .filter((part) => part !== '')
                               .join('\n\n')

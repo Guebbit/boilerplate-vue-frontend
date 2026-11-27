@@ -173,6 +173,9 @@ flowchart LR
   the registry must be open to the repository. `publish` also signs it (`id-token: write` and
   `attestations: write`); GitHub offers attestations on a private repository only on its Enterprise
   plan. How a release runs: [Releasing](./releasing.md).
+- **A tier-image registry** (optional): `publish-image` in `ci.yml` pushes the `core` and `demo-shop` images
+  once the repository variables `IMAGE_REGISTRY` and `IMAGE_REGISTRY_USER` and the secret `IMAGE_REGISTRY_TOKEN`
+  exist; without `IMAGE_REGISTRY` it is skipped. How it runs: [Releasing](./releasing.md#tier-images).
 - **The paired backend**: `ci.yml` and `visual.yml` check out `Guebbit/boilerplate-node-backend`
   unless the repository variable `SPEC_SIBLING_REPO` names another. A private backend also needs a
   `SPEC_SIBLING_TOKEN` secret that can read it.
