@@ -1,7 +1,7 @@
 /**
  * @module
- * Composable wrapping the payments store's refund flow for a single order, reactive to an
- * order id ref.
+ * Composable wrapping the payments store's money flow for a single order — the refund, and the
+ * late transfer a canceled order may still take — reactive to an order id ref.
  */
 import { computed, watch, type Ref } from 'vue';
 import { storeToRefs } from 'pinia';
@@ -14,20 +14,22 @@ import { decimalScale, padDecimal } from '@/infrastructure/utils/money.ts';
 import { useAmbientError } from '@/infrastructure/utils/use-ambient-error.ts';
 
 /**
- * The operator's refund control for one order — published where the store is not.
+ * The operator's money controls for one order — published where the store is not.
  *
  * The barrel keeps `usePaymentsStore` inside on purpose: a sibling reaching it would be building a
  * second pay flow beside the panel's. This is the narrow exception, and it is narrow by shape
- * rather than by promise — it answers one question and performs one action, so no caller can grow
- * a payment flow out of it.
+ * rather than by promise — it answers the operator's two money questions on the order's payment
+ * (refund, late transfer) and performs one action, so no caller can grow a payment flow out of it.
  *
  * Whether a refund is possible is never decided here. `actions.refund` is the server's answer, and
  * it is what greys the control out; re-deriving it from a status would put half the rule in a
  * separately deployed client. The same holds for the refunds an operator may mark as returned:
- * `actions.settleRefundByHand` names them.
+ * `actions.settleRefundByHand` names them. A transfer that lands after its order was canceled is
+ * the payment's `actions.recordLateTransfer`, because the order cannot see its payment.
  *
  * @param orderId - The order whose money is in question, reactive so a route change re-reads it.
- * @returns Whether a refund is open, the call that performs one, and the hand-paid refunds
+ * @returns Whether a refund is open, whether a late transfer may be recorded, the call that
+ *  performs a refund, and the hand-paid refunds
  *  waiting for the operator to confirm the money went back.
  */
 export const useOrderRefund = (orderId: Ref<string | undefined>) => {
@@ -66,6 +68,11 @@ export const useOrderRefund = (orderId: Ref<string | undefined>) => {
          * Whether `refund()` would be accepted — false once the money is already back.
          */
         canRefund: computed(() => payment.value?.actions.refund === true),
+        /**
+         * Whether the order's payment would take a late transfer recorded by hand — the order is
+         * canceled, so its own `actions.recordPayment` is false.
+         */
+        canRecordLateTransfer: computed(() => payment.value?.actions.recordLateTransfer === true),
         /**
          * The refunds the caller may mark as returned (hand-paid money opened but not yet
          * confirmed), each with its amount for the confirmation. Empty when there is none.

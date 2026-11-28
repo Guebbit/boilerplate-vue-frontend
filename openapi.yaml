@@ -10625,7 +10625,7 @@ paths:
       summary: Record a payment on an order
       description: |-
         The payment is a child of the order: Solidus' `POST /api/orders/{number}/payments`. An admin recording money the card provider never saw — cash at the counter, a phone order paid by transfer, a bank transfer that landed. Recording one's own order is allowed and the audit row is flagged `ownOrder` (`GET /audit?flag=ownOrder`). Writes the payment as `manual` and runs it through the same settlement `POST /payments/{id}/confirm` does: the order moves `pending → paid`, stock commits, and `ORDER_STATUS_CHANGED` and `PAYMENT_SUCCEEDED` fire as usual. The amount is always the order's own total — there is no partial or over-payment here, those are handled by hand, off-system. Answers 201 when the payment row is new, and 200 when it converted a row that already existed: a card intent nobody paid, or the open payment of a `bank_transfer` order (the very payment being recorded).
-        A transfer that arrives after its order was canceled is recorded too, onto the payment the cancel closed: the money is real, the order cannot be paid any more, so it answers 200 with the payment `succeeded` and a refund record left open (a hand-paid refund is returned by the operator, off-system, and then marked done).
+        A transfer that arrives after its order was canceled is recorded too, onto the payment the cancel closed: the money is real, the order cannot be paid any more, so it answers 200 with the payment `succeeded` and a refund record left open (a hand-paid refund is returned by the operator, off-system, and then marked done). A client offers this from the payment's `actions.recordLateTransfer` (`GET /orders/{id}/payments`). The order's `actions.recordPayment` covers only a `pending` order.
         Requires a session that has re-proved itself within the last few minutes — a valid-but-stale token answers 401 with `errors[].code` `REAUTH_REQUIRED`, and the caller re-authenticates and retries the same request.
       operationId: recordOrderPayment
       x-error-codes:
@@ -24185,7 +24185,7 @@ components:
           description: "Whether this order is still awaiting payment — it can reach `paid`, which only a confirmed charge writes — and the caller may pay it: the buyer, who holds the shopper's checkout key (staff and administrators do not). Not a status move any request makes: a client starts the flow with `POST /payments` and the provider's yes does the rest."
         recordPayment:
           type: boolean
-          description: "Whether `POST /orders/{id}/payments` would be accepted for this caller: an operator recording money that arrived another way. True while the order is still awaiting payment and the caller holds the key that records one. A buyer's own step is `pay`; a buyer who is staff may also record."
+          description: "Whether `POST /orders/{id}/payments` would be accepted for this caller: an operator recording money that arrived another way. True while the order is still awaiting payment and the caller holds the key that records one. A buyer's own step is `pay`; a buyer who is staff may also record. False on a canceled order even when a late bank transfer may still be recorded on it. That case is the payment's flag, `PaymentActions.recordLateTransfer`."
         process:
           type: boolean
           description: Whether `POST /orders/{id}/process` would be accepted for this caller. `paid → processing` is `system`-only in the lifecycle, reached only by reporting the fact through `delivery`'s own door.
@@ -25414,6 +25414,7 @@ components:
         - settleRefundByHand
         - cancelRefund
         - syncRefunds
+        - recordLateTransfer
       description: What the requesting caller may do to this payment. Money is this module's to answer for; the order's own moves are on `Order.actions`, and a client that needs both composes them rather than deciding either for itself. Every response that carries a payment carries these, including the answer to each write, so a client never has to re-read to learn the next step.
       properties:
         pay:
@@ -25438,6 +25439,9 @@ components:
         syncRefunds:
           type: boolean
           description: "Whether `POST /payments/{id}/refunds/sync` would do something: the caller holds `create:Refund`, the payment is `succeeded` and went through a provider that can be asked. It re-reads the provider's refunds, which is how a refund made in the provider's dashboard that the app missed gets recorded."
+        recordLateTransfer:
+          type: boolean
+          description: "Whether `POST /orders/{id}/payments` would record a late transfer on this payment: the order was canceled with this bank-transfer payment closed, the order can no longer be paid, and the caller holds `create:Payment`. The money is recorded and owed straight back. `Order.actions.recordPayment` is false here, because the order cannot see its payment. False on a list row (`GET /payments`), where no order is read."
     Payment:
       type: object
       additionalProperties: false

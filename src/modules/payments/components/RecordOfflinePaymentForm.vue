@@ -35,6 +35,10 @@ import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
  */
 const props = defineProps<{
     orderId: string;
+    /**
+     * The payment's `actions.recordLateTransfer`, so the toast says what the server will do.
+     */
+    lateTransfer?: boolean;
 }>();
 
 /**
@@ -128,7 +132,13 @@ const submitForm = () =>
             receivedAt: receivedAt ? new Date(`${receivedAt}T00:00`).toISOString() : undefined
         })
             .then(() => {
-                addMessage(t('record-offline-payment-form.success'));
+                addMessage(
+                    t(
+                        props.lateTransfer
+                            ? 'record-offline-payment-form.success-late-transfer'
+                            : 'record-offline-payment-form.success'
+                    )
+                );
                 form.value.reference = '';
                 form.value.receivedAt = '';
                 emit('recorded');

@@ -7,6 +7,7 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
+import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import RecordOfflinePaymentForm from '../components/RecordOfflinePaymentForm.vue';
 import { usePaymentsStore } from '../store.ts';
 import { i18n, loadLocale } from '@/i18n';
@@ -31,10 +32,14 @@ const V_SELECT_STUB = {
         '<option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option></select>'
 };
 
-/** Mounts the offline-payment form, with the method select stubbed. */
-const mountForm = () =>
+/**
+ * Mounts the offline-payment form, with the method select stubbed.
+ *
+ * @param lateTransfer - the payment's `actions.recordLateTransfer`, when the page passes it
+ */
+const mountForm = (lateTransfer?: boolean) =>
     mount(RecordOfflinePaymentForm, {
-        props: { orderId: 'order-1' },
+        props: { orderId: 'order-1', lateTransfer },
         global: { plugins: [vuetify, i18n], stubs: { VSelect: V_SELECT_STUB } }
     });
 
@@ -62,6 +67,38 @@ describe('RecordOfflinePaymentForm', () => {
                     receivedAt: undefined
                 });
                 expect(wrapper.emitted('recorded')).toHaveLength(1);
+            });
+    });
+
+    it('says the order stays canceled and a refund is owed, for a late transfer', () => {
+        const payments = usePaymentsStore();
+        vi.spyOn(payments, 'recordOfflinePayment').mockResolvedValue(undefined);
+        const toast = vi.spyOn(useNotificationsStore(), 'addMessage');
+        const wrapper = mountForm(true);
+
+        return wrapper
+            .get('form')
+            .trigger('submit')
+            .then(() => flushPromises())
+            .then(() => {
+                expect(toast).toHaveBeenCalledWith(
+                    'Late transfer recorded — the order stays canceled and a refund is owed.'
+                );
+            });
+    });
+
+    it('says the order is paid, for an ordinary recording', () => {
+        const payments = usePaymentsStore();
+        vi.spyOn(payments, 'recordOfflinePayment').mockResolvedValue(undefined);
+        const toast = vi.spyOn(useNotificationsStore(), 'addMessage');
+        const wrapper = mountForm();
+
+        return wrapper
+            .get('form')
+            .trigger('submit')
+            .then(() => flushPromises())
+            .then(() => {
+                expect(toast).toHaveBeenCalledWith('Payment recorded — the order is paid.');
             });
     });
 

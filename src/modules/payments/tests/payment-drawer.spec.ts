@@ -52,7 +52,8 @@ const FULL: Payment = aPayment({
         refund: true,
         settleRefundByHand: [],
         cancelRefund: [],
-        syncRefunds: false
+        syncRefunds: false,
+        recordLateTransfer: false
     },
     refunds: [
         {
@@ -245,7 +246,8 @@ describe('PaymentDrawer', () => {
                     refund: false,
                     settleRefundByHand: [],
                     cancelRefund: [],
-                    syncRefunds: false
+                    syncRefunds: false,
+                    recordLateTransfer: false
                 }
             })
                 .find('[data-test="drawer-refund"]')
@@ -357,7 +359,8 @@ describe('PaymentDrawer', () => {
                 refund: false,
                 settleRefundByHand: ['r-owed'],
                 cancelRefund: [],
-                syncRefunds: false
+                syncRefunds: false,
+                recordLateTransfer: false
             },
             refunds: [
                 {
@@ -439,7 +442,8 @@ describe('PaymentDrawer', () => {
                 refund: true,
                 settleRefundByHand: [],
                 cancelRefund: [],
-                syncRefunds: true
+                syncRefunds: true,
+                recordLateTransfer: false
             }
         });
 
@@ -493,7 +497,8 @@ describe('PaymentDrawer', () => {
                 refund: false,
                 settleRefundByHand: ['r-owed'],
                 cancelRefund: ['r-owed'],
-                syncRefunds: false
+                syncRefunds: false,
+                recordLateTransfer: false
             },
             refunds: [
                 {

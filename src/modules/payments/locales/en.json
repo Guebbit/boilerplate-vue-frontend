@@ -63,6 +63,7 @@
         "label-received-at": "Date received",
         "button-submit": "Record payment",
         "success": "Payment recorded — the order is paid.",
+        "success-late-transfer": "Late transfer recorded — the order stays canceled and a refund is owed.",
         "error-method-required": "Choose how the money arrived."
     },
     "payments-list-page": {

@@ -7,7 +7,8 @@
  * and the order leaves the awaiting list.
  *
  * Then the money turns up late. The admin finds the canceled order by the reference the customer
- * was given, records the transfer, and the payment lists it as money to hand back.
+ * was given, records the transfer on the order's edit page, and the payment lists it as money to
+ * hand back.
  *
  * Demo only: the hold is a clock jump and the sweep is pulled with the job lever. The mail, the
  * stock count and the ledger row that follow are the sweep's integration test's.
@@ -90,10 +91,11 @@ describe('CU32 · My transfer was never paid', () => {
             });
 
             cy.step('recording the transfer settles the payment, which is then owed back');
-            cy.apiAs('admin', 'POST', `/orders/${orderId}/payments`, {
-                method: 'bank_transfer',
-                reference: 'LATE-TRANSFER-1'
-            });
+            cy.get('[data-test=record-offline-method]').click();
+            cy.get('[role=listbox] [role=option]').contains('Bank transfer').click();
+            cy.get('[data-test=record-offline-reference] input').type('LATE-TRANSFER-1');
+            cy.get('[data-test=record-offline-submit]').click();
+            cy.get('[data-test=record-offline-payment-error]').should('not.exist');
 
             cy.step('and the payments page lists it as money to hand back');
             cy.visit('/en/sales/payments');

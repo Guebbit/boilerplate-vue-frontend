@@ -63,6 +63,7 @@
         "label-received-at": "Data di ricezione",
         "button-submit": "Registra pagamento",
         "success": "Pagamento registrato — l'ordine è pagato.",
+        "success-late-transfer": "Bonifico tardivo registrato — l'ordine resta annullato ed è dovuto un rimborso.",
         "error-method-required": "Scegli come è arrivato il denaro."
     },
     "payments-list-page": {

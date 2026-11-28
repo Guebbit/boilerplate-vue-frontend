@@ -157,8 +157,16 @@ const overrideStatusOptions = computed(() =>
 /**
  * The money half of the operator's actions — `payments` answers for it, this page only asks.
  */
-const { canRefund, settleable, refund, cancelNotice, settle, refreshPayment, refundLoading } =
-    useOrderRefund(computed(() => id));
+const {
+    canRefund,
+    canRecordLateTransfer,
+    settleable,
+    refund,
+    cancelNotice,
+    settle,
+    refreshPayment,
+    refundLoading
+} = useOrderRefund(computed(() => id));
 
 /**
  * The operator's money actions, and whether each is still open.
@@ -195,13 +203,16 @@ const canCancelAndRefund = computed(() => canCancel.value && canRefund.value);
 const session = useSessionStore();
 
 /**
- * Whether the operator may record a payment by hand on this order — the server's
- * `actions.recordPayment` (still awaiting payment, key held, rank reaching the buyer) — and the
- * viewer may record a payment at all. An in-flight card charge is a narrower case this flag does not see; the API's
+ * Whether the operator may record a payment by hand on this order — the order's own
+ * `actions.recordPayment` (still awaiting payment, key held, rank reaching the buyer), or the
+ * payment's `actions.recordLateTransfer` (a transfer after a cancel) — and the viewer may record a
+ * payment at all. An in-flight card charge is a narrower case these flags do not see; the API's
  * own 409 for it surfaces as that form's toast.
  */
 const canRecordOffline = computed(
-    () => currentOrder.value?.actions.recordPayment === true && session.can('create', 'Payment')
+    () =>
+        (currentOrder.value?.actions.recordPayment === true || canRecordLateTransfer.value) &&
+        session.can('create', 'Payment')
 );
 
 /**
@@ -605,7 +616,7 @@ const asideFields = computed<DetailFieldRow[]>(() => [
 
                 <!--
                     Money coming in another way — cash, a transfer — while the order can still
-                    reach `paid`. Own section: it is not a cancel/refund action, and it needs three
+                    reach `paid`, or a transfer landed after its cancel. Own section: it is not a cancel/refund action, and it needs three
                     fields the buttons below have no room for.
                 -->
                 <div v-if="canRecordOffline && id" class="mt-6 border-t pt-5">
@@ -615,7 +626,11 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                     <p class="mt-1 mb-3 opacity-75">
                         {{ t('order-edit-page.record-offline-hint') }}
                     </p>
-                    <RecordOfflinePaymentForm :order-id="id" @recorded="onOfflinePaymentRecorded" />
+                    <RecordOfflinePaymentForm
+                        :order-id="id"
+                        :late-transfer="canRecordLateTransfer"
+                        @recorded="onOfflinePaymentRecorded"
+                    />
 
                     <InlineErrorAlert
                         :message="offlinePaymentRefreshError"

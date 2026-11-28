@@ -46,6 +46,9 @@ const refund = vi.fn((_amount?: number, _paidOutside?: PaidOutside) => Promise.r
 /** Whether the mocked refund action is currently allowed. */
 const mockCanRefund = ref(false);
 
+/** Whether the mocked payment currently offers a late transfer. */
+const mockCanRecordLateTransfer = ref(false);
+
 /** Whether the mocked refund is in flight. */
 const mockRefundLoading = ref(false);
 
@@ -74,6 +77,7 @@ vi.mock('@/modules/payments', () => ({
     },
     useOrderRefund: () => ({
         canRefund: mockCanRefund,
+        canRecordLateTransfer: mockCanRecordLateTransfer,
         settleable: mockSettleable,
         refund,
         settle,
@@ -195,6 +199,7 @@ beforeEach(() => {
     settle.mockClear();
     mockSettleable.value = [];
     mockCanRefund.value = false;
+    mockCanRecordLateTransfer.value = false;
     mockRefundLoading.value = false;
     return loadLocale('en').then(() =>
         router.push('/en/orders/o1/edit').then(() => router.isReady())
@@ -736,6 +741,42 @@ describe('recording a payment by hand', () => {
                 cancel: true,
                 recordPayment: true
             })
+        });
+
+        const { wrapper } = mountFromListCache(detail);
+
+        return nextTick()
+            .then(() => nextTick())
+            .then(() => {
+                expect(wrapper.find('[data-test=record-offline-payment-form]').exists()).toBe(
+                    false
+                );
+            });
+    });
+
+    it('offers the form on a canceled order when its payment says a late transfer may be recorded', () => {
+        signInAsAdmin();
+        mockCanRecordLateTransfer.value = true;
+        const detail = anOrder({
+            status: OrderStatus.canceled,
+            actions: anAction({ cancel: false, recordPayment: false })
+        });
+
+        const { wrapper } = mountFromListCache(detail);
+
+        return nextTick()
+            .then(() => nextTick())
+            .then(() => {
+                expect(wrapper.find('[data-test=record-offline-payment-form]').exists()).toBe(true);
+            });
+    });
+
+    it('withholds the late-transfer form from a viewer without create:Payment', () => {
+        signInAsAdmin([]);
+        mockCanRecordLateTransfer.value = true;
+        const detail = anOrder({
+            status: OrderStatus.canceled,
+            actions: anAction({ cancel: false, recordPayment: false })
         });
 
         const { wrapper } = mountFromListCache(detail);

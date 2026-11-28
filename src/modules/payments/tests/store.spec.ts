@@ -42,7 +42,8 @@ const PAYMENT = {
         refund: false,
         settleRefundByHand: [],
         cancelRefund: [],
-        syncRefunds: false
+        syncRefunds: false,
+        recordLateTransfer: false
     }
 };
 
@@ -452,7 +453,8 @@ describe('refundPayment', () => {
                 refund: true,
                 settleRefundByHand: ['refund-1'],
                 cancelRefund: [],
-                syncRefunds: false
+                syncRefunds: false,
+                recordLateTransfer: false
             }
         };
         const store = usePaymentsStore();
@@ -476,7 +478,8 @@ describe('refundPayment', () => {
                 refund: true,
                 settleRefundByHand: [],
                 cancelRefund: [],
-                syncRefunds: false
+                syncRefunds: false,
+                recordLateTransfer: false
             }
         };
         const store = usePaymentsStore();
@@ -521,7 +524,8 @@ describe('settleRefundByHand', () => {
             refund: false,
             settleRefundByHand: [],
             cancelRefund: [],
-            syncRefunds: false
+            syncRefunds: false,
+            recordLateTransfer: false
         }
     };
 
@@ -537,7 +541,8 @@ describe('settleRefundByHand', () => {
                 refund: false,
                 settleRefundByHand: ['refund-1'],
                 cancelRefund: [],
-                syncRefunds: false
+                syncRefunds: false,
+                recordLateTransfer: false
             }
         });
 
@@ -627,7 +632,8 @@ describe('cancelRefund', () => {
             refund: true,
             settleRefundByHand: [],
             cancelRefund: [],
-            syncRefunds: false
+            syncRefunds: false,
+            recordLateTransfer: false
         }
     };
 
@@ -643,7 +649,8 @@ describe('cancelRefund', () => {
                 refund: false,
                 settleRefundByHand: ['refund-1'],
                 cancelRefund: ['refund-1'],
-                syncRefunds: false
+                syncRefunds: false,
+                recordLateTransfer: false
             }
         });
 

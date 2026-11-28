@@ -34,7 +34,8 @@ export const aPayment = (overrides: Partial<Payment> = {}): Payment =>
             refund: false,
             settleRefundByHand: [],
             cancelRefund: [],
-            syncRefunds: false
+            syncRefunds: false,
+            recordLateTransfer: false
         },
         ...overrides
     });

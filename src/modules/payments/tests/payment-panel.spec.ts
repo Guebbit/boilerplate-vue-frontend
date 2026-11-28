@@ -387,7 +387,8 @@ describe('PaymentPanel — a waiting bank transfer', () => {
             refund: false,
             settleRefundByHand: [],
             cancelRefund: [],
-            syncRefunds: false
+            syncRefunds: false,
+            recordLateTransfer: false
         }
     };
 
@@ -412,7 +413,8 @@ describe('PaymentPanel — a waiting bank transfer', () => {
                 refund: false,
                 settleRefundByHand: [],
                 cancelRefund: [],
-                syncRefunds: false
+                syncRefunds: false,
+                recordLateTransfer: false
             }
         };
 
@@ -436,7 +438,8 @@ describe('PaymentPanel — finishing at the provider', () => {
             refund: false,
             settleRefundByHand: [],
             cancelRefund: [],
-            syncRefunds: false
+            syncRefunds: false,
+            recordLateTransfer: false
         }
     });
 
@@ -459,7 +462,8 @@ describe('PaymentPanel — finishing at the provider', () => {
                 refund: false,
                 settleRefundByHand: [],
                 cancelRefund: [],
-                syncRefunds: false
+                syncRefunds: false,
+                recordLateTransfer: false
             }
         };
 

@@ -22,8 +22,14 @@ import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 
 wireModulesIntoCore();
 
-/** Builds a payment whose refund action is allowed or not, and that names `owed` records to settle. */
-const payment = (refund: boolean, owed: string[] = []) => ({
+/**
+ * Builds a payment whose refund action is allowed or not, and that names `owed` records to settle.
+ *
+ * @param refund - the payment's `actions.refund`
+ * @param owed - the refund ids named by `actions.settleRefundByHand`
+ * @param recordLateTransfer - the payment's `actions.recordLateTransfer`
+ */
+const payment = (refund: boolean, owed: string[] = [], recordLateTransfer = false) => ({
     id: 'p1',
     orderId: 'o1',
     userId: 'u1',
@@ -42,7 +48,7 @@ const payment = (refund: boolean, owed: string[] = []) => ({
         reason: 'goodwill',
         createdAt: '2026-03-05T10:00:00Z'
     })),
-    actions: { pay: false, sync: false, refund, settleRefundByHand: owed }
+    actions: { pay: false, sync: false, refund, settleRefundByHand: owed, recordLateTransfer }
 });
 
 /** Canned response per `METHOD /url` key, set by each test before it acts. */
@@ -114,6 +120,23 @@ describe('useOrderRefund', () => {
 
         return settled().then(() => {
             expect(canRefund.value).toBe(true);
+        });
+    });
+
+    it('offers a late transfer when the payment says so', () => {
+        responses['GET /orders/o1/payments'] = { items: [payment(false, [], true)] };
+        const { canRecordLateTransfer } = useOrderRefund(ref('o1'));
+
+        return settled().then(() => {
+            expect(canRecordLateTransfer.value).toBe(true);
+        });
+    });
+
+    it('does not offer a late transfer when the payment does not say so', () => {
+        const { canRecordLateTransfer } = useOrderRefund(ref('o1'));
+
+        return settled().then(() => {
+            expect(canRecordLateTransfer.value).toBe(false);
         });
     });
 
