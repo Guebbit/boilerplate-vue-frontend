@@ -66,4 +66,10 @@ describe('webhooks schema messages', () => {
                 expect.arrayContaining([itMessages['webhooks-form']['event-types-required']])
             );
         }));
+
+    it("reads unset event types as the required message, never the parser's own wording", () => {
+        expect(messagesOf(webhookCreateSchema, { url: 'https://example.com' })).toEqual([
+            enMessages['webhooks-form']['event-types-required']
+        ]);
+    });
 });

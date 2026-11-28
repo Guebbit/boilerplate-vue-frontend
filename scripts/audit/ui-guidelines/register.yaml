@@ -818,3 +818,89 @@ rows:
       check: excluded
       where: 'Each repeats a rule above; wig:154 (user-scalable=no) is axe meta-viewport.'
       card: plan
+    # Ported from the design skills reviewed on 2026-11-26 (Emil Kowalski's skills at 64eb3de,
+    # impeccable v4.11.0, Addy Osmani's agent-skills at e997ac5). Cited by skill name, not copied.
+    - id: emil-worst-case
+      source: emil:break-ui
+      rule: 'The worst realistic value of each rendered field'
+      check: audit
+      where: 'ui-guidelines:G7'
+      card: user-1126
+    - id: emil-motion-hazards
+      source: emil:remove-animations
+      rule: 'Code waiting on motion completes when the motion is skipped'
+      check: audit
+      where: 'ui-guidelines:G5'
+      card: user-1126
+    - id: emil-motion-purpose
+      source: emil:find-animation-opportunities
+      rule: 'Motion names a purpose; none on keyboard or high-frequency actions'
+      check: audit
+      where: 'ui-guidelines:G16'
+      card: user-1126
+    - id: impeccable-dead-control
+      source: impeccable:harden
+      rule: 'No silent dead control where a permission or read-only state applies'
+      check: audit
+      where: 'ui-guidelines:G17'
+      card: user-1126
+    - id: impeccable-undo
+      source: impeccable:clarify
+      rule: 'Undo, not confirm, for a reversible low-risk action'
+      check: audit
+      where: 'ui-guidelines:G15'
+      card: user-1126
+    - id: impeccable-say-once
+      source: impeccable:clarify
+      rule: 'Say it once: no heading, label or title repeated in the text below it'
+      check: audit
+      where: 'ui-guidelines:C6'
+      card: user-1126
+    - id: impeccable-interruption
+      source: impeccable:critique-rubric
+      rule: 'Reload, a second tab and coming back keep the work'
+      check: audit
+      where: 'ui-guidelines:F11'
+      card: user-1126
+    - id: impeccable-modal
+      source: impeccable:craft-floor
+      rule: 'A dialog only where the task needs the interruption'
+      check: audit
+      where: 'design-manual:D17'
+      card: user-1126
+    - id: addy-forced-colors
+      source: addy:accessibility-engineering
+      rule: 'Forced colours keep boundaries, states, icons and focus'
+      check: audit
+      where: 'accessibility-manual:Forced colours'
+      card: user-1126
+    - id: emil-count-plurals
+      source: emil:break-ui
+      rule: 'A message that counts has a plural form, and its caller passes the number'
+      check: vitest
+      where: 'tests/cross-cutting/locale-plurals.spec.ts'
+      card: user-1126
+    - id: emil-raw-text
+      source: emil:break-ui
+      rule: 'No NaN, undefined, [object Object] or message key on screen'
+      check: cypress
+      where: 'tests/support/e2e/layout-checks.ts'
+      card: user-1126
+    - id: emil-unknown-status
+      source: emil:break-ui
+      rule: 'A status from the wire the build has no wording for shows its value'
+      check: vitest
+      where: 'src/modules/payments/tests/payment-status-chip.spec.ts'
+      card: user-1126
+    - id: impeccable-glued-translation
+      source: impeccable:clarify
+      rule: 'A sentence is one message, never glued from translated pieces'
+      check: eslint
+      where: 'vue/no-restricted-syntax'
+      card: user-1126
+    - id: nav-current
+      source: impeccable:critique-rubric
+      rule: 'Exactly one navigation entry is the current page'
+      check: cypress
+      where: 'tests/e2e/specs/nav-current.cy.ts'
+      card: user-1126

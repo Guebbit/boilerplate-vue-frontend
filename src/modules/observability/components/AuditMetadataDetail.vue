@@ -108,7 +108,7 @@ const pairs = computed(() =>
             <dl v-if="pairs.length > 0" class="m-0 flex flex-col gap-1">
                 <div v-for="pair in pairs" :key="pair.key" class="flex flex-wrap gap-x-2">
                     <dt class="font-semibold">{{ pair.key }}</dt>
-                    <dd class="m-0 break-all">{{ pair.value }}</dd>
+                    <dd class="m-0 break-all" translate="no">{{ pair.value }}</dd>
                 </div>
             </dl>
 

@@ -85,4 +85,12 @@ describe('api-keys schema messages', () => {
             })
         ).toEqual(expect.arrayContaining([enMessages['api-keys-form']['expires-at-past']]));
     });
+
+    it("reads an untouched form as the required messages, never the parser's own wording", () => {
+        expect(messagesOf(apiKeyCreateSchema, {})).toEqual([
+            enMessages['api-keys-form']['name-required'],
+            enMessages['api-keys-form']['permissions-required'],
+            enMessages['api-keys-form']['expires-at-required']
+        ]);
+    });
 });

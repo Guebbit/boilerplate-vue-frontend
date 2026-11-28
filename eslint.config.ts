@@ -27,7 +27,11 @@ import {
 import localRules from './scripts/eslint/index';
 import { DESIGN_POLICY } from './scripts/design-policy';
 import { designLintConfig } from './scripts/eslint/design-config';
-import { bannedLayoutReads, uiGuidelinesConfig } from './scripts/eslint/ui-guidelines-config';
+import {
+    bannedGluedTranslations,
+    bannedLayoutReads,
+    uiGuidelinesConfig
+} from './scripts/eslint/ui-guidelines-config';
 
 /**
  * The bodies that own most of a file, where "top-level" means their outermost level, not the
@@ -1155,7 +1159,8 @@ export default defineConfigWithVueTs(
                 'error',
                 ...bannedDoubleCasts,
                 bannedTryCatch,
-                ...bannedLayoutReads
+                ...bannedLayoutReads,
+                ...bannedGluedTranslations
             ]
         }
     },
@@ -1178,6 +1183,7 @@ export default defineConfigWithVueTs(
                 ...bannedDoubleCasts,
                 bannedTryCatch,
                 ...bannedLayoutReads,
+                ...bannedGluedTranslations,
                 {
                     selector:
                         "TSTypeReference[typeName.name='Record'] > TSTypeParameterInstantiation > TSTypeReference:first-child[typeName.name=/Status$/]",

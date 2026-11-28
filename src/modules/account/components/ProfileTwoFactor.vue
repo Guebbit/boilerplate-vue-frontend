@@ -429,9 +429,11 @@ const unavailable = computed(() => status.value?.available.filter((row) => !row.
                 {{
                     status.backupCodesRemaining === 0
                         ? t('two-factor.backup-codes-remaining-zero')
-                        : t('two-factor.backup-codes-remaining', {
-                              count: status.backupCodesRemaining
-                          })
+                        : t(
+                              'two-factor.backup-codes-remaining',
+                              { count: status.backupCodesRemaining },
+                              status.backupCodesRemaining
+                          )
                 }}
             </p>
             <v-btn

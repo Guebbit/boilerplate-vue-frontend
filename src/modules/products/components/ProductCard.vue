@@ -85,10 +85,14 @@ const shelfText = computed(() =>
         ? ''
         : shelf.value === 'backorder' && !product.restockDate
           ? t('product-card.backorder-undated', { days: backorderPromiseDays.value })
-          : t(SHELF_LABELS[shelf.value], {
-                date: formatDay(availabilityOf(product.id)?.availabilityDate),
-                count: availabilityOf(product.id)?.quantityAvailable ?? 0
-            })
+          : t(
+                SHELF_LABELS[shelf.value],
+                {
+                    date: formatDay(availabilityOf(product.id)?.availabilityDate),
+                    count: availabilityOf(product.id)?.quantityAvailable ?? 0
+                },
+                availabilityOf(product.id)?.quantityAvailable ?? 0
+            )
 );
 </script>
 

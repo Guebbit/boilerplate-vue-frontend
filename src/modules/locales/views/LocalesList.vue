@@ -260,7 +260,8 @@ const handleDelete = singleFlight((language: Language) => {
                 language.active
                     ? 'locales-list-page.confirm-delete-active'
                     : 'locales-list-page.confirm-delete',
-                { tag: language.tag, count: language.entryCount }
+                { tag: language.tag, count: language.entryCount },
+                language.entryCount
             ),
             confirmLabel: t('locales-list-page.button-delete-language'),
             color: 'error'

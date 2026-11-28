@@ -425,7 +425,13 @@ onMounted(() => {
             <p class="max-w-2xl text-sm opacity-muted">{{ t('locales-dictionary-page.intro') }}</p>
             <v-spacer />
             <span class="text-sm opacity-muted" role="status" data-test="dictionary-key-count">
-                {{ t('locales-dictionary-page.meta-keys', { count: filteredKeys.length }) }}
+                {{
+                    t(
+                        'locales-dictionary-page.meta-keys',
+                        { count: filteredKeys.length },
+                        filteredKeys.length
+                    )
+                }}
             </span>
             <v-btn color="secondary" data-test="language-create" @click="languageFormOpen = true">
                 <Plus :size="16" class="mr-1" aria-hidden="true" />
@@ -601,7 +607,11 @@ onMounted(() => {
                 </template>
 
                 <template #[`item.key`]="{ item }">
-                    <span class="font-mono text-sm wrap-anywhere" data-test="dictionary-key">
+                    <span
+                        class="font-mono text-sm wrap-anywhere"
+                        data-test="dictionary-key"
+                        translate="no"
+                    >
                         {{ item.key }}
                     </span>
                 </template>

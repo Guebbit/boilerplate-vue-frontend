@@ -239,7 +239,7 @@ const editLink = (productId: string) => {
                             :color="count.field === 'late' ? 'error' : undefined"
                             :data-count="count.field"
                         >
-                            {{ t(count.label, { count: count.count }) }}
+                            {{ t(count.label, { count: count.count }, count.count) }}
                         </v-chip>
                     </li>
                 </ul>

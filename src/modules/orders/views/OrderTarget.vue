@@ -592,10 +592,14 @@ watchOrder(() => id, { onError: onMissingRecord });
                                             data-test="order-item-owed"
                                         >
                                             {{
-                                                t('order-target-page.owed-line', {
-                                                    count: item.backorderedQuantity,
-                                                    date: formatDay(item.promisedAt)
-                                                })
+                                                t(
+                                                    'order-target-page.owed-line',
+                                                    {
+                                                        count: item.backorderedQuantity,
+                                                        date: formatDay(item.promisedAt)
+                                                    },
+                                                    item.backorderedQuantity
+                                                )
                                             }}
                                         </p>
                                         <p

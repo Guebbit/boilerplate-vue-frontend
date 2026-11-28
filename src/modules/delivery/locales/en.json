@@ -11,7 +11,7 @@
         "not-shipped-yet": "Nothing to ship yet.",
         "button-start": "Mark in progress",
         "started": "Fulfilment started.",
-        "arrives-in": "Arrives in {count} shipments"
+        "arrives-in": "Arrives in {count} shipment | Arrives in {count} shipments"
     },
     "fulfillment-order-card": {
         "title": "Shipment group #{number}",
@@ -65,6 +65,7 @@
         "status-lost": "Lost in transit",
         "lost-damaged": "Damaged in transit",
         "lost-at": "Reported {date}",
+        "lost-line": "{reason} · {reported}",
         "lost-message": "Message from the shop: {message}",
         "lost-note": "Note: {note}",
         "button-report-lost": "Report lost / damaged",

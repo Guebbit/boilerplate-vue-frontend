@@ -117,7 +117,7 @@
         "no-withdrawal": "No right of withdrawal for this item.",
         "button-history": "History",
         "preorder-line": "Preorder: ships from {date}.",
-        "owed-line": "{count} of these are on backorder and will ship by {date}."
+        "owed-line": "{count} of these is on backorder and will ship by {date}. | {count} of these are on backorder and will ship by {date}."
     },
     "order-create-page": {
         "page-title": "New order",
@@ -369,6 +369,7 @@
         "hold-staff": "Paused by staff until {date}, set {setAt}.",
         "hold-automatic": "Paused after repeated cancellations until {date}, set {setAt}.",
         "hold-note": "Note: {note}",
+        "hold-with-note": "{hold} {note}",
         "title-place": "Pause checkout for an account",
         "label-account": "Account",
         "button-place": "Pause checkout",

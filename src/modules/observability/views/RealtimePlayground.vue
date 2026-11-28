@@ -141,7 +141,13 @@ const feedEntries = computed(() => observabilityEntries.value.toReversed());
                             data-test="realtime-requests"
                             :title="t('realtime-playground-page.stat-requests')"
                             :value="latestEntry.payload.http.totalRequests"
-                            :subtitle="`${latestEntry.payload.http.totalErrors} ${t('realtime-playground-page.stat-errors-suffix')}`"
+                            :subtitle="
+                                t(
+                                    'realtime-playground-page.stat-errors',
+                                    { count: latestEntry.payload.http.totalErrors },
+                                    latestEntry.payload.http.totalErrors
+                                )
+                            "
                             accent="tertiary"
                         />
                         <CardMaterialStat
@@ -169,11 +175,15 @@ const feedEntries = computed(() => observabilityEntries.value.toReversed());
                     >
                         {{
                             latestEntry
-                                ? t('realtime-playground-page.feed-summary', {
-                                      count: feedEntries.length,
-                                      kind: latestEntry.kind,
-                                      time: formatTime(latestEntry.timestamp)
-                                  })
+                                ? t(
+                                      'realtime-playground-page.feed-summary',
+                                      {
+                                          count: feedEntries.length,
+                                          kind: latestEntry.kind,
+                                          time: formatTime(latestEntry.timestamp)
+                                      },
+                                      feedEntries.length
+                                  )
                                 : t('realtime-playground-page.empty-metrics')
                         }}
                     </p>
@@ -244,9 +254,12 @@ const feedEntries = computed(() => observabilityEntries.value.toReversed());
                                         </dt>
                                         <dd>
                                             {{ entry.payload.http.totalRequests }} ({{
-                                                entry.payload.http.totalErrors
-                                            }}
-                                            {{ t('realtime-playground-page.stat-errors-suffix') }})
+                                                t(
+                                                    'realtime-playground-page.stat-errors',
+                                                    { count: entry.payload.http.totalErrors },
+                                                    entry.payload.http.totalErrors
+                                                )
+                                            }})
                                         </dd>
                                     </div>
                                     <div class="flex justify-between gap-2">

@@ -87,13 +87,34 @@ For each item, find every place it applies in scope and judge it. A floor, not a
   whole group shows focus, not only its inner field.
 - **G5 · Motion detail.** `transform-origin` set where an element scales or rotates (a popover grows
   from its trigger); an SVG that transforms sets `transform-box`; an animation can be interrupted by
-  the next one rather than finishing first.
+  the next one rather than finishing first. Code that waits on motion still completes when the
+  motion is skipped (reduced motion cuts it to 0.01 ms) or interrupted: focus moved on `afterEnter`,
+  a start state hidden until an event (`opacity-0` until `@load`), a timer sized to a duration.
+  A modal has no trigger, so it is exempt from the `transform-origin` bar.
 - **G6 · Number columns.** Money, counts and times in a column use `tabular-nums` (Tailwind
   `tabular-nums`), so digits line up.
 - **G7 · Long and short content.** Read the `en-XA` captures and the long seed data: a title, a
   name, an address and an Italian label at their longest, and an empty or one-word value at their
   shortest. Look for clipping, overlap and a layout that collapses. Truncation that loses meaning
   stays with design-manual D7.
+  The seed is written for the demo, not for the worst case, so read the code for each value a
+  component renders and ask what the realistic worst value does to it:
+
+    | Value              | Worst case to ask about                                             |
+    | ------------------ | ------------------------------------------------------------------- |
+    | A person's name    | One letter; 60 characters; hyphenated; CJK; emoji; missing          |
+    | An email, id, URL  | 50+ characters with no break point; two that differ only at the end |
+    | A label from data  | One unbreakable compound word; 2,000 characters; a newline; 20 tags |
+    | A number or amount | 0, 1, negative, 1,000,000+, a badge over 999                        |
+    | A collection       | Empty; one; exactly one page; one page plus one; identical names    |
+    | A date or time     | Near midnight (UTC and local differ); far future; missing           |
+    | An image           | Missing; a 404; a panorama; a tall portrait                         |
+    | A status           | Every value at once; a value the contract does not list yet         |
+
+    An ISSUE needs the line that breaks (no `min-w-0`, no wrap rule, no fallback). A place that holds
+    today only because the seed is short is an ISSUE marked `fragile`: name the value that would
+    break it.
+
 - **G8 · Loading and the first paint.** `loading="lazy"` on images below the fold; `fetchpriority="high"`
   on the largest image above it; the critical font is preloaded in the built `<head>` (fonts are
   bundled with fontsource: check the built page, not the source).
@@ -121,6 +142,24 @@ For each item, find every place it applies in scope and judge it. A floor, not a
       changed (`!isDirty`) is allowed.
     - List the write handlers that bypass the toolkit's `handleSubmit`. They disable while sending, which is
       enough, so they are not defects; they are a list for the next reader.
+    - A reversible, low-risk action (remove a cart line, archive, mark as read) is undone, not
+      confirmed: a confirmation there is an ISSUE, an undo in the snackbar is the fix. An action that
+      cannot be taken back stays with accessibility-manual 3.3.4.
+- **G16 · Motion earns its place.** Only the motion the app adds or configures: a `transition` prop, a
+  `<transition>`, a CSS `transition` or `animation`, `scroll-behavior`, `behavior: 'smooth'`. Vuetify's
+  own component transitions are not judged. List each one first: where, what moves, what starts it,
+  how often. Then each one passes or is an ISSUE:
+    - It names one purpose: feedback, where something came from or went, a state change, or bridging
+      a change that would otherwise jump. "It looks nice" is no purpose.
+    - Nothing a key starts moves (a shortcut, arrow keys, a focus jump).
+    - Nothing a user repeats many times a session moves for show (a route change, back and
+      forward, list paging, typing). Delight is only for rare moments (a first order, an empty
+      state).
+    - Data being read (a table, a number, a chart) never moves for style.
+- **G17 · No silent dead control.** Where the user lacks the permission or the record is read-only,
+  the control is hidden, or disabled with the reason as visible text beside it. An ISSUE: a control
+  that is enabled and fails on click, or a disabled one whose reason is only in a tooltip (a finger
+  cannot hover). Submit buttons stay with G15.
 
 ## Step 2 — the F checklist: the flow
 
@@ -147,6 +186,9 @@ extra confirmations or two-step dialogs.
   flow: after an error the user is still in context, with their input kept.
 - **F10 · Help.** Owner: accessibility-manual 3.2.6 for consistent help. Judge here the Baymard flow
   patterns of the three aliases above.
+- **F11 · Interruption.** Reload in the middle of the journey, open it in a second tab, leave and come
+  back: what the user typed and how far they got survive, or the loss is stated before it happens.
+  The unsaved-changes warning is gated (`form-idiom.spec.ts`) and list state is G10: judge the rest.
 
 ## Step 3 — the C checklist: the copy
 
@@ -161,6 +203,8 @@ report those.
 - **C4 · Second person.** "your cart", not "the user's cart" or "my cart". Staff screens address staff.
 - **C5 · Placeholders.** A placeholder is an example and never the only label (GOV.UK discourages it);
   one that stays ends with an ellipsis (WIG:47).
+- **C6 · Say it once.** A heading followed by an intro that repeats it; helper text that restates its
+  label; a dialog title repeated as the body's first line. Cut the repeat.
 
 ## Step 4 — verdicts
 

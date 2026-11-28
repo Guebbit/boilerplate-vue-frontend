@@ -13,7 +13,7 @@ import { createApiKeyBodyNameMax } from '@api/schemas';
  * restating them.
  */
 const apiKeyNameSchema = z
-    .string()
+    .string({ error: () => translate('api-keys-form.name-required') })
     .min(1, { error: () => translate('api-keys-form.name-required') })
     .max(createApiKeyBodyNameMax, { error: () => translate('api-keys-form.name-too-long') });
 
@@ -22,7 +22,7 @@ const apiKeyNameSchema = z
  * minimum.
  */
 const apiKeyPermissionsSchema = z
-    .array(z.string())
+    .array(z.string(), { error: () => translate('api-keys-form.permissions-required') })
     .min(1, { error: () => translate('api-keys-form.permissions-required') });
 
 /**

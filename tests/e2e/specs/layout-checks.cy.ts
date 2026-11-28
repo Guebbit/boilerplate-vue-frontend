@@ -53,6 +53,25 @@ describe('the layout checks, on planted fixtures', () => {
             });
         });
 
+        it('names a broken value or a message key left on the page, not code or an id', () => {
+            plant(
+                '<p data-test="plant-nan">Total: NaN</p>' +
+                    '<p data-test="plant-key">orders-page.empty-title</p>' +
+                    '<code data-test="plant-code">undefined</code>' +
+                    '<span data-test="plant-id" translate="no">orders-page.empty-title</span>' +
+                    '<p data-test="plant-domain">example.com</p>'
+            );
+
+            findingsOf(['raw-text']).then((findings) => {
+                expect(about(findings, 'plant-nan')[0]?.detail).to.contain('"NaN"');
+                expect(about(findings, 'plant-key')[0]?.detail).to.contain('message key');
+                expect(about(findings, 'plant-key')[0]?.severity).to.equal('blocking');
+                expect(about(findings, 'plant-code')).to.have.length(0);
+                expect(about(findings, 'plant-id')).to.have.length(0);
+                expect(about(findings, 'plant-domain')).to.have.length(0);
+            });
+        });
+
         it('names text that a fixed width cuts off', () => {
             plant(
                 '<div data-test="plant-clip" style="width:120px;overflow:hidden;white-space:nowrap">a long line that does not fit its box</div>'

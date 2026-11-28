@@ -158,10 +158,14 @@ const handleImport = () => {
      * what tells the person a colleague's recent edits are overwritten.
      */
     const secondLook = useDialogStore().confirm({
-        message: t(`entries-import.confirm-${mode.value}`, {
-            app: app.value,
-            count: entries.length
-        }),
+        message: t(
+            `entries-import.confirm-${mode.value}`,
+            {
+                app: app.value,
+                count: entries.length
+            },
+            entries.length
+        ),
         color: 'error'
     });
     return secondLook.then((accepted) => {
@@ -247,7 +251,13 @@ const handleImport = () => {
                 </div>
 
                 <p v-if="parsedEntries" class="text-sm text-success" data-test="import-preview">
-                    {{ t('entries-import.preview-count', { count: parsedEntries.length }) }}
+                    {{
+                        t(
+                            'entries-import.preview-count',
+                            { count: parsedEntries.length },
+                            parsedEntries.length
+                        )
+                    }}
                 </p>
 
                 <slot name="error" />

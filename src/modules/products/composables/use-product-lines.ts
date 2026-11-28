@@ -132,9 +132,11 @@ export const useProductLines = (): ProductLines => {
                     return t('product-lines.out-of-stock');
                 }
                 case 'too-many': {
-                    return t('product-lines.insufficient-stock', {
-                        count: stock.quantityAvailable ?? 0
-                    });
+                    return t(
+                        'product-lines.insufficient-stock',
+                        { count: stock.quantityAvailable ?? 0 },
+                        stock.quantityAvailable ?? 0
+                    );
                 }
                 case 'preorder': {
                     return stock.availabilityDate

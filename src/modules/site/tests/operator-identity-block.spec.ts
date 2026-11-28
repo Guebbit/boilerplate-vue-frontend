@@ -11,6 +11,7 @@ import { publicConfig } from '@/infrastructure/config.ts';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { configAnswer } from '../../../../tests/support/unit/config-answer.ts';
+import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 
 vi.mock('@/infrastructure/config.ts', async () => {
     const { ref } = await import('vue');
@@ -20,6 +21,8 @@ vi.mock('@/infrastructure/config.ts', async () => {
         resetConfig: vi.fn()
     };
 });
+
+wireModulesIntoCore();
 
 /**
  * Makes `GET /config` read as this answer. `publicConfig` is a plain ref under the mock above, and
@@ -92,6 +95,8 @@ describe('OperatorIdentityBlock', () => {
 
         const text = await renderedText();
 
+        // The labels render, so the absences below can fail.
+        expect(text).toContain('Operator');
         expect(text).not.toContain('Phone');
         expect(text).not.toContain('VAT number');
         expect(text).not.toContain('Trade register');

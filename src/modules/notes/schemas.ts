@@ -13,7 +13,7 @@ import { createNoteBodyBodyMax, createNoteBodyTitleMax } from '@api/schemas';
  * A title: required, and no longer than the contract allows.
  */
 const noteTitleSchema = z
-    .string()
+    .string({ error: () => translate('note-form.title-required') })
     .min(1, { error: () => translate('note-form.title-required') })
     .max(createNoteBodyTitleMax, { error: () => translate('note-form.title-too-long') });
 
@@ -22,7 +22,7 @@ const noteTitleSchema = z
  * which only the server knows; its 422 reaches the field through `applyServerErrors`.
  */
 const noteBodySchema = z
-    .string()
+    .string({ error: () => translate('note-form.body-required') })
     .min(1, { error: () => translate('note-form.body-required') })
     .max(createNoteBodyBodyMax, { error: () => translate('note-form.body-too-long') });
 

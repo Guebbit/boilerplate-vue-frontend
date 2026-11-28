@@ -80,7 +80,11 @@ describe('checkReport', () => {
     });
 
     it('fails an item outside the checklist', () => {
-        expect(checkReport(table({ item: 'D17' }), sources).failures[0]?.column).toBe('item');
+        expect(checkReport(table({ item: 'D18' }), sources).failures[0]?.column).toBe('item');
+    });
+
+    it('accepts the last item of the checklist', () => {
+        expect(checkReport(table({ item: 'D17' }), sources).failures).toEqual([]);
     });
 
     it('accepts a reviewer-added item that names its anchor', () => {

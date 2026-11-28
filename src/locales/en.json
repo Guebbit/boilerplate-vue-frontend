@@ -59,6 +59,8 @@
         "label-menu": "Menu",
         "label-theme": "Toggle theme",
         "label-language": "Language",
+        "label-language-current": "Language: {code}",
+        "label-language-current-draft": "Language: {code} (draft)",
         "label-draft-language": "(draft)",
         "label-logo": "Guebbit home",
         "label-about": "About",
@@ -90,10 +92,11 @@
         "preview-alt": "Image preview"
     },
     "translation-tabs": {
-        "error-count": "{count} error(s)",
+        "error-count": "{count} error | {count} errors",
         "button-remove-language": "Remove {name}",
         "label-add-language": "Add language",
         "draft": "Draft",
+        "draft-title": "{name} (Draft)",
         "draft-hint": "Draft — not visible to shoppers"
     },
     "image": {
@@ -474,7 +477,7 @@
         "menu-entry": "Show me around",
         "button-text": "Show me around",
         "button-label": "Show me around this page",
-        "progress-of": "of",
+        "progress": "{current} of {total}",
         "next": "Next",
         "previous": "Back",
         "done": "Done",

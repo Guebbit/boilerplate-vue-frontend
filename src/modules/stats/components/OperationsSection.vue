@@ -51,8 +51,11 @@ const mixCharts = computed(() => {
         const own = rows.filter((row) => row.currency === currency);
         return {
             title: t('stats-page.mix-title', { currency }),
-            labels: own.map(
-                ({ method, provider }) => `${t(`stats-page.method-${method}`)} · ${provider}`
+            labels: own.map(({ method, provider }) =>
+                t('stats-page.method-provider', {
+                    method: t(`stats-page.method-${method}`),
+                    provider
+                })
             ),
             series: [
                 {
@@ -136,11 +139,19 @@ const mixCharts = computed(() => {
                     :value="formatCurrency(waiting.amount, waiting.currency)"
                     :subtitle="
                         waiting.nearestPayBy
-                            ? t('stats-page.awaiting-detail', {
-                                  count: waiting.count,
-                                  date: formatDate(waiting.nearestPayBy)
-                              })
-                            : t('stats-page.awaiting-count', { count: waiting.count })
+                            ? t(
+                                  'stats-page.awaiting-detail',
+                                  {
+                                      count: waiting.count,
+                                      date: formatDate(waiting.nearestPayBy)
+                                  },
+                                  waiting.count
+                              )
+                            : t(
+                                  'stats-page.awaiting-count',
+                                  { count: waiting.count },
+                                  waiting.count
+                              )
                     "
                     data-test="card-awaiting"
                 />

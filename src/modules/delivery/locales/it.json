@@ -11,7 +11,7 @@
         "not-shipped-yet": "Ancora niente da spedire.",
         "button-start": "Segna in lavorazione",
         "started": "Evasione avviata.",
-        "arrives-in": "Arriverà in {count} spedizioni"
+        "arrives-in": "Arriverà in {count} spedizione | Arriverà in {count} spedizioni"
     },
     "fulfillment-order-card": {
         "title": "Gruppo di spedizione n. {number}",
@@ -65,6 +65,7 @@
         "status-lost": "Smarrito in viaggio",
         "lost-damaged": "Danneggiato in viaggio",
         "lost-at": "Segnalato {date}",
+        "lost-line": "{reason} · {reported}",
         "lost-message": "Messaggio del negozio: {message}",
         "lost-note": "Nota: {note}",
         "button-report-lost": "Segnala smarrito / danneggiato",

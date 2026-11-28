@@ -627,7 +627,11 @@ const handleHardDelete = (productId: string, title: string) =>
                         {{
                             expandedFacets[group.key]
                                 ? t('products-list-page.button-facets-fewer')
-                                : t('products-list-page.button-facets-all', { count: group.total })
+                                : t(
+                                      'products-list-page.button-facets-all',
+                                      { count: group.total },
+                                      group.total
+                                  )
                         }}
                     </v-btn>
                 </div>

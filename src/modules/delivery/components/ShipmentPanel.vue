@@ -162,7 +162,7 @@ watch(
         <InlineErrorAlert :message="panelError" class="mb-3" data-test="shipment-panel-error" />
 
         <p v-if="arrivesInCount" class="m-0 mb-2 text-sm" data-test="shipment-count">
-            {{ t('shipment-panel.arrives-in', { count: arrivesInCount }) }}
+            {{ t('shipment-panel.arrives-in', { count: arrivesInCount }, arrivesInCount) }}
         </p>
 
         <div v-if="fulfillmentOrders.length > 0" class="flex flex-col gap-3">

@@ -263,7 +263,12 @@ const holdLine = (hold: NonNullable<HeldAccount['hold']>): string => {
             : 'held-accounts-page.hold-automatic',
         { date: formatDateTime(hold.until), setAt: formatDateTime(hold.setAt) }
     );
-    return hold.note ? `${line} ${t('held-accounts-page.hold-note', { note: hold.note })}` : line;
+    return hold.note
+        ? t('held-accounts-page.hold-with-note', {
+              hold: line,
+              note: t('held-accounts-page.hold-note', { note: hold.note })
+          })
+        : line;
 };
 
 onMounted(() => {

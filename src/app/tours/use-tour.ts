@@ -143,8 +143,11 @@ export const useTour = () => {
                 const tour = loaded.driver({
                     steps: loaded.steps,
                     showProgress: true, // "2 of 5" in the popover footer
-                    // driver.js fills `{{current}}` and `{{total}}` itself; vue-i18n cannot hold them, so they join the translated word here.
-                    progressText: `{{current}} ${t('tours.progress-of')} {{total}}`,
+                    // driver.js fills `{{current}}` and `{{total}}` itself: the message places them as named arguments.
+                    progressText: t('tours.progress', {
+                        current: '{{current}}',
+                        total: '{{total}}'
+                    }),
                     nextBtnText: t('tours.next'),
                     prevBtnText: t('tours.previous'),
                     doneBtnText: t('tours.done')

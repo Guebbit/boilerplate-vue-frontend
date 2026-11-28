@@ -15,6 +15,7 @@ export default {
  * Stripe-style list shows), never recomputed from `status` and `amountRefunded` here: a refund still
  * pending would read as done from the amounts alone.
  */
+import { computed } from 'vue';
 import type { ThemeColor } from '@/ui/types.ts';
 import { useI18n } from 'vue-i18n';
 import type { PaymentDisplayStatus } from '@types';
@@ -22,15 +23,15 @@ import type { PaymentDisplayStatus } from '@types';
 /**
  * The status to show.
  */
-defineProps<{
+const { status } = defineProps<{
     /** `Payment.displayStatus`. */
     status: PaymentDisplayStatus;
 }>();
 
 /**
- * Translation function.
+ * Translation function and key check.
  */
-const { t } = useI18n();
+const i18n = useI18n();
 
 /**
  * Theme colour per status. `satisfies` makes a status added to the contract fail the type check
@@ -46,6 +47,15 @@ const COLORS = {
     failed: 'error',
     canceled: undefined
 } satisfies Record<PaymentDisplayStatus, ThemeColor | undefined>;
+
+/**
+ * The translated status, or the wire value itself when this build has no wording for it: a newer
+ * backend may send a status the contract here does not list yet, and a raw key helps nobody.
+ */
+const label = computed(() => {
+    const key = `payments-list-page.display-status-${status}`;
+    return i18n.te(key) ? i18n.t(key) : status;
+});
 </script>
 
 <template>
@@ -56,6 +66,6 @@ const COLORS = {
         class="shrink-0"
         data-test="payment-status"
     >
-        {{ t(`payments-list-page.display-status-${status}`) }}
+        {{ label }}
     </v-chip>
 </template>

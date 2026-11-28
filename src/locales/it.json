@@ -59,6 +59,8 @@
         "label-menu": "Menu",
         "label-theme": "Cambia tema",
         "label-language": "Lingua",
+        "label-language-current": "Lingua: {code}",
+        "label-language-current-draft": "Lingua: {code} (bozza)",
         "label-draft-language": "(bozza)",
         "label-logo": "Home di Guebbit",
         "label-about": "Informazioni",
@@ -90,10 +92,11 @@
         "preview-alt": "Anteprima immagine"
     },
     "translation-tabs": {
-        "error-count": "{count} errore/i",
+        "error-count": "{count} errore | {count} errori",
         "button-remove-language": "Rimuovi {name}",
         "label-add-language": "Aggiungi lingua",
         "draft": "Bozza",
+        "draft-title": "{name} (Bozza)",
         "draft-hint": "Bozza — non visibile ai clienti"
     },
     "image": {
@@ -474,7 +477,7 @@
         "menu-entry": "Fammi fare un giro",
         "button-text": "Fammi fare un giro",
         "button-label": "Fammi fare un giro di questa pagina",
-        "progress-of": "di",
+        "progress": "{current} di {total}",
         "next": "Avanti",
         "previous": "Indietro",
         "done": "Fine",

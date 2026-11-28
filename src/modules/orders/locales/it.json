@@ -117,7 +117,7 @@
         "no-withdrawal": "Nessun diritto di recesso per questo articolo.",
         "button-history": "Cronologia",
         "preorder-line": "Preordine: spedizione dal {date}.",
-        "owed-line": "{count} di questi sono su ordinazione e partiranno entro il {date}."
+        "owed-line": "{count} di questi è su ordinazione e partirà entro il {date}. | {count} di questi sono su ordinazione e partiranno entro il {date}."
     },
     "order-create-page": {
         "page-title": "Nuovo ordine",
@@ -369,6 +369,7 @@
         "hold-staff": "In pausa dallo staff fino al {date}, impostato il {setAt}.",
         "hold-automatic": "In pausa dopo ripetute cancellazioni fino al {date}, impostato il {setAt}.",
         "hold-note": "Nota: {note}",
+        "hold-with-note": "{hold} {note}",
         "title-place": "Metti in pausa il checkout di un account",
         "label-account": "Account",
         "button-place": "Metti in pausa il checkout",

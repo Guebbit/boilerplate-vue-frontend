@@ -100,7 +100,7 @@
         "button-remove-named": "Remove {method}",
         "button-replace-named": "Replace {method}",
         "button-email-code": "Email me a code",
-        "backup-codes-remaining": "{count} backup codes left",
+        "backup-codes-remaining": "{count} backup code left | {count} backup codes left",
         "backup-codes-remaining-zero": "No backup codes left — a lost device means admin-assisted recovery.",
         "backup-codes-title": "Save your backup codes",
         "backup-codes-intro": "Each one signs you in once, in place of a code, if you lose access to every method above. They are shown only this once.",

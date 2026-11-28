@@ -176,9 +176,12 @@ const markDelivered = () =>
         <div v-if="shipment.lostAt" class="flex flex-col gap-1 text-sm" data-test="shipment-lost">
             <span data-test="shipment-lost-reason">
                 {{
-                    t(`shipment-row.lost-${shipment.lostReason ?? 'lost'}`) +
-                    ' · ' +
-                    t('shipment-row.lost-at', { date: formatDateTime(shipment.lostAt) })
+                    t('shipment-row.lost-line', {
+                        reason: t(`shipment-row.lost-${shipment.lostReason ?? 'lost'}`),
+                        reported: t('shipment-row.lost-at', {
+                            date: formatDateTime(shipment.lostAt)
+                        })
+                    })
                 }}
             </span>
             <span v-if="shipment.lostMessage" data-test="shipment-lost-message">

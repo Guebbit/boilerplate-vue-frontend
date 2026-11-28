@@ -447,7 +447,14 @@ const handleExport = () => {
                 <span class="font-mono text-lg font-semibold">{{ capability.tag }}</span>
                 <span :dir="capability.direction">{{ capability.nativeName }}</span>
                 <span class="text-sm opacity-muted" role="status">
-                    {{ t('locale-entries-page.meta-entries', { count: capability.entryCount }) }} ·
+                    {{
+                        t(
+                            'locale-entries-page.meta-entries',
+                            { count: capability.entryCount },
+                            capability.entryCount
+                        )
+                    }}
+                    ·
                     {{ t('locale-entries-page.meta-revision', { revision: capability.revision }) }}
                 </span>
             </div>
@@ -576,7 +583,7 @@ const handleExport = () => {
             </template>
 
             <template #[`item.key`]="{ item }">
-                <span class="font-mono text-sm">{{ item.key }}</span>
+                <span class="font-mono text-sm" translate="no">{{ item.key }}</span>
             </template>
 
             <template #[`item.value`]="{ item }">
