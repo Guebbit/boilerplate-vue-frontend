@@ -22,7 +22,7 @@ import { useI18n } from 'vue-i18n';
 import { NotebookPen } from 'lucide-vue-next';
 import { useNoteStore } from '../store';
 import { useMissingRecord } from '@/infrastructure/utils/use-missing-record.ts';
-import { formatDateTime, formatText } from '@/infrastructure/utils/formatters.ts';
+import { formatDateTime } from '@/infrastructure/utils/formatters.ts';
 import LazyImage from '@/ui/molecules/LazyImage.vue';
 import ItemDetailLayout from '@/ui/organisms/ItemDetailLayout.vue';
 import ItemDetailHero from '@/ui/organisms/ItemDetailHero.vue';
@@ -80,7 +80,7 @@ watch(
             <template #hero>
                 <ItemDetailHero
                     :title="note?.title ?? t('note-published-page.page-title')"
-                    :description="formatText(note?.ownerName)"
+                    description=""
                 >
                     <template #icon><NotebookPen :size="32" /></template>
                 </ItemDetailHero>
@@ -102,8 +102,7 @@ watch(
                     </p>
                     <p class="mt-6 text-sm opacity-75">
                         {{
-                            t('note-published-page.published-by', {
-                                owner: note.ownerName,
+                            t('note-published-page.published-on', {
                                 date: formatDateTime(note.publishedAt)
                             })
                         }}

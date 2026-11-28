@@ -117,7 +117,7 @@ const statusColor: Readonly<Record<NoteStatus, ThemeColor>> = {
 const tableHeaders = computed<CoreDataTableHeader<Note>[]>(() => [
     { title: t('notes-list-page.column-title'), key: 'title' },
     { title: t('notes-list-page.column-status'), key: 'status' },
-    { title: t('notes-list-page.column-owner'), key: 'ownerName' },
+    { title: t('notes-list-page.column-owner'), key: 'userId' },
     { title: t('notes-list-page.column-publication'), key: 'publishedAt' },
     { title: t('notes-list-page.column-created-at'), key: 'createdAt' },
     // Reads no field on the row: the cell is the `item.actions` slot below.

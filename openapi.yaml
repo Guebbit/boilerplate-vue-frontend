@@ -128,7 +128,7 @@ tags:
     description: Machine-to-machine credentials — list, mint, revoke.
   - name: Notes
     x-family: Core
-    description: The note module - the small, complete domain to copy when starting a new one. Safe to delete.
+    description: The note module - the small, complete domain to copy when starting a new one, and the anchor of the core tests. It stays standalone, so it depends on no module and no module depends on it.
   - name: Notifications
     x-family: Core
     description: The signed-in user's in-app notifications, their own and the shop's work notices for staff.
@@ -15649,7 +15649,7 @@ paths:
       tags:
         - Notes
       summary: Publish a note
-      description: Moves a draft to `published`. Stamps `publishedAt` the first time, announces `note.published` and mails the owner. Whether the door is open is the caller's `Note.actions.publish`. Another person's note answers `404`, as every write here does. Answers `409` `NOTE_NOT_PUBLISHABLE` from any other status.
+      description: Moves a draft to `published`. Stamps `publishedAt` the first time, announces `note.published`. Whether the door is open is the caller's `Note.actions.publish`. Another person's note answers `404`, as every write here does. Answers `409` `NOTE_NOT_PUBLISHABLE` from any other status.
       operationId: publishNote
       x-error-codes:
         "403":
@@ -21857,7 +21857,6 @@ components:
         - body
         - status
         - userId
-        - ownerName
         - createdAt
       properties:
         id:
@@ -21870,8 +21869,6 @@ components:
           $ref: "#/components/schemas/NoteStatus"
         userId:
           $ref: "#/components/schemas/Id"
-        ownerName:
-          type: string
         imageUrl:
           $ref: "#/components/schemas/ImageUrl"
         thumbnailUrl:
@@ -28236,7 +28233,6 @@ components:
         - body
         - status
         - userId
-        - ownerName
         - createdAt
         - actions
       properties:
@@ -28251,9 +28247,6 @@ components:
           $ref: "#/components/schemas/NoteStatus"
         userId:
           $ref: "#/components/schemas/Id"
-        ownerName:
-          type: string
-          description: The owner's display name.
         imageUrl:
           $ref: "#/components/schemas/ImageUrl"
         thumbnailUrl:

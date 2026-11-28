@@ -34,7 +34,6 @@ const NOTE: Note = {
     body: 'A body',
     status: 'draft',
     userId: 'u-1',
-    ownerName: 'ada',
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     actions: { publish: false, archive: false, unarchive: false, update: true, delete: true }
