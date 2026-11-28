@@ -49,6 +49,7 @@ flowchart LR
 | `scripts/audit/unused-locale-keys/SKILL.md`   | Which locale keys does nothing in the app read? A report-only scan (`npm run audit:locale-keys`), then a judgement on each candidate.                                                                                                                                                                                                                         |
 | `scripts/audit/ddd-drift/SKILL.md`            | Where do the strategic-DDD claims (module labels, barrels, who decides a rule) and the code disagree, beyond what the module lint and the specs see? Mirrors `../boilerplate-node-backend/scripts/audit/ddd-drift/SKILL.md`; F2 (FE) and C1 (BE) are one rule seen from each side.                                                                            | `reports/audit-<run>/ddd-drift/`            |
 | `scripts/audit/code-shape/SKILL.md`           | Which code does not earn its place: shallow functions, pass-throughs, lazy files, speculative generality, large classes, repeated switches, dead code (`knip`) and copy-paste (`jscpd`)? Counters run first (`npm run audit:shallow`, `audit:unused`, `audit:duplicates`); `.vue` callers are counted.                                                        | `reports/audit-<run>/code-shape/`           |
+| `scripts/audit/silent-failures/SKILL.md`      | Which errors are swallowed or hidden — an empty catch, a log and go on, a fallback that looks like success, a query error the screen never shows, a floating promise? Each shape names the lint rule that could catch it.                                                                                                                                     | `reports/audit-<run>/silent-failures/`      |
 
 Every prompt takes the scope [`RULES.md` rule 5](https://github.com/Guebbit/boilerplate-vue-frontend/blob/main/scripts/audit/RULES.md) names: a module, a path, `--diff` or `whole-repo`, and an empty
 argument means `whole-repo`. `design-manual` adds `shell` (the app-level sweep) as a scope; `ui-guidelines` adds `flow:<journey id>` (`flow:cu1`, or the alias `cart`, `checkout` or `account`); a
@@ -66,7 +67,8 @@ path and have no counterpart here.
 
 `code-shape` is a port of the backend's, made Vue-aware (its shallow counter reads each SFC's script) with two extra shapes. Only `spec-drift`, `spec-gaps`, `suite-bloat` and `test-honesty` exist on both sides, because what
 they ask — does the test agree with the spec, is anything uncovered, is anything redundant, can the
-test fail at all — is about specs and suites rather than about a runtime.
+test fail at all — is about specs and suites rather than about a runtime. `silent-failures` is one
+file copied from the backend, changed only in its examples (Vue, TanStack Query, axios).
 
 Nothing keeps even those four in step, and nothing should try. None is in `SHARED_FILES`, whose
 rule is that a shared file must be owned by one side and regenerated. Improve one where you find
