@@ -369,86 +369,274 @@ watchOrder(() => id, { onError: onMissingRecord });
                 />
             </template>
 
-            <CardDetail :title="t('generic.details')">
-                <div v-if="currentOrder" class="grid gap-4 sm:grid-cols-2">
-                    <ItemDetailField
-                        :label="t('order-target-page.label-order-id')"
-                        :value="currentOrder.id"
-                        :icon="Hash"
-                    />
-                    <ItemDetailField :label="t('order-target-page.label-status')" :icon="Circle">
-                        <v-chip variant="tonal" color="tertiary" class="font-semibold">
-                            {{ orderStatus }}
-                        </v-chip>
-                    </ItemDetailField>
-                    <ItemDetailField
-                        :label="t('order-target-page.label-total')"
-                        :value="formatCurrency(currentOrder.totalPrice, orderCurrency)"
-                        :icon="Euro"
-                    />
-                    <ItemDetailField
-                        :label="t('order-target-page.label-payment-status')"
-                        :icon="CreditCard"
-                    >
-                        <v-chip variant="tonal" data-test="order-payment-status">
-                            {{
-                                t(`order-target-page.payment-status-${currentOrder.paymentStatus}`)
-                            }}
-                        </v-chip>
-                    </ItemDetailField>
-                    <ItemDetailField
-                        :label="t('order-target-page.label-fulfillment-status')"
-                        :icon="Truck"
-                    >
-                        <v-chip variant="tonal" data-test="order-fulfillment-status">
-                            {{
-                                t(
-                                    `order-target-page.fulfillment-status-${currentOrder.fulfillmentStatus}`
-                                )
-                            }}
-                        </v-chip>
-                    </ItemDetailField>
-                    <ItemDetailField
-                        v-if="currentOrder.returnStatus !== 'none'"
-                        :label="t('order-target-page.label-return-status')"
-                        :icon="Undo2"
-                    >
-                        <v-chip variant="tonal" data-test="order-return-status">
-                            {{ t(`order-target-page.return-status-${currentOrder.returnStatus}`) }}
-                        </v-chip>
-                    </ItemDetailField>
-                    <ItemDetailField
-                        :label="t('orders-list-page.filter-email')"
-                        :value="formatText(detail?.email)"
-                        :icon="Mail"
-                    />
-                    <ItemDetailField
-                        v-if="detail?.paymentMethod"
-                        :label="t('order-target-page.label-payment-method')"
-                        :value="t(`payment-method-selector.method-${detail?.paymentMethod}`)"
-                        :icon="CreditCard"
-                        data-test="order-payment-method"
-                    />
-                    <ItemDetailField
-                        :label="t('order-target-page.label-notes')"
-                        :value="formatText(detail?.notes)"
-                        :icon="FileText"
-                        full-width
-                        data-test="order-notes"
-                    />
-                </div>
-                <p v-else class="m-0 opacity-75">{{ t('order-target-page.loading') }}</p>
-            </CardDetail>
+            <div class="flex flex-col gap-6">
+                <CardDetail :title="t('generic.details')">
+                    <div v-if="currentOrder" class="grid gap-4 sm:grid-cols-2">
+                        <ItemDetailField
+                            :label="t('order-target-page.label-order-id')"
+                            :value="currentOrder.id"
+                            :icon="Hash"
+                        />
+                        <ItemDetailField
+                            :label="t('order-target-page.label-status')"
+                            :icon="Circle"
+                        >
+                            <v-chip variant="tonal" color="tertiary" class="font-semibold">
+                                {{ orderStatus }}
+                            </v-chip>
+                        </ItemDetailField>
+                        <ItemDetailField
+                            :label="t('order-target-page.label-total')"
+                            :value="formatCurrency(currentOrder.totalPrice, orderCurrency)"
+                            :icon="Euro"
+                        />
+                        <ItemDetailField
+                            :label="t('order-target-page.label-payment-status')"
+                            :icon="CreditCard"
+                        >
+                            <v-chip variant="tonal" data-test="order-payment-status">
+                                {{
+                                    t(
+                                        `order-target-page.payment-status-${currentOrder.paymentStatus}`
+                                    )
+                                }}
+                            </v-chip>
+                        </ItemDetailField>
+                        <ItemDetailField
+                            :label="t('order-target-page.label-fulfillment-status')"
+                            :icon="Truck"
+                        >
+                            <v-chip variant="tonal" data-test="order-fulfillment-status">
+                                {{
+                                    t(
+                                        `order-target-page.fulfillment-status-${currentOrder.fulfillmentStatus}`
+                                    )
+                                }}
+                            </v-chip>
+                        </ItemDetailField>
+                        <ItemDetailField
+                            v-if="currentOrder.returnStatus !== 'none'"
+                            :label="t('order-target-page.label-return-status')"
+                            :icon="Undo2"
+                        >
+                            <v-chip variant="tonal" data-test="order-return-status">
+                                {{
+                                    t(
+                                        `order-target-page.return-status-${currentOrder.returnStatus}`
+                                    )
+                                }}
+                            </v-chip>
+                        </ItemDetailField>
+                        <ItemDetailField
+                            :label="t('orders-list-page.filter-email')"
+                            :value="formatText(detail?.email)"
+                            :icon="Mail"
+                        />
+                        <ItemDetailField
+                            v-if="detail?.paymentMethod"
+                            :label="t('order-target-page.label-payment-method')"
+                            :value="t(`payment-method-selector.method-${detail?.paymentMethod}`)"
+                            :icon="CreditCard"
+                            data-test="order-payment-method"
+                        />
+                        <ItemDetailField
+                            :label="t('order-target-page.label-notes')"
+                            :value="formatText(detail?.notes)"
+                            :icon="FileText"
+                            full-width
+                            data-test="order-notes"
+                        />
+                    </div>
+                    <p v-else class="m-0 opacity-75">{{ t('order-target-page.loading') }}</p>
+                </CardDetail>
 
-            <CardDetail v-if="currentOrder">
-                <div data-tour="order-timeline">
-                    <OrderTimeline
-                        :order-id="currentOrder.id"
-                        :owner-id="detail?.userId"
-                        :refresh-key="timelineRefreshKey"
-                    />
-                </div>
-            </CardDetail>
+                <CardDetail v-if="currentOrder" :title="t('order-target-page.label-items')">
+                    <div v-if="detail?.items?.length" class="grid gap-3">
+                        <article
+                            v-for="item in detail?.items"
+                            :key="'order-item-' + item.product.id"
+                            data-test="order-item"
+                            class="rounded-2xl border border-on-surface/10 bg-on-surface/3 p-4"
+                        >
+                            <div class="flex items-start gap-3">
+                                <!--
+                                        The picture is resolved LIVE against the catalogue product
+                                        (`item.current`), never frozen. `current` is absent once that
+                                        product is hard-deleted, and carries no `imageUrl` when it
+                                        never had a picture; `LazyImage` draws its own placeholder
+                                        for both.
+                                    -->
+                                <LazyImage
+                                    :src="item.current?.imageUrl"
+                                    :thumbnail-src="item.current?.thumbnailUrl"
+                                    :alt="
+                                        t('order-target-page.image-alt', {
+                                            name: item.product.title || item.product.id
+                                        })
+                                    "
+                                    :width="56"
+                                    :height="56"
+                                />
+                                <div class="min-w-0 flex-1">
+                                    <div
+                                        class="mb-2 flex items-center justify-between gap-3 font-semibold"
+                                    >
+                                        <span>{{ item.product.title || item.product.id }}</span>
+                                        <v-chip
+                                            size="small"
+                                            variant="tonal"
+                                            color="tertiary"
+                                            class="shrink-0"
+                                        >
+                                            × {{ item.quantity }}
+                                        </v-chip>
+                                    </div>
+                                    <p
+                                        v-if="item.product.preorder"
+                                        class="m-0 mb-2 text-sm opacity-75"
+                                        data-test="order-item-preorder"
+                                    >
+                                        {{
+                                            t('order-target-page.preorder-line', {
+                                                date: formatDay(item.product.releaseDate)
+                                            })
+                                        }}
+                                    </p>
+                                    <p
+                                        v-if="item.backorderedQuantity"
+                                        class="m-0 mb-2 text-sm opacity-75"
+                                        data-test="order-item-owed"
+                                    >
+                                        {{
+                                            t(
+                                                'order-target-page.owed-line',
+                                                {
+                                                    count: item.backorderedQuantity,
+                                                    date: formatDay(item.promisedAt)
+                                                },
+                                                item.backorderedQuantity
+                                            )
+                                        }}
+                                    </p>
+                                    <p
+                                        v-if="item.product.noWithdrawal"
+                                        class="m-0 mb-2 text-sm opacity-75"
+                                        data-test="order-item-no-withdrawal"
+                                    >
+                                        {{ t('order-target-page.no-withdrawal') }}
+                                    </p>
+                                    <div class="flex items-center justify-between gap-3">
+                                        <p class="m-0 opacity-75">
+                                            {{ t('order-target-page.label-product-id') }}
+                                        </p>
+                                        <strong class="min-w-0 wrap-anywhere">{{
+                                            item.product.id
+                                        }}</strong>
+                                    </div>
+                                    <!-- The response already carries the frozen unit
+                                             price and this order's own currency — line total is
+                                             derived here, not re-fetched or re-priced. -->
+                                    <div
+                                        class="flex items-center justify-between gap-3"
+                                        data-test="order-item-unit-price"
+                                    >
+                                        <p class="m-0 opacity-75">
+                                            {{ t('order-target-page.label-unit-price') }}
+                                        </p>
+                                        <strong>
+                                            {{ formatCurrency(item.product.price, orderCurrency) }}
+                                        </strong>
+                                    </div>
+                                    <div
+                                        class="flex items-center justify-between gap-3"
+                                        data-test="order-item-line-total"
+                                    >
+                                        <p class="m-0 opacity-75">
+                                            {{ t('order-target-page.label-line-total') }}
+                                        </p>
+                                        <strong>
+                                            {{
+                                                formatCurrency(
+                                                    sumDecimals([item.netAmount, item.taxAmount]),
+                                                    orderCurrency
+                                                )
+                                            }}
+                                        </strong>
+                                    </div>
+                                </div>
+                            </div>
+                        </article>
+                    </div>
+                    <p v-else class="m-0 mt-2 opacity-75">{{ t('generic.no-data') }}</p>
+
+                    <!--
+                        Absent on a pre-VAT order — `taxSummary` is only present once every line
+                        carries a frozen rate. One row per distinct rate, goods and shipping's own
+                        apportioned share folded together (`shared/contracts/openapi.root.yaml`'s
+                        own description of `Order.taxSummary`) — the full per-line/per-rate/
+                        shipping breakdown lives on the downloadable invoice PDF instead.
+                    -->
+                    <div
+                        v-if="detail?.taxSummary?.length"
+                        class="mt-4"
+                        data-test="order-tax-summary"
+                    >
+                        <h3 class="m-0 text-base font-semibold">
+                            {{ t('order-target-page.label-vat-summary') }}
+                        </h3>
+                        <div class="mt-3 grid gap-2">
+                            <div
+                                v-for="row in detail?.taxSummary"
+                                :key="'tax-rate-' + row.rate"
+                                class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl border border-on-surface/10 bg-on-surface/3 p-3"
+                                data-test="order-tax-row"
+                            >
+                                <v-chip size="small" variant="tonal" color="tertiary">
+                                    {{ formatPercent(row.rate) }}
+                                </v-chip>
+                                <span class="opacity-75">{{
+                                    t('order-target-page.label-vat-net')
+                                }}</span>
+                                <strong data-test="order-tax-row-net">{{
+                                    formatCurrency(row.netAmount, orderCurrency)
+                                }}</strong>
+                                <span class="opacity-75">{{
+                                    t('order-target-page.label-vat-tax')
+                                }}</span>
+                                <strong data-test="order-tax-row-tax">{{
+                                    formatCurrency(row.taxAmount, orderCurrency)
+                                }}</strong>
+                            </div>
+                            <div class="flex items-center justify-between gap-3 px-1 text-sm">
+                                <span class="opacity-75">{{
+                                    t('order-target-page.label-net-total')
+                                }}</span>
+                                <strong>{{
+                                    formatCurrency(detail?.netTotal, orderCurrency)
+                                }}</strong>
+                            </div>
+                            <div class="flex items-center justify-between gap-3 px-1 text-sm">
+                                <span class="opacity-75">{{
+                                    t('order-target-page.label-tax-total')
+                                }}</span>
+                                <strong>{{
+                                    formatCurrency(detail?.taxTotal, orderCurrency)
+                                }}</strong>
+                            </div>
+                        </div>
+                    </div>
+                </CardDetail>
+
+                <CardDetail v-if="currentOrder">
+                    <div data-tour="order-timeline">
+                        <OrderTimeline
+                            :order-id="currentOrder.id"
+                            :owner-id="detail?.userId"
+                            :refresh-key="timelineRefreshKey"
+                        />
+                    </div>
+                </CardDetail>
+            </div>
 
             <template #aside>
                 <RecordAsideCard
@@ -530,190 +718,6 @@ watchOrder(() => id, { onError: onMissingRecord });
                         :value="formatDateTime(detail?.updatedAt)"
                         :icon="Clock"
                     />
-
-                    <div>
-                        <h3 class="m-0 text-base font-semibold">
-                            {{ t('order-target-page.label-items') }}
-                        </h3>
-                        <div v-if="detail?.items?.length" class="mt-3 grid gap-3">
-                            <article
-                                v-for="item in detail?.items"
-                                :key="'order-item-' + item.product.id"
-                                data-test="order-item"
-                                class="rounded-2xl border border-on-surface/10 bg-on-surface/3 p-4"
-                            >
-                                <div class="flex items-start gap-3">
-                                    <!--
-                                        The picture is resolved LIVE against the catalogue product
-                                        (`item.current`), never frozen. `current` is absent once that
-                                        product is hard-deleted, and carries no `imageUrl` when it
-                                        never had a picture; `LazyImage` draws its own placeholder
-                                        for both.
-                                    -->
-                                    <LazyImage
-                                        :src="item.current?.imageUrl"
-                                        :thumbnail-src="item.current?.thumbnailUrl"
-                                        :alt="
-                                            t('order-target-page.image-alt', {
-                                                name: item.product.title || item.product.id
-                                            })
-                                        "
-                                        :width="56"
-                                        :height="56"
-                                    />
-                                    <div class="min-w-0 flex-1">
-                                        <div
-                                            class="mb-2 flex items-center justify-between gap-3 font-semibold"
-                                        >
-                                            <span>{{ item.product.title || item.product.id }}</span>
-                                            <v-chip
-                                                size="small"
-                                                variant="tonal"
-                                                color="tertiary"
-                                                class="shrink-0"
-                                            >
-                                                × {{ item.quantity }}
-                                            </v-chip>
-                                        </div>
-                                        <p
-                                            v-if="item.product.preorder"
-                                            class="m-0 mb-2 text-sm opacity-75"
-                                            data-test="order-item-preorder"
-                                        >
-                                            {{
-                                                t('order-target-page.preorder-line', {
-                                                    date: formatDay(item.product.releaseDate)
-                                                })
-                                            }}
-                                        </p>
-                                        <p
-                                            v-if="item.backorderedQuantity"
-                                            class="m-0 mb-2 text-sm opacity-75"
-                                            data-test="order-item-owed"
-                                        >
-                                            {{
-                                                t(
-                                                    'order-target-page.owed-line',
-                                                    {
-                                                        count: item.backorderedQuantity,
-                                                        date: formatDay(item.promisedAt)
-                                                    },
-                                                    item.backorderedQuantity
-                                                )
-                                            }}
-                                        </p>
-                                        <p
-                                            v-if="item.product.noWithdrawal"
-                                            class="m-0 mb-2 text-sm opacity-75"
-                                            data-test="order-item-no-withdrawal"
-                                        >
-                                            {{ t('order-target-page.no-withdrawal') }}
-                                        </p>
-                                        <div class="flex items-center justify-between gap-3">
-                                            <p class="m-0 opacity-75">
-                                                {{ t('order-target-page.label-product-id') }}
-                                            </p>
-                                            <strong class="min-w-0 wrap-anywhere">{{
-                                                item.product.id
-                                            }}</strong>
-                                        </div>
-                                        <!-- The response already carries the frozen unit
-                                             price and this order's own currency — line total is
-                                             derived here, not re-fetched or re-priced. -->
-                                        <div
-                                            class="flex items-center justify-between gap-3"
-                                            data-test="order-item-unit-price"
-                                        >
-                                            <p class="m-0 opacity-75">
-                                                {{ t('order-target-page.label-unit-price') }}
-                                            </p>
-                                            <strong>
-                                                {{
-                                                    formatCurrency(
-                                                        item.product.price,
-                                                        orderCurrency
-                                                    )
-                                                }}
-                                            </strong>
-                                        </div>
-                                        <div
-                                            class="flex items-center justify-between gap-3"
-                                            data-test="order-item-line-total"
-                                        >
-                                            <p class="m-0 opacity-75">
-                                                {{ t('order-target-page.label-line-total') }}
-                                            </p>
-                                            <strong>
-                                                {{
-                                                    formatCurrency(
-                                                        sumDecimals([
-                                                            item.netAmount,
-                                                            item.taxAmount
-                                                        ]),
-                                                        orderCurrency
-                                                    )
-                                                }}
-                                            </strong>
-                                        </div>
-                                    </div>
-                                </div>
-                            </article>
-                        </div>
-                        <p v-else class="m-0 mt-2 opacity-75">{{ t('generic.no-data') }}</p>
-                    </div>
-
-                    <!--
-                        Absent on a pre-VAT order — `taxSummary` is only present once every line
-                        carries a frozen rate. One row per distinct rate, goods and shipping's own
-                        apportioned share folded together (`shared/contracts/openapi.root.yaml`'s
-                        own description of `Order.taxSummary`) — the full per-line/per-rate/
-                        shipping breakdown lives on the downloadable invoice PDF instead.
-                    -->
-                    <div v-if="detail?.taxSummary?.length" data-test="order-tax-summary">
-                        <h3 class="m-0 text-base font-semibold">
-                            {{ t('order-target-page.label-vat-summary') }}
-                        </h3>
-                        <div class="mt-3 grid gap-2">
-                            <div
-                                v-for="row in detail?.taxSummary"
-                                :key="'tax-rate-' + row.rate"
-                                class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl border border-on-surface/10 bg-on-surface/3 p-3"
-                                data-test="order-tax-row"
-                            >
-                                <v-chip size="small" variant="tonal" color="tertiary">
-                                    {{ formatPercent(row.rate) }}
-                                </v-chip>
-                                <span class="opacity-75">{{
-                                    t('order-target-page.label-vat-net')
-                                }}</span>
-                                <strong data-test="order-tax-row-net">{{
-                                    formatCurrency(row.netAmount, orderCurrency)
-                                }}</strong>
-                                <span class="opacity-75">{{
-                                    t('order-target-page.label-vat-tax')
-                                }}</span>
-                                <strong data-test="order-tax-row-tax">{{
-                                    formatCurrency(row.taxAmount, orderCurrency)
-                                }}</strong>
-                            </div>
-                            <div class="flex items-center justify-between gap-3 px-1 text-sm">
-                                <span class="opacity-75">{{
-                                    t('order-target-page.label-net-total')
-                                }}</span>
-                                <strong>{{
-                                    formatCurrency(detail?.netTotal, orderCurrency)
-                                }}</strong>
-                            </div>
-                            <div class="flex items-center justify-between gap-3 px-1 text-sm">
-                                <span class="opacity-75">{{
-                                    t('order-target-page.label-tax-total')
-                                }}</span>
-                                <strong>{{
-                                    formatCurrency(detail?.taxTotal, orderCurrency)
-                                }}</strong>
-                            </div>
-                        </div>
-                    </div>
                 </RecordAsideCard>
             </template>
 

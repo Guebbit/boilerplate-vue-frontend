@@ -34,6 +34,7 @@ import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { useAmbientError } from '@/infrastructure/utils/use-ambient-error.ts';
 
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
+import LazyImage from '@/ui/molecules/LazyImage.vue';
 
 /**
  * The saved products, rendered from their ids exactly as the cart page renders its lines — the
@@ -82,7 +83,7 @@ const { items, loading } = storeToRefs(useWishlistStore());
  * The saved products' titles — the wishlist answers ids only, and the products store holds the
  * records.
  */
-const { titleOf, loadProducts, lineLabel, statusOf, isRemoved } = useProductLines();
+const { titleOf, productOf, loadProducts, lineLabel, statusOf, isRemoved } = useProductLines();
 
 /**
  * The availability watcher `inventory` contributes, read for the saved lines: the list is one
@@ -216,66 +217,78 @@ onMounted(load);
                 v-for="item in items"
                 :key="'wishlist-item-' + item.productId"
                 data-test="wishlist-item"
-                class="p-5"
+                class="flex items-start gap-4 p-5"
             >
-                <h2 class="text-lg font-semibold">
-                    <router-link
-                        v-if="productTargetTo(item.productId)"
-                        class="underline"
-                        :to="routerLinkI18n(productTargetTo(item.productId)!)"
-                    >
-                        {{ titleOf(item.productId) }}
-                    </router-link>
-                    <span v-else>{{ titleOf(item.productId) }}</span>
-                </h2>
-                <v-chip
-                    v-if="lineLabel(item.productId, stockOf(item.productId))"
-                    size="small"
-                    :color="
-                        ['preorder', 'ships-later'].includes(
-                            statusOf(item.productId, stockOf(item.productId))
-                        )
-                            ? 'info'
-                            : 'warning'
-                    "
-                    variant="tonal"
-                    label
-                    class="mt-1"
-                    :data-availability="statusOf(item.productId, stockOf(item.productId))"
-                    data-test="wishlist-line-availability"
-                >
-                    {{ lineLabel(item.productId, stockOf(item.productId)) }}
-                </v-chip>
-                <div class="mt-3 flex flex-wrap items-center gap-2">
-                    <v-btn
-                        color="primary"
+                <!-- Decorative: the title beside it already names the product. -->
+                <LazyImage
+                    :src="productOf(item.productId)?.imageUrl"
+                    :thumbnail-src="productOf(item.productId)?.thumbnailUrl"
+                    alt=""
+                    :width="72"
+                    :height="72"
+                />
+                <div class="min-w-0 flex-1">
+                    <h2 class="text-lg font-semibold">
+                        <router-link
+                            v-if="productTargetTo(item.productId)"
+                            class="underline"
+                            :to="routerLinkI18n(productTargetTo(item.productId)!)"
+                        >
+                            {{ titleOf(item.productId) }}
+                        </router-link>
+                        <span v-else>{{ titleOf(item.productId) }}</span>
+                    </h2>
+                    <v-chip
+                        v-if="lineLabel(item.productId, stockOf(item.productId))"
+                        size="small"
+                        :color="
+                            ['preorder', 'ships-later'].includes(
+                                statusOf(item.productId, stockOf(item.productId))
+                            )
+                                ? 'info'
+                                : 'warning'
+                        "
                         variant="tonal"
-                        size="small"
-                        data-test="wishlist-move-to-cart"
-                        :disabled="loading || isRemoved(item.productId)"
-                        :aria-label="
-                            t('wishlist-page.button-move-to-cart-named', {
-                                id: titleOf(item.productId)
-                            })
-                        "
-                        @click="handleMoveToCart(item.productId)"
+                        label
+                        class="mt-1"
+                        :data-availability="statusOf(item.productId, stockOf(item.productId))"
+                        data-test="wishlist-line-availability"
                     >
-                        <ShoppingCart :size="16" class="mr-1" aria-hidden="true" />
-                        {{ t('wishlist-page.button-move-to-cart') }}
-                    </v-btn>
-                    <v-btn
-                        variant="text"
-                        color="error"
-                        size="small"
-                        data-test="wishlist-remove"
-                        :disabled="loading"
-                        :aria-label="
-                            t('wishlist-page.button-remove-named', { id: titleOf(item.productId) })
-                        "
-                        @click="handleRemove(item.productId)"
-                    >
-                        {{ t('wishlist-page.button-remove') }}
-                    </v-btn>
+                        {{ lineLabel(item.productId, stockOf(item.productId)) }}
+                    </v-chip>
+                    <div class="mt-3 flex flex-wrap items-center gap-4">
+                        <v-btn
+                            color="primary"
+                            variant="tonal"
+                            size="small"
+                            data-test="wishlist-move-to-cart"
+                            :disabled="loading || isRemoved(item.productId)"
+                            :aria-label="
+                                t('wishlist-page.button-move-to-cart-named', {
+                                    id: titleOf(item.productId)
+                                })
+                            "
+                            @click="handleMoveToCart(item.productId)"
+                        >
+                            <ShoppingCart :size="16" class="mr-1" aria-hidden="true" />
+                            {{ t('wishlist-page.button-move-to-cart') }}
+                        </v-btn>
+                        <v-btn
+                            variant="text"
+                            color="error"
+                            size="small"
+                            data-test="wishlist-remove"
+                            :disabled="loading"
+                            :aria-label="
+                                t('wishlist-page.button-remove-named', {
+                                    id: titleOf(item.productId)
+                                })
+                            "
+                            @click="handleRemove(item.productId)"
+                        >
+                            {{ t('wishlist-page.button-remove') }}
+                        </v-btn>
+                    </div>
                 </div>
             </v-card>
         </div>

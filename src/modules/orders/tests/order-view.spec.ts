@@ -387,6 +387,22 @@ describe('the VAT summary', () => {
         expect(summary.text()).toContain('22%');
         expect(summary.text()).toContain('VAT summary');
     });
+
+    it('lists the items and the VAT summary in the main column, between the details and the history', () => {
+        const wrapper = mountOrder({
+            ...BASE_ORDER,
+            netTotal: '8.18',
+            taxTotal: '1.81',
+            taxSummary: [{ rate: 0.22, netAmount: '8.18', taxAmount: '1.81', grossAmount: '9.99' }],
+            items: [lineWith()]
+        });
+
+        const html = wrapper.html();
+        const at = (selector: string) => html.indexOf(`data-test="${selector}"`);
+        expect(at('order-item')).toBeGreaterThan(-1);
+        expect(at('order-item')).toBeLessThan(at('order-tax-summary'));
+        expect(html.indexOf('data-tour="order-timeline"')).toBeGreaterThan(at('order-tax-summary'));
+    });
 });
 
 /**

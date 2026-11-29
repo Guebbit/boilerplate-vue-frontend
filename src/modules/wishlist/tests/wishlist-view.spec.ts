@@ -27,6 +27,7 @@ import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules
 import type { Availability } from '@types';
 import { clearAvailability, recordAvailability } from '@/modules/products';
 import { NO_PRODUCT_ACTIONS } from '@/modules/products/tests/product-fixtures.ts';
+import LazyImage from '@/ui/molecules/LazyImage.vue';
 import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
@@ -62,7 +63,7 @@ const router = createRouter({
 const mountWishlist = (
     productIds: string[],
     availabilities: Record<string, Availability> = {},
-    product: { purchasable?: boolean; active?: boolean } = {}
+    product: { purchasable?: boolean; active?: boolean; imageUrl?: string } = {}
 ) => {
     const wishlist = useWishlistStore();
 
@@ -147,6 +148,13 @@ describe('the item list', () => {
         expect(wrapper.findAll('[data-test=wishlist-item] h2 a').at(1)?.text()).toBe(
             'No longer available'
         );
+    });
+
+    it("shows the product's image beside each line", () => {
+        const wrapper = mountWishlist([PRODUCT_ID], {}, { imageUrl: 'https://example.com/p.jpg' });
+
+        const image = wrapper.get('[data-test=wishlist-item]').findComponent(LazyImage);
+        expect(image.props('src')).toBe('https://example.com/p.jpg');
     });
 
     it('names the product in both action labels, by title rather than by id', () => {
