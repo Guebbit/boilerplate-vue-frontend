@@ -82,7 +82,7 @@ A **hunter** goes looking for problems nobody asked about. Mutation testing is t
 
 Note that "gate" is about the strength of the answer, not its speed, and the live profile is split by it. The demo profile already runs every journey on every push, so live only has to answer what demo cannot — "does the real infrastructure work" — and a small `@smoke` subset (about 15 minutes) answers that on every push. It still runs _after_ the fast gates, so an ordinary regression is caught in seconds and never reaches it.
 
-The **full** live run is the nightly, and it is a hunter: every test against the real stack, split across CI jobs, asking also whether `demo-shop` still agrees with the backend's `demo-shop`, which no push can, because the backend moves on its own. A live-only break outside `@smoke` therefore shows up the next morning, not on the push. See [Live E2E — Tiers](./live-e2e.md#tiers).
+The **full** live run is the nightly, and it is a hunter: every test against the real stack, split across CI jobs, asking also whether this tier still agrees with the backend's, which no push can, because the backend moves on its own. A live-only break outside `@smoke` therefore shows up the next morning, not on the push. See [Live E2E — Tiers](./live-e2e.md#tiers).
 
 The corollary: a green pull request is a claim that this frontend and that backend agreed at that moment. It is not a claim that the mutation run is happy.
 

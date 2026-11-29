@@ -14,10 +14,10 @@ The demo profile ([The demo profile](./demo-profile.md)) runs the same API this 
 Two tiers and a hand run, all through the same `e2e-live.yml`:
 
 - **Every push: a `@smoke` subset.** The `test-e2e-live` job in `.github/workflows/ci.yml` calls `e2e-live.yml` through `workflow_call` with `grep: '@smoke'`: one job, only the tests tagged `@smoke`, a 15-minute budget. It is a required job of the `ci` aggregate, so it gates. Every journey also runs on every push in the demo profile (`test:e2e`), so breadth costs nightly minutes, not push time.
-- **Nightly: everything.** `e2e-live.yml`'s own `cron` (03:15 UTC), or a manual run with an empty `grep`, runs every test, split into a matrix of jobs (see [Tiers](#tiers)). It reports; it does not block a push. It also answers a question no push can: does `demo-shop` still agree with the _backend's_ `demo-shop`? The backend moves on its own, so a frontend that was green yesterday can be wrong today without anyone touching it.
+- **Nightly: everything.** `e2e-live.yml`'s own `cron` (03:15 UTC), or a manual run with an empty `grep`, runs every test, split into a matrix of jobs (see [Tiers](#tiers)). It reports; it does not block a push. It also answers a question no push can: does this tier still agree with the _backend's_? The backend moves on its own, so a frontend that was green yesterday can be wrong today without anyone touching it.
 - **By hand**, with [the recipe](./live-e2e-recipe.md) below. It is the same recipe: `e2e-live.yml` is this page, service for service and variable for variable, so change one and change the other. The service images are not written in either: both read them from the backend's compose files (CI at the paired commit, by hand from the checkout), so the backend's Dependabot bumps move the live run with them.
 
-Both tiers share one definition of the services, the sibling checkout and the seeding, so they cannot drift apart. **Scheduled workflows only ever run the default branch's workflow file** (`main`, the empty tier), so the nightly names the tier it tests: it checks out `demo-shop` and pairs it with the backend's `demo-shop`, resolved once in `plan` so every slice gets the same backend commit. See [CI across the tier branches](./fork-tiers.md).
+Both tiers share one definition of the services, the sibling checkout and the seeding, so they cannot drift apart. **Scheduled workflows only ever run the default branch's workflow file**, and each tier is its own repository, so the nightly tests `main` of the repository it runs in and pairs it with the default branch of `vars.SPEC_SIBLING_REPO`, resolved once in `plan` so every slice gets the same backend commit. A tree with no Cypress specs skips it. See [CI across the tier repositories](./fork-tiers.md).
 
 ## The shard watchdog
 
@@ -128,7 +128,7 @@ flowchart LR
 
 ## A red nightly tells someone
 
-Every scheduled workflow (`e2e-live.yml`, `mutation.yml`, `visual.yml`, `order-random.yml`, `audit.yml`, `image-scan.yml`, `lighthouse.yml`, `codeql.yml`) ends in a notify job, and so does `ci.yml` on a push to a tier branch. It calls the shared `notify-failure` action with the results of the jobs it judges. One streak of red is one issue:
+Every scheduled workflow (`e2e-live.yml`, `mutation.yml`, `visual.yml`, `order-random.yml`, `audit.yml`, `image-scan.yml`, `lighthouse.yml`, `codeql.yml`) ends in a notify job, and so does `ci.yml` on a push to `main`. It calls the shared `notify-failure` action with the results of the jobs it judges. One streak of red is one issue:
 
 | The run is                                    | The action                                                                                                     |
 | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -136,7 +136,7 @@ Every scheduled workflow (`e2e-live.yml`, `mutation.yml`, `visual.yml`, `order-r
 | green (no job red, at least one `success`)    | closes every open issue of the streak, with a comment                                                          |
 | cancelled by a person, or all skipped         | nothing (the notify job runs on `!cancelled()`)                                                                |
 
-The issue is found by its label, `ci-red:<workflow file>:<branch>` (for example `ci-red:order-random:main`), never by its title, so each workflow and each tier branch has its own streak. The body lists the run link and the jobs that failed. A job that hits its `timeout-minutes` ends `cancelled`, not `failure`, so the action counts both; a person cancelling the whole run stays quiet.
+The issue is found by its label, `ci-red:<workflow file>:<branch>` (for example `ci-red:order-random:main`), never by its title, so each workflow and each branch has its own streak. The body lists the run link and the jobs that failed. A job that hits its `timeout-minutes` ends `cancelled`, not `failure`, so the action counts both; a person cancelling the whole run stays quiet.
 
 ## Why the push tier is only a subset
 

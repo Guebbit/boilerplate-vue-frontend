@@ -1,6 +1,6 @@
 name: CI
 
-# The merge gate. Everything here runs on every PR and on every push to a tier branch, and the aggregate
+# The merge gate. Everything here runs on every PR and on every push to `main`, and the aggregate
 # `ci` job at the bottom is the single check to require in branch protection. That rule is a GitHub
 # setting, not a file: nothing here enforces it until the repository owner creates it.
 #
@@ -15,23 +15,22 @@ name: CI
 #   - correctness     typecheck, build, test-unit, test-e2e
 #   - supply chain    audit — report-only: it is not in the `ci` job's `needs:`; the same audit
 #                     also runs weekly in audit.yml, which opens an issue when it goes red
-#   - publishing      publish-image — pushes the tier's image once `ci` is green; off until a
-#                     registry is set, and not in the `ci` job's `needs:`
+#   - publishing      publish-image — where `vars.PUBLISH_IMAGE` is `true` (not the empty tier), pushes the
+#                     image once `ci` is green; off until a registry is set, and not in the `ci` job's
+#                     `needs:`
 #
 # The slow and non-hermetic suites live in their own workflows: e2e-live.yml (against a real
 # backend; this file calls it as the `test-e2e-live` job and it also runs nightly) and
 # mutation.yml (nightly only).
 
 on:
-    # Run on every PR and on direct pushes to a tier branch: `main` (the empty tier), `core` and
-    # `demo-shop`. This gives fast feedback for feature branches and protects the tiers.
+    # Run on every PR and on direct pushes to `main`. Each tier is its own repository, so `main` is the
+    # tier. This gives fast feedback for feature branches and protects it.
     # See docs/build/fork-tiers.md
     pull_request:
     push:
         branches:
             - main
-            - core
-            - demo-shop
 
 permissions:
     contents: read
@@ -359,8 +358,7 @@ jobs:
         # list is path *pairs* rather than names — a same-path check could not express it, so it
         # went unguarded longest.
         #
-        # The sibling is checked out read-only, at the same tier branch as this run (its default branch
-        # when it has none): the question is whether this PR agrees with what the backend has actually
+        # The sibling is checked out read-only, at its default branch: the question is whether this PR agrees with what the backend has actually
         # shipped, not with some pinned older copy.
         #
         # A fork in the pair is a genuine failure, but an unreachable sibling is an infrastructure
@@ -402,9 +400,8 @@ jobs:
         # backend commit. Slices start minutes apart (the account runs 20 jobs at a time), and a
         # backend that moved in between would change the demo backend under some slices only.
         #
-        # Which branch: the tier this run belongs to (`main`, `core` or `demo-shop`: a PR's base, a
-        # push's own branch), so a tier is always paired with the same tier of the backend. A
-        # backend with no such branch (a PHP twin, a feature branch) answers with its default branch.
+        # Which commit: the head of the sibling repository's default branch. Each tier is its own repository
+        # and `vars.SPEC_SIBLING_REPO` names its pair, so the tiers pair by repository, not by branch.
         # The `paired-backend` action applies the same rule when no sha is passed to it.
         # docs/build/fork-tiers.md
         runs-on: ubuntu-latest
@@ -414,23 +411,41 @@ jobs:
         outputs:
             sha: ${{ steps.resolve.outputs.sha }}
         steps:
-            - name: Resolve the paired backend's tier branch
+            - name: Resolve the paired backend's default branch
               id: resolve
               env:
                   REPOSITORY: ${{ vars.SPEC_SIBLING_REPO || 'Guebbit/boilerplate-node-backend' }}
                   TOKEN: ${{ secrets.SPEC_SIBLING_TOKEN || github.token }}
-                  # A pull request names its base; a push runs on the branch itself.
-                  TIER: ${{ github.base_ref || github.ref_name }}
               run: |
                   url="https://x-access-token:${TOKEN}@github.com/${REPOSITORY}.git"
-                  # `ls-remote <url> <ref>` prints `<sha> <ref>` for a match and nothing for none.
-                  sha=$(git ls-remote "$url" "refs/heads/${TIER}" | cut -f1 || true)
-                  # No such branch over there: `HEAD` is the remote's default branch.
-                  test -n "$sha" || sha=$(git ls-remote "$url" HEAD | cut -f1 || true)
+                  # `ls-remote <url> HEAD` prints `<sha> HEAD`: the remote's default branch.
+                  sha=$(git ls-remote "$url" HEAD | cut -f1 || true)
                   # An unreachable repo leaves the sha empty, which would silently unpin every
                   # slice, so it fails here instead.
                   test -n "$sha" || { echo "::error::could not resolve the sibling's branch"; exit 1; }
                   echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+
+    detect-specs:
+        # Whether this tree has Cypress specs. One workflow file serves every tier, and a tree with none
+        # has no browser journey to run: the jobs that drive Cypress are SKIPPED there, not failed.
+        # `git ls-files` reads the index, so nothing but the checkout is needed.
+        # docs/build/fork-tiers.md
+        runs-on: ubuntu-latest
+        timeout-minutes: 2
+        permissions:
+            contents: read
+        outputs:
+            cypress: ${{ steps.detect.outputs.cypress }}
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Look for Cypress specs
+              id: detect
+              run: |
+                  if git ls-files -- '*.cy.ts' | grep -q .; then echo "cypress=true" >> "$GITHUB_OUTPUT"; else echo "cypress=false" >> "$GITHUB_OUTPUT"; fi
 
     test-e2e:
         # Cypress against the paired backend's DEMO profile: the real API on an in-memory Mongo,
@@ -452,7 +467,8 @@ jobs:
         #     human-challenge provider on. Antibot runs in BOTH modes: the cookie leg has failures
         #     of its own there that a jwt-only entry would hide.
         # The slice count (5) is also in `E2E_SLICE` below; change both. Size it from a measured run.
-        needs: resolve-backend
+        needs: [resolve-backend, detect-specs]
+        if: needs.detect-specs.outputs.cypress == 'true'
         runs-on: ubuntu-latest
         timeout-minutes: 45
         strategy:
@@ -610,6 +626,7 @@ jobs:
             - build
             - test-unit
             - resolve-backend
+            - detect-specs
             - test-e2e
             - test-e2e-live
             - check
@@ -628,8 +645,8 @@ jobs:
                       exit 1
                   fi
 
-            # A red push to a tier branch is the one failure no pull request is open to show. Pull requests
-            # do not notify: their own check is the signal. One issue per branch, updated in place, closed by
+            # A red push to `main` is the one failure no pull request is open to show. Pull requests
+            # do not notify: their own check is the signal. One issue, updated in place, closed by
             # the next green push, like the scheduled workflows. `!cancelled()`: a superseded run
             # (cancel-in-progress) stays quiet.
             - name: Checkout
@@ -638,7 +655,7 @@ jobs:
               with:
                   persist-credentials: false # no step after the checkout needs the token on disk
 
-            - name: Open, update or close the tier-is-red issue
+            - name: Open, update or close the main-is-red issue
               if: ${{ !cancelled() && github.event_name == 'push' }}
               uses: ./.github/actions/notify-failure
               with:
@@ -646,27 +663,29 @@ jobs:
                   workflow-name: 'CI'
 
     publish-image:
-        # Builds the production image ONCE per push to a published tier (`core`, `demo-shop`; the empty
-        # `main` publishes nothing) and pushes it, so a deploy pulls the exact bytes CI proved by digest
+        # Builds the production image ONCE per push to `main` of a repository that publishes
+        # (`vars.PUBLISH_IMAGE` is `true`: core and shop; the empty tier publishes nothing) and pushes it, so a deploy pulls the exact bytes CI proved by digest
         # instead of rebuilding on the host. Switched OFF until a registry exists: with `vars.IMAGE_REGISTRY`
         # unset the job is skipped, not failed, and a run shows it as skipped. Any OCI registry works; none is
         # named here on purpose. `release.yml` is a separate path (GHCR, release tags) and is not touched.
         # Inputs (repository settings, set once a registry is picked):
+        #   vars.PUBLISH_IMAGE          `true` on a repository that publishes; unset on the empty tier
         #   vars.IMAGE_REGISTRY         host and namespace, e.g. `registry.example/team`
         #   vars.IMAGE_REGISTRY_USER    the login name
         #   secrets.IMAGE_REGISTRY_TOKEN the login token or password
         # Needs `ci` (the whole merge gate) and `docker-image` (the production image starts). Runbook: the
         # paired backend's `boilerplate-node-backend/docs/operate/deploy-and-rollback.md`, "With a registry".
-        # Tags: `<branch>-<sha>` (immutable in practice) and the moving `<branch>`, which the Monday re-scan
-        # in image-scan.yml reads. docs/build/fork-tiers.md
+        # Image: `<registry>/<repository name>`; tags `<sha>` (immutable in practice) and the moving `latest`,
+        # which the Monday re-scan in image-scan.yml reads. docs/build/fork-tiers.md
         # Not in the `ci` job's `needs:`: a registry outage must never turn the merge gate red. `ci` runs with
         # `if: always()`, so the `needs.ci.result == 'success'` term below is what holds the publish back.
         # After the push: a signed provenance attestation on the digest, and a REPORT-ONLY scan of it
-        # (alert, never gate: this repo publishes on every push to a tier and has no release to hold back).
+        # (alert, never gate: this repo publishes on every push to `main` and has no release to hold back).
         # The paired backend's `boilerplate-node-backend/docs/operate/deployment-hardening.md`, "Supply-chain provenance".
         if: >-
             github.event_name == 'push'
-            && contains(fromJSON('["refs/heads/core","refs/heads/demo-shop"]'), github.ref)
+            && github.ref == 'refs/heads/main'
+            && vars.PUBLISH_IMAGE == 'true'
             && vars.IMAGE_REGISTRY != ''
             && needs.ci.result == 'success' && needs.docker-image.result == 'success'
         needs:
@@ -720,8 +739,8 @@ jobs:
                   build-args: |
                       APK_REFRESH=${{ steps.week.outputs.week }}
                   tags: |
-                      ${{ vars.IMAGE_REGISTRY }}/boilerplate-frontend:${{ github.ref_name }}-${{ github.sha }}
-                      ${{ vars.IMAGE_REGISTRY }}/boilerplate-frontend:${{ github.ref_name }}
+                      ${{ vars.IMAGE_REGISTRY }}/${{ github.event.repository.name }}:${{ github.sha }}
+                      ${{ vars.IMAGE_REGISTRY }}/${{ github.event.repository.name }}:latest
 
             # Signed SLSA build provenance on the digest (never a tag), pushed next to the image in the
             # registry (`push-to-registry`) so any OCI registry carries it. `create-storage-record: false`:
@@ -731,7 +750,7 @@ jobs:
             - name: Sign the image with build provenance
               uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
               with:
-                  subject-name: ${{ vars.IMAGE_REGISTRY }}/boilerplate-frontend
+                  subject-name: ${{ vars.IMAGE_REGISTRY }}/${{ github.event.repository.name }}
                   subject-digest: ${{ steps.push.outputs.digest }}
                   push-to-registry: true
                   create-storage-record: false
@@ -744,7 +763,7 @@ jobs:
             - name: Scan the pushed digest with Grype (report only)
               uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
               with:
-                  image: registry:${{ vars.IMAGE_REGISTRY }}/boilerplate-frontend@${{ steps.push.outputs.digest }}
+                  image: registry:${{ vars.IMAGE_REGISTRY }}/${{ github.event.repository.name }}@${{ steps.push.outputs.digest }}
                   fail-build: false
                   severity-cutoff: high
                   only-fixed: true
@@ -764,7 +783,7 @@ jobs:
             # The digest is what a deploy should pull: a tag can move, a digest cannot.
             - name: Print the digest
               env:
-                  REF: ${{ vars.IMAGE_REGISTRY }}/boilerplate-frontend@${{ steps.push.outputs.digest }}
+                  REF: ${{ vars.IMAGE_REGISTRY }}/${{ github.event.repository.name }}@${{ steps.push.outputs.digest }}
               run: |
                   {
                     echo '### Pushed image'

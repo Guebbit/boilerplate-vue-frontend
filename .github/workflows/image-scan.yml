@@ -7,8 +7,8 @@ name: Image scan (SBOM + vulnerabilities)
 #   production  the SPA behind nginx-unprivileged: `docker/Dockerfile.production`
 #   docs        the documentation site (nginx): `docker/Dockerfile.docs`
 #   published   the last released image, `ghcr.io/<repo>:latest` (the Monday run only; see `published` below)
-#   published-tier  the last image `publish-image` (ci.yml) pushed for each of `core` and `demo-shop`, from the
-#               registry the repository variables name (the Monday run only; see `published-tier` below)
+#   published-registry  the last image `publish-image` (ci.yml) pushed, where `vars.PUBLISH_IMAGE` is `true`,
+#               from the registry the repository variables name (the Monday run only; see below)
 # Not scanned: `docker/Dockerfile`, the Vite dev server. It runs only in the dev stack
 # (`docker-compose.yml`); no production file uses it, so nothing ships it. The compose files pull
 # no third-party image, so there are no pinned digests to scan beside the two above.
@@ -22,10 +22,10 @@ name: Image scan (SBOM + vulnerabilities)
 # new CVE in a base-image package cannot block an unrelated merge. The scheduled run fails on a
 # FIXED `high`-or-worse finding and opens a tracking issue (`image-scan-notify`). Either way the
 # findings go to the repo's Security tab as SARIF, category `grype-image-<image>`, and the table
-# stays in the job log and the `image-scan-report-<image>-<tier>` artifact.
+# stays in the job log and the `image-scan-report-<image>` artifact.
 #
-# Tiers: a push scans the branch it landed on; the Monday schedule (which only runs on the default
-# branch) scans all three tier branches, `main`, `core` and `demo-shop`. docs/build/fork-tiers.md
+# Each tier is its own repository, so a push and the Monday schedule both scan the default branch of the
+# repository they run in. docs/build/fork-tiers.md
 #
 # Deliberately its own workflow rather than a `ci.yml` job: it does not need to run on every PR —
 # the image's dependency surface does not move between a docs typo and the next `npm ci`.
@@ -37,8 +37,6 @@ on:
     push:
         branches:
             - main
-            - core
-            - demo-shop
         paths:
             - 'docker/**'
             - 'package-lock.json'
@@ -58,8 +56,6 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                # A push: only the pushed branch. A schedule or a manual run: every tier.
-                tier: ${{ fromJSON(github.event_name == 'push' && format('["{0}"]', github.ref_name) || '["main","core","demo-shop"]') }}
                 # Each image is built and scanned on its own, with its own SARIF category and artifact.
                 image: [production, docs]
                 include:
@@ -73,13 +69,10 @@ jobs:
             # Required to upload the SARIF; the upload step below writes it, nothing else does.
             security-events: write
         steps:
-            # A push scans exactly the commit pushed; a schedule runs on the default branch, so it
-            # names the tier branch to scan.
+            # A push scans exactly the commit pushed; a schedule runs on the default branch.
             - name: Checkout
-              id: checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  ref: ${{ github.event_name == 'push' && github.sha || matrix.tier }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             # VITE_APP_BASE_URL is left unset (root path): the scan reads package layers and OS
@@ -142,15 +135,12 @@ jobs:
               with:
                   sarif_file: grype-results.sarif
                   category: grype-image-${{ matrix.image }}
-                  # The results belong to the scanned tier branch, not to the one the schedule ran on.
-                  ref: refs/heads/${{ matrix.tier }}
-                  sha: ${{ steps.checkout.outputs.commit }}
 
             - name: Upload the SBOM and vulnerability report
               if: always()
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
-                  name: image-scan-report-${{ matrix.image }}-${{ matrix.tier }}
+                  name: image-scan-report-${{ matrix.image }}
                   path: |
                       sbom.cdx.json
                       grype-report.txt
@@ -227,24 +217,20 @@ jobs:
                   } >> "$GITHUB_STEP_SUMMARY"
 
     # The Monday re-scan of what `publish-image` (ci.yml) last pushed. That job scans each push once,
-    # report only; a base-image CVE disclosed later is only found here. One cell per published tier: it
-    # scans the registry digest the tier's moving tag points at, with no build, so what a deploy pulls is
-    # what is scanned. `main` publishes nothing (the empty tier), so it has no cell. No registry set: no
-    # cells. A registry set and the tag missing, or a login or network error, turns the cell RED: a
+    # report only; a base-image CVE disclosed later is only found here. It scans the registry digest the
+    # moving `latest` tag points at, with no build, so what a deploy pulls is what is scanned. A repository
+    # that does not publish (`vars.PUBLISH_IMAGE` not `true`: the empty tier) skips it, and so does no
+    # registry set. A registry set and the tag missing, or a login or network error, turns the job RED: a
     # re-scan that silently found nothing would look like a clean image. Not on a push.
-    published-tier:
-        if: github.event_name != 'push' && vars.IMAGE_REGISTRY != ''
+    published-registry:
+        if: github.event_name != 'push' && vars.PUBLISH_IMAGE == 'true' && vars.IMAGE_REGISTRY != ''
         runs-on: ubuntu-latest
         timeout-minutes: 10
-        strategy:
-            fail-fast: false
-            matrix:
-                tier: [core, demo-shop]
         permissions:
             contents: read
         env:
             # The one place that names what is scanned: swap it to follow another tag.
-            IMAGE_REF: ${{ vars.IMAGE_REGISTRY }}/boilerplate-frontend:${{ matrix.tier }}
+            IMAGE_REF: ${{ vars.IMAGE_REGISTRY }}/${{ github.event.repository.name }}:latest
         steps:
             # Same login as `publish-image`.
             # https://github.com/docker/login-action
@@ -256,9 +242,9 @@ jobs:
                   password: ${{ secrets.IMAGE_REGISTRY_TOKEN }}
 
             # `imagetools inspect` asks the registry for the manifest the tag points at, with no pull.
-            # It fails when the tag does not exist, and that fails the cell.
+            # It fails when the tag does not exist, and that fails the job.
             # https://docs.docker.com/reference/cli/docker/buildx/imagetools/inspect/
-            - name: Resolve the digest behind the tier tag
+            - name: Resolve the digest behind the moving tag
               id: digest
               run: |
                   digest=$(docker buildx imagetools inspect "$IMAGE_REF" --format '{{.Manifest.Digest}}')
@@ -293,13 +279,13 @@ jobs:
         # Only the scheduled run gates, so only it speaks. One issue, updated in place; shares
         # `notify-failure` with `mutation.yml`. Separate from the build job on purpose: this one
         # holds `issues: write`, that one runs a Docker build.
-        needs: [build-and-scan, published, published-tier]
+        needs: [build-and-scan, published, published-registry]
         if: ${{ !cancelled() && github.event_name == 'schedule' }}
         runs-on: ubuntu-latest
         timeout-minutes: 5
         permissions:
             issues: write
-            actions: read # to list which cells (tier and image) failed
+            actions: read # to list which cells (image) failed
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -307,7 +293,7 @@ jobs:
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             # A matrix job cannot hand its cells to a later job, so the failed ones are read back from
-            # this run's job list. Matrix jobs are named `build-and-scan (<tier>, <image>)`. A cell whose ONLY
+            # this run's job list. Matrix jobs are named `build-and-scan (<image>)`. A cell whose ONLY
             # failed step is the gating scan found a vulnerability; any other failed step (the build, the
             # SBOM, the scan itself erroring, the known-findings expiry) is an error and is listed under
             # its own heading, so a broken build is never read as "a CVE to patch". The cells ride in the
@@ -325,7 +311,7 @@ jobs:
                           per_page: 100
                       });
                       const failed = data.jobs.filter((job) => job.name.startsWith('build-and-scan (') && job.conclusion === 'failure');
-                      const cell = (job) => job.name.slice('build-and-scan ('.length, -1).split(', ').slice(0, 2).join(' / ');
+                      const cell = (job) => job.name.slice('build-and-scan ('.length, -1);
                       const onlyTheScan = (job) =>
                           job.steps.filter((step) => step.conclusion === 'failure').every((step) => step.name === 'Scan the SBOM with Grype');
                       const list = (title, jobs) => (jobs.length ? [title, ...jobs.map((job) => `- ${cell(job)}`)].join('\n') : '');
@@ -333,19 +319,18 @@ jobs:
                       const published = data.jobs.some((job) => job.name === 'published' && job.conclusion === 'failure')
                           ? 'published image (ghcr.io latest): a fixable high finding, or the scan failed'
                           : '';
-                      // The re-scan of the last published tier image: one `published-tier (<tier>)` cell per tier.
-                      const publishedTierFailed = data.jobs.filter((job) => job.name.startsWith('published-tier (') && job.conclusion === 'failure');
-                      const publishedTier = publishedTierFailed.length
-                          ? ['Published tier images that failed to resolve or scan (tier):', ...publishedTierFailed.map((job) => `- ${job.name.slice('published-tier ('.length, -1)}`)].join('\n')
+                      // The re-scan of the last pushed image: one plain job, like `published` above.
+                      const publishedRegistry = data.jobs.some((job) => job.name === 'published-registry' && job.conclusion === 'failure')
+                          ? 'published-registry: the pushed image failed to resolve or scan'
                           : '';
                       // One issue per red streak, so a broken build and a CVE ride in the same body, each under its own heading.
                       core.setOutput(
                           'details',
                           [
-                              list('Cells with a fixable high finding (tier / image):', failed.filter(onlyTheScan)),
-                              list('Cells that failed to build or scan (tier / image):', failed.filter((job) => !onlyTheScan(job))),
+                              list('Cells with a fixable high finding (image):', failed.filter(onlyTheScan)),
+                              list('Cells that failed to build or scan (image):', failed.filter((job) => !onlyTheScan(job))),
                               published,
-                              publishedTier
+                              publishedRegistry
                           ]
                               .filter((part) => part !== '')
                               .join('\n\n')
