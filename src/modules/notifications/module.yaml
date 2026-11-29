@@ -1,3 +1,3 @@
-group: shop
+tags: [tier:shop]
 dependsOn:
     - tasks

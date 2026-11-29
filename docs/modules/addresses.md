@@ -25,8 +25,8 @@ The context map is drawn once, in [the whole map](./start.md#the-whole-map).
 
 ## The story
 
-An address book is a shop thing: it exists to be picked at checkout. So it is its own module in the
-`shop` group, and a build without the shop has no address section on the profile page and no
+An address book is a shop thing: it exists to be picked at checkout. So it is its own module, tagged
+`tier:shop`, and a build without the shop has no address section on the profile page and no
 address routes to call. The backend draws the same line (`addresses` is a `shop` module there too).
 
 [`account`](./account.md) owns the profile page and a `profile-sections` slot in it. This module

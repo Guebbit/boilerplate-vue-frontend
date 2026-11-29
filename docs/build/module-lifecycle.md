@@ -157,7 +157,7 @@ Two more things need care that are not fields at all:
   and each edge's kind in the overview's "The whole map" (`docs/modules/start.md`). Nothing reads either at runtime,
   so neither is a typed field — see [Strategic DDD](../understand/strategic-ddd.md) §2 and §4 for why.
 - **which siblings the module may import at all** — list the sibling(s) under `dependsOn` in the module's
-  `module.yaml` the moment it reaches one, next to its `group`. This is the part that
+  `module.yaml` the moment it reaches one, next to its `tier:` tag. This is the part that
   stays enforced, on `module.yaml` rather than the manifest: an import to a sibling not in that list fails
   `npm run lint` at the offending line.
 

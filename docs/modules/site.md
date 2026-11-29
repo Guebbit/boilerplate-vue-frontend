@@ -14,7 +14,7 @@ audience: [developer]
 | Fact          | This module                                        |
 | ------------- | -------------------------------------------------- |
 | **Subdomain** | `generic` — A solved problem. No modelling effort. |
-| **Group**     | `core`, in every tier.                             |
+| **Tier**      | `core` (ships in every tier)                       |
 
 ## The story
 

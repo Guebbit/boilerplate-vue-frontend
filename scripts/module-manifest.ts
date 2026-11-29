@@ -1,14 +1,15 @@
 /**
  * @module
- * Each FE module's place on the `core | shop` axis and the siblings it may
- * reach, read from `src/modules/<name>/module.yaml` — the same two fields, `group` and
- * `dependsOn`, the paired backend keeps in its own `module.yaml`. Deleting a module folder
+ * Each FE module's tier and the siblings it may reach, read from `src/modules/<name>/module.yaml`
+ * — the same two fields, the `tier:` tag in `tags` and `dependsOn`, the paired backend keeps in
+ * its own `module.yaml`. Deleting a module folder
  * deletes its metadata, so nothing here goes stale.
  *
- * Group:
+ * Tier (the one `tier:` tag a module's `tags` carry):
+ * - `tier:empty` is the bare boilerplate.
  * - `core` ships with every deployment.
  * - `shop` is the removable demo domain.
- * - `npm run demo:remove` deletes the `shop` group only ({@link demoModuleNames}), or the
+ * - `npm run demo:remove` deletes the `shop` tier only ({@link demoModuleNames}), or the
  *   modules `--modules a,b,c` names ({@link resolveStripModules}).
  *
  * `dependsOn` holds BACKEND module names. One with no FE folder (`addresses`, `audit-logs`) is
@@ -17,7 +18,7 @@
  * (`docs/modules/<module>.md`, "Its neighbourhood"); see `docs/understand/strategic-ddd.md` §2.
  *
  * Read by `eslint.config.ts` (coupling and core-may-not-import-shop), the demo scripts,
- * and the cross-cutting specs. A module with no `module.yaml`, or an invalid `group`, is
+ * and the cross-cutting specs. A module with no `module.yaml`, or tags that carry no single valid tier, is
  * reported in `problems` and fails the module-groups cross-cutting spec.
  */
 
@@ -27,23 +28,26 @@ import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 
-/** The groups a module may declare. */
-export const MODULE_GROUP_NAMES = ['core', 'shop'] as const;
+/** The tiers a module may declare, as `tier:<name>` in its `tags`. */
+export const MODULE_TIER_NAMES = ['empty', 'core', 'shop'] as const;
 
-/** One module's place on the axis. */
-export type ModuleGroup = (typeof MODULE_GROUP_NAMES)[number];
+/** One module's tier. */
+export type ModuleTier = (typeof MODULE_TIER_NAMES)[number];
+
+/** What a tier tag starts with; every other tag is free-form. */
+const TIER_PREFIX = 'tier:';
 
 /**
  * What the loader read from a `src/modules` tree.
  *
  * - `folders`: every module folder on disk.
- * - `groups`: group by module name; a module with a missing or invalid group is absent.
+ * - `tiers`: tier by module name; a module whose tags carry no single valid tier is absent.
  * - `edges`: `dependsOn` by module name; a module with no `dependsOn` is absent.
  * - `problems`: one sentence per module whose `module.yaml` is missing or invalid.
  */
 export interface ModuleManifest {
     folders: string[];
-    groups: Record<string, ModuleGroup>;
+    tiers: Record<string, ModuleTier>;
     edges: Record<string, string[]>;
     problems: string[];
 }
@@ -56,9 +60,9 @@ const REAL_MODULES_ROOT = path.resolve(
     'modules'
 );
 
-/** Whether a value is one of {@link MODULE_GROUP_NAMES}. */
-const isModuleGroup = (value: unknown): value is ModuleGroup =>
-    new Set<unknown>(MODULE_GROUP_NAMES).has(value);
+/** Whether a value is one of {@link MODULE_TIER_NAMES}. */
+const isModuleTier = (value: unknown): value is ModuleTier =>
+    new Set<unknown>(MODULE_TIER_NAMES).has(value);
 
 /** The string items of a YAML value, or none when it is not a list. */
 const stringList = (value: unknown): string[] =>
@@ -72,7 +76,7 @@ const stringList = (value: unknown): string[] =>
  * @returns the manifest; never throws on a missing or invalid file, it lists it in `problems`
  */
 export const loadModuleManifest = (modulesRoot: string): ModuleManifest => {
-    const manifest: ModuleManifest = { folders: [], groups: {}, edges: {}, problems: [] };
+    const manifest: ModuleManifest = { folders: [], tiers: {}, edges: {}, problems: [] };
     const folders = readdirSync(modulesRoot, { withFileTypes: true })
         .filter((entry) => entry.isDirectory())
         .map(({ name }) => name)
@@ -90,26 +94,27 @@ export const loadModuleManifest = (modulesRoot: string): ModuleManifest => {
          * https://eemeli.org/yaml/#yaml-parse
          */
         const fields = parse(readFileSync(file, 'utf8')) as {
-            group?: unknown;
             dependsOn?: unknown;
             tags?: unknown;
         } | null;
-        if (!isModuleGroup(fields?.group)) {
-            manifest.problems.push(
-                `Module "${name}" has no valid group in its module.yaml (${MODULE_GROUP_NAMES.join(' | ')}).`
-            );
-            continue;
-        }
-        // `tags` is informational and optional: nothing reads it, but a non-string item is a typo.
+        // Free-form tags are informational: a non-string item is a typo.
         if (
-            fields.tags !== undefined &&
+            fields?.tags !== undefined &&
             !(Array.isArray(fields.tags) && fields.tags.every((tag) => typeof tag === 'string'))
         ) {
             manifest.problems.push(`Module "${name}" has a "tags" that is not a list of strings.`);
             continue;
         }
-        manifest.groups[name] = fields.group;
-        const dependsOn = stringList(fields.dependsOn);
+        const claims = stringList(fields?.tags).filter((tag) => tag.startsWith(TIER_PREFIX));
+        const tier = claims[0]?.slice(TIER_PREFIX.length);
+        if (claims.length !== 1 || !isModuleTier(tier)) {
+            manifest.problems.push(
+                `Module "${name}" must have exactly one tier tag in its module.yaml tags (${MODULE_TIER_NAMES.map((tierName) => `${TIER_PREFIX}${tierName}`).join(' | ')}).`
+            );
+            continue;
+        }
+        manifest.tiers[name] = tier;
+        const dependsOn = stringList(fields?.dependsOn);
         if (dependsOn.length > 0) manifest.edges[name] = dependsOn;
     }
     return manifest;
@@ -121,8 +126,8 @@ const real = loadModuleManifest(REAL_MODULES_ROOT);
 /** Every FE module folder on disk. */
 export const moduleFolderNames: readonly string[] = real.folders;
 
-/** Every module's group, by name. */
-export const moduleGroups: Record<string, ModuleGroup> = real.groups;
+/** Every module's tier, by name. */
+export const moduleTiers: Record<string, ModuleTier> = real.tiers;
 
 /** Every module's `dependsOn`, by name. */
 export const moduleDependsOn: Record<string, string[]> = real.edges;
@@ -131,14 +136,14 @@ export const moduleDependsOn: Record<string, string[]> = real.edges;
 export const moduleManifestProblems: readonly string[] = real.problems;
 
 /**
- * Every module `npm run demo:remove` deletes by default: the `shop` group. `core` stays.
+ * Every module `npm run demo:remove` deletes by default: the `shop` tier. `core` stays.
  *
- * @param groups - the group map to read; this checkout's by default
+ * @param tiers - the tier map to read; this checkout's by default
  * @returns the module names, in map order
  */
-export const demoModuleNames = (groups: Record<string, ModuleGroup> = moduleGroups): string[] =>
-    Object.entries(groups)
-        .filter(([, group]) => group === 'shop')
+export const demoModuleNames = (tiers: Record<string, ModuleTier> = moduleTiers): string[] =>
+    Object.entries(tiers)
+        .filter(([, tier]) => tier === 'shop')
         .map(([name]) => name);
 
 /**

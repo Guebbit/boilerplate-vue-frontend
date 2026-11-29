@@ -138,21 +138,21 @@ Every diagram under `/modules/` uses this and only this.
 
 ## Every module
 
-One row per domain: its subdomain and its group. Everything countable about a module is read off
+One row per domain: its subdomain and its tier. Everything countable about a module is read off
 the code, not kept here.
 
 One row is worth noticing before you read any page: [`delivery`](./delivery.md) has **no screens
 at all** — its published surface is a component another module mounts. [`payments`](./payments.md)
 has one, the staff page; paying itself is a component too.
 
-**Group** is a second, independent axis from Subdomain: `core` ships with every deployment,
+**Tier** is a second, independent axis from Subdomain: `core` ships with every deployment,
 `shop` is the removable pet-supply demo domain (`npm run demo:remove`). `notes` is `core`, and also the
 module to copy when a new domain starts: [its page](./notes.md) says what it is, the story is
 [Adding & deleting a domain](../understand/modules-adding-and-deleting.md#adding-and-deleting-a-domain), and
-`demo:remove` leaves it standing unless `--modules notes` names it. Every module declares its `group` (and `dependsOn`) in its own `module.yaml`, the same field names the paired backend uses; `scripts/module-manifest.ts` reads them, and
+`demo:remove` leaves it standing unless `--modules notes` names it. Every module declares its tier (a `tier:` tag in `tags`) and its `dependsOn` in its own `module.yaml`, the same field names the paired backend uses; `scripts/module-manifest.ts` reads them, and
 `eslint.config.ts` refuses a `core` module importing a `shop` one.
 
-`module.yaml` may also carry `tags:`, a list of short lowercase words for people: nothing reads it and nothing enforces it (the only check is "a tag is a string").
+`module.yaml` carries its labels in `tags:`. Exactly one is the tier (`tier:core`, `tier:shop` or `tier:empty`); `module-manifest.ts` reads it and refuses a module where it is missing or doubled. Any other tag is a free-form lowercase word for people.
 
 `notes` is unclassified: it is the template a new domain is copied from, not a subdomain.
 
