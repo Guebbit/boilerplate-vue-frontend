@@ -174,7 +174,8 @@ flowchart TD
 ```
 
 "Low stock" is a frontend constant (`LOW_STOCK_THRESHOLD`): the server serves the number
-(`quantityAvailable`, see [inventory](./inventory.md)) and no field says what is low. A preorder's shelf may be empty: its units are claimed against the preorder allowance
+(`quantityAvailable`, see [inventory](./inventory.md)) and no field says what is low. It is not
+the backend's `NODE_LOW_STOCK_THRESHOLD`, which marks staff's restock board: the two are not meant to match. A preorder's shelf may be empty: its units are claimed against the preorder allowance
 (`backorderLimit`, set on the [stock board](./inventory.md)), not the shelf, which the server folds
 into `availability`: a full allowance reads `out_of_stock`. The shopper never sees the allowance. A
 backorder names its day from `availabilityDate`, except when the product sets no `restockDate`:
