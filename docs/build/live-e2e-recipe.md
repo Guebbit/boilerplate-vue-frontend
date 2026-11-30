@@ -94,7 +94,7 @@ export NODE_LEGAL_COUNTRY=IT NODE_SHOP_TIMEZONE=Europe/Rome NODE_VAT_RATE_DEFAUL
 # so a live run cannot send real mail. NODE_MAIL_TRANSPORT=log sends nothing at all, but then
 # no mailed link or code can be read back.
 export NODE_MAIL_TRANSPORT=smtp NODE_SMTP_HOST=127.0.0.1 NODE_SMTP_PORT=1025 \
-       NODE_SMTP_USER=e2e NODE_SMTP_PASS=e2e NODE_SMTP_SENDER='E2E <noreply@example.com>'
+       NODE_SMTP_REQUIRE_TLS=false NODE_SMTP_USER=e2e NODE_SMTP_PASS=e2e NODE_SMTP_SENDER='E2E <noreply@example.com>'
 
 # Volume budgets (see below). The `e2e:live` entry raises the rest while it builds the shop, except the budgets a live spec reads for real.
 export NODE_RATE_LIMIT_MAX=100000 NODE_AUTH_RATE_LIMIT_MAX=1000 NODE_AUTH_RATE_LIMIT_ADDRESS_MAX=1000 \
