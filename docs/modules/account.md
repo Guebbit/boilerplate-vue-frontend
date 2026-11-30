@@ -45,7 +45,7 @@ it before any domain code runs. The 401 answer is `session-refresh.ts`; the lang
 **It also owns what the shell used to show for it.** The terms page (`views/TermsPage.vue`, the
 `StaticTerms` route) and its sign-up checkbox share the Terms version; the idle prompt
 (`components/IdleSessionDialog.vue`) and its `idle-session` words; and the session and OAuth rows of the privacy
-page's cookie table (`components/AccountStorageRows.vue`, through the `privacy-storage` slot). The
+page's cookie table (`components/AccountStorageRows.vue`, filling [`site`](./site.md)'s `privacy-storage` slot). The
 terms page shows who runs the site by rendering the `operator-identity` slot, which [`site`](./site.md) fills.
 
 **One domain, one store per lifecycle.** They split by lifecycle, not by screen: `account-auth` establishes and

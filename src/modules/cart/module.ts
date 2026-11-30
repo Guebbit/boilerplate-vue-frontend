@@ -17,6 +17,25 @@ import { formatCurrency } from '@/infrastructure/utils/formatters.ts';
 import { useAmbientError } from '@/infrastructure/utils/use-ambient-error.ts';
 
 /**
+ * The slot this module's signed-in cart owns. Its name lives here, not in the kernel, so deleting
+ * this folder takes it with it.
+ */
+declare module '@/kernel/slots' {
+    /**
+     * The name belongs to the module being augmented, not to this one: declaration merging only
+     * works against the exact interface it declares.
+     */
+    interface SlotNames {
+        /**
+         * The signed-in cart, above its lines; receives `{ refreshSignal }`, a counter the cart raises
+         * after a refused checkout so a notice reads the account again. `orders` puts the
+         * purchase-hold notice here, so `cart` never imports it (`orders` already imports `cart`).
+         */
+        'cart-notices': true;
+    }
+}
+
+/**
  * The shopping cart, and the checkout that turns it into an order.
  *
  * Other modules reach the cart barrel (`orders` for the reorder button, `wishlist` for its

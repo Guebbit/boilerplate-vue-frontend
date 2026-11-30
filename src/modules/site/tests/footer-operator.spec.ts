@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import type { Ref } from 'vue';
 import FooterOperator from '../components/FooterOperator.vue';
-import { publicConfig } from '@/infrastructure/config.ts';
+import { loadConfig, publicConfig } from '@/infrastructure/config.ts';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { configAnswer } from '../../../../tests/support/unit/config-answer.ts';
@@ -58,6 +58,18 @@ describe('FooterOperator', () => {
         const wrapper = mount(FooterOperator, { global: { plugins: [vuetify, i18n] } });
 
         expect(wrapper.find('[data-test="footer-operator"]').exists()).toBe(false);
+    });
+
+    it('draws the line when its own request for the config is what answers', () => {
+        vi.mocked(loadConfig).mockImplementationOnce(() => {
+            answerConfig(configAnswer({ operator: OPERATOR }));
+            return Promise.resolve(undefined);
+        });
+        const wrapper = mount(FooterOperator, { global: { plugins: [vuetify, i18n] } });
+
+        return flushPromises().then(() => {
+            expect(wrapper.find('[data-test="footer-operator"]').exists()).toBe(true);
+        });
     });
 
     it('prints the legal name and the VAT number', () =>

@@ -30,7 +30,7 @@ The context map is drawn once, in [the whole map](./start.md#the-whole-map).
 
 The catalogue is the supplier the shop's other screens read. Four screens, one store, and no
 arrows out: the two buttons on a product page — **add to cart** and **the heart** — are not
-imported here. The page renders a `product-actions` slot (`src/kernel/slots.ts`) and
+imported here. The page renders a `product-actions` slot (declared in this module's `module.ts`) and
 [`cart`](./cart.md) and [`wishlist`](./wishlist.md) each contribute their button from their own
 manifest, so this module never learns either exists.
 

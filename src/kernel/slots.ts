@@ -8,60 +8,61 @@
  *
  * The composition root collects every enabled module's contributions once
  * (`collectModuleSlots`) and provides them under {@link SLOTS_KEY}; the kernel stays ignorant of
- * Pinia and of what a slot's component does. A slot only earns a name here when a second module
- * needs one — see `docs/understand/layers.md`.
+ * Pinia and of what a slot's component does. It names only the shell's slots and `profile-sections`;
+ * every other slot is named by the module that owns it, in that module's `module.ts`, by
+ * declaration merging into {@link SlotNames} — see `docs/understand/layers.md`. A module that
+ * fills a slot whose owner is not installed fails `type-check-only`, on purpose: the fill has
+ * nowhere to render.
  */
 import { inject } from 'vue';
 import type { Component, InjectionKey } from 'vue';
 
 /**
- * Every slot a module can contribute to, by name. Each slot's owner documents the props its
- * components receive.
- *
- * - `product-actions`: the storefront buttons on the product page; receives `{ product }`.
- * - `product-create-extras`: the product create form, beside its fields; receives
- *   `{ registerAfterCreate }`, a function taking a step to run with the new product's id once it
- *   exists. Stock is not a product field, so `inventory` puts its opening-stock field here.
- * - `availability-watch`: a product view that shows stock (the list, the page) renders
- *   it so the availability of what is on screen is read; receives `{ productIds, staleTime,
- *   withStockCount }` and renders nothing. A slot, not an import, because `inventory` owns the read
- *   and `products` cannot depend on it; the value comes back through the state `products` publishes (`<module>/availability.ts`).
- * - `app-bar`: the shell's app bar, beside the account menu; receives nothing. A contribution
- *   owns its own visibility, because it is mounted for guests too.
- * - `profile-sections`: the profile page's panel grid, between the sessions and the data export;
- *   receives nothing. A contribution is one self-contained panel, so `account` renders the address
- *   book (or any later panel) without knowing which module owns it.
- * - `cart-notices`: the signed-in cart, above its lines; receives `{ refreshSignal }`, a counter the
- *   cart raises after a refused checkout so a notice reads the account again. `orders` puts the
- *   purchase-hold notice here, so `cart` never imports it (`orders` already imports `cart`).
- * - `app-banners`: the shell, inside `<v-main>` above the hero; receives nothing. `account` puts
- *   its verification and staff-enrollment banners here.
- * - `app-dialogs`: the shell, beside `DialogHost`; receives nothing. `account` puts its re-auth
- *   and idle-session dialogs here.
- * - `human-check`: any form view that sends an antibot token; receives nothing and emits
- *   `solved(token: string)`. `antibot` contributes the widget.
- * - `home`: the shell's Home page; receives nothing. `shop` puts the storefront landing here.
- * - `app-footer`: the shell's footer, under the links; receives nothing. `site` puts the operator
- *   line here.
- * - `operator-identity`: `account`'s Terms page, where it says who runs the site; receives
- *   nothing. `site` puts the operator block here.
- * - `privacy-storage`: `site`'s cookies-and-storage table; receives nothing. A contribution is
- *   one `<tbody>` holding the rows of the cookies and storage keys its own module leaves behind.
+ * Every slot a module can contribute to, by name: the shell's and the framework's here, the rest
+ * declared by the module that owns them, in its `module.ts`, by merging into this interface. Each
+ * slot's owner documents the props its components receive.
  */
-export type SlotName =
-    | 'product-actions'
-    | 'product-create-extras'
-    | 'availability-watch'
-    | 'app-bar'
-    | 'profile-sections'
-    | 'cart-notices'
-    | 'app-banners'
-    | 'app-dialogs'
-    | 'human-check'
-    | 'home'
-    | 'app-footer'
-    | 'operator-identity'
-    | 'privacy-storage';
+export interface SlotNames {
+    /**
+     * The shell's app bar, beside the account menu; receives nothing. A contribution owns its own
+     * visibility, because it is mounted for guests too.
+     */
+    'app-bar': true;
+    /**
+     * The profile page's panel grid, between the sessions and the data export; receives nothing. A
+     * contribution is one self-contained panel, so `account` renders the address book (or any
+     * later panel) without knowing which module owns it.
+     */
+    'profile-sections': true;
+    /**
+     * The shell, inside `<v-main>` above the hero; receives nothing. `account` puts its
+     * verification and staff-enrollment banners here.
+     */
+    'app-banners': true;
+    /**
+     * The shell, beside `DialogHost`; receives nothing. `account` puts its re-auth and
+     * idle-session dialogs here.
+     */
+    'app-dialogs': true;
+    /**
+     * Any form view that sends an antibot token; receives nothing and emits `solved(token:
+     * string)`. `antibot` contributes the widget.
+     */
+    'human-check': true;
+    /**
+     * The shell's Home page; receives nothing. `shop` puts the storefront landing here.
+     */
+    home: true;
+    /**
+     * The shell's footer, under the links; receives nothing. `site` puts the operator line here.
+     */
+    'app-footer': true;
+}
+
+/**
+ * The name of any slot: the kernel's own and every one a module merged into {@link SlotNames}.
+ */
+export type SlotName = keyof SlotNames;
 
 /**
  * The collected contributions: slot name to the components every enabled module put there, in

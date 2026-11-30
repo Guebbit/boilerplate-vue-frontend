@@ -61,7 +61,7 @@ Method, path pattern, response schema and owning module of every operation: `con
 
 #### Slots
 
-Contributes `human-check` and `privacy-storage` (see `src/kernel/slots.ts`). It owns no slot.
+Contributes `human-check` (declared in `src/kernel/slots.ts`) and `privacy-storage` (declared by [`site`](./site.md) in its `module.ts`). It owns no slot.
 
 ## Libraries
 

@@ -37,7 +37,10 @@ while the move itself is a wishlist endpoint and this store is only asked to ref
 
 The product page's "add to cart" arrives the other way round. This module's manifest contributes
 `components/AddToCartButton.vue` to the `product-actions` slot that [`products`](./products.md)
-owns (see `src/kernel/slots.ts`), so `products` never imports the cart and the graph stays a DAG.
+owns and declares in its `module.ts`, so `products` never imports the cart and the graph stays a DAG.
+
+It also fills [`site`](./site.md)'s `privacy-storage` slot with its storage rows
+(`components/CartStorageRows.vue`).
 
 [`delivery`](./delivery.md): the checkout mounts `ShippingSelector` and never learns what a
 shipping rate is. [`products`](./products.md): the page holds lines as ids only and joins them to their product records in one `POST /products/search`

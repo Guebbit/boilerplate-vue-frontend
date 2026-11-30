@@ -8,6 +8,24 @@ import type { AppModule } from '@/kernel/registry';
 import routes from './routes';
 
 /**
+ * The slot this module's cookies-and-storage table owns. Its name lives here, not in the kernel, so
+ * deleting this folder takes it with it.
+ */
+declare module '@/kernel/slots' {
+    /**
+     * The name belongs to the module being augmented, not to this one: declaration merging only
+     * works against the exact interface it declares.
+     */
+    interface SlotNames {
+        /**
+         * `site`'s cookies-and-storage table; receives nothing. A contribution is one `<tbody>` holding
+         * the rows of the cookies and storage keys its own module leaves behind.
+         */
+        'privacy-storage': true;
+    }
+}
+
+/**
  * The operator's identity (`GET /config`, `operator`) and the pages that need it: the privacy page,
  * the legal notice, the footer line and the block on `account`'s terms page.
  *

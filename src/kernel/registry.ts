@@ -327,7 +327,8 @@ export interface AppModule {
     tours?: AppTourStep[];
 
     /**
-     * Components this domain contributes to slots another module owns — see `kernel/slots.ts`.
+     * Components this domain contributes to slots another module owns. The owner declares the slot's name:
+     * `kernel/slots.ts` for the shell's, its own `module.ts` for the rest.
      * Contributed here, not imported by the owner, so the owning view never learns who fills it.
      */
     slots?: Slots;

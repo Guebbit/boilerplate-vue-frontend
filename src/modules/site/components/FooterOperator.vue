@@ -8,12 +8,19 @@
  */
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { publicConfig } from '@/infrastructure/config.ts';
+import { loadConfig, publicConfig } from '@/infrastructure/config.ts';
 
 /**
  * Translation function for the line.
  */
 const { t } = useI18n();
+
+/**
+ * Asks for the config, which dedupes against the boot-time load: a page opened directly may render
+ * before that request has answered.
+ */
+// eslint-disable-next-line @typescript-eslint/no-floating-promises -- loadConfig never rejects (it logs and leaves the config empty)
+void loadConfig();
 
 /**
  * The line's text.

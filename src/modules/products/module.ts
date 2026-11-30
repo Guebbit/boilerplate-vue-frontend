@@ -9,6 +9,37 @@ import type { AppModule } from '@/kernel/registry';
 import routes from './routes';
 
 /**
+ * The slots this module's views own. Their names live here, not in the kernel, so deleting this
+ * folder takes them with it.
+ */
+declare module '@/kernel/slots' {
+    /**
+     * The name belongs to the module being augmented, not to this one: declaration merging only
+     * works against the exact interface it declares.
+     */
+    interface SlotNames {
+        /**
+         * The storefront buttons on the product page; receives `{ product }`.
+         */
+        'product-actions': true;
+        /**
+         * The product create form, beside its fields; receives `{ registerAfterCreate }`, a
+         * function taking a step to run with the new product's id once it exists. Stock is not a
+         * product field, so `inventory` puts its opening-stock field here.
+         */
+        'product-create-extras': true;
+        /**
+         * A product view that shows stock (the list, the page) renders it so the availability of
+         * what is on screen is read; receives `{ productIds, staleTime, withStockCount }` and
+         * renders nothing. A slot, not an import, because `inventory` owns the read and `products`
+         * cannot depend on it; the value comes back through the state `products` publishes
+         * (`<module>/availability.ts`).
+         */
+        'availability-watch': true;
+    }
+}
+
+/**
  * The product catalogue: a public list and detail, plus admin create and edit.
  *
  * Storefront buttons arrive by contribution, not import: the product page hosts a

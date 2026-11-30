@@ -213,8 +213,8 @@ The modules that offer **state access** are the ones siblings read or ask to cha
 use a **component** or a **schema** are answering a narrower question, and are the better shape for
 a caller to reach for first: `PaymentPanel` renders a payment without its caller learning what a
 provider is. The client's other way to let one module serve another without a barrel is the slot
-(`src/kernel/slots.ts`): the contributor's manifest puts a component where the owner asked for one,
-and the owner imports nothing.
+(`src/kernel/slots.ts`): the owner names it in its own `module.ts`, the contributor's manifest
+puts a component there, and the owner imports nothing.
 
 ---
 
