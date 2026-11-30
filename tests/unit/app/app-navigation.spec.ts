@@ -1,4 +1,4 @@
-// requires-module: notes, users
+// requires-module: notes
 /**
  * App navigation.
  *
@@ -80,9 +80,9 @@ const routeAccess: Record<string, RouteAccess | undefined> = {
 
 /** The permission each route declares, where it declares one. */
 const routePermission: Record<string, RoutePermission | undefined> = {
-    StaffThing: ['read', 'User'],
-    GroupedFirst: ['assign', 'Role'],
-    GroupedSecond: ['assign', 'Role'],
+    StaffThing: ['create', 'Note'],
+    GroupedFirst: ['update', 'Note'],
+    GroupedSecond: ['update', 'Note'],
     OthersThing: ['display', 'Note']
 };
 
@@ -335,7 +335,7 @@ describe('Navigation', () => {
 
     it('shows a staff entry to whoever holds the rule it declares', () => {
         session.isAuth.value = true;
-        held.value = ['read User'];
+        held.value = ['create Note'];
 
         const { text } = mountNav();
 
@@ -357,7 +357,7 @@ describe('Navigation', () => {
 
     it('lists the drawer sections in kernel order: main, then account, then staff', () => {
         session.isAuth.value = true;
-        held.value = ['read User'];
+        held.value = ['create Note'];
 
         const text = mountNav().wrapper.find('#app-drawer').text();
 
@@ -372,7 +372,7 @@ describe('Navigation', () => {
     describe('a menu group', () => {
         beforeEach(() => {
             session.isAuth.value = true;
-            held.value = ['assign Role'];
+            held.value = ['update Note'];
         });
 
         it('draws its heading once above the first of a run of neighbours, in the menu', () => {
@@ -669,7 +669,7 @@ describe('Navigation', () => {
         expect(mountNav().wrapper.find('[data-test="admin-menu"]').exists()).toBe(false);
 
         session.isAuth.value = true;
-        held.value = ['read User'];
+        held.value = ['create Note'];
         const { wrapper } = mountNav();
 
         expect(wrapper.find('[data-test="admin-menu"]').attributes('aria-label')).toBe(
@@ -692,7 +692,7 @@ describe('Navigation', () => {
         expect(guest.find('[data-test="drawer-section-admin"]').exists()).toBe(false);
 
         session.isAuth.value = true;
-        held.value = ['read User'];
+        held.value = ['create Note'];
         const admin = mountNav().wrapper;
         expect(admin.findAll('#app-drawer .v-list-subheader').map((h) => h.text())).toEqual([
             'navigation.section-main',

@@ -1,4 +1,4 @@
-// requires-module: account, users
+// requires-module: notes
 /**
  * Property-based tests — `src/infrastructure/utils/uploads.ts`, split from
  * `formatters.property.spec.ts` because the accepted types are the generated contract's
