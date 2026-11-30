@@ -137,6 +137,14 @@ refused. A machine format (a chart source, a `YYYY-MM-DD` input value) takes a r
 `Collator`, `Segmenter`, `PluralRules` and `Locale` format nothing and are allowed. Tests are out of
 scope.
 
+### The glued-translation ban
+
+A sentence is one message. `t('a') + x` and `` `${t('a')}: ${x}` `` fix the order and the
+punctuation in code, where a translator cannot move them. The ban is `no-restricted-syntax` in
+scripts and `vue/no-restricted-syntax` in templates, from `bannedGluedTranslations` in
+`scripts/eslint/ui-guidelines-config.ts`. The fix is one message with named arguments; a
+translated piece may be one of them (`t('a.line', { reason: t('a.reason') })`).
+
 ## The invasive-CSS scan
 
 One scanner, `scripts/audit/css-invasive/scan.ts`, holds every check on CSS that overrides

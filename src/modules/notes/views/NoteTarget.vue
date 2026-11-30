@@ -182,7 +182,7 @@ const asideFields = computed<DetailFieldRow[]>(() => [
             <template #hero>
                 <ItemDetailHero
                     :title="heroTitle"
-                    :description="formatText(currentNote?.ownerName)"
+                    :description="formatText(currentNote?.userId)"
                     :eyebrow="id"
                 >
                     <template #icon><NotebookPen :size="32" /></template>
@@ -207,7 +207,7 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                     />
                     <ItemDetailField
                         :label="t('note-target-page.label-owner')"
-                        :value="currentNote.ownerName"
+                        :value="currentNote.userId"
                         :icon="User"
                     />
                     <ItemDetailField
@@ -255,7 +255,7 @@ const asideFields = computed<DetailFieldRow[]>(() => [
             <template #aside>
                 <RecordAsideCard
                     :title="heroTitle"
-                    :description="formatText(currentNote?.ownerName)"
+                    :description="formatText(currentNote?.userId)"
                     accent="secondary"
                     :fields="asideFields"
                 >

@@ -46,7 +46,7 @@ flowchart TB
     subgraph REV["2 · Review: the AI skill"]
         direction TB
         G["Step 0: what the other layers gate<br/>+ is the capture fresh?"] --> H["plan batches<br/>(token estimate per tile)"]
-        H --> I["one reviewer per batch<br/>reads PNG + .vue source<br/>checklist D1–D16"]
+        H --> I["one reviewer per batch<br/>reads PNG + .vue source<br/>checklist D1–D17"]
         I --> J["consistency pass<br/>compares the screen inventories"]
         J --> K["adversarial verifier<br/>tries to refute each finding"]
         K --> L["citation check script<br/>(deterministic)"]
@@ -122,7 +122,7 @@ least one. Both limits are constants in `scripts/audit/design-manual/scripts/sti
 
 ## The checklist
 
-D1–D16, in `scripts/audit/design-manual/SKILL.md` (the text lives there once). A reviewer may add
+D1–D17, in `scripts/audit/design-manual/SKILL.md` (the text lives there once). A reviewer may add
 an item if it names its anchor.
 
 | Id  | Item                                  | Id  | Item                         |
@@ -135,6 +135,7 @@ an item if it names its anchor.
 | D6  | Sticky CTA on long forms and checkout | D14 | Image crop and aspect        |
 | D7  | Truncation that loses meaning         | D15 | Form ergonomics on phone     |
 | D8  | Same component, same look             | D16 | Feedback after actions       |
+|     |                                       | D17 | Modal or inline              |
 
 Every ISSUE names an **anchor** (a precedent elsewhere in the app, a named rule, or a task that
 fails), a severity (S1 blocks, S2 slows, S3 polish), and one of four verdicts: ISSUE, OK,

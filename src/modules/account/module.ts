@@ -15,6 +15,24 @@ import { persistLocalePreference } from './locale-preference';
 import routes from './routes';
 
 /**
+ * The slot this module's Terms page owns. Its name lives here, not in the kernel, so deleting this
+ * folder takes it with it.
+ */
+declare module '@/kernel/slots' {
+    /**
+     * The name belongs to the module being augmented, not to this one: declaration merging only
+     * works against the exact interface it declares.
+     */
+    interface SlotNames {
+        /**
+         * `account`'s Terms page, where it says who runs the site; receives nothing. `site` puts the
+         * operator block here.
+         */
+        'operator-identity': true;
+    }
+}
+
+/**
  * How this module proves a session to the shell. Each member reads the credential store inside the
  * call, never at module scope: the manifest is read before Pinia is installed.
  */

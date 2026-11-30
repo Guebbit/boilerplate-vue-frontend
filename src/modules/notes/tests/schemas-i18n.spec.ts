@@ -50,4 +50,15 @@ describe('note schema messages', () => {
             );
         });
     });
+
+    it("reads an untouched form as the required messages, never the parser's own wording", () => {
+        expect(
+            noteFormSchema
+                .safeParse({})
+                .error?.issues.map(({ message }: { message: string }) => message)
+        ).toEqual([
+            enMessages['note-form']['title-required'],
+            enMessages['note-form']['body-required']
+        ]);
+    });
 });

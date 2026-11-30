@@ -73,14 +73,15 @@ Each check reads boxes, not the scrollbar. Vuetify sets `html { overflow-x: hidd
 too-wide element is cut off and unreachable, not scrolled to: a check that waits for the page to
 scroll sideways finds nothing.
 
-| Check         | Fails when                                                                                      | Severity            |
-| ------------- | ----------------------------------------------------------------------------------------------- | ------------------- |
-| `overflow`    | an element's right edge is past the viewport; named where content leaves its container          | blocking            |
-| `overlay-fit` | an open dialog, menu or drawer does not fit inside the screen                                   | blocking            |
-| `clipped`     | a box cuts text or a control (media is advisory; ellipsis is by design in normal mode)          | blocking · advisory |
-| `covered`     | a control's centre is under another element, or only a box the user cannot scroll would show it | blocking            |
-| `input-font`  | a field is under 16 px at a phone width (iOS zooms the page on focus)                           | blocking            |
-| `scroll-x`    | a container still scrolls sideways at a phone width (reflow was lost there)                     | advisory            |
+| Check         | Fails when                                                                                                                            | Severity            |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| `overflow`    | an element's right edge is past the viewport; named where content leaves its container                                                | blocking            |
+| `overlay-fit` | an open dialog, menu or drawer does not fit inside the screen                                                                         | blocking            |
+| `clipped`     | a box cuts text or a control (media is advisory; ellipsis is by design in normal mode)                                                | blocking · advisory |
+| `covered`     | a control's centre is under another element, or only a box the user cannot scroll would show it                                       | blocking            |
+| `input-font`  | a field is under 16 px at a phone width (iOS zooms the page on focus)                                                                 | blocking            |
+| `scroll-x`    | a container still scrolls sideways at a phone width (reflow was lost there)                                                           | advisory            |
+| `raw-text`    | the page shows `NaN`, `undefined`, `[object Object]` or a message key instead of its translation (code and `translate="no"` excepted) | blocking            |
 
 Details that matter when a finding looks wrong:
 

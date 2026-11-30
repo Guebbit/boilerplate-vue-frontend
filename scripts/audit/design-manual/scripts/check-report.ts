@@ -42,8 +42,8 @@ export interface CheckResult {
     failures: CitationFailure[];
 }
 
-/** The checklist ids the review is built on: D1–D16. */
-const CHECKLIST_ITEM = /^D(?:[1-9]|1[0-6])$/;
+/** The checklist ids the review is built on: D1–D17. */
+const CHECKLIST_ITEM = /^D(?:[1-9]|1[0-7])$/;
 
 /** A reviewer-added item: `+ <name> — <anchor>`. The anchor is what makes it more than taste. */
 const ADDED_ITEM = /^\+\s*\S.*\s—\s*\S/;
@@ -129,7 +129,7 @@ const checkRow = (
 
     const item = cell('item');
     if (!CHECKLIST_ITEM.test(item) && !ADDED_ITEM.test(item))
-        fail('item', `${item || '(empty)'} is neither D1–D16 nor "+ name — anchor"`);
+        fail('item', `${item || '(empty)'} is neither D1–D17 nor "+ name — anchor"`);
 
     if (!/^S[1-3]$/.test(cell('severity')))
         fail('severity', `${cell('severity') || '(empty)'} is not S1–S3`);

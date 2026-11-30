@@ -16,7 +16,7 @@ A signed-in user's own notes: list, write, publish, archive. Also the module to 
 | Fact          | This module                                                                |
 | ------------- | -------------------------------------------------------------------------- |
 | **Subdomain** | none — it is the template a domain is copied from                          |
-| **Group**     | `core`                                                                     |
+| **Tier**      | `core`                                                                     |
 | **Stores**    | `notes`                                                                    |
 | **Publishes** | the barrel: the store, the enums, the domain rules and `NoteStatusActions` |
 

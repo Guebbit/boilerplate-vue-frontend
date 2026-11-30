@@ -46,9 +46,10 @@ release is found without a new release. There is no `latest` before the first re
 
 ## Tier images
 
-The `core` and `demo-shop` branches also publish an image on every green push, by a path that has nothing
-to do with a release: the `publish-image` job in `ci.yml`. It pushes `boilerplate-frontend:<branch>-<sha>`
-and the moving `boilerplate-frontend:<branch>`, with no git tag and no GitHub Release. `release.yml` and the
+A repository whose `vars.PUBLISH_IMAGE` is `true` (core and the shop, not the empty tier) also publishes an
+image on every green push to `main`, by a path that has nothing to do with a release: the `publish-image` job
+in `ci.yml`. It pushes `<repository name>:<sha>` and the moving `<repository name>:latest`, with no git tag and
+no GitHub Release. `release.yml` and the
 `vX` and `latest` tags above are not involved.
 
 - It needs the registry settings: the variable `IMAGE_REGISTRY` (host and namespace), the variable

@@ -1,3 +1,3 @@
-group: core
+tags: [tier:core]
 dependsOn:
     - users

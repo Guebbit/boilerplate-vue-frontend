@@ -44,6 +44,12 @@ describe('trackedTargets', () => {
         expect(targets.has('gone.ts.md')).toBe(false);
     });
 
+    it('does not resolve a file deleted from the tree but not yet staged', async () => {
+        await rm(path.join(root, 'src/kept.ts'));
+
+        expect(trackedTargets(root).targets.has('src/kept.ts')).toBe(false);
+    });
+
     it('keeps `.2brain` out of the tracked roots', () => {
         expect(trackedTargets(root).roots.has('.2brain')).toBe(false);
     });

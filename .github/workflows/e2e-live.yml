@@ -36,10 +36,9 @@ name: E2E (live backend)
 #      `tests/integration/scenarios/shop.test.ts` says whether its seeded scenario still offers
 #      every row the modules promise.
 
-# Tiers: the schedule tests `demo-shop` only (the full tree, which holds all of core's code too: every fix
-# flows main → core → demo-shop; the empty `main` has nothing to test), pairing it with the backend's
-# `demo-shop`. A schedule runs on the default branch, so it names the tier; a manual run or a call from
-# `ci.yml` uses the branch it is on. docs/build/fork-tiers.md
+# Each tier is its own repository, so the schedule tests the default branch of the repository it runs in,
+# pairing it with the default branch of `vars.SPEC_SIBLING_REPO`. A tree with no Cypress specs skips every
+# job. docs/build/fork-tiers.md
 
 on:
     # Called by ci.yml as a required job — see that file's `test-e2e-live`.
@@ -55,8 +54,8 @@ on:
                 default: 'jwt'
     schedule:
         # 03:15 UTC — before mutation.yml (03:30), so the two nightlies do not compete for
-        # runners. Kept alongside the PR gate: this answers "does demo-shop still agree with the
-        # backend's demo-shop", which no PR run can, because the backend moves on its own.
+        # runners. Kept alongside the PR gate: this answers "does this tier still agree with the
+        # backend's", which no PR run can, because the backend moves on its own.
         - cron: '15 3 * * *'
     workflow_dispatch:
         inputs:
@@ -135,12 +134,13 @@ env:
     NODE_CORS_ORIGIN: http://localhost:8085
     # Where mailed links point — the preview, so a spec can open the link it read.
     NODE_FRONTEND_URL: http://localhost:8085
-    # Mail goes to the Mailpit service above: plain SMTP on 1025 (the backend only
-    # negotiates TLS on 465/587), throwaway credentials Mailpit accepts.
+    # Mail goes to the Mailpit service above: plain SMTP on 1025, so the backend's default
+    # (refuse to send without TLS) is switched off; throwaway credentials Mailpit accepts.
     NODE_MAIL_TRANSPORT: smtp
     # `e2e:serve` and `e2e:live` refuse any host but localhost, 127.0.0.1, ::1 or mailpit.
     NODE_SMTP_HOST: 127.0.0.1
     NODE_SMTP_PORT: '1025'
+    NODE_SMTP_REQUIRE_TLS: 'false'
     NODE_SMTP_USER: ci
     NODE_SMTP_PASS: ci-not-a-secret
     NODE_SMTP_SENDER: 'CI <noreply@example.com>'
@@ -198,6 +198,27 @@ env:
     E2E_PAYMENT_WEBHOOK_SECRET: ci-not-a-secret-payment-webhook
 
 jobs:
+    # Whether this tree has Cypress specs. One workflow file serves every tier, and a tree with none has no
+    # browser journey to run: the jobs that drive Cypress are SKIPPED there, not failed. `git ls-files` reads
+    # the index, so nothing but the checkout is needed. docs/build/fork-tiers.md
+    detect-specs:
+        runs-on: ubuntu-latest
+        timeout-minutes: 2
+        permissions:
+            contents: read
+        outputs:
+            cypress: ${{ steps.detect.outputs.cypress }}
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Look for Cypress specs
+              id: detect
+              run: |
+                  if git ls-files -- '*.cy.ts' | grep -q .; then echo "cypress=true" >> "$GITHUB_OUTPUT"; else echo "cypress=false" >> "$GITHUB_OUTPUT"; fi
+
     # Decides the tier: a tag expression means the per-push smoke run (one job, short budget);
     # none means the nightly (a matrix, longer budget per job). Kept in one place so the matrix
     # and the timeout cannot disagree about which tier this is.
@@ -221,20 +242,16 @@ jobs:
             mailpit-image: ${{ steps.images.outputs.mailpit }}
             umami-image: ${{ steps.images.outputs.umami }}
         steps:
-            # The tier branch of the backend: the nightly's `demo-shop`, else this run's own branch (a pull
-            # request's base), else the backend's default branch.
+            # The backend's default branch: each tier is its own repository, so the pair is the repository.
             - name: Resolve the paired backend commit
               id: backend
               env:
                   REPOSITORY: ${{ vars.SPEC_SIBLING_REPO || 'Guebbit/boilerplate-node-backend' }}
                   TOKEN: ${{ secrets.SPEC_SIBLING_TOKEN || github.token }}
-                  TIER: ${{ github.event_name == 'schedule' && 'demo-shop' || github.base_ref || github.ref_name }}
               run: |
                   url="https://x-access-token:${TOKEN}@github.com/${REPOSITORY}.git"
-                  # `ls-remote <url> <ref>` prints `<sha> <ref>` for a match and nothing for none.
-                  sha=$(git ls-remote "$url" "refs/heads/${TIER}" | cut -f1 || true)
-                  # No such branch over there: `HEAD` is the remote's default branch.
-                  test -n "$sha" || sha=$(git ls-remote "$url" HEAD | cut -f1 || true)
+                  # `ls-remote <url> HEAD` prints `<sha> HEAD`: the remote's default branch.
+                  sha=$(git ls-remote "$url" HEAD | cut -f1 || true)
                   test -n "$sha" || { echo "::error::could not resolve the sibling's branch"; exit 1; }
                   echo "sha=${sha}" >> "$GITHUB_OUTPUT"
 
@@ -298,7 +315,9 @@ jobs:
                   fi
 
     test-e2e-live:
-        needs: plan
+        # `plan` always runs, so the matrix it hands over is always valid; the job is what is skipped.
+        needs: [plan, detect-specs]
+        if: needs.detect-specs.outputs.cypress == 'true'
         runs-on: ubuntu-latest
         # Per tier — see `plan`. Not a literal: 15 is the smoke budget, 150 one nightly slice.
         timeout-minutes: ${{ fromJSON(needs.plan.outputs.timeout) }}
@@ -423,7 +442,6 @@ jobs:
             - name: Checkout frontend
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  ref: ${{ github.event_name == 'schedule' && 'demo-shop' || '' }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: Setup Node

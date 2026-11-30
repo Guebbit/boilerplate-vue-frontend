@@ -89,11 +89,11 @@
         "stat-uptime": "Uptime",
         "stat-heap": "Heap",
         "stat-requests": "Richieste",
-        "stat-errors-suffix": "errori",
+        "stat-errors": "{count} errore | {count} errori",
         "stat-sse-clients": "Client SSE",
         "empty-metrics": "Nessun evento di metriche",
         "connection-status": "Stato della connessione: {status}",
-        "feed-summary": "{count} eventi ricevuti — ultimo: {kind} alle {time}"
+        "feed-summary": "{count} evento ricevuto — ultimo: {kind} alle {time} | {count} eventi ricevuti — ultimo: {kind} alle {time}"
     },
     "navigation": {
         "label-admin": "Admin",

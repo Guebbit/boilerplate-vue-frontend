@@ -33,6 +33,24 @@ export const bannedLayoutReads = [
 ];
 
 /**
+ * A translated sentence glued from pieces: `t('a') + x`, `` `${t('a')}: ${x}` ``. The order and the
+ * punctuation are then fixed in code, so a translator cannot reorder them. Put the whole sentence
+ * in one message with named arguments. Source: impeccable `clarify`
+ * (https://github.com/pbakaus/impeccable, v4.11.0); vue-i18n named interpolation.
+ * Shared by every `src/**` block that sets `no-restricted-syntax`, and by the template ban below.
+ */
+export const bannedGluedTranslations = [
+    "BinaryExpression[operator='+']",
+    'TemplateLiteral'
+].flatMap((glue) =>
+    ['callee.name', 'callee.property.name'].map((callee) => ({
+        selector: String.raw`${glue} > CallExpression[${callee}=/^\$?t$/]`,
+        message:
+            'A translated sentence glued from pieces cannot be reordered by a translator. Put the whole sentence in one message with named arguments.'
+    }))
+);
+
+/**
  * Hand-rolled locale formatting: dates, numbers, lists and units are formatted by the doors in
  * {@link LOCALE_FORMAT_DOORS}, which read the user's locale. WIG:126-127.
  * `Collator`, `Segmenter`, `PluralRules`, `Locale` and the like format nothing: not listed.
@@ -171,7 +189,7 @@ export const uiGuidelinesConfig = (
         ignores: ['src/**/__tests__/**', 'src/**/tests/**', 'src/**/*.spec.ts'],
         rules: {
             'no-restricted-properties': ['error', ...bannedLocaleProperties],
-            'vue/no-restricted-syntax': ['error', ...bannedLocaleSyntax]
+            'vue/no-restricted-syntax': ['error', ...bannedLocaleSyntax, ...bannedGluedTranslations]
         }
     },
 

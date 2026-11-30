@@ -113,7 +113,7 @@ const closedLocales = computed(() =>
         .filter(({ tag }) => !openTags.includes(tag))
         .map(({ tag, nativeName, active = true }) => ({
             tag,
-            title: active ? nativeName : `${nativeName} (${t('translation-tabs.draft')})`
+            title: active ? nativeName : t('translation-tabs.draft-title', { name: nativeName })
         }))
 );
 
@@ -155,9 +155,11 @@ const handlePick = (tag: string | null) => {
                     :model-value="Boolean(errorCounts[locale.tag])"
                     :content="errorCounts[locale.tag]"
                     :label="
-                        t('translation-tabs.error-count', {
-                            count: errorCounts[locale.tag] ?? 0
-                        })
+                        t(
+                            'translation-tabs.error-count',
+                            { count: errorCounts[locale.tag] ?? 0 },
+                            errorCounts[locale.tag] ?? 0
+                        )
                     "
                     color="error"
                     :data-test="errorCounts[locale.tag] ? 'translation-tab-error-badge' : undefined"

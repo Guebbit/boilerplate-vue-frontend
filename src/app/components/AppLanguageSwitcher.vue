@@ -61,7 +61,14 @@ const focusFirstItemOnOpen = () => {
                 variant="text"
                 class="hidden px-2 sm:inline-flex"
                 data-test="language-switcher"
-                :aria-label="`${t('navigation.label-language')}: ${locale.toUpperCase()}${isDraft(locale) ? ` ${t('navigation.label-draft-language')}` : ''}`"
+                :aria-label="
+                    t(
+                        isDraft(locale)
+                            ? 'navigation.label-language-current-draft'
+                            : 'navigation.label-language-current',
+                        { code: locale.toUpperCase() }
+                    )
+                "
             >
                 <Languages :size="18" class="mr-1" aria-hidden="true" />
                 {{ locale.toUpperCase() }}

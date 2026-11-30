@@ -401,6 +401,44 @@ const findScrollX = (page: Page): Hit[] =>
             detail: `scrolls sideways by ${String(element.scrollWidth - element.clientWidth)} px`
         }));
 
+/** A value a binding failed to turn into text: a missing number, an `undefined`, an object. */
+const BROKEN_VALUE = /\b(?:NaN|undefined)\b|\[object Object\]/;
+
+/**
+ * A whole text that reads as a message key (`orders-page.empty-title`): the translation was never
+ * found. Keys here are kebab case, so a hyphen is required; `example.com` is not a key.
+ */
+const MESSAGE_KEY = /^[\da-z]+(?:[-_][\da-z]+)*(?:\.[\da-z]+(?:[-_][\da-z]+)*)+$/;
+
+/**
+ * Where text is shown as written, so a broken value or a key there may be the content itself: code,
+ * and an id or code marked `translate="no"` (a message key on the dictionary board).
+ */
+const VERBATIM = 'code, pre, kbd, samp, textarea, script, style, [translate="no"]';
+
+/**
+ * Text a broken binding left on the page: `NaN`, `undefined`, `[object Object]`, or a message key
+ * shown instead of its translation. Screen-reader-only text counts too: it is read out.
+ */
+const findRawText = (page: Page): Hit[] => {
+    const walker = page.win.document.createTreeWalker(page.win.document.body, NodeFilter.SHOW_TEXT);
+    const hits: Hit[] = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const element = node.parentElement;
+        const text = (node.textContent ?? '').trim();
+        if (!element || !text || inHiddenSubtree(element) || element.closest(VERBATIM)) continue;
+        const broken = BROKEN_VALUE.exec(text)?.[0];
+        const key = MESSAGE_KEY.test(text) && text.includes('-') ? text : undefined;
+        if (broken ?? key)
+            hits.push({
+                check: 'raw-text',
+                element,
+                detail: broken ? `shows "${broken}"` : `shows the message key "${text}"`
+            });
+    }
+    return hits;
+};
+
 /** The topmost open dialog, menu or temporary drawer: while one is up, only it is in reach. */
 const modalScope = (win: Window): Element | undefined => {
     const open = win.document.querySelectorAll(
@@ -603,6 +641,9 @@ const runCheck = (check: LayoutCheckId, page: Page, mode: LayoutMode): Hit[] => 
         case 'scroll-x': {
             return findScrollX(page);
         }
+        case 'raw-text': {
+            return findRawText(page);
+        }
     }
 };
 
@@ -616,6 +657,7 @@ const ORDER: readonly LayoutCheckId[] = [
     'clipped',
     'input-font',
     'scroll-x',
+    'raw-text',
     'covered'
 ];
 

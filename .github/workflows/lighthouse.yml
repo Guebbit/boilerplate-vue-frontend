@@ -9,10 +9,9 @@ name: Lighthouse (nightly)
 # Nightly and advisory rather than a merge gate: only structural findings (layout shift, weighted
 # best-practices and SEO audits, no outside request) turn it red. Timing is a warning row.
 
-# Tiers: the schedule tests `demo-shop` only (the full tree, which holds all of core's code too: every fix
-# flows main → core → demo-shop; the empty `main` has nothing to test), pairing it with the backend's
-# `demo-shop`. A schedule runs on the default branch, so it names the tier; a manual run or a call from
-# `ci.yml` uses the branch it is on. docs/build/fork-tiers.md
+# Each tier is its own repository, so the schedule tests the default branch of the repository it runs in,
+# pairing it with the default branch of `vars.SPEC_SIBLING_REPO`. A tree with no Cypress specs skips the
+# run. docs/build/fork-tiers.md
 
 on:
     schedule:
@@ -38,7 +37,30 @@ concurrency:
     cancel-in-progress: true
 
 jobs:
+    # Whether this tree has Cypress specs. One workflow file serves every tier, and a tree with none has no
+    # browser journey to run: the jobs that drive Cypress are SKIPPED there, not failed. `git ls-files` reads
+    # the index, so nothing but the checkout is needed. docs/build/fork-tiers.md
+    detect-specs:
+        runs-on: ubuntu-latest
+        timeout-minutes: 2
+        permissions:
+            contents: read
+        outputs:
+            cypress: ${{ steps.detect.outputs.cypress }}
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Look for Cypress specs
+              id: detect
+              run: |
+                  if git ls-files -- '*.cy.ts' | grep -q .; then echo "cypress=true" >> "$GITHUB_OUTPUT"; else echo "cypress=false" >> "$GITHUB_OUTPUT"; fi
+
     lighthouse:
+        needs: detect-specs
+        if: needs.detect-specs.outputs.cypress == 'true'
         runs-on: ubuntu-latest
         timeout-minutes: 30
         permissions:
@@ -59,7 +81,6 @@ jobs:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  ref: ${{ github.event_name == 'schedule' && 'demo-shop' || '' }}
                   persist-credentials: false
 
             - name: Checkout and install paired backend
@@ -68,7 +89,6 @@ jobs:
                   repository: ${{ vars.SPEC_SIBLING_REPO || 'Guebbit/boilerplate-node-backend' }}
                   token: ${{ secrets.SPEC_SIBLING_TOKEN || github.token }}
                   path: .backend
-                  ref: ${{ github.event_name == 'schedule' && 'demo-shop' || '' }}
 
             - name: Install dependencies
               run: CYPRESS_INSTALL_BINARY=0 npm ci

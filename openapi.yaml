@@ -14,21 +14,20 @@ info:
     Language: every endpoint honours `Accept-Language` (q-weights and region tags
     included). One language is picked per request, from the languages switched on in
     `GET /locales` (and, for that staff preview, the draft asked for), and it selects the language of user-facing copy and of translated entity
-    fields (a product's `title`, `description`) — `errors[].message` — never the response shape, the status code, or a machine-readable field such
+    fields (a record's `title`, `description`) — `errors[].message` — never the response shape, the status code, or a machine-readable field such
     as `errors[].code`. A message the API has no wording for in that language falls back to
     the default language, one message at a time. An unknown or switched-off language falls
     back instead of erroring; `Content-Language` states the language picked, the audience the
     answer is written for (RFC 9110 section 8.5), and `Vary: Accept-Language` is set with it.
-    Exception: a read whose answer carries no words in any language (`GET /config`, `/shop`,
-    `/payments/methods`, `/delivery/methods`, `/products/facets`, and the `/locales` reads) is
+    Exception: a read whose answer carries no words in any language (`GET /config`, the `/locales`
+    reads, and any module's read that says so on its own route) is
     the same for every caller. Its success sets neither header, and a shared cache keeps one
     copy; the two dictionary reads (`/locales/{locale}/messages` and `/dictionary`) name the
     language of the path in `Content-Language`. A refusal on those routes is still translated,
     so it carries both.
     One exception, for staff: a caller allowed to read draft languages (`display:Locale`) whose
-    FIRST `Accept-Language` choice is a switched-off language is answered in it by the product
-    reads (`GET /products`, `POST /products/search`, `GET /products/{id}`) and the note
-    read: draft text where it exists, the live chain field by field where it does not. That
+    FIRST `Accept-Language` choice is a switched-off language is answered in it by every read of
+    translated content (the note read, and any module's read that translates its rows): draft text where it exists, the live chain field by field where it does not. That
     answer says `Content-Language: <draft tag>` and `Cache-Control: private, no-store`, and the
     server never stores it. Anyone else asking for a draft gets the normal pick.
     `GET /locales` lists what a deployment offers.
@@ -92,7 +91,7 @@ tags:
     description: Machine-to-machine credentials — list, mint, revoke.
   - name: Notes
     x-family: Core
-    description: The note module - the small, complete domain to copy when starting a new one. Safe to delete.
+    description: The note module - the small, complete domain to copy when starting a new one, and the anchor of the core tests. It stays standalone, so it depends on no module and no module depends on it.
 paths:
   /:
     get:
@@ -4419,7 +4418,7 @@ paths:
       tags:
         - Auth
       summary: Signup
-      description: "Registers a new user account. Takes no image — a stranger writes nothing to the store before registering; the signed-in caller sets an avatar with `PATCH /account`. Returns the newly created user profile on success, and signs the caller in — the refresh cookie is set here, so a client reaches a usable access token through `POST /account/refresh` rather than by calling `POST /account/login` again. The new account is an `unverified` audience until `POST /account/email-verification/confirm` proves the address — it browses freely and is stopped only at `checkout:Cart`. Signup takes no `transport`: a bearer client signs in with `POST /account/login` afterwards."
+      description: "Registers a new user account. Takes no image — a stranger writes nothing to the store before registering; the signed-in caller sets an avatar with `PATCH /account`. Returns the newly created user profile on success, and signs the caller in — the refresh cookie is set here, so a client reaches a usable access token through `POST /account/refresh` rather than by calling `POST /account/login` again. The new account is an `unverified` audience until `POST /account/email-verification/confirm` proves the address — it browses freely and lacks the rules that need a proven address. Signup takes no `transport`: a bearer client signs in with `POST /account/login` afterwards."
       operationId: signup
       x-error-codes:
         "403":
@@ -4607,7 +4606,7 @@ paths:
         - Auth
       summary: Request an export of the caller's own data
       description: |-
-        Starts "give me my data" (Art. 15, 20) and answers at once with `202`, the export's status (`AccountExport`) and `Location: /account/export`, the status monitor to poll (RFC 9110 §15.3.3). The file is built in the background from every collection that holds something of the caller's — profile, address book, orders, payments, shipments, cart, wishlist, live sessions (metadata only, never a token value), and their own audit trail — and a LINK to it is mailed to the account's address when it is ready, never the data itself. Check on it with `GET /account/export`, fetch it with `GET /account/export/file`.
+        Starts "give me my data" (Art. 15, 20) and answers at once with `202`, the export's status (`AccountExport`) and `Location: /account/export`, the status monitor to poll (RFC 9110 §15.3.3). The file is built in the background from what every installed module holds about the caller, each module adding its own part (sessions as metadata only, never a token value), and a LINK to it is mailed to the account's address when it is ready, never the data itself. Check on it with `GET /account/export`, fetch it with `GET /account/export/file`.
 
         One live export per account. Asking while one is `building` returns that one; asking after one is `ready` or `failed` replaces it (the old file and record are deleted first). A file is kept for `NODE_ACCOUNT_EXPORT_TTL_DAYS` days. Requires a FRESH session (`requireFreshAuth`) rather than a request body — a personal-data dump is worth re-proving identity for, and this repository already has the mechanism.
 
@@ -6994,7 +6993,7 @@ paths:
       tags:
         - Notes
       summary: Read a note
-      description: Returns one note, scoped by the caller as `GET /products/{id}` is. A `published` note is open to anyone, signed in or not. The owner also reads their own drafts and archived ones, and a caller holding `display:Note` reads any. Everything else answers `404`, never `403`, so an id reveals nothing about who owns it or whether a draft exists. The answer varies by caller and language, so it is never shared-cached.
+      description: Returns one note, scoped by the caller as any module's by-id read is. A `published` note is open to anyone, signed in or not. The owner also reads their own drafts and archived ones, and a caller holding `display:Note` reads any. Everything else answers `404`, never `403`, so an id reveals nothing about who owns it or whether a draft exists. The answer varies by caller and language, so it is never shared-cached.
       operationId: getNoteById
       security:
         - {}
@@ -7218,7 +7217,7 @@ paths:
       tags:
         - Notes
       summary: Publish a note
-      description: Moves a draft to `published`. Stamps `publishedAt` the first time, announces `note.published` and mails the owner. Whether the door is open is the caller's `Note.actions.publish`. Another person's note answers `404`, as every write here does. Answers `409` `NOTE_NOT_PUBLISHABLE` from any other status.
+      description: Moves a draft to `published`. Stamps `publishedAt` the first time, announces `note.published`. Whether the door is open is the caller's `Note.actions.publish`. Another person's note answers `404`, as every write here does. Answers `409` `NOTE_NOT_PUBLISHABLE` from any other status.
       operationId: publishNote
       x-error-codes:
         "403":
@@ -8348,7 +8347,7 @@ components:
         detail:
           type: string
           description: "The sentence a user may read, in the request's language (`Accept-Language`): the one error's message, or the status's generic text when there are several."
-          example: The requested order was not found
+          example: The requested note was not found
         instance:
           type: string
           format: uri-reference
@@ -9545,7 +9544,7 @@ components:
           type: string
         subjectId:
           type: string
-          description: "The person whose data the row is about, when that is not the actor: set on a staff read of someone's record. Absent for a guest's order and for actions that are not about a person."
+          description: "The person whose data the row is about, when that is not the actor: set on a staff read of someone's record. Absent for a record with no person to name, and for actions that are not about a person."
         metadata:
           type: object
           additionalProperties: true
@@ -10593,8 +10592,7 @@ components:
         Every time staff opened a record about the person, for their own data export (GDPR
         Art. 15). Dates, kind of record and purpose, never the staff member (CJEU C-579/21).
         Limits, stated rather than hidden: it covers the last `windowDays` days, because the
-        audit trail is kept that long and no longer; a guest's order has no person to name;
-        the orders CSV export names none.
+        audit trail is kept that long and no longer; a record with no person to name is not in it.
       properties:
         windowDays:
           type: integer
@@ -10738,7 +10736,6 @@ components:
         - body
         - status
         - userId
-        - ownerName
         - createdAt
       properties:
         id:
@@ -10751,8 +10748,6 @@ components:
           $ref: "#/components/schemas/NoteStatus"
         userId:
           $ref: "#/components/schemas/Id"
-        ownerName:
-          type: string
         imageUrl:
           $ref: "#/components/schemas/ImageUrl"
         thumbnailUrl:
@@ -11362,7 +11357,7 @@ components:
       properties:
         replay:
           type: boolean
-          description: Whether `POST /webhooks/deliveries/{id}/replay` would be accepted — false while the delivery's subscription is disabled or gone, or the caller may not read the delivery's event.
+          description: "Whether `POST /webhooks/deliveries/{id}/replay` would be accepted — false while the delivery's subscription is disabled or gone, or the caller may not read the delivery's event. True does not promise the replay starts at once: while an attempt is in flight the replay answers 409 `WEBHOOK_DELIVERY_IN_PROGRESS`; retry shortly."
     WebhookDelivery:
       type: object
       additionalProperties: false
@@ -11504,7 +11499,7 @@ components:
           items:
             type: string
           minItems: 1
-          description: The permission rules this credential was minted with, each spelled `<action>:<Subject>` (`display:Order`). Re-floored against the minter's CURRENT permissions on every request; this is the snapshot taken at mint time.
+          description: The permission rules this credential was minted with, each spelled `<action>:<Subject>` (`display:Note`). Re-floored against the minter's CURRENT permissions on every request; this is the snapshot taken at mint time.
         lastUsedAt:
           type: string
           format: date-time
@@ -11559,7 +11554,7 @@ components:
             type: string
             maxLength: 100
           minItems: 1
-          description: The permission rules to mint this credential with, each spelled `<action>:<Subject>` (`display:Order`). Must be a subset of the caller's own current permissions, or the request is refused with 422.
+          description: The permission rules to mint this credential with, each spelled `<action>:<Subject>` (`read:Note`). Must be a subset of the caller's own current permissions, or the request is refused with 422.
         expiresAt:
           type: string
           format: date-time
@@ -11654,7 +11649,6 @@ components:
         - body
         - status
         - userId
-        - ownerName
         - createdAt
         - actions
       properties:
@@ -11669,9 +11663,6 @@ components:
           $ref: "#/components/schemas/NoteStatus"
         userId:
           $ref: "#/components/schemas/Id"
-        ownerName:
-          type: string
-          description: The owner's display name.
         imageUrl:
           $ref: "#/components/schemas/ImageUrl"
         thumbnailUrl:

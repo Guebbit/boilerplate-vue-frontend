@@ -50,7 +50,12 @@ vi.mock('vue-i18n', async (importOriginal) => {
     return {
         ...actual,
         useI18n: () => ({
-            t: (key: string) => key,
+            // The key, then each named argument, so a test can see what the message was given.
+            t: (key: string, named: Record<string, unknown> = {}) =>
+                [
+                    key,
+                    ...Object.entries(named).map(([name, value]) => `${name}=${String(value)}`)
+                ].join('|'),
             te: () => false,
             locale: ref('en')
         })
@@ -126,7 +131,7 @@ describe('AppLanguageSwitcher', () => {
         const button = mountSwitcher().get('[data-test="language-switcher"]');
 
         expect(button.text()).toContain('EN');
-        expect(button.attributes('aria-label')).toBe('navigation.label-language: EN');
+        expect(button.attributes('aria-label')).toBe('navigation.label-language-current|code=EN');
     });
 
     it('labels a draft option "(draft)" in the viewer\'s language, and a live option not', () => {
@@ -145,7 +150,7 @@ describe('AppLanguageSwitcher', () => {
 
         expect(button.find('[data-test="language-draft-cue"]').exists()).toBe(true);
         expect(button.attributes('aria-label')).toBe(
-            'navigation.label-language: EN navigation.label-draft-language'
+            'navigation.label-language-current-draft|code=EN'
         );
     });
 

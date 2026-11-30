@@ -562,10 +562,9 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
         });
 
     /**
-     * Asks for a copy of everything the API holds for the visitor's own account (profile,
-     * addresses, orders, payments, shipments, cart, wishlist, sessions, audit log — GDPR Art.
-     * 15/20). The API builds it in the background and mails a link, so this resolves as soon as
-     * the request is queued.
+     * Asks for a copy of everything the API holds for the visitor's own account (what every
+     * installed module holds about it — GDPR Art. 15/20). The API builds it in the background
+     * and mails a link, so this resolves as soon as the request is queued.
      *
      * `POST /account/export` demands a FRESH session rather than a request body. This action does
      * not handle that itself: an expired session falls through the step-up interceptor

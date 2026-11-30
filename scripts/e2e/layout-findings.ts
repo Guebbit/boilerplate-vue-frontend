@@ -11,7 +11,7 @@ import type { ViewportName } from './viewports';
 
 /** The checks, by the name a finding and an allowance carry. */
 export type LayoutCheckId =
-    'overflow' | 'overlay-fit' | 'clipped' | 'covered' | 'input-font' | 'scroll-x';
+    'overflow' | 'overlay-fit' | 'clipped' | 'covered' | 'input-font' | 'scroll-x' | 'raw-text';
 
 /** The focus walk's checks: what a Tab stop shows. Run apart from the layout checks. */
 export type FocusCheckId = 'focus-obscured' | 'focus-indicator';

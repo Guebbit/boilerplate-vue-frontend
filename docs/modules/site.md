@@ -8,13 +8,13 @@ audience: [developer]
 ::: tip At a glance
 **Owns** — who runs the shop: the operator line in the footer, the privacy page (with its cookies and storage table) and the legal notice, and the operator block shown on the terms page.
 **Depends on** — nothing.
-**Breaks if you change** — the three slots it fills or owns: `app-footer`, `operator-identity` and `privacy-storage` (see `src/kernel/slots.ts`).
+**Breaks if you change** — the three slots it fills or owns: `app-footer` (the shell's, in `src/kernel/slots.ts`), `operator-identity` ([`account`](./account.md)'s, in its `module.ts`) and `privacy-storage` (its own, in `module.ts`).
 :::
 
 | Fact          | This module                                        |
 | ------------- | -------------------------------------------------- |
 | **Subdomain** | `generic` — A solved problem. No modelling effort. |
-| **Group**     | `core`, in every tier.                             |
+| **Tier**      | `core` (ships in every tier)                       |
 
 ## The story
 
@@ -58,6 +58,8 @@ None of its own: it reads `operator` from `GET /config` (`src/infrastructure/con
 #### Slots
 
 Contributes `app-footer` and `operator-identity`. Owns `privacy-storage`.
+
+Fills `account`'s `operator-identity` slot.
 
 ## Files
 

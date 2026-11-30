@@ -79,7 +79,7 @@
     },
     "note-published-page": {
         "page-title": "Nota pubblicata",
-        "published-by": "Pubblicata da {owner} il {date}"
+        "published-on": "Pubblicata il {date}"
     },
     "note-publication": {
         "live": "Online, pubblicata per la prima volta il {date}",

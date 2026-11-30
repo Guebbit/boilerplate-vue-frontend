@@ -36,7 +36,7 @@ const webhookUrlSchema = z
  * `eventTypes` minimum on both the create and update bodies.
  */
 const webhookEventTypesSchema = z
-    .array(z.string())
+    .array(z.string(), { error: () => translate('webhooks-form.event-types-required') })
     .min(1, { error: () => translate('webhooks-form.event-types-required') });
 
 /**

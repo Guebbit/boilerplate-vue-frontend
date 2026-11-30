@@ -4,6 +4,8 @@
  * routes, navigation entry, response schemas and locale loaders into the registry, and declares the
  * keys its stores report loading under.
  * Here: a small domain to copy, with no backend rules of its own to guard.
+ * It SHOULD stay standalone: it depends on no sibling module, and no module depends on it. It is
+ * the copy-me template and the anchor of the core tests, so its shape SHOULD NOT change lightly.
  * Instead see: `cart` for a barrel, `wishlist` for a slot contribution.
  * @see docs/understand/modules.md#the-module-template
  */
@@ -28,13 +30,13 @@ declare module '@/infrastructure/utils/logger.ts' {
 /**
  * The note domain: a small note with an owner and a draft, published, archived life — the
  * screens a new domain needs, kept small enough to read in one sitting. Copy this folder to start
- * a domain; delete it once you have your own.
+ * a domain. It is also the anchor of the core tests, so keep it as it is.
  *
  * Depends on no sibling. The routes sit behind `meta.access` and `meta.can`, so the navigation
  * entry and every screen disappear for anyone the server's rules do not let in; the one public
  * route needs neither.
  *
- * It is in the `core` group (its `module.yaml`), so `npm run demo:remove` leaves it standing unless `--modules notes` names it.
+ * It is `tier:core` (its `module.yaml`), so `npm run demo:remove` leaves it standing unless `--modules notes` names it.
  *
  * Subdomain: none. It is the template a domain is copied from, not a subdomain.
  *

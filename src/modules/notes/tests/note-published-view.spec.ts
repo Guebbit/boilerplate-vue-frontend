@@ -13,6 +13,7 @@ import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
+import { formatDateTime } from '@/infrastructure/utils/formatters.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import type { Note } from '@types';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
@@ -44,7 +45,6 @@ const PUBLISHED: Note = {
     body: 'Start with a treat.',
     status: 'published',
     userId: 'u-1',
-    ownerName: 'ada',
     publishedAt: '2026-01-12T09:00:00.000Z',
     createdAt: '2026-01-01T00:00:00.000Z',
     actions: { publish: false, archive: false, unarchive: false, update: false, delete: false }
@@ -79,7 +79,7 @@ beforeEach(() => {
 });
 
 describe('NotePublished', () => {
-    it('shows the note it was given, with who published it', () => {
+    it('shows the note it was given, with when it was published and not by whom', () => {
         const { wrapper, fetchPublished } = mountPage(() => Promise.resolve(PUBLISHED));
 
         return flushPromises().then(() => {
@@ -87,7 +87,10 @@ describe('NotePublished', () => {
             expect(wrapper.get('[data-test=note-published-body]').text()).toBe(
                 'Start with a treat.'
             );
-            expect(wrapper.text()).toContain('Published by ada');
+            expect(wrapper.text()).toContain(
+                `Published on ${formatDateTime(PUBLISHED.publishedAt)}`
+            );
+            expect(wrapper.text()).not.toContain('Published by');
         });
     });
 

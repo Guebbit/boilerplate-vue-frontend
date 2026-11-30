@@ -26,9 +26,8 @@ inputs:
         description: >-
             Branch or commit to check out. A matrix of jobs that must agree on the sibling (the e2e
             slices compute one split from it) passes the sha one earlier job resolved. Empty picks the
-            tier: the sibling's branch named like this run's own (a pull request's base, a push's
-            branch: `main`, `core` or `demo-shop`), or its default branch when it has none
-            (docs/build/fork-tiers.md).
+            sibling's default branch: each tier is its own repository, so the pair is the
+            repository, not a branch (docs/build/fork-tiers.md).
         required: false
         default: ''
     report-failure:
@@ -68,25 +67,7 @@ inputs:
 runs:
     using: composite
     steps:
-        # `git ls-remote <url> <ref>` prints `<sha> <ref>` for a match and nothing for none, so an empty
-        # answer means the sibling has no branch of this run's name and the checkout takes its default.
-        - name: Pick the paired backend's branch
-          id: pick
-          shell: bash
-          env:
-              REPOSITORY: ${{ inputs.repository }}
-              TOKEN: ${{ inputs.token }}
-              GIVEN: ${{ inputs.ref }}
-              # A pull request names its base; a push or a schedule runs on the branch itself.
-              TIER: ${{ github.base_ref || github.ref_name }}
-          run: |
-              ref="$GIVEN"
-              if [ -z "$ref" ]; then
-                  url="https://x-access-token:${TOKEN}@github.com/${REPOSITORY}.git"
-                  if [ -n "$(git ls-remote "$url" "refs/heads/${TIER}" | cut -f1 || true)" ]; then ref="$TIER"; fi
-              fi
-              echo "ref=${ref}" >> "$GITHUB_OUTPUT"
-
+        # An empty `ref` makes the checkout take the sibling's default branch.
         - name: Checkout paired backend
           id: sibling
           continue-on-error: ${{ inputs.report-failure == 'true' }}
@@ -95,7 +76,7 @@ runs:
               repository: ${{ inputs.repository }}
               path: ${{ inputs.path }}
               token: ${{ inputs.token }}
-              ref: ${{ steps.pick.outputs.ref }}
+              ref: ${{ inputs.ref }}
               # The token reads the backend repo once, here; the backend's own npm install runs
               # next and must not find it in `.git/config`.
               persist-credentials: false

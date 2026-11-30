@@ -26,14 +26,14 @@ const Beta: Component = { template: '<i>beta</i>' };
 const contributor = (name: string, slots?: Slots): AppModule => ({ name, routes: [], slots });
 
 /**
- * Mounts a host that reads `product-actions` through `useSlot`, optionally under a provided set.
+ * Mounts a host that reads `app-bar` through `useSlot`, optionally under a provided set.
  *
  * @param provided - What the composition root would provide; absent means nothing was provided.
  */
 const mountOwner = (provided?: Slots) => {
     const Owner = defineComponent({
         setup() {
-            const actions = useSlot('product-actions');
+            const actions = useSlot('app-bar');
             return () =>
                 h(
                     'div',
@@ -49,12 +49,12 @@ const mountOwner = (provided?: Slots) => {
 describe('collectModuleSlots', () => {
     it('merges every contributor per slot, in module order', () => {
         const merged = collectModuleSlots([
-            contributor('cart', { 'product-actions': [Alpha] }),
+            contributor('cart', { 'app-bar': [Alpha] }),
             contributor('orders'),
-            contributor('wishlist', { 'product-actions': [Beta] })
+            contributor('wishlist', { 'app-bar': [Beta] })
         ]);
 
-        expect(merged['product-actions']).toEqual([Alpha, Beta]);
+        expect(merged['app-bar']).toEqual([Alpha, Beta]);
     });
 
     it('is empty when no module contributes', () => {
@@ -64,7 +64,7 @@ describe('collectModuleSlots', () => {
 
 describe('useSlot', () => {
     it('renders what the composition root provided, in order', () => {
-        const wrapper = mountOwner({ 'product-actions': [Alpha, Beta] });
+        const wrapper = mountOwner({ 'app-bar': [Alpha, Beta] });
 
         expect(wrapper.text()).toBe('alphabeta');
     });

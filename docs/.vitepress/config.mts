@@ -191,7 +191,7 @@ export default defineConfig({
                             items: [{ text: 'Live E2E recipe', link: '/build/live-e2e-recipe' }]
                         },
                         { text: 'Lighthouse', link: '/build/lighthouse' },
-                        { text: 'CI across the tier branches', link: '/build/fork-tiers' },
+                        { text: 'CI across the tier repositories', link: '/build/fork-tiers' },
                         {
                             text: 'Mutation Testing',
                             link: '/build/mutation-testing',

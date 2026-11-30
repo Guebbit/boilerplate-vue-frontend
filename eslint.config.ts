@@ -22,12 +22,16 @@ import {
     assertAcyclicModuleEdges,
     moduleDependsOn,
     moduleFolderNames,
-    moduleGroups
+    moduleTiers
 } from './scripts/module-manifest';
 import localRules from './scripts/eslint/index';
 import { DESIGN_POLICY } from './scripts/design-policy';
 import { designLintConfig } from './scripts/eslint/design-config';
-import { bannedLayoutReads, uiGuidelinesConfig } from './scripts/eslint/ui-guidelines-config';
+import {
+    bannedGluedTranslations,
+    bannedLayoutReads,
+    uiGuidelinesConfig
+} from './scripts/eslint/ui-guidelines-config';
 
 /**
  * The bodies that own most of a file, where "top-level" means their outermost level, not the
@@ -68,11 +72,11 @@ const LAYOUT_OVERLOAD =
 const localPlugin = { rules: localRules };
 
 /**
- * Every module `module.yaml` labels `shop` — the removable pet-supply domain. Computed once
+ * Every module `module.yaml` tags `tier:shop` — the removable pet-supply domain. Computed once
  * rather than per module below, since the list is the same for every `core` caller.
  */
-const shopModuleNames = Object.entries(moduleGroups)
-    .filter(([, group]) => group === 'shop')
+const shopModuleNames = Object.entries(moduleTiers)
+    .filter(([, tier]) => tier === 'shop')
     .map(([name]) => name);
 
 // A cycle must fail every `npm run lint`. `moduleDependencyPolicies` below only ever checks a
@@ -85,7 +89,7 @@ assertAcyclicModuleEdges(moduleDependsOn);
  *
  * Two things per module: it may reach a `dependsOn` sibling's `index.ts` and nothing else of it
  * (reaching `@/modules/<name>/store` directly is what makes a module stop being deletable), and if
- * it is `core` (`group` in `module.yaml`) it may not reach a `shop` module even one `dependsOn`
+ * it is `core` (`tier:core` in `module.yaml`) it may not reach a `shop` module even one `dependsOn`
  * would otherwise allow — `shop` is the removable demo domain, so `core` cannot depend on it.
  *
  * `dependsOn` values are BACKEND module names (see `scripts/module-manifest.ts`): a value with no
@@ -97,7 +101,7 @@ const moduleDependencyPolicies = moduleFolderNames.flatMap((name) => {
     const reaches = (moduleDependsOn[name] ?? []).filter((reach) =>
         moduleFolderNames.includes(reach)
     );
-    const isCore = moduleGroups[name] === 'core';
+    const isCore = moduleTiers[name] === 'core';
     return [
         ...(reaches.length > 0
             ? [
@@ -140,7 +144,7 @@ const moduleDependencyPolicies = moduleFolderNames.flatMap((name) => {
                       disallow: {
                           to: { element: { type: 'module', captured: { module: shopModuleNames } } }
                       },
-                      message: `${name} is core (group in its module.yaml): it may not import a shop module. Core ships with every deployment and must not depend on the removable shop domain.`
+                      message: `${name} is core (tier:core in its module.yaml): it may not import a shop module. Core ships with every deployment and must not depend on the removable shop domain.`
                   }
               ]
             : [])
@@ -1155,7 +1159,8 @@ export default defineConfigWithVueTs(
                 'error',
                 ...bannedDoubleCasts,
                 bannedTryCatch,
-                ...bannedLayoutReads
+                ...bannedLayoutReads,
+                ...bannedGluedTranslations
             ]
         }
     },
@@ -1178,6 +1183,7 @@ export default defineConfigWithVueTs(
                 ...bannedDoubleCasts,
                 bannedTryCatch,
                 ...bannedLayoutReads,
+                ...bannedGluedTranslations,
                 {
                     selector:
                         "TSTypeReference[typeName.name='Record'] > TSTypeParameterInstantiation > TSTypeReference:first-child[typeName.name=/Status$/]",

@@ -47,8 +47,9 @@ of them is holding state that belongs to the other. A cycle anywhere in the `dep
 `npm run lint` — a top-level check in `eslint.config.ts`, `scripts/module-manifest.ts`'s
 `assertAcyclicModuleEdges` — so this is a rule for review at the moment a new edge is proposed, not
 only after the fact. `cart` and `products` once needed each other; the product page's buttons
-now reach it as contributions to a slot (`src/kernel/slots.ts`) instead of imports, so every edge
-points one way.
+now reach it as contributions to a slot instead of imports, so every edge points one way. The
+slot's name is declared by its owner, `products`, in its own `module.ts`; the kernel
+(`src/kernel/slots.ts`) names only the shell's slots and `profile-sections`.
 
 The modules in this build are `account`, `antibot`, `api-keys`, `cart`, `delivery`, `notes`, `inventory`,
 `locales`, `notifications`, `observability`, `orders`, `payments`, `products`, `returns`,

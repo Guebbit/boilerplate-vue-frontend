@@ -1,5 +1,5 @@
 /**
- * `scripts/module-manifest.ts` — the loader of every module's `group` and `dependsOn`, and the
+ * `scripts/module-manifest.ts` — the loader of every module's tier and `dependsOn`, and the
  * graph walk. A scratch `src/modules` tree drives the loader's refusals; a fixture graph drives
  * the cycle check. The real tree is asserted in the module-groups cross-cutting spec, and
  * its graph is walked at lint time by `eslint.config.ts`.
@@ -34,27 +34,33 @@ afterEach(() => {
 });
 
 describe('loadModuleManifest', () => {
-    it('reads group and dependsOn, and leaves a module with no dependsOn out of the edges', () => {
-        addModule('cart', 'group: shop\ndependsOn:\n    - products\n    - addresses\n');
-        addModule('account', 'group: core\n');
+    it('reads the tier and dependsOn, and leaves a module with no dependsOn out of the edges', () => {
+        addModule('cart', 'tags: [tier:shop]\ndependsOn:\n    - products\n    - addresses\n');
+        addModule('account', 'tags: [tier:core]\n');
 
         const manifest = loadModuleManifest(root);
 
-        expect(manifest.groups).toEqual({ cart: 'shop', account: 'core' });
+        expect(manifest.tiers).toEqual({ cart: 'shop', account: 'core' });
         expect(manifest.edges).toEqual({ cart: ['products', 'addresses'] });
         expect(manifest.problems).toEqual([]);
     });
 
-    it('accepts string tags and reports a non-string one', () => {
-        addModule('account', 'group: core\ntags:\n    - auth\n');
-        addModule('cart', 'group: shop\ntags:\n    - 1\n');
+    it('accepts free-form tags beside the tier and reports a non-string one', () => {
+        addModule('account', 'tags:\n    - tier:core\n    - auth\n');
+        addModule('cart', 'tags:\n    - tier:shop\n    - 1\n');
 
         const manifest = loadModuleManifest(root);
 
-        expect(manifest.groups).toEqual({ account: 'core' });
+        expect(manifest.tiers).toEqual({ account: 'core' });
         expect(manifest.problems).toEqual([
             'Module "cart" has a "tags" that is not a list of strings.'
         ]);
+    });
+
+    it('accepts tier:empty', () => {
+        addModule('keys', 'tags: [tier:empty]\n');
+
+        expect(loadModuleManifest(root).tiers).toEqual({ keys: 'empty' });
     });
 
     it('reports a module with no module.yaml', () => {
@@ -63,22 +69,28 @@ describe('loadModuleManifest', () => {
         const manifest = loadModuleManifest(root);
 
         expect(manifest.problems).toEqual(['Module "cart" has no module.yaml.']);
-        expect(manifest.groups).toEqual({});
+        expect(manifest.tiers).toEqual({});
     });
 
-    it('reports an invalid or missing group', () => {
-        addModule('cart', 'group: retail\n');
-        addModule('users', 'dependsOn:\n    - account\n');
+    it.each([
+        ['an unknown tier', 'tags: [tier:retail]\n'],
+        ['no tier tag', 'tags: [auth]\n'],
+        ['no tags at all', 'dependsOn:\n    - account\n'],
+        ['two tier tags', 'tags: [tier:core, tier:shop]\n']
+    ])('reports %s', (_case, yaml) => {
+        addModule('cart', yaml);
 
         const manifest = loadModuleManifest(root);
 
-        expect(manifest.problems).toHaveLength(2);
-        expect(manifest.groups).toEqual({});
+        expect(manifest.problems).toEqual([
+            'Module "cart" must have exactly one tier tag in its module.yaml tags (tier:empty | tier:core | tier:shop).'
+        ]);
+        expect(manifest.tiers).toEqual({});
     });
 });
 
 describe('demoModuleNames', () => {
-    it('picks the shop group, never core', () => {
+    it('picks the shop tier, never core', () => {
         expect(demoModuleNames({ a: 'core', b: 'shop', c: 'core' })).toEqual(['b']);
     });
 });
