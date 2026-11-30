@@ -105,8 +105,7 @@ of `ui` are domain-free too. A `kernel` file's _purpose_ has to dissolve if modu
 | `registry.ts`                              | it _is_ the module system: `AppModule`, the nav entries, the route splice                                 |
 | `slots.ts`                                 | extension points: a module owns a slot, others contribute components, nobody imports a contributor        |
 | `route-link.ts`                            | reaches a sibling's route by name, only when this build ships it                                          |
-| `order-link.ts`, `history-link.ts`         | the same reach, for the order page and the audit-log history link                                         |
-| `availability.ts`, `work-counts.ts`        | a value one module writes and others read, so readers never import the writer                             |
+| `history-link.ts`                          | the same reach, for the audit-log history link                                                            |
 | `inbox-notices.ts`, `use-badge-refresh.ts` | the bell's notices and the staff badges, read by siblings that must not import the module that fills them |
 
 Each is meaningless in an app with no modules.

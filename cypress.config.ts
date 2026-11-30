@@ -46,7 +46,6 @@ import type { TouchRecordRequest } from './tests/support/e2e/touch-task';
 import { flakyTestsIn, recordFlakyTests, resetFlakyReport } from './scripts/e2e/flaky-report';
 import { recordSpecDuration } from './scripts/e2e/spec-durations';
 import { deviceLogin, deviceRefresh, deviceRequest } from './scripts/e2e/device-session';
-import { postPaymentWebhook } from './scripts/e2e/payment-webhook';
 import { VIEWPORTS } from './scripts/e2e/viewports';
 import { windowFor, withDesktopPointer, withWindowSize } from './scripts/e2e/browser-launch';
 import { forgetLoginCodes, loginTotpCodeFor, totpCode } from './scripts/e2e/totp';
@@ -235,12 +234,6 @@ export default defineConfig({
                     deviceRefresh(device),
                 deviceRequest: (request: Parameters<typeof deviceRequest>[0]) =>
                     deviceRequest(request),
-                /*
-                 * Signs a payment-provider event and posts it to `/payments/webhook/fake`; answers the
-                 * status. See `scripts/e2e/payment-webhook.ts`.
-                 */
-                postPaymentWebhook: (request: Parameters<typeof postPaymentWebhook>[0]) =>
-                    postPaymentWebhook(request),
                 /*
                  * The authenticator code for a TOTP secret, at a step relative to now — see
                  * `scripts/e2e/totp.ts`. Node-side, because the browser bundle carries no crypto

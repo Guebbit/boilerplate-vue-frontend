@@ -2,25 +2,20 @@
 
 /**
  * The typed doors onto the harness's Node-side tasks: a second device, a call made with an API
- * key or no credential at all, a payment-provider webhook, and the webhook receiver — the sink
+ * key or no credential at all, and the webhook receiver — the sink
  * the demo profile hosts, or the `webhook-tester` the live one runs.
  *
  * Plain functions over `cy.task`, not commands: each one names what it returns, so a spec reads
  * `loginDevice('user').then((device) => …)` and the compiler knows `device`. The logic is in
- * `scripts/e2e/` (device-session, payment-webhook, webhook-sink, webhook-tester); the tasks are registered in
+ * `scripts/e2e/` (device-session, webhook-sink, webhook-tester); the tasks are registered in
  * `cypress.config.ts`.
  */
 import type { Device, DeviceResponse, SessionMode } from '../../../scripts/e2e/device-session';
-import type { PaymentWebhookEvent } from '../../../scripts/e2e/payment-webhook';
 import type { SinkRequest } from '../../../scripts/e2e/webhook-sink';
 import type { ReceivedWebhook } from '../../../scripts/e2e/webhook-tester';
 import type { E2ERole } from '../scenario-description';
 
 export type { Device, DeviceResponse, SessionMode } from '../../../scripts/e2e/device-session';
-export type {
-    PaymentWebhookDispute,
-    PaymentWebhookEvent
-} from '../../../scripts/e2e/payment-webhook';
 export type { SinkRequest } from '../../../scripts/e2e/webhook-sink';
 export type { ReceivedWebhook } from '../../../scripts/e2e/webhook-tester';
 
@@ -94,23 +89,6 @@ export const requestAsDevice = (
     body?: Record<string, unknown>
 ): Cypress.Chainable<DeviceResponse> =>
     cy.task<DeviceResponse>('deviceRequest', { device, method, path, body });
-
-/**
- * Sign a payment-provider event and post it to `/payments/webhook/fake`, as the provider would.
- *
- * @param event - the normalised event; `id` is deduplicated by the backend
- * @param timestamp - unix seconds for the signature; an old one proves a stale delivery is refused
- * @returns the HTTP status the backend answered
- */
-export const postPaymentWebhook = (
-    event: PaymentWebhookEvent,
-    timestamp?: number
-): Cypress.Chainable<number> =>
-    cy
-        .env(['apiUrl'])
-        .then(({ apiUrl }) =>
-            cy.task<number>('postPaymentWebhook', { apiUrl: String(apiUrl), event, timestamp })
-        );
 
 /** The webhook sink the demo profile hosts. Demo only — open the test with `cy.skipUnlessDemo()`. */
 export const webhookSink = {

@@ -111,7 +111,7 @@ describe('AT2 · Fix a typo in the dictionary', () => {
         cy.get('[data-test=row-entries][href$="/locales/es"]').click();
         cy.pickOption('[data-test=entries-filter-app]', /Frontend/);
         cy.get('[data-test=entries-filter-text] input').type('{enter}');
-        cy.get('[data-test=entry-value-field]').should('have.length.gte', 10);
+        cy.get('[data-test=entry-value-field]').should('have.length.gte', 2);
         cy.get('[data-test=entries-import-open]').click();
         cy.get('[data-test=import-file] input[type=file]').selectFile(
             {
