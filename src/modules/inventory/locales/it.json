@@ -103,5 +103,11 @@
         "board-body": "Per prodotto: cosa è presente, cosa è riservato dagli ordini aperti e cosa resta disponibile alla vendita.",
         "ledger-title": "Il registro",
         "ledger-body": "Ogni movimento con il suo motivo. Scegli \"Storico\" su un prodotto qui sopra per filtrarlo."
+    },
+    "figure": {
+        "inventory": {
+            "lowStock": "Prodotti sotto scorta",
+            "unitsReserved": "Unità impegnate"
+        }
     }
 }

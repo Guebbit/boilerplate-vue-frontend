@@ -20,9 +20,22 @@ import {
 import DefinitionRow from '@/ui/molecules/DefinitionRow.vue';
 
 /**
- * i18n translator for this component's template and messages.
+ * The i18n instance: `te` tells a figure a module labelled from one nobody did.
  */
-const { t } = useI18n();
+const i18n = useI18n();
+
+/**
+ * Translator for this component's template and messages.
+ */
+const { t } = i18n;
+
+/**
+ * A figure's label: the owning module's `figure.<key>` when it ships one, else the key itself,
+ * so a total this build does not know still shows.
+ *
+ * @param key - the figure's `<module>.<name>` key
+ */
+const figureLabel = (key: string): string => (i18n.te(`figure.${key}`) ? t(`figure.${key}`) : key);
 
 /**
  * Health/metrics payloads and their per-call load/error state, owned by the parent.
@@ -273,15 +286,24 @@ const flagText = (value?: boolean) => (value ? t('generic.enabled') : t('generic
             </dl>
         </v-card>
 
-        <v-card v-if="props.metrics?.business" class="p-5" variant="flat" border>
-            <h2 class="mb-3 text-lg font-semibold">{{ t('admin-page.section-business') }}</h2>
+        <!--
+            Totals other modules add (`figures`). The page names no module: a key a module labelled
+            reads `figure.<key>`, any other shows as it is.
+        -->
+        <v-card v-if="props.metrics?.figures?.length" class="p-5" variant="flat" border>
+            <h2 class="mb-3 text-lg font-semibold">{{ t('admin-page.section-figures') }}</h2>
             <dl class="grid gap-x-8 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
-                <DefinitionRow :label="t('admin-page.label-orders-created')">{{
-                    props.metrics.business.ordersCreated ?? 0
-                }}</DefinitionRow>
-                <DefinitionRow :label="t('admin-page.label-checkout-success')">{{
-                    props.metrics.business.checkoutSuccess ?? 0
-                }}</DefinitionRow>
+                <DefinitionRow
+                    v-for="figure in props.metrics.figures"
+                    :key="figure.key"
+                    data-test="figure-row"
+                    :label="figureLabel(figure.key)"
+                >
+                    <span v-if="figure.value === undefined" class="text-warning">{{
+                        t('admin-page.figure-unavailable')
+                    }}</span>
+                    <template v-else>{{ figure.value }}</template>
+                </DefinitionRow>
             </dl>
         </v-card>
 

@@ -49,7 +49,8 @@ const METRICS: ObservabilityMetricsSummary = {
         latencyMs: { p50: 5, p95: 20 }
     },
     auth: {},
-    business: {},
+    // One total that was read and one that could not be: the second carries no `value`.
+    figures: [{ key: 'sample.read', value: 4 }, { key: 'sample.unread' }],
     database: {},
     process: {},
     timestamp: '2026-01-01T00:00:00.000Z'

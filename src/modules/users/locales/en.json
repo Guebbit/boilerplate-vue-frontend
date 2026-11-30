@@ -126,5 +126,10 @@
     },
     "navigation": {
         "label-users-list": "@:users.user @:generic.list"
+    },
+    "figure": {
+        "users": {
+            "total": "User accounts"
+        }
     }
 }

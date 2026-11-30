@@ -15,6 +15,11 @@ interface HealthLike {
     queues?: { name: string; parked: number }[];
 }
 
+/** The slice of `GET /observability/metrics/overview` this story reads: the totals modules add. */
+interface OverviewLike {
+    figures?: { key: string; value?: number }[];
+}
+
 describe('AT4 · Housekeeping on the admin page', () => {
     beforeEach(() => {
         cy.visit('/en');
@@ -37,7 +42,23 @@ describe('AT4 · Housekeeping on the admin page', () => {
             expect(response?.statusCode).to.equal(200);
             cy.wrap((response?.body as HealthLike).queues ?? []).as('queues');
         });
-        cy.wait('@overview').its('response.statusCode').should('equal', 200);
+        cy.wait('@overview').then(({ response }) => {
+            expect(response?.statusCode).to.equal(200);
+            cy.wrap((response?.body as OverviewLike).figures ?? []).as('figures');
+        });
+
+        cy.step('a row per total the modules add, `users.total` among them, each in words');
+        cy.get<{ key: string }[]>('@figures').then((figures) => {
+            expect(figures.map(({ key }) => key)).to.include('users.total');
+            cy.get('[data-test=figure-row]').should('have.length', figures.length);
+        });
+        /**
+         * A row still showing its key means a label was renamed in one repo only: the backend's key
+         * and the frontend's `figure.<key>` must change together.
+         */
+        cy.get('[data-test=figure-row]').each(($row) => {
+            expect($row.find('dt').text()).not.to.match(/^[a-z-]+\.\w+$/);
+        });
 
         cy.step('a row per worker queue the broker answered for, and none where it is off');
         /**

@@ -103,5 +103,11 @@
         "board-body": "Per product: what is held, what is reserved by open orders, and what is still available to sell.",
         "ledger-title": "The ledger",
         "ledger-body": "Every movement with its reason. Pick \"History\" on a product above to filter it."
+    },
+    "figure": {
+        "inventory": {
+            "lowStock": "Products low on stock",
+            "unitsReserved": "Units reserved"
+        }
     }
 }

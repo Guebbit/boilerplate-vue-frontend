@@ -54,6 +54,10 @@ Eight KPI cards, fetched live:
 └─────────────┘ └──────────────┘ └──────────┘ └──────────────┘
 ```
 
+Below the cards, a **Totals** card lists the counts other modules add (accounts, products low on stock,
+units reserved), one row each. A count the backend could not read says "Unavailable"; a build with none
+shows no card. See [the module page](../modules/observability.md).
+
 ### Audit Log tab
 
 Audit events with optional filters — **actor** (user id), **action** (dot-notation string),

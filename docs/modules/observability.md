@@ -52,7 +52,11 @@ route of the records it owns in `auditTargets` on its manifest, keyed by the row
 this module names none of them. The audit flags work the same way: a module that raises one lists it
 in `auditFlags` on its manifest (`orders` declares `ownOrder`), and the shop trail's flag filter and
 row badges read that list, labelled by the module's own `audit-flag.<flag>` entry. A build whose
-modules declare none has no flag filter.
+modules declare none has no flag filter. The overview's totals work the same way: the backend answers
+`figures`, a list of `{ key, value? }` where each key is `<module>.<name>`, and the Overview tab draws
+one row per item, labelled by the owning module's own `figure.<key>` entry (`inventory` labels
+`inventory.lowStock`, `users` labels `users.total`). A key nobody labelled shows as it is, a total that
+could not be read says "Unavailable", and a build whose backend answers none has no Totals card.
 
 The audit table is a read of somebody else's collection, and this client never writes to it. Every
 row it shows was written server-side by a module that had no idea a dashboard existed.
