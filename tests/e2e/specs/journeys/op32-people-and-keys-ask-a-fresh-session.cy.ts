@@ -72,11 +72,11 @@ describe('OP32 · People and keys ask a fresh session', () => {
             cy.travel(PAST_CRITICAL_MS);
 
             cy.step('granting a role asks; the right password grants it once');
-            pickRole(targetId, 'warehouse');
+            pickRole(targetId, 'manager');
             wrongThenRight();
             eventually(
                 () => cy.apiAs<UserLike>('admin', 'GET', `/users/${targetId}`),
-                (user) => user?.role === 'warehouse'
+                (user) => user?.role === 'manager'
             );
 
             cy.step('editing the same person’s phone never asks');
@@ -97,7 +97,7 @@ describe('OP32 · People and keys ask a fresh session', () => {
             wrongThenRight();
             eventually(
                 () => cy.apiAs<UserLike>('admin', 'GET', `/users/${targetId}`),
-                (user) => user?.role !== 'warehouse'
+                (user) => user?.role !== 'manager'
             );
 
             cy.step('creating an account with a role asks');
@@ -105,7 +105,7 @@ describe('OP32 · People and keys ask a fresh session', () => {
             cy.visit('/en/users/create');
             cy.get('[data-test=user-email] input').type('op32-staff@example.test');
             cy.get('[data-test=user-username] input').type('op32staff');
-            cy.pickOption('[data-test=user-role]', 'warehouse');
+            cy.pickOption('[data-test=user-role]', 'manager');
             cy.get('#user-create-page form').submit();
             wrongThenRight();
             cy.location('pathname').should('match', /\/en\/users\/[\da-f]{24}$/);
