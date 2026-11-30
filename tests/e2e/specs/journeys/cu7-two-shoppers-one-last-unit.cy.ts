@@ -2,10 +2,10 @@
 /**
  * @module
  * CU7 · Two shoppers, one last unit. Both have the last unit of a product in their cart. The
- * customer checks out first, which holds it; the second shopper's cart marks the line "Sold out" and holds "Place order" back.
- * When the customer cancels, the hold is released and the second shopper's next attempt goes through.
+ * customer checks out first, which holds it; the second customer's cart marks the line "Sold out" and holds "Place order" back.
+ * When the customer cancels, the hold is released and the second customer's next attempt goes through.
  *
- * The second shopper is the seeded `secondShopper` customer, whose address book carries the billing
+ * The second customer is the seeded `secondUser` customer, whose address book carries the billing
  * address the invoice needs. Both shoppers also
  * read the product page's stock flag along the way (in stock, then "Sold out"): it follows the
  * hold and the release, because every stock write clears the server cache and the browser
@@ -37,7 +37,7 @@ describe('CU7 · Two shoppers, one last unit', () => {
         cy.visit('/en');
     });
 
-    it('the second shopper is held back while the hold stands, and served once it is released', () => {
+    it('the second customer is held back while the hold stands, and served once it is released', () => {
         cy.subjectId('product.lowStock').then((productId) => {
             cy.subjectProduct('product.lowStock').then(({ title }) => {
                 cy.step('both shoppers have the last unit in their cart');
@@ -45,7 +45,7 @@ describe('CU7 · Two shoppers, one last unit', () => {
                 cy.loginAs('user');
                 addToCartFromStorefront('product.lowStock');
                 // One unit is for sale, so each cart may hold it: a cart reserves nothing.
-                cy.apiAs('secondShopper', 'POST', '/cart/items', { productId, quantity: 1 });
+                cy.apiAs('secondUser', 'POST', '/cart/items', { productId, quantity: 1 });
 
                 cy.step('the customer checks out the last unit: it is held');
                 cy.goToCart();
@@ -62,8 +62,8 @@ describe('CU7 · Two shoppers, one last unit', () => {
                     cy.visit(`/en/products/${productId}`);
                     cy.get('[data-test=product-stock]').should('contain.text', 'Sold out');
 
-                    cy.step('the second shopper sees it gone, and the cart holds checkout back');
-                    cy.switchUser('secondShopper');
+                    cy.step('the second customer sees it gone, and the cart holds checkout back');
+                    cy.switchUser('secondUser');
                     cy.visit(`/en/products/${productId}`);
                     cy.get('[data-test=product-stock]').should('contain.text', 'Sold out');
                     cy.goToCart();
@@ -85,8 +85,8 @@ describe('CU7 · Two shoppers, one last unit', () => {
                     cy.visit(`/en/products/${productId}`);
                     cy.get('[data-test=product-stock]').should('not.contain.text', 'Sold out');
 
-                    cy.step('the second shopper tries again and gets it');
-                    cy.switchUser('secondShopper');
+                    cy.step('the second customer tries again and gets it');
+                    cy.switchUser('secondUser');
                     cy.visit(`/en/products/${productId}`);
                     cy.get('[data-test=product-stock]').should('not.contain.text', 'Sold out');
                     cy.goToCart();

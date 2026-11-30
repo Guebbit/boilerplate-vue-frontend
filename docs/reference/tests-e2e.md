@@ -85,7 +85,7 @@ flowchart LR
 - **`cy.travelEverywhere(ms)`** moves both clocks: the server's, and a Date-only browser clock for a
   countdown the page works out itself. The server clock only goes forward, a staff session idles
   out at 30 minutes, TTL indexes never move, and past a day you sign in again.
-- **Personas** are `E2ERole`s beside the four seeded roles: `secondShopper` (a plain verified customer
+- **Personas** are `E2ERole`s beside the four seeded roles: `secondUser` (a plain verified customer
   with an address book), `unverified`, `twoFactor` (with
   `backupCodes`), `pendingEmail`, `banned`. Their state is seeded, so a journey starts in it.
 - **`cy.accountOf(role)`** yields a seeded login, read when it runs. A journey asks for it and

@@ -80,7 +80,7 @@ describe('The journey harness', () => {
                 'twoFactor',
                 'pendingEmail',
                 'banned',
-                'secondShopper'
+                'secondUser'
             ] as const)
                 cy.accountOf(role).should((account) => {
                     expect(account.email, role).to.contain('@');

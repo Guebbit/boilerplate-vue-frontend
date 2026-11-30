@@ -55,10 +55,10 @@ describe('FR21 · I signed in from another tab', () => {
         cy.get('[data-test=user-menu]').should('exist');
 
         cy.step('another tab signs in as the second customer');
-        cy.accountOf('secondShopper').then(({ email }) => {
-            otherTab.signIn('secondShopper');
+        cy.accountOf('secondUser').then(({ email }) => {
+            otherTab.signIn('secondUser');
             cy.step('this tab now acts as the second customer');
-            cy.apiAs<{ email: string }>('secondShopper', 'GET', '/account')
+            cy.apiAs<{ email: string }>('secondUser', 'GET', '/account')
                 .its('email')
                 .should('equal', email);
             cy.get('[data-test=user-menu]').click();

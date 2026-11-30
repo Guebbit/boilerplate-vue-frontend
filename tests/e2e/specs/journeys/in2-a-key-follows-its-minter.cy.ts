@@ -34,10 +34,10 @@ describe('IN2 · A key follows its minter', () => {
     });
 
     it('is refused while the minter is banned or demoted, and works again when they are back', () => {
-        cy.accountInRole('secondShopper').then(({ id: minterId }) => {
+        cy.accountInRole('secondUser').then(({ id: minterId }) => {
             cy.step('a shopper is promoted to administrator and mints a read key');
             cy.apiAs('admin', 'POST', `/users/${minterId}/assign-role`, { role: 'admin' });
-            cy.loginAs('secondShopper');
+            cy.loginAs('secondUser');
             /**
              * A staff role grants nothing until an authenticator app is armed, and a key lends only
              * what its minter holds.
