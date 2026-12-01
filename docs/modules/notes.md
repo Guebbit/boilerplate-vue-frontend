@@ -28,8 +28,9 @@ None: it sits on no context-map edge. The map is drawn once, in [the whole map](
 
 A note moves through draft, published and archived. The server owns the graph: each row carries an
 `actions` object saying which of `publish`, `archive` and `unarchive` the caller may use now, and the
-screens show exactly those buttons. The one public screen, `NotePublished`, reads a published note
-without a session.
+screens show exactly those buttons. A press made while a move runs is dropped, and the pressed button
+shows it is busy while the others wait, so a double press moves the note once. The one public screen,
+`NotePublished`, reads a published note without a session.
 
 ## State
 

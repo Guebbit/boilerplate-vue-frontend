@@ -91,14 +91,14 @@ watchNote(() => id, { onError: onMissingRecord });
  * `changeStatus` is handed down through provide/inject, so the descendant that renders the buttons
  * never touches the store.
  */
-const { changeStatus, error: statusError } = useNoteTransition(() => id);
+const { changeStatus, busy, error: statusError } = useNoteTransition(() => id);
 
 /**
  * The providing half of the provide/inject pair; `NoteStatusActions` is the injecting half.
  * Reachable by every descendant of this page and by nothing above it, which is the scope the
  * mechanism actually has.
  */
-provideNote({ note: currentNote, changeStatus });
+provideNote({ note: currentNote, changeStatus, busy });
 
 /**
  * Hero heading.

@@ -57,8 +57,18 @@ describe('Note', () => {
             // The new note opens as a draft, and publishing is one click away.
             cy.get('#note-target').should('exist');
             cy.get('[data-test=note-target-status]').should('contain.text', 'Draft');
+
+            // Two quick presses move the note once: the second would only meet a 409 for a move that worked.
+            cy.intercept({ method: 'POST', url: '**/notes/*/publish' }, (request) => {
+                request.on('response', (response) => {
+                    response.setDelay(500);
+                });
+            }).as('publish');
             cy.get('[data-test=note-move-publish]').click();
+            cy.get('[data-test=note-move-publish]').click({ force: true });
             cy.get('[data-test=note-target-status]').should('contain.text', 'Published');
+            cy.get('@publish.all').should('have.length', 1);
+            cy.get('[data-test=note-target-status-error]').should('not.exist');
 
             cy.location('pathname').then((pathname) => {
                 const id = pathname.split('/').at(-1);

@@ -168,9 +168,9 @@ const {
  * The status door: the same composable the detail screen uses. The buttons render the moves the
  * server lists for this caller, so an editor cannot offer what the row would refuse.
  */
-const { changeStatus, error: statusError } = useNoteTransition(() => id);
+const { changeStatus, busy, error: statusError } = useNoteTransition(() => id);
 
-provideNote({ note: currentNote, changeStatus });
+provideNote({ note: currentNote, changeStatus, busy });
 
 /**
  * Whether the server lets this caller edit this row. The route's coarse `meta.can` let them in; the

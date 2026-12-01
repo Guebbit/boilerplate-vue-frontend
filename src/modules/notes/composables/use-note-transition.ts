@@ -6,9 +6,11 @@
  * Delete it if: your record has no action door with a 409.
  * @see docs/understand/request-flow-strategies.md#conditional-writes
  */
+import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { absentIs } from '@/infrastructure/utils/errors.ts';
+import { singleFlight } from '@/infrastructure/utils/single-flight.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { useNoteStore, type NoteEvent } from '../store';
 
@@ -20,8 +22,12 @@ import { useNoteStore, type NoteEvent } from '../store';
  * next PATCH from an open edit form goes out unconditional, because the transport drops a stale
  * `If-Match` on a forced read (`infrastructure/http/etag.ts`).
  *
+ * A press made while a move runs is dropped: the second request would only meet a 409 for a move
+ * that worked.
+ *
  * @param id - The routed note's id, read when a move is asked for.
- * @returns `changeStatus`, the blocked-state `error`, and `clearError`.
+ * @returns `changeStatus`, `busy` (the event being applied, `undefined` when none), the
+ * blocked-state `error`, and `clearError`.
  */
 export const useNoteTransition = (id: () => string | undefined) => {
     const { t } = useI18n();
@@ -33,15 +39,22 @@ export const useNoteTransition = (id: () => string | undefined) => {
     const { message: error, report, clear: clearError } = useBlockingError();
 
     /**
+     * The event being applied, `undefined` when none.
+     */
+    const busy = ref<NoteEvent>();
+
+    /**
      * Applies a lifecycle event to the note, toasting a success and blocking in place on a failure.
+     * Dropped (answers `undefined`) while a move is running, or when there is no routed id.
      *
      * @param event - The event to apply.
      * @returns A promise settling once the move was answered and any re-read finished.
      */
-    const changeStatus = (event: NoteEvent) => {
+    const changeStatus = singleFlight((event: NoteEvent) => {
         const target = id();
-        if (!target) return Promise.resolve();
+        if (!target) return undefined;
         clearError();
+        busy.value = event;
         return store
             .transitionNote(target, event)
             .then(() => {
@@ -50,8 +63,11 @@ export const useNoteTransition = (id: () => string | undefined) => {
             .catch((error_: unknown) => {
                 report(error_);
                 if (absentIs(error_, 409)) return store.fetchNote(target, { forced: true });
+            })
+            .finally(() => {
+                busy.value = undefined;
             });
-    };
+    });
 
-    return { changeStatus, error, clearError };
+    return { changeStatus, busy, error, clearError };
 };

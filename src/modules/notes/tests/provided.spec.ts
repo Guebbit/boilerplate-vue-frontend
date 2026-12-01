@@ -57,7 +57,8 @@ describe('provideNote', () => {
     it('hands the descendant the same ref and the same mutation', () => {
         const provided: ProvidedNote = {
             note: ref(AN_NOTE),
-            changeStatus: vi.fn().mockResolvedValue(undefined)
+            changeStatus: vi.fn().mockResolvedValue(undefined),
+            busy: ref()
         };
         mountPair(provided);
 
@@ -67,7 +68,7 @@ describe('provideNote', () => {
 
     it('writes through to the descendant when the provider’s ref changes', async () => {
         const note = ref<Note | undefined>(AN_NOTE);
-        const wrapper = mountPair({ note, changeStatus: vi.fn() });
+        const wrapper = mountPair({ note, changeStatus: vi.fn(), busy: ref() });
         expect(wrapper.text()).toBe('Hello');
 
         note.value = { ...AN_NOTE, title: 'Changed' };
@@ -78,7 +79,7 @@ describe('provideNote', () => {
 
     it('lets a descendant ask for a status change without touching the ref', async () => {
         const changeStatus = vi.fn().mockResolvedValue(undefined);
-        mountPair({ note: ref(AN_NOTE), changeStatus });
+        mountPair({ note: ref(AN_NOTE), changeStatus, busy: ref() });
 
         await childContext?.changeStatus('publish');
 

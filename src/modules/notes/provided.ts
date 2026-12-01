@@ -19,8 +19,10 @@ import type { NoteEvent } from './store.ts';
 export interface ProvidedNote {
     /** The note the screen shows, `undefined` while it loads. */
     note: Ref<Note | undefined>;
-    /** Asks the provider to apply a lifecycle event to the note. */
-    changeStatus: (event: NoteEvent) => Promise<unknown>;
+    /** Asks the provider to apply a lifecycle event; a press made while one runs answers nothing. */
+    changeStatus: (event: NoteEvent) => Promise<unknown> | undefined;
+    /** The event being applied, `undefined` when none. */
+    busy: Readonly<Ref<NoteEvent | undefined>>;
 }
 
 /**
