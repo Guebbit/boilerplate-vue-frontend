@@ -23,7 +23,7 @@ import { ROUTES } from '@api/routes';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { instance } from '@/infrastructure/http/client.ts';
 import { getFirstApiError } from '@/infrastructure/http/envelope.ts';
-import { onResponseReject } from '@/infrastructure/http/interceptors.ts';
+import { hasAskerLeft, onResponseReject } from '@/infrastructure/http/interceptors.ts';
 import { toPathname } from '@/infrastructure/http/url.ts';
 import { useCredentialStore } from './stores/credential.ts';
 import { AxiosHeaders, type AxiosError } from 'axios';
@@ -135,6 +135,13 @@ export const onUnauthorized = (
     const credential = useCredentialStore();
     const originalRequest = error.config as AxiosRequestConfigWithRetry | undefined;
     /**
+     * A 401 for a person who is no longer here is final: the idle, expiry, refresh and replay
+     * branches below act on the CURRENT session and would end or borrow the next person's.
+     * `hasSession` leaves the guest replay of a session that simply ended alone.
+     */
+    if (error.response?.status === 401 && credential.hasSession && hasAskerLeft(originalRequest))
+        return onResponseReject(error);
+    /**
      * A staff session that sat idle too long: refreshing would only mint a token for a session the
      * server has already ended, so say why and carry on as a guest.
      */
@@ -182,7 +189,8 @@ export const onUnauthorized = (
              * guest. One that failed in passing (network, 5xx) keeps the session, so no replay.
              */
             if (!token && !credential.hasSession) return replayAsGuest(error, originalRequest);
-            if (!token || !originalRequest) return onResponseReject(error);
+            if (!token || !originalRequest || hasAskerLeft(originalRequest))
+                return onResponseReject(error);
             const replay: AxiosRequestConfigWithRetry = { ...originalRequest, _refreshed: true };
             return instance.request(replay);
         });

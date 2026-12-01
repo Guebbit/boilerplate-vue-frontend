@@ -25,8 +25,15 @@ const noteActivity = vi.fn();
 /** The credential the spec registers, or none: what `sessionCredential()` answers. */
 const registered = vi.hoisted(() => ({ value: undefined as SessionCredential | undefined }));
 
+/** The signed-in person the mocked session store reports, or nobody. */
+const viewer = vi.hoisted(() => ({ value: undefined as { id: string } | undefined }));
+
 vi.mock('@/infrastructure/session', () => ({
-    useSessionStore: () => ({}),
+    useSessionStore: () => ({
+        get viewer() {
+            return viewer.value;
+        }
+    }),
     sessionCredential: () => registered.value
 }));
 
@@ -90,6 +97,7 @@ const makeConfig = (headers: Record<string, string> = {}) =>
 beforeEach(() => {
     hasSession.value = false;
     registered.value = undefined;
+    viewer.value = undefined;
     analyticsConsentChoice.value = 'unknown';
     analyticsGuestConsentEnabled = false;
     vi.clearAllMocks();
@@ -153,6 +161,23 @@ describe('onRequest', () => {
         const config = makeConfig();
 
         expect(onRequest(config)).toBe(config);
+    });
+
+    it('stamps the request with the viewer it is first sent for', () => {
+        viewer.value = { id: 'A' };
+
+        expect(onRequest(makeConfig())).toMatchObject({ _askedBy: 'A' });
+    });
+
+    it('keeps the stamp of a replay, whoever is signed in by then', () => {
+        viewer.value = { id: 'B' };
+        const replay = { ...makeConfig(), _askedBy: 'A' };
+
+        expect(onRequest(replay)._askedBy).toBe('A');
+    });
+
+    it('stamps nothing for a guest', () => {
+        expect(onRequest(makeConfig())._askedBy).toBeUndefined();
     });
 
     it('adds Analytics-Consent when anonymous, the flag is on, and consent was granted', () => {

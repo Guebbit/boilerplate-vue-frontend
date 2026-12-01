@@ -252,8 +252,11 @@ export const useCredentialStore = defineStore('credential', () => {
     const reloadAbilities = (): Promise<void> => {
         const core = useSessionStore();
         if (!core.viewer) return Promise.resolve();
+        const asked = core.viewer.id;
         abilitiesInFlight ??= apiGetAccount(asPassive())
             .then((answer) => {
+                // The person left (or another came) while it was out: these rules are not theirs.
+                if (core.viewer?.id !== asked) return;
                 core.setAbilities(answer.abilities);
                 core.signalAbilitiesChanged();
             })

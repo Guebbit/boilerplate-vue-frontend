@@ -18,6 +18,7 @@ import { useI18n } from 'vue-i18n';
 import DialogShell from '@/ui/organisms/DialogShell.vue';
 import type { VTextField } from 'vuetify/components';
 import { useReauthPromptStore } from '@/infrastructure/http/reauth-prompt.ts';
+import { useSessionStore } from '@/infrastructure/session.ts';
 import {
     reauthMethods,
     reauthSendRetryAfter,
@@ -210,12 +211,19 @@ const submit = () => {
         proof.value.method === 'password'
             ? 'reauth-dialog.error-wrong-password'
             : 'reauth-dialog.error-wrong-code';
+    const session = useSessionStore();
+    const asked = session.viewer?.id;
     return useReauthStore()
         .reauth(proof.value)
         .then(() => {
             reauthDialog.resolveStepUp();
         })
         .catch((error: unknown) => {
+            /**
+             * The person who asked has left: this answer (the refusal to adopt it, or a plain 422)
+             * is not for whoever is typing in the prompt now, and must not clear what they typed.
+             */
+            if (session.viewer?.id !== asked) return;
             /**
              * With a second factor in the call the 422 may be either proof: the server's own
              * sentence says which, where the fixed wording could only guess.

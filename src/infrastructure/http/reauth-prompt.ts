@@ -10,6 +10,7 @@
 
 import { ref, computed } from 'vue';
 import { defineStore } from 'pinia';
+import { useResetOnViewerChange } from '@/infrastructure/utils/use-reset-on-viewer-change.ts';
 
 /**
  * One pending step-up request: settles once the dialog resolves it.
@@ -85,6 +86,13 @@ export const useReauthPromptStore = defineStore('reauth-prompt', () => {
         pending.value?.reject(reason);
         pending.value = undefined;
     };
+
+    /**
+     * A prompt opened for one person must not be answered by the next: when the viewer changes or
+     * leaves, the parked requests each get their own 401 back and the dialog closes. Does nothing
+     * with nothing pending.
+     */
+    useResetOnViewerChange(() => rejectStepUp(new Error('REAUTH_VIEWER_CHANGED')));
 
     return { isOpen, requiredMethods, requestStepUp, resolveStepUp, rejectStepUp };
 });

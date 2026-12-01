@@ -15,7 +15,12 @@ import { logger } from '@/infrastructure/utils/logger.ts';
 import { toPathname } from './url.ts';
 import { readProblemBody, syntheticProblem } from './problem.ts';
 import type { AxiosError, InternalAxiosRequestConfig } from 'axios';
-import type { AxiosRequestData, AxiosResponseErrorBody, AxiosResponseErrorData } from './types.ts';
+import type {
+    AxiosRequestConfigWithRetry,
+    AxiosRequestData,
+    AxiosResponseErrorBody,
+    AxiosResponseErrorData
+} from './types.ts';
 
 /**
  * Picks a user-facing message for a failed request.
@@ -67,6 +72,17 @@ const getTransportErrorCode = (error: AxiosError): 'TIMEOUT' | 'CANCELED' | 'NET
 };
 
 /**
+ * Whether the person a request was first sent for is no longer the viewer. Its answer, a 401 or a
+ * step-up challenge, then belongs to nobody who is here: no prompt, refresh, replay or sign-out
+ * may act on it. A request sent with nobody signed in carries no stamp and is never "left".
+ *
+ * @param config - The failed request's config.
+ * @returns `true` when the request was stamped for a viewer other than the present one (or none).
+ */
+export const hasAskerLeft = (config?: AxiosRequestConfigWithRetry): boolean =>
+    config?._askedBy !== undefined && config._askedBy !== useSessionStore().viewer?.id;
+
+/**
  * Request interceptor: injects the bearer token (when the session has one), the active language, and —
  * for an anonymous request only — the guest's own analytics-consent choice.
  *
@@ -74,12 +90,20 @@ const getTransportErrorCode = (error: AxiosError): 'TIMEOUT' | 'CANCELED' | 'NET
  * field (`callerContextOf` ORs the header into it), so forwarding a stale guest cookie here could
  * re-grant tracking to a visitor who explicitly denied it in their profile after logging in.
  *
+ * It also stamps the viewer id the request is first sent for (`_askedBy`), so a late answer can
+ * tell whether that person is still here ({@link hasAskerLeft}).
+ *
  * @param config - Outgoing request config.
  * @returns The same config with `Authorization`, `Accept-Language` and (when it applies)
  *  `Analytics-Consent` set.
  */
-export const onRequest = (config: InternalAxiosRequestConfig<AxiosRequestData>) => {
+export const onRequest = (
+    config: InternalAxiosRequestConfig<AxiosRequestData> &
+        Pick<AxiosRequestConfigWithRetry, '_askedBy'>
+) => {
     const { hasSession } = storeToRefs(useSessionStore());
+    // `??=`: a replay keeps the first sender.
+    config._askedBy ??= useSessionStore().viewer?.id;
     // No credential module: no header, a guest everywhere.
     sessionCredential()?.authorize(config);
     config.headers['Accept-Language'] = getCurrentLocale();

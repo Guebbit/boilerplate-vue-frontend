@@ -474,6 +474,41 @@ describe('reloadAbilities', () => {
             });
     });
 
+    it("drops the rules of a read the next person's arrival outlived", () => {
+        const gate = Promise.withResolvers<AccountView>();
+        getAccountMock.mockReturnValue(gate.promise);
+        const store = signedIn();
+        useSessionStore().setViewer(
+            { id: '1', email: 'a@b.c', role: 'customer' },
+            viewOf([['read', 'Order']]).abilities
+        );
+
+        const read = store.reloadAbilities();
+        useSessionStore().setViewer({ id: '2', email: 'b@b.c', role: 'customer' });
+        gate.resolve(viewOf([['delete', 'Locale']]));
+
+        return read.then(() => {
+            expect(useSessionStore().tenantAbility.can('delete', 'Locale')).toBe(false);
+            expect(useSessionStore().tenantAbility.can('read', 'Order')).toBe(true);
+            expect(useSessionStore().abilitiesSignal).toBe(0);
+        });
+    });
+
+    it('drops the rules of a read that landed after the person signed out', () => {
+        const gate = Promise.withResolvers<AccountView>();
+        getAccountMock.mockReturnValue(gate.promise);
+        const store = signedIn();
+
+        const read = store.reloadAbilities();
+        useSessionStore().setViewer(undefined);
+        gate.resolve(viewOf([['delete', 'Locale']]));
+
+        return read.then(() => {
+            expect(useSessionStore().tenantAbility.can('delete', 'Locale')).toBe(false);
+            expect(useSessionStore().abilitiesSignal).toBe(0);
+        });
+    });
+
     it('is sent passive: re-reading the rules is not the person acting', () => {
         signedIn();
 

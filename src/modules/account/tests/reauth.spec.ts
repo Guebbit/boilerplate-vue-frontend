@@ -27,6 +27,9 @@ vi.mock('@api', () => ({
 /** The store under test, imported after the mocks are in place. */
 const { reauthMethods, sendReauthCode, useReauthStore } = await import('../stores/reauth.ts');
 
+/** The session store whose viewer the proof is asked for. */
+const { useSessionStore } = await import('@/infrastructure/session.ts');
+
 /** The credential store the proof renews, imported after the mocks are in place. */
 const { useCredentialStore } = await import('../stores/credential.ts');
 
@@ -61,6 +64,28 @@ describe('reauth', () => {
             .then(() => {
                 expect(store.reauthing).toBe(false);
                 expect(useCredentialStore().accessToken).toBe('token');
+            });
+    });
+});
+
+describe('reauth when the person changes while the proof is out', () => {
+    it("refuses to adopt the first person's token for the next, and lowers the flag", () => {
+        const gate = Promise.withResolvers<unknown>();
+        reauthMock.mockReturnValue(gate.promise);
+        useSessionStore().setViewer({ id: 'A', email: 'a@x.test' });
+        useCredentialStore().setAccessToken('a-token');
+        const store = useReauthStore();
+
+        const pending = store.reauth({ method: 'password', password: 'hunter2' });
+        useSessionStore().setViewer({ id: 'B', email: 'b@x.test' });
+        useCredentialStore().setAccessToken('b-token');
+        gate.resolve(contractResponse(schemas.ReauthResponse, { token: 'a-fresh' }));
+
+        return expect(pending)
+            .rejects.toThrow('REAUTH_VIEWER_CHANGED')
+            .then(() => {
+                expect(useCredentialStore().accessToken).toBe('b-token');
+                expect(store.reauthing).toBe(false);
             });
     });
 });

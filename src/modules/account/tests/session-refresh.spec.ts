@@ -97,6 +97,8 @@ interface Scenario {
      * refresh has finished: a late 401, made deterministic without timers. Taken once.
      */
     heldOrders?: Promise<void>;
+    /** Holds the NEXT `POST /account/refresh` answer the same way: the person changes mid-refresh. */
+    heldRefresh?: Promise<void>;
 }
 
 /** @returns The scenario every case starts from: one refresh available, nothing accepted yet. */
@@ -149,11 +151,15 @@ const handlers = [
      * `POST /account/refresh` — succeeds while the budget lasts, then answers 401 like an expired
      * refresh cookie would.
      */
-    http.post(`${API}/account/refresh`, ({ request }) => {
+    http.post(`${API}/account/refresh`, async ({ request }) => {
         requestLog.push({
             route: 'POST /account/refresh',
             authorization: request.headers.get('authorization') ?? undefined
         });
+
+        const held = scenario.heldRefresh;
+        scenario.heldRefresh = undefined;
+        if (held) await held;
 
         if (scenario.refreshServerError) return new HttpResponse(null, { status: 500 });
         if (scenario.refreshBudget <= 0) return unauthorized('Unauthorized');
@@ -501,6 +507,122 @@ describe('a late 401: it arrives after the shared refresh has ended', () => {
                 expect(timesRequested('POST /account/refresh')).toBe(1);
                 expect(requestLog.at(-1)?.authorization).toBeUndefined();
                 expect(useSessionStore().expiredSignal).toBe(1);
+            });
+    });
+});
+
+/** The person who takes over from the one {@link signIn} signs in, with a token of their own. */
+const switchToB = () => {
+    useCredentialStore().setAccessToken('b-token');
+    useSessionStore().viewer = { id: '2', email: 'b@b.c', role: 'customer' };
+};
+
+/**
+ * A request of A's still on the wire when B takes over: the 401 it gets is A's, and nothing it
+ * would do (refresh, replay, end the session) may touch B.
+ */
+describe('a late 401 of a person who is no longer the viewer', () => {
+    it('is final under a token that moved: no refresh, no replay as the new person', () => {
+        const gate = Promise.withResolvers<undefined>();
+        scenario.heldOrders = gate.promise;
+
+        return loadHttp()
+            .then(signIn)
+            .then(() => import('@/infrastructure/http'))
+            .then(({ orvalMutator }) => {
+                const late = orvalMutator({ url: '/orders', method: 'GET' });
+                return vi
+                    .waitFor(() => {
+                        expect(requestLog).toHaveLength(1);
+                    })
+                    .then(() => {
+                        switchToB();
+                        gate.resolve(undefined);
+                        return expect(late).rejects.toMatchObject({ status: 401 });
+                    });
+            })
+            .then(() => {
+                expect(routes()).toEqual(['GET /orders']);
+                expect(useCredentialStore().accessToken).toBe('b-token');
+            });
+    });
+
+    it("does not end the new person's session as idle", () => {
+        scenario.protectedIdle = true;
+        const gate = Promise.withResolvers<undefined>();
+        scenario.heldOrders = gate.promise;
+
+        return loadHttp()
+            .then(signIn)
+            .then(() => import('@/infrastructure/http'))
+            .then(({ orvalMutator }) => {
+                const late = orvalMutator({ url: '/orders', method: 'GET' });
+                return vi
+                    .waitFor(() => {
+                        expect(requestLog).toHaveLength(1);
+                    })
+                    .then(() => {
+                        switchToB();
+                        gate.resolve(undefined);
+                        return expect(late).rejects.toMatchObject({ status: 401 });
+                    });
+            })
+            .then(() => {
+                expect(routes()).toEqual(['GET /orders']);
+                expect(useCredentialStore().idleSignal).toBe(0);
+                expect(useCredentialStore().hasSession).toBe(true);
+            });
+    });
+
+    it("does not end the new person's session in cookie mode", () => {
+        useCredentialStore().mode = 'cookie';
+        useCredentialStore().startCookieSession();
+        useSessionStore().viewer = { id: '1', email: 'a@b.c', role: 'customer' };
+        const gate = Promise.withResolvers<undefined>();
+        scenario.heldOrders = gate.promise;
+
+        return loadHttp()
+            .then(({ orvalMutator }) => {
+                const late = orvalMutator({ url: '/orders', method: 'GET' });
+                return vi
+                    .waitFor(() => {
+                        expect(requestLog).toHaveLength(1);
+                    })
+                    .then(() => {
+                        useSessionStore().viewer = { id: '2', email: 'b@b.c', role: 'customer' };
+                        gate.resolve(undefined);
+                        return expect(late).rejects.toMatchObject({ status: 401 });
+                    });
+            })
+            .then(() => {
+                expect(routes()).toEqual(['GET /orders']);
+                expect(useCredentialStore().hasSession).toBe(true);
+                expect(useSessionStore().expiredSignal).toBe(0);
+            });
+    });
+
+    it('is not replayed when the person changes while the refresh is out', () => {
+        scenario.protectedAccepts = true;
+        const gate = Promise.withResolvers<undefined>();
+        scenario.heldRefresh = gate.promise;
+
+        return loadHttp()
+            .then(signIn)
+            .then(() => import('@/infrastructure/http'))
+            .then(({ orvalMutator }) => {
+                const asA = orvalMutator({ url: '/orders', method: 'GET' });
+                return vi
+                    .waitFor(() => {
+                        expect(timesRequested('POST /account/refresh')).toBe(1);
+                    })
+                    .then(() => {
+                        useSessionStore().viewer = { id: '2', email: 'b@b.c', role: 'customer' };
+                        gate.resolve(undefined);
+                        return expect(asA).rejects.toMatchObject({ status: 401 });
+                    });
+            })
+            .then(() => {
+                expect(routes()).toEqual(['GET /orders', 'POST /account/refresh']);
             });
     });
 });

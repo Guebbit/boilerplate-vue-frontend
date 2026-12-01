@@ -35,11 +35,17 @@ misleadingly ordinary-looking domain. Five things about it are worth knowing bef
 **The credential is in here, and the shell asks for it through one declaration.** The credential
 (an access token in `jwt` mode, a held-cookie flag in `cookie` mode: the backend's `NODE_SESSION_MODE`,
 read from `GET /config`) lives in `stores/credential.ts`, with the refresh, the idle and lifetime
-clocks, cross-tab sign-out and every way a session ends. `module.ts` hands the shell the `session` credential
+clocks, cross-tab sign-out and every way a session ends. An answer asked for by one person is
+dropped when another (or nobody) is signed in by the time it lands: a profile or abilities read
+stores nothing, a re-proof or password change is refused (`REAUTH_VIEWER_CHANGED`) before its token
+is adopted, and the viewer id decides it, since a cross-tab `login` swaps the person with no epoch
+bump. `module.ts` hands the shell the `session` credential
 (`AppModule.session`): the request interceptor, the keepalive, the step-up and the route guard ask it
 through `sessionCredential()`, and a build without this module is a guest everywhere. Who the visitor
 IS (`viewer`, the rules, `isAuth`) stays in `infrastructure/session`, because the router guards read
-it before any domain code runs. The 401 answer is `session-refresh.ts`; the language write is
+it before any domain code runs. The 401 answer is `session-refresh.ts`, and a request remembers
+who asked it: once another person is there its 401 is final (no prompt, refresh, replay or
+sign-out); the language write is
 `locale-preference.ts`.
 
 **It also owns what the shell used to show for it.** The terms page (`views/TermsPage.vue`, the
@@ -214,6 +220,11 @@ refresh at all: a plain 401 ends the session. See [Security](../understand/secur
 So the step-up interceptor is layered _outside_ the refresh one and reads the error **code** before
 the refresh branch can ever run.
 
+A prompt belongs to the person who was signed in when it opened: when the viewer changes or leaves,
+the prompt closes and every parked request gets its own 401 back. A challenge that arrives after its
+asker left (the request was stamped `_askedBy` when it was sent) parks nothing, so the next person's
+password can never replay it.
+
 ```mermaid
 flowchart TD
     R["response error"] --> S{"401 with<br/>REAUTH_REQUIRED?"}
@@ -223,7 +234,7 @@ flowchart TD
     SF --> D["ReauthDialog.vue<br/>one prompt, N parked requests"]
     D -->|password or mailed code proven| RA["reauth store reauth()<br/>adopts the re-minted session"]
     RA --> RP["replay the request once<br/>(_dontRetry)"]
-    D -->|canceled| REJ["normalized rejection"]
+    D -->|canceled, or the person left| REJ["normalized rejection"]
 
     classDef gate fill:#fef3c7,stroke:#d97706,color:#111827;
     classDef ok fill:#ccfbf1,stroke:#0f766e,color:#111827;

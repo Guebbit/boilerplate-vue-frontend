@@ -95,7 +95,9 @@ flowchart TD
     R["request with a bearer"] --> F{"401?"}
     F -- "SESSION_IDLE" --> I["signalIdle: idle notice"]
     F -- "other" --> S{"sent token still the session's?"}
-    S -- "a newer token exists (late 401)" --> Again
+    S -- "a newer token exists (late 401)" --> N{"the same person's?"}
+    N -- "yes" --> Again
+    N -- "another person's" --> Fin["its own 401, final"]
     S -- "no session left (late 401)" --> G
     S -- "yes, or none was sent" --> RF["POST /account/refresh"]
     RF -- "token" --> Again["replay with the new token"]
@@ -109,7 +111,7 @@ flowchart TD
   runs once (`_refreshed`): a private route's second `401` is its answer, and nothing loops.
 - A request that carried no token is never replayed as a guest: being a guest was not what it was refused for.
 - A late `401` (the request left under a token the shared refresh has since replaced or ended) does
-  not refresh again: it is replayed with the newer token, or as a guest when no session is left. A
+  not refresh again: it is replayed with the newer token (unless that token is another person's: then it is final), or as a guest when no session is left. A
   request that sent no token still takes the refresh, so a call made before the session restore
   finished is rescued.
 - The notice is the credential store's own, one per ending (the refresh is single-flight), and is
@@ -130,16 +132,16 @@ The server enforces both limits either way; the dialog is the courtesy.
 
 ## Where token logic lives
 
-| Concern                                                | File                                                                                                                                                                                          |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Token or cookie session, refresh, idle clock, sign-out | `src/modules/account/stores/credential.ts` — the mode, the token or cookie session, the idle and lifetime clocks, cross-tab sync                                                              |
-| Who is signed in                                       | `src/infrastructure/session.ts` — a `{ id, email, role, … }` projection, the caller's own rules, `isAuth`, and the `SessionCredential` a module registers                                     |
-| What account hands the shell                           | `src/modules/account/module.ts` — the `session` credential: `authorize`, `restore`, `onUnauthorized`, `noteActivity`, `persistLocale`                                                         |
-| The visitor's own account record                       | `src/modules/account/stores/profile.ts`                                                                                                                                                       |
-| Attaching Bearer token to requests                     | `src/infrastructure/http/interceptors.ts` (request interceptor) → the credential's `authorize`                                                                                                |
-| Handling `401` responses                               | `src/modules/account/session-refresh.ts` → the credential's `onUnauthorized` (refresh and replay in `jwt` mode, end the session in `cookie` mode; a replay as a guest once the session ended) |
-| Restoring auth on page reload                          | `src/app/guards/authentications.ts` → `tryRestoreAuth` → the credential's `restore`, on every navigation                                                                                      |
-| Route guards                                           | `src/app/guards/authentications.ts` → `enforceRouteAccess`, which asks `canAccess` (`src/kernel/route-access.ts`)                                                                             |
+| Concern                                                | File                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Token or cookie session, refresh, idle clock, sign-out | `src/modules/account/stores/credential.ts` — the mode, the token or cookie session, the idle and lifetime clocks, cross-tab sync                                                                                                                                                                                            |
+| Who is signed in                                       | `src/infrastructure/session.ts` — a `{ id, email, role, … }` projection, the caller's own rules, `isAuth`, and the `SessionCredential` a module registers                                                                                                                                                                   |
+| What account hands the shell                           | `src/modules/account/module.ts` — the `session` credential: `authorize`, `restore`, `onUnauthorized`, `noteActivity`, `persistLocale`                                                                                                                                                                                       |
+| The visitor's own account record                       | `src/modules/account/stores/profile.ts`                                                                                                                                                                                                                                                                                     |
+| Attaching Bearer token to requests                     | `src/infrastructure/http/interceptors.ts` (request interceptor) → the credential's `authorize`                                                                                                                                                                                                                              |
+| Handling `401` responses                               | `src/modules/account/session-refresh.ts` → the credential's `onUnauthorized` (refresh and replay in `jwt` mode, end the session in `cookie` mode; a replay as a guest once the session ended); a request remembers who asked it, and once another person is there its 401 is final (no prompt, refresh, replay or sign-out) |
+| Restoring auth on page reload                          | `src/app/guards/authentications.ts` → `tryRestoreAuth` → the credential's `restore`, on every navigation                                                                                                                                                                                                                    |
+| Route guards                                           | `src/app/guards/authentications.ts` → `enforceRouteAccess`, which asks `canAccess` (`src/kernel/route-access.ts`)                                                                                                                                                                                                           |
 
 ## Route guards
 

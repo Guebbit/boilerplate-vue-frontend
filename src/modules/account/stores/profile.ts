@@ -156,12 +156,21 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
      * @param known - The account view a sign-in already answered with: adopted as if just read,
      *  so a sign-in costs no `GET /account`.
      * @returns A promise resolving with the profile, or `undefined` when the
-     *  response carries no payload.
+     *  response carries no payload, or when the person it was asked for left meanwhile (nothing
+     *  is stored, no tracker moves).
      */
     const fetchProfile = (forced = false, known?: AccountView) => {
+        /**
+         * Who was signed in when the read went out. `undefined` (nobody yet, a signup that sets no
+         * viewer) never guards: that answer is the one that publishes the viewer.
+         */
+        const asked = session.viewer?.id;
         return fetchTarget(
             () =>
                 (known ? Promise.resolve(known) : apiGetAccount()).then((view) => {
+                    // A late answer for a person who has since left is nobody's: drop it whole.
+                    if (!known && asked !== undefined && session.viewer?.id !== asked)
+                        return undefined;
                     /**
                      * The cached record is the writable `Account`; the view's two extra members
                      * belong to the session store, and a `PUT` must never send them back.
@@ -296,6 +305,8 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
         options?: AxiosRequestConfig
     ) => {
         if (!selectedIdentifier.value) return Promise.reject(new Error('invalid user'));
+        // Who was signed in when the write went out: its answer is dropped for anyone else.
+        const asked = session.viewer?.id;
         /**
          * Listed field by field rather than spread: a `Partial<Account>` can carry `role`,
          * `verifiedAt` or `deletedAt`, and none of those is a user's to send. The two branches
@@ -328,7 +339,7 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
                     : apiUpdateAccount(withImageUrl, options)
                 ).then((data) => {
                     // The projection must not lag the record — same rule as fetchProfile.
-                    publishViewer(data);
+                    if (asked === undefined || session.viewer?.id === asked) publishViewer(data);
                     return data;
                 }),
             /**
@@ -349,8 +360,12 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
              * Refetch rather than trust the local patch: `updateTarget` merges what was SENT, and
              * the server writes facts the patch never carried — a new `pendingEmail`, a processed
              * avatar digest. One extra GET per profile save, for a store that never invents state.
+             * Skipped when the person left meanwhile: as a guest it would be a 401, as another
+             * person it would read their record into this one's save.
              */
-            fetchProfile(true).then(() => result)
+            asked === undefined || session.viewer?.id === asked
+                ? fetchProfile(true).then(() => result)
+                : result
         );
     };
 
@@ -445,15 +460,20 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
      * @param password - The new password.
      * @param passwordConfirm - Its confirmation.
      * @returns A promise resolving once the API accepts the change and the fresh token is stored.
+     * @throws {Error} `REAUTH_VIEWER_CHANGED` when another person (or nobody) is signed in by the
+     *  time the answer lands: the token is not adopted.
      */
-    const changePassword = (currentPassword: string, password: string, passwordConfirm: string) =>
-        fetchAny(() =>
+    const changePassword = (currentPassword: string, password: string, passwordConfirm: string) => {
+        const asked = session.viewer?.id;
+        return fetchAny(() =>
             apiChangePassword({ currentPassword, password, passwordConfirm })
                 .then((data) => {
+                    if (session.viewer?.id !== asked) throw new Error('REAUTH_VIEWER_CHANGED');
                     credential.adoptSession(data);
                 })
                 .then(refetchProfile)
         );
+    };
 
     /**
      * Spends the emailed verification token. Public — the visitor following the link is not

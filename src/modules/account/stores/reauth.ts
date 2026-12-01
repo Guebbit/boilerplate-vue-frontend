@@ -14,6 +14,7 @@ import {
 } from '@api';
 import { ERROR_CODES } from '@api/error-codes';
 import { getRetryAfter } from '@/infrastructure/http/envelope.ts';
+import { useSessionStore } from '@/infrastructure/session.ts';
 import { useCredentialStore } from './credential.ts';
 import type { ReauthMethod, ReauthRequest } from '@types';
 
@@ -60,14 +61,23 @@ export const useReauthStore = defineStore('reauth', () => {
      * Proves who the visitor is again and adopts the re-minted session — the step-up prompt's
      * one write.
      *
+     * The answer's cookies are stored by the browser before any script runs, so a person who left
+     * meanwhile can still leave this call's HttpOnly cookie under the next viewer: only the server
+     * can refuse that.
+     *
      * @param proof - The tagged body: a password, or the code mailed to an account with none.
      * @returns A promise resolving once the fresh token is stored; rejects with the API's error
      *  (a 422 means a wrong password or code — the API keeps 401 for "your session is gone").
+     * @throws {Error} `REAUTH_VIEWER_CHANGED` when another person (or nobody) is signed in by the
+     *  time the answer lands: the token is not adopted.
      */
     const reauth = (proof: ReauthRequest): Promise<void> => {
         reauthing.value = true;
+        const asked = useSessionStore().viewer?.id;
         return apiReauth(proof)
             .then((data) => {
+                if (useSessionStore().viewer?.id !== asked)
+                    throw new Error('REAUTH_VIEWER_CHANGED');
                 useCredentialStore().adoptSession(data);
             })
             .finally(() => {

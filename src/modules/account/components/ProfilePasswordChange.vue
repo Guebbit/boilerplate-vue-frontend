@@ -20,7 +20,7 @@ export default {
  * (`usePasswordBreachCheck`) is advisory only — it never blocks this submit.
  */
 import { fieldErrorProps } from '@/ui/vuetify/field-error.ts';
-import { ref, useId, watch } from 'vue';
+import { ref, useId, watch, type ComponentPublicInstance } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { z } from 'zod';
 import { useNotificationsStore, useStructureFormValidation } from '@guebbit/vue-toolkit';
@@ -30,6 +30,8 @@ import PasswordStrengthMeter from './PasswordStrengthMeter.vue';
 import { usersPasswordSchema } from '@/modules/users';
 import { usePasswordBreachCheck } from '../composables/use-password-breach-check.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
+import { useResetOnViewerChange } from '@/infrastructure/utils/use-reset-on-viewer-change.ts';
+import { useSessionStore } from '@/infrastructure/session.ts';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 
 /**
@@ -72,6 +74,11 @@ const passwordFormId = useId();
 const passwordFormElement = ref<HTMLFormElement>();
 
 /**
+ * The toggle button, where focus goes when the form closes under the keyboard.
+ */
+const toggleButton = ref<ComponentPublicInstance>();
+
+/**
  * Form state, error surface and submit handler, from the toolkit's form validation.
  */
 const {
@@ -80,7 +87,8 @@ const {
     showFormErrors: showPasswordErrors,
     isSubmitting: isSubmittingPassword,
     handleSubmit: handlePasswordSubmit,
-    applyServerErrors
+    applyServerErrors,
+    resetForm
 } = useStructureFormValidation(
     {
         currentPassword: '',
@@ -135,6 +143,28 @@ const {
 } = useBlockingError();
 
 /**
+ * The signed-in person, to tell whether the one who submitted is still here when the answer lands.
+ */
+const session = useSessionStore();
+
+/**
+ * Empties and closes the form: the success path, and the person leaving while it is open (Profile
+ * can stay mounted for the next one, with the last one's password still in it). `resetForm` also
+ * hides the field and server errors; focus goes to the toggle first so it is not lost with the
+ * hidden form.
+ */
+const closeForm = () => {
+    resetForm();
+    clearPasswordChangeError();
+    if (passwordFormElement.value?.contains(document.activeElement))
+        // Narrowing cast: a Vuetify button's root element is the native `<button>`.
+        (toggleButton.value?.$el as HTMLElement | undefined)?.focus();
+    showChangePassword.value = false;
+};
+
+useResetOnViewerChange(closeForm);
+
+/**
  * Submits the password change — the current password is the proof, so a wrong one comes back
  * as a validation error from the API rather than a silent success.
  *
@@ -148,13 +178,13 @@ const submitPasswordChange = () =>
      */
     handlePasswordSubmit(({ currentPassword, password, passwordConfirm }) => {
         clearPasswordChangeError();
+        const asked = session.viewer?.id;
         return changePassword(currentPassword, password, passwordConfirm)
             .then(() => {
+                // The change lands, then the person moves during the refetch: nothing to say to B.
+                if (session.viewer?.id !== asked) return;
                 addMessage(t('profile-page.success-password-change'));
-                passwordForm.value.currentPassword = '';
-                passwordForm.value.password = '';
-                passwordForm.value.passwordConfirm = '';
-                showChangePassword.value = false;
+                closeForm();
                 /**
                  * Best-effort, and isolated from this form's own error handling below: the change
                  * itself already succeeded, and a failed (or synchronously throwing) refresh here
@@ -165,6 +195,8 @@ const submitPasswordChange = () =>
                     .catch(() => undefined);
             })
             .catch((error: unknown) => {
+                // A late failure of the person who left must not mark the next one's form.
+                if (session.viewer?.id !== asked) return;
                 applyServerErrors(error, { onUnmapped: () => reportPasswordChangeError(error) });
             });
     });
@@ -174,6 +206,7 @@ const submitPasswordChange = () =>
     <v-divider class="my-6" />
 
     <v-btn
+        ref="toggleButton"
         variant="tonal"
         color="secondary"
         data-test="toggle-change-password"
