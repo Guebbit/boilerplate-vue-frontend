@@ -21903,6 +21903,17 @@ components:
         updatedAt:
           type: string
           format: date-time
+        translations:
+          type: object
+          description: The title in the other languages the site is served in, keyed by language tag, where one is stored. Absent when there is none. Never who translated it.
+          additionalProperties:
+            type: object
+            additionalProperties: false
+            required:
+              - title
+            properties:
+              title:
+                type: string
     NotificationAudience:
       type: string
       enum:
