@@ -4,8 +4,9 @@
  * AT5 · Audit page filters. One known action is written (an admin cancels an order), then each
  * filter on the shop's audit page is held to it: action and actor narrow to rows that carry them,
  * outcome splits success from failure, an API key that made nothing empties the page (the key's own
- * rows are read in `in7-a-key-has-limits`), a `since` in the future empties it too, and reset brings
- * the trail back. Every assertion reads the row's own cells, since the page has no other handle.
+ * rows are read in `in7-a-key-has-limits`), a `since` in the future empties it too, so does an
+ * `until` in the past, and reset brings the trail back. Every assertion reads the row's own cells,
+ * since the page has no other handle.
  */
 
 /** The slice of a user this story reads. */
@@ -19,13 +20,13 @@ const search = (): void => {
     cy.settleNetwork();
 };
 
-describe('AT5 · Audit page filters (action, actor, outcome, API key, since)', () => {
+describe('AT5 · Audit page filters (action, actor, outcome, API key, since, until)', () => {
     beforeEach(() => {
         cy.visit('/en');
         cy.restore();
     });
 
-    it('action, actor, outcome and since each narrow the trail, and reset restores it', () => {
+    it('action, actor, outcome, since and until each narrow the trail, and reset restores it', () => {
         cy.subjectId('order.awaitingTransfer').then((orderId) => {
             cy.apiAs('admin', 'POST', `/orders/${orderId}/cancel`);
         });
@@ -98,6 +99,12 @@ describe('AT5 · Audit page filters (action, actor, outcome, API key, since)', (
 
                     cy.step('since: a date in the future leaves nothing');
                     cy.get('[data-test=filter-since] input').type('2099-01-01T00:00');
+                    search();
+                    cy.get('[data-test=list-row]').should('not.exist');
+
+                    cy.step('until: a date in the past leaves nothing');
+                    cy.get('[data-test=filter-since] input').clear();
+                    cy.get('[data-test=filter-until] input').type('2020-01-01T00:00');
                     search();
                     cy.get('[data-test=list-row]').should('not.exist');
 

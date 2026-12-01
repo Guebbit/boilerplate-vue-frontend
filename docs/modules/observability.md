@@ -58,6 +58,11 @@ one row per item, labelled by the owning module's own `figure.<key>` entry (`inv
 `inventory.lowStock`, `users` labels `users.total`). A key nobody labelled shows as it is, a total that
 could not be read says "Unavailable", and a build whose backend answers none has no Totals card.
 
+Both trails take a time window: `since` (after) and `until` (up to and including), URL keys `audit-since`
+and `audit-until`, each to the minute. The field holds minutes, so "until 10:00" stops at 10:00:00.000;
+to keep 10:00:30, pick 10:01. It holds local wall time, so a link carrying one reads as another
+instant in another time zone.
+
 The shop trail can be filtered on, and shows, the API key behind a row. The filter is `credential`
 (URL key `audit-credential`), the key's public name: `sk_` plus the eight characters the keys list
 calls its prefix. The "Via key" column shows that name, or a dash for a row a person made. Both exist

@@ -389,6 +389,38 @@ describe('list state in the URL', () => {
     });
 });
 
+describe('the `until` filter', () => {
+    it.each(['platform', 'shop'] as const)('shows the field on the %s trail', (endpoint) => {
+        const wrapper = mountTab({ endpoint });
+
+        return flushPromises().then(() => {
+            expect(wrapper.find('[data-test=filter-until]').exists()).toBe(true);
+        });
+    });
+
+    it('opens filtered on the instant a link names, and reset clears it', () =>
+        router
+            .push('/en/audit?audit-until=2026-09-24T10:00')
+            .then(() => {
+                const wrapper = mountTab({ endpoint: 'platform' });
+                return flushPromises().then(() => {
+                    expect(listObservabilityAuditEntries).toHaveBeenCalledWith(
+                        expect.objectContaining({
+                            until: new Date('2026-09-24T10:00').toISOString()
+                        })
+                    );
+                    vi.mocked(listObservabilityAuditEntries).mockClear();
+                    return wrapper.get('[data-test=search-reset]').trigger('click');
+                });
+            })
+            .then(() => flushPromises())
+            .then(() => {
+                expect(listObservabilityAuditEntries).toHaveBeenLastCalledWith(
+                    expect.objectContaining({ until: undefined })
+                );
+            }));
+});
+
 describe('the API key filter and column (shop trail)', () => {
     it('sends the key typed in the filter, and no such field exists on the platform trail', () => {
         const shop = mountTab({ endpoint: 'shop' });

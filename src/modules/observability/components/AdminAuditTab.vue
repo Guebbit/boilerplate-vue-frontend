@@ -105,6 +105,7 @@ const { sync: syncUrl } = useListUrlState({
         action: 'string',
         outcome: Object.values(ListAuditEntriesOutcome),
         since: 'string',
+        until: 'string',
         target: 'string',
         credential: 'string',
         flag: auditFlags
@@ -325,6 +326,15 @@ void load();
                         type="datetime-local"
                         data-test="filter-since"
                         :label="t('admin-page.audit-filter-since')"
+                        hide-details
+                    />
+                    <v-text-field
+                        v-model="filters.until"
+                        name="until"
+                        autocomplete="off"
+                        type="datetime-local"
+                        data-test="filter-until"
+                        :label="t('admin-page.audit-filter-until')"
                         hide-details
                     />
                     <v-text-field

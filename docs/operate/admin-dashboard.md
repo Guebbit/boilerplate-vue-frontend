@@ -29,7 +29,7 @@ flowchart LR
 
     KPI --> K1["status · database · uptime · requests"]
     KPI --> K2["errors · error rate · latency p50 / p95"]
-    AUDIT --> A1["actor · action · outcome · since"]
+    AUDIT --> A1["actor · action · outcome · since · until"]
 
     classDef api fill:#dbeafe,stroke:#2563eb,color:#111827;
     classDef comp fill:#ede9fe,stroke:#7c3aed,color:#111827;
@@ -61,7 +61,7 @@ shows no card. See [the module page](../modules/observability.md).
 ### Audit Log tab
 
 Audit events with optional filters — **actor** (user id), **action** (dot-notation string),
-**outcome** (success / failure), **since** (ISO-8601). Rendered as a colour-coded table with
+**outcome** (success / failure), **since** and **until** (ISO-8601: after `since`, up to `until`, to the minute). Rendered as a colour-coded table with
 truncated request and trace ids; hover for the full value.
 
 The trace id is the useful one: it is the same id the API reports to Tempo, so a row here is a

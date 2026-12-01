@@ -113,6 +113,7 @@ describe('useAuditTrail — platform endpoint', () => {
                 action: 'user.login',
                 outcome: 'failure',
                 since: '2026-01-01T00:00:00.000Z',
+                until: '2026-02-01T00:00:00.000Z',
                 page: 3,
                 pageSize: 25
             })
@@ -122,6 +123,7 @@ describe('useAuditTrail — platform endpoint', () => {
                     action: 'user.login',
                     outcome: 'failure',
                     since: '2026-01-01T00:00:00.000Z',
+                    until: '2026-02-01T00:00:00.000Z',
                     page: 3,
                     pageSize: 25
                 });
@@ -141,6 +143,22 @@ describe('useAuditTrail — platform endpoint', () => {
                     })
                 );
             }));
+
+    it.each(['platform', 'shop'] as const)(
+        'converts a datetime-local `until` into a real ISO instant on the %s trail',
+        (endpoint) =>
+            useAuditTrail(endpoint)
+                .fetchPage({ until: '2026-09-24T10:00' })
+                .then(() => {
+                    const call =
+                        endpoint === 'platform' ? listObservabilityAuditEntries : listAuditEntries;
+                    expect(call).toHaveBeenCalledWith(
+                        expect.objectContaining({
+                            until: new Date('2026-09-24T10:00').toISOString()
+                        })
+                    );
+                })
+    );
 
     it('falls back to an empty page when the call fails', () => {
         vi.mocked(listObservabilityAuditEntries).mockRejectedValueOnce(

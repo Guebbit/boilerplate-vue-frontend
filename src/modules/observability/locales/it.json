@@ -43,6 +43,7 @@
         "audit-filter-outcome-success": "Successo",
         "audit-filter-outcome-failure": "Fallimento",
         "audit-filter-since": "Dal",
+        "audit-filter-until": "Fino al",
         "audit-filter-target": "Destinazione (id del record)",
         "audit-filter-credential": "Chiave API (es. sk_a1b2c3d4)",
         "audit-filter-flag": "Segnalazione",
