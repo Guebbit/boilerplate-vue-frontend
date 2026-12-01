@@ -62,6 +62,9 @@ describe('API keys', () => {
             cy.contains('[data-test=list-row]', name).within(() => {
                 cy.get('[data-test=row-revoke]').should('not.be.disabled').click();
             });
+            // The question says what a revoke leaves running. The audit link is `observability`'s,
+            // which this module's own build may not have, so it is not asserted here.
+            cy.get('[data-test=app-dialog-message]').should('contain.text', 'keeps running');
             cy.get('[data-test=app-dialog-confirm]').click();
 
             cy.contains('[data-test=list-row]', name).within(() => {

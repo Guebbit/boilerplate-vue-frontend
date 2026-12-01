@@ -55,6 +55,8 @@ export interface AdminAuditFilters {
     since?: string;
     /** Shop trail only: the id of the record the action was taken on. */
     target?: string;
+    /** Shop trail only: the API key behind the entry, by its public name (`sk_` + 8). */
+    credential?: string;
     /** Shop trail only: keeps the entries carrying this flag (`metadata.<flag>` is `true`). */
     flag?: AuditFlagParameter;
     /** Requested page number, 1-based. */

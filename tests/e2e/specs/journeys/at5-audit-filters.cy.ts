@@ -3,7 +3,8 @@
  * @module
  * AT5 · Audit page filters. One known action is written (an admin cancels an order), then each
  * filter on the shop's audit page is held to it: action and actor narrow to rows that carry them,
- * outcome splits success from failure, a `since` in the future empties the page, and reset brings
+ * outcome splits success from failure, an API key that made nothing empties the page (the key's own
+ * rows are read in `in7-a-key-has-limits`), a `since` in the future empties it too, and reset brings
  * the trail back. Every assertion reads the row's own cells, since the page has no other handle.
  */
 
@@ -18,7 +19,7 @@ const search = (): void => {
     cy.settleNetwork();
 };
 
-describe('AT5 · Audit page filters', () => {
+describe('AT5 · Audit page filters (action, actor, outcome, API key, since)', () => {
     beforeEach(() => {
         cy.visit('/en');
         cy.restore();
@@ -84,6 +85,16 @@ describe('AT5 · Audit page filters', () => {
                     });
                     cy.get('[data-test=search-reset]').click();
                     cy.settleNetwork();
+
+                    cy.step(
+                        'credential: a key that made nothing leaves nothing, and reset brings it back'
+                    );
+                    cy.get('[data-test=filter-credential] input').type('sk_nosuchkey');
+                    search();
+                    cy.get('[data-test=list-row]').should('not.exist');
+                    cy.get('[data-test=search-reset]').click();
+                    cy.settleNetwork();
+                    cy.get('[data-test=list-row]').should('have.length.greaterThan', 0);
 
                     cy.step('since: a date in the future leaves nothing');
                     cy.get('[data-test=filter-since] input').type('2099-01-01T00:00');

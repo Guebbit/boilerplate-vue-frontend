@@ -32,6 +32,16 @@ expiry (at most one year ahead, the same bound the server enforces), because a k
 expires never gets rotated. The server also revokes a person's keys when they log out everywhere
 or reset their password, which shows up here as `Revoked` rows.
 
+**The revoke question says what a revoke leaves running, and links to what the key did.** Revoking
+takes the key's access away and nothing else: a webhook it created keeps running, because it belongs
+to the shop. The question says so, and, to a visitor who may read the audit log (`read:AuditLog`),
+adds a link to the audit trail filtered on that key (`audit-credential=sk_<publicPrefix>`). The link
+opens in a new tab, so the question stays open, and its note says an empty list does not prove the key
+is safe (entries are kept for a limited time and ordinary reads are not recorded). The audit route is
+a sibling's, reached by name only when the build ships it (`linkIfRouted`, as the History link does):
+no import, and no link without the route or without the permission. A revoke without
+`read:AuditLog` works as before.
+
 **Only `admin` holds `apikeys.*` today**, through its declared superset of every tenant key — no
 preset role names an `apikeys` key outright, and there is no wildcard of any kind. `meta.can`
 gates both routes on the rule, the same way every other screen in this app does, so the nav entry

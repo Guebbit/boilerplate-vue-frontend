@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { useRowActions } from '@/ui/composables/use-row-actions.ts';
-import { useDialogStore } from '@/ui/dialog.ts';
+import { useDialogStore, type DialogRequest } from '@/ui/dialog.ts';
 
 // Hoisted: the toolkit mock below is evaluated before any later top-level `const`.
 const { addMessageMock } = vi.hoisted(() => ({ addMessageMock: vi.fn() }));
@@ -90,6 +90,24 @@ describe('useRowActions — runConfirmed', () => {
         });
 
         expect(confirm).toHaveBeenCalledWith({ message: 'Delete "Widget"?', color: 'error' });
+    });
+
+    it('hands the dialog the link and note it was given, and none otherwise', async () => {
+        const confirm = vi.fn((_request: DialogRequest) => Promise.resolve(false));
+        useDialogStore().confirm = confirm;
+        const link = { to: { name: 'Audit' }, label: 'See it', note: 'Kept 180 days.' };
+        const { runConfirmed } = useRowActions(makeSink([]));
+
+        await runConfirmed({
+            confirm: 'Sure?',
+            link,
+            action: () => Promise.resolve(),
+            success: 'x'
+        });
+        await runConfirmed({ confirm: 'Sure?', action: () => Promise.resolve(), success: 'x' });
+
+        expect(confirm).toHaveBeenNthCalledWith(1, { message: 'Sure?', color: 'error', link });
+        expect(confirm.mock.calls[1]?.[0]).not.toHaveProperty('link');
     });
 
     it('runs nothing — not even the alert clear — on a "no"', async () => {

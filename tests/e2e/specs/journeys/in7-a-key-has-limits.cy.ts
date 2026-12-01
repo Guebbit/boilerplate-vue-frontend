@@ -1,9 +1,12 @@
-// requires-module: account, api-keys, webhooks
+// requires-module: account, api-keys, observability, webhooks
 /**
  * @module
  * IN7 · A key has limits. The admin cannot hand a key a permission the admin does not hold; a key
  * minted with one write can make that write and nothing else, not even read it back. A key never
  * reaches the routes that belong to a person's session, and once its expiry passes it stops.
+ *
+ * The revoke question links to the trail filtered on the key; opened (and cancelled), that trail
+ * shows the webhook the key made, named by the key.
  *
  * The expiry steps move the demo backend's clock (`cy.travel`), so they run on demo only; live, the
  * story ends at the session-only routes. The chip that says "Expired" reads the BROWSER's clock,
@@ -96,6 +99,29 @@ describe('IN7 · A key has limits', () => {
                 cy.step('the admin sees what the key made');
                 cy.visit('/en/webhooks/subscriptions');
                 cy.contains('[data-test=list-row]', subscribed).should('exist');
+
+                cy.step('the revoke question links to what the key did; cancelled, the key stays');
+                cy.visit('/en/api-keys');
+                cy.contains('[data-test=list-row]', KEY_NAME).within(() => {
+                    cy.get('[data-test=row-revoke]').click();
+                });
+                cy.get('[data-test=app-dialog-link]').should('have.attr', 'target', '_blank');
+                cy.get('[data-test=app-dialog-cancel]').click();
+
+                cy.step('the trail filtered on that key shows the webhook it made, by name');
+                /**
+                 * `sk_` + the 8-character prefix: the name the trail stores. Sliced, never split on
+                 * `_`: the prefix is base64url and may hold one.
+                 */
+                cy.visit(`/en/audit?audit-credential=${secret.slice(0, 11)}`);
+                cy.contains('[data-test=list-row]', 'admin.webhook_subscription.created').within(
+                    () => {
+                        cy.get('[data-test=audit-credential]').should(
+                            'have.text',
+                            secret.slice(0, 11)
+                        );
+                    }
+                );
 
                 cy.step('the key list says it was used, and is still active');
                 cy.visit('/en/api-keys');

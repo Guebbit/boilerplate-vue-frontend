@@ -95,6 +95,17 @@ describe('useAuditTrail — platform endpoint', () => {
         });
     });
 
+    it('never sends credential — the operator feed does not filter by key', () => {
+        const { fetchPage } = useAuditTrail('platform');
+
+        return fetchPage({ credential: 'sk_a1b2c3d4' }).then(() => {
+            expect(listObservabilityAuditEntries).toHaveBeenCalledWith(
+                // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- Vitest types `expect.anything()` as `any`, since it is a placeholder matcher usable against anything
+                expect.not.objectContaining({ credential: expect.anything() })
+            );
+        });
+    });
+
     it('sends every filter through under its contract name', () =>
         useAuditTrail('platform')
             .fetchPage({
@@ -177,5 +188,22 @@ describe('useAuditTrail — shop endpoint', () => {
                 expect.objectContaining({ target: undefined })
             );
         });
+    });
+
+    it('sends the key a trail is filtered to, and drops an emptied one', () => {
+        const { fetchPage } = useAuditTrail('shop');
+
+        return fetchPage({ credential: 'sk_a1b2c3d4' })
+            .then(() => {
+                expect(listAuditEntries).toHaveBeenLastCalledWith(
+                    expect.objectContaining({ credential: 'sk_a1b2c3d4' })
+                );
+                return fetchPage({ credential: '' });
+            })
+            .then(() => {
+                expect(listAuditEntries).toHaveBeenLastCalledWith(
+                    expect.objectContaining({ credential: undefined })
+                );
+            });
     });
 });

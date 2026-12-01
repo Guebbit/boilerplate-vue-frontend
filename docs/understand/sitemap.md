@@ -179,7 +179,8 @@ flowchart TD
 | `localeChoice`       | `src/app/guards/locale-choice.ts`   | `beforeResolve`       | Loads and activates the `:locale` dictionary; redirects with the default locale injected when the param is missing or unsupported                                               |
 
 `canAccess` (`src/kernel/route-access.ts`) is not a guard — it is the shared predicate
-`enforceRouteAccess`, `AppNavigation` and the History link (`kernel/history-link.ts`) call.
+`enforceRouteAccess`, `AppNavigation`, the History link (`kernel/history-link.ts`) and the revoke
+question's audit link (`api-keys/views/ApiKeysList.vue`) call.
 
 ### What a guard can reach
 

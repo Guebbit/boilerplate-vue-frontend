@@ -48,7 +48,7 @@ const props = defineProps<{
 const router = useRouter();
 
 /**
- * Whether the filters the platform trail's contract does not declare (`target`, `flag`) show.
+ * Whether the filters the platform trail's contract does not declare (`target`, `credential`, `flag`) show.
  */
 const isShop = computed(() => props.endpoint === 'shop');
 
@@ -106,9 +106,28 @@ const { sync: syncUrl } = useListUrlState({
         outcome: Object.values(ListAuditEntriesOutcome),
         since: 'string',
         target: 'string',
+        credential: 'string',
         flag: auditFlags
     }
 });
+
+/**
+ * A pasted whole key (`sk_` + 8 + `_` + secret) cut to its public name, `sk_` + 8. The name is all
+ * the trail stores, and the secret must not land in the address bar, the browser's history or a
+ * request log.
+ *
+ * A paste often carries a space or a newline, so the value is trimmed first.
+ *
+ * @param value - What the visitor typed or a link carried.
+ * @returns The trimmed value, or the public name when it was a whole key.
+ */
+const toKeyName = (value?: string) => {
+    const trimmed = value?.trim();
+    return trimmed && /^sk_.{8}_/.test(trimmed) ? trimmed.slice(0, 11) : trimmed;
+};
+
+// A link that carries a whole key starts on its name only.
+filters.value.credential = toKeyName(filters.value.credential);
 
 // A link without a `target` still starts a record's own history on that record.
 if (filters.value.target === undefined && props.endpoint === 'shop' && props.target)
@@ -194,6 +213,10 @@ const pageSizeOptions = [20, 50, 100];
 const tableHeaders = computed<CoreDataTableHeader<AuditEntryItem>[]>(() => [
     { title: t('admin-page.audit-col-timestamp'), key: 'timestamp' },
     { title: t('admin-page.audit-col-actor'), key: 'actorUserId' },
+    // The key behind the row (its public name), on the shop trail only: the operator's feed does not filter by it.
+    ...(isShop.value
+        ? [{ title: t('admin-page.audit-col-credential'), key: 'actorCredentialId' as const }]
+        : []),
     { title: t('admin-page.audit-col-role'), key: 'actorRole' },
     { title: t('admin-page.audit-col-action'), key: 'action' },
     { title: t('admin-page.audit-col-target'), key: 'targetId' },
@@ -211,6 +234,8 @@ const tableHeaders = computed<CoreDataTableHeader<AuditEntryItem>[]>(() => [
 const handleSearch = () => {
     // Back to the first page: the previous page number belongs to the previous result set.
     page.value = 1;
+    // Before the URL and the request: a pasted whole key leaves the field as its name.
+    filters.value.credential = toKeyName(filters.value.credential);
     syncUrl();
     return load();
 };
@@ -310,6 +335,16 @@ void load();
                         :label="t('admin-page.audit-filter-target')"
                         hide-details
                     />
+                    <v-text-field
+                        v-if="isShop"
+                        v-model="filters.credential"
+                        type="text"
+                        name="credential"
+                        autocomplete="off"
+                        data-test="filter-credential"
+                        :label="t('admin-page.audit-filter-credential')"
+                        hide-details
+                    />
                     <v-select
                         v-if="isShop && auditFlags.length > 0"
                         v-model="flagChoice"
@@ -387,6 +422,17 @@ void load();
                 >
                     {{ item.targetType }} {{ shortTargetId(item.targetId) }}
                 </component>
+                <template v-else>{{ EMPTY_VALUE }}</template>
+            </template>
+
+            <template #[`item.actorCredentialId`]="{ item }">
+                <span
+                    v-if="item.actorCredentialId"
+                    class="font-mono text-xs"
+                    data-test="audit-credential"
+                >
+                    {{ item.actorCredentialId }}
+                </span>
                 <template v-else>{{ EMPTY_VALUE }}</template>
             </template>
 

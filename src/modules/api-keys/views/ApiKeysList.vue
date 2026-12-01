@@ -38,6 +38,9 @@ import type { CoreDataTableHeader } from '@/ui/organisms/data-table-headers.ts';
 import { useTouchFriendlySize } from '@/ui/composables/use-touch-friendly-size.ts';
 import { useRowActions } from '@/ui/composables/use-row-actions.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
+import { useRouter } from 'vue-router';
+import { linkIfRouted } from '@/kernel/route-link.ts';
+import { canAccess } from '@/kernel/route-access.ts';
 
 /**
  * Translation function.
@@ -51,9 +54,15 @@ const { addMessage } = useNotificationsStore();
 
 /**
  * The session, for the create button: it has no row, so no `actions` to follow. Revoke follows
- * each row's own `actions.revoke`.
+ * each row's own `actions.revoke`. It also decides whether the revoke question links to the audit
+ * trail (`read:AuditLog`).
  */
 const session = useSessionStore();
+
+/**
+ * The router, for the audit link in the revoke question.
+ */
+const router = useRouter();
 
 /**
  * Api-keys store actions.
@@ -144,12 +153,28 @@ const { runConfirmed } = useRowActions({
  * @returns A promise settling once the viewer has answered and, if they accepted, the revoke has
  *  finished; a failure blocks the list in place ({@link rowActionError}).
  */
-const handleRevoke = (apiKey: ApiKey) =>
-    runConfirmed({
+const handleRevoke = (apiKey: ApiKey) => {
+    // The audit trail is a sibling's route, reached by name and only if this build ships it.
+    // The stored name of a key is `sk_` + the list's `publicPrefix`.
+    const trail = linkIfRouted(router, 'AuditLog', undefined, {
+        'audit-credential': `sk_${apiKey.publicPrefix}`
+    });
+    // Offered only to a visitor the route lets in (`read:AuditLog`), as the History link is.
+    const mayRead = trail && canAccess(router.resolve(trail).meta, session);
+
+    return runConfirmed({
         confirm: t('api-keys-list-page.confirm-revoke', { name: apiKey.name }),
+        ...(mayRead && {
+            link: {
+                to: routerLinkI18n(trail),
+                label: t('api-keys-list-page.link-key-trail'),
+                note: t('api-keys-list-page.note-key-trail')
+            }
+        }),
         action: () => revokeCredential(apiKey.id),
         success: t('api-keys-list-page.success-revoke')
     });
+};
 </script>
 
 <template>

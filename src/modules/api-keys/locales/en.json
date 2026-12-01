@@ -25,7 +25,9 @@
         "status-suspended": "Suspended",
         "button-revoke": "Revoke",
         "button-revoke-named": "Revoke credential {name}",
-        "confirm-revoke": "Revoke {name}? Anything still using it will stop authenticating immediately.",
+        "confirm-revoke": "Revoke {name}? Anything still using it will stop authenticating immediately. What it already set up, such as a webhook, keeps running.",
+        "link-key-trail": "Recorded actions of this key (opens in a new tab)",
+        "note-key-trail": "Entries are kept for 180 days by default and ordinary reads are not recorded, so an empty list does not prove the key is safe.",
         "success-revoke": "Credential revoked"
     },
     "api-key-create-page": {

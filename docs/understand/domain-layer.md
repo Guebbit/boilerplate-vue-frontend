@@ -213,7 +213,7 @@ above. `ls -d src/modules/*/domain` is the current list; this sentence is not ch
 Worth noting: `canAccess()` in `src/kernel/route-access.ts` is already exactly this pattern
 — a pure function, requirement in, boolean out. It stays out of any domain because it is a rule
 about _this application's route tree_, not about one domain; the kernel holds it because the guard,
-the nav and the History link all ask it.
+the nav, the History link and the api-keys revoke link all ask it.
 
 ---
 

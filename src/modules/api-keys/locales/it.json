@@ -25,7 +25,9 @@
         "status-suspended": "Sospesa",
         "button-revoke": "Revoca",
         "button-revoke-named": "Revoca la credenziale {name}",
-        "confirm-revoke": "Revocare {name}? Chi la sta ancora usando smetterà immediatamente di autenticarsi.",
+        "confirm-revoke": "Revocare {name}? Chi la sta ancora usando smetterà immediatamente di autenticarsi. Ciò che ha già creato, per esempio un webhook, continua a funzionare.",
+        "link-key-trail": "Azioni registrate di questa chiave (si apre in una nuova scheda)",
+        "note-key-trail": "Le voci restano 180 giorni per impostazione predefinita e le normali letture non vengono registrate: un elenco vuoto non prova che la chiave sia sicura.",
         "success-revoke": "Credenziale revocata"
     },
     "api-key-create-page": {
