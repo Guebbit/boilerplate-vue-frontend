@@ -5643,6 +5643,7 @@ paths:
           - REAUTH_REQUIRED
         "403":
           - FORBIDDEN
+          - ROLE_MANAGEMENT_REQUIRED
           - SECOND_FACTOR_ENROLLMENT_REQUIRED
       security:
         - bearerAuth:
@@ -5828,6 +5829,7 @@ paths:
           - REAUTH_REQUIRED
         "403":
           - FORBIDDEN
+          - ROLE_MANAGEMENT_REQUIRED
           - SECOND_FACTOR_ENROLLMENT_REQUIRED
         "409":
           - USER_ALREADY_ACTIVE
@@ -5961,6 +5963,7 @@ paths:
           - REAUTH_REQUIRED
         "403":
           - FORBIDDEN
+          - ROLE_MANAGEMENT_REQUIRED
           - SECOND_FACTOR_ENROLLMENT_REQUIRED
         "409":
           - USER_ERASURE_DUE
@@ -6026,6 +6029,7 @@ paths:
           - REAUTH_REQUIRED
         "403":
           - FORBIDDEN
+          - ROLE_MANAGEMENT_REQUIRED
           - SECOND_FACTOR_ENROLLMENT_REQUIRED
       x-alias-of: deleteUserById
       security:
@@ -9672,6 +9676,7 @@ paths:
       x-error-codes:
         "403":
           - FORBIDDEN
+          - ROLE_MANAGEMENT_REQUIRED
           - SECOND_FACTOR_ENROLLMENT_REQUIRED
         "409":
           - ORDER_PURCHASE_HOLD_ALREADY_SET
@@ -9742,6 +9747,7 @@ paths:
       x-error-codes:
         "403":
           - FORBIDDEN
+          - ROLE_MANAGEMENT_REQUIRED
           - SECOND_FACTOR_ENROLLMENT_REQUIRED
         "409":
           - ORDER_PURCHASE_HOLD_NOT_SET
