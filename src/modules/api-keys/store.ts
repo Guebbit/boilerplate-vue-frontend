@@ -1,8 +1,7 @@
 /**
  * @module
  * Pinia store for machine-to-machine credentials — one `useStructureCrudApi` instance (search
- * only: there is no `GET`/`PATCH` for a single credential, and no filters, since
- * `ListApiKeysParams` takes only `page`/`pageSize`), plus the two hand-written actions that do
+ * only: no filters, since `ListApiKeysParams` takes only `page`/`pageSize` and `sort`), plus the two hand-written actions that do
  * not fit the generic shape.
  *
  * `mintCredential` is hand-written rather than the generic `createOne`: the response carries a
@@ -30,8 +29,8 @@ export const useApiKeysStore = defineStore('api-keys', () => {
     const maxExpiresAt = ref<string>();
 
     /**
-     * Credentials: search only. No `list`/`get`/`update` — no matching endpoints — and no
-     * `create`/`remove` either, since both need the hand-written scrubbing below.
+     * Credentials: search only. No `list`/`get`/`update`: the screens read the list and never
+     * one key, and nothing updates a key. No `create`/`remove` either, since both need the hand-written scrubbing below.
      */
     const {
         itemDictionary: apiKeys,
@@ -74,7 +73,7 @@ export const useApiKeysStore = defineStore('api-keys', () => {
      * `| undefined` for the cached path, and this call site passes no `key`, so that half of the
      * union is unreachable here.
      *
-     * @param data - name, permissions and an optional expiry for the new credential
+     * @param data - name, permissions and the expiry (required) for the new credential
      * @returns The full response, including the plaintext `secret` — the caller must not persist
      *  it anywhere beyond the reveal modal
      */

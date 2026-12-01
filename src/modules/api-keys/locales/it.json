@@ -34,13 +34,13 @@
         "page-title": "Nuova chiave API",
         "label-name": "Nome",
         "label-permissions": "Permessi",
-        "hint-permissions": "Digita un permesso come azione:Soggetto e premi invio, es. display:Product. Deve essere uno che possiedi attualmente.",
+        "hint-permissions": "Digita un permesso come azione:Soggetto e premi invio, es. read:User. Deve essere uno che possiedi attualmente e che una chiave può usare.",
         "label-expires-at": "Scade il",
         "hint-expires-at": "Obbligatoria, al massimo tra un anno.",
         "button-submit": "Genera credenziale",
         "button-go-to-list": "Torna alle chiavi API",
         "success-create": "Credenziale generata",
-        "error-permission-refused": "Non posseduta: {key}"
+        "error-permission-refused": "Non assegnabile a questa chiave: {key}"
     },
     "api-key-secret-modal": {
         "title": "Salva subito questa credenziale",

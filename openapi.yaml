@@ -15074,7 +15074,7 @@ paths:
         key list itself), which would grant nothing while looking like it grants something.
 
         Minting needs a critically fresh session (`401 REAUTH_REQUIRED`): a key outlives the
-        session that made it. `expiresAt` is required and at most one year ahead, or the
+        session that made it. `expiresAt` is required, in the future and at most one year ahead, or the
         request is refused with 422. The minter is mailed that a key was created, and every
         key a person minted is revoked (and listed to them by mail) when they log out
         everywhere, reset their password or report an email change as not theirs. The keys a staff
@@ -16551,7 +16551,7 @@ components:
         maxLength: 202
         pattern: ^("[A-Za-z0-9_-]{1,200}"|[A-Za-z0-9_-]{1,200})$
       description: |
-        An opaque, client-generated value (a UUID by convention) that makes a retried write safe, and that this do-not-retry operation (money or stock) REQUIRES: a request without it answers 400 (`IDEMPOTENCY_KEY_REQUIRED`) and nothing is written. Repeating the request with the SAME key and the SAME body replays the first response (`Idempotent-Replayed: true`, no repeated write); the same key with a DIFFERENT body answers 422; a key still being processed by another in-flight request answers 409. A 429 is never stored: every budget refuses before the key is claimed, so a retry after `Retry-After` with the same key runs for real. A key whose first attempt began and never reported an outcome (the server stopped mid-request) is never run again: it answers 409 `IDEMPOTENCY_OUTCOME_UNKNOWN`, stored like any other answer, and the caller reads the subject back before sending the operation again with a NEW key. A 5xx on this operation never carries `Retry-After`: the write may already have taken effect.
+        An opaque, client-generated value that makes a retried write safe, and that this do-not-retry operation (money or stock) REQUIRES: a request without it answers 400 (`IDEMPOTENCY_KEY_REQUIRED`) and nothing is written. Use a random id (such as a UUID), a new one for every new write. A key belongs to its caller, the account: all its sessions and credentials are ONE caller, so two programs of one person that send the same value with the same request share one answer, and once the first has answered, the second program's write does not run. Repeating the request with the SAME key and the SAME body replays the first response (`Idempotent-Replayed: true`, no repeated write); the same key with a DIFFERENT body answers 422; a key still being processed by another in-flight request answers 409. A 429 is never stored: every budget refuses before the key is claimed, so a retry after `Retry-After` with the same key runs for real. A key whose first attempt began and never reported an outcome (the server stopped mid-request) is never run again: it answers 409 `IDEMPOTENCY_OUTCOME_UNKNOWN`, stored like any other answer, and the caller reads the subject back before sending the operation again with a NEW key. A 5xx on this operation never carries `Retry-After`: the write may already have taken effect.
     IdempotencyKeyHeader:
       name: Idempotency-Key
       in: header
@@ -16562,7 +16562,7 @@ components:
         maxLength: 202
         pattern: ^("[A-Za-z0-9_-]{1,200}"|[A-Za-z0-9_-]{1,200})$
       description: |
-        An opaque, client-generated value (a UUID by convention) that makes a retried write safe. A key belongs to its caller (the account, or the address on a public route): two callers sending the same value never see each other's replies. Repeating this request with the SAME key and the SAME body replays the first response (`Idempotent-Replayed: true`, no repeated write) instead of running it again; the same key with a DIFFERENT body answers 422; a key still being processed by another in-flight request answers 409. A 429 is never stored: every budget refuses before the key is claimed, so a retry after `Retry-After` with the same key runs for real. Omitting the header simply forgoes replay protection — the write still happens normally.
+        An opaque, client-generated value that makes a retried write safe. Use a random id (such as a UUID), a new one for every new write. A key belongs to its caller (the account, or the address on a public route): two callers sending the same value never see each other's replies. All the sessions and credentials of one account are ONE caller: two programs of one person that send the same value with the same request share one answer, and once the first has answered, the second program's write does not run. Repeating this request with the SAME key and the SAME body replays the first response (`Idempotent-Replayed: true`, no repeated write) instead of running it again; the same key with a DIFFERENT body answers 422; a key still being processed by another in-flight request answers 409. A 429 is never stored: every budget refuses before the key is claimed, so a retry after `Retry-After` with the same key runs for real. Omitting the header simply forgoes replay protection — the write still happens normally.
     IfMatchHeader:
       name: If-Match
       in: header
@@ -28108,7 +28108,7 @@ components:
           items:
             type: string
           minItems: 1
-          description: The permission rules this credential was minted with, each spelled `<action>:<Subject>` (`display:Note`). Re-floored against the minter's CURRENT permissions on every request; this is the snapshot taken at mint time.
+          description: The permission rules this credential was minted with, each spelled `<action>:<Subject>` (`read:User`). Re-floored against the minter's CURRENT permissions on every request; this is the snapshot taken at mint time.
         lastUsedAt:
           type: string
           format: date-time
@@ -28163,11 +28163,11 @@ components:
             type: string
             maxLength: 100
           minItems: 1
-          description: The permission rules to mint this credential with, each spelled `<action>:<Subject>` (`read:Note`). Must be a subset of the caller's own current permissions, or the request is refused with 422.
+          description: The permission rules to mint this credential with, each spelled `<action>:<Subject>` (`read:User`). Each must be one of the caller's own current permissions and one a credential can use, or the request is refused with 422.
         expiresAt:
           type: string
           format: date-time
-          description: Required, and at most one year from now (422 beyond it). Once past, the credential is refused exactly like a revoked one.
+          description: Required, in the future, and at most one year from now (422 otherwise). Once past, the credential is refused exactly like a revoked one.
     ApiKeyCreated:
       type: object
       additionalProperties: false

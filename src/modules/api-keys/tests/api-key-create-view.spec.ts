@@ -29,7 +29,7 @@ const REFUSED = 'read:ObservabilitySnapshot';
 /**
  * The message the page puts on the permissions field for {@link REFUSED}.
  */
-const REFUSED_MESSAGE = `Not held: ${REFUSED}`;
+const REFUSED_MESSAGE = `Cannot be given to this key: ${REFUSED}`;
 
 /**
  * The real app router: the page links back to the list through it.
@@ -116,7 +116,7 @@ describe('ApiKeyCreate: a refused permission', () => {
         const wrapper = mountPage();
 
         return submitRefused(wrapper)
-            .then(() => wrapper.findComponent({ name: 'VCombobox' }).setValue(['display:Product']))
+            .then(() => wrapper.findComponent({ name: 'VCombobox' }).setValue(['read:User']))
             .then(() => {
                 expect(permissionsField(wrapper).text()).not.toContain(REFUSED_MESSAGE);
             });

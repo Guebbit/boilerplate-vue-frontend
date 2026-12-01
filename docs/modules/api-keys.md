@@ -22,15 +22,16 @@ detail page — a credential's fields are fixed at mint time.
 
 ## The story
 
-Two screens over three endpoints — smaller than webhooks, because there is no `PATCH`: a
+Two screens over three of the module's four endpoints (they never read one key) — smaller than webhooks, because there is no `PATCH`: a
 credential's name, permissions and expiry are fixed at mint time, so there is nothing to edit and
-no detail page either, since the nine flat fields all fit a list row.
+no detail page either, since a key's fields all fit a list row.
 
 **Minting asks for a fresh session and an expiry.** `POST /api-keys` is a critical step-up, so the
 shared [reauth prompt](./account.md) opens before the mint goes through; the form requires an
-expiry (at most one year ahead, the same bound the server enforces), because a key that never
-expires never gets rotated. The server also revokes a person's keys when they log out everywhere
-or reset their password, which shows up here as `Revoked` rows.
+expiry (in the future and at most one year ahead, the bounds the server enforces), because a key that never
+expires never gets rotated. The server also revokes a person's keys in four cases, which show up
+here as `Revoked` rows: they log out everywhere, they reset their password, they report an email
+change as not theirs, or a staff member loses their last authenticator app.
 
 **The revoke question says what a revoke leaves running, and links to what the key did.** Revoking
 takes the key's access away and nothing else: a webhook it created keeps running, because it belongs
@@ -42,14 +43,15 @@ a sibling's, reached by name only when the build ships it (`linkIfRouted`, as th
 no import, and no link without the route or without the permission. A revoke without
 `read:AuditLog` works as before.
 
-**Only `admin` holds `apikeys.*` today**, through its declared superset of every tenant key — no
-preset role names an `apikeys` key outright, and there is no wildcard of any kind. `meta.can`
+**Only `admin` holds the `ApiKey` rules today**, through its declared superset of every tenant key — no
+preset role names an `ApiKey` rule outright, and there is no wildcard of any kind. `meta.can`
 gates both routes on the rule, the same way every other screen in this app does, so the nav entry
 and both routes simply disappear for anyone else; nothing here hardcodes a role name.
 
 **The permissions field is free text, not a picker.** the `abilities` of `GET /account` publish CASL
-packed rules (`[action, subject]`, wildcards expanded) — but not the permission KEY strings themselves (`display:Product`), which are
-`<family>.<breadth>.<action>` triples this repo has no source for. A `v-combobox` (multiple,
+packed rules (`[action, subject]`, wildcards expanded) — but not the permission KEY strings themselves (`read:User`). The
+generated vocabulary lists every rule id (`PERMISSION_RULE_IDS`) but not which of them a key can use, so a picker would offer
+rules the server refuses. A `v-combobox` (multiple,
 chips, no fixed `:items`) is the honest V1; a `422` naming the refused keys (`details.permissions`) lands on the
 field directly rather than as a toast.
 

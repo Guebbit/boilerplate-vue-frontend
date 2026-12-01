@@ -34,13 +34,13 @@
         "page-title": "New API key",
         "label-name": "Name",
         "label-permissions": "Permissions",
-        "hint-permissions": "Type a permission as action:Subject and press enter, e.g. display:Product. Must be one you currently hold.",
+        "hint-permissions": "Type a permission as action:Subject and press enter, e.g. read:User. Must be one you currently hold and a key can use.",
         "label-expires-at": "Expires at",
         "hint-expires-at": "Required, at most one year from now.",
         "button-submit": "Mint credential",
         "button-go-to-list": "Back to API keys",
         "success-create": "Credential minted",
-        "error-permission-refused": "Not held: {key}"
+        "error-permission-refused": "Cannot be given to this key: {key}"
     },
     "api-key-secret-modal": {
         "title": "Save this credential now",

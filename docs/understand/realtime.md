@@ -22,7 +22,7 @@ contract this app carries and cannot honour. See [AsyncAPI Workflow](../build/as
 
 Requires a signed-in user who can `read` `ObservabilitySnapshot` — anyone else is redirected Home by the route's
 `meta.access: 'auth'` and `meta.can`, not by a check inside the component. See [Sitemap & Access Control](./sitemap.md). The gate exists
-because the stream itself (`GET /observability/events`) needs `platform.observability.read` on the
+because the stream itself (`GET /observability/events`) needs the platform-scope `read:ObservabilitySnapshot` rule on the
 API side too — see
 [Admin Dashboard](../operate/admin-dashboard.md).
 

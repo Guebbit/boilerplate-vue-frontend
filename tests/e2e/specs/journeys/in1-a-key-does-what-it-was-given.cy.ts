@@ -7,8 +7,8 @@
  *
  * The key holds `read:WebhookSubscription`: a read a guest cannot make, so "it works" proves the key was
  * recognised, and the write is refused for want of `create:WebhookSubscription`, not for want of a login.
- * (`display:Product` would prove nothing: a key's product reads are a guest's, since
- * `GET /products/:id` scopes by the session and a key has none.)
+ * (`display:Product` would prove less: `GET /products/:id` narrows by `request.caller`, which a key
+ * sets, but a published product reads the same for a guest.)
  */
 import { requestAsGuest, requestWithKey } from '../../../support/e2e/harness';
 import { datetimeLocalIn } from '../../../support/e2e/integrator';

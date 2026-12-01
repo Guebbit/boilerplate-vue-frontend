@@ -451,7 +451,7 @@ Cypress.Commands.add('mintApiKey', (overrides: Record<string, unknown> = {}) =>
     adminApi<ApiKeyLike>('/api-keys', 'POST', {
         /**
          * Unique per test; `display:Locale` is a real declared tenant key — an invented
-         * string, or the ungranted `products.read`, is a 422, mint's own floor.
+         * string, or a rule the minter lacks, is a 422, mint's own floor.
          */
         name: `e2e ${asStub<CypressWithRunnableState>(Cypress).state('runnable').id}`,
         permissions: ['display:Locale'],

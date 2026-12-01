@@ -12,9 +12,9 @@ export default {
 /**
  * @module
  * Machine-to-machine credentials list. No filter form — `ListApiKeysParams` takes only
- * `page`/`pageSize`, so there is nothing to filter on — just a `DataTable`, pagination, and a
- * revoke action per row. Revoked rows stay in the list rather than dropping out of view; "Active"
- * / "Revoked" / "Expired" is derived client-side from `revokedAt`/`expiresAt`.
+ * `page`/`pageSize` and `sort`, so there is nothing to filter on — just a `DataTable`, pagination,
+ * and a revoke action per row. Revoked rows stay in the list rather than dropping out of view; the
+ * status chip is the server's `status`, not derived here.
  */
 import { computed } from 'vue';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
