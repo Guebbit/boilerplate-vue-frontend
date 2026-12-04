@@ -65,6 +65,19 @@ holding no role has nothing for `revoke-role` to take, and the role in force is 
 answer `409 USER_ROLE_ALREADY_ASSIGNED`). `/account` is a
 different schema, `Account`, with no `actions`.
 
+### What the detail page shows
+
+Beside the identity fields, the detail page shows the account's state for whoever may read it
+(`read:User`: support, moderator, admin): the date the email was verified (or "Not verified", shown only once
+the full record has landed, so a verified account never flashes it), the language, the erasure date of an
+account scheduled for deletion, the date two-factor was switched on, the terms version and date accepted, and
+the statistics consent as an answer with its date (a refusal is dated too). A tile appears only when its value
+exists. Phone and website stay in the edit form, and an email change waiting for confirmation is never sent to
+staff.
+
+Edit has a "Remove picture" button, shown when the account has a picture and the row allows `update`. It asks first,
+then sends `imageUrl: null` through the same `PATCH` door the owner's own removal uses; a refusal shows in place.
+
 The purchase hold is not here: [`orders`](./orders.md#held-accounts) owns the held accounts page, its dialog and its badge.
 
 ## State

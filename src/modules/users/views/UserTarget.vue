@@ -30,7 +30,21 @@ import { useUserAccessDialog } from '../composables/use-user-access-dialog.ts';
 import { useUserSummary } from '../composables/use-user-summary.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
-import { Calendar, Circle, Clock, Hash, Mail, Shield, User } from 'lucide-vue-next';
+import {
+    Calendar,
+    ChartColumn,
+    Circle,
+    Clock,
+    FileCheck,
+    Hash,
+    KeyRound,
+    Languages,
+    Mail,
+    MailCheck,
+    Shield,
+    Trash2,
+    User
+} from 'lucide-vue-next';
 import ItemDetailField from '@/ui/molecules/ItemDetailField.vue';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import ItemDetailLayout from '@/ui/organisms/ItemDetailLayout.vue';
@@ -40,12 +54,18 @@ import type { DetailFieldRow } from '@/ui/types.ts';
 import ItemDetailHero from '@/ui/organisms/ItemDetailHero.vue';
 import CardMaterialStat from '@/ui/organisms/CardMaterialStat.vue';
 import UserAccessDialog from '../components/UserAccessDialog.vue';
-import { formatText, formatDateTime } from '@/infrastructure/utils/formatters.ts';
+import { formatText, formatDateTime, formatDeadline } from '@/infrastructure/utils/formatters.ts';
+import { languageLabel } from '@/i18n/language-label.ts';
 
 /**
- * Translations helper.
+ * Translations helper; `te` is read off it inside an arrow, never destructured (unbound method).
  */
-const { t } = useI18n();
+const i18n = useI18n();
+
+/**
+ * The translator and the viewing locale.
+ */
+const { t, locale } = i18n;
 
 /**
  * Route user id.
@@ -167,6 +187,27 @@ const handleManageAccess = () => {
 };
 
 /**
+ * The analytics consent tile's value: the answer, with the date it was given when there is one.
+ * `analyticsConsentAt` moves on a refusal too, so it is the date of the answer, never "agreed on".
+ * `undefined` when the account has never answered, which hides the tile.
+ */
+const analyticsConsentText = computed(() => {
+    const user = currentUser.value;
+    if (user?.analyticsConsent === undefined) return undefined;
+    const answer = t(
+        user.analyticsConsent
+            ? 'user-target-page.value-consent-yes'
+            : 'user-target-page.value-consent-no'
+    );
+    return user.analyticsConsentAt
+        ? t('user-target-page.value-consent-dated', {
+              answer,
+              date: formatDateTime(user.analyticsConsentAt)
+          })
+        : answer;
+});
+
+/**
  * The rows of the aside summary card: identity and timestamps, formatted for display.
  */
 const asideFields = computed<DetailFieldRow[]>(() => [
@@ -247,6 +288,63 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                         :value="formatDateTime(currentUser.updatedAt)"
                         :icon="Clock"
                         full-width
+                    />
+                    <!-- The list's partial row has no `updatedAt`: without it a verified user would flash "Not verified". -->
+                    <ItemDetailField
+                        v-if="currentUser.updatedAt"
+                        data-test="user-verified"
+                        :label="t('user-target-page.label-verified')"
+                        :value="
+                            currentUser.verifiedAt
+                                ? formatDateTime(currentUser.verifiedAt)
+                                : t('user-target-page.value-not-verified')
+                        "
+                        :icon="MailCheck"
+                    />
+                    <ItemDetailField
+                        v-if="currentUser.locale"
+                        data-test="user-locale"
+                        :label="t('user-target-page.label-locale')"
+                        :value="
+                            languageLabel(currentUser.locale, locale, {
+                                t: (key) => t(key),
+                                te: (key) => i18n.te(key)
+                            })
+                        "
+                        :icon="Languages"
+                    />
+                    <ItemDetailField
+                        v-if="currentUser.purgeAt"
+                        data-test="user-erases-on"
+                        :label="t('user-target-page.label-erases-on')"
+                        :value="formatDeadline(currentUser.purgeAt)"
+                        :icon="Trash2"
+                    />
+                    <ItemDetailField
+                        v-if="currentUser.twoFactorEnabledAt"
+                        data-test="user-two-factor-since"
+                        :label="t('user-target-page.label-two-factor')"
+                        :value="formatDateTime(currentUser.twoFactorEnabledAt)"
+                        :icon="KeyRound"
+                    />
+                    <ItemDetailField
+                        v-if="currentUser.termsAcceptedAt && currentUser.termsVersion"
+                        data-test="user-terms"
+                        :label="t('user-target-page.label-terms')"
+                        :value="
+                            t('user-target-page.value-terms', {
+                                version: currentUser.termsVersion,
+                                date: formatDateTime(currentUser.termsAcceptedAt)
+                            })
+                        "
+                        :icon="FileCheck"
+                    />
+                    <ItemDetailField
+                        v-if="analyticsConsentText"
+                        data-test="user-analytics-consent"
+                        :label="t('user-target-page.label-analytics')"
+                        :value="analyticsConsentText"
+                        :icon="ChartColumn"
                     />
                 </div>
                 <p v-else class="m-0 opacity-75">{{ t('generic.loading-state') }}</p>

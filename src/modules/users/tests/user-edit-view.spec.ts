@@ -32,6 +32,7 @@ import {
     parseOrvalFixture
 } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 import * as schemas from '@api/schemas';
+import { useDialogStore } from '@/ui/dialog.ts';
 
 wireModulesIntoCore();
 
@@ -544,6 +545,92 @@ describe('UserEdit — activating and deactivating', () => {
             .then(() => {
                 expect(postsTo('/users/u1/activate')).toHaveLength(1);
                 expect(wrapper.findComponent(UserAccessDialog).props('target')).toBeUndefined();
+            });
+    });
+});
+
+/** The record with a picture, and what the signed-in admin may do to it. */
+const withPicture = (actions = ALL_USER_ACTIONS) =>
+    aUser({ ...LOADED_USER, imageUrl: 'https://cdn.example.com/ada.webp', actions });
+
+/** Every PATCH the page sent. */
+const patches = () =>
+    vi
+        .mocked(orvalMutator)
+        .mock.calls.map(([config]) => config)
+        .filter((config) => config.method === 'PATCH');
+
+describe('UserEdit — removing the picture', () => {
+    it('offers no button on an account with no picture', () => {
+        const wrapper = mountPage();
+
+        return flushPromises().then(() => {
+            expect(wrapper.find('[data-test=user-edit-avatar-remove]').exists()).toBe(false);
+        });
+    });
+
+    it('offers no button when the row does not allow the update', () => {
+        loadedUser = withPicture(NO_USER_ACTIONS);
+        const wrapper = mountPage();
+
+        return flushPromises().then(() => {
+            expect(wrapper.find('[data-test=user-edit-avatar-remove]').exists()).toBe(false);
+        });
+    });
+
+    it('sends nothing when the admin declines', () => {
+        loadedUser = withPicture();
+        const confirm = vi.spyOn(useDialogStore(), 'confirm').mockResolvedValue(false);
+        const wrapper = mountPage();
+
+        return flushPromises()
+            .then(() => wrapper.get('[data-test=user-edit-avatar-remove]').trigger('click'))
+            .then(flushPromises)
+            .then(() => {
+                expect(confirm).toHaveBeenCalledOnce();
+                expect(patches()).toHaveLength(0);
+            });
+    });
+
+    it('sends `imageUrl: null` once, even on a double press', () => {
+        loadedUser = withPicture();
+        vi.spyOn(useDialogStore(), 'confirm').mockResolvedValue(true);
+        const wrapper = mountPage();
+
+        return flushPromises()
+            .then(() => {
+                const button = wrapper.get('[data-test=user-edit-avatar-remove]');
+                return Promise.all([button.trigger('click'), button.trigger('click')]);
+            })
+            .then(flushPromises)
+            .then(() => {
+                expect(patches()).toHaveLength(1);
+                expect(contractRequest(schemas.UpdateUserByIdBody, patches()[0]?.data)).toEqual({
+                    imageUrl: null
+                });
+            });
+    });
+
+    it('shows the reload offer when the removal is answered 412', () => {
+        loadedUser = withPicture();
+        vi.spyOn(useDialogStore(), 'confirm').mockResolvedValue(true);
+        vi.mocked(orvalMutator).mockImplementation((config: { url?: string; method?: string }) =>
+            config.method === 'PATCH'
+                ? // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the API's error ENVELOPE is this client's rejection contract
+                  Promise.reject(
+                      aProblem(412, [
+                          { code: 'PRECONDITION_FAILED', message: 'Precondition failed' }
+                      ])
+                  )
+                : Promise.resolve(parseOrvalFixture(config.method, config.url, loadedUser))
+        );
+        const wrapper = mountPage();
+
+        return flushPromises()
+            .then(() => wrapper.get('[data-test=user-edit-avatar-remove]').trigger('click'))
+            .then(flushPromises)
+            .then(() => {
+                expect(wrapper.find('[data-test=user-edit-reload-latest]').exists()).toBe(true);
             });
     });
 });

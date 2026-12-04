@@ -73,6 +73,8 @@ describe('Users', () => {
 
             cy.url().should('include', '/users/').and('not.include', '/create');
             cy.contains(username).should('exist');
+            // Staff create an account already verified: once the full record lands the tile shows a date.
+            cy.get('[data-test=user-verified]').should('not.contain.text', 'Not verified');
         });
     });
 
