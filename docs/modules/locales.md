@@ -20,9 +20,9 @@ assumed, so removing the route degrades that one link instead of breaking the bu
 | **Subdomain** | `generic` — A solved problem. Modelling effort here would be waste. |
 
 ::: info Almost stands alone
-No module imports this one and it imports none. `products`' `ProductEdit` still names its
-`EntityTranslations` route to guard a link, so deleting the folder and its line in `src/modules.ts`
-costs that one guarded link, checked rather than assumed.
+No module imports this one and it imports none. `products`' `ProductEdit` and `notes`' `NoteTarget` still name
+the `EntityTranslations` route to guard a link, so deleting the folder and its line in `src/modules.ts`
+costs those guarded links, checked rather than assumed.
 :::
 
 ## Its neighbourhood
@@ -92,7 +92,7 @@ State, getters and actions are exactly what the setup function of each store ret
 Paths, route names, access and permission per screen: `src/modules/locales/routes.ts`; every module's together are in the generated [sitemap](../understand/sitemap.md).
 
 `EntityTranslations` is the generic translation door: any domain with translatable content links to
-it by route name (`ProductEdit.vue`'s own "Translations" button does, guarded by
+it by route name (`ProductEdit.vue`'s and `NoteTarget.vue`'s own "Translations" buttons do, guarded by
 `router.hasRoute('EntityTranslations')` first — a build with this module disabled carries no such
 route to resolve). Gated on `translations.read` rather than that other domain's own permission, on
 purpose — see the route table's own comment in `routes.ts`.

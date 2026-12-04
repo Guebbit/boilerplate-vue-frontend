@@ -22,7 +22,8 @@ describe('Entity translations on a note — the generic admin door', () => {
 
         cy.createNote({ title: `EN ${Date.now()}` }).then(({ id }) => {
             cy.seedNoteTranslations(id, { it: originalItTitle });
-            cy.visit(`/en/locales/translations/note/${id}`);
+            cy.visit(`/en/notes/${id}`);
+            cy.get('[data-test=note-translations]').click();
 
             cy.get('[data-test=translation-tab-it]').click();
             // Scoped to the `it` PANEL: every open locale's fields stay in the DOM, so `:visible` races the tab transition.

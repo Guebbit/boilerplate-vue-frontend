@@ -60,6 +60,8 @@
         "label-updated-at": "Aggiornato il",
         "section-status": "Stato",
         "button-go-to-edit": "Modifica",
+        "button-translations": "Traduzioni",
+        "button-open-public": "Apri la pagina pubblica",
         "button-go-to-list": "Torna alle note",
         "button-delete": "Elimina",
         "confirm-delete": "Eliminare la nota \"{title}\"? L'operazione non si può annullare.",

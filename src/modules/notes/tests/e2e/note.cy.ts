@@ -73,6 +73,10 @@ describe('Note', () => {
             cy.location('pathname').then((pathname) => {
                 const id = pathname.split('/').at(-1);
 
+                // The author opens the public page from the note's own page.
+                cy.get('[data-test=note-open-public]').click();
+                cy.get('[data-test=note-published-body]').should('exist');
+
                 // A stranger: the session is gone, and the public page still answers.
                 cy.logout();
                 cy.visit(`/en/notes/published/${id}`);
