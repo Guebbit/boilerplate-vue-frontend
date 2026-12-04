@@ -44,7 +44,7 @@ describe('Note', () => {
         });
     });
 
-    describe('Write, publish, read', () => {
+    describe('Write, publish, read', { tags: '@smoke' }, () => {
         it('creates a draft, publishes it, and lets a stranger read it', () => {
             const title = `e2e-note-${unique()}`;
 

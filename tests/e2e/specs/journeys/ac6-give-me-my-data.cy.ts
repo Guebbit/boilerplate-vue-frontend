@@ -1,10 +1,10 @@
-// requires-module: account, orders
+// requires-module: account
 /**
  * @module
  * AC6 · Give me my data. The customer asks for the GDPR export from the profile, is told a link is
- * on its way, follows the mailed link and gets a JSON file: their profile, their address book,
- * their orders and the rest of what the shop holds on them — and nothing that is a secret, or
- * somebody else's.
+ * on its way, follows the mailed link and gets a JSON file: their profile, their sessions and
+ * their ways in — and nothing that is a secret, or somebody else's. The address book and the
+ * orders are the shop's half: AC6b.
  *
  * The file is read from disk, and compared with what the API sent, so the proof is about the
  * thing the person actually receives and not only the response behind it. Needs the mail outbox
@@ -13,9 +13,8 @@
  * On the demo backend a second story ages the link: a week on, the kept file is swept, the same
  * link answers that the export is gone, and asking again mails a new one.
  */
-import { expectMailTemplate, mailedLinkUrl } from '../../../support/e2e/commands';
+import { exportLinkOf, expectMailTemplate } from '../../../support/e2e/commands';
 import { servedFileName } from '../../../support/e2e/steps';
-import type { MailedEmail } from '../../../../scripts/e2e/mail-message';
 
 /** One hour, in milliseconds. */
 const HOUR_MS = 60 * 60 * 1000;
@@ -29,25 +28,12 @@ const SECRET_KEY = /password|token|secret|hash/i;
 /** A signed token's shape (three base64url parts, the first starting `eyJ`), wherever it sits. */
 const SIGNED_TOKEN = /eyJ(?:[\w-]+\.){2}[\w-]+/;
 
-/**
- * The link the export mail carries. The link has no `?token=`, which is what a live inbox's
- * `linkUrl:` line is read from, so there the body's links are searched; the demo outbox records
- * the link as its `linkUrl:` line.
- *
- * @param mail - the export mail `emailTo` returned
- * @returns the URL of the download page
- */
-const exportLinkOf = (mail: MailedEmail): string =>
-    mail.links?.find((href) => href.includes('/account-export')) ?? mailedLinkUrl(mail);
-
 /** What the download sends: the export document itself, with no envelope around it. */
 interface ExportData {
     exportedAt: string;
     profile: { id: string; email: string };
     sessions: unknown[];
-    addresses: unknown[];
     signInMethods: { providers: unknown[]; twoFactor: unknown[] };
-    orders: { id: string; userId: string; email: string }[];
 }
 
 /**
@@ -68,7 +54,7 @@ describe('AC6 · Give me my data', () => {
         cy.visit('/en');
     });
 
-    it('the export file holds the customer’s own profile, addresses and orders, and no secret or stranger', () => {
+    it('the export file holds the customer’s own profile, sessions and ways in, and no secret or stranger', () => {
         cy.skipUnlessMailbox();
         cy.step('the customer asks for the export from the profile, and is told a link will come');
         cy.loginAs('user');
@@ -111,18 +97,10 @@ describe('AC6 · Give me my data', () => {
                     data
                 );
 
-                cy.step('it is about this customer: profile, address book and orders');
-                cy.accountOf('user').then(({ email }) => {
+                cy.step('it is about this customer');
+                cy.accountInRole('user').then(({ id, email }) => {
                     expect(data.profile.email).to.equal(email);
-                    expect(data.addresses, 'the address book').to.have.length.greaterThan(0);
-                    expect(data.orders, 'the orders').to.have.length.greaterThan(0);
-                    for (const order of data.orders) {
-                        expect(order.userId, 'an order’s owner').to.equal(data.profile.id);
-                        expect(order.email, 'an order’s email').to.equal(email);
-                    }
-                });
-                cy.subjectId('order.paid').then((paid) => {
-                    expect(data.orders.map(({ id }) => id)).to.include(paid);
+                    expect(data.profile.id).to.equal(id);
                 });
 
                 cy.step('it lists the sessions, this one included');
@@ -141,9 +119,6 @@ describe('AC6 · Give me my data', () => {
                 expect(JSON.stringify(data)).not.to.match(SIGNED_TOKEN);
 
                 cy.step('and nothing that belongs to somebody else');
-                cy.subjectId('order.otherPending').then((anotherShoppersOrder) => {
-                    expect(data.orders.map(({ id }) => id)).not.to.include(anotherShoppersOrder);
-                });
                 const everything = JSON.stringify(data);
                 for (const role of ['admin', 'editor', 'moderator'] as const) {
                     cy.accountOf(role).then(({ email }) => {

@@ -28,7 +28,7 @@ const KEY_NAME = `in1-reader-${String(Date.now())}`;
 /** A subscription body the key is not allowed to create. */
 const A_WRITE = { url: 'https://127.0.0.1:1/in1', eventTypes: ['note.published'] };
 
-describe('IN1 · A key can do exactly what it was given', () => {
+describe('IN1 · A key can do exactly what it was given', { tags: '@smoke' }, () => {
     beforeEach(() => {
         cy.visit('/en');
         cy.restore();

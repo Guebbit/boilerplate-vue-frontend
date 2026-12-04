@@ -43,7 +43,7 @@ const submitCustomerLogin = (): void => {
     });
 };
 
-describe('OP11 · A moderator bans a customer', () => {
+describe('OP11 · A moderator bans a customer', { tags: '@smoke' }, () => {
     beforeEach(() => {
         cy.visit('/en');
         cy.restore();
