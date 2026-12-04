@@ -10,9 +10,14 @@
  */
 import { refuseALogin } from '../../../support/e2e/steps';
 
-/** The slice of `GET /observability/health` this story reads: each worker queue's parked depth. */
+/**
+ * The slice of `GET /observability/health` this story reads: each worker queue's parked depth,
+ * each scheduled job, and the outbox's two counts.
+ */
 interface HealthLike {
     queues?: { name: string; parked: number }[];
+    jobs?: { name: string }[];
+    outbox?: { pending: number; dead: number };
 }
 
 /** The slice of `GET /observability/metrics/overview` this story reads: the totals modules add. */
@@ -41,6 +46,8 @@ describe('AT4 · Housekeeping on the admin page', () => {
         cy.wait('@health').then(({ response }) => {
             expect(response?.statusCode).to.equal(200);
             cy.wrap((response?.body as HealthLike).queues ?? []).as('queues');
+            cy.wrap((response?.body as HealthLike).jobs ?? []).as('jobs');
+            cy.wrap((response?.body as HealthLike).outbox).as('outbox');
         });
         cy.wait('@overview').then(({ response }) => {
             expect(response?.statusCode).to.equal(200);
@@ -67,6 +74,27 @@ describe('AT4 · Housekeeping on the admin page', () => {
          */
         cy.get<{ name: string }[]>('@queues').then((queues) => {
             cy.get('[data-test=parked-queue-row]').should('have.length', queues.length);
+        });
+
+        cy.step('a row per scheduled job the API lists, or the words for none');
+        /**
+         * Which jobs are listed depends on what has run on this stack (a demo backend records none),
+         * so the page must agree with whatever was sent, whichever way.
+         */
+        cy.get<{ name: string }[]>('@jobs').then((jobs) => {
+            if (jobs.length === 0) {
+                cy.get('[data-test=jobs-empty]').should('exist');
+                cy.get('[data-test=job-row]').should('not.exist');
+            } else {
+                cy.get('[data-test=job-row]').should('have.length', jobs.length);
+            }
+        });
+
+        cy.step('the outbox counts on the page are the ones the API sent');
+        cy.get<{ pending: number; dead: number } | undefined>('@outbox').then((outbox) => {
+            expect(outbox, 'the API answers `outbox`').to.not.equal(undefined);
+            cy.get('[data-test=outbox-pending] dd').should('have.text', String(outbox?.pending));
+            cy.get('[data-test=outbox-dead] dd').should('have.text', String(outbox?.dead));
         });
 
         cy.step('the platform audit tab filters by action, then resets');

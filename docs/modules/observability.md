@@ -57,6 +57,9 @@ modules declare none has no flag filter. The overview's totals work the same way
 one row per item, labelled by the owning module's own `figure.<key>` entry (`inventory` labels
 `inventory.lowStock`, `users` labels `users.total`). A key nobody labelled shows as it is, a total that
 could not be read says "Unavailable", and a build whose backend answers none has no Totals card.
+The health answer feeds three more cards: `jobs` (each scheduled job's last success and error, or
+"Never succeeded"), `outbox` (`pending` and `dead`, absent from an older server, so no card) and, in
+System info, the database and in-flight counters of the metrics overview.
 
 Both trails take a time window: `since` (after) and `until` (up to and including), URL keys `audit-since`
 and `audit-until`, each to the minute. The field holds minutes, so "until 10:00" stops at 10:00:00.000;

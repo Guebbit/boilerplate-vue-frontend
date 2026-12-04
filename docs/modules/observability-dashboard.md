@@ -54,7 +54,7 @@ feeds the realtime playground, the other screen this same module owns.
 
 | Call                                  | Feeds                                                         | Composable                                    |
 | ------------------------------------- | ------------------------------------------------------------- | --------------------------------------------- |
-| `GET /observability/health`           | the Overview tab's status panel                               | `use-admin-observability`                     |
+| `GET /observability/health`           | the Overview tab's status, Jobs, Outbox and System cards      | `use-admin-observability`                     |
 | `GET /observability/metrics/overview` | the KPI tiles and the Totals card                             | `use-admin-observability`                     |
 | `GET /observability/metrics`          | nothing: Prometheus's scrape target                           | none: registered here, no composable calls it |
 | `GET /observability/events`           | registered here, consumed by the realtime playground's screen | `use-realtime-observability`                  |

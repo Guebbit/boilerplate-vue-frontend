@@ -1,9 +1,10 @@
 /**
  * @module
- * `AdminOverviewTab.vue` — scoped to three things: the `queues` parked-jobs card, the error-rate
- * KPI, which is written in the reader's locale (`2,5%` in Italian), and the Totals card the
- * modules' `figures` fill. Every other KPI/section on this tab is a pure function of props this
- * suite does not otherwise exercise.
+ * `AdminOverviewTab.vue` — scoped to what is read off the payloads rather than derived from a
+ * status: the `queues` parked-jobs card, the Jobs and Outbox cards, the database and in-flight
+ * rows of System, the error-rate KPI, which is written in the reader's locale (`2,5%` in
+ * Italian), and the Totals card the modules' `figures` fill. Every other KPI/section on this tab
+ * is a pure function of props this suite does not otherwise exercise.
  */
 import { describe, expect, it, beforeEach } from 'vitest';
 import { mount } from '@vue/test-utils';
@@ -11,6 +12,7 @@ import AdminOverviewTab from '../components/AdminOverviewTab.vue';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
+import { formatDateTime } from '@/infrastructure/utils/formatters.ts';
 import type { ObservabilityHealth, ObservabilityMetricsSummary } from '@types';
 
 wireModulesIntoCore();
@@ -36,6 +38,13 @@ const aHealth = (queues: ObservabilityHealth['queues']): ObservabilityHealth => 
 const mountTab = (health?: ObservabilityHealth) =>
     mount(AdminOverviewTab, {
         props: { health, loading: false },
+        global: { plugins: [vuetify, i18n] }
+    });
+
+/** Mounts health and metrics together: the database and in-flight rows sit in System, which health opens. */
+const mountBoth = (metrics: ObservabilityMetricsSummary) =>
+    mount(AdminOverviewTab, {
+        props: { health: aHealth([]), metrics, loading: false },
         global: { plugins: [vuetify, i18n] }
     });
 
@@ -150,5 +159,108 @@ describe('AdminOverviewTab — totals other modules add', () => {
         const wrapper = mountMetrics(withFigures([{ key: 'stranger.count', value: 9 }]));
 
         expect(wrapper.get('[data-test=figure-row]').text()).toBe('stranger.count9');
+    });
+});
+
+/** The overview's health with the given jobs and outbox on it. */
+const healthWith = (
+    jobs: ObservabilityHealth['jobs'],
+    outbox?: ObservabilityHealth['outbox']
+): ObservabilityHealth => ({ ...aHealth([]), jobs, outbox });
+
+describe('AdminOverviewTab — scheduled jobs', () => {
+    it('says nothing was recorded, instead of leaving the card blank, when there are no jobs', () => {
+        const wrapper = mountTab(healthWith([]));
+
+        expect(wrapper.findAll('[data-test=job-row]')).toHaveLength(0);
+        expect(wrapper.get('[data-test=jobs-empty]').text()).toBe('No scheduled run recorded yet');
+    });
+
+    it('names each job with its last success, or says it never succeeded', () => {
+        const wrapper = mountTab(
+            healthWith([
+                { name: 'sweep:webhook-retries', lastSuccessAt: '2026-01-01T10:00:00.000Z' },
+                { name: 'cleanup:sessions' }
+            ])
+        );
+
+        const rows = wrapper.findAll('[data-test=job-row]');
+        expect(rows).toHaveLength(2);
+        expect(rows[0]?.text()).toContain('sweep:webhook-retries');
+        expect(rows[0]?.text()).toContain(formatDateTime('2026-01-01T10:00:00.000Z'));
+        expect(rows[0]?.text()).not.toContain('Never succeeded');
+        expect(rows[1]?.text()).toContain('cleanup:sessions');
+        expect(rows[1]?.text()).toContain('Never succeeded');
+        expect(wrapper.find('[data-test=jobs-empty]').exists()).toBe(false);
+    });
+
+    it('shows the last error under a job that failed, in the warning colour', () => {
+        const wrapper = mountTab(
+            healthWith([
+                {
+                    name: 'cleanup:sessions',
+                    lastSuccessAt: '2026-01-01T10:00:00.000Z',
+                    lastError: 'connection reset'
+                },
+                { name: 'sweep:webhook-retries', lastSuccessAt: '2026-01-01T10:00:00.000Z' }
+            ])
+        );
+
+        const [failed, fine] = wrapper.findAll('[data-test=job-row]');
+        expect(failed?.get('.text-warning').text()).toBe('connection reset');
+        expect(fine?.find('.text-warning').exists()).toBe(false);
+    });
+});
+
+describe('AdminOverviewTab — outbox', () => {
+    it('shows both counts, and warns only about the given-up ones', () => {
+        const wrapper = mountTab(healthWith([], { pending: 4, dead: 2 }));
+
+        expect(wrapper.text()).toContain('Events to deliver');
+        expect(wrapper.get('[data-test=outbox-pending] dd').text()).toBe('4');
+        expect(wrapper.get('[data-test=outbox-dead] dd').text()).toBe('2');
+        expect(wrapper.get('[data-test=outbox-dead] dd').find('.text-warning').exists()).toBe(true);
+        expect(wrapper.get('[data-test=outbox-pending] dd').find('.text-warning').exists()).toBe(
+            false
+        );
+    });
+
+    it('does not warn about an empty outbox', () => {
+        const wrapper = mountTab(healthWith([], { pending: 0, dead: 0 }));
+
+        expect(wrapper.get('[data-test=outbox-dead] dd').text()).toBe('0');
+        expect(wrapper.find('[data-test=outbox-dead] .text-warning').exists()).toBe(false);
+    });
+
+    it('shows no card when the server sends no outbox (an older server)', () => {
+        const wrapper = mountTab(healthWith([]));
+
+        expect(wrapper.find('[data-test=outbox-pending]').exists()).toBe(false);
+        expect(wrapper.text()).not.toContain('Events to deliver');
+    });
+});
+
+describe('AdminOverviewTab — database and requests in flight', () => {
+    it('shows the three counters, with database errors in the warning colour when above zero', () => {
+        const wrapper = mountBoth({
+            ...aMetrics(),
+            http: { ...aMetrics().http, inFlight: 3 },
+            database: { queriesTotal: 120, errorsTotal: 2 }
+        });
+
+        expect(wrapper.get('[data-test=database-queries] dd').text()).toBe('120');
+        expect(wrapper.get('[data-test=database-errors] dd').text()).toBe('2');
+        expect(wrapper.get('[data-test=database-errors] dd').find('.text-warning').exists()).toBe(
+            true
+        );
+        expect(wrapper.get('[data-test=requests-in-flight] dd').text()).toBe('3');
+    });
+
+    it('shows a zero as 0 and leaves out a counter the server did not send', () => {
+        const wrapper = mountBoth({ ...aMetrics(), database: { queriesTotal: 0 } });
+
+        expect(wrapper.get('[data-test=database-queries] dd').text()).toBe('0');
+        expect(wrapper.find('[data-test=database-errors]').exists()).toBe(false);
+        expect(wrapper.find('[data-test=database-errors] .text-warning').exists()).toBe(false);
     });
 });
