@@ -10,6 +10,7 @@ import { listStockAlerts, createStockAlert, deleteStockAlert } from '@api';
 import type { StockAlert } from '@types';
 import { queryClient } from '@/infrastructure/query-client.ts';
 import { notifyErrorMessages } from '@/infrastructure/utils/errors.ts';
+import { createRequestTickets } from '@/infrastructure/utils/request-ticket.ts';
 import { useResetOnViewerChange } from '@/infrastructure/utils/use-reset-on-viewer-change.ts';
 
 /**
@@ -51,18 +52,26 @@ export const useStockAlertsStore = defineStore('stock-alerts', () => {
     let shared: Promise<StockAlert[] | undefined> | undefined;
 
     /**
-     * A call that answers with the whole list, stored as the new local list.
+     * Orders the answers that write {@link items}: a slow older answer never lands over a newer
+     * one, and a viewer change kills every answer still on the wire for the previous person.
+     */
+    const tickets = createRequestTickets();
+
+    /**
+     * A call that answers with the whole list, stored unless a fresher answer already landed or the
+     * person left.
      *
      * @param call - The generated client call.
-     * @returns A promise resolving with the list the store holds.
+     * @returns A promise resolving with the list the store holds once the call answers.
      */
     const replaceItems = (call: () => Promise<{ items: StockAlert[] }>) =>
-        fetchAny(() =>
-            call().then((data) => {
-                items.value = data.items;
+        fetchAny(() => {
+            const claim = tickets.take();
+            return call().then((data) => {
+                if (claim()) items.value = data.items;
                 return items.value;
-            })
-        );
+            });
+        });
 
     /**
      * Loads the shopper's open requests.
@@ -109,6 +118,7 @@ export const useStockAlertsStore = defineStore('stock-alerts', () => {
      * Forgets the previous person's requests, so the next person's button asks the server.
      */
     useResetOnViewerChange(() => {
+        tickets.reset();
         items.value = [];
         shared = undefined;
     });

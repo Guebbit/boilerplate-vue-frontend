@@ -9,10 +9,14 @@
  * server-side, so a store that removed the row locally would show no default until reload.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
+import { flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 
 import { useAddressesStore } from '../stores/addresses.ts';
 import { orvalMutator } from '@/infrastructure/http';
+import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
+import { asStub } from '../../../../tests/support/stub.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { parseOrvalFixture } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 
@@ -181,6 +185,100 @@ describe('useAddressesStore', () => {
                     'GET /account/addresses'
                 ]);
                 expect(store.addresses).toEqual([{ ...WORK, default: true }]);
+            });
+    });
+});
+
+/** A signed-in person, by id. */
+const person = (id: string) => asStub<SessionViewer>({ id, email: `${id}@x.y` });
+
+/** The address book person A's read answers with: one entry. */
+const bookOfA = () =>
+    parseOrvalFixture('GET', '/account/addresses', {
+        addresses: [
+            {
+                id: 'of-a',
+                label: 'home',
+                fullName: 'Ada Lovelace',
+                street: 'Street of A',
+                city: 'Springfield',
+                zip: '11111',
+                country: 'US',
+                default: true
+            }
+        ]
+    });
+
+describe('the address book of the person who left', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia());
+        vi.clearAllMocks();
+    });
+
+    it("forgets the previous person's book when they leave, and keeps it on a refresh", () => {
+        vi.mocked(orvalMutator).mockImplementation(() => Promise.resolve(bookOfA()));
+        const store = useAddressesStore();
+        useSessionStore().setViewer(person('a'));
+
+        return store
+            .fetchAddresses()
+            .then(() => {
+                useSessionStore().setViewer(asStub<SessionViewer>({ id: 'a', email: 'new@x.y' }));
+                return nextTick();
+            })
+            .then(() => {
+                expect(store.addresses).toHaveLength(1);
+                useSessionStore().setViewer(person('b'));
+                return nextTick();
+            })
+            .then(() => {
+                expect(store.addresses).toEqual([]);
+            });
+    });
+
+    it('never shows a read that was still on the wire when the person left', () => {
+        const late = Promise.withResolvers<unknown>();
+        vi.mocked(orvalMutator).mockImplementationOnce(() => late.promise);
+        const store = useAddressesStore();
+        useSessionStore().setViewer(person('a'));
+        const read = store.fetchAddresses();
+
+        return flushPromises()
+            .then(() => {
+                useSessionStore().setViewer(person('b'));
+                return nextTick();
+            })
+            .then(() => {
+                late.resolve(bookOfA());
+                return read;
+            })
+            .then(() => {
+                expect(store.addresses).toEqual([]);
+            });
+    });
+
+    it('never shows the reload of a write that was still on the wire when the person left', () => {
+        const lateReload = Promise.withResolvers<unknown>();
+        vi.mocked(orvalMutator)
+            .mockImplementationOnce((config) =>
+                Promise.resolve(parseOrvalFixture(config.method, config.url, undefined))
+            )
+            .mockImplementationOnce(() => lateReload.promise);
+        const store = useAddressesStore();
+        useSessionStore().setViewer(person('a'));
+        const write = store.removeAddress('a1');
+
+        return flushPromises()
+            .then(() => {
+                useSessionStore().setViewer(person('b'));
+                return nextTick();
+            })
+            .then(() => {
+                lateReload.resolve(bookOfA());
+                return write;
+            })
+            .then(() => {
+                expect(store.addresses).toEqual([]);
             });
     });
 });

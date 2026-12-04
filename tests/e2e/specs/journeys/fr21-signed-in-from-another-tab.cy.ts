@@ -54,13 +54,20 @@ describe('FR21 · I signed in from another tab', () => {
         cy.visit('/en/profile');
         cy.get('[data-test=user-menu]').should('exist');
 
+        cy.step('the first customer starts typing a new username in the profile form');
+        cy.get('[data-test=profile-username] input').clear();
+        cy.get('[data-test=profile-username] input').type('typed-by-the-first-customer');
+
         cy.step('another tab signs in as the second customer');
         cy.accountOf('secondUser').then(({ email }) => {
             otherTab.signIn('secondUser');
+            cy.step("the form the first customer was typing in shows the second customer's own");
+            cy.apiAs<{ username: string }>('secondUser', 'GET', '/account')
+                .its('username')
+                .then((username) => {
+                    cy.get('[data-test=profile-username] input').should('have.value', username);
+                });
             cy.step('this tab now acts as the second customer');
-            cy.apiAs<{ email: string }>('secondUser', 'GET', '/account')
-                .its('email')
-                .should('equal', email);
             cy.get('[data-test=user-menu]').click();
             cy.get('[role=menu]').should('contain.text', email);
         });

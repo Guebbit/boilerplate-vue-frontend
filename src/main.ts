@@ -21,6 +21,7 @@ import { queryClient } from '@/infrastructure/query-client.ts';
 import App from './App.vue';
 import router from '@/app/router';
 import { handleUncaughtVueError } from '@/app/vue-error-handler.ts';
+import { forgetQueriesOnViewerChange } from '@/app/forget-viewer-queries.ts';
 
 /**
  * Global CSS
@@ -220,6 +221,12 @@ const bootstrapApp = () =>
              * input; account's read of the public config); fire-and-forget, and never rejects.
              */
             runModuleSetups(enabledModules);
+
+            /**
+             * The next person starts empty: the query cache and the held `ETag`s go when the viewer
+             * leaves or is replaced. Registered before the watch below, so it runs first.
+             */
+            forgetQueriesOnViewerChange(router);
 
             /**
              * The language manifest differs per caller (staff also see draft languages), but the

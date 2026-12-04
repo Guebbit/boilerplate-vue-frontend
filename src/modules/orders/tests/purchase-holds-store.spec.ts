@@ -4,11 +4,14 @@
  * writes that reload the page and the nav badge's count.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { liftPurchaseHold, listPurchaseHolds, placePurchaseHold } from '@api';
 import type { HeldAccount, HeldAccountsResponse } from '@types';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { usePurchaseHoldsStore } from '../purchase-holds-store';
+import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
+import { asStub } from '../../../../tests/support/stub.ts';
 
 wireModulesIntoCore();
 
@@ -84,5 +87,29 @@ describe('the held-accounts store', () => {
         await expect(store.liftHold('u1')).rejects.toThrow('refused');
 
         expect(store.items).toEqual([ACCOUNT]);
+    });
+});
+
+/** A signed-in person, by id. */
+const person = (id: string) => asStub<SessionViewer>({ id, email: `${id}@x.y` });
+
+describe('the held accounts of the person who left', () => {
+    it("forgets the previous person's rows but not the filter or the page the list watches", async () => {
+        const store = usePurchaseHoldsStore();
+        useSessionStore().setViewer(person('a'));
+        store.filters.review = true;
+        store.pageCurrent = 2;
+        await store.load();
+
+        useSessionStore().setViewer(asStub<SessionViewer>({ id: 'a', email: 'new@x.y' }));
+        await nextTick();
+        expect(store.items).toEqual([ACCOUNT]);
+
+        useSessionStore().setViewer(person('b'));
+        await nextTick();
+
+        expect(store.items).toEqual([]);
+        expect(store.filters).toEqual({ review: true });
+        expect(store.pageCurrent).toBe(2);
     });
 });

@@ -410,7 +410,7 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
         fetchAny(
             () => apiRequestEmailChange({ email }).then(refetchProfile),
             // The same bucket as the resend and cancel buttons: one email change in flight at a time.
-            { key: ['pending-email'], forced: true }
+            { key: ['pending-email', useSessionStore().viewer?.id ?? 'guest'], forced: true }
         );
 
     /**
@@ -427,7 +427,7 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
              * Own bucket so the Resend/Cancel buttons spin apart from the form; `forced` skips the
              * keyed cache a write must never be served from.
              */
-            { key: ['pending-email'], forced: true }
+            { key: ['pending-email', useSessionStore().viewer?.id ?? 'guest'], forced: true }
         );
 
     /**
@@ -442,7 +442,7 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
      */
     const resendPendingEmail = (): Promise<number> =>
         fetchAny(() => apiResendPendingEmail().then(withFreshProfile), {
-            key: ['pending-email'],
+            key: ['pending-email', useSessionStore().viewer?.id ?? 'guest'],
             forced: true
         }).then((payload) => payload?.resendAfter ?? 0);
 

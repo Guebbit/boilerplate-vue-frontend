@@ -5,13 +5,13 @@
  * them, then layers on a hard-delete action and a facets read that the toolkit has no shape for.
  */
 import { defineStore } from 'pinia';
+import { useSessionStore } from '@/infrastructure/session.ts';
 import { useStructureCrudApi } from '@guebbit/vue-toolkit';
 import type { AxiosRequestConfig } from 'axios';
 
 import { computed, ref } from 'vue';
 import { omitNulls, uploadThenClear } from '@/infrastructure/utils/forms.ts';
 import { queryClient } from '@/infrastructure/query-client.ts';
-import { useResetOnViewerChange } from '@/infrastructure/utils/use-reset-on-viewer-change.ts';
 import { getCurrentLocale } from '@/i18n';
 import { runtimeValue } from '@/infrastructure/runtime-config';
 import { boundOf } from '@/infrastructure/utils/money.ts';
@@ -193,7 +193,6 @@ export const useProductsStore = defineStore('products', () => {
         updateOne: updateProduct,
         deleteOne: deleteProduct,
         deleteTarget,
-        resetAll,
         fetchAny,
         fetchMultiple
     } = useStructureCrudApi<
@@ -373,26 +372,6 @@ export const useProductsStore = defineStore('products', () => {
     );
 
     /**
-     * Forgets every cached product when the viewer changes.
-     *
-     * The cache scope is the language alone, but what an answer holds depends on who asked: a
-     * staff member's draft-language text and admin-only rows must not outlive their sign-out in
-     * the same tab.
-     *
-     * Two steps: the toolkit's `resetAll` empties the store's own dictionary and every watcher
-     * refetches under the new viewer; the cache sweep then drops what NO watcher shows. A blanket
-     * `removeQueries` would also pull the entry out from under a mounted watcher, which never
-     * refetches it.
-     */
-    useResetOnViewerChange(() => {
-        resetAll();
-        queryClient.removeQueries({
-            queryKey: [PRODUCTS_RESOURCE_KEY],
-            predicate: (query) => query.getObserversCount() === 0
-        });
-    });
-
-    /**
      * Permanently deletes a product, bypassing the soft delete.
      *
      * `deleteOne` leaves the record in place with `deletedAt` set, which an admin can list with the
@@ -436,7 +415,7 @@ export const useProductsStore = defineStore('products', () => {
      */
     const fetchProductForEdit = (productId: string): Promise<Product | undefined> =>
         fetchAny(() => getProductById(productId), {
-            key: ['edit'],
+            key: ['edit', useSessionStore().viewer?.id ?? 'guest'],
             forced: true
         });
 
@@ -510,7 +489,7 @@ export const useProductsStore = defineStore('products', () => {
 
     /**
      * Loads the locale manifest the product forms offer as language tabs, from the cache while it
-     * is fresh (`staleTime`); the viewer-change reset drops it, so a staff member signing in
+     * is fresh (`staleTime`); the app's viewer-change reset drops it, so a staff member signing in
      * gets the draft languages on the next call.
      *
      * Calls `listLocales` from `@api` itself rather than reaching `useLocalesStore`: the `locales`

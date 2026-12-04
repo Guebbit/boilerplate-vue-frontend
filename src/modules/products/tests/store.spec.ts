@@ -21,7 +21,6 @@ import { flushPromises } from '@vue/test-utils';
 import { i18n } from '@/i18n';
 
 import { useProductsStore } from '../store';
-import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
 import { orvalMutator } from '@/infrastructure/http';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import {
@@ -478,47 +477,6 @@ describe('useProductsStore', () => {
                 }));
     });
 
-    /**
-     * A staff member's draft-language text and admin-only rows must not outlive their sign-out
-     * in the same tab (the cache scope is the language, not the person).
-     */
-    describe('a change of viewer', () => {
-        it('forgets the cached products', async () => {
-            const store = useProductsStore();
-            const session = useSessionStore();
-            session.viewer = asStub<SessionViewer>({ id: 'a', email: 'a@example.com' });
-            await store.fetchProduct('p1');
-            expect(store.products.p1).toBeDefined();
-
-            session.viewer = asStub<SessionViewer>({ id: 'b', email: 'b@example.com' });
-            await nextTick();
-
-            expect(store.products).toEqual({});
-        });
-
-        // A product page open across a sign-out must not be left empty: its watcher asks again.
-        it('refetches what a mounted watcher shows', async () => {
-            const store = useProductsStore();
-            const session = useSessionStore();
-            session.viewer = asStub<SessionViewer>({ id: 'a', email: 'a@example.com' });
-            const scope = effectScope();
-            scope.run(() => store.watchProduct(() => 'p1'));
-            await flushPromises();
-            const before = productReads();
-            expect(before).toBeGreaterThan(0);
-
-            try {
-                session.viewer = asStub<SessionViewer>({ id: 'b', email: 'b@example.com' });
-                await flushPromises();
-
-                expect(productReads()).toBe(before + 1);
-                expect(store.products.p1).toBeDefined();
-            } finally {
-                scope.stop();
-            }
-        });
-    });
-
     describe('hardDeleteProduct', () => {
         /*
          * A separate method rather than a flag on `deleteProduct`, because the two are not the same
@@ -782,22 +740,6 @@ describe('useProductsStore', () => {
                     .then(() => {
                         expect(localeReads()).toBe(1);
                     });
-            });
-
-            it('refetches after the viewer changes, so a staff sign-in sees the drafts', async () => {
-                answerLocales(row('en', true));
-                const store = useProductsStore();
-                const session = useSessionStore();
-                session.viewer = asStub<SessionViewer>({ id: 'a', email: 'a@example.com' });
-                await store.fetchTranslationLocales();
-
-                session.viewer = asStub<SessionViewer>({ id: 'b', email: 'b@example.com' });
-                await nextTick();
-                answerLocales(row('en', true), row('fr', false));
-                await store.fetchTranslationLocales();
-
-                expect(localeReads()).toBe(2);
-                expect(store.translationLocales.map(({ tag }) => tag)).toEqual(['en', 'fr']);
             });
 
             it('sets the loading key while the request is in flight', () => {

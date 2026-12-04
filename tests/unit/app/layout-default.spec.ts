@@ -7,19 +7,23 @@
  * their own specs.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { defineComponent, h, ref } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createRouter, createMemoryHistory, type Router } from 'vue-router';
 import LayoutDefault from '@/app/layouts/LayoutDefault.vue';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
-import { useSessionStore } from '@/infrastructure/session.ts';
+import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
+import { useLeaveGuard } from '@/ui/composables/use-leave-guard.ts';
+import { useDialogStore } from '@/ui/dialog.ts';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useAnalyticsConsentStore } from '@/infrastructure/analytics-consent.ts';
 import { SLOTS_KEY } from '@/kernel/slots';
 import type { Slots } from '@/kernel/slots';
 import { STATIC_PAGES, staticPageRouteName } from '@/infrastructure/static-pages.ts';
-import { signOutForTest } from '../../support/unit/fake-session.ts';
+import { signInForTest, signOutForTest } from '../../support/unit/fake-session.ts';
+import { asStub } from '../../support/stub.ts';
 
 /** A trivial leaf component, so `<RouterView />` has something real to render. */
 const leaf = (text: string) => ({ template: `<p>${text}</p>` });
@@ -250,4 +254,239 @@ describe('LayoutDefault — what modules contribute', () => {
             expect(bare.find('[data-test=a-banner]').exists()).toBe(false);
             expect(bare.find('[data-test=a-dialog]').exists()).toBe(false);
         }));
+});
+
+/** Times the page was built, so a remount is a count and not a guess. */
+const built = { leaf: 0, staff: 0 };
+
+/** What the typed page renders. */
+const renderTyped = () => h('input', { 'data-test': 'typed' });
+
+/** A page with a typed value in it. */
+const TypedLeaf = defineComponent({
+    setup() {
+        built.leaf += 1;
+        return renderTyped;
+    }
+});
+
+/** What the staff page renders. */
+const renderStaff = () => h('p', { 'data-test': 'staff-page' }, 'staff');
+
+/** A page holding unsaved work, guarded by the real leave guard (13 pages use it). */
+const DirtyStaff = defineComponent({
+    setup() {
+        built.staff += 1;
+        const session = useSessionStore();
+        useLeaveGuard(ref(true), () => session.isAuth);
+        return renderStaff;
+    }
+});
+
+/** What the staff page asks of a person: the right to see orders. */
+const ORDERS = { tenant: [['display', 'Order']], platform: [] };
+
+/** A router whose pages the layout can leave or keep, with the Home and Login it redirects to. */
+const pagesRouter = () =>
+    createRouter({
+        history: createMemoryHistory(),
+        routes: [
+            { path: '/:locale/leaf', name: 'Leaf', component: TypedLeaf },
+            {
+                path: '/:locale/private',
+                name: 'Private',
+                meta: { access: 'auth' },
+                component: TypedLeaf
+            },
+            {
+                path: '/:locale/staff',
+                name: 'Staff',
+                meta: { access: 'auth', can: ['display', 'Order'] },
+                component: DirtyStaff
+            },
+            { path: '/:locale/home', name: 'Home', component: leaf('home') },
+            { path: '/:locale/login', name: 'Login', component: leaf('login') },
+            ...STATIC_PAGES.map((page) => ({
+                path: `/:locale/${page}`,
+                name: staticPageRouteName(page),
+                component: leaf(page)
+            }))
+        ]
+    });
+
+/** Signs a person in the way a login does: the credential, then the viewer. */
+const become = (id: string) => {
+    signInForTest();
+    useSessionStore().setViewer(asStub<SessionViewer>({ id, email: `${id}@x.y` }));
+};
+
+/** Mounts on the document, so focus is real. */
+const mountOn = (usedRouter: Router) =>
+    mount(LayoutDefault, {
+        attachTo: document.body,
+        global: {
+            plugins: [vuetify, i18n, usedRouter],
+            stubs: CHROME_STUBS,
+            provide: { [SLOTS_KEY as symbol]: {} }
+        }
+    });
+
+describe('LayoutDefault — the person on the page changes', () => {
+    beforeEach(() => {
+        built.leaf = 0;
+        built.staff = 0;
+        signOutForTest();
+    });
+
+    it('remounts the page when one person replaces another, and focus goes to the main content', async () => {
+        const pages = pagesRouter();
+        await pages.push('/en/leaf');
+        become('a');
+        const wrapper = mountOn(pages);
+        const typed = wrapper.get<HTMLInputElement>('[data-test=typed]');
+        await typed.setValue('A typed this');
+        typed.element.focus();
+        expect(built.leaf).toBe(1);
+
+        become('b');
+        await flushPromises();
+
+        expect(built.leaf).toBe(2);
+        expect(wrapper.get<HTMLInputElement>('[data-test=typed]').element.value).toBe('');
+        expect(document.activeElement).toBe(document.querySelector('main[data-main-content]'));
+        wrapper.unmount();
+    });
+
+    it('does not remount for a first sign-in, a sign-out or a refresh of the same person', async () => {
+        const pages = pagesRouter();
+        await pages.push('/en/leaf');
+        const wrapper = mountOn(pages);
+
+        become('a');
+        await flushPromises();
+        useSessionStore().setViewer(asStub<SessionViewer>({ id: 'a', email: 'new@x.y' }));
+        await flushPromises();
+        signOutForTest();
+        await flushPromises();
+
+        expect(built.leaf).toBe(1);
+        wrapper.unmount();
+    });
+
+    it('takes a page the new person may not be on off the screen, and replaces to the verdict', async () => {
+        const pages = pagesRouter();
+        become('a');
+        useSessionStore().setAbilities(ORDERS);
+        await pages.push('/en/staff');
+        const wrapper = mountOn(pages);
+        expect(wrapper.find('[data-test=staff-page]').exists()).toBe(true);
+        useSessionStore().setAbilities({ tenant: [], platform: [] });
+
+        become('b');
+        await flushPromises();
+
+        expect(wrapper.find('[data-test=staff-page]').exists()).toBe(false);
+        await vi.waitFor(() => expect(pages.currentRoute.value.name).toBe('Home'));
+        expect(built.staff).toBe(1);
+        wrapper.unmount();
+    });
+
+    it('asks the new person nothing about the values of a page they may not be on', async () => {
+        const pages = pagesRouter();
+        become('a');
+        useSessionStore().setAbilities(ORDERS);
+        await pages.push('/en/staff');
+        const wrapper = mountOn(pages);
+        useSessionStore().setAbilities({ tenant: [], platform: [] });
+
+        become('b');
+        await flushPromises();
+
+        expect(useDialogStore().queue).toHaveLength(0);
+        await vi.waitFor(() => expect(pages.currentRoute.value.name).toBe('Home'));
+        wrapper.unmount();
+    });
+
+    it('closes the question the rules change asked, in the order a token refresh gives', async () => {
+        const pages = pagesRouter();
+        become('a');
+        useSessionStore().setAbilities(ORDERS);
+        await pages.push('/en/staff');
+        const wrapper = mountOn(pages);
+
+        // `jwt` sets the next person's rules and signals BEFORE the viewer moves.
+        useSessionStore().setAbilities({ tenant: [], platform: [] });
+        useSessionStore().signalAbilitiesChanged();
+        await flushPromises();
+        expect(useDialogStore().queue).toHaveLength(1);
+
+        become('b');
+        await flushPromises();
+
+        expect(useDialogStore().queue).toHaveLength(0);
+        expect(wrapper.find('[data-test=staff-page]').exists()).toBe(false);
+        await vi.waitFor(() => expect(pages.currentRoute.value.name).toBe('Home'));
+        wrapper.unmount();
+    });
+
+    it('still asks the SAME person who loses the right on a dirty page, and Stay keeps it', async () => {
+        const pages = pagesRouter();
+        become('a');
+        useSessionStore().setAbilities(ORDERS);
+        await pages.push('/en/staff');
+        const wrapper = mountOn(pages);
+
+        useSessionStore().setAbilities({ tenant: [], platform: [] });
+        useSessionStore().signalAbilitiesChanged();
+        await flushPromises();
+        expect(useDialogStore().queue).toHaveLength(1);
+        useDialogStore().answer(false);
+        await flushPromises();
+
+        expect(wrapper.find('[data-test=staff-page]').exists()).toBe(true);
+        expect(pages.currentRoute.value.name).toBe('Staff');
+        wrapper.unmount();
+    });
+
+    it('declines a question asked of the person who left, while their page is still there', async () => {
+        const pages = pagesRouter();
+        await pages.push('/en/leaf');
+        become('a');
+        const wrapper = mountOn(pages);
+        const answer = useDialogStore().confirm({ message: 'Delete my account?' });
+
+        become('b');
+
+        await expect(answer).resolves.toBe(false);
+        expect(useDialogStore().queue).toHaveLength(0);
+        wrapper.unmount();
+    });
+
+    it('sends a signed-out visitor from a private page to sign-in when the rules change', async () => {
+        const pages = pagesRouter();
+        await pages.push('/en/private');
+        become('a');
+        const wrapper = mountOn(pages);
+
+        signOutForTest();
+        useSessionStore().signalAbilitiesChanged();
+        await flushPromises();
+
+        await vi.waitFor(() => expect(pages.currentRoute.value.name).toBe('Login'));
+        wrapper.unmount();
+    });
+
+    it('leaves a signed-out visitor on a public page', async () => {
+        const pages = pagesRouter();
+        await pages.push('/en/leaf');
+        become('a');
+        const wrapper = mountOn(pages);
+
+        signOutForTest();
+        useSessionStore().signalAbilitiesChanged();
+        await flushPromises();
+
+        expect(pages.currentRoute.value.name).toBe('Leaf');
+        wrapper.unmount();
+    });
 });

@@ -60,6 +60,19 @@ describe('useDialogStore', () => {
         });
     });
 
+    it('declines every pending question at once and empties the queue', () => {
+        const store = useDialogStore();
+        const first = store.confirm({ message: 'first' });
+        const second = store.confirm({ message: 'second' });
+
+        store.declineAll();
+
+        expect(store.queue).toHaveLength(0);
+        return Promise.all([first, second]).then((answers) => {
+            expect(answers).toEqual([false, false]);
+        });
+    });
+
     it('ignores an answer with nothing asked', () => {
         const store = useDialogStore();
         expect(() => store.answer(true)).not.toThrow();

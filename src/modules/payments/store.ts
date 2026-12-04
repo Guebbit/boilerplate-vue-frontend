@@ -9,6 +9,8 @@ import { defineStore } from 'pinia';
 import { useStructureRestApi } from '@guebbit/vue-toolkit';
 import type { AxiosRequestConfig } from 'axios';
 import { queryClient } from '@/infrastructure/query-client.ts';
+import { createRequestTickets, type RequestClaim } from '@/infrastructure/utils/request-ticket.ts';
+import { useResetOnViewerChange } from '@/infrastructure/utils/use-reset-on-viewer-change.ts';
 import {
     createPayment,
     confirmPayment,
@@ -91,6 +93,12 @@ export const usePaymentsStore = defineStore('payments', () => {
     const methods = ref<PaymentMethodOption[]>([]);
 
     /**
+     * Marks the era of the signed-in person's answers: a viewer change kills every answer still on
+     * the wire for the previous person, so it cannot land in the next one's state.
+     */
+    const tickets = createRequestTickets();
+
+    /**
      * Loads the payment methods this deployment offers.
      *
      * @returns A promise resolving with the methods.
@@ -112,12 +120,13 @@ export const usePaymentsStore = defineStore('payments', () => {
      * @returns A promise resolving with the payment, or undefined.
      */
     const fetchPaymentForOrder = (orderId: string) =>
-        fetchAny(() =>
-            listOrderPayments(orderId).then((response) => {
-                payment.value = response.items[0];
-                return payment.value;
-            })
-        );
+        fetchAny(() => {
+            const claim = tickets.take();
+            return listOrderPayments(orderId).then((response) => {
+                if (claim.isSameEra()) payment.value = response.items[0];
+                return response.items[0];
+            });
+        });
 
     /**
      * After a refusal that says the payment is not as the page shows it, re-reads the order's
@@ -181,8 +190,9 @@ export const usePaymentsStore = defineStore('payments', () => {
         confirmOptions?: AxiosRequestConfig
     ) => {
         const confirmKeeper = confirmIdempotencyKeys.forSubject(orderId);
-        return fetchAny(() =>
-            createPayment({ orderId })
+        return fetchAny(() => {
+            const claim = tickets.take();
+            return createPayment({ orderId })
                 .then((intentResponse) =>
                     confirmPayment(
                         intentResponse.id,
@@ -192,14 +202,14 @@ export const usePaymentsStore = defineStore('payments', () => {
                 )
                 .then((response) => {
                     confirmKeeper.settle();
-                    payment.value = response;
-                    return payment.value;
+                    if (claim.isSameEra()) payment.value = response;
+                    return response;
                 })
                 .catch((error: unknown) => {
                     confirmKeeper.settle(error);
                     return rereadAfterFault(orderId, error);
-                })
-        );
+                });
+        });
     };
 
     /**
@@ -217,11 +227,12 @@ export const usePaymentsStore = defineStore('payments', () => {
      * @returns A promise resolving with the payment as the provider now reports it.
      */
     const finishAtProvider = (paymentId: string, orderId: string) =>
-        fetchAny(() =>
-            syncPayment(paymentId)
+        fetchAny(() => {
+            const claim = tickets.take();
+            return syncPayment(paymentId)
                 .then((response) => {
-                    payment.value = response;
-                    return payment.value;
+                    if (claim.isSameEra()) payment.value = response;
+                    return response;
                 })
                 .catch((error: unknown) =>
                     rereadAfterFault(
@@ -230,8 +241,8 @@ export const usePaymentsStore = defineStore('payments', () => {
                         ERROR_CODES.PAYMENT_DECLINED,
                         ERROR_CODES.PAYMENT_NOT_CONFIRMABLE
                     )
-                )
-        );
+                );
+        });
 
     /**
      * Re-reads a payment into state and pairs it with the refund just written. A named step so
@@ -239,11 +250,16 @@ export const usePaymentsStore = defineStore('payments', () => {
      *
      * @param paymentId - The refunded payment.
      * @param refund - The refund record the write answered with.
+     * @param claim - Taken where the write left; the payment is kept only for the same person.
      * @returns A promise resolving with the refreshed payment and that refund.
      */
-    const readPaymentWithRefund = <TRefund>(paymentId: string, refund: TRefund) =>
+    const readPaymentWithRefund = <TRefund>(
+        paymentId: string,
+        refund: TRefund,
+        claim: RequestClaim
+    ) =>
         getPayment(paymentId).then((response) => {
-            payment.value = response;
+            if (claim.isSameEra()) payment.value = response;
             return { payment: response, refund };
         });
 
@@ -275,15 +291,16 @@ export const usePaymentsStore = defineStore('payments', () => {
             ...(amount === undefined ? {} : { amount }),
             ...(paidOutside ? { paidOutside } : {})
         };
-        return fetchAny(() =>
-            createRefund(
+        return fetchAny(() => {
+            const claim = tickets.take();
+            return createRefund(
                 target.id,
                 Object.keys(body).length > 0 ? body : undefined,
                 keeper.withKey()
             )
                 .then((created) => {
                     keeper.settle();
-                    return readPaymentWithRefund(target.id, created);
+                    return readPaymentWithRefund(target.id, created, claim);
                 })
                 .catch((error: unknown) => {
                     keeper.settle(error);
@@ -298,8 +315,8 @@ export const usePaymentsStore = defineStore('payments', () => {
                         ERROR_CODES.PAYMENT_NOT_REFUNDABLE,
                         ERROR_CODES.IDEMPOTENCY_OUTCOME_UNKNOWN
                     );
-                })
-        );
+                });
+        });
     };
 
     /**
@@ -323,23 +340,27 @@ export const usePaymentsStore = defineStore('payments', () => {
      * @returns A promise resolving with the payment as it now stands, read after the settle.
      */
     const settleRefundByHand = (target: { id: string; orderId: string }, refundId: string) =>
-        fetchAny(() =>
-            settleRefundByHandRequest(target.id, refundId)
-                // The answer is the refund; the payment (totals, actions) is a read of its own.
-                .then(() => getPayment(target.id))
-                .then((response) => {
-                    if (payment.value?.id === response.id) payment.value = response;
-                    return response;
-                })
-                .catch((error: unknown) =>
-                    rereadAfterFault(
-                        target.orderId,
-                        error,
-                        ERROR_CODES.PAYMENT_REFUND_NOT_OPEN,
-                        ERROR_CODES.PAYMENT_REFUND_IN_FLIGHT
+        fetchAny(() => {
+            const claim = tickets.take();
+            return (
+                settleRefundByHandRequest(target.id, refundId)
+                    // The answer is the refund; the payment (totals, actions) is a read of its own.
+                    .then(() => getPayment(target.id))
+                    .then((response) => {
+                        if (claim.isSameEra() && payment.value?.id === response.id)
+                            payment.value = response;
+                        return response;
+                    })
+                    .catch((error: unknown) =>
+                        rereadAfterFault(
+                            target.orderId,
+                            error,
+                            ERROR_CODES.PAYMENT_REFUND_NOT_OPEN,
+                            ERROR_CODES.PAYMENT_REFUND_IN_FLIGHT
+                        )
                     )
-                )
-        );
+            );
+        });
 
     /**
      * Voids a refund the shop must never pay: a duplicate, or one the provider's dashboard already
@@ -359,11 +380,13 @@ export const usePaymentsStore = defineStore('payments', () => {
         refundId: string,
         note: string
     ) =>
-        fetchAny(() =>
-            cancelRefundRequest(target.id, refundId, { note })
+        fetchAny(() => {
+            const claim = tickets.take();
+            return cancelRefundRequest(target.id, refundId, { note })
                 .then(() => getPayment(target.id))
                 .then((response) => {
-                    if (payment.value?.id === response.id) payment.value = response;
+                    if (claim.isSameEra() && payment.value?.id === response.id)
+                        payment.value = response;
                     return response;
                 })
                 .catch((error: unknown) =>
@@ -373,8 +396,8 @@ export const usePaymentsStore = defineStore('payments', () => {
                         ERROR_CODES.PAYMENT_REFUND_NOT_OPEN,
                         ERROR_CODES.PAYMENT_REFUND_IN_FLIGHT
                     )
-                )
-        );
+                );
+        });
 
     /**
      * Asks the server to re-read the provider's refunds and record the ones it missed
@@ -387,12 +410,14 @@ export const usePaymentsStore = defineStore('payments', () => {
      * @returns A promise resolving with the payment as it now stands.
      */
     const syncRefunds = (target: { id: string }) =>
-        fetchAny(() =>
-            syncRefundsRequest(target.id).then((response) => {
-                if (payment.value?.id === response.id) payment.value = response;
+        fetchAny(() => {
+            const claim = tickets.take();
+            return syncRefundsRequest(target.id).then((response) => {
+                if (claim.isSameEra() && payment.value?.id === response.id)
+                    payment.value = response;
                 return response;
-            })
-        );
+            });
+        });
 
     /**
      * Records money that arrived outside the provider — cash, a transfer, by hand. Admin-only at
@@ -408,18 +433,19 @@ export const usePaymentsStore = defineStore('payments', () => {
      */
     const recordOfflinePayment = (orderId: string, body: RecordOfflinePaymentRequest) => {
         const keeper = offlineIdempotencyKeys.forSubject(orderId);
-        return fetchAny(() =>
-            recordOrderPayment(orderId, body, keeper.withKey())
+        return fetchAny(() => {
+            const claim = tickets.take();
+            return recordOrderPayment(orderId, body, keeper.withKey())
                 .then((response) => {
                     keeper.settle();
-                    payment.value = response;
-                    return payment.value;
+                    if (claim.isSameEra()) payment.value = response;
+                    return response;
                 })
                 .catch((error: unknown) => {
                     keeper.settle(error);
                     return rereadAfterFault(orderId, error);
-                })
-        );
+                });
+        });
     };
 
     /**
@@ -486,13 +512,16 @@ export const usePaymentsStore = defineStore('payments', () => {
      * @returns A promise resolving with the page's payments.
      */
     const fetchPaymentsPage = (query: SearchPaymentsRequest) =>
-        fetchAny(() =>
-            searchPayments(query).then((response) => {
-                paymentsPage.value = response.items;
-                paymentsTotal.value = response.meta.totalItems;
-                return paymentsPage.value;
-            })
-        );
+        fetchAny(() => {
+            const claim = tickets.take();
+            return searchPayments(query).then((response) => {
+                if (claim.isSameEra()) {
+                    paymentsPage.value = response.items;
+                    paymentsTotal.value = response.meta.totalItems;
+                }
+                return response.items;
+            });
+        });
 
     /**
      * Loads a page of the bank transfers still owed (`POST /payments/search`: `bank_transfer`,
@@ -505,19 +534,22 @@ export const usePaymentsStore = defineStore('payments', () => {
      * @returns A promise resolving with the page's payments.
      */
     const fetchAwaitingPage = (page: number, pageSize: number) =>
-        fetchAny(() =>
-            searchPayments({
+        fetchAny(() => {
+            const claim = tickets.take();
+            return searchPayments({
                 page,
                 pageSize,
                 method: 'bank_transfer',
                 displayStatus: 'incomplete',
                 sort: ['payBy']
             }).then((response) => {
-                awaitingPage.value = response.items;
-                awaitingTotal.value = response.meta.totalItems;
-                return awaitingPage.value;
-            })
-        );
+                if (claim.isSameEra()) {
+                    awaitingPage.value = response.items;
+                    awaitingTotal.value = response.meta.totalItems;
+                }
+                return response.items;
+            });
+        });
 
     /**
      * Loads a page of refunds (`GET /payments/refunds`), newest first. Needs `display:Payment`.
@@ -526,13 +558,16 @@ export const usePaymentsStore = defineStore('payments', () => {
      * @returns A promise resolving with the page's refunds.
      */
     const fetchRefundsPage = (query: ListRefundsParams) =>
-        fetchAny(() =>
-            listRefunds(query).then((response) => {
-                refundsPage.value = response.items;
-                refundsTotal.value = response.meta.totalItems;
-                return refundsPage.value;
-            })
-        );
+        fetchAny(() => {
+            const claim = tickets.take();
+            return listRefunds(query).then((response) => {
+                if (claim.isSameEra()) {
+                    refundsPage.value = response.items;
+                    refundsTotal.value = response.meta.totalItems;
+                }
+                return response.items;
+            });
+        });
 
     /**
      * Loads what needs a person (`GET /payments/attention`). Unpaged: each source is capped
@@ -541,12 +576,29 @@ export const usePaymentsStore = defineStore('payments', () => {
      * @returns A promise resolving with the items.
      */
     const fetchAttention = () =>
-        fetchAny(() =>
-            listPaymentAttention().then((response) => {
-                attention.value = response.items;
-                return attention.value;
-            })
-        );
+        fetchAny(() => {
+            const claim = tickets.take();
+            return listPaymentAttention().then((response) => {
+                if (claim.isSameEra()) attention.value = response.items;
+                return response.items;
+            });
+        });
+
+    /**
+     * Forgets the previous person's payments and any answer still on the wire for them. Not
+     * `methods`: the shop's payment methods are public.
+     */
+    useResetOnViewerChange(() => {
+        payment.value = undefined;
+        paymentsPage.value = [];
+        paymentsTotal.value = 0;
+        awaitingPage.value = [];
+        awaitingTotal.value = 0;
+        refundsPage.value = [];
+        refundsTotal.value = 0;
+        attention.value = [];
+        tickets.reset();
+    });
 
     return {
         loading,

@@ -8,6 +8,8 @@ import { ref } from 'vue';
 import { defineStore } from 'pinia';
 import { useStructureRestApi } from '@guebbit/vue-toolkit';
 import { queryClient } from '@/infrastructure/query-client.ts';
+import { createRequestTickets } from '@/infrastructure/utils/request-ticket.ts';
+import { useResetOnViewerChange } from '@/infrastructure/utils/use-reset-on-viewer-change.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { getAccount } from '@api';
 import type { AccountView, PurchaseHold } from '@types';
@@ -35,19 +37,35 @@ export const useOwnPurchaseHoldStore = defineStore('own-purchase-hold', () => {
     const hold = ref<PurchaseHold>();
 
     /**
+     * Marks the era of the signed-in person's answers: a viewer change kills a read still on the
+     * wire for the previous person.
+     */
+    const tickets = createRequestTickets();
+
+    /**
      * Reads the account answer and keeps its `purchaseHold`.
      *
      * @param forced - Skip the freshness window.
      * @returns A promise resolving once the hold is kept; a failure rejects, for the caller to ignore.
      */
-    const load = (forced = false): Promise<void> =>
-        fetchAny(() => getAccount().then((view) => view.purchaseHold ?? null), {
+    const load = (forced = false): Promise<void> => {
+        const claim = tickets.take();
+        return fetchAny(() => getAccount().then((view) => view.purchaseHold ?? null), {
             key: ['own-purchase-hold', useSessionStore().viewer?.id ?? 'guest'],
             staleTime: FRESH_MS,
             forced
         }).then((found) => {
-            hold.value = found ?? undefined;
+            if (claim.isSameEra()) hold.value = found ?? undefined;
         });
+    };
+
+    /**
+     * Forgets the previous person's hold and any read still on the wire for them.
+     */
+    useResetOnViewerChange(() => {
+        hold.value = undefined;
+        tickets.reset();
+    });
 
     return { hold, load };
 });

@@ -10,9 +10,13 @@
  * from a real failure by reading `status` off it, so nothing else would tell the two apart.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
+import { flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { usePaymentsStore } from '../store.ts';
 import { orvalMutator } from '@/infrastructure/http';
+import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
+import { asStub } from '../../../../tests/support/stub.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 import { aPayment } from './payment-fixtures.ts';
@@ -922,5 +926,70 @@ describe('the staff lists', () => {
     it('lets a failed read reach the caller', () => {
         const store = usePaymentsStore();
         return expect(store.fetchAttention()).rejects.toMatchObject({ status: 404 });
+    });
+});
+
+/** A signed-in person, by id. */
+const person = (id: string) => asStub<SessionViewer>({ id, email: `${id}@x.y` });
+
+describe('the payments of the person who left', () => {
+    it("forgets the previous person's payments when they leave, but not the shop's methods", () => {
+        responses['GET /payments/methods'] = { methods: [{ id: 'card' }] };
+        responses['POST /payments/search'] = {
+            items: [PAYMENT],
+            meta: { page: 1, pageSize: 10, totalItems: 1, totalPages: 1 }
+        };
+        const store = usePaymentsStore();
+        const session = useSessionStore();
+        session.setViewer(person('a'));
+
+        return Promise.all([
+            store.fetchMethods(),
+            store.fetchPaymentForOrder('order-1'),
+            store.fetchPaymentsPage({ page: 1, pageSize: 10 })
+        ])
+            .then(() => {
+                store.awaitingTotal = 2;
+                store.refundsTotal = 3;
+                session.setViewer(asStub<SessionViewer>({ id: 'a', email: 'new@x.y' }));
+                return nextTick();
+            })
+            .then(() => {
+                expect(store.payment).toBeDefined();
+                expect(store.paymentsPage).toHaveLength(1);
+                session.setViewer(person('b'));
+                return nextTick();
+            })
+            .then(() => {
+                expect(store.payment).toBeUndefined();
+                expect(store.paymentsPage).toEqual([]);
+                expect(store.paymentsTotal).toBe(0);
+                expect(store.awaitingTotal).toBe(0);
+                expect(store.refundsTotal).toBe(0);
+                expect(store.methods).toEqual([{ id: 'card' }]);
+            });
+    });
+
+    it('never shows a read that was still on the wire when the person left', () => {
+        const late = Promise.withResolvers<unknown>();
+        vi.mocked(orvalMutator).mockImplementationOnce(() => late.promise);
+        const store = usePaymentsStore();
+        useSessionStore().setViewer(person('a'));
+        const read = store.fetchPaymentForOrder('order-1');
+
+        return flushPromises()
+            .then(() => {
+                useSessionStore().setViewer(person('b'));
+                return nextTick();
+            })
+            .then(() => {
+                late.resolve(
+                    parseOrvalFixture('GET', '/orders/order-1/payments', { items: [PAYMENT] })
+                );
+                return read;
+            })
+            .then(() => {
+                expect(store.payment).toBeUndefined();
+            });
     });
 });

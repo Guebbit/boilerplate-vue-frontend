@@ -9,6 +9,7 @@ import { ref } from 'vue';
 import { defineStore } from 'pinia';
 import { useStructureRestApi } from '@guebbit/vue-toolkit';
 import { queryClient } from '@/infrastructure/query-client.ts';
+import { useResetOnViewerChange } from '@/infrastructure/utils/use-reset-on-viewer-change.ts';
 import {
     getCategoryStats,
     getCustomerStats,
@@ -161,6 +162,21 @@ export const useStatsStore = defineStore('stats', () => {
                 return productSeries.value;
             })
         );
+
+    /**
+     * Forgets the previous person's figures, so the next dashboard starts empty.
+     */
+    useResetOnViewerChange(() => {
+        sales.value = undefined;
+        products.value = undefined;
+        categories.value = undefined;
+        paymentMix.value = undefined;
+        operations.value = undefined;
+        customers.value = undefined;
+        pipeline.value = undefined;
+        productSeries.value = undefined;
+        limits.value = undefined;
+    });
 
     return {
         loading,

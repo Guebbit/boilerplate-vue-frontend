@@ -9,6 +9,7 @@ import { ref } from 'vue';
 import { defineStore } from 'pinia';
 import { listPurchaseHolds, placePurchaseHold, liftPurchaseHold } from '@api';
 import type { HeldAccount, PlacePurchaseHoldRequest } from '@types';
+import { useResetOnViewerChange } from '@/infrastructure/utils/use-reset-on-viewer-change.ts';
 import { useHeldAccountsBadgeStore } from './held-accounts-badge-store';
 
 /**
@@ -94,6 +95,15 @@ export const usePurchaseHoldsStore = defineStore('purchase-holds', () => {
         liftPurchaseHold(userId).then((account) =>
             Promise.all([load(), refreshBadge()]).then(() => account)
         );
+
+    /**
+     * Forgets the previous person's rows. Not `filters` or `pageCurrent`: `useListUrlState` watches
+     * them, and resetting them on a mounted page would call `router.replace` against the
+     * navigation the sign-out is already making.
+     */
+    useResetOnViewerChange(() => {
+        items.value = [];
+    });
 
     return { items, filters, pageCurrent, pageSize, pageTotal, loading, load, placeHold, liftHold };
 });

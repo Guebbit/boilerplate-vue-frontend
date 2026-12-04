@@ -6,11 +6,14 @@
  */
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
+import { nextTick } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import AddressPicker from '../components/AddressPicker.vue';
 import { useAddressesStore } from '../stores/addresses.ts';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
+import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
+import { asStub } from '../../../../tests/support/stub.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { nextRenderTick } from '../../../../tests/support/unit/mounted-vm.ts';
 import type { Address } from '@types';
@@ -125,7 +128,7 @@ describe('AddressPicker — the pre-select watcher', () => {
         const { store, wrapper } = mountPicker([], 'gone');
         expect(wrapper.emitted('update:modelValue')).toBeUndefined();
 
-        // The read answers with an empty book — a fresh array, as `readAddressesResponse` writes.
+        // The read answers with an empty book — a fresh array, as the store's read writes.
         store.addresses = [];
 
         return nextRenderTick(wrapper).then(() => {
@@ -236,5 +239,25 @@ describe('AddressPicker — the billing purpose', () => {
 
         expect(wrapper.find('[data-test=billing-address-picker-empty]').exists()).toBe(true);
         expect(wrapper.find('[data-test=billing-address-picker-add]').exists()).toBe(true);
+    });
+
+    it("asks again for the next person, and shows none of the previous person's entries", () => {
+        const store = useAddressesStore();
+        const session = useSessionStore();
+        session.setViewer(asStub<SessionViewer>({ id: 'a', email: 'a@x.y' }));
+        store.addresses = [anAddress({ id: 'of-a', street: 'Street Of Person A' })];
+
+        return nextTick()
+            .then(() => {
+                session.setViewer(asStub<SessionViewer>({ id: 'b', email: 'b@x.y' }));
+                return nextTick();
+            })
+            .then(() => {
+                const read = vi.spyOn(store, 'fetchAddresses').mockResolvedValue([]);
+                const wrapper = mount(AddressPicker, { global: { plugins: [vuetify, i18n] } });
+
+                expect(read).toHaveBeenCalledOnce();
+                expect(wrapper.text()).not.toContain('Street Of Person A');
+            });
     });
 });

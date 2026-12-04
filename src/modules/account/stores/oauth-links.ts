@@ -14,6 +14,8 @@ import {
     unlinkOAuthProvider as apiUnlinkOAuthProvider
 } from '@api';
 import { queryClient } from '@/infrastructure/query-client.ts';
+import { createRequestTickets, type RequestClaim } from '@/infrastructure/utils/request-ticket.ts';
+import { useResetOnViewerChange } from '@/infrastructure/utils/use-reset-on-viewer-change.ts';
 import type { OAuthLink } from '@types';
 import { useAccountProfileStore } from './profile.ts';
 
@@ -61,13 +63,24 @@ export const useAccountOAuthLinksStore = defineStore('account-oauth-links', () =
     const links = ref<OAuthLink[]>([]);
 
     /**
-     * Takes the links out of an answer that carries them (the list read, or an unlink).
+     * Orders the answers that write {@link links}: a slow older answer never lands over a newer
+     * one, and a viewer change kills every answer still on the wire for the previous person.
+     */
+    const tickets = createRequestTickets();
+
+    /**
+     * Takes the links out of an answer that carries them (the list read, or an unlink), unless a
+     * fresher answer already landed or the person left.
      *
      * @param data - The links envelope the server answered.
+     * @param claim - Taken where the request left.
      * @returns The links now held.
      */
-    const applyLinks = (data: Awaited<ReturnType<typeof apiListOAuthLinks>>) => {
-        links.value = data.links;
+    const applyLinks = (
+        data: Awaited<ReturnType<typeof apiListOAuthLinks>>,
+        claim: RequestClaim
+    ) => {
+        if (claim()) links.value = data.links;
         return links.value;
     };
 
@@ -76,7 +89,11 @@ export const useAccountOAuthLinksStore = defineStore('account-oauth-links', () =
      *
      * @returns A promise resolving with the links.
      */
-    const fetchLinks = () => fetchAny(() => apiListOAuthLinks().then(applyLinks));
+    const fetchLinks = () =>
+        fetchAny(() => {
+            const claim = tickets.take();
+            return apiListOAuthLinks().then((data) => applyLinks(data, claim));
+        });
 
     /**
      * Disconnects one provider. The answer is the links the account still has, so the list is
@@ -88,15 +105,24 @@ export const useAccountOAuthLinksStore = defineStore('account-oauth-links', () =
      * @returns A promise resolving with the links left, once the profile is fresh.
      */
     const unlinkProvider = (provider: string) =>
-        fetchAny(() =>
-            apiUnlinkOAuthProvider(provider)
-                .then(applyLinks)
+        fetchAny(() => {
+            const claim = tickets.take();
+            return apiUnlinkOAuthProvider(provider)
+                .then((data) => applyLinks(data, claim))
                 .then((left) =>
                     useAccountProfileStore()
                         .fetchProfile(true)
                         .then(() => left)
-                )
-        );
+                );
+        });
+
+    /**
+     * Forgets the previous person's links and any answer still on the wire for them.
+     */
+    useResetOnViewerChange(() => {
+        links.value = [];
+        tickets.reset();
+    });
 
     return { links, loading, fetchLinks, unlinkProvider };
 });

@@ -6,9 +6,12 @@
  * days, and that a block's answer is held as the API gave it, untouched.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { useStatsStore } from '../store.ts';
 import { orvalMutator } from '@/infrastructure/http';
+import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
+import { asStub } from '../../../../tests/support/stub.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { parseOrvalFixture } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
@@ -217,6 +220,41 @@ describe('loadProductSales', () => {
                     to: '2026-10-07',
                     interval: 'week'
                 });
+            });
+    });
+});
+
+/** A signed-in person, by id. */
+const person = (id: string) => asStub<SessionViewer>({ id, email: `${id}@x.y` });
+
+describe('the figures of the person who left', () => {
+    it("forgets the previous person's figures when they leave, and keeps them on a refresh", () => {
+        const store = useStatsStore();
+        const session = useSessionStore();
+        session.setViewer(person('a'));
+
+        return store
+            .loadDashboard({ from: '2026-10-01', to: '2026-10-07', interval: 'day' })
+            .then(() => {
+                session.setViewer(asStub<SessionViewer>({ id: 'a', email: 'new@x.y' }));
+                return nextTick();
+            })
+            .then(() => {
+                expect(store.sales).toBeDefined();
+                expect(store.limits).toBeDefined();
+                session.setViewer(person('b'));
+                return nextTick();
+            })
+            .then(() => {
+                expect(store.sales).toBeUndefined();
+                expect(store.products).toBeUndefined();
+                expect(store.categories).toBeUndefined();
+                expect(store.paymentMix).toBeUndefined();
+                expect(store.operations).toBeUndefined();
+                expect(store.customers).toBeUndefined();
+                expect(store.pipeline).toBeUndefined();
+                expect(store.productSeries).toBeUndefined();
+                expect(store.limits).toBeUndefined();
             });
     });
 });

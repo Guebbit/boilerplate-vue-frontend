@@ -8,9 +8,12 @@
  * ledger explains the board, and a board that arrived first reads as a number nobody wrote.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { useInventoryStore } from '../store.ts';
 import { orvalMutator } from '@/infrastructure/http';
+import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
+import { asStub } from '../../../../tests/support/stub.ts';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import {
@@ -402,5 +405,45 @@ describe('adjust', () => {
                 '/inventory/levels'
             ]);
         });
+    });
+});
+
+/** A signed-in person, by id. */
+const person = (id: string) => asStub<SessionViewer>({ id, email: `${id}@x.y` });
+
+describe('the stock board of the person who left', () => {
+    it("forgets the previous person's ledger and counts when they leave, and keeps them on a refresh", () => {
+        const store = useInventoryStore();
+        const session = useSessionStore();
+        session.setViewer(person('a'));
+
+        return Promise.all([
+            store.fetchMovements({ productId: 'p1' }),
+            store.fetchLevels(),
+            store.fetchPreorderLevels()
+        ])
+            .then(() => {
+                session.setViewer(asStub<SessionViewer>({ id: 'a', email: 'new@x.y' }));
+                return nextTick();
+            })
+            .then(() => {
+                expect(store.movements).toHaveLength(1);
+                expect(store.levels).toHaveLength(1);
+                session.setViewer(person('b'));
+                return nextTick();
+            })
+            .then(() => {
+                expect(store.movements).toEqual([]);
+                expect(store.movementsTotal).toBe(0);
+                expect(store.levels).toEqual([]);
+                expect(store.levelsTotal).toBe(0);
+                expect(store.preorderLevels).toEqual([]);
+                // The narrowing the previous person chose is theirs too: the next read is unfiltered.
+                return store.fetchMovements();
+            })
+            .then(() => {
+                const sent = vi.mocked(orvalMutator).mock.calls.at(-1)?.[0] as { params?: object };
+                expect(JSON.stringify(sent.params)).not.toContain('productId');
+            });
     });
 });

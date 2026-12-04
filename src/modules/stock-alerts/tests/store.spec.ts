@@ -6,10 +6,14 @@
  * `METHOD /url`, everything above it is real.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
+import { flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useStockAlertsStore } from '../store.ts';
 import { orvalMutator } from '@/infrastructure/http';
+import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
+import { asStub } from '../../../../tests/support/stub.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { parseOrvalFixture } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 
@@ -92,5 +96,41 @@ describe('the stock-alerts store', () => {
         expect(toast).toHaveBeenCalledTimes(1);
         expect(toast).toHaveBeenCalledWith('down');
         expect(requestedUrls()).toEqual(['/stock-alerts', '/stock-alerts']);
+    });
+});
+
+/** A signed-in person, by id. */
+const person = (id: string) => asStub<SessionViewer>({ id, email: `${id}@x.y` });
+
+/** The list answer carrying one request of this product. */
+const askedFor = (productId: string) =>
+    parseOrvalFixture('GET', '/stock-alerts', {
+        items: [{ productId, createdAt: '2026-10-18T09:00:00Z' }]
+    });
+
+describe('the requests of the person who left', () => {
+    it.each([
+        ['a read', (store: ReturnType<typeof useStockAlertsStore>) => store.fetchStockAlerts()],
+        ['an ask', (store: ReturnType<typeof useStockAlertsStore>) => store.ask('of-a')]
+    ])('never keeps %s that was still on the wire when the person left', (_name, call) => {
+        const late = Promise.withResolvers<unknown>();
+        vi.mocked(orvalMutator).mockImplementationOnce(() => late.promise);
+        const store = useStockAlertsStore();
+        useSessionStore().setViewer(person('a'));
+        const pending = call(store);
+
+        return flushPromises()
+            .then(() => {
+                useSessionStore().setViewer(person('b'));
+                return nextTick();
+            })
+            .then(() => {
+                late.resolve(askedFor('of-a'));
+                return pending;
+            })
+            .then(() => {
+                expect(store.items).toEqual([]);
+                expect(store.isAsked('of-a')).toBe(false);
+            });
     });
 });

@@ -6,8 +6,13 @@
  * and a failure still rejects.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
+import { flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { useDeliveryStore } from '../store.ts';
+import { orvalMutator } from '@/infrastructure/http';
+import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
+import { asStub } from '../../../../tests/support/stub.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import {
     contractRequest,
@@ -486,5 +491,60 @@ describe('editTracking', () => {
                 await sentBody('PATCH', '/delivery/shipments/s1')
             )
         ).toEqual({ trackingCode: 'TRK-9' });
+    });
+});
+
+/** A signed-in person, by id. */
+const person = (id: string) => asStub<SessionViewer>({ id, email: `${id}@x.y` });
+
+describe('the fulfillment of the person who left', () => {
+    it("forgets the previous person's fulfillment when they leave, but not the shop's methods", () => {
+        const store = useDeliveryStore();
+        const session = useSessionStore();
+        session.setViewer(person('a'));
+
+        return Promise.all([store.fetchMethods(), store.fetchFulfillmentForOrder('o1')])
+            .then(() => {
+                store.preorderBoardTotal = 4;
+                session.setViewer(asStub<SessionViewer>({ id: 'a', email: 'new@x.y' }));
+                return nextTick();
+            })
+            .then(() => {
+                expect(store.shipments).toHaveLength(1);
+                session.setViewer(person('b'));
+                return nextTick();
+            })
+            .then(() => {
+                expect(store.fulfillmentOrders).toEqual([]);
+                expect(store.shipments).toEqual([]);
+                expect(store.preorderBoardTotal).toBe(0);
+                expect(store.methods).toHaveLength(2);
+                expect(store.shipToCountries).toEqual(['IT']);
+            });
+    });
+
+    it('never shows a read that was still on the wire when the person left', () => {
+        const late = Promise.withResolvers<unknown>();
+        vi.mocked(orvalMutator).mockImplementationOnce(() => late.promise);
+        const store = useDeliveryStore();
+        useSessionStore().setViewer(person('a'));
+        const read = store.fetchFulfillmentForOrder('o1');
+
+        return flushPromises()
+            .then(() => {
+                useSessionStore().setViewer(person('b'));
+                return nextTick();
+            })
+            .then(() => {
+                late.resolve(
+                    parseOrvalFixture('GET', '/orders/o1/fulfillment-orders', {
+                        items: [aFulfillmentOrder()]
+                    })
+                );
+                return read;
+            })
+            .then(() => {
+                expect(store.fulfillmentOrders).toEqual([]);
+            });
     });
 });

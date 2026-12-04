@@ -583,6 +583,27 @@ describe('clearSession', () => {
             .waitFor(() => expect(useSessionStore().isAuth).toBe(false))
             .finally(() => channel.close());
     });
+
+    it("tells the shell the rules emptied on another tab's logout, and never says the session expired", () => {
+        signedIn();
+        const channel = new BroadcastChannel('session');
+
+        channel.postMessage({ type: 'logout' });
+
+        return vi
+            .waitFor(() => expect(useSessionStore().abilitiesSignal).toBeGreaterThan(0))
+            .then(() => {
+                expect(useSessionStore().expiredSignal).toBe(0);
+            })
+            .finally(() => channel.close());
+    });
+
+    it('signals neither an expiry nor a change of rules when this tab signs out itself', () => {
+        signedIn().clearSession();
+
+        expect(useSessionStore().abilitiesSignal).toBe(0);
+        expect(useSessionStore().expiredSignal).toBe(0);
+    });
 });
 
 /**

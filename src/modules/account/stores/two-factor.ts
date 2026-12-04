@@ -8,8 +8,11 @@
  */
 import { ref, computed } from 'vue';
 import { defineStore } from 'pinia';
+import { useSessionStore } from '@/infrastructure/session.ts';
 import { useStructureRestApi } from '@guebbit/vue-toolkit';
 import { queryClient } from '@/infrastructure/query-client.ts';
+import { createRequestTickets } from '@/infrastructure/utils/request-ticket.ts';
+import { useResetOnViewerChange } from '@/infrastructure/utils/use-reset-on-viewer-change.ts';
 import {
     getTwoFactorStatus as apiGetTwoFactorStatus,
     setupTwoFactorMethod as apiSetupTwoFactorMethod,
@@ -144,18 +147,25 @@ export const useAccountTwoFactorStore = defineStore('account-two-factor', () => 
         });
 
     /**
+     * Orders the reads that write {@link status}: a slow older answer never lands over a newer
+     * one, and a viewer change kills every answer still on the wire for the previous person.
+     */
+    const tickets = createRequestTickets();
+
+    /**
      * Loads the account's 2FA status: armed methods, what else could be added, and how many
      * backup codes remain.
      *
-     * @returns A promise resolving with the status.
+     * @returns A promise resolving with the status held once the read answers.
      */
     const fetchStatus = () =>
-        fetchAny(() =>
-            apiGetTwoFactorStatus().then((data) => {
-                status.value = data;
+        fetchAny(() => {
+            const claim = tickets.take();
+            return apiGetTwoFactorStatus().then((data) => {
+                if (claim()) status.value = data;
                 return status.value;
-            })
-        );
+            });
+        });
 
     /**
      * Re-reads the status and the profile, then hands back the value a write produced. A named
@@ -196,7 +206,7 @@ export const useAccountTwoFactorStore = defineStore('account-two-factor', () => 
                             });
                         return refetchProfileThen(data);
                     }),
-                { key: ['setup'], forced: true }
+                { key: ['setup', useSessionStore().viewer?.id ?? 'guest'], forced: true }
             )
         );
 
@@ -216,7 +226,7 @@ export const useAccountTwoFactorStore = defineStore('account-two-factor', () => 
                         trackDelivery(data);
                         return data;
                     }),
-                { key: ['send'], forced: true }
+                { key: ['send', useSessionStore().viewer?.id ?? 'guest'], forced: true }
             )
         );
 
@@ -237,7 +247,7 @@ export const useAccountTwoFactorStore = defineStore('account-two-factor', () => 
                     resendAvailableAt.value = undefined;
                     return refetchStatusThen(data);
                 }),
-            { key: ['confirm'], forced: true }
+            { key: ['confirm', useSessionStore().viewer?.id ?? 'guest'], forced: true }
         );
 
     /**
@@ -250,7 +260,7 @@ export const useAccountTwoFactorStore = defineStore('account-two-factor', () => 
      */
     const removeMethod = (method: string, code: string) =>
         fetchAny(() => apiRemoveTwoFactorMethod(method, { code }).then(refetchStatusThen), {
-            key: ['remove'],
+            key: ['remove', useSessionStore().viewer?.id ?? 'guest'],
             forced: true
         });
 
@@ -262,7 +272,7 @@ export const useAccountTwoFactorStore = defineStore('account-two-factor', () => 
      */
     const disableAll = (code: string) =>
         fetchAny(() => apiDisableTwoFactor({ code }).then(refetchStatusThen), {
-            key: ['disable'],
+            key: ['disable', useSessionStore().viewer?.id ?? 'guest'],
             forced: true
         });
 
@@ -278,7 +288,7 @@ export const useAccountTwoFactorStore = defineStore('account-two-factor', () => 
      */
     const regenerateBackupCodes = (code: string) =>
         fetchAny(() => apiRegenerateBackupCodes({ code }).then(refetchStatusThen), {
-            key: ['regenerate'],
+            key: ['regenerate', useSessionStore().viewer?.id ?? 'guest'],
             forced: true
         });
 
@@ -369,6 +379,17 @@ export const useAccountTwoFactorStore = defineStore('account-two-factor', () => 
         delivery.value = undefined;
         resendAvailableAt.value = undefined;
     };
+
+    /**
+     * Forgets the previous person's status and any read still on the wire for them, and drops a
+     * challenge. Safe for the challenge: it lives only while nobody is signed in, so the sign-in
+     * that follows it (no previous person) never runs this.
+     */
+    useResetOnViewerChange(() => {
+        status.value = undefined;
+        tickets.reset();
+        clearChallenge();
+    });
 
     /**
      * Sends a fresh login code through one of the challenge's delivered methods.

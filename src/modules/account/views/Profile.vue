@@ -260,6 +260,8 @@ const submitForm = () => {
      * both states, so only a keyboard submit reaches here.
      */
     if (!isDirty.value || savingProfile.value) return;
+    // Who is saving: the promise outlives the page, and its tail acts only for this person.
+    const asked = session.viewer?.id;
     clearSaveError();
     clearStale();
     /**
@@ -279,6 +281,7 @@ const submitForm = () => {
     )
         .then((body) => updateProfile(body))
         .then(() => {
+            if (session.viewer?.id !== asked) return;
             /**
              * Re-baseline on what the server now holds: the store refetched it, and a form
              * left dirty against a stale baseline would refuse the next hydration forever.
@@ -293,6 +296,7 @@ const submitForm = () => {
             return applyLanguagePreference(profile.value?.locale);
         })
         .catch((error: unknown) => {
+            if (session.viewer?.id !== asked) return;
             if (handleStaleSave(error)) return;
             applyServerErrors(error, { onUnmapped: () => reportSaveError(error) });
         });

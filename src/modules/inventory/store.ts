@@ -9,6 +9,7 @@ import { defineStore } from 'pinia';
 import { listPreorderLevelsQueryPageSizeMax } from '@api/schemas';
 import { useStructureRestApi } from '@guebbit/vue-toolkit';
 import { queryClient } from '@/infrastructure/query-client.ts';
+import { useResetOnViewerChange } from '@/infrastructure/utils/use-reset-on-viewer-change.ts';
 import { useIdempotencyKeys } from '@/infrastructure/http/idempotency.ts';
 import { isAnswered, isOutcomeUnknown } from '@/infrastructure/utils/errors.ts';
 import {
@@ -279,6 +280,19 @@ export const useInventoryStore = defineStore('inventory', () => {
         fetchMovements()
             .then(() => fetchLevels())
             .then(() => level);
+
+    /**
+     * Forgets the previous person's ledger, shelf counts and the queries that reload them.
+     */
+    useResetOnViewerChange(() => {
+        movements.value = [];
+        movementsTotal.value = 0;
+        movementsQuery = {};
+        levels.value = [];
+        levelsTotal.value = 0;
+        levelsQuery = {};
+        preorderLevels.value = [];
+    });
 
     return {
         loading,

@@ -30,7 +30,7 @@ A note moves through draft, published and archived. The server owns the graph: e
 `actions` object saying which of `publish`, `archive` and `unarchive` the caller may use now, and the
 screens show exactly those buttons. A press made while a move runs is dropped, and the pressed button
 shows it is busy while the others wait, so a double press moves the note once. The one public screen,
-`NotePublished`, reads a published note without a session.
+`NotePublished`, reads a published note without a session. A read whose id changed or whose page went before it answered fills nothing and opens no Error page.
 
 ## State
 

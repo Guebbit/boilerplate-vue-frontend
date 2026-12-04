@@ -6,6 +6,7 @@
  */
 import { ref } from 'vue';
 import { defineStore } from 'pinia';
+import { useSessionStore } from '@/infrastructure/session.ts';
 import { useStructureRestApi } from '@guebbit/vue-toolkit';
 import { queryClient } from '@/infrastructure/query-client.ts';
 import { asPassive } from '@/infrastructure/http/passive.ts';
@@ -40,7 +41,11 @@ export const useHeldAccountsBadgeStore = defineStore('held-accounts-badge', () =
         fetchAny(
             // One row is enough: only `meta.totalItems` is read.
             () => listPurchaseHolds({ pageSize: 1, review: true }, asPassive()),
-            { key: ['review-total'], staleTime: BADGE_FRESH_MS, forced }
+            {
+                key: ['review-total', useSessionStore().viewer?.id ?? 'guest'],
+                staleTime: BADGE_FRESH_MS,
+                forced
+            }
         ).then((page) => {
             if (page) reviewTotal.value = page.meta.totalItems;
         });

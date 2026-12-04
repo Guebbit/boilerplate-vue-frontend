@@ -10,6 +10,8 @@ import { defineStore } from 'pinia';
 import { sendKeyed, useIdempotencyKeys } from '@/infrastructure/http/idempotency.ts';
 import { useStructureRestApi } from '@guebbit/vue-toolkit';
 import { queryClient } from '@/infrastructure/query-client.ts';
+import { createRequestTickets } from '@/infrastructure/utils/request-ticket.ts';
+import { useResetOnViewerChange } from '@/infrastructure/utils/use-reset-on-viewer-change.ts';
 import {
     listAddresses as apiListAddresses,
     createAddress as apiCreateAddress,
@@ -17,12 +19,7 @@ import {
     setDefaultAddress as apiSetDefaultAddress,
     deleteAddress as apiDeleteAddress
 } from '@api';
-import type {
-    Address,
-    AddressesResponse,
-    CreateAddressRequest,
-    UpdateAddressRequest
-} from '@types';
+import type { Address, CreateAddressRequest, UpdateAddressRequest } from '@types';
 
 /**
  * The visitor's address book. Scoped to `ProfileAddresses.vue`, the component that renders
@@ -46,15 +43,24 @@ export const useAddressesStore = defineStore('addresses', () => {
     const addresses = ref<Address[]>([]);
 
     /**
-     * Replace the local book with the payload the book's own read answers with.
-     *
-     * Typed as the generated schema rather than `unknown`, so the call sites are checked against
-     * the contract instead of being waved through a cast: the day an endpoint stops answering with
-     * the address book, this stops compiling.
+     * Orders the reads that write {@link addresses}: a slow older answer never lands over a newer
+     * one, and a viewer change kills every answer still on the wire for the previous person.
      */
-    const readAddressesResponse = (data: AddressesResponse) => {
-        addresses.value = data.addresses;
-        return addresses.value;
+    const tickets = createRequestTickets();
+
+    /**
+     * Reads the book and keeps it unless a fresher read already landed or the person left. The one
+     * door of every read, so each `GET` takes a ticket where it leaves. Called inside a write's own
+     * `fetchAny` too, so `loading` stays up for the whole write-then-read and does not flicker.
+     *
+     * @returns A promise resolving with the addresses as the book now holds them.
+     */
+    const readBook = () => {
+        const claim = tickets.take();
+        return apiListAddresses().then((data) => {
+            if (claim()) addresses.value = data.addresses;
+            return addresses.value;
+        });
     };
 
     /**
@@ -62,16 +68,7 @@ export const useAddressesStore = defineStore('addresses', () => {
      *
      * @returns A promise resolving with the addresses.
      */
-    const fetchAddresses = () =>
-        fetchAny(() => apiListAddresses().then((data) => readAddressesResponse(data)));
-
-    /**
-     * Re-reads the book after a write that answered one entry or nothing. Called inside a write's own
-     * `fetchAny`, so `loading` stays up for the whole write-then-read and does not flicker.
-     *
-     * @returns A promise resolving with the addresses as the server now holds them.
-     */
-    const reloadBook = () => apiListAddresses().then((data) => readAddressesResponse(data));
+    const fetchAddresses = () => fetchAny(() => readBook());
 
     /**
      * `Idempotency-Key`s for `addAddress`, one per entry's fields: a lost response resends the SAME
@@ -92,7 +89,7 @@ export const useAddressesStore = defineStore('addresses', () => {
         fetchAny(() =>
             sendKeyed(addressIdempotencyKeys.forSubject(JSON.stringify(address)), (options) =>
                 apiCreateAddress(address, options)
-            ).then(() => reloadBook())
+            ).then(() => readBook())
         );
 
     /**
@@ -104,7 +101,7 @@ export const useAddressesStore = defineStore('addresses', () => {
      * @returns A promise resolving with the updated book.
      */
     const updateAddress = (addressId: string, changes: UpdateAddressRequest) =>
-        fetchAny(() => apiUpdateAddress(addressId, changes).then(() => reloadBook()));
+        fetchAny(() => apiUpdateAddress(addressId, changes).then(() => readBook()));
 
     /**
      * Makes one entry the book's default — `PUT /account/addresses/{addressId}/default`, an
@@ -114,7 +111,7 @@ export const useAddressesStore = defineStore('addresses', () => {
      * @returns A promise resolving with the updated book.
      */
     const setDefaultAddress = (addressId: string) =>
-        fetchAny(() => apiSetDefaultAddress(addressId).then(() => reloadBook()));
+        fetchAny(() => apiSetDefaultAddress(addressId).then(() => readBook()));
 
     /**
      * Removes one entry (the API answers `204`), then reloads the book: removing the default
@@ -124,7 +121,16 @@ export const useAddressesStore = defineStore('addresses', () => {
      * @returns A promise resolving with the updated book.
      */
     const removeAddress = (addressId: string) =>
-        fetchAny(() => apiDeleteAddress(addressId).then(() => reloadBook()));
+        fetchAny(() => apiDeleteAddress(addressId).then(() => readBook()));
+
+    /**
+     * Forgets the previous person's book and any read still on the wire for them, so the next
+     * person's address picker reads again.
+     */
+    useResetOnViewerChange(() => {
+        addresses.value = [];
+        tickets.reset();
+    });
 
     return {
         addresses,

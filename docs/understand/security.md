@@ -142,6 +142,46 @@ The server enforces both limits either way; the dialog is the courtesy.
 | Handling `401` responses                               | `src/modules/account/session-refresh.ts` → the credential's `onUnauthorized` (refresh and replay in `jwt` mode, end the session in `cookie` mode; a replay as a guest once the session ended); a request remembers who asked it, and once another person is there its 401 is final (no prompt, refresh, replay or sign-out) |
 | Restoring auth on page reload                          | `src/app/guards/authentications.ts` → `tryRestoreAuth` → the credential's `restore`, on every navigation                                                                                                                                                                                                                    |
 | Route guards                                           | `src/app/guards/authentications.ts` → `enforceRouteAccess`, which asks `canAccess` (`src/kernel/route-access.ts`)                                                                                                                                                                                                           |
+| The next person starts empty                           | `src/app/forget-viewer-queries.ts` (the query cache and held `ETag`s), `src/app/layouts/LayoutDefault.vue` (the page remount, open questions), `useResetOnViewerChange` (a store's own refs) — see [When the person changes](#when-the-person-changes)                                                                      |
+
+## When the person changes {#when-the-person-changes}
+
+Pinia stores, the query cache and a page's own components live as long as the tab does. When one
+person leaves and another takes the same tab (a logout and a login with no reload, or another
+tab's login), nothing of the first may be on screen or in a request for the second: not a list
+the toolkit cached for an hour, not a TOTP secret a form held, not an `ETag` the next write would
+send.
+
+```mermaid
+flowchart TD
+    A[the viewer id changes, and there was a previous one] --> B[sync: drop every held ETag]
+    B --> C{query has a watcher?}
+    C -- yes --> D[empty it in place]
+    C -- no, a write or throwaway read still running --> E[leave it running, drop its entry once it settles]
+    C -- no, idle --> F[remove it]
+    D --> G[post flush: may the new visitor be on this page?]
+    E --> G
+    F --> G
+    G -- yes --> H[read again what a watcher shows]
+    G -- no --> I[ask nothing: the page leaves by itself]
+```
+
+| What holds the person's data                         | Who forgets it                                                                                                                                    |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The query cache (every toolkit list, record, search) | The app, once: `forgetQueriesOnViewerChange` (`src/app/forget-viewer-queries.ts`). A module writes nothing for it.                                |
+| A store's own refs (an address book, a ledger)       | The store: `useResetOnViewerChange`, plus a ticket (`createRequestTickets`) so an answer still on the wire for the person who left cannot land.   |
+| A page's own refs (a form, a one-time secret)        | The route: the layout remounts the page when one person replaces another, and takes it off the screen first when the new person may not be on it. |
+| A keyed `fetchAny` (a write, a one-time secret)      | Its key ends in the viewer id, so a call of the person who left is never joined by the next person's.                                             |
+
+A running `fetchAny` is never cancelled: a session that dies does so inside the failing call, and
+cancelling it would make its caller see a success with nothing in it. Its cache entry goes once it
+settles.
+
+Also on a change of person: a question still open (`useDialogStore().declineAll`) is declined
+while its page is there, and a late answer carries no `ETag` for the new person
+(`hasAskerLeft`). A logout in another tab ends this tab's session locally, then checks the page on
+screen again: a private page goes to Login with `?continue=` and the "You must be logged" notice,
+a public page stays.
 
 ## Route guards
 

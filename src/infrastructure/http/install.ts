@@ -8,7 +8,7 @@
  * the real instance calls it in its own setup.
  */
 import { instance } from './client.ts';
-import { onRequest, onRequestReject } from './interceptors.ts';
+import { hasAskerLeft, onRequest, onRequestReject } from './interceptors.ts';
 import { onEtagRequest, onEtagResponse } from './etag.ts';
 import { onDownloadResponse } from './download.ts';
 import { onResponseRejectWithStepUp } from './step-up.ts';
@@ -33,7 +33,10 @@ export const installHttpInterceptors = (): void => {
      * Observes every success without unwrapping it (see the note in `interceptors.ts`); failures pass
      * on untouched to the step-up wrapper below.
      */
-    instance.interceptors.response.use(onEtagResponse);
+    instance.interceptors.response.use((response) =>
+        // An answer for a person who has left must not hand its tag to the one who is here.
+        hasAskerLeft(response.config) ? response : onEtagResponse(response)
+    );
     // A blob the server named (`Content-Disposition`) becomes a `File`, so call sites save `file.name`.
     instance.interceptors.response.use(onDownloadResponse);
     /**

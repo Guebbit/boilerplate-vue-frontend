@@ -7,9 +7,13 @@
  * cached row.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
+import { flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { useTasksStore } from '../store.ts';
 import { orvalMutator } from '@/infrastructure/http';
+import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
+import { asStub } from '../../../../tests/support/stub.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import {
     contractRequest,
@@ -314,6 +318,75 @@ describe('deleteRequest', () => {
                  */
                 expect(requestedUrls()).toEqual(['/tasks/search', '/tasks/f1', '/tasks/search']);
                 expect(store.pageItemList).toEqual([]);
+            });
+    });
+});
+
+/** A signed-in person, by id. */
+const person = (id: string) => asStub<SessionViewer>({ id, email: `${id}@x.y` });
+
+describe('the inbox work of the person who left', () => {
+    it("forgets the previous person's task and counts when they leave, and keeps them on a refresh", () => {
+        responses['GET /tasks/summary'] = { open: 3, mine: 1, overdue: 0, unassigned: 2 };
+        responses['GET /tasks/f1'] = TASK;
+        const store = useTasksStore();
+        const session = useSessionStore();
+        session.setViewer(person('a'));
+
+        return Promise.all([store.loadTask('f1'), store.loadSummary()])
+            .then(() => {
+                session.setViewer(asStub<SessionViewer>({ id: 'a', email: 'new@x.y' }));
+                return nextTick();
+            })
+            .then(() => {
+                expect(store.task?.id).toBe('f1');
+                expect(store.summary?.open).toBe(3);
+                session.setViewer(person('b'));
+                return nextTick();
+            })
+            .then(() => {
+                expect(store.task).toBeUndefined();
+                expect(store.summary).toBeUndefined();
+            });
+    });
+
+    it.each([
+        [
+            'a task read',
+            (store: ReturnType<typeof useTasksStore>): Promise<unknown> => store.loadTask('f1'),
+            'GET /tasks/f1'
+        ],
+        [
+            'the badge read',
+            (store: ReturnType<typeof useTasksStore>): Promise<unknown> => store.loadSummary(),
+            'GET /tasks/summary'
+        ]
+    ])('never keeps %s that was still on the wire when the person left', (_name, read, route) => {
+        responses['GET /tasks/summary'] = { open: 3, mine: 1, overdue: 0, unassigned: 2 };
+        const late = Promise.withResolvers<unknown>();
+        vi.mocked(orvalMutator).mockImplementationOnce(() => late.promise);
+        const store = useTasksStore();
+        useSessionStore().setViewer(person('a'));
+        const pending = read(store);
+
+        return flushPromises()
+            .then(() => {
+                useSessionStore().setViewer(person('b'));
+                return nextTick();
+            })
+            .then(() => {
+                late.resolve(
+                    parseOrvalFixture(
+                        route.slice(0, 3),
+                        route.slice(4),
+                        route.endsWith('summary') ? responses[route] : TASK
+                    )
+                );
+                return pending;
+            })
+            .then(() => {
+                expect(store.task).toBeUndefined();
+                expect(store.summary).toBeUndefined();
             });
     });
 });

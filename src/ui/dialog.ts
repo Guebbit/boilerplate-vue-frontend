@@ -112,5 +112,12 @@ export const useDialogStore = defineStore('dialog', () => {
         entry?.resolve(answer);
     };
 
-    return { queue, confirm, answer };
+    /**
+     * Declines every pending question at once, for a person who left while it was open.
+     */
+    const declineAll = () => {
+        for (const entry of queue.value.splice(0)) entry.resolve(false);
+    };
+
+    return { queue, confirm, answer, declineAll };
 });

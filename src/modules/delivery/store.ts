@@ -10,6 +10,8 @@ import { defineStore } from 'pinia';
 import { summarizePreorderFulfillmentOrdersQueryPageSizeMax } from '@api/schemas';
 import { useStructureRestApi } from '@guebbit/vue-toolkit';
 import { queryClient } from '@/infrastructure/query-client.ts';
+import { createRequestTickets } from '@/infrastructure/utils/request-ticket.ts';
+import { useResetOnViewerChange } from '@/infrastructure/utils/use-reset-on-viewer-change.ts';
 import {
     useIdempotencyKeys,
     type IdempotencyKeyKeeper
@@ -117,6 +119,12 @@ export const useDeliveryStore = defineStore('delivery', () => {
     const preorderSummaries = ref<PreorderProductSummary[]>([]);
 
     /**
+     * Marks the era of the signed-in person's answers: a viewer change kills every answer still on
+     * the wire for the previous person, so it cannot land in the next one's state.
+     */
+    const tickets = createRequestTickets();
+
+    /**
      * Loads a page of the preorder board's fulfillment orders.
      *
      * @param query - Page, size and the filters: `state`, `productId`, `late` (the Late view) and
@@ -125,13 +133,16 @@ export const useDeliveryStore = defineStore('delivery', () => {
      * @returns A promise resolving with the page's rows.
      */
     const fetchPreorderBoard = (query: ListPreorderFulfillmentOrdersParams = {}) =>
-        fetchAny(() =>
-            listPreorderFulfillmentOrders({ cause: 'any', ...query }).then((response) => {
-                preorderBoard.value = response.items;
-                preorderBoardTotal.value = response.meta.totalItems;
-                return preorderBoard.value;
-            })
-        );
+        fetchAny(() => {
+            const claim = tickets.take();
+            return listPreorderFulfillmentOrders({ cause: 'any', ...query }).then((response) => {
+                if (claim.isSameEra()) {
+                    preorderBoard.value = response.items;
+                    preorderBoardTotal.value = response.meta.totalItems;
+                }
+                return response.items;
+            });
+        });
 
     /**
      * Loads every product's preorder summary, page after page until the last.
@@ -140,6 +151,7 @@ export const useDeliveryStore = defineStore('delivery', () => {
      */
     const fetchPreorderSummaries = () =>
         fetchAny(() => {
+            const claim = tickets.take();
             const collect = (
                 page: number,
                 soFar: PreorderProductSummary[]
@@ -151,7 +163,7 @@ export const useDeliveryStore = defineStore('delivery', () => {
                     }
                 );
             return collect(1, []).then((items) => {
-                preorderSummaries.value = items;
+                if (claim.isSameEra()) preorderSummaries.value = items;
                 return items;
             });
         });
@@ -178,13 +190,16 @@ export const useDeliveryStore = defineStore('delivery', () => {
      * @param orderId - The order in question.
      * @returns A promise resolving once both lists are replaced.
      */
-    const readFulfillment = (orderId: string) =>
-        Promise.all([listOrderFulfillmentOrders(orderId), listOrderShipments(orderId)]).then(
+    const readFulfillment = (orderId: string) => {
+        const claim = tickets.take();
+        return Promise.all([listOrderFulfillmentOrders(orderId), listOrderShipments(orderId)]).then(
             ([plan, left]) => {
+                if (!claim.isSameEra()) return;
                 fulfillmentOrders.value = plan.items;
                 shipments.value = left.items;
             }
         );
+    };
 
     /**
      * Re-reads the fulfillment a write touched, then hands the write's response back untouched.
@@ -339,6 +354,19 @@ export const useDeliveryStore = defineStore('delivery', () => {
      */
     const editTracking = (shipmentId: string, trackingCode: string) =>
         fetchAny(() => updateShipment(shipmentId, { trackingCode }).then(rereadAfterWrite));
+
+    /**
+     * Forgets the previous person's fulfillment and any answer still on the wire for them. Not
+     * `methods` or `shipToCountries`: the shop's own, public.
+     */
+    useResetOnViewerChange(() => {
+        fulfillmentOrders.value = [];
+        shipments.value = [];
+        preorderBoard.value = [];
+        preorderBoardTotal.value = 0;
+        preorderSummaries.value = [];
+        tickets.reset();
+    });
 
     return {
         loading,

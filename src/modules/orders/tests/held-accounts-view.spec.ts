@@ -20,7 +20,7 @@ import vuetify from '@/ui/vuetify';
 import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
-import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
+import { signInForTest, signOutForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -231,5 +231,24 @@ describe('the held-accounts page — a failed load', () => {
         await flushPromises();
 
         expect(wrapper.get('table').text()).toContain("Couldn't load this list. Try again.");
+    });
+
+    it('empties the rows at a sign-out without touching the page or the URL the list is on', async () => {
+        signIn(MANAGER);
+        const store = usePurchaseHoldsStore();
+        store.filters.review = true;
+        store.pageCurrent = 2;
+        const wrapper = mountPage();
+        await flushPromises();
+        expect(wrapper.findAll('[data-test=list-row]')).toHaveLength(2);
+        const replace = vi.spyOn(router, 'replace');
+        replace.mockClear();
+
+        signOutForTest();
+        await flushPromises();
+
+        expect(wrapper.findAll('[data-test=list-row]')).toHaveLength(0);
+        expect(store.pageCurrent).toBe(2);
+        expect(replace).not.toHaveBeenCalled();
     });
 });

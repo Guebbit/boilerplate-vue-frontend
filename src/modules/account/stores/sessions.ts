@@ -9,6 +9,8 @@ import { defineStore } from 'pinia';
 import { useStructureRestApi } from '@guebbit/vue-toolkit';
 import { listSessions as apiListSessions, revokeSession as apiRevokeSession } from '@api';
 import { queryClient } from '@/infrastructure/query-client.ts';
+import { createRequestTickets } from '@/infrastructure/utils/request-ticket.ts';
+import { useResetOnViewerChange } from '@/infrastructure/utils/use-reset-on-viewer-change.ts';
 import type { Session } from '@types';
 
 /**
@@ -34,17 +36,24 @@ export const useAccountSessionsStore = defineStore('account-sessions', () => {
     const sessions = ref<Session[]>([]);
 
     /**
+     * Orders the reads that write {@link sessions}: a slow older answer never lands over a newer
+     * one, and a viewer change kills every answer still on the wire for the previous person.
+     */
+    const tickets = createRequestTickets();
+
+    /**
      * Loads the sessions list.
      *
-     * @returns A promise resolving with the sessions.
+     * @returns A promise resolving with the sessions held once the read answers.
      */
     const fetchSessions = () =>
-        fetchAny(() =>
-            apiListSessions().then((data) => {
-                sessions.value = data.sessions;
+        fetchAny(() => {
+            const claim = tickets.take();
+            return apiListSessions().then((data) => {
+                if (claim()) sessions.value = data.sessions;
                 return sessions.value;
-            })
-        );
+            });
+        });
 
     /**
      * Ends one session — "log out that device" — and reloads the list, because the answer worth
@@ -60,6 +69,14 @@ export const useAccountSessionsStore = defineStore('account-sessions', () => {
         fetchAny(() =>
             apiRevokeSession(sessionId).then(() => (current ? undefined : fetchSessions()))
         );
+
+    /**
+     * Forgets the previous person's sessions and any read still on the wire for them.
+     */
+    useResetOnViewerChange(() => {
+        sessions.value = [];
+        tickets.reset();
+    });
 
     return {
         sessions,

@@ -35,7 +35,7 @@ misleadingly ordinary-looking domain. Five things about it are worth knowing bef
 **The credential is in here, and the shell asks for it through one declaration.** The credential
 (an access token in `jwt` mode, a held-cookie flag in `cookie` mode: the backend's `NODE_SESSION_MODE`,
 read from `GET /config`) lives in `stores/credential.ts`, with the refresh, the idle and lifetime
-clocks, cross-tab sign-out and every way a session ends. An answer asked for by one person is
+clocks, cross-tab sign-out and every way a session ends. A sign-out in another tab also makes the page on screen be checked again: a private page goes to Login, a public one stays. An answer asked for by one person is
 dropped when another (or nobody) is signed in by the time it lands: a profile or abilities read
 stores nothing, a re-proof or password change is refused (`REAUTH_VIEWER_CHANGED`) before its token
 is adopted, and the viewer id decides it, since a cross-tab `login` swaps the person with no epoch
@@ -46,7 +46,7 @@ IS (`viewer`, the rules, `isAuth`) stays in `infrastructure/session`, because th
 it before any domain code runs. The 401 answer is `session-refresh.ts`, and a request remembers
 who asked it: once another person is there its 401 is final (no prompt, refresh, replay or
 sign-out); the language write is
-`locale-preference.ts`.
+`locale-preference.ts`. A profile save answered after its person left does nothing: no toast, no change of language.
 
 **It also owns what the shell used to show for it.** The terms page (`views/TermsPage.vue`, the
 `StaticTerms` route) and its sign-up checkbox share the Terms version; the idle prompt
@@ -58,6 +58,7 @@ terms page shows who runs the site by rendering the `operator-identity` slot, wh
 ends a session (over `credential`, the token and its clocks), `account-profile` owns the editable record once one exists, and `account-sessions`,
 `account-oauth-links`, `account-two-factor` and `account-deletion-restore` each own a panel's own
 slice, and `account-oauth-providers` holds the deployment's provider list — a public fact, not the visitor's.
+The three panels' stores (`account-sessions`, `account-oauth-links`, `account-two-factor`) empty when the person changes, and a read answered out of order or for someone who left never overwrites a newer one.
 A store that outlives its panel would be a cache nobody invalidates.
 
 **Connecting a provider is a signed-in step.** A sign-in with a provider whose email matches an

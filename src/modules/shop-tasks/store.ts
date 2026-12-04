@@ -5,6 +5,7 @@
  * it, and keeps no copy of its own.
  */
 import { defineStore } from 'pinia';
+import { useSessionStore } from '@/infrastructure/session.ts';
 import { useStructureRestApi } from '@guebbit/vue-toolkit';
 import { queryClient } from '@/infrastructure/query-client.ts';
 import { BADGE_FRESH_MS } from '@/kernel/use-badge-refresh.ts';
@@ -35,7 +36,7 @@ export const useShopTasksStore = defineStore('shop-tasks', () => {
     const loadSummary = (forced = false): Promise<void> =>
         fetchAny(() => getShopWorkSummary(asPassive()), {
             // The toolkit's cache identity for this read, and how long it counts as fresh.
-            key: ['work-summary'],
+            key: ['work-summary', useSessionStore().viewer?.id ?? 'guest'],
             staleTime: BADGE_FRESH_MS,
             forced
         }).then((counts) => {

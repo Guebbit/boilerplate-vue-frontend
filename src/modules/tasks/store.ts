@@ -15,6 +15,8 @@ import {
 } from '@/infrastructure/http/idempotency.ts';
 import { asPassive } from '@/infrastructure/http/passive.ts';
 import { queryClient } from '@/infrastructure/query-client.ts';
+import { createRequestTickets } from '@/infrastructure/utils/request-ticket.ts';
+import { useResetOnViewerChange } from '@/infrastructure/utils/use-reset-on-viewer-change.ts';
 import { sortTokensOf } from '@/infrastructure/utils/sort.ts';
 import {
     assignTask,
@@ -115,14 +117,23 @@ export const useTasksStore = defineStore('tasks', () => {
     const summary = ref<TaskSummary>();
 
     /**
-     * Keeps the answer of a door as the current task.
-     *
-     * @param next - The task as the server now holds it.
-     * @returns The same task.
+     * Marks the era of the signed-in person's answers: a viewer change kills every answer still on
+     * the wire for the previous person, so it cannot land in the next one's state.
      */
-    const keep = (next: Task): Task => {
-        task.value = next;
-        return next;
+    const tickets = createRequestTickets();
+
+    /**
+     * Runs a door and keeps its answer as the current task, unless the person left meanwhile.
+     *
+     * @param call - The door's request, sent here so the ticket is taken where it leaves.
+     * @returns A promise resolving with the task as the server now holds it.
+     */
+    const keep = (call: () => Promise<Task>): Promise<Task> => {
+        const claim = tickets.take();
+        return call().then((next) => {
+            if (claim.isSameEra()) task.value = next;
+            return next;
+        });
     };
 
     /**
@@ -130,36 +141,40 @@ export const useTasksStore = defineStore('tasks', () => {
      *
      * @param id - Which task.
      */
-    const loadTask = (id: string) => getTask(id).then(keep);
+    const loadTask = (id: string) => keep(() => getTask(id));
 
     /**
      * Reads the badge's counts. Passive: the app asks, not the person, so it must not keep a staff
      * session from idling out.
      */
-    const loadSummary = () =>
-        getTaskSummary(asPassive()).then((counts) => {
-            summary.value = counts;
+    const loadSummary = () => {
+        const claim = tickets.take();
+        return getTaskSummary(asPassive()).then((counts) => {
+            if (claim.isSameEra()) summary.value = counts;
             return counts;
         });
+    };
 
     /**
      * The status doors and the staff thread. Each answers the task after the move; which ones
      * are offered is the task's own `actions`, never recomputed here.
      */
-    const resolve = (id: string) => resolveTask(id).then(keep);
+    const resolve = (id: string) => keep(() => resolveTask(id));
 
-    const markSpam = (id: string) => markTaskSpam(id).then(keep);
+    const markSpam = (id: string) => keep(() => markTaskSpam(id));
 
-    const reopen = (id: string) => reopenTask(id).then(keep);
+    const reopen = (id: string) => keep(() => reopenTask(id));
 
-    const assign = (id: string, userId: string) => assignTask(id, { userId }).then(keep);
+    const assign = (id: string, userId: string) => keep(() => assignTask(id, { userId }));
 
-    const unassign = (id: string) => unassignTask(id).then(keep);
+    const unassign = (id: string) => keep(() => unassignTask(id));
 
     const addNote = (id: string, body: string) =>
-        sendKeyed(noteIdempotencyKeys.forSubject(`${id}\n${body}`), (options) =>
-            createTaskNote(id, { body }, options)
-        ).then(keep);
+        keep(() =>
+            sendKeyed(noteIdempotencyKeys.forSubject(`${id}\n${body}`), (options) =>
+                createTaskNote(id, { body }, options)
+            )
+        );
 
     /**
      * `Idempotency-Key`s for `addNote`, one per task and text: a task note has no delete door, so a
@@ -195,6 +210,16 @@ export const useTasksStore = defineStore('tasks', () => {
                     throw error;
                 })
         );
+
+    /**
+     * Forgets the previous person's task and badge counts, and any answer still on the wire for them.
+     * The badge reads again on its own (`flush: 'post'`).
+     */
+    useResetOnViewerChange(() => {
+        task.value = undefined;
+        summary.value = undefined;
+        tickets.reset();
+    });
 
     return {
         requests,

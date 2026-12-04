@@ -16,6 +16,7 @@
  */
 import { computed } from 'vue';
 import { defineStore } from 'pinia';
+import { useSessionStore } from '@/infrastructure/session.ts';
 import { listWebhookSubscriptionsQueryPageSizeMax } from '@api/schemas';
 import { useAsyncAction, useStructureCrudApi } from '@guebbit/vue-toolkit';
 import { queryClient } from '@/infrastructure/query-client.ts';
@@ -65,6 +66,17 @@ interface DeliveryFilters {
  * deliveries filter dropdown; acceptable, not worth a special case.
  */
 const MAX_PAGE_SIZE = listWebhookSubscriptionsQueryPageSizeMax;
+
+/**
+ * Settings every subscription write shares: its own bucket, so the target page's buttons
+ * disable apart from reads, and `forced` because a keyed `fetchAny` would be served from cache.
+ * The viewer id is in the key: a one-time secret still in flight for the person who left is
+ * never joined by the next person's call.
+ */
+const writeSettings = () => ({
+    key: ['write', useSessionStore().viewer?.id ?? 'guest'],
+    forced: true
+});
 
 /**
  * Webhook subscriptions, their delivery log, and the event catalogue that feeds both forms.
@@ -171,12 +183,6 @@ export const useWebhooksStore = defineStore('webhooks', () => {
         );
 
     /**
-     * Settings every subscription write shares: its own bucket, so the target page's buttons
-     * disable apart from reads, and `forced` because a keyed `fetchAny` would be served from cache.
-     */
-    const WRITE_SETTINGS = { key: ['write'], forced: true };
-
-    /**
      * Whether a secret, enable or disable write is in flight.
      */
     const writingSubscription = computed(() => isLoadingSubscriptions(['write']));
@@ -200,7 +206,7 @@ export const useWebhooksStore = defineStore('webhooks', () => {
                     editSubscriptionRecord(record, id);
                     return updated;
                 }),
-            WRITE_SETTINGS
+            writeSettings()
         );
 
     /**
@@ -222,7 +228,7 @@ export const useWebhooksStore = defineStore('webhooks', () => {
                         editSubscriptionRecord(updated, id);
                         return updated;
                     }),
-            WRITE_SETTINGS
+            writeSettings()
         );
 
     /**
@@ -239,7 +245,7 @@ export const useWebhooksStore = defineStore('webhooks', () => {
                     editSubscriptionRecord(updated, id);
                     return updated;
                 }),
-            WRITE_SETTINGS
+            writeSettings()
         );
 
     /**
@@ -254,7 +260,7 @@ export const useWebhooksStore = defineStore('webhooks', () => {
                     editSubscriptionRecord(updated, id);
                     return updated;
                 }),
-            WRITE_SETTINGS
+            writeSettings()
         );
 
     /**
