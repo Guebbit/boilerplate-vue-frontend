@@ -44,7 +44,9 @@
     },
     "api-key-secret-modal": {
         "title": "Save this credential now",
-        "intro": "This is the only time this secret is shown. If you lose it, mint a new credential and revoke this one."
+        "intro": "This is the only time this secret is shown. If you lose it, mint a new credential and revoke this one.",
+        "try-intro": "Try it: 200 means the key is accepted, 401 that it is not.",
+        "button-copy-curl": "Copy the command"
     },
     "navigation": {
         "label-api-keys": "API key | API keys"

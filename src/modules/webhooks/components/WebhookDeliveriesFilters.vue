@@ -53,6 +53,11 @@ const emit = defineEmits<{
      * in-flight `replayingIds` set this component reads back.
      */
     replay: [id: string];
+    /**
+     * The visitor asked to read the same page again, past the one-hour cache. The parent owns
+     * the read, so it keeps the filters and page it already holds.
+     */
+    refresh: [];
 }>();
 
 /**
@@ -127,6 +132,7 @@ const tableHeaders = computed<CoreDataTableHeader<WebhookDelivery>[]>(() => [
     { title: t('webhook-deliveries-page.column-created-at'), key: 'createdAt' },
     { title: t('webhook-deliveries-page.column-subscription'), key: 'subscriptionId' },
     { title: t('webhook-deliveries-page.column-event-type'), key: 'eventType' },
+    { title: t('webhook-deliveries-page.column-event-id'), key: 'eventId' },
     { title: t('webhook-deliveries-page.column-attempt'), key: 'attempt' },
     { title: t('webhook-deliveries-page.column-status'), key: 'status' },
     { title: t('webhook-deliveries-page.column-response-code'), key: 'responseCode' },
@@ -218,6 +224,15 @@ const handlePageChange = (page: number) => {
                         <Search :size="16" class="mr-1" aria-hidden="true" />
                         {{ t('generic.search') }}
                     </v-btn>
+                    <v-btn
+                        variant="tonal"
+                        data-test="webhook-deliveries-refresh"
+                        :loading="props.loading"
+                        @click="emit('refresh')"
+                    >
+                        <RotateCw :size="16" class="mr-1" aria-hidden="true" />
+                        {{ t('webhook-deliveries-page.button-refresh') }}
+                    </v-btn>
                 </div>
             </form>
         </v-card>
@@ -250,6 +265,12 @@ const handlePageChange = (page: number) => {
 
             <template #[`item.eventType`]="{ item }">
                 <span data-test="webhook-delivery-event">{{ item.eventType }}</span>
+            </template>
+
+            <template #[`item.eventId`]="{ item }">
+                <span class="font-mono text-xs wrap-anywhere" data-test="webhook-delivery-event-id">
+                    {{ item.eventId }}
+                </span>
             </template>
 
             <template #[`item.status`]="{ item }">

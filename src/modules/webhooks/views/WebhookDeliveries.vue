@@ -110,6 +110,13 @@ const handleSearch = (filters: WebhookDeliveryFilters) => {
 };
 
 /**
+ * Reads the page the filter bar shows again, same filters and page, past the cache.
+ *
+ * @returns The search promise, resolving once the page is loaded.
+ */
+const handleRefresh = () => search(true);
+
+/**
  * Delivery ids with a replay currently in flight, so only that row's button shows a spinner
  * rather than the whole table freezing on the store's blanket `loadingDeliveries`.
  */
@@ -148,6 +155,7 @@ void search();
             :initial-filters="initialFilters"
             @search="handleSearch"
             @replay="handleReplay"
+            @refresh="handleRefresh"
         />
     </div>
 </template>

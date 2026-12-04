@@ -55,10 +55,17 @@ rules the server refuses. A `v-combobox` (multiple,
 chips, no fixed `:items`) is the honest V1; a `422` naming the refused keys (`details.permissions`) lands on the
 field directly rather than as a toast.
 
+**The list sorts on the server** by creation, expiry or last use (the contract's `ApiKeySort`): a header click
+writes `sort` into the URL and searches again from page 1. It is the list's only criterion, so there is no filter form.
+
 **The secret-reveal modal is shared with `webhooks`, not copied.** Minting a credential returns a
 plaintext secret exactly once, the same shape webhooks' subscription-create/rotate flow already
 had — `src/ui/organisms/SecretRevealModal.vue` is the module-agnostic reveal dialog both modules
-share, with `title`/`intro` as overridable props.
+share, with `title`/`intro` as overridable props and a default slot for what else the caller shows with the
+secret. The key's dialog uses the slot for a curl line that tries the key on `GET /locales`: the one call of the
+API where any valid key answers 200 and an unknown one 401, whatever the key may do (`/config` takes no credential,
+and a call per permission would need a table kept by hand). The line is computed from the held secret, so it
+lives and dies with the dialog and is never stored, logged or put in a URL.
 
 ::: tip Deleting this module
 Nothing outside `src/modules/api-keys/` references it — no store, no schema, no component beyond
@@ -71,7 +78,7 @@ and its line in `src/modules.ts`; the backend module is unaffected.
 State, getters and actions are exactly what the setup function of each store returns: `src/modules/api-keys/store.ts`.
 
 Store `api-keys`, from `store.ts` — one `useStructureCrudApi` instance (search only; there is no
-`get`/`update`, and no filters beyond pagination) behind one `defineStore`. Only what the setup
+`get`/`update`, and no filters beyond the header's sort) behind one `defineStore`. Only what the setup
 function returns is listed — an internal ref is not part of the surface.
 
 ## Screens

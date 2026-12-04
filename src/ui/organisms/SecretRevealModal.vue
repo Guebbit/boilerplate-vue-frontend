@@ -16,7 +16,8 @@ export default {
  * heading. Shared by every module that mints a machine credential — webhooks' subscription
  * secret, the api-keys module's minted key — the mechanism is identical, only the wording differs
  * at the call site. Modeled on `account/components/TwoFactorBackupCodes.vue`: blocking, the
- * checkbox is the only way out.
+ * checkbox is the only way out. The default slot is what else the caller shows with the secret,
+ * between it and the checkbox.
  */
 import { DIALOG_MAX_WIDTH } from '@/ui/organisms/dialog-width.ts';
 import { ref, watch } from 'vue';
@@ -91,6 +92,7 @@ watch(
                             failure-key="generic.secret-reveal-copy-failed"
                         />
                     </div>
+                    <slot />
                     <v-checkbox
                         v-model="confirmedSaved"
                         :label="t('generic.secret-reveal-confirm-saved')"

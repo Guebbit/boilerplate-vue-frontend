@@ -11,4 +11,5 @@
  * The rule: `docs/understand/strategic-ddd.md` §5.
  */
 
+export * from './enums';
 export * from './store';

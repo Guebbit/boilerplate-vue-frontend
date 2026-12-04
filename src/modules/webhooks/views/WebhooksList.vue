@@ -32,6 +32,9 @@ import {
 } from '../domain/subscription-status.ts';
 
 import { useListSearch } from '@/ui/composables/use-list-search.ts';
+import { useServerSort } from '@/ui/composables/use-server-sort.ts';
+import { sortFieldsOf } from '@/infrastructure/utils/sort.ts';
+import { WebhookSubscriptionSortItem } from '../enums.ts';
 import { useListUrlState } from '@/ui/composables/use-list-url-state.ts';
 import ListPagination from '@/ui/molecules/ListPagination.vue';
 import SubscriptionStatusChip from '../components/SubscriptionStatusChip.vue';
@@ -131,7 +134,7 @@ const { sync: syncUrl } = useListUrlState({
     filters,
     page: pageCurrent,
     pageSize: pageSize,
-    params: { enabled: 'boolean', autoDisabled: 'boolean' }
+    params: { enabled: 'boolean', autoDisabled: 'boolean', sort: 'string' }
 });
 
 /**
@@ -151,6 +154,17 @@ const { handleSearch, handleReset } = useListSearch({
     search,
     onApplied: syncUrl
 });
+
+/**
+ * The columns the API can order by (the contract's `WebhookSubscriptionSort` enum); the other
+ * headers stay inert rather than reorder one page.
+ */
+const sortableKeys = sortFieldsOf(WebhookSubscriptionSortItem);
+
+/**
+ * The header's sort state, kept in `filters.sort` so it travels in the URL and the request.
+ */
+const { sortBy } = useServerSort({ filters, apply: handleSearch });
 
 /**
  * The row action's own blocked state — delete is the table's only write action, behind a confirm
@@ -222,6 +236,8 @@ const handleDelete = (subscription: WebhookSubscription) =>
         />
 
         <DataTable
+            v-model:sort-by="sortBy"
+            :server-sort-keys="sortableKeys"
             :headers="tableHeaders"
             :items="pageItemList"
             :caption="t('webhooks-list-page.table-caption')"

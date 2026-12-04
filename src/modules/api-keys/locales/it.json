@@ -44,7 +44,9 @@
     },
     "api-key-secret-modal": {
         "title": "Salva subito questa credenziale",
-        "intro": "Questa è l'unica volta in cui questo segreto viene mostrato. Se lo perdi, genera una nuova credenziale e revoca questa."
+        "intro": "Questa è l'unica volta in cui questo segreto viene mostrato. Se lo perdi, genera una nuova credenziale e revoca questa.",
+        "try-intro": "Provala: 200 significa che la chiave è accettata, 401 che non lo è.",
+        "button-copy-curl": "Copia il comando"
     },
     "navigation": {
         "label-api-keys": "Chiave API | Chiavi API"

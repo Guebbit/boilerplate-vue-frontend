@@ -31,6 +31,8 @@ import SecretRevealModal from '@/ui/organisms/SecretRevealModal.vue';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import { getFirstApiError } from '@/infrastructure/http/envelope.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
+import { readApiUrl } from '@/infrastructure/runtime-config.ts';
+import CopyButton from '@/ui/molecules/CopyButton.vue';
 import type { CreateApiKeyRequest } from '@types';
 
 /**
@@ -178,6 +180,18 @@ const submitForm = () => {
 };
 
 /**
+ * A command that tries the shown key: `GET /locales` is the one call where any valid key answers
+ * 200 and an unknown one 401, whatever the key may do. It carries the secret, so it lives only in
+ * the reveal dialog: computed from the held secret, never stored, logged or put in a URL.
+ * `readApiUrl()` is `''` when the API shares the page's origin.
+ */
+const curlCommand = computed(() =>
+    revealedSecret.value === undefined
+        ? ''
+        : `curl -i -H "Authorization: Bearer ${revealedSecret.value}" ${new URL(readApiUrl() || '/', location.origin).href.replace(/\/$/, '')}/locales`
+);
+
+/**
  * Leaves the reveal modal and returns to the credentials list.
  */
 const handleSecretDone = () => {
@@ -197,7 +211,22 @@ const handleSecretDone = () => {
             :title="t('api-key-secret-modal.title')"
             :intro="t('api-key-secret-modal.intro')"
             @done="handleSecretDone"
-        />
+        >
+            <p class="mb-2">{{ t('api-key-secret-modal.try-intro') }}</p>
+            <div class="mb-4 flex items-center gap-2">
+                <code
+                    class="flex-1 overflow-x-auto rounded-md bg-on-surface/5 p-3 font-mono text-sm"
+                    data-test="api-key-curl"
+                >
+                    {{ curlCommand }}
+                </code>
+                <CopyButton
+                    :text="curlCommand"
+                    :label="t('api-key-secret-modal.button-copy-curl')"
+                    failure-key="generic.secret-reveal-copy-failed"
+                />
+            </div>
+        </SecretRevealModal>
 
         <FormCard
             ref="card"

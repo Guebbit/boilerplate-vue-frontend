@@ -46,6 +46,43 @@ describe('WebhookDeliveriesFilters rows', () => {
         expect(rows[1].text()).toContain('user.erased');
     });
 
+    it('shows the event id of each delivery, the one the receiver sees as `webhook-id`', async () => {
+        const wrapper = mount(WebhookDeliveriesFilters, {
+            props: {
+                deliveries: [delivery('d1', 'note.published')],
+                total: 1,
+                pages: 1,
+                loading: false,
+                subscriptions: [],
+                replayingIds: new Set<string>()
+            },
+            global: { plugins: [vuetify, i18n] }
+        });
+        await nextRenderTick(wrapper);
+
+        expect(wrapper.get('[data-test=webhook-delivery-event-id]').text()).toBe('evt-d1');
+    });
+
+    it('asks its parent to read again when Refresh is pressed', async () => {
+        const wrapper = mount(WebhookDeliveriesFilters, {
+            props: {
+                deliveries: [],
+                total: 0,
+                pages: 1,
+                loading: false,
+                subscriptions: [],
+                replayingIds: new Set<string>()
+            },
+            global: { plugins: [vuetify, i18n] }
+        });
+        await nextRenderTick(wrapper);
+
+        await wrapper.get('[data-test=webhook-deliveries-refresh]').trigger('click');
+
+        expect(wrapper.emitted('refresh')).toHaveLength(1);
+        expect(wrapper.emitted('search')).toBeUndefined();
+    });
+
     it('offers Replay on an in-flight row too: the server answers a busy lease with a 409', async () => {
         const wrapper = mount(WebhookDeliveriesFilters, {
             props: {

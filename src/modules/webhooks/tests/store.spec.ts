@@ -510,6 +510,32 @@ describe('useWebhooksStore', () => {
                 });
         });
 
+        it('watchSubscriptionsSearch sends the chosen sort as the contract tokens', () => {
+            respondWithItems([]);
+            const store = useWebhooksStore();
+            store.subscriptionFilters = { sort: '-url' };
+
+            return store
+                .watchSubscriptionsSearch()
+                .search()
+                .then(() => {
+                    expect(lastParameters()).toMatchObject({ sort: ['-url'] });
+                });
+        });
+
+        it('watchSubscriptionsSearch drops a sort token the API does not know', () => {
+            respondWithItems([]);
+            const store = useWebhooksStore();
+            store.subscriptionFilters = { sort: 'price' };
+
+            return store
+                .watchSubscriptionsSearch()
+                .search()
+                .then(() => {
+                    expect(lastParameters().sort).toBeUndefined();
+                });
+        });
+
         it('watchDeliveriesSearch sends the subscription and status filters', () => {
             respondWithItems([]);
             const store = useWebhooksStore();

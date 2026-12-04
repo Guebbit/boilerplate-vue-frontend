@@ -12,7 +12,7 @@ export default {
 /**
  * @module
  * Machine-to-machine credentials list. No filter form — `ListApiKeysParams` takes only
- * `page`/`pageSize` and `sort`, so there is nothing to filter on — just a `DataTable`, pagination,
+ * `page`/`pageSize` and `sort`, so the one criterion is the header's sort — just a `DataTable`, pagination,
  * and a revoke action per row. Revoked rows stay in the list rather than dropping out of view; the
  * status chip is the server's `status`, not derived here.
  */
@@ -27,6 +27,10 @@ import { useSessionStore } from '@/infrastructure/session.ts';
 import { notifyErrorMessages } from '@/infrastructure/utils/errors.ts';
 import { formatDate, formatDateTime, EMPTY_VALUE } from '@/infrastructure/utils/formatters.ts';
 import type { ApiKey } from '@types';
+import { useListSearch } from '@/ui/composables/use-list-search.ts';
+import { useServerSort } from '@/ui/composables/use-server-sort.ts';
+import { sortFieldsOf } from '@/infrastructure/utils/sort.ts';
+import { ApiKeySortItem } from '../enums.ts';
 import { useListUrlState } from '@/ui/composables/use-list-url-state.ts';
 
 import type { ThemeColor } from '@/ui/types.ts';
@@ -71,16 +75,21 @@ const { watchApiKeysSearch, revokeCredential } = useApiKeysStore();
 
 /**
  * Api-keys store reactive state — the current page window and the pagination counters. `filters`
- * is always empty (nothing to filter on) and only feeds the URL helper below.
+ * holds only the header's sort, which the URL helper and the search below read.
  */
 const { filters, pageItemList, pageCurrent, pageSize, pageTotal, loading } =
     storeToRefs(useApiKeysStore());
 
 /**
- * Keeps the page and page size in the URL: a reload or a shared link lands on the same page. Runs
- * before the search below so the first read already uses what the link names.
+ * Keeps the sort, page and page size in the URL: a reload or a shared link lands on the same view.
+ * Runs before the search below so the first read already uses what the link names.
  */
-useListUrlState({ filters, page: pageCurrent, pageSize, params: {} });
+const { sync: syncUrl } = useListUrlState({
+    filters,
+    page: pageCurrent,
+    pageSize,
+    params: { sort: 'string' }
+});
 
 /**
  * Row-action button size: `small` on desktop, Vuetify's bigger default below `sm`, where a tap
@@ -107,12 +116,33 @@ const tableHeaders = computed<CoreDataTableHeader<ApiKey>[]>(() => [
 ]);
 
 /**
- * Search function bound to the store's reactive pagination, reporting a failed request as a
- * toast, and `error` (null after a success) for the table's empty text.
+ * Search function bound to the store's reactive filters and pagination, reporting a failed request
+ * as a toast, and `error` (null after a success) for the table's empty text.
  */
-const { error: searchError } = watchApiKeysSearch({
+const { search, error: searchError } = watchApiKeysSearch({
     onError: (error) => notifyErrorMessages(addMessage, error)
 });
+
+/**
+ * Applies a new sort from the first page, keeping the URL in step.
+ */
+const { handleSearch } = useListSearch({
+    filters,
+    page: pageCurrent,
+    search,
+    onApplied: syncUrl
+});
+
+/**
+ * The columns the API can order by (the contract's `ApiKeySort` enum); the other headers stay
+ * inert rather than reorder one page.
+ */
+const sortableKeys = sortFieldsOf(ApiKeySortItem);
+
+/**
+ * The header's sort state, kept in `filters.sort` so it travels in the URL and the request.
+ */
+const { sortBy } = useServerSort({ filters, apply: handleSearch });
 
 /**
  * The status chip's colour, one per `ApiKey.status` the server can answer. The server decides the
@@ -199,6 +229,8 @@ const handleRevoke = (apiKey: ApiKey) => {
         />
 
         <DataTable
+            v-model:sort-by="sortBy"
+            :server-sort-keys="sortableKeys"
             :headers="tableHeaders"
             :items="pageItemList"
             :caption="t('api-keys-list-page.table-caption')"

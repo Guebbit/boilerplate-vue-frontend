@@ -85,6 +85,18 @@ const respondOnceWith = (data: unknown) =>
             Promise.resolve(parseOrvalFixture(config.method, config.url, data))
         );
 
+/** Answers every request with an empty list page. */
+const answerWithEmptyPage = () =>
+    vi.mocked(orvalMutator).mockImplementation((config: { url?: string; method?: string }) =>
+        Promise.resolve(
+            parseOrvalFixture(config.method, config.url, {
+                items: [],
+                meta: { page: 1, pageSize: 10, totalItems: 0, totalPages: 1 },
+                maxExpiresAt: '2027-10-24T00:00:00.000Z'
+            })
+        )
+    );
+
 describe('useApiKeysStore', () => {
     beforeEach(() => {
         setActivePinia(createPinia());
@@ -214,6 +226,32 @@ describe('useApiKeysStore', () => {
                     expect(useApiKeysStore().apiKeysList).toEqual([API_KEY]);
                     // The ceiling the mint form bounds its date picker by.
                     expect(useApiKeysStore().maxExpiresAt).toBe('2027-10-24T00:00:00.000Z');
+                });
+        });
+
+        it('sends the chosen sort as the contract tokens', () => {
+            answerWithEmptyPage();
+            const store = useApiKeysStore();
+            store.filters.sort = '-lastUsedAt';
+
+            return store
+                .watchApiKeysSearch()
+                .search()
+                .then(() => {
+                    expect(lastRequest().params).toMatchObject({ sort: ['-lastUsedAt'] });
+                });
+        });
+
+        it('drops a sort token the API does not know', () => {
+            answerWithEmptyPage();
+            const store = useApiKeysStore();
+            store.filters.sort = 'price';
+
+            return store
+                .watchApiKeysSearch()
+                .search()
+                .then(() => {
+                    expect((lastRequest().params as { sort?: unknown }).sort).toBeUndefined();
                 });
         });
     });

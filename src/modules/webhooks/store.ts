@@ -20,6 +20,7 @@ import { useSessionStore } from '@/infrastructure/session.ts';
 import { listWebhookSubscriptionsQueryPageSizeMax } from '@api/schemas';
 import { useAsyncAction, useStructureCrudApi } from '@guebbit/vue-toolkit';
 import { queryClient } from '@/infrastructure/query-client.ts';
+import { sortTokensOf } from '@/infrastructure/utils/sort.ts';
 import {
     listWebhookSubscriptions,
     getWebhookSubscription,
@@ -32,7 +33,8 @@ import {
     deleteWebhookSubscriptionSecret,
     listWebhookDeliveries,
     replayWebhookDelivery,
-    listWebhookEvents
+    listWebhookEvents,
+    WebhookSubscriptionSortItem
 } from '@api';
 import { translate } from '@/i18n';
 import { getErrorMessage } from '@/infrastructure/utils/errors.ts';
@@ -51,6 +53,8 @@ interface SubscriptionFilters {
     enabled?: boolean;
     /** Switched off by the failure guard (`true`) or not (`false`). */
     autoDisabled?: boolean;
+    /** The API's JSON:API sort grammar as one CSV, the form a URL holds. */
+    sort?: string;
 }
 
 /** Search criteria for the delivery log — everything but pagination. */
@@ -134,7 +138,8 @@ export const useWebhooksStore = defineStore('webhooks', () => {
                     page,
                     pageSize,
                     enabled: filters.enabled,
-                    autoDisabled: filters.autoDisabled
+                    autoDisabled: filters.autoDisabled,
+                    sort: sortTokensOf(filters.sort, WebhookSubscriptionSortItem)
                 }).then((r) => ({ items: r.items, totalItems: r.meta.totalItems })),
 
             get: (id) => getWebhookSubscription(id),

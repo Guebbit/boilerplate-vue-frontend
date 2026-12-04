@@ -1,6 +1,7 @@
 /**
  * @module
- * The webhook subscriptions list's failed load: with the read failing, the empty table says the
+ * The webhook subscriptions list sorts on the server (a header click writes `filters.sort`, the
+ * URL is the first read), and its failed load: with the read failing, the empty table says the
  * load failed rather than "no data".
  *
  * `listWebhookSubscriptions` is the one mocked client call, so the real store, search and page run
@@ -17,6 +18,8 @@ import vuetify from '@/ui/vuetify';
 import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
+import { contractBody } from '../../../../tests/support/unit/orval-fixture-schema.ts';
+import * as schemas from '@api/schemas';
 
 wireModulesIntoCore();
 
@@ -35,12 +38,55 @@ const router = createRouter({
     ]
 });
 
+/**
+ * An empty first page, in the shape the list call answers.
+ *
+ * @returns The mocked response.
+ */
+const emptyPage = () =>
+    contractBody<Awaited<ReturnType<typeof listWebhookSubscriptions>>>(
+        schemas.ListWebhookSubscriptionsResponse,
+        { items: [], meta: { page: 1, pageSize: 10, totalItems: 0, totalPages: 1 } }
+    );
+
 beforeEach(() => {
     setActivePinia(createPinia());
     vi.clearAllMocks();
     return loadLocale('en').then(() =>
         router.push('/en/webhooks/subscriptions').then(() => router.isReady())
     );
+});
+
+describe('WebhooksList — sorting on the server', () => {
+    it('reads the sort its link names as the first request', async () => {
+        vi.mocked(listWebhookSubscriptions).mockResolvedValue(emptyPage());
+        await router.push('/en/webhooks/subscriptions?sort=-url');
+
+        mount(WebhooksList, { global: { plugins: [router, vuetify, i18n] } });
+        await flushPromises();
+
+        expect(listWebhookSubscriptions).toHaveBeenCalledWith(
+            expect.objectContaining({ sort: ['-url'] })
+        );
+    });
+
+    it('sends a header click as the sort from page 1, and keeps it in the URL', async () => {
+        vi.mocked(listWebhookSubscriptions).mockResolvedValue(emptyPage());
+        await router.push('/en/webhooks/subscriptions?page=2');
+        const wrapper = mount(WebhooksList, { global: { plugins: [router, vuetify, i18n] } });
+        await flushPromises();
+
+        await wrapper
+            .findAll('th')
+            .find((cell) => cell.text().includes('URL'))
+            ?.trigger('click');
+        await flushPromises();
+
+        expect(listWebhookSubscriptions).toHaveBeenLastCalledWith(
+            expect.objectContaining({ sort: ['url'], page: 1 })
+        );
+        await vi.waitFor(() => expect(router.currentRoute.value.query.sort).toBe('url'));
+    });
 });
 
 describe('WebhooksList — a failed load', () => {
