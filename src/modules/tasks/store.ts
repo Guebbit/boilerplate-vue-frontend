@@ -183,8 +183,9 @@ export const useTasksStore = defineStore('tasks', () => {
     const noteIdempotencyKeys = useIdempotencyKeys();
 
     /**
-     * `Idempotency-Key` for `submitContact` — a network error or a 5xx resends the SAME
-     * key, so a lost response never sends the message twice; any other outcome mints a fresh one.
+     * `Idempotency-Key` for `submitContact`: a lost connection or `IDEMPOTENCY_IN_FLIGHT` resends
+     * the SAME key, so a lost response never sends the message twice; any answer, a 5xx included,
+     * mints a fresh one.
      */
     const contactIdempotencyKey = useIdempotencyKey();
 
@@ -200,15 +201,7 @@ export const useTasksStore = defineStore('tasks', () => {
      */
     const submitContact = (message: CreateContactTaskRequest, options?: AxiosRequestConfig) =>
         fetchAny(() =>
-            createContactTask(message, contactIdempotencyKey.withKey(options))
-                .then((response) => {
-                    contactIdempotencyKey.settle();
-                    return response;
-                })
-                .catch((error: unknown) => {
-                    contactIdempotencyKey.settle(error);
-                    throw error;
-                })
+            sendKeyed(contactIdempotencyKey, (keyed) => createContactTask(message, keyed), options)
         );
 
     /**

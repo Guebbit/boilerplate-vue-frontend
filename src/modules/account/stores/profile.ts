@@ -37,7 +37,7 @@ import {
     isAnalyticsConsentEnabled
 } from '@/infrastructure/analytics-consent.ts';
 import { warn } from '@/infrastructure/utils/logger.ts';
-import { absentIs } from '@/infrastructure/utils/errors.ts';
+import { rethrowUnlessAbsent } from '@/infrastructure/utils/errors.ts';
 
 /**
  * Which `isLoading`/mutation key `updateProfile` runs under: one per avatar path, and `save` for
@@ -605,8 +605,8 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
     const fetchAccountExport = () =>
         fetchAny(() =>
             apiGetAccountExport().catch((error: unknown) => {
-                if (absentIs(error, 404)) return undefined;
-                throw error;
+                rethrowUnlessAbsent(error, 404);
+                return undefined;
             })
         );
 

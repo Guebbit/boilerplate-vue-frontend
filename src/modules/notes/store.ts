@@ -9,7 +9,7 @@ import { defineStore } from 'pinia';
 import { useStructureCrudApi } from '@guebbit/vue-toolkit';
 import type { AxiosRequestConfig } from 'axios';
 import { queryClient } from '@/infrastructure/query-client.ts';
-import { useIdempotencyKey } from '@/infrastructure/http/idempotency.ts';
+import { sendKeyed, useIdempotencyKey } from '@/infrastructure/http/idempotency.ts';
 import { sortTokensOf } from '@/infrastructure/utils/sort.ts';
 import {
     listNotes,
@@ -117,8 +117,9 @@ export const useNoteStore = defineStore('note', () => {
     );
 
     /**
-     * `Idempotency-Key` for `createNote`: a network error or a 5xx resends the SAME key, so a
-     * lost response never creates two drafts; any other outcome mints a fresh one.
+     * `Idempotency-Key` for `createNote`: a lost connection or `IDEMPOTENCY_IN_FLIGHT` resends the
+     * SAME key, so a lost response never creates two drafts; any answer, a 5xx included, mints a
+     * fresh one.
      */
     const createIdempotencyKey = useIdempotencyKey();
 
@@ -131,15 +132,11 @@ export const useNoteStore = defineStore('note', () => {
      * @returns The created note.
      */
     const createNote = (data: CreateNoteRequest, options?: AxiosRequestConfig) =>
-        createOne(data, { requestOptions: createIdempotencyKey.withKey(options) })
-            .then((created) => {
-                createIdempotencyKey.settle();
-                return created;
-            })
-            .catch((error: unknown) => {
-                createIdempotencyKey.settle(error);
-                throw error;
-            });
+        sendKeyed(
+            createIdempotencyKey,
+            (keyed) => createOne(data, { requestOptions: keyed }),
+            options
+        );
 
     /**
      * Applies a lifecycle event to a note through its own door, and replaces the cached record

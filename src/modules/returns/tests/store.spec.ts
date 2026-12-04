@@ -12,6 +12,7 @@ import { orvalMutator } from '@/infrastructure/http';
 import { useReturnsStore } from '../store.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { aReturn, aReturnListItem } from './return-fixtures.ts';
+import { keyedWriteCases } from '../../../../tests/support/unit/keyed-write-cases.ts';
 import {
     contractRequest,
     parseOrvalFixture
@@ -47,6 +48,20 @@ vi.mock('@/infrastructure/http', () => ({
         }
     )
 }));
+
+/**
+ * The `Idempotency-Key` of every request the transport saw, a rejected one included.
+ */
+const keysSeen = () =>
+    vi
+        .mocked(orvalMutator)
+        .mock.calls.map(
+            ([, options]) =>
+                (options as { headers?: Record<string, string> } | undefined)?.headers?.[
+                    'Idempotency-Key'
+                ]
+        )
+        .filter((key) => key !== undefined);
 
 beforeEach(() => {
     setActivePinia(createPinia());
@@ -92,6 +107,31 @@ describe('openReturn', () => {
             .then(() => {
                 expect(sent[0].headers?.['Idempotency-Key']).toEqual(expect.any(String));
             });
+    });
+
+    describe('its key', () => {
+        beforeEach(() => {
+            responses['POST /returns'] = aReturn();
+        });
+
+        keyedWriteCases(() =>
+            useReturnsStore().openReturn({ orderId: 'o1', reason: 'withdrawal' })
+        );
+
+        it('is never the key kept for another order', () => {
+            vi.mocked(orvalMutator).mockRejectedValueOnce({ status: 0 });
+            const store = useReturnsStore();
+
+            return store
+                .openReturn({ orderId: 'o1', reason: 'withdrawal' })
+                .catch(() => undefined)
+                .then(() => store.openReturn({ orderId: 'o2', reason: 'withdrawal' }))
+                .then(() => {
+                    const [first, second] = keysSeen();
+                    expect(second).toEqual(expect.any(String));
+                    expect(second).not.toBe(first);
+                });
+        });
     });
 });
 
@@ -168,6 +208,30 @@ describe('the staff moves', () => {
                 handlingDeduction: '5.00'
             });
             expect(sent[0].headers?.['Idempotency-Key']).toEqual(expect.any(String));
+        });
+    });
+
+    describe('receive, its key', () => {
+        beforeEach(() => {
+            responses['POST /returns/r1/receive'] = aReturn({ status: 'closed' });
+            responses['POST /returns/r2/receive'] = aReturn({ id: 'r2', status: 'closed' });
+        });
+
+        keyedWriteCases(() => useReturnsStore().receive('r1'));
+
+        it('is never the key kept for another return', () => {
+            vi.mocked(orvalMutator).mockRejectedValueOnce({ status: 0 });
+            const store = useReturnsStore();
+
+            return store
+                .receive('r1')
+                .catch(() => undefined)
+                .then(() => store.receive('r2'))
+                .then(() => {
+                    const [first, second] = keysSeen();
+                    expect(second).toEqual(expect.any(String));
+                    expect(second).not.toBe(first);
+                });
         });
     });
 });

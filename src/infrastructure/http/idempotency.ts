@@ -3,8 +3,7 @@
  * One reusable `Idempotency-Key` per user intent: mint a UUID, keep it only while the first attempt
  * may still be running or never arrived (a lost connection, or `409 IDEMPOTENCY_IN_FLIGHT`), and
  * mint a fresh one after any answer, a 5xx included: the API stores every answer and replays it for
- * the same key, so resending a key after a fault would replay the fault. Mirrors the cart store's
- * own `checkoutIdempotencyKey` (a separate copy, not built on this helper) and `withAntibotToken`
+ * the same key, so resending a key after a fault would replay the fault. Mirrors `withAntibotToken`
  * (`infrastructure/http/antibot.ts`) for the header-merge shape.
  *
  * @see boilerplate-node-backend/docs/understand/idempotency.md
@@ -94,8 +93,8 @@ export const useIdempotencyKeys = (): IdempotencyKeysBySubject => {
 
 /**
  * Runs one keyed call and settles its key: kept when the attempt may still be running or never
- * arrived, fresh after any answer. The one place the "send, then settle" pairing lives, for the
- * writes that take an optional key (notes, address create, add to cart, reorder).
+ * arrived, fresh after any answer. The one place the "send, then settle" pairing lives, for
+ * a write that needs no more than that; one that re-reads after a failure settles its own keeper.
  *
  * @param keeper - The intent's keeper, from {@link useIdempotencyKey} or `forSubject`.
  * @param call - The write, given the axios options that carry the header.

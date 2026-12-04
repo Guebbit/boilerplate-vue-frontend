@@ -321,6 +321,28 @@ describe('fetchAccountExport', () => {
                 expect(requestedUrls().at(-1)).toBe('/account/export');
                 expect(data).toEqual(EXPORT);
             }));
+
+    it('answers nothing when there is no export: a 404', () => {
+        vi.mocked(orvalMutator).mockRejectedValueOnce({ status: 404 });
+
+        return useAccountProfileStore()
+            .fetchAccountExport()
+            .then((data) => expect(data).toBeUndefined());
+    });
+
+    it('rejects with that very error for anything but a 404', () => {
+        const failure = { status: 500 };
+        vi.mocked(orvalMutator).mockRejectedValueOnce(failure);
+
+        return useAccountProfileStore()
+            .fetchAccountExport()
+            .then(
+                () => {
+                    throw new Error('fetchAccountExport() should have rejected');
+                },
+                (error: unknown) => expect(error).toBe(failure)
+            );
+    });
 });
 
 describe('downloadAccountExport', () => {

@@ -46,8 +46,9 @@ export default {
     name: 'notes',
     loadingKeys: ['note'],
     routes,
-    // The page of a note record, for the bell.
+    // The page of a note record, for the bell and the audit log.
     eventTargets: { note: 'NoteTarget' },
+    auditTargets: { note: 'NoteTarget' },
     navigation: [
         {
             name: 'NotesList',

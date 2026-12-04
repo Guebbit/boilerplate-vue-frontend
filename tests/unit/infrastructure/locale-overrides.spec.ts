@@ -342,7 +342,7 @@ describe('mergeRemoteLocales', () => {
 
     /**
      * A draft is an offered language that is switched off: the switcher labels it, and choosing it
-     * is the opt-in to preview its product text.
+     * is the opt-in to preview its translated text.
      */
     it('marks a staff-visible switched-off language as a draft, and a live one not', () => {
         getLocalesMock.mockResolvedValue(

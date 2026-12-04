@@ -228,7 +228,7 @@ Its backend twin, `../boilerplate-node-backend/src/modules/notes`, shows the sam
 | Server-decided controls (`actions`)                | show         | list rows, detail, `components/NoteStatusActions.vue`      |
 | An action door, its 409 and a dropped double press | show         | `composables/use-note-transition.ts`                       |
 | A stale edit (412, "reload latest")                | show         | `views/NoteEdit.vue`                                       |
-| An idempotent create                               | show         | `store.ts` (`useIdempotencyKey`)                           |
+| An idempotent create                               | show         | `store.ts` (`useIdempotencyKey`, `sendKeyed`)              |
 | A reading rule in `domain/`                        | show         | `domain/publication.ts`                                    |
 | Upload with progress                               | show         | `views/NoteEdit.vue`                                       |
 | Typed provide/inject                               | show         | `provided.ts`                                              |

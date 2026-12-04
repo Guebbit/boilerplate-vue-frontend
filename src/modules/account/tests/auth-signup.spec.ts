@@ -21,6 +21,7 @@ import {
 
 import { accountView } from '../../../../tests/support/unit/account-view.ts';
 import { configAnswer } from '../../../../tests/support/unit/config-answer.ts';
+import { keyedWriteCases } from '../../../../tests/support/unit/keyed-write-cases.ts';
 
 import * as schemas from '@api/schemas';
 
@@ -127,6 +128,20 @@ describe('useAccountAuthStore.signup', () => {
                     username: 'ada@example.com'
                 });
             }));
+
+    it('keeps the caller’s headers beside the Idempotency-Key, and resolves nothing', () =>
+        useAccountAuthStore()
+            .signup(CREDENTIALS, { headers: { 'X-Antibot-Token': 'solved' } })
+            .then((result) => {
+                const [, options] = vi.mocked(orvalMutator).mock.calls.at(-1) ?? [];
+                // Narrowed: the signup request always carries a headers object, the key is merged into it.
+                const { headers } = options as { headers: Record<string, string> };
+                expect(headers['X-Antibot-Token']).toBe('solved');
+                expect(headers['Idempotency-Key']).toBeTruthy();
+                expect(result).toBeUndefined();
+            }));
+
+    keyedWriteCases(() => useAccountAuthStore().signup(CREDENTIALS));
 
     /**
      * The avatar is its own request, as the account signup just opened: `PATCH /account`, multipart,

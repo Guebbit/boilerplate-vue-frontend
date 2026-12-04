@@ -131,7 +131,8 @@ may travel again only with the same order.
 
 Checkout and the merge keep their own key logic here. Add-to-cart and reorder take one key per intent
 through the shared helper `src/infrastructure/http/idempotency.ts`, which order and task notes,
-address create and product create use too: one key while an attempt may still be running, a fresh
+note create, signup, the contact form, opening and receiving a return, address create and product
+create use too: one key while an attempt may still be running, a fresh
 one after any answer.
 
 The key follows a **fingerprint** of the order and the person: the request body (the shown total

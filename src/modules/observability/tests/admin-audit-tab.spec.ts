@@ -282,7 +282,7 @@ describe('the target column', () => {
 
         return flushPromises().then(() => {
             const cell = wrapper.get('[data-test=audit-target]');
-            expect(cell.text()).toBe('user 6adc8373');
+            expect(cell.text()).toBe('user e46df72f');
             expect(cell.element.tagName).toBe('A');
             expect(cell.attributes('href')).toBe('/en/users/6adc83737c230dfde46df72f');
         });

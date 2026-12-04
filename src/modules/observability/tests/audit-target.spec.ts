@@ -54,8 +54,12 @@ describe('auditTargetLocation', () => {
 });
 
 describe('shortTargetId', () => {
-    it('keeps the first eight characters', () => {
-        expect(shortTargetId('6adc83737c230dfde46df72f')).toBe('6adc8373');
+    it('shows a record id by its last eight, the ref used elsewhere', () => {
+        expect(shortTargetId('6adc83737c230dfde46df72f')).toBe('e46df72f');
+    });
+
+    it('shows a language tag whole, and a digest by its first eight, as the log lines start', () => {
         expect(shortTargetId('es')).toBe('es');
+        expect(shortTargetId('a'.repeat(32) + 'b'.repeat(32))).toBe('aaaaaaaa');
     });
 });

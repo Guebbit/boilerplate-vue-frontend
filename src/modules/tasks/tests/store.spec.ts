@@ -15,6 +15,7 @@ import { orvalMutator } from '@/infrastructure/http';
 import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
 import { asStub } from '../../../../tests/support/stub.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
+import { keyedWriteCases } from '../../../../tests/support/unit/keyed-write-cases.ts';
 import {
     contractRequest,
     parseOrvalFixture
@@ -149,6 +150,14 @@ describe('submitContact', () => {
                 const [request] = vi.mocked(orvalMutator).mock.calls[0] as [{ data?: unknown }];
                 expect(request.data).toMatchObject({ website: 'https://spam-bot.example' });
             }));
+
+    keyedWriteCases(() =>
+        useTasksStore().submitContact({
+            email: 'curious@example.com',
+            subject: 'A question',
+            message: 'About the cats'
+        })
+    );
 });
 
 /**

@@ -7,7 +7,7 @@
 import { defineStore } from 'pinia';
 import { useStructureCrudApi } from '@guebbit/vue-toolkit';
 import { queryClient } from '@/infrastructure/query-client.ts';
-import { useIdempotencyKeys } from '@/infrastructure/http/idempotency.ts';
+import { sendKeyed, useIdempotencyKeys } from '@/infrastructure/http/idempotency.ts';
 import {
     approveReturn,
     cancelReturn,
@@ -109,24 +109,16 @@ export const useReturnsStore = defineStore('returns', () => {
      * @returns A promise resolving with the return that was written (cached here); `undefined` only
      *   when the toolkit's read wrapper handed back no response.
      */
-    const openReturn = (request: CreateReturnRequest): Promise<Return | undefined> => {
-        const keeper = openIdempotencyKeys.forSubject(request.orderId);
-        return fetchAny(() =>
-            createReturn(request, keeper.withKey())
-                .then((response) => {
-                    keeper.settle();
-                    return response;
-                })
-                .catch((error: unknown) => {
-                    keeper.settle(error);
-                    throw error;
-                })
+    const openReturn = (request: CreateReturnRequest): Promise<Return | undefined> =>
+        fetchAny(() =>
+            sendKeyed(openIdempotencyKeys.forSubject(request.orderId), (keyed) =>
+                createReturn(request, keyed)
+            )
         ).then((response) => {
             const created = response;
             if (created) addReturn(created);
             return created;
         });
-    };
 
     /**
      * Reads every return opened on one order — how an order page shows what became of a
@@ -185,23 +177,15 @@ export const useReturnsStore = defineStore('returns', () => {
      * @param body - Optionally the handling damage to keep back from the refund.
      * @returns A promise resolving with the return as it now stands.
      */
-    const receive = (returnId: string, body?: ReceiveReturnRequest) => {
-        const keeper = receiveIdempotencyKeys.forSubject(returnId);
-        return updateTarget(
+    const receive = (returnId: string, body?: ReceiveReturnRequest) =>
+        updateTarget(
             () =>
-                receiveReturn(returnId, body, keeper.withKey())
-                    .then((response) => {
-                        keeper.settle();
-                        return response;
-                    })
-                    .catch((error: unknown) => {
-                        keeper.settle(error);
-                        throw error;
-                    }),
+                sendKeyed(receiveIdempotencyKeys.forSubject(returnId), (keyed) =>
+                    receiveReturn(returnId, body, keyed)
+                ),
             {},
             returnId
         );
-    };
 
     /**
      * Records the carrier's proof of sending for an approved return, once. On a withdrawal it opens
