@@ -452,7 +452,7 @@ paths:
         Registers a language in the dynamic tier so entries can be translated into it.
 
         A language created switched on is served at once: a request in it is answered in
-        it (product text, search, `Content-Language`). The API's own messages have no
+        it (translated text, search, `Content-Language`). The API's own messages have no
         wording of their own in it until a dictionary file is deployed, so each falls back
         to the default language. It carries only the frontend app until one exists.
       operationId: createLocale
@@ -1086,7 +1086,7 @@ paths:
         route, which is the whole point of the flag. A caller holding `display:Locale`
         (staff, or an API key minted with it) is the exception: they get an inactive
         language's dictionary too, so a draft's interface strings can be read before it is
-        switched on; the same caller previews its product text on the product reads.
+        switched on; the same caller previews its translated text on the reads that translate.
 
         Public and cacheable, like every other locale read; a staff answer skips the
         shared cache.
@@ -15240,7 +15240,7 @@ paths:
       tags:
         - Notes
       summary: List notes
-      description: Returns the caller's own notes, newest first by default. A caller holding `display:Note` sees everyone's.
+      description: Returns the caller's own notes, newest first by default. A caller holding `display:Note` sees everyone's. `text` matches a note's title and body, and its title in the request's language.
       operationId: listNotes
       security:
         - bearerAuth:
