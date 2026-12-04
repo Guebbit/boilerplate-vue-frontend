@@ -24,7 +24,7 @@ import { useUsersStore } from '../store';
 import { useUserAccessDialog } from '../composables/use-user-access-dialog.ts';
 import { notifyErrorMessages } from '@/infrastructure/utils/errors.ts';
 import { useAnyFilterChoice } from '@/ui/composables/use-any-filter-choice.ts';
-import { formatDate } from '@/infrastructure/utils/formatters.ts';
+import { formatDate, formatDeadline } from '@/infrastructure/utils/formatters.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { useDialogStore } from '@/ui/dialog.ts';
 import type { UserListItem } from '@types';
@@ -441,10 +441,12 @@ const handleHardDelete = (userId: string, username: string) =>
                     size="small"
                     variant="tonal"
                     color="warning"
-                    class="ml-1"
+                    class="ml-1 h-auto py-1 whitespace-normal"
                     data-test="row-erases-on"
                 >
-                    {{ t('users-list-page.chip-erases-on', { date: formatDate(item.purgeAt) }) }}
+                    {{
+                        t('users-list-page.chip-erases-on', { date: formatDeadline(item.purgeAt) })
+                    }}
                 </v-chip>
             </template>
 

@@ -82,6 +82,32 @@ export const formatDate = (value?: string | null) =>
     });
 
 /**
+ * A moment something ends, in the reader's own zone with its name: a day alone can be read as later
+ * than the real end, west of UTC the deadline falls the evening before.
+ *
+ * @param value - ISO 8601 datetime string, possibly nullish.
+ * @returns The localized date, 24-hour time and zone name, or {@link EMPTY_VALUE}.
+ */
+export const formatDeadline = (value?: string | null) =>
+    formatDateTimeBase(value, {
+        locale: getLocale(),
+        empty: EMPTY_VALUE,
+        /**
+         * Field by field: `dateStyle` refuses a `timeZoneName`. The month is a word, so 4/5 and
+         * 5/4 cannot be confused; `h23` keeps midnight as "00:00", not the misread "12:00 AM".
+         */
+        format: {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            hourCycle: 'h23',
+            timeZoneName: 'short'
+        }
+    });
+
+/**
  * A plain calendar day (`YYYY-MM-DD`: a promise date the server already resolved on the shop's
  * calendar), printed as that same day, numeric and with no time. Read as UTC so the browser's zone
  * can never move it a day; {@link formatDate} would show the day before west of UTC.

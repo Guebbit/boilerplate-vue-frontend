@@ -54,6 +54,7 @@ describe('AccountRestoreChallenge', () => {
         const wrapper = mountPage();
 
         expect(wrapper.text()).toContain('2026');
+        expect(wrapper.text()).toMatch(/\d{1,2}:\d{2}/);
         expect(wrapper.text()).toContain('scheduled for deletion');
     });
 

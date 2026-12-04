@@ -24,7 +24,7 @@ import { storeToRefs } from 'pinia';
 import { useAccountDeletionRestoreStore } from '../stores/deletion-restore.ts';
 import { usePostLoginRedirect } from '../composables/use-post-login-redirect.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
-import { formatDate } from '@/infrastructure/utils/formatters.ts';
+import { formatDeadline } from '@/infrastructure/utils/formatters.ts';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 
@@ -105,7 +105,7 @@ onUnmounted(restore.clear);
             <p class="mb-6 opacity-80">
                 {{
                     t('account-restore-challenge-page.intro', {
-                        date: formatDate(pending.purgeAt)
+                        date: formatDeadline(pending.purgeAt)
                     })
                 }}
             </p>

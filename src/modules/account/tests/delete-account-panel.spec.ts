@@ -52,6 +52,7 @@ describe('requesting the account deletion when the API accepts', () => {
 
         expect(navigate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: 'Home' }));
         expect(addMessage).toHaveBeenCalledWith(expect.stringContaining('2026'));
+        expect(addMessage).toHaveBeenCalledWith(expect.stringMatching(/\d{1,2}:\d{2}/));
     });
 });
 

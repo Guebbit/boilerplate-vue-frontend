@@ -55,7 +55,7 @@ would rank it correctly either way, and a reader should not have to know that.
 state. `UsersList` reads `restore` and `hardDelete` instead of deriving them from `deletedAt`;
 `UserAccessDialog` offers the role on `assignRole` (own account included: no rule refuses it) and the
 status on whichever of `activate` / `deactivate` fits. A row with a `purgeAt` is an account its owner
-asked to delete: it carries an "Erases on {date}" chip, and its Restore asks for a confirmation first
+asked to delete: it carries an "Erases on {date}" chip that says the moment, in the reader's zone, and its Restore asks for a confirmation first
 (erasure is the owner's right under the GDPR; restore only when they asked staff to), while a plain
 soft delete keeps the one-click restore. `restore` is false once `purgeAt` has passed. Neither the role nor the status is a field of the edit `PATCH`:
 `UserEdit` has an Activate and a Deactivate button, saves the profile first and then calls the role door

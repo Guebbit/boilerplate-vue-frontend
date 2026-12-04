@@ -186,7 +186,7 @@ sequenceDiagram
 An account in the grace of its own deletion takes a third branch at the same two places (the password
 step, and the second step once the code passed): no session, a `DeletionPending` claim check instead.
 `stores/deletion-restore.ts` holds it, `views/AccountRestoreChallenge.vue` offers "Restore my account"
-or "Leave it deleted", and `POST /account/login/restore` redeems it. An OAuth sign-in lands on
+or "Leave it deleted", and `POST /account/login/restore` redeems it. The `purgeAt` it prints is the moment, in the reader's own zone with its name (`formatDeadline`): a day alone can read later than the real end. An OAuth sign-in lands on
 `?deletionPending=1&purgeAt&expiresAt` and the claim check stays in a cookie the backend reads.
 
 Three rules fall out of that shape and are easy to break:
