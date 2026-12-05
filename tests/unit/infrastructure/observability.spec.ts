@@ -69,13 +69,32 @@ describe('useObservabilityStore', () => {
             expect(localStorage.getItem('umami.disabled')).toBeNull();
         });
 
-        it('ignores consent when VITE_UMAMI_REQUIRE_CONSENT is false', () => {
+        it('loads for a visitor never asked when VITE_UMAMI_REQUIRE_CONSENT is false', () => {
             vi.stubEnv('VITE_UMAMI_WEBSITE_ID', 'site-1');
             vi.stubEnv('VITE_UMAMI_SRC', 'https://umami.example.com/script.js');
             vi.stubEnv('VITE_UMAMI_REQUIRE_CONSENT', 'false');
 
-            expect(useObservabilityStore().setUmamiConsent(false)).toBe(true);
+            expect(useObservabilityStore().setUmamiConsent(undefined)).toBe(true);
             expect(document.querySelector('script[data-website-id="site-1"]')).not.toBeNull();
+        });
+
+        it('stays silenced by a no even when VITE_UMAMI_REQUIRE_CONSENT is false', () => {
+            vi.stubEnv('VITE_UMAMI_WEBSITE_ID', 'site-1');
+            vi.stubEnv('VITE_UMAMI_SRC', 'https://umami.example.com/script.js');
+            vi.stubEnv('VITE_UMAMI_REQUIRE_CONSENT', 'false');
+
+            expect(useObservabilityStore().setUmamiConsent(false)).toBe(false);
+            expect(document.querySelector('script[data-website-id="site-1"]')).toBeNull();
+            expect(localStorage.getItem('umami.disabled')).toBe('1');
+        });
+
+        it('withholds the tracker from a visitor never asked while consent is required', () => {
+            vi.stubEnv('VITE_UMAMI_WEBSITE_ID', 'site-1');
+            vi.stubEnv('VITE_UMAMI_SRC', 'https://umami.example.com/script.js');
+
+            expect(useObservabilityStore().setUmamiConsent(undefined)).toBe(false);
+            expect(document.querySelector('script[data-website-id]')).toBeNull();
+            expect(localStorage.getItem('umami.disabled')).toBe('1');
         });
 
         it('tells the tracker to leave the query string and the fragment out of a pageview', () => {

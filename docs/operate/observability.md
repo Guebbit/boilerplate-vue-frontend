@@ -60,7 +60,7 @@ tab closes. It captures:
 
 - Uncaught errors + unhandled promise rejections
 - Console errors
-- Content Security Policy violations
+- Content Security Policy violations, with the four addresses each carries (the blocked one, the page, the referrer and the source file) cut at the first `?` or `#`
 - Views (which screen an error happened on)
 - Core Web Vitals and performance timing, with the URL of each timed page or resource (query and fragment
   stripped)

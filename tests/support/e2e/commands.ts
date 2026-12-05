@@ -298,7 +298,6 @@ export interface DemoOutboxEmail {
     locale?: string;
     token?: string;
     lines?: string[];
-    attachments?: string[];
 }
 
 /**

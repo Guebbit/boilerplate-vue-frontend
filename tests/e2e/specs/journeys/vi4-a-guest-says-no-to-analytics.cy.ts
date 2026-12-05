@@ -3,7 +3,7 @@
  * @module
  * VI4 · A guest says no to analytics. A first-time visitor is asked once. Declining is remembered
  * across a reload, the banner does not come back, no Umami tag is loaded and the requests the
- * browsing makes carry no consent header, so the backend's own events for them are dropped. Later,
+ * browsing makes carry a no (`Analytics-Consent: false`), so the backend's own events for them are dropped. Later,
  * in a fresh session, the same visitor accepts: the tag loads, the requests carry the header, and
  * the backend's events for them are recorded.
  *
@@ -37,7 +37,7 @@ interface Seen {
     consent: string | string[] | undefined;
 }
 
-/** The header the page sends on an anonymous request once its guest has said yes. */
+/** The header the page sends once its guest has answered: `true` for a yes, `false` for a no. */
 const CONSENT_HEADER = 'analytics-consent';
 
 /** The marker every search text of this run carries, so no earlier run's cache can answer it. */
@@ -126,7 +126,7 @@ describe('VI4 · A guest says no to analytics', () => {
         cy.get('[data-test=analytics-consent-banner]').should('not.exist');
         cy.get(TRACKER).should('not.exist');
 
-        cy.step('browsing as a decliner sends no consent header');
+        cy.step('browsing as a decliner sends a no on every request');
         browse('declined', 'product.inStock', seen);
         cy.get('[data-test=analytics-consent-banner]').should('not.exist');
         cy.get(TRACKER).should('not.exist');
@@ -134,8 +134,8 @@ describe('VI4 · A guest says no to analytics', () => {
             const declined = seen.filter((request) => request.phase === 'declined');
             expect(declined.length, 'the browse really asked the catalogue').to.be.greaterThan(2);
             expect(
-                declined.filter((request) => request.consent !== undefined),
-                'requests that carried the consent header'
+                declined.filter((request) => request.consent !== 'false'),
+                'requests that went without a no'
             ).to.have.length(0);
         });
 

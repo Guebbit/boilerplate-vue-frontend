@@ -83,19 +83,20 @@ export const hasAskerLeft = (config?: AxiosRequestConfigWithRetry): boolean =>
     config?._askedBy !== undefined && config._askedBy !== useSessionStore().viewer?.id;
 
 /**
- * Request interceptor: injects the bearer token (when the session has one), the active language, and —
- * for an anonymous request only — the guest's own analytics-consent choice.
+ * Request interceptor: injects the bearer token (when the session has one), the active language, and
+ * the guest's own analytics-consent choice.
  *
- * Guest-only on purpose: a signed-in caller's consent is the backend's own stored `analyticsConsent`
- * field (`callerContextOf` ORs the header into it), so forwarding a stale guest cookie here could
- * re-grant tracking to a visitor who explicitly denied it in their profile after logging in.
+ * Guest-only for a yes, on purpose: a signed-in caller's consent is the backend's own stored
+ * `analyticsConsent` field, which wins over the header (`callerContextOf`), so forwarding a stale
+ * guest yes here could re-grant tracking to a visitor who denied it in their profile after logging
+ * in. A no is sent signed in too: it can only stop capture, never start it.
  *
  * It also stamps the viewer id the request is first sent for (`_askedBy`), so a late answer can
  * tell whether that person is still here ({@link hasAskerLeft}).
  *
  * @param config - Outgoing request config.
- * @returns The same config with `Authorization`, `Accept-Language` and (when it applies)
- *  `Analytics-Consent` set.
+ * @returns The same config with `Authorization`, `Accept-Language` and (when the visitor has
+ *  answered) `Analytics-Consent` set.
  */
 export const onRequest = (
     config: InternalAxiosRequestConfig<AxiosRequestData> &
@@ -114,16 +115,16 @@ export const onRequest = (
     if (hasSession.value && config.headers['Session-Passive'] !== 'true')
         sessionCredential()?.noteActivity();
 
-    if (
-        !hasSession.value &&
-        isAnalyticsConsentEnabled() &&
-        useAnalyticsConsentStore().choice === 'granted'
-    ) {
+    if (isAnalyticsConsentEnabled()) {
+        const { choice } = useAnalyticsConsentStore();
         /**
          * The backend decodes this the way it decodes any other boolean-shaped header/query value
-         * (`parseFormBoolean`'s TRUTHY set) — verified against its own `request` test.
+         * (`parseBooleanWord`) — verified against its own `request` test. A no goes on every
+         * request, signed in or not; a yes only on a guest's. No header means never asked.
          */
-        config.headers['Analytics-Consent'] = 'true';
+        if (choice === 'denied') config.headers['Analytics-Consent'] = 'false';
+        else if (choice === 'granted' && !hasSession.value)
+            config.headers['Analytics-Consent'] = 'true';
     }
 
     return config;

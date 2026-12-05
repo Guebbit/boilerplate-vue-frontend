@@ -153,12 +153,25 @@ describe('promptOpen, reopen and the Umami tracker', () => {
         expect(document.querySelector('script[data-website-id="site-1"]')).not.toBeNull();
     });
 
-    it('loads the tracker unasked when VITE_UMAMI_REQUIRE_CONSENT is false', () => {
+    it('loads the tracker for a visitor never asked when VITE_UMAMI_REQUIRE_CONSENT is false', () => {
         vi.stubEnv('VITE_UMAMI_REQUIRE_CONSENT', 'false');
 
-        useAnalyticsConsentStore().syncTracker();
+        const store = useAnalyticsConsentStore();
+        store.syncTracker();
 
+        expect(store.effectiveAnswer).toBeUndefined();
         expect(document.querySelector('script[data-website-id="site-1"]')).not.toBeNull();
+    });
+
+    it('keeps the tracker off after a no, also when VITE_UMAMI_REQUIRE_CONSENT is false', () => {
+        vi.stubEnv('VITE_UMAMI_REQUIRE_CONSENT', 'false');
+        const store = useAnalyticsConsentStore();
+
+        store.deny();
+
+        expect(store.effectiveAnswer).toBe(false);
+        expect(document.querySelector('script[data-website-id="site-1"]')).toBeNull();
+        expect(localStorage.getItem('umami.disabled')).toBe('1');
     });
 });
 
@@ -194,6 +207,17 @@ describe('syncTracker while a signed-in account answer is still on its way', () 
 
         expect(setFaroConsent).toHaveBeenCalledWith(false);
         expect(setFaroConsent).not.toHaveBeenCalledWith(true);
+        expect(document.querySelector('script[data-website-id="site-1"]')).toBeNull();
+        expect(localStorage.getItem('umami.disabled')).toBe('1');
+    });
+
+    it('holds Umami back while the answer is on its way, also when VITE_UMAMI_REQUIRE_CONSENT is false', () => {
+        vi.stubEnv('VITE_UMAMI_REQUIRE_CONSENT', 'false');
+        setCookie('isAuth', 'true', { path: '/' });
+        setActivePinia(createPinia());
+
+        useAnalyticsConsentStore().syncTracker();
+
         expect(document.querySelector('script[data-website-id="site-1"]')).toBeNull();
         expect(localStorage.getItem('umami.disabled')).toBe('1');
     });

@@ -48,7 +48,7 @@ Umami waits for the visitor, the same private-by-default rule as the backend's
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | Boot, no answer yet           | No tag injected; `localStorage['umami.disabled']` set; the banner shows                                                               |
 | Guest accepts                 | `analyticsConsent` cookie = `granted`, tag injected, opt-out lifted                                                                   |
-| Guest declines / withdraws    | Cookie = `denied`, `umami.disabled` set, the tag (if loaded) goes silent                                                              |
+| Guest declines / withdraws    | Cookie = `denied`, `umami.disabled` set, the tag (if loaded) goes silent; every request then carries `Analytics-Consent: false`       |
 | Signed in, profile loaded     | The account's own `analyticsConsent` rules, over the guest cookie; the banner stays hidden while the account holds an answer          |
 | Signed in, banner or link     | Its buttons write the account (`PATCH /account`), never the guest cookie                                                              |
 | Logout / account deletion     | the guest cookie's answer applies again                                                                                               |
@@ -56,10 +56,10 @@ Umami waits for the visitor, the same private-by-default rule as the backend's
 
 The banner and the link show whenever Umami (`VITE_UMAMI_WEBSITE_ID`) or Faro (`VITE_FARO_URL`) is
 configured; there is no separate flag. Faro follows the same answer
-(`setFaroConsent`): it is not loaded, so no crash report is sent, until the visitor agrees, and the banner says so. The banner always names the usage statistics, also with Faro alone: the yes travels to the server, which may count (PostHog has no browser half). `VITE_UMAMI_REQUIRE_CONSENT=false` makes the tracker load unasked, for a deployer
+(`setFaroConsent`): it is not loaded, so no crash report is sent, until the visitor agrees, and the banner says so. The banner always names the usage statistics, also with Faro alone: the yes travels to the server, which may count (PostHog has no browser half). `VITE_UMAMI_REQUIRE_CONSENT=false` makes the tracker load for a visitor never asked, unless the visitor said no, for a deployer
 with their own legal basis. That also makes the banner's promise untrue, so change its copy too.
 
-The tag sends the page URL, the full referrer, screen size and language, and no account id: the
+The tag sends the page URL, the referrer without its query and fragment (under the browser's default referrer policy), screen size and language, and no account id: the
 browser never calls `identify`. The backend writes into the same Umami website and sends no account
 id either, so a signed-in visitor is not identifiable through Umami. A deployer who picks PostHog
 instead gets the account id as its `distinct_id` from the backend, and must add that to the banner

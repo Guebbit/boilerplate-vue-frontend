@@ -114,7 +114,7 @@ them from the container at start, but it writes a file for nginx, not `config.js
 still says "Guebbit" until you change it:
 
 - `public/favicon/site.webmanifest`: `name` and `short_name`.
-- `public/favicon/` and `public/images/guebbit-logo*`: the icon set and logos (`index.html` links them).
+- `public/favicon/`: the icon set (`index.html` links it); `public/images/guebbit-logo-colored.png`: the default logo.
 - `public/favicon/browserconfig.xml` and the `mask-icon` colour in `index.html`.
 
 ## Locales
@@ -163,17 +163,17 @@ together.
 Every value here is optional, and an empty one disables the integration rather than pointing it at
 nothing. See [Observability](./observability.md).
 
-| Variable                     | Purpose                                                                                                                        |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `VITE_FARO_URL`              | Grafana Faro receiver URL — Alloy `/collect` (empty = off)                                                                     |
-| `VITE_FARO_APP_NAME`         | App name reported to Faro (default `frontend`)                                                                                 |
-| `VITE_FARO_APP_VERSION`      | App version reported to Faro (default: `package.json`'s version; leave unset)                                                  |
-| `VITE_FARO_ENVIRONMENT`      | Faro environment tag (defaults to Vite `MODE`)                                                                                 |
-| `VITE_UMAMI_WEBSITE_ID`      | [Umami](./umami.md) website id (empty = off)                                                                                   |
-| `VITE_UMAMI_SRC`             | Umami tracker script URL                                                                                                       |
-| `VITE_UMAMI_REQUIRE_CONSENT` | `true` (default) loads Umami only after the visitor accepts the banner; `false` loads it unasked                               |
-| `VITE_TOURS_ENABLED`         | `true` (default) lets [guided tours](../understand/tours.md) open; `false` turns them off                                      |
-| `VITE_ZAMMAD_URL`            | The helpdesk's public URL; staff see a "Helpdesk" menu link only when set (see [tasks](../modules/tasks.md#the-helpdesk-link)) |
+| Variable                     | Purpose                                                                                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_FARO_URL`              | Grafana Faro receiver URL — Alloy `/collect` (empty = off)                                                                                  |
+| `VITE_FARO_APP_NAME`         | App name reported to Faro (default `frontend`)                                                                                              |
+| `VITE_FARO_APP_VERSION`      | App version reported to Faro (default: `package.json`'s version; leave unset)                                                               |
+| `VITE_FARO_ENVIRONMENT`      | Faro environment tag (defaults to Vite `MODE`)                                                                                              |
+| `VITE_UMAMI_WEBSITE_ID`      | [Umami](./umami.md) website id (empty = off)                                                                                                |
+| `VITE_UMAMI_SRC`             | Umami tracker script URL                                                                                                                    |
+| `VITE_UMAMI_REQUIRE_CONSENT` | `true` (default) loads Umami only after the visitor accepts the banner; `false` loads it for a visitor never asked (a no still silences it) |
+| `VITE_TOURS_ENABLED`         | `true` (default) lets [guided tours](../understand/tours.md) open; `false` turns them off                                                   |
+| `VITE_ZAMMAD_URL`            | The helpdesk's public URL; staff see a "Helpdesk" menu link only when set (see [tasks](../modules/tasks.md#the-helpdesk-link))              |
 
 In production the receiver is the backend's opt-in `faro` profile: set `VITE_FARO_URL` on the
 container (it reaches the app as the runtime `FARO_URL`) to its `/collect` URL after

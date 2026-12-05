@@ -26,18 +26,6 @@ export interface DocumentPage {
 }
 
 /**
- * The parts of a `package.json` the checks read.
- */
-export interface PackageFacts {
-    /** Script names. */
-    scripts: string[];
-    /** Runtime dependency names. */
-    dependencies: string[];
-    /** Dev dependency names. */
-    devDependencies: string[];
-}
-
-/**
  * One claim that does not hold, with the page that makes it.
  */
 export interface FactFinding {

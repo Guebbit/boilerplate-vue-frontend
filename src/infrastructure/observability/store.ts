@@ -6,8 +6,8 @@
  * module-level singletons, so there is no init-order problem — callable from components and
  * equally from non-setup contexts (stores, router), as long as the call is inside a function.
  *
- * Umami loads only after the visitor consents (`setUmamiConsent`), unless the build opts out with
- * `VITE_UMAMI_REQUIRE_CONSENT=false`.
+ * Umami loads after the visitor consents (`setUmamiConsent`), or for a visitor never asked when the
+ * build opts out with `VITE_UMAMI_REQUIRE_CONSENT=false`; a no always silences it.
  *
  * Before consent nothing identifies, measures or reports the visitor: Faro is not even loaded.
  * `setFaroConsent(true)` boots it (crash reports, tracing, web vitals and performance timing, with
@@ -103,7 +103,7 @@ const stripSpanUrlAttribute = (kv: SpanAttribute): void => {
  * deletion, email change all pass them as a `#token=` fragment — which `stripSensitiveUrlParts` drops along with any query) out of every telemetry item
  * before it leaves the browser — the page URL every item's `meta.page` carries, the URL
  * attribute OpenTelemetry's HTTP instrumentation puts on a trace span, and the URLs the
- * performance and navigation events carry (a staff `?email=` filter is a customer's address).
+ * performance, navigation and security-policy events carry (a staff `?email=` filter is a customer's address).
  * https://grafana.com/docs/grafana-cloud/monitor-applications/frontend-observability/faro-web-sdk/configuration/#beforesend
  *
  * @param item - One outgoing telemetry item, of whichever kind Faro is about to send.
@@ -133,7 +133,8 @@ interface EventPayload {
 /**
  * Strips the URLs a Faro event carries in its attributes (any payload without an `attributes`
  * object, an exception or a trace for instance, is left alone): `name` on the `faro.performance.*`
- * events (the navigation or resource the browser timed) and `fromUrl`/`toUrl` on the navigation
+ * events (the navigation or resource the browser timed), `fromUrl`/`toUrl` on the navigation
+ * event, and `blockedURI`, `documentURI`, `referrer` and `sourceFile` on the `securitypolicyviolation`
  * event. Any other event's `name` attribute is left alone: it is not necessarily a URL.
  *
  * @param payload - The event payload, changed in place.
@@ -149,6 +150,13 @@ const stripEventUrls = (payload: EventPayload): void => {
     for (const key of keys) {
         const value = attributes[key];
         if (typeof value === 'string') attributes[key] = stripSensitiveUrlParts(value);
+    }
+
+    if (payload.name !== 'securitypolicyviolation') return;
+    for (const key of ['blockedURI', 'documentURI', 'referrer', 'sourceFile']) {
+        const value = attributes[key];
+        // A plain split, not `new URL`: `blockedURI` is often a keyword (`inline`, `eval`) and `referrer` often empty, which are not addresses.
+        if (typeof value === 'string') attributes[key] = value.split(/[#?]/, 1)[0];
     }
 };
 
@@ -480,19 +488,20 @@ export const useObservabilityStore = defineStore('observability', () => {
     };
 
     /**
-     * Applies the visitor's consent to Umami: granted loads the tracker and lifts the opt-out;
-     * withdrawn silences it through `umami.disabled` (the script, if already loaded, stays inert
-     * until the page is reloaded). With `VITE_UMAMI_REQUIRE_CONSENT=false` consent is ignored and
-     * the tracker always loads. Idempotent — callers invoke it on every change of the answer.
+     * Applies the visitor's consent to Umami: granted loads the tracker and lifts the opt-out; a no
+     * silences it through `umami.disabled` (the script, if already loaded, stays inert until the
+     * page is reloaded), whatever `VITE_UMAMI_REQUIRE_CONSENT` says. Never asked (`undefined`)
+     * loads it only with `VITE_UMAMI_REQUIRE_CONSENT=false`. Idempotent — callers invoke it on
+     * every change of the answer.
      *
-     * @param granted - Whether the visitor currently consents to analytics.
+     * @param answer - `true`, `false`, or `undefined` for a visitor who was never asked.
      * @returns `true` when the tracker is loaded and enabled afterwards.
      */
-    const setUmamiConsent = (granted: boolean): boolean => {
+    const setUmamiConsent = (answer: boolean | undefined): boolean => {
         // No website id, no tracker: nothing to gate, and no reason to touch storage.
         if (!readUmamiConfig()) return false;
 
-        if (readUmamiRequireConsent() && !granted) {
+        if (answer === false || (answer === undefined && readUmamiRequireConsent())) {
             setUmamiOptOut(true);
             return false;
         }

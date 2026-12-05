@@ -201,14 +201,31 @@ describe('onRequest', () => {
         expect(onRequest(makeConfig()).headers['Analytics-Consent']).toBeUndefined();
     });
 
-    it('omits Analytics-Consent once denied', () => {
+    it('sends Analytics-Consent false to a guest who denied', () => {
         analyticsGuestConsentEnabled = true;
+        analyticsConsentChoice.value = 'denied';
+
+        expect(onRequest(makeConfig()).headers['Analytics-Consent']).toBe('false');
+    });
+
+    it('sends Analytics-Consent false to a signed-in caller who denied, in either credential mode', () => {
+        analyticsGuestConsentEnabled = true;
+        analyticsConsentChoice.value = 'denied';
+
+        signIn('abc.def.ghi');
+        expect(onRequest(makeConfig()).headers['Analytics-Consent']).toBe('false');
+        signIn('');
+        expect(onRequest(makeConfig()).headers['Analytics-Consent']).toBe('false');
+    });
+
+    it('omits Analytics-Consent when the flag is off, denied or not', () => {
+        analyticsGuestConsentEnabled = false;
         analyticsConsentChoice.value = 'denied';
 
         expect(onRequest(makeConfig()).headers['Analytics-Consent']).toBeUndefined();
     });
 
-    it('never adds Analytics-Consent for a signed-in caller, even with a stale granted cookie', () => {
+    it('never adds a yes for a signed-in caller, even with a stale granted cookie', () => {
         /**
          * The account's own stored preference is authoritative once signed in — see `onRequest`'s
          * own docblock for why a leftover guest-cookie choice must not override it.
@@ -228,7 +245,7 @@ describe('onRequest in cookie mode', () => {
         expect(onRequest(makeConfig()).headers.Authorization).toBeUndefined();
     });
 
-    it('never adds Analytics-Consent for a signed-in caller, though it holds no token', () => {
+    it('never adds a yes for a signed-in caller, though it holds no token', () => {
         signIn('');
         analyticsGuestConsentEnabled = true;
         analyticsConsentChoice.value = 'granted';

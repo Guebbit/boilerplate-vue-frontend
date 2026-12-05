@@ -184,10 +184,12 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
                      * (`updateProfile`), which is what turns a withdrawal into a pause.
                      */
                     const obs = useObservabilityStore();
+                    const consent = useAnalyticsConsentStore();
+                    // First, so the effective answer below already holds the account's own.
+                    consent.setAccountChoice(payload.analyticsConsent);
                     // The account's own answer rules Umami while signed in, over the guest cookie.
-                    obs.setUmamiConsent(payload.analyticsConsent === true);
+                    obs.setUmamiConsent(consent.effectiveAnswer);
                     obs.setFaroConsent(payload.analyticsConsent === true);
-                    useAnalyticsConsentStore().setAccountChoice(payload.analyticsConsent);
                     /**
                      * Keep the shell's projection in step with the record just loaded, rules
                      * included: a screen that renders before them hides what it should show.

@@ -47,9 +47,6 @@ declare global {
             /** A finger tap: {@link Chainable.shouldBeTappable}, then `realTouch`. */
             tap(): Chainable<JQuery>;
 
-            /** Taps the page heading, a neutral spot: closes a sticky tooltip the way a person does. */
-            tapAway(): Chainable<void>;
-
             /**
              * Scans the page for what a finger cannot reach (a control a hover reveals, data only a
              * `title` holds, a tooltip on a non-control), records every finding to
@@ -278,14 +275,6 @@ Cypress.Commands.add(
          */
         cy.wrap(subject, { log: false }).shouldBeTappable().then(settled).realTouch()
     )
-);
-
-Cypress.Commands.add(
-    'tapAway',
-    asStub<Cypress.CommandFn<'tapAway'>>(() => {
-        cy.get('h1').first().realTouch();
-        return cy.wrap(undefined, { log: false });
-    })
 );
 
 Cypress.Commands.add(

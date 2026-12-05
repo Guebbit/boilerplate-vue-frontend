@@ -97,7 +97,6 @@
         "filter-app-all": "Tutti i app",
         "column-app": "App",
         "table-caption": "Traduzioni per {tag}",
-        "key-named": "{key} — {hint}",
         "button-delete-named": "Elimina {key}",
         "pagination-label": "Pagine delle traduzioni"
     },

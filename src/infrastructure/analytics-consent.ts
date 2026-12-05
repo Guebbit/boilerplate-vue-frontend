@@ -5,7 +5,8 @@
  * `getCookie`/`setCookie`, already a dependency here, rather than a new one or `localStorage`.
  * Gated by Umami or Faro being configured (`isAnalyticsConsentEnabled`): the banner, the footer link
  * and `http/interceptors.ts`'s `Analytics-Consent` header all follow it. The answer also drives
- * Umami (it loads only after `granted`, a withdrawal silences it), Faro (it loads only after
+ * Umami (it loads after `granted`, or for a visitor never asked where consent is not required; a no
+ * always silences it), Faro (it loads only after
  * `granted`, a withdrawal pauses it), and the browsing events the page reports to the backend
  * (`trackBrowsing`).
  *
@@ -103,6 +104,14 @@ export const useAnalyticsConsentStore = defineStore('analytics-consent', () => {
     });
 
     /**
+     * {@link effective} as the three answers the trackers and the backend take: `true`, `false`, or
+     * `undefined` for never asked.
+     */
+    const effectiveAnswer = computed<boolean | undefined>(() =>
+        effective.value === 'unknown' ? undefined : effective.value === 'granted'
+    );
+
+    /**
      * Records the account's answer (`undefined` clears it, e.g. on sign-out).
      *
      * @param value - The account's `analyticsConsent`, or `undefined` for no answer.
@@ -132,17 +141,18 @@ export const useAnalyticsConsentStore = defineStore('analytics-consent', () => {
         (useSessionStore().hasSession || Boolean(getCookie(BROWSER_STORAGE_NAME.isAuth)));
 
     /**
-     * Pushes the current answer to the trackers: Umami loads on `granted` and is silenced
-     * otherwise, and Faro follows. Called at boot, on every answer and after a logout (the
-     * account's own answer stops applying then). While a signed-in account's answer has not
-     * arrived, nothing starts: a stale `granted` guest cookie must not boot a tracker for an
-     * account that declined.
+     * Pushes the current answer to the trackers: Umami loads on `granted` and is silenced on a
+     * no, and (where consent is not required) loads for a visitor never asked; Faro loads on
+     * `granted` only. Called at boot, on every answer and after a logout (the account's own
+     * answer stops applying then). While a signed-in account's answer has not arrived, Umami is
+     * held, also where consent is not required, and Faro does not start: a stale `granted` guest
+     * cookie must not boot a tracker for an account that declined.
      */
     const syncTracker = () => {
         const observability = useObservabilityStore();
-        const granted = effective.value === 'granted' && !awaitingAccountAnswer();
-        observability.setUmamiConsent(granted);
-        observability.setFaroConsent(granted);
+        const pending = awaitingAccountAnswer();
+        observability.setUmamiConsent(pending ? false : effectiveAnswer.value);
+        observability.setFaroConsent(!pending && effectiveAnswer.value === true);
     };
 
     /**
@@ -203,6 +213,7 @@ export const useAnalyticsConsentStore = defineStore('analytics-consent', () => {
     return {
         choice,
         effective,
+        effectiveAnswer,
         promptOpen,
         grant,
         deny,

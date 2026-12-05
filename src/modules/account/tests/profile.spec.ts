@@ -9,8 +9,9 @@
  * touch the session yet"), so those log in through the real `useAccountAuthStore().login` first, exactly
  * like a real caller would.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
+import { deleteCookie, setCookie } from '@guebbit/js-toolkit';
 
 import { useAccountProfileStore } from '../stores/profile.ts';
 import { useAccountAuthStore } from '../stores/auth.ts';
@@ -18,6 +19,7 @@ import { useSessionStore } from '@/infrastructure/session.ts';
 import { useCredentialStore } from '../stores/credential.ts';
 import { orvalMutator } from '@/infrastructure/http';
 import { useAnalyticsConsentStore } from '@/infrastructure/analytics-consent.ts';
+import { useObservabilityStore } from '@/infrastructure/observability/store.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import {
     contractBody,
@@ -463,6 +465,54 @@ const hold = (route: string) => {
         gate.resolve(undefined);
     };
 };
+
+/**
+ * Reads the account while the guest cookie says no, and answers what Umami was told.
+ *
+ * @param account - the account's own stored answer, `undefined` for never asked
+ */
+const umamiToldAfterFetch = (account: boolean | undefined) => {
+    setCookie('analyticsConsent', 'denied', { path: '/' });
+    responses['GET /account'] = accountView({ ...USER, analyticsConsent: account });
+    const setUmamiConsent = vi
+        .spyOn(useObservabilityStore(), 'setUmamiConsent')
+        .mockReturnValue(false);
+    return useAccountProfileStore()
+        .fetchProfile(true)
+        .then(() => setUmamiConsent);
+};
+
+/**
+ * What a profile read tells the trackers: Umami follows the account's own answer, over the guest cookie.
+ */
+describe('fetchProfile and the trackers', () => {
+    afterEach(() => deleteCookie('analyticsConsent'));
+
+    it('holds Umami for an account that never answered while the guest cookie says no', () =>
+        umamiToldAfterFetch(undefined).then((spy) => {
+            expect(spy).toHaveBeenCalledWith(false);
+        }));
+
+    it("follows the account's yes over the guest cookie's no", () =>
+        umamiToldAfterFetch(true).then((spy) => {
+            expect(spy).toHaveBeenCalledWith(true);
+        }));
+
+    it('records the account answer before it tells Umami, so Umami reads the effective one', () => {
+        responses['GET /account'] = accountView({ ...USER, analyticsConsent: true });
+        const answerSeen: (boolean | undefined)[] = [];
+        vi.spyOn(useObservabilityStore(), 'setUmamiConsent').mockImplementation(() => {
+            answerSeen.push(useAnalyticsConsentStore().effectiveAnswer);
+            return false;
+        });
+
+        return useAccountProfileStore()
+            .fetchProfile(true)
+            .then(() => {
+                expect(answerSeen).toEqual([true]);
+            });
+    });
+});
 
 /**
  * An answer asked for by one person, landing when another (or nobody) is there: it is not for
