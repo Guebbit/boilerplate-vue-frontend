@@ -3,7 +3,7 @@
  * The `// requires-module: a, b` header of a cross-module spec, and the check that keeps it true.
  *
  * Why the header exists: it is a one-line fact imports cannot show — which modules' data a spec
- * borrows. Removing a module by hand starts from `git grep "requires-module:.*\bcart\b"`.
+ * borrows. Removing a module by hand starts from `git grep "requires-module:.*\bnotes\b"`.
  *
  * @see docs/understand/modules-adding-and-deleting.md
  */

@@ -65,7 +65,6 @@ export interface ResponseSchemaRoute {
 /**
  * Backend `x-module` names with no owning frontend module at all — `antibot`'s public
  * config/challenge (rendered by whichever form is being guarded, not a module of its own),
- * `shop`'s public record (read once by the shell's shop store, `<module>/shop.ts`) and
  * `audit-logs`' shop-scoped trail (`GET /audit`: `observability`'s `use-audit-trail` reads it) and the
  * person's own consultations (`GET /account/consultations`: `observability`'s `use-consultations`;
  * no module's own `<module>/response-schemas.ts` claims either, so they stay on this shelf) and `sitemap`'s XML

@@ -217,7 +217,7 @@ describe('copy-style: the rules fire on a planted string', () => {
 
     it('refuses a banned word of its own locale, whole word and any case', () => {
         expect(rulesOf({ a: 'Click here' })).toEqual(['banned-term']);
-        expect(rulesOf({ a: 'Your basket' })).toEqual(['banned-term']);
+        expect(rulesOf({ a: 'Tap here' })).toEqual(['banned-term']);
         expect(rulesOf({ a: 'Please log in' })).toEqual(['banned-term']);
         expect(rulesOf({ a: 'Clicca qui' }, 'x/it.json')).toEqual(['banned-term']);
         expect(rulesOf({ a: 'Clicca qui' })).toEqual([]);

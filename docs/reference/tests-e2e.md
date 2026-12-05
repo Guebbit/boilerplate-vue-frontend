@@ -44,8 +44,8 @@ flowchart LR
     S -->|"cy.loginAs('twoFactor')"| P["persona accounts"]
 ```
 
-- **The header is mandatory.** A first line `// requires-module: cart, orders` (or `none`) names
-  the modules the spec needs. `git grep "requires-module:.*\bcart\b"` finds the specs that go with a
+- **The header is mandatory.** A first line `// requires-module: notes, users` (or `none`) names
+  the modules the spec needs. `git grep "requires-module:.*\bnotes\b"` finds the specs that go with a
   deleted module, and `tests/cross-cutting/journey-headers.spec.ts` (the check is
   `scripts/spec-headers.ts`) refuses a journey with none, or one naming something that is not a module.
 - **Ids** carry a prefix, and an id is never reused (so a number missing from a prefix is a retired story):

@@ -8352,7 +8352,7 @@ components:
       type: string
       maxLength: 2
       format: iso-3166-alpha-2
-      description: ISO 3166-1 alpha-2 country code, e.g. `IT`. Shape-checked here; which codes a deployment actually ships to is a runtime fact, not a contract one — see `GET /delivery/methods`' `shipToCountries`, the same split `Locale` makes for which language tags a deployment supports.
+      description: ISO 3166-1 alpha-2 country code, e.g. `IT`. Shape-checked here; which codes a deployment actually accepts is a runtime fact, not a contract one — the same split `Locale` makes for which language tags a deployment supports.
       pattern: ^[A-Z]{2}$
       example: IT
     ImageUrl:
@@ -9383,7 +9383,7 @@ components:
         - analytics
       description: |-
         Which telemetry sinks this deployment is WIRED TO — read off the environment, never probed.
-        Deliberately not part of `status`: these are destinations this service writes to, and losing one costs visibility rather than capability. An unreachable Loki does not make a checkout fail, so it must not colour the dot a dashboard shows for "can this instance serve traffic".
+        Deliberately not part of `status`: these are destinations this service writes to, and losing one costs visibility rather than capability. An unreachable Loki does not make a sign-in fail, so it must not colour the dot a dashboard shows for "can this instance serve traffic".
       properties:
         loki:
           type: boolean
@@ -12076,14 +12076,14 @@ components:
         country:
           allOf:
             - $ref: "#/components/schemas/CountryCode"
-          description: Country of the postal address, ISO-3166 alpha-2 (`NODE_LEGAL_COUNTRY`). Also the shop's VAT jurisdiction.
+          description: Country of the postal address, ISO-3166 alpha-2 (`NODE_LEGAL_COUNTRY`).
         email:
           allOf:
             - $ref: "#/components/schemas/Email"
           description: Where a visitor writes to (`NODE_LEGAL_EMAIL`, or the support address when unset).
         phone:
           type: string
-          description: Telephone number (`NODE_LEGAL_PHONE`); absent when none is set. A deployment with the shop always sets it.
+          description: Telephone number (`NODE_LEGAL_PHONE`); absent when none is set.
 x-error-codes:
   ANTIBOT_NO_CHALLENGE:
     status: 404

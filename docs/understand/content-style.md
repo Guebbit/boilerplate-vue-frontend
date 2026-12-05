@@ -19,7 +19,7 @@ reads every locale file. The rest is judged by the C items of the
 - **Device-agnostic verbs.** "Select", not "click" or "tap": the words name the action, not the device.
   The list of avoided words, per language, is `shared/rules/copy-terms.yaml`.
 - **One word for one thing.** The names of the [glossary](../reference/glossary.md) are the app's names
-  ("cart", not "basket"; "sign in", not "log in").
+  ("sign in", not "log in").
 
 ## Typography, per locale
 

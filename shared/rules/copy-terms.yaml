@@ -7,8 +7,6 @@ terms:
         # A phone has no click and a keyboard has no tap: the verb names the action, not the device.
         click: select
         tap: select
-        # `docs/reference/glossary.md`: the thing a shopper fills is the cart, in every module.
-        basket: cart
         # The app says "sign in" (18 strings of 20); one verb for one action.
         log in: sign in
     it:
@@ -16,5 +14,3 @@ terms:
         clicca: seleziona
         cliccare: selezionare
         tocca: seleziona
-        # The glossary's Cart is "carrello" everywhere.
-        cestino: carrello
