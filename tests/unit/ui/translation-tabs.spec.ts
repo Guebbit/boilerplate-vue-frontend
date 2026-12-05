@@ -160,3 +160,36 @@ describe('TranslationTabs — a draft language', () => {
         expect(results).toEqual([]);
     });
 });
+
+describe('TranslationTabs — the error count', () => {
+    it('wears a badge with the count on a tab that has errors, and none on a tab with zero', () => {
+        wrapper = mount(TranslationTabs, {
+            props: {
+                locales: LOCALES,
+                openTags: ['en', 'it'],
+                fallbackTag: 'en',
+                modelValue: 'en',
+                errorCounts: { en: 0, it: 2 }
+            },
+            global: { plugins: [vuetify, i18n] },
+            attachTo: document.body
+        });
+
+        const badges = wrapper.findAll('[data-test="translation-tab-error-badge"]');
+
+        expect(badges).toHaveLength(1);
+        expect(badges[0]?.text()).toContain('2');
+        expect(
+            wrapper
+                .get('[data-test="translation-tab-it"]')
+                .find('[data-test="translation-tab-error-badge"]')
+                .exists()
+        ).toBe(true);
+        expect(
+            wrapper
+                .get('[data-test="translation-tab-en"]')
+                .find('[data-test="translation-tab-error-badge"]')
+                .exists()
+        ).toBe(false);
+    });
+});

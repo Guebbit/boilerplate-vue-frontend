@@ -480,7 +480,7 @@ describe('reloadAbilities', () => {
         const store = signedIn();
         useSessionStore().setViewer(
             { id: '1', email: 'a@b.c', role: 'customer' },
-            viewOf([['read', 'Order']]).abilities
+            viewOf([['read', 'Note']]).abilities
         );
 
         const read = store.reloadAbilities();
@@ -489,7 +489,7 @@ describe('reloadAbilities', () => {
 
         return read.then(() => {
             expect(useSessionStore().tenantAbility.can('delete', 'Locale')).toBe(false);
-            expect(useSessionStore().tenantAbility.can('read', 'Order')).toBe(true);
+            expect(useSessionStore().tenantAbility.can('read', 'Note')).toBe(true);
             expect(useSessionStore().abilitiesSignal).toBe(0);
         });
     });

@@ -28,7 +28,7 @@ import type { SlotName, Slots } from '@/kernel/slots';
  * Where an entry lives in the shell's chrome.
  *
  * - `main`: inline in the app bar, the pages anyone would browse to.
- * - `account`: inside the signed-in visitor's own menu — their profile, their cart, their orders.
+ * - `account`: inside the signed-in visitor's own menu — their profile and what is theirs alone (a cart, say).
  * - `admin`: inside the administration dropdown.
  *
  * The mobile drawer lists every section under its own heading, so placement only decides how the
@@ -78,7 +78,7 @@ export interface AppNavigationEntry {
     order?: number;
 
     /**
-     * A live count the entry wears — the cart's item count is the canonical case.
+     * A live count the entry wears — a cart's item count is one example.
      *
      * An accessor rather than a number because the count is reactive state the module owns: the
      * shell calls this once inside its setup and renders whatever the ref holds, without ever
@@ -108,8 +108,8 @@ export interface AppNavigationEntry {
     group?: string;
 
     /**
-     * Also shown as its own button beside the account menu, on every width — the cart is the
-     * canonical case: a shop's cart is never behind a dropdown.
+     * Also shown as its own button beside the account menu, on every width — a cart is one
+     * example: it is never behind a dropdown.
      *
      * Placement again, not permission: the entry keeps its `section` (that is where the drawer
      * lists it), it is only lifted OUT of that section's menu on desktop and worn on the bar
@@ -119,8 +119,8 @@ export interface AppNavigationEntry {
     pinned?: boolean;
 
     /**
-     * A short live text worn beside the icon of a {@link pinned} entry — the cart's formatted
-     * total. Same contract as {@link badge}: an accessor the shell calls once in its setup, and a
+     * A short live text worn beside the icon of a {@link pinned} entry — a cart's formatted
+     * total, for example. Same contract as {@link badge}: an accessor the shell calls once in its setup, and a
      * ref it renders without knowing whose store it reads. `undefined` or empty renders nothing.
      */
     detail?: () => Ref<string | undefined>;
@@ -277,7 +277,7 @@ export interface AppModule {
 
     /**
      * Main-navigation entries this domain contributes. Optional: a module with no menu presence
-     * (`account` contributes only Profile, `cart` only Cart) simply omits it.
+     * (`account` contributes only Profile, for example) simply omits it.
      */
     navigation?: AppNavigationEntry[];
 

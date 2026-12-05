@@ -30,17 +30,17 @@ describe('ProfilePermissions', () => {
             tenant: [
                 ['read', 'Note'],
                 ['update', 'Note'],
-                ['read', 'Order', { userId: 'u1' }]
+                ['read', 'User', { userId: 'u1' }]
             ]
         });
 
         const wrapper = mountCard();
         const rows = wrapper.findAll('[data-test=permission-row]');
 
-        expect(rows.map((row) => row.attributes('data-subject'))).toEqual(['Note', 'Order']);
+        expect(rows.map((row) => row.attributes('data-subject'))).toEqual(['Note', 'User']);
         expect(rows.map((row) => [row.get('dt').text(), row.get('dd').text()])).toEqual([
             ['Notes', 'read, edit'],
-            ['Orders', 'read (your own only)']
+            ['Accounts', 'read (your own only)']
         ]);
     });
 

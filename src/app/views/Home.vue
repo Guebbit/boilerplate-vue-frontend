@@ -12,8 +12,8 @@ export default {
 /**
  * @module
  * The Home page: an empty shell that renders whatever modules contribute to the `home` slot.
- * With none, the page is the layout hero (`home-page.page-title`) and nothing else; `shop`
- * puts the storefront landing here.
+ * With none, the page is the layout hero (`home-page.page-title`) and nothing else; a module
+ * puts its landing here.
  */
 import { useSlot } from '@/kernel/slots.ts';
 

@@ -4,7 +4,7 @@
  * extractor, transport-vs-answered failure classification, and `notifyErrorMessages` — the
  * toast+Faro pair an AMBIENT failure (a list refresh, a background poll) calls. `getErrorMessage`
  * is exported for the other pairing, `useBlockingError` (`src/infrastructure/utils/use-blocking-error.ts`), which a BLOCKED
- * workflow (a save, delete, refund or lookup) calls instead: same wording, same Faro report, kept
+ * workflow (a save, delete or lookup) calls instead: same wording, same Faro report, kept
  * local and rendered through `InlineErrorAlert` rather than toasted. See
  * docs/understand/request-flow.md for which one a given call site should use.
  */
@@ -189,8 +189,8 @@ export const isGatewayFailure = (error: unknown): boolean =>
     isAnswered(error) && error.status >= 500 && typeof error.instance !== 'string';
 
 /**
- * Whether the API answered `409 IDEMPOTENCY_OUTCOME_UNKNOWN`: a do-not-retry write (refund, ship,
- * stock) whose first attempt began and never reported back. Nothing ran again. The caller re-reads
+ * Whether the API answered `409 IDEMPOTENCY_OUTCOME_UNKNOWN`: a do-not-retry write (one that moves
+ * money or a counted thing) whose first attempt began and never reported back. Nothing ran again. The caller re-reads
  * what the call was about, says so, and only a human click sends again, with a new key (which
  * {@link keepsIdempotencyKey} already mints, since this is not `IDEMPOTENCY_IN_FLIGHT`).
  *
@@ -207,8 +207,8 @@ export const isOutcomeUnknown = (error: unknown): boolean => {
 /**
  * Whether a rejected API call carries one of the given error codes in its reject envelope.
  *
- * For a refusal that means "the record is not as you read it" (another operator settled the same
- * refund, a payment already moved on): the caller re-reads instead of showing a stale screen.
+ * For a refusal that means "the record is not as you read it" (another operator already settled the
+ * same record, a payment already moved on): the caller re-reads instead of showing a stale screen.
  *
  * @param error - Unknown rejected value, normally the envelope from `onResponseReject`.
  * @param codes - The `errors[].code` values that count.
