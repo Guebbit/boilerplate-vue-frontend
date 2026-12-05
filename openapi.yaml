@@ -17690,6 +17690,67 @@ components:
           $ref: "#/components/schemas/SessionActivity"
         purchaseHold:
           $ref: "#/components/schemas/PurchaseHold"
+    AccountExportProfile:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - email
+        - username
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        email:
+          $ref: "#/components/schemas/Email"
+        username:
+          type: string
+        role:
+          type: string
+        active:
+          type: boolean
+        verifiedAt:
+          type: string
+          format: date-time
+        pendingEmail:
+          type: string
+          format: email
+          readOnly: true
+        imageUrl:
+          $ref: "#/components/schemas/ImageUrl"
+        thumbnailUrl:
+          $ref: "#/components/schemas/ThumbnailUrl"
+        locale:
+          $ref: "#/components/schemas/Locale"
+        phone:
+          type: string
+        website:
+          type: string
+        analyticsConsent:
+          type: boolean
+        analyticsConsentAt:
+          type: string
+          format: date-time
+        termsAcceptedAt:
+          type: string
+          format: date-time
+        termsVersion:
+          type: string
+        twoFactorEnabledAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        deletedAt:
+          type: string
+          format: date-time
+        purgeAt:
+          type: string
+          format: date-time
+          description: When the account is erased, after its owner asked to delete it. Present only while that deletion is scheduled; `deletedAt` is then the request time.
     User:
       type: object
       additionalProperties: false
@@ -22421,7 +22482,7 @@ components:
           type: string
           format: date-time
         profile:
-          $ref: "#/components/schemas/Account"
+          $ref: "#/components/schemas/AccountExportProfile"
         auditLog:
           type: array
           items:
