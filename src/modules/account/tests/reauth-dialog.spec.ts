@@ -20,6 +20,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { ref } from 'vue';
 import ReauthDialog from '../components/ReauthDialog.vue';
 import { useReauthPromptStore } from '@/infrastructure/http/reauth-prompt.ts';
+import { useSessionStore } from '@/infrastructure/session.ts';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
@@ -38,6 +39,24 @@ const sendReauthCode = vi.fn<() => Promise<number>>();
 
 /** Whether the mocked store reports a re-authentication in flight. */
 const reauthing = ref(false);
+
+/** What `GET /account/2fa` last said, for the code-by-mail button. */
+const twoFactorStatus = ref<unknown>(undefined);
+
+/** Stub for the store's emailed-code send. */
+const sendMethodCode = vi.fn<(method: string) => Promise<void>>();
+
+/** Seconds left on the emailed code's own resend cooldown. */
+const secondsUntilResend = ref(0);
+
+vi.mock('../stores/two-factor.ts', () => ({
+    useAccountTwoFactorStore: () => ({
+        status: twoFactorStatus,
+        secondsUntilResend,
+        fetchStatus: () => Promise.resolve(),
+        sendMethodCode
+    })
+}));
 
 vi.mock('../stores/reauth.ts', () => ({
     reauthSendRetryAfter: (error: { retryAfter?: number }) => error.retryAfter,
@@ -68,6 +87,9 @@ beforeEach(() => {
     reauthMethods.mockReset().mockResolvedValue(['password']);
     sendReauthCode.mockReset();
     reauthing.value = false;
+    twoFactorStatus.value = undefined;
+    secondsUntilResend.value = 0;
+    sendMethodCode.mockReset().mockResolvedValue(undefined);
     return loadLocale('en');
 });
 
@@ -293,5 +315,248 @@ describe('ReauthDialog — an account with no password', () => {
                 expect(wrapper.find('[data-test="reauth-dialog-no-method"]').exists()).toBe(true);
                 expect(wrapper.find('[data-test="reauth-dialog-password"]').exists()).toBe(false);
             });
+    });
+});
+
+/** The status of an account whose armed factor mails its code. */
+const EMAIL_ARMED = {
+    enabled: true,
+    methods: [{ method: 'email', delivers: true }],
+    available: [],
+    backupCodesRemaining: 3
+};
+
+/** Opens a password prompt that asks for a second-factor code too. */
+const openForOtp = () => {
+    const wrapper = mountDialog();
+    const stepUp = useReauthPromptStore().requestStepUp(['otp']);
+    // A cancel rejects it; the cases below that cancel on purpose read the outcome themselves.
+    stepUp.catch(() => undefined);
+    return settled(wrapper).then(() => ({ wrapper, stepUp }));
+};
+
+describe('ReauthDialog — the second-factor field', () => {
+    it('switches the input between the number pad and plain text with the backup-code switch', () =>
+        openForOtp().then(({ wrapper }) => {
+            const input = () => wrapper.get('[data-test="reauth-dialog-otp"] input');
+            expect(input().attributes('inputmode')).toBe('numeric');
+
+            return wrapper
+                .get('[data-test="reauth-dialog-backup-switch"] input')
+                .setValue(true)
+                .then(() => {
+                    expect(input().attributes('inputmode')).toBe('text');
+                });
+        }));
+
+    it('offers "Email me a code" only to an armed emailed code, and only once a password is typed', () => {
+        twoFactorStatus.value = EMAIL_ARMED;
+
+        return openForOtp().then(({ wrapper }) => {
+            const button = () => wrapper.get('[data-test="reauth-dialog-email-code"]');
+            expect(button().attributes('disabled')).toBeDefined();
+
+            return wrapper
+                .get('[data-test="reauth-dialog-password"] input')
+                .setValue('correct horse')
+                .then(() => {
+                    expect(button().attributes('disabled')).toBeUndefined();
+                });
+        });
+    });
+
+    it('offers no button to an app-only account, nor while the emailed code is switched off', () => {
+        twoFactorStatus.value = {
+            ...EMAIL_ARMED,
+            methods: [{ method: 'totp', delivers: false }]
+        };
+
+        return openForOtp()
+            .then(({ wrapper }) => {
+                expect(wrapper.find('[data-test="reauth-dialog-email-code"]').exists()).toBe(false);
+                twoFactorStatus.value = { ...EMAIL_ARMED, factorsOff: true };
+                return nextRenderTick(wrapper).then(() => wrapper);
+            })
+            .then((wrapper) => {
+                expect(wrapper.find('[data-test="reauth-dialog-email-code"]').exists()).toBe(false);
+            });
+    });
+
+    it('proves the password alone first, then mails the code', () => {
+        twoFactorStatus.value = EMAIL_ARMED;
+        reauth.mockResolvedValue(undefined);
+
+        return openForOtp().then(({ wrapper }) =>
+            wrapper
+                .get('[data-test="reauth-dialog-password"] input')
+                .setValue('correct horse')
+                .then(() => wrapper.get('[data-test="reauth-dialog-email-code"]').trigger('click'))
+                .then(() => nextRenderTick(wrapper))
+                .then(() => {
+                    expect(reauth).toHaveBeenCalledWith({
+                        method: 'password',
+                        password: 'correct horse'
+                    });
+                    expect(sendMethodCode).toHaveBeenCalledWith('email');
+                    // The password stays for the final Confirm.
+                    expect(
+                        (
+                            wrapper.get('[data-test="reauth-dialog-password"] input')
+                                .element as HTMLInputElement
+                        ).value
+                    ).toBe('correct horse');
+                })
+        );
+    });
+
+    it('sends no mail when the prompt was canceled before the password proof answered', () => {
+        twoFactorStatus.value = EMAIL_ARMED;
+        let answer!: () => void;
+        reauth.mockReturnValue(
+            new Promise<void>((resolve) => {
+                answer = resolve;
+            })
+        );
+
+        return openForOtp().then(({ wrapper }) =>
+            wrapper
+                .get('[data-test="reauth-dialog-password"] input')
+                .setValue('correct horse')
+                .then(() => wrapper.get('[data-test="reauth-dialog-email-code"]').trigger('click'))
+                .then(() => wrapper.get('[data-test="reauth-dialog-cancel"]').trigger('click'))
+                .then(() => {
+                    answer();
+                    return nextRenderTick(wrapper);
+                })
+                .then(() => {
+                    expect(sendMethodCode).not.toHaveBeenCalled();
+                })
+        );
+    });
+
+    it('sends no mail when the viewer changed while the password proof was out, even if a prompt is open again', () => {
+        twoFactorStatus.value = EMAIL_ARMED;
+        let answer!: () => void;
+        reauth.mockReturnValue(
+            new Promise<void>((resolve) => {
+                answer = resolve;
+            })
+        );
+        const session = useSessionStore();
+        session.setViewer({ id: 'A', email: 'a@x.test' });
+
+        return openForOtp().then(({ wrapper }) =>
+            wrapper
+                .get('[data-test="reauth-dialog-password"] input')
+                .setValue('correct horse')
+                .then(() => wrapper.get('[data-test="reauth-dialog-email-code"]').trigger('click'))
+                .then(() => {
+                    // A leaves, so the prompt closes; B's own challenge opens the next one.
+                    session.setViewer({ id: 'B', email: 'b@x.test' });
+                    return nextRenderTick(wrapper);
+                })
+                .then(() => {
+                    useReauthPromptStore()
+                        .requestStepUp(['otp'])
+                        .catch(() => undefined);
+                    return settled(wrapper);
+                })
+                .then(() => {
+                    answer();
+                    return nextRenderTick(wrapper);
+                })
+                .then(() => {
+                    expect(useReauthPromptStore().isOpen).toBe(true);
+                    expect(sendMethodCode).not.toHaveBeenCalled();
+                })
+        );
+    });
+
+    it('disables the button for as long as a 429 says, so it is not hammered', () => {
+        twoFactorStatus.value = EMAIL_ARMED;
+        reauth.mockRejectedValue({
+            status: 429,
+            errors: [{ code: 'RATE_LIMITED', details: { retryAfter: 90 } }]
+        });
+
+        return openForOtp().then(({ wrapper }) =>
+            wrapper
+                .get('[data-test="reauth-dialog-password"] input')
+                .setValue('correct horse')
+                .then(() => wrapper.get('[data-test="reauth-dialog-email-code"]').trigger('click'))
+                .then(() => nextRenderTick(wrapper))
+                .then(() => {
+                    expect(sendMethodCode).not.toHaveBeenCalled();
+                    expect(
+                        wrapper.get('[data-test="reauth-dialog-email-code"]').attributes('disabled')
+                    ).toBeDefined();
+                })
+        );
+    });
+
+    it('turns the backup-code switch on when the server says the factors are off', () => {
+        reauth.mockRejectedValue({
+            status: 422,
+            errors: [{ code: 'TWO_FACTOR_FACTORS_OFF', message: 'Use a backup code.' }]
+        });
+
+        return openForOtp().then(({ wrapper }) =>
+            wrapper
+                .get('[data-test="reauth-dialog-password"] input')
+                .setValue('correct horse')
+                .then(() => wrapper.get('[data-test="reauth-dialog-otp"] input').setValue('123456'))
+                .then(() => wrapper.get('[data-test="reauth-dialog-submit"]').trigger('click'))
+                .then(() => nextRenderTick(wrapper))
+                .then(() => {
+                    expect(
+                        wrapper.get('[data-test="reauth-dialog-otp"] input').attributes('inputmode')
+                    ).toBe('text');
+                })
+        );
+    });
+
+    it('greys the submit while the account lock runs, after a 429 on the code', () => {
+        reauth.mockRejectedValue({
+            status: 429,
+            errors: [{ code: 'RATE_LIMITED', details: { retryAfter: 600 } }]
+        });
+
+        return openForOtp().then(({ wrapper }) =>
+            wrapper
+                .get('[data-test="reauth-dialog-password"] input')
+                .setValue('correct horse')
+                .then(() => wrapper.get('[data-test="reauth-dialog-otp"] input').setValue('123456'))
+                .then(() => wrapper.get('[data-test="reauth-dialog-submit"]').trigger('click'))
+                .then(() => nextRenderTick(wrapper))
+                .then(() =>
+                    wrapper
+                        .get('[data-test="reauth-dialog-password"] input')
+                        .setValue('correct horse')
+                )
+                .then(() => wrapper.get('[data-test="reauth-dialog-otp"] input').setValue('123456'))
+                .then(() => {
+                    expect(
+                        wrapper.get('[data-test="reauth-dialog-submit"]').attributes('disabled')
+                    ).toBeDefined();
+                })
+        );
+    });
+});
+
+describe('ReauthDialog — an account with no password and a second factor', () => {
+    it('shows the hint instead of an "Email me a code" it cannot honour', () => {
+        twoFactorStatus.value = EMAIL_ARMED;
+        reauthMethods.mockResolvedValue(['email']);
+        const wrapper = mountDialog();
+        useReauthPromptStore()
+            .requestStepUp(['otp'])
+            .catch(() => undefined);
+
+        return settled(wrapper).then(() => {
+            expect(wrapper.find('[data-test="reauth-dialog-no-password-hint"]').exists()).toBe(
+                true
+            );
+            expect(wrapper.find('[data-test="reauth-dialog-email-code"]').exists()).toBe(false);
+        });
     });
 });

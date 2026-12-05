@@ -99,7 +99,7 @@ const revealedBackupCodes = ref<string[]>();
 useReturnFocus(() => revealedBackupCodes.value !== undefined);
 
 /**
- * Closes `TwoFactorEnroll.vue`, opening the backup-codes reveal when it armed the FIRST factor.
+ * Closes `TwoFactorEnroll.vue`, opening the backup-codes reveal when the account held no codes as the method was armed.
  *
  * @param backupCodes - The codes `TwoFactorEnroll.vue`'s `close` event carried, if any.
  */
@@ -128,7 +128,8 @@ const pendingSetup = ref<TwoFactorSetup>();
  * Opens enrollment for one method. The account's FIRST factor needs only the fresh password the
  * route already demands, so its dialog just opens. Once anything is armed a replace, or a second
  * method, must prove a factor first (a code or a backup code): that goes through the shared code
- * prompt, and a REPLACE is confirmed before it, because it disarms the current one. Whether it
+ * prompt, and a REPLACE is confirmed before it: the old app stays armed until the new one is
+ * confirmed, and the confirm swaps them. Whether it
  * replaces is read off `status` rather than passed in: the two lists below already agree with it,
  * and a flag at the call site is one more thing that can disagree.
  *
@@ -149,7 +150,7 @@ const openEnroll = (method: string) => {
     useDialogStore()
         .confirm({
             message: t('two-factor.confirm-reenroll', { method: methodLabel(method) }),
-            color: 'error'
+            color: 'warning'
         })
         .then((accepted) => {
             if (accepted) startCodePrompt({ kind: 'enroll', method });
@@ -301,9 +302,12 @@ const submitCode = () => {
 /**
  * The armed method that can mail a code to a signed-in caller, if any — what an account whose only
  * factor is delivered needs, since it has no device to read one off. The server's own `delivers`
- * flag decides, never a check on the method name.
+ * flag decides, never a check on the method name. None while the server says the emailed codes are
+ * off: a code mailed then would not work.
  */
-const deliveredMethod = computed(() => status.value?.methods.find((row) => row.delivers)?.method);
+const deliveredMethod = computed(() =>
+    status.value?.factorsOff ? undefined : status.value?.methods.find((row) => row.delivers)?.method
+);
 
 /**
  * Mails a code for the prompt that is open, so the caller can prove themselves without spending a
@@ -360,6 +364,7 @@ const unavailable = computed(() => status.value?.available.filter((row) => !row.
                     </v-list-item-title>
                     <template #append>
                         <v-btn
+                            v-if="!row.delivers"
                             variant="text"
                             :size="actionSize"
                             :data-test="`two-factor-replace-${row.method}`"
@@ -389,6 +394,17 @@ const unavailable = computed(() => status.value?.available.filter((row) => !row.
                 </v-list-item>
             </v-list>
         </div>
+
+        <v-alert
+            v-if="status?.factorsOff"
+            type="warning"
+            variant="tonal"
+            density="compact"
+            class="mb-4"
+            data-test="two-factor-factors-off"
+        >
+            {{ t('two-factor.factors-off-warning') }}
+        </v-alert>
 
         <div v-if="availableToEnroll?.length" class="mb-4" data-test="two-factor-available">
             <h3 class="mb-2 text-sm font-semibold uppercase opacity-muted">
@@ -473,7 +489,7 @@ const unavailable = computed(() => status.value?.available.filter((row) => !row.
             />
         </v-dialog>
 
-        <!-- Backup codes — blocking, shown once, right after the first factor is confirmed -->
+        <!-- Backup codes — blocking, shown once, right after a method is confirmed on an account holding no codes -->
         <v-dialog
             :fullscreen="fullscreen"
             :model-value="!!revealedBackupCodes"

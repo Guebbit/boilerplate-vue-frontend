@@ -8,7 +8,9 @@
  * it (`details.methods` has `otp`): the code is sent beside the first proof, in one call. On
  * submit it calls `useReauthStore().reauth()` itself — the interceptor that opened it only needed
  * to know when a fresh session exists, not how one gets there — and a wrong answer stays open for
- * another try rather than closing. See docs/modules/account.md.
+ * another try rather than closing. Beside that second-factor field: a switch to type a backup code
+ * (the number pad stays for app codes) and, for an account whose emailed code is armed, an "Email me
+ * a code" button. See docs/modules/account.md.
  */
 import { fieldErrorProps } from '@/ui/vuetify/field-error.ts';
 import { DIALOG_MAX_WIDTH } from '@/ui/organisms/dialog-width.ts';
@@ -25,7 +27,10 @@ import {
     sendReauthCode,
     useReauthStore
 } from '../stores/reauth.ts';
-import { absentIs, getErrorMessage } from '@/infrastructure/utils/errors.ts';
+import { absentIs, getErrorMessage, isRateLimited } from '@/infrastructure/utils/errors.ts';
+import { getRateLimitWait, isTwoFactorOff } from '@/infrastructure/http/envelope.ts';
+import { useAmbientError } from '@/infrastructure/utils/use-ambient-error.ts';
+import { useAccountTwoFactorStore } from '../stores/two-factor.ts';
 import type { ReauthMethod, ReauthRequest } from '@types';
 
 /**
@@ -69,6 +74,11 @@ const passwordField = ref<VTextField>();
  * The mailed-code input, focused once a code has been requested.
  */
 const codeField = ref<VTextField>();
+
+/**
+ * The second-factor input, focused once its emailed code was sent.
+ */
+const otpField = ref<VTextField>();
 
 /**
  * The code typed from the mail. Cleared with the prompt, like {@link password}.
@@ -154,6 +164,75 @@ const loadMethods = () =>
             errorMessage.value = getErrorMessage(error);
         });
 
+/**
+ * The account's 2FA store: its status says whether an emailed code is armed, and it sends one.
+ */
+const twoFactor = useAccountTwoFactorStore();
+
+/**
+ * Seconds left on the emailed code's resend cooldown, from the store.
+ */
+const { status: twoFactorStatus, secondsUntilResend: emailCodeCooldown } = storeToRefs(twoFactor);
+
+/**
+ * Toasts a background read's failure; the status read has no field to host an inline error.
+ */
+const onAmbientError = useAmbientError();
+
+/**
+ * Whether the second-factor field takes a backup code instead of an app code: a different input
+ * mode, not a different field — the server tells the two apart from the code's own shape.
+ */
+const useBackupCode = ref(false);
+
+/**
+ * The armed method that mails a code, if the server says its code still works (not switched off).
+ * The server's own `delivers` flag decides, never a check on the method name.
+ */
+const deliveredMethod = computed(() =>
+    twoFactorStatus.value?.factorsOff
+        ? undefined
+        : twoFactorStatus.value?.methods.find((row) => row.delivers)?.method
+);
+
+/**
+ * Whether the hourly send budget (or the account lock) is refusing right now: the button waits it
+ * out instead of being hammered. Cleared by {@link blockTimer}; not a ticking number, so nothing
+ * announces it every second.
+ */
+const emailCodeBlocked = ref(false);
+
+/**
+ * Whether the account lock refused the last submit: submit waits too, for as long as the server said.
+ */
+const submitBlocked = ref(false);
+
+/**
+ * The timers behind {@link emailCodeBlocked} and {@link submitBlocked}, kept to be cleared on
+ * reopening and on unmount.
+ */
+let blockTimers: ReturnType<typeof setTimeout>[] = [];
+
+/**
+ * Raises a flag for as long as the server said to wait.
+ *
+ * @param flag - The flag to hold up.
+ * @param error - The refusal: its `retryAfter`, in seconds; absent, a minute.
+ */
+const blockFor = (flag: typeof emailCodeBlocked, error: unknown) => {
+    const seconds = getRateLimitWait(error) ?? 60;
+    flag.value = true;
+    blockTimers.push(
+        setTimeout(() => {
+            flag.value = false;
+        }, seconds * 1000)
+    );
+};
+
+onUnmounted(() => {
+    for (const timer of blockTimers) clearTimeout(timer);
+});
+
 watch(
     () => reauthDialog.isOpen,
     (open) => {
@@ -161,10 +240,17 @@ watch(
         password.value = '';
         code.value = '';
         otp.value = '';
+        useBackupCode.value = false;
+        for (const timer of blockTimers) clearTimeout(timer);
+        blockTimers = [];
+        emailCodeBlocked.value = false;
+        submitBlocked.value = false;
         sent.value = false;
         methods.value = undefined;
         errorMessage.value = undefined;
         startCooldown(0);
+        // The status says whether an emailed code is armed, so the button is only offered when it is.
+        if (otpRequired.value) twoFactor.fetchStatus().catch(onAmbientError);
         // eslint-disable-next-line @typescript-eslint/no-floating-promises -- loadMethods shows its failure in the dialog
         void loadMethods();
     },
@@ -230,9 +316,44 @@ const submit = () => {
              */
             errorMessage.value =
                 absentIs(error, 422) && !otpRequired.value ? t(wrongKey) : getErrorMessage(error);
+            // The server's "off" answer names the way on: only a backup code works now.
+            if (isTwoFactorOff(error)) useBackupCode.value = true;
+            // The account lock: its sentence already says the minutes; submit waits that long.
+            if (isRateLimited(error) && otpRequired.value) blockFor(submitBlocked, error);
             password.value = '';
             code.value = '';
             otp.value = '';
+        });
+};
+
+/**
+ * Mails the second-factor code to a signed-in account that has a password. The password is proved
+ * first, EVERY time (a resend after the cooldown too), because the send needs a fresh session and a
+ * password alone earns one; then the code is sent, and the person types it into the field below.
+ * The password stays in its field once this worked, so the final Confirm needs no retyping.
+ *
+ * @returns A promise settling once the send is answered. An answer that arrives after the prompt
+ *  was canceled, or the person changed, sends nothing: no mail goes out for a prompt nobody has.
+ */
+const emailMeCode = () => {
+    const method = deliveredMethod.value;
+    if (!method || !password.value) return;
+    const session = useSessionStore();
+    const asked = session.viewer?.id;
+    errorMessage.value = undefined;
+    return useReauthStore()
+        .reauth({ method: 'password', password: password.value })
+        .then(() => {
+            if (!reauthDialog.isOpen || session.viewer?.id !== asked) return;
+            return twoFactor.sendMethodCode(method).then(() => {
+                // eslint-disable-next-line @typescript-eslint/no-floating-promises -- nextTick only rejects if its callback throws, and this one cannot
+                void nextTick(() => otpField.value?.focus());
+            });
+        })
+        .catch((error: unknown) => {
+            if (session.viewer?.id !== asked) return;
+            errorMessage.value = getErrorMessage(error);
+            if (isRateLimited(error)) blockFor(emailCodeBlocked, error);
         });
 };
 
@@ -299,16 +420,43 @@ const sendCode = () => {
                         v-bind="fieldErrorProps(errorMessage ? [errorMessage] : [])"
                         data-test="reauth-dialog-password"
                     />
-                    <v-text-field
-                        v-if="otpRequired"
-                        v-model="otp"
-                        inputmode="numeric"
-                        autocomplete="one-time-code"
-                        :label="t('reauth-dialog.label-otp')"
-                        :hint="t('reauth-dialog.hint-otp')"
-                        persistent-hint
-                        data-test="reauth-dialog-otp"
-                    />
+                    <template v-if="otpRequired">
+                        <v-text-field
+                            ref="otpField"
+                            v-model="otp"
+                            :inputmode="useBackupCode ? 'text' : 'numeric'"
+                            autocomplete="one-time-code"
+                            :label="t('reauth-dialog.label-otp')"
+                            :hint="t('reauth-dialog.hint-otp')"
+                            persistent-hint
+                            data-test="reauth-dialog-otp"
+                        />
+                        <v-switch
+                            v-model="useBackupCode"
+                            :label="t('reauth-dialog.switch-backup-code')"
+                            density="compact"
+                            hide-details
+                            data-test="reauth-dialog-backup-switch"
+                        />
+                        <v-btn
+                            v-if="deliveredMethod"
+                            variant="tonal"
+                            class="mt-2"
+                            :disabled="
+                                !password || emailCodeCooldown > 0 || emailCodeBlocked || reauthing
+                            "
+                            data-test="reauth-dialog-email-code"
+                            @click="emailMeCode"
+                        >
+                            {{
+                                emailCodeCooldown > 0
+                                    ? t('reauth-dialog.button-send-wait', {
+                                          seconds: emailCodeCooldown
+                                      })
+                                    : t('two-factor.button-email-code')
+                            }}
+                        </v-btn>
+                    </template>
                 </form>
                 <form v-else-if="method === 'email'" novalidate @submit.prevent="submit">
                     <v-btn
@@ -336,16 +484,31 @@ const sendCode = () => {
                         v-bind="fieldErrorProps(errorMessage ? [errorMessage] : [])"
                         data-test="reauth-dialog-code"
                     />
-                    <v-text-field
-                        v-if="otpRequired"
-                        v-model="otp"
-                        inputmode="numeric"
-                        autocomplete="one-time-code"
-                        :label="t('reauth-dialog.label-otp')"
-                        :hint="t('reauth-dialog.hint-otp')"
-                        persistent-hint
-                        data-test="reauth-dialog-otp"
-                    />
+                    <template v-if="otpRequired">
+                        <v-text-field
+                            ref="otpField"
+                            v-model="otp"
+                            :inputmode="useBackupCode ? 'text' : 'numeric'"
+                            autocomplete="one-time-code"
+                            :label="t('reauth-dialog.label-otp')"
+                            :hint="t('reauth-dialog.hint-otp')"
+                            persistent-hint
+                            data-test="reauth-dialog-otp"
+                        />
+                        <v-switch
+                            v-model="useBackupCode"
+                            :label="t('reauth-dialog.switch-backup-code')"
+                            density="compact"
+                            hide-details
+                            data-test="reauth-dialog-backup-switch"
+                        />
+                        <p
+                            class="mt-2 text-sm opacity-muted"
+                            data-test="reauth-dialog-no-password-hint"
+                        >
+                            {{ t('reauth-dialog.hint-otp-no-password') }}
+                        </p>
+                    </template>
                 </form>
                 <p
                     v-if="errorMessage && !method"
@@ -363,7 +526,7 @@ const sendCode = () => {
                 <v-btn
                     color="primary"
                     variant="flat"
-                    :disabled="!proof"
+                    :disabled="!proof || submitBlocked"
                     :loading="reauthing"
                     data-test="reauth-dialog-submit"
                     @click="submit"

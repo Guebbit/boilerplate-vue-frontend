@@ -248,6 +248,47 @@ describe('the enrollment machine', () => {
         });
     });
 
+    it('a confirm that armed the account still resolves with its codes when the refresh after it fails', () => {
+        responses['POST /account/2fa/methods/email/confirm'] = {
+            method: 'email',
+            backupCodes: ['aaa-111', 'bbb-222'],
+            backupCodesRemaining: 2
+        };
+        responses['GET /account/2fa'] = {
+            __reject: aProblem(500, [{ code: 'INTERNAL_SERVER_ERROR', message: 'Down.' }])
+        };
+        const store = useAccountTwoFactorStore();
+        return store.confirmMethod('email', '123456').then((confirmed) => {
+            expect(confirmed?.backupCodes).toEqual(['aaa-111', 'bbb-222']);
+        });
+    });
+
+    it('a regenerate resolves with the fresh set when the refresh fails, so a retry mints no second one', () => {
+        responses['POST /account/2fa/backup-codes'] = {
+            backupCodes: ['ccc-333', 'ddd-444'],
+            backupCodesRemaining: 10
+        };
+        responses['GET /account/2fa'] = {
+            __reject: aProblem(500, [{ code: 'INTERNAL_SERVER_ERROR', message: 'Down.' }])
+        };
+        const store = useAccountTwoFactorStore();
+        return store.regenerateBackupCodes('123456').then((regenerated) => {
+            expect(regenerated?.backupCodes).toEqual(['ccc-333', 'ddd-444']);
+        });
+    });
+
+    it('a remove and a disable resolve when the refresh fails, the write having worked', () => {
+        responses['POST /account/2fa/methods/email/remove'] = undefined;
+        responses['POST /account/2fa/disable'] = undefined;
+        responses['GET /account/2fa'] = {
+            __reject: aProblem(500, [{ code: 'INTERNAL_SERVER_ERROR', message: 'Down.' }])
+        };
+        const store = useAccountTwoFactorStore();
+        return expect(
+            store.removeMethod('email', '123456').then(() => store.disableAll('123456'))
+        ).resolves.toBeUndefined();
+    });
+
     it('removeMethod and disableAll each refetch status afterward', () => {
         responses['POST /account/2fa/methods/email/remove'] = undefined;
         responses['POST /account/2fa/disable'] = undefined;

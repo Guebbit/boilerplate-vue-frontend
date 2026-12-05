@@ -9,8 +9,11 @@
  * The code an app would show is computed in Cypress' Node process with the same `otplib` the
  * backend verifies with (`totpCodeFor`). The backend accepts a step only once and one step of
  * drift either way, so each later code is minted a step ahead, and one real 30-second wait lets
- * the last code that needs to be fresh be so. Runs on both profiles; needs no mailbox.
+ * the last code that needs to be fresh be so. A replace that is started and abandoned leaves the
+ * old app signing in, and a backup-code sign-in mails the count left. Runs on both profiles; only
+ * the mail case needs a mailbox.
  */
+import { byTemplate } from '../../../support/e2e/commands';
 import { loginDevice, refreshDevice, totpCodeFor } from '../../../support/e2e/harness';
 import {
     confirmEnrolment,
@@ -18,6 +21,7 @@ import {
     loginToChallenge,
     revealedBackupCodes,
     secretOnScreen,
+    submitBackupCode,
     submitLoginForm
 } from '../../../support/e2e/security-steps';
 
@@ -58,6 +62,8 @@ describe('AC2 · An authenticator app', () => {
                     cy.get('[data-test=two-factor-enroll-error]').should('not.be.empty');
                     totpCodeFor(first, 0).then(confirmEnrolment);
                     cy.get('[data-test=two-factor-backup-codes]').should('be.visible');
+                    cy.get('[data-test=backup-codes-copy]').should('be.visible');
+                    cy.get('[data-test=backup-codes-download]').should('be.visible');
                     revealedBackupCodes().then((backupCodes) => {
                         dismissBackupCodes();
                         cy.get('[data-test=two-factor-armed]').should('exist');
@@ -137,6 +143,68 @@ describe('AC2 · An authenticator app', () => {
                             submitLoginForm(account.email, account.password);
                             cy.get('#home-page').should('exist');
                         });
+                    });
+                });
+            });
+        });
+    });
+
+    it('keeps the old authenticator signing in from the moment a replace starts until it is confirmed', () => {
+        cy.accountOf('user').then((account) => {
+            cy.loginAs('user');
+            cy.visit('/en/profile');
+            cy.get('[data-test=two-factor-add-totp]').click();
+            secretOnScreen().then((first) => {
+                totpCodeFor(first, 0).then(confirmEnrolment);
+                revealedBackupCodes().then((backupCodes) => {
+                    dismissBackupCodes();
+
+                    cy.step('a replace is started, proved with a backup code, and abandoned');
+                    cy.get('[data-test=two-factor-replace-totp]').click();
+                    cy.get('[data-test=app-dialog-confirm]').click();
+                    cy.get('[data-test=two-factor-code-prompt-input] input').type(backupCodes[0]);
+                    cy.get('[data-test=two-factor-code-prompt-submit]').click();
+                    secretOnScreen().then((second) => {
+                        expect(second, 'a fresh secret').to.not.equal(first);
+                        cy.get('[data-test=two-factor-enroll-cancel]').click();
+                        cy.get('[data-test=two-factor-armed]').should('exist');
+
+                        cy.step('the old authenticator still signs in: nothing was disarmed');
+                        cy.logout();
+                        totpCodeFor(first, 1).then((code) => {
+                            signInWithCode(account, code);
+                        });
+                        cy.get('#home-page').should('exist');
+                    });
+                });
+            });
+        });
+    });
+
+    it('signing in with a backup code mails the owner how many are left', () => {
+        cy.skipUnlessMailbox();
+
+        cy.accountOf('user').then((account) => {
+            cy.loginAs('user');
+            cy.visit('/en/profile');
+            cy.get('[data-test=two-factor-add-totp]').click();
+            secretOnScreen().then((first) => {
+                totpCodeFor(first, 0).then(confirmEnrolment);
+                revealedBackupCodes().then((backupCodes) => {
+                    dismissBackupCodes();
+
+                    cy.step('a backup code stands in for the app at login');
+                    cy.logout();
+                    loginToChallenge(account);
+                    submitBackupCode(backupCodes[0]);
+                    cy.get('#home-page').should('exist');
+
+                    cy.step('the owner is told, with the count left');
+                    cy.emailTo(
+                        account.email,
+                        byTemplate('account.two-factor-backup-code-used')
+                    ).then((mail) => {
+                        expect(mail.lines?.join(' ')).to.contain('Backup codes left: 9.');
                     });
                 });
             });

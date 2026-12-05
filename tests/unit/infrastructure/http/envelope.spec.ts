@@ -4,7 +4,13 @@
  * case names the response shape it stands for, rather than an invented one that happens to pass.
  */
 import { describe, expect, it } from 'vitest';
-import { getFirstApiError, getRetryAfter } from '@/infrastructure/http/envelope.ts';
+import {
+    getFirstApiError,
+    getRateLimitPolicy,
+    getRateLimitWait,
+    getRetryAfter,
+    isTwoFactorOff
+} from '@/infrastructure/http/envelope.ts';
 import { aProblem } from '../../../support/unit/fixtures.ts';
 
 describe('getFirstApiError', () => {
@@ -67,5 +73,34 @@ describe('getRetryAfter', () => {
         expect(getRetryAfter(tooSoon('CONFLICT', 42), 'RATE_LIMITED')).toBeUndefined();
         expect(getRetryAfter(tooSoon('RATE_LIMITED', '42'), 'RATE_LIMITED')).toBeUndefined();
         expect(getRetryAfter(new Error('network'), 'RATE_LIMITED')).toBeUndefined();
+    });
+});
+
+describe('getRateLimitPolicy', () => {
+    it('reads the limiter that answered, so a spent budget is told from the account lock', () => {
+        const budget = aProblem(429, [
+            { code: 'RATE_LIMITED', message: 'x', details: { policy: 'mfa-challenge' } }
+        ]);
+
+        expect(getRateLimitPolicy(budget)).toBe('mfa-challenge');
+        expect(getRateLimitPolicy(tooSoon('RATE_LIMITED', 5))).toBeUndefined();
+        expect(getRateLimitPolicy(new Error('network'))).toBeUndefined();
+    });
+});
+
+describe('getRateLimitWait', () => {
+    it('reads the wait of a RATE_LIMITED refusal, and of nothing else', () => {
+        expect(getRateLimitWait(tooSoon('RATE_LIMITED', 90))).toBe(90);
+        expect(getRateLimitWait(tooSoon('CONFLICT', 90))).toBeUndefined();
+    });
+});
+
+describe('isTwoFactorOff', () => {
+    it('is true for the stop`s own code only', () => {
+        expect(
+            isTwoFactorOff(aProblem(422, [{ code: 'TWO_FACTOR_FACTORS_OFF', message: 'x' }]))
+        ).toBe(true);
+        expect(isTwoFactorOff(aProblem(422, [{ code: 'VALIDATION', message: 'x' }]))).toBe(false);
+        expect(isTwoFactorOff(undefined)).toBe(false);
     });
 });

@@ -67,6 +67,28 @@ describe('useLeaveGuard', () => {
         expect(confirm).toHaveBeenCalledTimes(1);
     });
 
+    it('asks in the caller`s own words when given them, and in the default ones for any left out', async () => {
+        scope.stop();
+        scope = effectScope();
+        scope.run(() =>
+            useLeaveGuard(dirty, () => signedIn, undefined, {
+                title: 'Leave without saving your codes?',
+                confirmLabel: 'Leave anyway'
+            })
+        );
+        dirty.value = true;
+
+        await registered.guard?.();
+
+        expect(confirm).toHaveBeenCalledWith(
+            expect.objectContaining({
+                title: 'Leave without saving your codes?',
+                confirmLabel: 'Leave anyway',
+                cancelLabel: expect.any(String) as string
+            })
+        );
+    });
+
     it('lets a dirty form leave when the viewer accepts', async () => {
         dirty.value = true;
 
