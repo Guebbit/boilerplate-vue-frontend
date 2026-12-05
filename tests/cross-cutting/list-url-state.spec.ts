@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * A paged list keeps its filters and page in the URL, through the one composable that does it.
  *

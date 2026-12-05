@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * The five places that must agree about which Cypress specs exist.
  *

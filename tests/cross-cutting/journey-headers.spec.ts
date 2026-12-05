@@ -1,17 +1,17 @@
 /**
- * Every cross-module e2e spec says which modules it needs, so `npm run demo:remove` can delete it
- * with them.
+ * Every cross-module e2e spec says which modules it needs, so removing a module by hand can find
+ * the specs that go with it.
  *
  * `tests/e2e/specs/journeys/` walks several modules at once, so no module folder owns its specs.
- * Without a `// requires-module: a, b` line (or `none`) a journey would survive the strip and then
- * fail on a module that is gone. The checker's own cases live in
- * `tests/unit/scripts/demo/demo-remove-tests.spec.ts`; this runs it on the real tree.
+ * Without a `// requires-module: a, b` line (or `none`) a journey hides what it borrows. The
+ * checker's own cases live in `tests/unit/scripts/spec-headers.spec.ts`; this runs it on the real
+ * tree.
  */
 import { describe, expect, it } from 'vitest';
 import { globSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { headerProblems, scannedSpecFiles } from '../../scripts/demo/demo-remove-tests';
+import { headerProblems, scannedSpecFiles } from '../../scripts/spec-headers';
 import { moduleTiers } from '../../scripts/module-manifest';
 
 /** The repo root, two levels above this file. */

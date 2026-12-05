@@ -3,7 +3,7 @@
  * Typed factories for the `users` module's contract entities: `aUser` and its `UserActions` flags.
  * Typed against the generated contract types and parsed through `GetUserByIdResponse`, so a value
  * a spec overrides with one the contract refuses fails at the factory; the result is the original
- * object, never the parse. Deleted with the module (`demo:remove` reads the header).
+ * object, never the parse. Deleted with the module (its header names it).
  */
 import { GetUserByIdResponse } from '@api/schemas';
 import { contractBody } from './orval-fixture-schema.ts';

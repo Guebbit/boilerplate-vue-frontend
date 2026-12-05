@@ -41,7 +41,7 @@ const runs = Number(process.env.LIGHTHOUSE_RUNS ?? '3');
 /** `LIGHTHOUSE_MODE`, default `compare`. */
 const mode: Mode = process.env.LIGHTHOUSE_MODE === 'measure' ? 'measure' : 'compare';
 
-/** Every case: the modules' own files (found by glob, so `demo:remove` takes them) plus the site's. */
+/** Every case: the modules' own files (found by glob, so deleting a module takes them) plus the site's. */
 const discoverCases = (): Promise<LighthouseCase[]> =>
     Promise.all(
         readdirSync('src/modules')

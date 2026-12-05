@@ -36,7 +36,7 @@ declare module '@/infrastructure/utils/logger.ts' {
  * entry and every screen disappear for anyone the server's rules do not let in; the one public
  * route needs neither.
  *
- * It is `tier:core` (its `module.yaml`), so `npm run demo:remove` leaves it standing unless `--modules notes` names it.
+ * It is `tier:core` (its `module.yaml`), so every tier carries it.
  *
  * Subdomain: none. It is the template a domain is copied from, not a subdomain.
  *

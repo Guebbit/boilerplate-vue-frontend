@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * `eslint-suppressions.json` freezes today's hits of the UI-guideline rules (`local/field-autofill`
  * and its siblings) so a NEW hit fails while an old one waits for the fix pass. The list may only

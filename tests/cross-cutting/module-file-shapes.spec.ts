@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * A form schema restates no bound the contract declares.
  *

@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * @module
  * The navigation bar marks exactly one entry as the page you are on (`aria-current="page"`), on

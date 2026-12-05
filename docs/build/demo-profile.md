@@ -8,7 +8,7 @@ audience: [developer]
 Run the app against a real, seeded, disposable backend with one command.
 
 ::: tip Mechanism here, domain on its module page
-The seeded backend, the profile and the commands are here. The `notes` **module** — the small domain written to be copied, which `npm run demo:remove` leaves standing unless `--modules notes` names it — is explained in [Adding & deleting a domain](../understand/modules-adding-and-deleting.md#adding-and-deleting-a-domain).
+The seeded backend, the profile and the commands are here. The `notes` **module** — the small domain written to be copied, which every tier carries — is explained in [Adding & deleting a domain](../understand/modules-adding-and-deleting.md#adding-and-deleting-a-domain).
 :::
 
 Development and the fast e2e suite run against the paired backend's **demo profile** — the real API, booted self-contained and disposable:
