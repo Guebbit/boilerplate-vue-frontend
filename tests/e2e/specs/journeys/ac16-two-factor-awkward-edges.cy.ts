@@ -2,10 +2,10 @@
 /**
  * @module
  * AC16 · Two-factor, the awkward edges. A fresh signup cannot arm email 2FA until the address is
- * proved, and the panel says why in the server's words. Once verified, replacing the factor and
- * then cancelling leaves the panel telling the truth. At login the resend button counts down,
+ * proved, and the panel says why in the server's words. Once verified, an armed email offers no
+ * Replace (its code goes to the same address either way). At login the resend button counts down,
  * the sixth wrong guess is refused, and a challenge that has expired disables its submit and
- * shows the way back.
+ * shows the way back. A step-up on an email-2FA account mails itself the code from its prompt.
  *
  * Needs a mailbox for the verification link and every code. NOT covered: an email-only user
  * turning 2FA off without spending a backup code. The prompt has no "send code" and no endpoint
@@ -31,6 +31,9 @@ const PAST_RESEND_COOLDOWN_MS = 31_000;
 /** Wrong guesses one login challenge tolerates (`NODE_MFA_CHALLENGE_MAX`). */
 const GUESSES_ALLOWED = 5;
 
+/** Past the sensitive window (900 s, `NODE_REAUTH_TIME_SENSITIVE`) that guards an address change. */
+const PAST_SENSITIVE_MS = 1_000_000;
+
 /** Longer than the challenge's own 10-minute life. */
 const PAST_CHALLENGE_MS = 11 * 60_000;
 
@@ -51,6 +54,22 @@ const armEmailFromPanel = (mintsBackupCodes: boolean): void => {
         dismissBackupCodes();
     }
     cy.get('[data-test=two-factor-armed]').should('exist');
+};
+
+/**
+ * From a signed-up, unverified account: opens the mailed verification link, signs in again and arms
+ * email 2FA from the profile panel.
+ */
+const verifyAndArmEmail = (): void => {
+    cy.logout();
+    cy.emailTo(EMAIL).then((email) => {
+        cy.visit(mailedLinkUrl(email));
+    });
+    cy.get('[data-test=verify-submit]').click();
+    cy.get('#home-page').should('exist');
+    signInWith(EMAIL, PASSWORD);
+    cy.visit('/en/profile');
+    armEmailFromPanel(true);
 };
 
 /**
@@ -97,7 +116,7 @@ describe('AC16 · Two-factor, the awkward edges', () => {
         cy.visit('/en');
     });
 
-    it('an unverified account is told why, a canceled replace shows the truth, and the challenge has its limits', () => {
+    it('an unverified account is told why, an armed email offers no Replace, and the challenge has its limits', () => {
         cy.skipUnlessMailbox();
 
         cy.step('a new customer opens the 2FA panel before proving the address');
@@ -107,43 +126,15 @@ describe('AC16 · Two-factor, the awkward edges', () => {
         cy.get('[data-test=two-factor-add-email]').should('not.exist');
 
         cy.step('verifies the address through the mailed link, then arms email 2FA');
-        cy.logout();
-        cy.emailTo(EMAIL).then((email) => {
-            cy.visit(mailedLinkUrl(email));
-        });
-        cy.get('[data-test=verify-submit]').click();
-        cy.get('#home-page').should('exist');
-        signInWith(EMAIL, PASSWORD);
-        cy.visit('/en/profile');
+        verifyAndArmEmail();
         cy.get('[data-test=two-factor-unavailable]').should('not.exist');
-        armEmailFromPanel(true);
 
-        cy.step(
-            'replacing it names the method, and asks for a code: an email-only account mails itself one'
-        );
-        cy.get('[data-test=two-factor-replace-email]').should('contain.text', 'Email');
-        cy.get('[data-test=two-factor-replace-email]').click();
-        cy.get('[data-test=app-dialog-confirm]').click();
-        cy.get('[data-test=two-factor-code-prompt-input] input').type('000000');
-        cy.get('[data-test=two-factor-code-prompt-submit]').click();
-        cy.get('[data-test=two-factor-code-prompt-error]').should('not.be.empty');
-        cy.get('[data-test=two-factor-enroll]').should('not.exist');
-        cy.get('[data-test=two-factor-code-prompt-send]').click();
-        cy.get('[data-test=two-factor-code-prompt-input] input').clear();
-        cy.typeMailedTwoFactorCode(EMAIL, '[data-test=two-factor-code-prompt-input] input');
-        cy.get('[data-test=two-factor-code-prompt-submit]').click();
+        cy.step('an armed email has no Replace: its code goes to the same address either way');
+        cy.get('[data-test=two-factor-replace-email]').should('not.exist');
+        cy.get('[data-test=two-factor-remove-email]').should('exist');
 
-        cy.step('cancelling the enrolment shows what the server holds');
-        cy.get('[data-test=two-factor-enroll]').should('be.visible');
-        // Cancel only once the setup has answered: that call is what disarms the old factor.
-        cy.get('[data-test=two-factor-resend]').should('be.visible');
-        cy.get('[data-test=two-factor-enroll-cancel]').click();
-        cy.get('[data-test=two-factor-armed]').should('not.exist');
-        cy.get('[data-test=two-factor-add-email]').should('exist');
-
-        cy.step('arming it again, once the code-sending cooldown has passed');
+        cy.step('the code-sending cooldown of the arming has passed before the login asks for one');
         letTimePass(PAST_RESEND_COOLDOWN_MS);
-        armEmailFromPanel(false);
 
         cy.step('at login: send a code, and the resend button is locked with a countdown');
         cy.logout();
@@ -201,5 +192,37 @@ describe('AC16 · Two-factor, the awkward edges', () => {
 
         cy.step('and the account holder was told, out of band');
         expectChangeNoticeMailed(EMAIL);
+    });
+
+    it('an email-2FA account mails itself the code a step-up asks for, and a canceled prompt sends none', () => {
+        cy.skipUnlessMailbox();
+        cy.skipUnlessDemo();
+
+        cy.step('an account with email 2FA, its fresh-login window lapsed');
+        signUp(EMAIL, PASSWORD);
+        verifyAndArmEmail();
+        cy.travel(PAST_SENSITIVE_MS);
+
+        cy.step('changing the address asks for the password and a code');
+        cy.visit('/en/profile');
+        cy.get('[data-test=profile-new-email] input')
+            .should('not.be.disabled')
+            .type('awkward.edges.new@example.com');
+        cy.get('[data-test=profile-email-change-submit]').click();
+        cy.get('[data-test=reauth-dialog-otp]').should('exist');
+
+        cy.step('"Email me a code" needs the password first, then mails the code');
+        cy.get('[data-test=reauth-dialog-email-code]').should('be.disabled');
+        cy.get('[data-test=reauth-dialog-password] input').type(PASSWORD);
+        cy.get('[data-test=reauth-dialog-email-code]').click();
+        cy.typeMailedTwoFactorCode(EMAIL, '[data-test=reauth-dialog-otp] input');
+
+        cy.step('password plus the mailed code carries the change on');
+        cy.get('[data-test=reauth-dialog-submit]').click();
+        cy.get('[data-test=reauth-dialog]').should('not.exist');
+        cy.get('[data-test=pending-email-notice]').should(
+            'contain.text',
+            'awkward.edges.new@example.com'
+        );
     });
 });

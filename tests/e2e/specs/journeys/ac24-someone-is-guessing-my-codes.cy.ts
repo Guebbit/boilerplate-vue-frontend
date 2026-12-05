@@ -5,9 +5,10 @@
  * account as a whole tolerates ten across challenges. The tenth sets a 15-minute lock and mails
  * the owner, and while it holds even a right code is refused. A password reset lifts it.
  *
- * Starts from the seeded `twoFactor` persona (email 2FA armed, backup codes known). The right
- * code used to prove the lock is a backup code, because it can be spent without a mailbox read;
- * the lock mail needs one. The fifteen-minute expiry of the lock is pinned by the backend's
+ * Starts from the seeded `twoFactor` persona (email 2FA armed, backup codes known). Each
+ * challenge first asks for the emailed code: a wrong guess only counts when a real code was there
+ * to compare. The right code used to prove the lock is a backup code, because it can be spent
+ * without a mailbox read; the lock mail needs one. The fifteen-minute expiry of the lock is pinned by the backend's
  * integration test, not walked here.
  */
 import {
@@ -33,6 +34,17 @@ const LOCKED_SUBJECT = 'Your two-factor checks are locked';
  */
 const watchGuesses = (): void => {
     cy.intercept('POST', '**/account/login/2fa').as('guess');
+    cy.intercept('POST', '**/account/login/2fa/send').as('send');
+};
+
+/**
+ * Asks for the emailed code, the way the challenge page does, and waits for it to be sent. A wrong
+ * guess is only counted against the account when a real code was there to compare it with, so the
+ * guesses that follow must come after this.
+ */
+const requestCode = (): void => {
+    cy.get('[data-test=two-factor-challenge-send]').click();
+    cy.wait('@send').its('response.statusCode').should('equal', 200);
 };
 
 /**
@@ -64,6 +76,7 @@ describe('AC24 · Someone is guessing my codes', () => {
             cy.step('five wrong guesses are answered as wrong, the sixth is refused outright');
             loginToChallenge(account);
             watchGuesses();
+            requestCode();
             for (let attempt = 1; attempt <= GUESSES_ALLOWED; attempt += 1) guessWrong(422);
             guessWrong(429);
             cy.get('[data-test=two-factor-challenge-locked-out]').should('not.be.empty');
@@ -71,7 +84,12 @@ describe('AC24 · Someone is guessing my codes', () => {
             cy.step('a new challenge starts the count again, but the account remembers');
             cy.get('[data-test=two-factor-challenge-back-to-login]').click();
             loginToChallenge(account);
-            for (let attempt = 1; attempt <= GUESSES_ALLOWED; attempt += 1) guessWrong(422);
+            requestCode();
+            for (let attempt = 1; attempt < GUESSES_ALLOWED; attempt += 1) guessWrong(422);
+
+            cy.step('the tenth wrong code is itself refused, and the page names the wait');
+            guessWrong(429);
+            cy.get('[data-test=two-factor-challenge-locked-out]').should('contain.text', 'Wait');
 
             cy.step('the owner is told, with the length of the lock');
             cy.emailTo(account.email, byTemplate('account.two-factor-locked')).then((mail) => {

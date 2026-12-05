@@ -25,7 +25,12 @@ sweepVisual('account', [
  * time, and the clock freeze covers only the browser. A consultation row carries the time of a
  * staff read.
  */
-const PROFILE_REDACT = ['[data-test=profile-about] dd', '[data-test=consultation-row]'];
+const PROFILE_REDACT = ['[data-test=profile-about] dd'];
+
+/**
+ * Consultation rows only exist once staff has read this profile, so a fresh demo may have none.
+ */
+const PROFILE_REDACT_IF_PRESENT = ['[data-test=consultation-row]'];
 
 sweepVisual(
     'account — signed in',
@@ -35,7 +40,8 @@ sweepVisual(
             name: 'profile, 2FA panel off',
             route: '/en/profile',
             readySelector: '#profile-page',
-            redact: PROFILE_REDACT
+            redact: PROFILE_REDACT,
+            redactIfPresent: PROFILE_REDACT_IF_PRESENT
         },
         {
             /**
@@ -59,7 +65,8 @@ sweepVisual(
                 cy.get('[data-test=two-factor-backup-codes]').should('be.visible');
             },
             // Freshly random on every enrollment — the layout is what this screen pins.
-            redact: ['[data-test=backup-codes-list] li', ...PROFILE_REDACT]
+            redact: ['[data-test=backup-codes-list] li', ...PROFILE_REDACT],
+            redactIfPresent: PROFILE_REDACT_IF_PRESENT
         }
     ],
     'user'

@@ -12,9 +12,8 @@ export default {
 /**
  * @module
  * The Home page: an empty shell that renders whatever modules contribute to the `home` slot.
- * With none, the page is the layout hero (`home-page.page-title`) and nothing else; `shop`
- * puts the storefront landing here. In development the page also wears the panel of what the
- * core does.
+ * With none, the page is the layout hero (`home-page.page-title`) and nothing else; a module
+ * puts its landing here. In development the page also wears the panel of what the core does.
  */
 import { defineAsyncComponent } from 'vue';
 import type { Component } from 'vue';

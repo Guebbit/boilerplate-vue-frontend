@@ -108,7 +108,7 @@ export const formatDeadline = (value?: string | null) =>
     });
 
 /**
- * A plain calendar day (`YYYY-MM-DD`: a promise date the server already resolved on the shop's
+ * A plain calendar day (`YYYY-MM-DD`: a promise date the server already resolved on the server's
  * calendar), printed as that same day, numeric and with no time. Read as UTC so the browser's zone
  * can never move it a day; {@link formatDate} would show the day before west of UTC.
  *

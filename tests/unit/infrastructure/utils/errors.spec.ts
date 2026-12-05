@@ -2,6 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import {
     getErrorMessage,
+    hasErrorCode,
     rethrowUnlessAbsent,
     absentIs,
     isPreconditionFailed,
@@ -161,6 +162,32 @@ describe('isTransportFailure', () => {
      */
     it('treats a numeric zero status as a transport failure, not an answer', () => {
         expect(isTransportFailure({ status: 0 })).toBe(true);
+    });
+});
+
+describe('hasErrorCode', () => {
+    it('is true when the answer carries one of the codes, among others', () => {
+        expect(
+            hasErrorCode(
+                { status: 409, errors: [{ code: 'OTHER' }, { code: 'PAYMENT_ALREADY_SETTLED' }] },
+                'PAYMENT_ALREADY_SETTLED',
+                'ANOTHER_CODE'
+            )
+        ).toBe(true);
+    });
+
+    it('is false for an answer with a different code', () => {
+        expect(hasErrorCode({ status: 409, errors: [{ code: 'OTHER' }] }, 'WANTED')).toBe(false);
+    });
+
+    it.each([
+        ['an answer with no errors', { status: 409 }],
+        ['an errors list that is not a list', { status: 409, errors: 'WANTED' }],
+        ['an error with no code', { status: 409, errors: [{ message: 'WANTED' }] }],
+        ['a lost connection', { status: 0 }],
+        ['no envelope at all', undefined]
+    ])('is false for %s', (_case, error) => {
+        expect(hasErrorCode(error, 'WANTED')).toBe(false);
     });
 });
 

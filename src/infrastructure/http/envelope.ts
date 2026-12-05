@@ -9,7 +9,7 @@
  * refusal arrives in it, and none of it is the session's business.
  */
 
-import type { ErrorCode } from '@api/error-codes';
+import { ERROR_CODES, type ErrorCode } from '@api/error-codes';
 import { parseJsonSafe } from '@/infrastructure/utils/safe-storage.ts';
 
 /**
@@ -75,3 +75,36 @@ export const getRetryAfter = (value: unknown, code: ErrorCode): number | undefin
     if (actual !== code || !isObjectRecord(details)) return undefined;
     return typeof details.retryAfter === 'number' ? details.retryAfter : undefined;
 };
+
+/**
+ * Reads `details.policy` off a rate-limit refusal — the name of the limiter that answered, so a
+ * screen can tell a spent per-challenge budget (`mfa-challenge`) from the per-account lock, which
+ * carries none.
+ *
+ * @param value - Whatever a `.catch` caught, still unknown at this boundary.
+ * @returns The limiter's policy name, or `undefined` when the refusal names none.
+ */
+export const getRateLimitPolicy = (value: unknown): string | undefined => {
+    const { details } = getFirstApiError(value) ?? {};
+    if (!isObjectRecord(details)) return undefined;
+    return typeof details.policy === 'string' ? details.policy : undefined;
+};
+
+/**
+ * Whether a refusal is the 2FA stop: too many wrong codes in a row switched the app and emailed
+ * codes off, and only a backup code works until one is used.
+ *
+ * @param value - Whatever a `.catch` caught, still unknown at this boundary.
+ */
+export const isTwoFactorOff = (value: unknown): boolean =>
+    getFirstApiError(value)?.code === ERROR_CODES.TWO_FACTOR_FACTORS_OFF;
+
+/**
+ * The wait a rate-limit refusal asks for, in seconds: a spent budget and the 2FA wrong-code lock
+ * both answer `RATE_LIMITED` with `details.retryAfter`.
+ *
+ * @param value - Whatever a `.catch` caught, still unknown at this boundary.
+ * @returns The seconds to wait, or `undefined` when the refusal names none.
+ */
+export const getRateLimitWait = (value: unknown): number | undefined =>
+    getRetryAfter(value, ERROR_CODES.RATE_LIMITED);

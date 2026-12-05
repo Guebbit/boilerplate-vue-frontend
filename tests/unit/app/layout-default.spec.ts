@@ -174,7 +174,14 @@ describe('LayoutDefault — the footer links', () => {
         // A build without `account` and `site`: the terms, privacy and legal routes are not there.
         const shellOnly = createRouter({
             history: createMemoryHistory(),
-            routes: [{ path: '/plain', name: 'Plain', component: leaf('plain content') }]
+            routes: [
+                { path: '/plain', name: 'Plain', component: leaf('plain content') },
+                ...(['terms'] as const).map((page) => ({
+                    path: `/${page}`,
+                    name: staticPageRouteName(page),
+                    component: leaf(page)
+                }))
+            ]
         });
 
         return shellOnly.push('/plain').then(() => {
@@ -183,7 +190,7 @@ describe('LayoutDefault — the footer links', () => {
                 .findAll('a')
                 .map((link) => link.text());
 
-            expect(links).toEqual([]);
+            expect(links).toEqual(['Terms of service']);
         });
     });
 });
@@ -276,8 +283,8 @@ const DirtyStaff = defineComponent({
     }
 });
 
-/** What the staff page asks of a person: the right to see orders. */
-const ORDERS = { tenant: [['display', 'Note']], platform: [] };
+/** What the staff page asks of a person: the right to see notes. */
+const NOTES = { tenant: [['display', 'Note']], platform: [] };
 
 /** A router whose pages the layout can leave or keep, with the Home and Login it redirects to. */
 const pagesRouter = () =>
@@ -369,7 +376,7 @@ describe('LayoutDefault — the person on the page changes', () => {
     it('takes a page the new person may not be on off the screen, and replaces to the verdict', async () => {
         const pages = pagesRouter();
         become('a');
-        useSessionStore().setAbilities(ORDERS);
+        useSessionStore().setAbilities(NOTES);
         await pages.push('/en/staff');
         const wrapper = mountOn(pages);
         expect(wrapper.find('[data-test=staff-page]').exists()).toBe(true);
@@ -387,7 +394,7 @@ describe('LayoutDefault — the person on the page changes', () => {
     it('asks the new person nothing about the values of a page they may not be on', async () => {
         const pages = pagesRouter();
         become('a');
-        useSessionStore().setAbilities(ORDERS);
+        useSessionStore().setAbilities(NOTES);
         await pages.push('/en/staff');
         const wrapper = mountOn(pages);
         useSessionStore().setAbilities({ tenant: [], platform: [] });
@@ -403,7 +410,7 @@ describe('LayoutDefault — the person on the page changes', () => {
     it('closes the question the rules change asked, in the order a token refresh gives', async () => {
         const pages = pagesRouter();
         become('a');
-        useSessionStore().setAbilities(ORDERS);
+        useSessionStore().setAbilities(NOTES);
         await pages.push('/en/staff');
         const wrapper = mountOn(pages);
 
@@ -425,7 +432,7 @@ describe('LayoutDefault — the person on the page changes', () => {
     it('still asks the SAME person who loses the right on a dirty page, and Stay keeps it', async () => {
         const pages = pagesRouter();
         become('a');
-        useSessionStore().setAbilities(ORDERS);
+        useSessionStore().setAbilities(NOTES);
         await pages.push('/en/staff');
         const wrapper = mountOn(pages);
 

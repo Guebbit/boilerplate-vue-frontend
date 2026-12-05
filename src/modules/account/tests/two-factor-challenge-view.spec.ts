@@ -166,6 +166,92 @@ describe('TwoFactorChallenge — the way back to login', () => {
             });
     });
 
+    it('a spent per-challenge budget says to sign in again, naming no wait', () => {
+        const store = useAccountTwoFactorStore();
+        store.beginLoginChallenge(
+            challengeExpiring(new Date(Date.now() + 300_000).toISOString()),
+            false
+        );
+        vi.spyOn(store, 'submitLoginCode').mockRejectedValue(
+            aProblem(429, [
+                { code: 'RATE_LIMITED', message: 'Too many', details: { policy: 'mfa-challenge' } }
+            ])
+        );
+        const wrapper = mountChallenge();
+
+        return wrapper
+            .get('[data-test=two-factor-challenge-code] input')
+            .setValue('000000')
+            .then(() => wrapper.get('form').trigger('submit'))
+            .then(flushPromises)
+            .then(() => {
+                const text = wrapper.get('[data-test=two-factor-challenge-locked-out]').text();
+                expect(text).toContain('Too many wrong codes');
+                expect(text).not.toMatch(/minute/);
+            });
+    });
+
+    it.each([
+        [60, 'Wait 1 minute'],
+        [125, 'Wait 3 minutes']
+    ])('the account lock of %i s says the wait in whole minutes, rounded up', (seconds, words) => {
+        const store = useAccountTwoFactorStore();
+        store.beginLoginChallenge(
+            challengeExpiring(new Date(Date.now() + 300_000).toISOString()),
+            false
+        );
+        vi.spyOn(store, 'submitLoginCode').mockRejectedValue(
+            aProblem(429, [
+                {
+                    code: 'RATE_LIMITED',
+                    message: 'Locked',
+                    details: { policy: 'mfa', retryAfter: seconds }
+                }
+            ])
+        );
+        const wrapper = mountChallenge();
+
+        return wrapper
+            .get('[data-test=two-factor-challenge-code] input')
+            .setValue('000000')
+            .then(() => wrapper.get('form').trigger('submit'))
+            .then(flushPromises)
+            .then(() => {
+                expect(wrapper.get('[data-test=two-factor-challenge-locked-out]').text()).toContain(
+                    words
+                );
+            });
+    });
+
+    it('the factors-off answer keeps the form and turns the backup-code mode on', () => {
+        const store = useAccountTwoFactorStore();
+        store.beginLoginChallenge(
+            challengeExpiring(new Date(Date.now() + 300_000).toISOString()),
+            false
+        );
+        vi.spyOn(store, 'submitLoginCode').mockRejectedValue(
+            aProblem(422, [{ code: 'TWO_FACTOR_FACTORS_OFF', message: 'Use a backup code.' }])
+        );
+        const wrapper = mountChallenge();
+
+        return wrapper
+            .get('[data-test=two-factor-challenge-code] input')
+            .setValue('000000')
+            .then(() => wrapper.get('form').trigger('submit'))
+            .then(flushPromises)
+            .then(() => {
+                expect(store.challenge).toBeDefined();
+                expect(
+                    wrapper
+                        .get('[data-test=two-factor-challenge-code] input')
+                        .attributes('inputmode')
+                ).toBe('text');
+                expect(
+                    wrapper.get('[data-test=two-factor-challenge-submit-error]').text()
+                ).toContain('Use a backup code.');
+            });
+    });
+
     it('a wrong code (422) is not terminal: the form stays for another try', () => {
         const store = useAccountTwoFactorStore();
         store.beginLoginChallenge(

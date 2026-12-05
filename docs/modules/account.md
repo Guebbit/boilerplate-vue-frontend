@@ -220,6 +220,22 @@ dialog to render, `enrollable` says whether to offer an "Add" button, and an unr
 string falls back to itself as its own label — so a method a deployment adds later needs no code
 change here.
 
+### Setting up a method, and keeping the backup codes
+
+The profile panel (`ProfileTwoFactor.vue`) starts an enrolment, `TwoFactorEnroll.vue` confirms it.
+
+- **Replace.** An armed authenticator app offers "Replace": the new secret waits beside the working
+  one, which keeps signing in until the confirm swaps them, so cancelling loses nothing. An armed
+  email has no Replace (its code goes to the same address either way), only remove. A pending email
+  code is resent through `POST /account/2fa/methods/email/send`, with the server's own cooldown.
+- **The codes screen.** Backup codes are shown once, from a component-local ref and never the
+  store. The screen offers Copy and a Download (a text file built in the browser), and leaving the
+  page before the "I saved them" box is ticked asks first, in its own words: the codes are never
+  shown again (`useLeaveGuard` takes optional wording for exactly this).
+- **A refresh that fails never undoes a write.** After a confirm, regenerate, remove or disable the
+  store re-reads the status; if that read fails, the write's own answer still resolves, so the
+  codes still show and a retry mints no second set. The failure is a toast.
+
 ### Step-up re-authentication
 
 The backend gates its most dangerous routes behind **freshness**, not just authentication: a valid
@@ -267,6 +283,20 @@ same `401 REAUTH_REQUIRED` with `details.methods: ['otp']`. The interceptor hand
 prompt (`requiredMethods`), and the dialog adds a second-factor code field beside the first proof;
 both go in one `reauth()` call, `{ method: 'password', password, otp }`. The field appears only when
 the server asked for it, never from a guess about the profile.
+
+That field has two helpers. A switch types a **backup code** instead of an app code (a text input
+rather than the number pad), and an account whose armed factor mails its code gets an **"Email me a
+code"** button: it proves the password alone first (every time, resend included), then mails the
+code and focuses the field. The password stays typed for the final Confirm. A prompt canceled, or a
+person who left, before the password proof answered sends no mail; a `429` greys the button for the
+server's `retryAfter`. The button needs the status read (`GET /account/2fa`) and is hidden while
+`factorsOff` is `true`, since an emailed code would not work then. An account with no password has
+no such button: the dialog says so and points to a backup code, or a fresh sign-in.
+
+Too many wrong codes end in two different `429`s, told apart by `details.policy`: `mfa-challenge`
+(this login's own guess budget: sign in again) and the account's wrong-code lock (wait the
+`retryAfter` in whole minutes, rounded up, then sign in again). A `422 TWO_FACTOR_FACTORS_OFF` is
+the stop after 100 wrong codes in a row: the page keeps its form and switches it to a backup code.
 
 A wrong answer is a 422 and the dialog says "code" or "password" by the method on show (with a code
 field on show it shows the server's own sentence, which says which proof was wrong); it stays

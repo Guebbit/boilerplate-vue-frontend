@@ -9,7 +9,7 @@
 import { ref, computed } from 'vue';
 import { defineStore } from 'pinia';
 import { useSessionStore } from '@/infrastructure/session.ts';
-import { useStructureRestApi } from '@guebbit/vue-toolkit';
+import { useNotificationsStore, useStructureRestApi } from '@guebbit/vue-toolkit';
 import { queryClient } from '@/infrastructure/query-client.ts';
 import { createRequestTickets } from '@/infrastructure/utils/request-ticket.ts';
 import { useResetOnViewerChange } from '@/infrastructure/utils/use-reset-on-viewer-change.ts';
@@ -26,6 +26,7 @@ import {
     RememberTier
 } from '@api';
 import { getRetryAfter } from '@/infrastructure/http/envelope.ts';
+import { notifyErrorMessages } from '@/infrastructure/utils/errors.ts';
 import { useCredentialStore } from './credential.ts';
 import { useCountdown } from '../composables/use-countdown.ts';
 import { useAccountProfileStore } from './profile.ts';
@@ -87,6 +88,11 @@ export const useAccountTwoFactorStore = defineStore('account-two-factor', () => 
         resourceKey: 'account-two-factor',
         queryClient
     });
+
+    /**
+     * Toast dispatcher, for a refresh that fails after a write that worked.
+     */
+    const { addMessage } = useNotificationsStore();
 
     /**
      * What this account has armed and could still add. `undefined` until {@link fetchStatus}
@@ -168,19 +174,26 @@ export const useAccountTwoFactorStore = defineStore('account-two-factor', () => 
         });
 
     /**
-     * Re-reads the status and the profile, then hands back the value a write produced. A named
-     * step so the write wrappers stay inside the nesting cap.
+     * Re-reads the status and the profile after a write, then hands back the value the write
+     * produced. The write's answer is the action's answer: a refresh that fails is toasted and
+     * never rejects it, because the write already happened — a confirm that armed 2FA must still
+     * show its backup codes, and a retried regenerate would mint a second set and send a second
+     * mail. A named step so the write wrappers stay inside the nesting cap.
      *
      * @param value - What the write returned.
-     * @returns A promise resolving with that same value once `status` and the profile are fresh.
+     * @returns A promise resolving with that same value, whether or not the refresh worked.
      */
     const refetchStatusThen = <T>(value: T) =>
-        Promise.all([fetchStatus(), refetchProfileThen(value)]).then(() => value);
+        Promise.all([fetchStatus(), refetchProfileThen(value)])
+            .then(() => value)
+            .catch((error: unknown) => {
+                notifyErrorMessages(addMessage, error);
+                return value;
+            });
 
     /**
-     * Begins — or restarts — enrollment of one method. Calling this on an already-armed method
-     * disarms it and starts over; the caller (`TwoFactorEnroll.vue`) is the one that has to say so
-     * before the click reaches here.
+     * Begins — or restarts — enrollment of one method. On an armed authenticator app the new secret
+     * waits beside the working one until it is confirmed, so the old app keeps signing in.
      *
      * @param method - Wire name of the method to enroll, e.g. `'email'`, `'totp'`.
      * @param code - A code from an armed factor, or a backup code. Required once any factor is
@@ -236,8 +249,8 @@ export const useAccountTwoFactorStore = defineStore('account-two-factor', () => 
      * @param method - The method being confirmed.
      * @param code - The code read off the device or received through its channel.
      * @returns A promise resolving with the confirmation once the account status has been
-     *  refetched, so `status` never lags what the server just armed. Never cached here: a FIRST
-     *  factor's confirmation carries the one-time backup codes, so the caller holds the result in a
+     *  refetched, so `status` never lags what the server just armed. Never cached here: a confirmation
+     *  that mints codes carries the one-time backup codes, so the caller holds the result in a
      *  component-local ref (same idiom as {@link setupMethod}) instead of reading it off the store.
      */
     const confirmMethod = (method: string, code: string) =>
@@ -323,9 +336,8 @@ export const useAccountTwoFactorStore = defineStore('account-two-factor', () => 
     };
 
     /**
-     * Drops a pending enrollment and re-reads the account's status. Starting a setup disarms a
-     * method that was already armed, so walking away from it leaves the server's truth different
-     * from the list still on screen; only a re-read tells them apart.
+     * Drops a pending enrollment and re-reads the account's status. A replace that is canceled
+     * leaves the old app armed; the re-read keeps the list on screen true to what the server holds.
      *
      * @returns A promise resolving once `status` reflects what the server now holds.
      */

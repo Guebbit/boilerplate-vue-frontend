@@ -2,7 +2,7 @@
 /**
  * @module
  * A `pinned` navigation entry as the bar shows it: the glyph with its count badge, plus a short
- * live detail text (the cart's total) that hides on the narrowest screens. One accessible name
+ * live detail text (for example a cart's total) that hides on the narrowest screens. One accessible name
  * carries label, count and detail, so what a reader hears matches what a sighted visitor sees at
  * any width.
  */
@@ -75,7 +75,7 @@ const buttonProps = (tooltipProps: Record<string, unknown>) =>
     mergeProps(attributes, tooltipProps, { onFocus: openTooltipOnRealFocus, onBlur: closeTooltip });
 
 /**
- * The whole story in one name: "Cart: 3 items, €59.97". The visible detail is hidden below
+ * The whole story in one name, for example "Cart: 3 items, €59.97". The visible detail is hidden below
  * `sm`, and the badge is a number with no subject, so the name cannot rely on either.
  *
  * @returns The string used for `aria-label`.

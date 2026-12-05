@@ -64,7 +64,7 @@ export const useIdempotencyKey = (): IdempotencyKeyKeeper => {
 /** One operation's keepers, one per subject it can be asked about. */
 export interface IdempotencyKeysBySubject {
     /**
-     * The keeper for one subject (an order, a product, a return), made on first use.
+     * The keeper for one subject (a record), made on first use.
      *
      * @param subject - What the call is about: two calls about different subjects never share a key.
      * @returns That subject's keeper.
@@ -73,8 +73,8 @@ export interface IdempotencyKeysBySubject {
 }
 
 /**
- * Starts the keepers of one operation that is asked about many subjects (a refund of any order).
- * A single keeper would carry a key kept for order A into a call about order B, which the API
+ * Starts the keepers of one operation that is asked about many subjects (a write on any record).
+ * A single keeper would carry a key kept for record A into a call about record B, which the API
  * refuses as a reused key on a different request.
  *
  * @returns A lookup that hands out one keeper per subject.

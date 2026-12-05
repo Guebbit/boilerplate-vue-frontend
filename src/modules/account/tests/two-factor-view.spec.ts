@@ -30,6 +30,20 @@ vi.mock('@/ui/dialog.ts', () => ({
     useDialogStore: () => ({ confirm: () => Promise.resolve(true) })
 }));
 
+/**
+ * The three seams of the backup-codes screen, replaced by spies: the clipboard, the file save and
+ * the leave guard (which needs a router this suite does not mount).
+ */
+const { copySpy, saveSpy, guardSpy } = vi.hoisted(() => ({
+    copySpy: vi.fn(),
+    saveSpy: vi.fn(),
+    guardSpy: vi.fn()
+}));
+
+vi.mock('@/ui/composables/use-copy-to-clipboard.ts', () => ({ useCopyToClipboard: () => copySpy }));
+vi.mock('@/infrastructure/http/download.ts', () => ({ saveDownload: saveSpy }));
+vi.mock('@/ui/composables/use-leave-guard.ts', () => ({ useLeaveGuard: guardSpy }));
+
 /** Canned response per `METHOD /url` key, set by each test before it acts. */
 let responses: Record<string, unknown>;
 
@@ -238,7 +252,7 @@ describe('ProfileTwoFactor: replacing an armed method', () => {
         });
     });
 
-    it('a canceled replace re-reads the status, so the panel stops listing the disarmed method', () => {
+    it('a canceled replace keeps listing the app, which stays armed until the new one is confirmed', () => {
         const wrapper = mountPanel({
             enabled: true,
             methods: [ARMED_TOTP],
@@ -248,18 +262,12 @@ describe('ProfileTwoFactor: replacing an armed method', () => {
 
         return flushPromises()
             .then(() => {
-                // Starting the replace disarms the method on the server before anything is proved.
+                // The new secret waits beside the old one: the server still lists the app as armed.
                 responses['POST /account/2fa/methods/totp/setup'] = {
                     method: 'totp',
                     delivers: false,
                     secret: 'JBSWY3DPEHPK3PXP',
                     otpauthUri: 'otpauth://totp/x'
-                };
-                responses['GET /account/2fa'] = {
-                    enabled: false,
-                    methods: [],
-                    available: [{ method: 'totp', delivers: false, enrollable: true }],
-                    backupCodesRemaining: 0
                 };
                 return wrapper.get('[data-test=two-factor-replace-totp]').trigger('click');
             })
@@ -272,9 +280,23 @@ describe('ProfileTwoFactor: replacing an armed method', () => {
             )
             .then(flushPromises)
             .then(() => {
-                expect(wrapper.find('[data-test=two-factor-armed]').exists()).toBe(false);
-                expect(wrapper.find('[data-test=two-factor-add-totp]').exists()).toBe(true);
+                expect(wrapper.find('[data-test=two-factor-armed]').exists()).toBe(true);
+                expect(wrapper.find('[data-test=two-factor-replace-totp]').exists()).toBe(true);
             });
+    });
+
+    it('offers no Replace on an armed email: its code goes to the same address either way', () => {
+        const wrapper = mountPanel({
+            enabled: true,
+            methods: [{ method: 'email', delivers: true, enrolledAt: '2026-01-01T00:00:00Z' }],
+            available: [],
+            backupCodesRemaining: 3
+        });
+
+        return flushPromises().then(() => {
+            expect(wrapper.find('[data-test=two-factor-replace-email]').exists()).toBe(false);
+            expect(wrapper.find('[data-test=two-factor-remove-email]').exists()).toBe(true);
+        });
     });
 });
 
@@ -439,4 +461,152 @@ describe('ProfileTwoFactor: changing factors needs a factor', () => {
                 ).toBeNull();
             });
     });
+});
+
+describe('ProfileTwoFactor: the factors are off', () => {
+    const OFF = {
+        enabled: true,
+        methods: [{ method: 'email', delivers: true, enrolledAt: '2026-01-01T00:00:00Z' }],
+        available: [],
+        backupCodesRemaining: 3,
+        factorsOff: true
+    };
+
+    it('says so, and tells how to switch them back on', () => {
+        const wrapper = mountPanel(OFF);
+
+        return flushPromises().then(() => {
+            expect(wrapper.get('[data-test=two-factor-factors-off]').text()).toContain(
+                'backup code'
+            );
+        });
+    });
+
+    it('offers no "Email me a code" in the code prompt, since an emailed code would not work', () => {
+        const wrapper = mountPanel(OFF);
+
+        return flushPromises()
+            .then(() => wrapper.get('[data-test=two-factor-regenerate-codes]').trigger('click'))
+            .then(flushPromises)
+            .then(() => {
+                expect(
+                    document.body.querySelector('[data-test=two-factor-code-prompt-send]')
+                ).toBeNull();
+            });
+    });
+
+    it('shows no warning while they are on', () => {
+        const wrapper = mountPanel({ ...OFF, factorsOff: undefined });
+
+        return flushPromises().then(() => {
+            expect(wrapper.find('[data-test=two-factor-factors-off]').exists()).toBe(false);
+        });
+    });
+});
+
+/** Arms the first factor and lands on the codes screen; `afterConfirm` shapes the refresh. */
+const reachCodes = (afterConfirm: () => void = () => undefined) => {
+    mountPanel({
+        enabled: false,
+        methods: [],
+        available: [{ method: 'totp', delivers: false, enrollable: true }],
+        backupCodesRemaining: 0
+    });
+    return flushPromises()
+        .then(() => {
+            responses['POST /account/2fa/methods/totp/setup'] = {
+                method: 'totp',
+                delivers: false,
+                secret: 'JBSWY3DPEHPK3PXP',
+                otpauthUri: 'otpauth://totp/x'
+            };
+            return document.body
+                .querySelector<HTMLButtonElement>('[data-test=two-factor-add-totp]')
+                ?.click();
+        })
+        .then(flushPromises)
+        .then(() => {
+            responses['POST /account/2fa/methods/totp/confirm'] = {
+                method: 'totp',
+                backupCodes: ['aaa-111', 'bbb-222'],
+                backupCodesRemaining: 10
+            };
+            afterConfirm();
+            const codeInput = document.body.querySelector<HTMLInputElement>(
+                '[data-test=two-factor-enroll-code] input'
+            );
+            codeInput!.value = '123456';
+            return codeInput?.dispatchEvent(new Event('input'));
+        })
+        .then(flushPromises)
+        .then(() =>
+            document.body
+                .querySelector<HTMLButtonElement>('[data-test=two-factor-enroll-confirm]')
+                ?.click()
+        )
+        .then(flushPromises);
+};
+
+describe('TwoFactorBackupCodes: keeping the codes', () => {
+    beforeEach(() => {
+        copySpy.mockClear();
+        saveSpy.mockClear();
+        guardSpy.mockClear();
+    });
+
+    it('still shows the codes when the refresh after the confirm fails: 2FA is on, the codes must not vanish', () =>
+        reachCodes(() => {
+            responses['GET /account/2fa'] = {
+                __reject: aProblem(500, [{ code: 'INTERNAL_SERVER_ERROR', message: 'Down.' }])
+            };
+        }).then(() => {
+            expect(
+                document.body.querySelector('[data-test=backup-codes-list]')?.textContent
+            ).toContain('aaa-111');
+        }));
+
+    it('copies every code, one per line', () =>
+        reachCodes().then(() => {
+            document.body
+                .querySelector<HTMLButtonElement>('[data-test=backup-codes-copy]')
+                ?.click();
+
+            expect(copySpy).toHaveBeenCalledWith('aaa-111\nbbb-222');
+        }));
+
+    it('downloads the codes as one text file, named for this site and the day', () =>
+        reachCodes().then(async () => {
+            document.body
+                .querySelector<HTMLButtonElement>('[data-test=backup-codes-download]')
+                ?.click();
+
+            const file = saveSpy.mock.calls[0]?.[0] as File;
+            expect(file).toBeInstanceOf(File);
+            expect(file.name).toMatch(/^backup-codes-.+-\d{4}-\d{2}-\d{2}\.txt$/);
+            expect(await file.text()).toBe('aaa-111\nbbb-222\n');
+        }));
+
+    it('guards the leave with its own words while the codes are unconfirmed, and not after the tick', () =>
+        reachCodes()
+            .then(() => {
+                const call = guardSpy.mock.calls[0] as [
+                    { value: boolean },
+                    () => boolean,
+                    undefined,
+                    { title: string; message: string }
+                ];
+                const isDirty = call[0];
+                const words = call[3];
+                expect(isDirty.value).toBe(true);
+                expect(words.title).toBe('Leave without saving your codes?');
+                expect(words.message).toContain('never shown again');
+
+                document.body
+                    .querySelector<HTMLInputElement>('[data-test=backup-codes-confirm-saved] input')
+                    ?.click();
+                return flushPromises().then(() => isDirty.value);
+            })
+            .then((dirtyAfterTick) => {
+                expect(dirtyAfterTick).toBe(false);
+            }));
 });

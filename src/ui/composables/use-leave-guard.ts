@@ -22,6 +22,21 @@ export interface UseLeaveGuardReturn {
 }
 
 /**
+ * The wording of the question, for a caller whose loss is not "unsaved changes" — one-time backup
+ * codes that were never kept, say. Any part left out keeps its default.
+ */
+export interface LeaveGuardWords {
+    /** The dialog's title. */
+    title?: string;
+    /** The dialog's question. */
+    message?: string;
+    /** The button that leaves. */
+    confirmLabel?: string;
+    /** The button that stays. */
+    cancelLabel?: string;
+}
+
+/**
  * Guards one form against a leave that would lose typed values.
  *
  * @param isDirty - Whether the form differs from its baseline (`useStructureFormValidation().isDirty`).
@@ -29,12 +44,14 @@ export interface UseLeaveGuardReturn {
  *  composable must not): once it is over, a leave is forced, not chosen, and never asks.
  * @param commit - Called when an in-app leave would lose work: saves what it can, answers whether
  *  anything is still unsaved. `false` leaves without a question. A tab close never calls it.
+ * @param words - The question's own wording; absent, the generic "unsaved changes" one.
  * @returns See {@link UseLeaveGuardReturn}.
  */
 export const useLeaveGuard = (
     isDirty: Readonly<Ref<boolean>>,
     isSignedIn: () => boolean,
-    commit?: () => boolean
+    commit?: () => boolean,
+    words: LeaveGuardWords = {}
 ): UseLeaveGuardReturn => {
     const dialog = useDialogStore();
 
@@ -63,10 +80,10 @@ export const useLeaveGuard = (
         if (commit && !commit()) return true;
         return dialog
             .confirm({
-                title: translate('generic.unsaved-changes-title'),
-                message: translate('generic.unsaved-changes-message'),
-                confirmLabel: translate('generic.unsaved-changes-leave'),
-                cancelLabel: translate('generic.unsaved-changes-stay'),
+                title: words.title ?? translate('generic.unsaved-changes-title'),
+                message: words.message ?? translate('generic.unsaved-changes-message'),
+                confirmLabel: words.confirmLabel ?? translate('generic.unsaved-changes-leave'),
+                cancelLabel: words.cancelLabel ?? translate('generic.unsaved-changes-stay'),
                 color: 'warning'
             })
             .then((leave) => {

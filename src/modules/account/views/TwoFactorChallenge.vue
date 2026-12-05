@@ -15,7 +15,7 @@ export default {
  * `Login.vue` opened. Public route — the challenge token IS the credential, not a session — so a
  * visitor who lands here with none (a reload, a bookmarked URL) is bounced back to `Login`.
  */
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { RouterLink, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
@@ -26,6 +26,11 @@ import { useExpiryCountdown, useCountdownAnnouncement } from '../composables/use
 import { useMethodLabel } from '../composables/use-method-label.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { isRateLimited } from '@/infrastructure/utils/errors.ts';
+import {
+    getRateLimitPolicy,
+    getRateLimitWait,
+    isTwoFactorOff
+} from '@/infrastructure/http/envelope.ts';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 
@@ -103,10 +108,39 @@ const activeMethod = computed(() =>
 const usingBackupCode = ref(false);
 
 /**
- * Whether the challenge's guess budget ran out (a 429 on submit). Terminal: the challenge is
- * cleared, so this flag is what keeps the page up to say why and offer the way back.
+ * Whether a 429 on submit ended this challenge. Terminal: the challenge is cleared, so this flag is
+ * what keeps the page up to say why and offer the way back.
  */
 const lockedOut = ref(false);
+
+/**
+ * What the 429 was: the per-challenge guess budget (`mfa-challenge`: only a fresh login helps) or
+ * the per-account wrong-code lock (waiting helps).
+ */
+const lockKind = ref<'budget' | 'lock'>('budget');
+
+/**
+ * How long the account lock still runs, in whole minutes rounded up; `undefined` when the answer
+ * carried no wait.
+ */
+const lockMinutes = ref<number>();
+
+/**
+ * The words for {@link lockedOut}: today's "sign in again" for a spent budget, the wait for the
+ * account lock. No ticking countdown: a number that changes every second is not announced.
+ */
+const lockedMessage = computed(() => {
+    if (lockKind.value === 'budget') return t('two-factor-challenge-page.locked-out');
+    const minutes = lockMinutes.value;
+    return minutes === undefined
+        ? t('two-factor-challenge-page.locked-wait-unknown')
+        : t('two-factor-challenge-page.locked-wait', { count: minutes }, minutes);
+});
+
+/**
+ * The wrapper of the lock message, given focus when it appears so a screen reader reads it.
+ */
+const lockedAlert = ref<HTMLElement>();
 
 /**
  * The code being typed, submitted against the live challenge.
@@ -187,12 +221,21 @@ const handleSubmit = () => {
         .catch((error: unknown) => {
             reportSubmitError(error);
             /**
-             * A 429 on a guess is the per-challenge budget running out: no further code can
-             * work on this challenge, so it is dropped and the way out is a fresh login.
+             * The server's "off" answer names the way on: only a backup code works now.
+             */
+            if (isTwoFactorOff(error)) usingBackupCode.value = true;
+            /**
+             * A 429 on a guess ends this challenge, whichever limiter said it: the per-challenge
+             * budget (`mfa-challenge`) wants a fresh login, the account lock wants a wait first.
              */
             if (!isRateLimited(error)) return;
+            const seconds = getRateLimitWait(error);
+            lockKind.value = getRateLimitPolicy(error) === 'mfa-challenge' ? 'budget' : 'lock';
+            lockMinutes.value = seconds === undefined ? undefined : Math.ceil(seconds / 60);
             lockedOut.value = true;
             twoFactor.clearChallenge();
+            // eslint-disable-next-line @typescript-eslint/no-floating-promises -- nextTick only rejects if its callback throws, and this one cannot
+            void nextTick(() => lockedAlert.value?.focus());
         });
 };
 
@@ -204,11 +247,12 @@ onUnmounted(twoFactor.clearChallenge);
     <div v-if="challenge || lockedOut" id="two-factor-challenge-page">
         <v-card class="narrow-column max-w-md p-8">
             <template v-if="lockedOut">
-                <InlineErrorAlert
-                    :message="t('two-factor-challenge-page.locked-out')"
-                    class="mb-4"
-                    data-test="two-factor-challenge-locked-out"
-                />
+                <div ref="lockedAlert" tabindex="-1" class="mb-4">
+                    <InlineErrorAlert
+                        :message="lockedMessage"
+                        data-test="two-factor-challenge-locked-out"
+                    />
+                </div>
                 <RouterLink
                     :to="routerLinkI18n({ name: 'Login' })"
                     class="text-link block text-center text-sm underline"

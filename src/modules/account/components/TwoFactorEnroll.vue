@@ -54,7 +54,7 @@ const { method, initialSetup } = defineProps<{
 
 /**
  * Fires once enrollment either armed the method or was abandoned — the parent closes the dialog
- * either way. On success, carries the one-time backup codes when this armed the FIRST factor
+ * either way. On success, carries the one-time backup codes when the account held none as the method was armed
  * (`undefined` otherwise) — held here only long enough to hand off, never in the store, same
  * "never park a secret in a store" idiom as `api-keys`/`webhooks`.
  */
@@ -101,8 +101,8 @@ const onAmbientError = useAmbientError();
 const closeAndClear = () => {
     emit('close');
     /**
-     * Re-read the status too: a replace disarms the method before its new code is proved, so a
-     * cancel would otherwise leave the panel listing a factor the server no longer holds.
+     * Re-read the status too, so the panel stays true to what the server holds: a replace that is
+     * canceled leaves the old app armed, and the re-read keeps it listed.
      */
     twoFactor.abandonSetup().catch(onAmbientError);
 };
@@ -181,15 +181,16 @@ const code = ref('');
 const { message: codeError, report: reportCodeError, clear: clearCodeError } = useBlockingError();
 
 /**
- * Re-sends a delivered method's code — calling `setup` again, exactly as the initial send did;
- * the contract makes no distinction between "send" and "resend" for enrollment.
+ * Re-sends a delivered method's code through `send`, never `setup` again: once any factor is armed
+ * `setup` asks for a code of its own, so a second method could not resend through it. `send` also
+ * serves a pending enrolment, within the same cooldown and hourly budget.
  */
 const handleResend = () => {
     clearCodeError();
     return twoFactor
-        .setupMethod(method)
-        .then((payload) => {
-            setup.value = payload;
+        .sendMethodCode(method)
+        .then((delivery) => {
+            setup.value = { ...delivery, method, delivers: true };
         })
         .catch((error) => reportCodeError(error));
 };
@@ -198,7 +199,7 @@ const handleResend = () => {
  * Proves the code and arms the method.
  *
  * @returns Nothing; on success {@link emit} carries the fresh backup codes to the parent when this
- *  armed the FIRST factor (its own backup-codes screen takes over then), or nothing otherwise. A
+ *  armed with the account holding no codes (its own backup-codes screen takes over then), or nothing otherwise. A
  *  wrong code blocks this card in place ({@link codeError}) — there is no form field of its own to
  *  attach it to.
  */
