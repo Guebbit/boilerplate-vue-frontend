@@ -1,12 +1,11 @@
-// requires-module: account, notes, notifications, webhooks
+// requires-module: account, notes, webhooks
 /**
  * @module
  * IN8 · An endpoint that never answers. A manager subscribes an address that is down. Each
  * delivery climbs the retry ladder (5 s, 5 min, 30 min, 2 h, 10 h) and ends `exhausted`; the
  * subscription stays on while the failures are young, and switches itself off only once five
- * chains in a row have failed AND the first of them is three days old. The manager hears of it in
- * the inbox (a work notice, no mail) and on the subscription's page, the audit trail says so, the
- * next note writes no row for it. Pointing it at a working address and switching it on clears the
+ * chains in a row have failed AND the first of them is three days old. The manager sees it on the
+ * subscription's page, the audit trail says so, the next note writes no row for it. Pointing it at a working address and switching it on clears the
  * count, and a replayed row then arrives.
  *
  * Demo only: it moves the demo backend's clock for days (`cy.travel`) and pulls the retry sweep
@@ -15,97 +14,21 @@
  */
 import { forgetWebhooks } from '../../../support/e2e/harness';
 import {
+    THREE_DAYS_MS,
     deliveriesOf,
     deliveryNow,
+    expectExhausted,
     publishNote,
+    publishNotes,
     receivedAtLeast,
     seededSubscription,
     setEnabledOnTheDetailPage,
-    sinkEndpoint
+    sinkEndpoint,
+    stateOf,
+    walkTheLadder,
+    type SubscriptionState
 } from '../../../support/e2e/integrator';
 import { eventually } from '../../../support/e2e/steps';
-
-/** The retry ladder's waits, in the order the attempts fail (`<paired-backend>/src/modules/webhooks/domain/backoff.ts`). */
-const LADDER_MS = [5000, 5 * 60_000, 30 * 60_000, 2 * 3_600_000, 10 * 3_600_000];
-
-/** The failure streak must be this old before the auto-disable counts (`WEBHOOK_MIN_FAILING_MS`). */
-const THREE_DAYS_MS = 3 * 24 * 3_600_000;
-
-/** What the specs read of a subscription. */
-interface SubscriptionState {
-    id: string;
-    url: string;
-    enabled: boolean;
-    consecutiveFailures: number;
-    disabledAt?: string;
-}
-
-/**
- * The subscription as the admin API lists it now (there is no read by id: the list carries the
- * failure count and the switch-off time).
- *
- * @param subscriptionId - which subscription
- * @returns a chain yielding its state
- */
-const stateOf = (subscriptionId: string): Cypress.Chainable<SubscriptionState> =>
-    cy
-        .apiAs<{ items: SubscriptionState[] }>(
-            'admin',
-            'GET',
-            '/webhooks/subscriptions?pageSize=100'
-        )
-        .then((page) => {
-            const found = page?.items.find((candidate) => candidate.id === subscriptionId);
-            if (!found) throw new Error(`stateOf: no subscription ${subscriptionId} in the list`);
-            return found;
-        });
-
-/**
- * Publishes `count` notes, so the subscription is told `count` times, and waits until every row is
- * in the log.
- *
- * @param subscriptionId - the subscription that must hold `count` more rows
- * @param count - how many notes to publish
- * @returns a chain yielding the new rows' ids
- */
-const publishNotes = (subscriptionId: string, count: number): Cypress.Chainable<string[]> =>
-    deliveriesOf(subscriptionId).then((before) => {
-        const known = new Set(before.map((row) => row.id));
-        for (let published = 0; published < count; published++) publishNote();
-        return eventually(
-            () => deliveriesOf(subscriptionId),
-            (rows) => rows.filter((row) => !known.has(row.id)).length >= count
-        ).then((rows) => rows.filter((row) => !known.has(row.id)).map((row) => row.id));
-    });
-
-/**
- * Walks every row of the subscription down the whole ladder: the sweep sends the attempt, the
- * clock passes the wait, the sweep sends the next, until the sixth attempt fails and the row is
- * exhausted. Rows made together climb together.
- */
-const walkTheLadder = (): void => {
-    cy.runJob('sweep-webhook-retries');
-    for (const wait of LADDER_MS) {
-        cy.travel(wait + 1000);
-        cy.runJob('sweep-webhook-retries');
-    }
-};
-
-/**
- * Asserts the given rows ended on the last rung.
- *
- * @param subscriptionId - whose log
- * @param rowIds - the rows to check
- */
-const expectExhausted = (subscriptionId: string, rowIds: string[]): void => {
-    deliveriesOf(subscriptionId).then((rows) => {
-        for (const id of rowIds) {
-            const row = rows.find((candidate) => candidate.id === id);
-            expect(row?.status, `row ${id}`).to.equal('exhausted');
-            expect(row?.attempt, `row ${id} attempts`).to.equal(LADDER_MS.length + 1);
-        }
-    });
-};
 
 describe('IN8 · An endpoint that never answers', () => {
     beforeEach(() => {
@@ -168,24 +91,7 @@ describe('IN8 · An endpoint that never answers', () => {
             })
         );
 
-        cy.step('the manager sees it switched off, and the staff notice names the subscription');
-        eventually(
-            () =>
-                cy.apiAs<{
-                    items: { code: string; params?: { subscriptionId?: string } }[];
-                }>('manager', 'GET', '/notifications'),
-            (inbox) =>
-                inbox?.items.some(
-                    ({ code, params }) =>
-                        code === 'notifications.staff.webhook-disabled' &&
-                        params?.subscriptionId === subscriptionId
-                ) ?? false
-        ).then((inbox) => {
-            expect(
-                inbox?.items.some(({ params }) => params?.subscriptionId === subscriptionId),
-                'the staff notice for the switch-off'
-            ).to.equal(true);
-        });
+        cy.step('the manager sees it switched off on the subscription’s page');
         cy.loginAs('manager');
         cy.then(() => cy.visit(`/en/webhooks/subscriptions/${subscriptionId}`));
         cy.contains('Auto-disabled').should('exist');

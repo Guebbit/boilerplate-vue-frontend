@@ -4,7 +4,7 @@ import { eventually } from './steps';
 import { signatureVerifies, webhooksReceived, type ReceivedWebhook } from './harness';
 
 /**
- * Steps the integrator journeys (IN1–IN8) walk the same way: finding the seeded webhook
+ * Steps the integrator journeys (IN1–IN8b) walk the same way: finding the seeded webhook
  * receiver, publishing a note to make an event, and reading the delivery log and the receiver back
  * as data.
  *
@@ -243,4 +243,86 @@ export const latestOf = (received: ReceivedWebhook[]): ReceivedWebhook => {
 export const datetimeLocalIn = (fromNowMs: number): string => {
     const offsetMs = new Date().getTimezoneOffset() * 60_000;
     return new Date(Date.now() + fromNowMs - offsetMs).toISOString().slice(0, 16);
+};
+
+/** The retry ladder's waits, in the order the attempts fail (`<paired-backend>/src/modules/webhooks/domain/backoff.ts`). */
+export const LADDER_MS = [5000, 5 * 60_000, 30 * 60_000, 2 * 3_600_000, 10 * 3_600_000];
+
+/** The failure streak must be this old before the auto-disable counts (`WEBHOOK_MIN_FAILING_MS`). */
+export const THREE_DAYS_MS = 3 * 24 * 3_600_000;
+
+/** What the specs read of a subscription. */
+export interface SubscriptionState {
+    id: string;
+    url: string;
+    enabled: boolean;
+    consecutiveFailures: number;
+    disabledAt?: string;
+}
+
+/**
+ * The subscription as the admin API lists it now (there is no read by id: the list carries the
+ * failure count and the switch-off time).
+ *
+ * @param subscriptionId - which subscription
+ * @returns a chain yielding its state
+ */
+export const stateOf = (subscriptionId: string): Cypress.Chainable<SubscriptionState> =>
+    cy
+        .apiAs<{ items: SubscriptionState[] }>(
+            'admin',
+            'GET',
+            '/webhooks/subscriptions?pageSize=100'
+        )
+        .then((page) => {
+            const found = page?.items.find((candidate) => candidate.id === subscriptionId);
+            if (!found) throw new Error(`stateOf: no subscription ${subscriptionId} in the list`);
+            return found;
+        });
+
+/**
+ * Publishes `count` notes, so the subscription is told `count` times, and waits until every row is
+ * in the log.
+ *
+ * @param subscriptionId - the subscription that must hold `count` more rows
+ * @param count - how many notes to publish
+ * @returns a chain yielding the new rows' ids
+ */
+export const publishNotes = (subscriptionId: string, count: number): Cypress.Chainable<string[]> =>
+    deliveriesOf(subscriptionId).then((before) => {
+        const known = new Set(before.map((row) => row.id));
+        for (let published = 0; published < count; published++) publishNote();
+        return eventually(
+            () => deliveriesOf(subscriptionId),
+            (rows) => rows.filter((row) => !known.has(row.id)).length >= count
+        ).then((rows) => rows.filter((row) => !known.has(row.id)).map((row) => row.id));
+    });
+
+/**
+ * Walks every row of the subscription down the whole ladder: the sweep sends the attempt, the
+ * clock passes the wait, the sweep sends the next, until the sixth attempt fails and the row is
+ * exhausted. Rows made together climb together.
+ */
+export const walkTheLadder = (): void => {
+    cy.runJob('sweep-webhook-retries');
+    for (const wait of LADDER_MS) {
+        cy.travel(wait + 1000);
+        cy.runJob('sweep-webhook-retries');
+    }
+};
+
+/**
+ * Asserts the given rows ended on the last rung.
+ *
+ * @param subscriptionId - whose log
+ * @param rowIds - the rows to check
+ */
+export const expectExhausted = (subscriptionId: string, rowIds: string[]): void => {
+    deliveriesOf(subscriptionId).then((rows) => {
+        for (const id of rowIds) {
+            const row = rows.find((candidate) => candidate.id === id);
+            expect(row?.status, `row ${id}`).to.equal('exhausted');
+            expect(row?.attempt, `row ${id} attempts`).to.equal(LADDER_MS.length + 1);
+        }
+    });
 };
