@@ -35,14 +35,13 @@ features:
 
 ## I want to…
 
-| I want to…                                  | Go to                                                                                                                                         |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Use the demo shop, or explain it to someone | [the shop manual](https://github.com/Guebbit/boilerplate-node-backend/blob/main/docs/use-the-shop/start.md) (in the paired backend, optional) |
-| Understand how and why it is built          | [Understand](./understand/start.md)                                                                                                           |
-| Run it, change it, test it                  | [Build](./build/start.md)                                                                                                                     |
-| Read how one domain works                   | [Modules](./modules/start.md)                                                                                                                 |
-| Configure it and watch it                   | [Operate](./operate/start.md)                                                                                                                 |
-| Look up an endpoint, a script, a file       | [Reference](./reference/start.md)                                                                                                             |
+| I want to…                            | Go to                               |
+| ------------------------------------- | ----------------------------------- |
+| Understand how and why it is built    | [Understand](./understand/start.md) |
+| Run it, change it, test it            | [Build](./build/start.md)           |
+| Read how one domain works             | [Modules](./modules/start.md)       |
+| Configure it and watch it             | [Operate](./operate/start.md)       |
+| Look up an endpoint, a script, a file | [Reference](./reference/start.md)   |
 
 ## What this docs site is for
 

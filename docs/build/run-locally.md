@@ -5,7 +5,7 @@ audience: [developer]
 
 # Getting Started
 
-From a fresh clone to a running storefront: two repos, three commands, no Docker.
+From a fresh clone to a running app: two repos, three commands, no Docker.
 
 Linux, macOS or WSL — several npm scripts run a POSIX shell script directly, so plain Windows
 (cmd.exe or PowerShell without WSL) is not a supported shell here.
@@ -54,7 +54,7 @@ npm --prefix ../boilerplate-node-backend run demo  # the real API, in-memory, se
 npm run dev                                        # Vite dev server on :8080
 ```
 
-Open `http://localhost:8080`. You get a browsable storefront with demo products, a working cart
+Open `http://localhost:8080`. You get the app shell
 and a working login (`customer@example.com` / `Demo-User1!`), served by the real API against a
 database that lives and dies with the demo process.
 
@@ -99,12 +99,13 @@ port pointing at nothing.
 
 ## Check it worked
 
-| What you should see             | Where                                     |
-| ------------------------------- | ----------------------------------------- |
-| A product grid with demo items  | `http://localhost:8080`                   |
-| The locale prefix in the URL    | `/en/products` — routing is locale-first  |
-| A language switch that persists | top bar; the choice survives a reload     |
-| Docs (this site)                | `npm run docs:dev`, or `:8090` in compose |
+| What you should see                                                | Where                                     |
+| ------------------------------------------------------------------ | ----------------------------------------- |
+| The app shell                                                      | `http://localhost:8080`                   |
+| The notes, signed in as an author persona (`editor`, `manager`, …) | `/en/notes`                               |
+| The locale prefix in the URL                                       | `/en` — routing is locale-first           |
+| A language switch that persists                                    | top bar; the choice survives a reload     |
+| Docs (this site)                                                   | `npm run docs:dev`, or `:8090` in compose |
 
 ## The one command before you commit
 

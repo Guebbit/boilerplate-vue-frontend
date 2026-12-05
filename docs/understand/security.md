@@ -201,10 +201,10 @@ The requirement has two halves, and they are ANDed:
 | `meta.can: [action, subject]` | Must hold that rule. Redirects to Home on failure — logging in again cannot grant a permission, so no `continue` target is offered. |
 
 **There is no `admin` level, and that is the point.** A screen names the permission it needs —
-`['update', 'Product']`, `['read', 'User']` — and the answer comes from the rules the API
+`['update', 'Note']`, `['read', 'User']` — and the answer comes from the rules the API
 published for this caller at the `abilities` of `GET /account`, which are the same rules the server
-enforces. A ladder of role names cannot express the model behind it: `warehouse` may move stock and
-not answer a message, `support` may answer a message and not move stock — neither is "more
+enforces. A ladder of role names cannot express the model behind it: `manager` may manage webhook
+subscriptions and not edit an account, `support` may edit an account and not manage webhook subscriptions — neither is "more
 privileged" than the other — and a single boolean could not say
 _administrator of what_.
 

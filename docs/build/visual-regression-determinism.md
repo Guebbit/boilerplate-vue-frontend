@@ -56,7 +56,7 @@ sequenceDiagram
     participant O as old window
     participant N as new window
 
-    T->>C: cy.visit('/en/products')
+    T->>C: cy.visit('/en/notes')
     C->>C: visitId = fresh token
     C->>N: onBeforeLoad → stamp _visitId, clear _appReady
     C->>O: check _visitId

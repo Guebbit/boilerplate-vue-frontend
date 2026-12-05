@@ -82,13 +82,12 @@ export NODE_RABBITMQ_URL=amqp://guest:guest@127.0.0.1:5672   # the backend's .en
 export E2E_RABBITMQ_MANAGEMENT_URL=http://guest:guest@127.0.0.1:15672   # `e2e:live` reads the jobs a worker holds from the management API; unset, it refuses to boot
 export NODE_FRONTEND_URL=http://localhost:8085
 export NODE_WEBHOOK_DEMO_SINK_URL=https://127.0.0.1:3070   # the TLS door; the literal IP: the SSRF guard's DNS lookup skips /etc/hosts
-export NODE_PAYMENT_WEBHOOK_SECRET=any-throwaway-secret   # a spec signs a payment-provider delivery with it: export the same value as E2E_PAYMENT_WEBHOOK_SECRET in the frontend shell
 
-# The operator's legal identity, printed on invoices, in every order mail's withdrawal notice and on the Terms, Legal and Privacy pages. Boot refuses without it (the phone too, while the shop is present).
+# The operator's legal identity, printed on the Terms, Legal and Privacy pages. Boot refuses without it.
 export NODE_LEGAL_NAME='Example S.r.l.' NODE_LEGAL_STREET='Via Roma 1' NODE_LEGAL_CITY=Milano \
        NODE_LEGAL_ZIP=20100 NODE_SUPPORT_EMAIL=support@example.com NODE_LEGAL_PHONE='+39 02 1234567'
-# Its country, the shop's clock, and the VAT pair (`orders` and `products` refuse to boot without them too).
-export NODE_LEGAL_COUNTRY=IT NODE_SHOP_TIMEZONE=Europe/Rome NODE_VAT_RATE_DEFAULT=0.22 NODE_VAT_RATE_REDUCED=0.10
+# Its country.
+export NODE_LEGAL_COUNTRY=IT
 
 # Mail into Mailpit. `e2e:live` refuses any SMTP host but localhost, 127.0.0.1, ::1 or mailpit,
 # so a live run cannot send real mail. NODE_MAIL_TRANSPORT=log sends nothing at all, but then
@@ -101,8 +100,7 @@ export NODE_RATE_LIMIT_MAX=100000 NODE_AUTH_RATE_LIMIT_MAX=1000 NODE_AUTH_RATE_L
        NODE_SIGNUP_RATE_LIMIT_MAX=1000 NODE_RESET_RATE_LIMIT_MAX=1000
 
 # The limiter's counters must live in Redis, so that `cy.restore()`'s reseed clears them. Left in
-# the backend's memory they outlive every reseed, and the payment budget (5 card confirms per
-# account per hour) trips every journey that pays by card as the same customer.
+# the backend's memory they outlive every reseed.
 export NODE_RATE_LIMIT_REDIS_URL=redis://127.0.0.1:6379
 
 npm run host -- db:sync -- --prune  # migrate

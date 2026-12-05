@@ -128,8 +128,8 @@ npm run test:e2e                                  # the app shell — what the b
 ```
 
 The e2e run is where a deletion could leave debris. A domain's own specs go with the folder,
-so what stays red is only the cross-cutting suite — and that is the point of running it: `journey`,
-`storefront` and `commerce` walk arcs that pass THROUGH the deleted domain, and their failure is
+so what stays red is only the cross-cutting suite — and that is the point of running it: `journey`
+and its like walk arcs that pass THROUGH the deleted domain, and their failure is
 the honest report that the arc is gone.
 
 Include `account` and at least one depended-upon domain. Deleting a leaf proves very little; the set

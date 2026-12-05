@@ -18,7 +18,7 @@ the whole stack on one diagram. This page is about the code.
 :::
 
 ::: warning Run it against the demo backend while you read
-`npm --prefix ../boilerplate-node-backend run demo` and `npm run dev` gives you the whole storefront in seconds. Every
+`npm --prefix ../boilerplate-node-backend run demo` and `npm run dev` gives you the whole app in seconds. Every
 file below is easier to read with the app open beside it.
 :::
 

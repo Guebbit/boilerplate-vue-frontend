@@ -85,27 +85,21 @@ flowchart LR
 
 ## Signed-in routes
 
-Two cases are signed in (`cart/checkout` as `user`, `orders/sales` as `manager`). Each case gets its own browser context, signs in through the real login form, runs its `prepare` (add a product, say), and is then measured N times. Lighthouse keeps cookies and storage between runs but clears the HTTP cache, so each run is a **cold-cache load of a signed-in visitor**. No cookie injection.
+No core case is signed in. A case with a `persona` gets its own browser context, signs in through the real login form, runs its `prepare`, and is then measured N times. Lighthouse keeps cookies and storage between runs but clears the HTTP cache, so each run is a **cold-cache load of a signed-in visitor**. No cookie injection.
 
 ## Cases live with modules
 
 A case is `{ name, route, persona?, prepare?, seo?, exceptions? }` (`tests/support/lighthouse/case.ts`).
 
 - Each module's cases are in `src/modules/<module>/tests/lighthouse.ts` (export `lighthouseCases`); the ones that belong to none are in `tests/lighthouse/site.ts`. The runner finds them by glob, so `npm run demo:remove` takes a removed module's cases with it.
-- `route` may contain `{subject:product.rich}`, filled from the backend's `/__test/scenario`. An unknown subject is an error that lists the ones the backend does publish.
+- `route` may contain a `{subject:name}` placeholder, filled from the backend's `/__test/scenario`. An unknown subject is an error that lists the ones the backend does publish.
 - `seo` is **opt-in**. Mark only the public, crawlable pages. A signed-in page and the cart are never crawled, so they are never SEO-audited by accident.
 - `prepare` drives the page like a person, once per case, before the runs.
 
-| Case                 | Route                                 | Who       | SEO | Stands for                             |
-| -------------------- | ------------------------------------- | --------- | --- | -------------------------------------- |
-| `shell/home`         | `/en`                                 | guest     | yes | the landing page, hero, consent banner |
-| `products/catalogue` | `/en/products`                        | guest     | yes | the image-heaviest list                |
-| `products/detail`    | `/en/products/{subject:product.rich}` | guest     | yes | a product hero image as the likely LCP |
-| `cart/guest`         | `/en/cart` after one add              | guest     | no  | the guest cart from browser storage    |
-| `cart/checkout`      | `/en/cart` after one add              | `user`    | no  | the signed-in checkout                 |
-| `orders/sales`       | `/en/sales/orders`                    | `manager` | no  | a staff data table                     |
-
-Known exception: `image-size-responsive` on the two product cases (the API stores one image size; the thumbnails backlog removes it).
+| Case             | Route                             | Who   | SEO | Stands for                             |
+| ---------------- | --------------------------------- | ----- | --- | -------------------------------------- |
+| `shell/home`     | `/en`                             | guest | yes | the landing page, hero, consent banner |
+| `note/published` | `/en/notes/published/<pinned id>` | guest | no  | a published note read by a guest       |
 
 ```mermaid
 flowchart TB

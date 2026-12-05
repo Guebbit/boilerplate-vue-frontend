@@ -39,32 +39,11 @@ client-side rules of a domain — the reasoning behind the rules lives in the
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 80}}}%%
 flowchart LR
-    subgraph CORE["core"]
-        direction TB
-        cart["cart"]
-        orders["orders"]
-        products["products"]
-    end
-    subgraph SUPPORTING["supporting"]
-        direction TB
-        addresses["addresses"]
-        delivery["delivery"]
-        inventory["inventory"]
-        notifications["notifications"]
-        payments["payments"]
-        returns["returns"]
-        shop["shop"]
-        shopTasks["shop-tasks"]
-        stats["stats"]
-        stockAlerts["stock-alerts"]
-        wishlist["wishlist"]
-    end
     subgraph GENERIC["generic"]
         direction TB
         account["account"]
         antibot["antibot"]
         apiKeys["api-keys"]
-        tasks["tasks"]
         locales["locales"]
         observability["observability"]
         site["site"]
@@ -73,29 +52,10 @@ flowchart LR
     end
     demo["notes"]
     account -.-> users
-    cart -.-> account
-    cart -.-> addresses
-    cart -.-> delivery
-    cart -.-> payments
-    cart ==> products
-    inventory ==> products
-    inventory -.-> delivery
-    orders ==> cart
-    orders -.-> delivery
-    orders ==> payments
-    orders -.-> returns
-    stockAlerts --> products
-    wishlist ==> cart
-    wishlist --> products
+    observability -.-> account
 
-    classDef core fill:#ede9fe,stroke:#7c3aed,color:#111827;
-    classDef supporting fill:#dbeafe,stroke:#2563eb,color:#111827;
     classDef generic fill:#ccfbf1,stroke:#0f766e,color:#111827;
-    class cart,orders,products core;
-    class addresses,delivery,inventory,notifications,payments,returns,shop,shopTasks,stats,stockAlerts,wishlist supporting;
-    class account,antibot,apiKeys,tasks,locales,observability,site,users,webhooks generic;
-    style CORE fill:#faf8ff,stroke:#cbd5e1
-    style SUPPORTING fill:#f8fafc,stroke:#cbd5e1
+    class account,antibot,apiKeys,locales,observability,site,users,webhooks generic;
     style GENERIC fill:#f8fdfc,stroke:#cbd5e1
 ```
 

@@ -49,10 +49,6 @@ export default defineConfig({
         },
         nav: [
             { text: 'Home', link: '/' },
-            {
-                text: 'Use the Shop',
-                link: 'https://github.com/Guebbit/boilerplate-node-backend/blob/main/docs/use-the-shop/start.md'
-            },
             { text: 'Understand', link: '/understand/start' },
             { text: 'Build', link: '/build/start' },
             { text: 'Modules', link: '/modules/start' },

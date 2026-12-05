@@ -4,7 +4,7 @@
  * The journey harness itself: `cy.travel`, the session mode, the persona and staff accounts, a
  * second device, the webhook sink, the job lever, and the browser helpers. A journey spec leans
  * on them, so they are proven once here rather than by whichever journey lands first. The
- * shop-only levers are on demo-shop and main. `cy.step`'s failure prefix is a pure function,
+ * shop-only levers are on the shop tier. `cy.step`'s failure prefix is a pure function,
  * tested in `tests/unit/scripts/e2e/step-prefix.spec.ts`.
  *
  * The clock, the sink and the job lever are demo-only (the backend's `/__test/*` and a listener
