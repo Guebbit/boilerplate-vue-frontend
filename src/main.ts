@@ -45,20 +45,13 @@ import {
     collectModuleAuditFlags,
     collectModuleAuditTargets,
     collectModuleEventTargets,
-    collectModuleNotices,
-    collectModuleRecordRoutes,
     collectModuleResponseSchemas,
     collectModuleSession,
     collectModuleSlots,
     runModuleSetups
 } from '@/kernel/registry.ts';
 import { registerAuditFlags } from '@/kernel/audit-flags.ts';
-import { registerNotices } from '@/kernel/inbox-notices.ts';
-import {
-    registerAuditTargets,
-    registerEventTargets,
-    registerRecordRoutes
-} from '@/kernel/record-routes.ts';
+import { registerAuditTargets, registerEventTargets } from '@/kernel/record-routes.ts';
 import { SLOTS_KEY } from '@/kernel/slots.ts';
 import { enabledModules } from '@/modules.ts';
 
@@ -86,10 +79,6 @@ registerSessionCredential(collectModuleSession(enabledModules));
  * cannot register them itself without a cycle: this is where they are wired, before any request.
  */
 installHttpInterceptors();
-// How each notification code reads and links: declared by the module that owns the code.
-registerNotices(collectModuleNotices(enabledModules));
-// Which staff page each task link type opens: declared by the module that owns the record.
-registerRecordRoutes(collectModuleRecordRoutes(enabledModules));
 // Which page an audit row's target and a parked event's record open: declared by the module that owns them.
 registerAuditTargets(collectModuleAuditTargets(enabledModules));
 // Which flags the audit log can filter and badge by: declared by the module that raises them.

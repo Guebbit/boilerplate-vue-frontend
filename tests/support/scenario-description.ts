@@ -31,7 +31,7 @@ export interface ScenarioDescription {
 
 /**
  * Which seeded account a command means. Every backend that can pair with this repo seeds all
- * thirteen: the four roles, the personas — a customer in one particular state each — and the staff.
+ * twelve: the four roles, the personas — a customer in one particular state each — and the staff.
  *
  * | persona        | state                                                         |
  * | -------------- | ------------------------------------------------------------- |
@@ -44,7 +44,6 @@ export interface ScenarioDescription {
  * | staff       | holds                                                          |
  * | ----------- | -------------------------------------------------------------- |
  * | `manager`   | the shop `manager` role                                        |
- * | `warehouse` | the shop `warehouse` role                                      |
  * | `support`   | the shop `support` role                                        |
  * | `operator`  | the platform `operator` role only — no shop membership at all  |
  */
@@ -59,6 +58,5 @@ export type E2ERole =
     | 'banned'
     | 'secondUser'
     | 'manager'
-    | 'warehouse'
     | 'support'
     | 'operator';

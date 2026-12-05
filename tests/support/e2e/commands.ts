@@ -182,15 +182,6 @@ declare global {
             emailTo(address: string, matches?: MailFilter): Chainable<MailedEmail>;
 
             /**
-             * The newest email whose subject contains some text, whoever it went to — for a mail
-             * whose recipient is the deployment's own choice (the operator's contact mailbox), so
-             * a spec cannot name the address. Polled like {@link emailTo}; fails when none comes.
-             *
-             * @param subject - text the subject must contain; make it unique to the story
-             */
-            emailAbout(subject: string): Chainable<MailedEmail>;
-
-            /**
              * The subject of every email the profile's mailbox holds right now, newest first — for
              * an assertion that a mail was NOT sent, which has no email to read. Read it only
              * after a mail that was sent has arrived, so "nothing yet" cannot pass for "nothing".
@@ -219,26 +210,6 @@ declare global {
             /** Ends the session through the account menu, as a visitor would. */
             logout(): Chainable<void>;
 
-            /** Opens the cart through its pinned nav button, beside the account menu. */
-            goToCart(): Chainable<void>;
-
-            /**
-             * The (only) textarea inside a `data-test` field wrapper — Vuetify nests its actual
-             * `<textarea>` under the wrapper the app names, so every caller repeated the same
-             * `.first()`.
-             *
-             * @param testId - the wrapper's `data-test` value, e.g. `contact-message`
-             */
-            textareaIn(testId: string): Chainable<JQuery<HTMLTextAreaElement>>;
-
-            /**
-             * From the cart, picks a shipping method and checks out — the sequence every spec
-             * that buys something for real repeats.
-             *
-             * @param method - the method's `data-test` suffix, e.g. `express`, `standard`, `pickup`
-             */
-            checkoutWith(method: string): Chainable<void>;
-
             /**
              * Opens a Vuetify select/autocomplete through its activator and picks the option
              * matching `label` — by ARIA role rather than a Vuetify implementation class, since
@@ -248,17 +219,6 @@ declare global {
              * @param label - the option's visible label, matched with `cy.contains`
              */
             pickOption(activatorSelector: string, label: string | RegExp): Chainable<void>;
-
-            /**
-             * Submits the order page's payment panel with one of the demo provider's methods.
-             *
-             * The panel has no card field — a live provider tokenises the card in its own iframe
-             * and this app never sees the number — so a spec picks a method by the label the
-             * picker shows for it.
-             *
-             * @param label - the option's visible label, e.g. `Card that pays`
-             */
-            payWith(label: string): Chainable<void>;
 
             /**
              * Types the 2FA code the backend just mailed into the field a selector names.
@@ -769,56 +729,6 @@ const mailpitAll = (mailpitUrl: string): Cypress.Chainable<MailpitListed[]> =>
         .request(`${mailpitUrl}/api/v1/messages?limit=200`)
         .then((response) => (response.body as { messages: MailpitListed[] }).messages);
 
-/**
- * The newest Mailpit message whose subject contains `subject`, read in full, polled.
- *
- * @param mailpitUrl - Mailpit's HTTP root
- * @param subject - text the subject must contain
- */
-const mailpitEmailAbout = (mailpitUrl: string, subject: string): Cypress.Chainable<MailedEmail> =>
-    pollUntilFound<MailedEmail>(
-        () =>
-            mailpitAll(mailpitUrl).then((messages): Cypress.Chainable<MailedEmail | undefined> => {
-                const found = messages.find((message) => message.Subject.includes(subject));
-                if (!found) return cy.wrap<MailedEmail | undefined>(undefined);
-                return cy.request(`${mailpitUrl}/api/v1/message/${found.ID}`).then((response) => {
-                    const body = response.body as Parameters<typeof parseMailpitMessage>[1] & {
-                        To: { Address: string }[];
-                    };
-                    return cy.wrap<MailedEmail | undefined>(
-                        parseMailpitMessage(body.To[0]?.Address ?? '', body)
-                    );
-                });
-            }),
-        MAILPIT_ATTEMPTS,
-        `an email about "${subject}" in Mailpit`
-    );
-
-/**
- * The newest demo-outbox email whose subject contains `subject`, polled.
- *
- * @param subject - text the subject must contain
- */
-const demoOutboxEmailAbout = (subject: string): Cypress.Chainable<MailedEmail> =>
-    pollUntilFound<DemoOutboxEmail>(
-        () =>
-            demoOutboxAll().then((emails) =>
-                cy.wrap(emails.find((email) => email.subject.includes(subject)))
-            ),
-        DEMO_OUTBOX_ATTEMPTS,
-        `an email about "${subject}" in the demo outbox`
-    ).then((email) => cy.wrap<MailedEmail>(email));
-
-Cypress.Commands.add('emailAbout', (subject: string) =>
-    cy
-        .env(['liveProfile', 'mailpitUrl'])
-        .then(({ liveProfile, mailpitUrl }) =>
-            liveProfile === true
-                ? mailpitEmailAbout(String(mailpitUrl), subject)
-                : demoOutboxEmailAbout(subject)
-        )
-);
-
 Cypress.Commands.add('sentSubjects', () =>
     cy
         .env(['liveProfile', 'mailpitUrl'])
@@ -849,35 +759,12 @@ Cypress.Commands.add('navigateViaMenu', (menu: 'account' | 'admin', path: string
 });
 
 /**
- * The cart is a pinned bar entry rather than a menu item — see `AppNavPinnedButton`'s
- * `data-test="pinned-<name>"` convention in `AppNavigation.vue`.
- */
-Cypress.Commands.add('goToCart', () => {
-    cy.get('[data-test=pinned-Cart]').click();
-});
-
-Cypress.Commands.add('textareaIn', (testId: string) =>
-    cy.get<HTMLTextAreaElement>(`[data-test=${testId}] textarea`).first()
-);
-
-Cypress.Commands.add('checkoutWith', (method: string) => {
-    cy.get('[data-test=shipping-selector]').should('exist');
-    cy.get(`[data-test=shipping-method-${method}]`).click();
-    cy.get('[data-test=cart-checkout]').click();
-});
-
-/**
  * Vuetify renders a select's options into an overlay outside the field, so the option is clicked
  * by role rather than inside the activator.
  */
 Cypress.Commands.add('pickOption', (activatorSelector: string, label: string | RegExp) => {
     cy.get(activatorSelector).should('exist').click();
     cy.get('[role=listbox] [role=option]').contains(label).click();
-});
-
-Cypress.Commands.add('payWith', (label: string) => {
-    cy.pickOption('[data-test=payment-method-select]', label);
-    cy.get('[data-test=payment-submit]').should('not.be.disabled').click();
 });
 
 Cypress.Commands.add('logout', () => {

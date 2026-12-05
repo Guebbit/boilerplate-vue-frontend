@@ -30,7 +30,7 @@ module does not break it.
 What PROVES the session — the token or cookie, the refresh, the idle clock, sign-out — is not in
 that store either. It is the `account` module's credential store (`stores/credential.ts`), which the
 module hands to the shell as the one `session` credential (`AppModule.session`): the interceptors,
-the keepalive, the step-up and the route guard ask it through `sessionCredential()`. A build with
+the step-up and the route guard ask it through `sessionCredential()`. A build with
 no such module has no credential and is a guest everywhere. The core store only asks it
 `hasSession()`.
 

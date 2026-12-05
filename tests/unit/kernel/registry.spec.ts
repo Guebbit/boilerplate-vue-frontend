@@ -8,8 +8,6 @@ import {
     collectModuleAuditTargets,
     collectModuleEventTargets,
     collectModuleLocaleOverrides,
-    collectModuleNotices,
-    collectModuleRecordRoutes,
     collectModuleRoutes,
     collectModuleSession,
     collectModuleTours,
@@ -241,54 +239,6 @@ describe('collectModuleTours', () => {
     });
 });
 
-describe('collectModuleNotices', () => {
-    const entry = { describe: () => 'text' };
-
-    it('merges the notices of every module that declares some, by code', () => {
-        const notices = collectModuleNotices([
-            { ...makeModule('tasks'), notices: { 'notifications.a': entry } },
-            makeModule('orders'),
-            { ...makeModule('webhooks'), notices: { 'notifications.b': entry } }
-        ]);
-
-        expect(Object.keys(notices)).toEqual(['notifications.a', 'notifications.b']);
-    });
-
-    it('refuses a code two modules both declare, naming it', () => {
-        expect(() =>
-            collectModuleNotices([
-                { ...makeModule('tasks'), notices: { 'notifications.a': entry } },
-                { ...makeModule('orders'), notices: { 'notifications.a': entry } }
-            ])
-        ).toThrow('Notice code "notifications.a" is declared by more than one module.');
-    });
-
-    it('returns nothing for a build with no modules', () => {
-        expect(collectModuleNotices([])).toEqual({});
-    });
-});
-
-describe('collectModuleRecordRoutes', () => {
-    it('merges the record routes of every module that declares some, by link type', () => {
-        const routes = collectModuleRecordRoutes([
-            { ...makeModule('tasks'), recordRoutes: { user: 'UserTarget' } },
-            makeModule('quiet'),
-            { ...makeModule('other'), recordRoutes: { thing: 'ThingTarget' } }
-        ]);
-
-        expect(routes).toEqual({ user: 'UserTarget', thing: 'ThingTarget' });
-    });
-
-    it('refuses a link type two modules both declare, naming it', () => {
-        expect(() =>
-            collectModuleRecordRoutes([
-                { ...makeModule('tasks'), recordRoutes: { user: 'UserTarget' } },
-                { ...makeModule('other'), recordRoutes: { user: 'OtherTarget' } }
-            ])
-        ).toThrow('Record link type "user" is declared by more than one module.');
-    });
-});
-
 describe('collectModuleAuditTargets', () => {
     it('merges the audit targets of every module that declares some, by target type', () => {
         const targets = collectModuleAuditTargets([
@@ -397,7 +347,6 @@ describe('collectModuleSession', () => {
     /** A credential that holds nothing; only its identity matters here. */
     const credential: SessionCredential = {
         authorize: () => {},
-        authorizeFetch: () => {},
         hasSession: () => false,
         restore: () => Promise.resolve(),
         onUnauthorized: (error) => Promise.reject(error),

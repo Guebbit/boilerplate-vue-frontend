@@ -118,26 +118,19 @@ const idOf = (violation: Violation): string =>
  */
 const KNOWN: Record<Rule, { why: string; hits: [string, string, string?][] }> = {
     'three-dots': {
-        why: 'The six loading labels, which are also on the loading-label list; fixed with them.',
+        why: 'The generic loading label, which is also on the loading-label list; fixed with it.',
         hits: [
             ['src/locales/en.json', 'generic.loading-state'],
-            ['src/locales/it.json', 'generic.loading-state'],
-            ['src/modules/orders/locales/en.json', 'order-target-page.loading'],
-            ['src/modules/orders/locales/en.json', 'order-timeline.loading'],
-            ['src/modules/orders/locales/it.json', 'order-target-page.loading'],
-            ['src/modules/orders/locales/it.json', 'order-timeline.loading']
+            ['src/locales/it.json', 'generic.loading-state']
         ]
     },
     'typographic-mark': {
         why: 'Curly apostrophes and quotes written before the straight-marks rule; the fix pass straightens them.',
         hits: [
-            ['src/locales/en.json', 'browser-storage.setter.backend'],
-            ['src/locales/en.json', 'browser-storage.setter.frontend'],
             ['src/locales/en.json', 'browser-storage.rows.session.lifetime'],
             ['src/locales/en.json', 'browser-storage.rows.session.lifetimeStaff'],
             ['src/locales/en.json', 'browser-storage.rows.rememberMe.purpose'],
             ['src/locales/en.json', 'browser-storage.rows.umamiDisabled.purpose'],
-            ['src/modules/shop/locales/it.json', 'shop-landing.featured-product-3-description'],
             ['src/locales/it.json', 'api-errors.unauthorized'],
             ['src/locales/it.json', 'browser-storage.rows.session.lifetime'],
             ['src/locales/it.json', 'browser-storage.rows.session.lifetimeStaff'],
@@ -157,40 +150,24 @@ const KNOWN: Record<Rule, { why: string; hits: [string, string, string?][] }> = 
             ['src/modules/locales/locales/it.json', 'locales-list-page.intro'],
             ['src/modules/locales/locales/it.json', 'locales-list-page.app-backend-hint'],
             ['src/modules/locales/locales/it.json', 'locales-dictionary-page.intro'],
-            [
-                'src/modules/locales/locales/it.json',
-                'locales-dictionary-page.cell-baseline-backend'
-            ],
-            ['src/modules/returns/locales/it.json', 'return-staff-actions.hint-message'],
-            ['src/modules/returns/locales/it.json', 'return-staff-actions.error-message-required']
+            ['src/modules/locales/locales/it.json', 'locales-dictionary-page.cell-baseline-backend']
         ]
     },
     'loading-label': {
-        why: 'Four labels end in three dots (fixed with the three-dots list). `kpi-status-loading` is a status word and `line-progress` a count of shipped lines: neither is a message about work in flight.',
+        why: 'The generic label ends in three dots (fixed with the three-dots list). `kpi-status-loading` is a status word: not a message about work in flight.',
         hits: [
             ['src/locales/en.json', 'generic.loading-state'],
             ['src/locales/it.json', 'generic.loading-state'],
-            ['src/modules/orders/locales/en.json', 'order-target-page.loading'],
-            ['src/modules/orders/locales/en.json', 'order-timeline.loading'],
-            ['src/modules/orders/locales/it.json', 'order-target-page.loading'],
-            ['src/modules/orders/locales/it.json', 'order-timeline.loading'],
             ['src/modules/observability/locales/en.json', 'admin-page.kpi-status-loading'],
-            ['src/modules/observability/locales/it.json', 'admin-page.kpi-status-loading'],
-            ['src/modules/delivery/locales/en.json', 'fulfillment-order-card.line-progress'],
-            ['src/modules/delivery/locales/it.json', 'fulfillment-order-card.line-progress']
+            ['src/modules/observability/locales/it.json', 'admin-page.kpi-status-loading']
         ]
     },
     placeholder: { why: 'No key holds an input placeholder today.', hits: [] },
     'banned-term': {
-        why: 'Written before the list: `log in` twice, `basket` once.',
+        why: 'Written before the list: `log in` twice.',
         hits: [
             ['src/modules/account/locales/en.json', 'two-factor-challenge-page.expired', 'log in'],
-            [
-                'src/modules/account/locales/en.json',
-                'password-reset-confirm-page.success',
-                'log in'
-            ],
-            ['src/modules/cart/locales/en.json', 'cart-page.error-shipping-method-weight', 'basket']
+            ['src/modules/account/locales/en.json', 'password-reset-confirm-page.success', 'log in']
         ]
     }
 };

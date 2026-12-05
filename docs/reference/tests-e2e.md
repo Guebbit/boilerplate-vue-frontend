@@ -21,10 +21,9 @@ The `tests/e2e/` half of [Tests](./tests.md): a real browser against a real back
 | `tests/e2e/specs/harness.cy.ts`         | The journey harness: the demo clock, the backend's session mode matching `E2E_SESSION_MODE`, the persona and staff accounts, a second device, the webhook sink, the job lever and the browser helpers each do what a journey leans on them for. | [Journeys](#journeys-—-stories-that-cross-modules)         |
 | `tests/e2e/specs/harness.antibot.cy.ts` | The antibot run's backend really has the altcha provider on and serves its challenge.                                                                                                                                                           | [Live E2E](../build/live-e2e.md#the-antibot-run)           |
 
-| Pattern                                | What it is                                                                                                                                                                                                                           | Read next                                          |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
-| `tests/e2e/visual/__snapshots__/*.png` | The shell's committed visual baselines, `<name>.<viewport>[.dark].png` — what a page is _supposed_ to look like. A failure diff is never committed: recording a failure as expected output is how a regression becomes the baseline. | [Visual Regression](../build/visual-regression.md) |
-| `tests/e2e/fixtures/*`                 | Files the browser suites upload, including one that is deliberately not an image.                                                                                                                                                    | [Security](../understand/security.md)              |
+| Pattern                | What it is                                                                        | Read next                             |
+| ---------------------- | --------------------------------------------------------------------------------- | ------------------------------------- |
+| `tests/e2e/fixtures/*` | Files the browser suites upload, including one that is deliberately not an image. | [Security](../understand/security.md) |
 
 **Role sweeps.** A module's `roles.cy.ts` walks its pages once per staff persona through
 `sweepRoles` (`tests/support/e2e/role-sweep.ts`): an allowed page renders and calls no door that
@@ -70,11 +69,10 @@ flowchart LR
 - **One alias, one `cy.intercept`.** Registering the same alias again keeps the old routes under it,
   and `cy.wait('@alias')` yields the first request that has COMPLETED among all of them, which can
   be an earlier call's answer, not the one just sent. Register once before a loop, or give each call
-  its own alias (`addOpenProductToCart` does). A status assertion on a stale answer passes or fails
+  its own alias. A status assertion on a stale answer passes or fails
   by timing.
 - **`cy.travel(ms)`** moves the demo backend's clock forward (`POST /__test/clock`); the browser's
-  clock does not move. It runs no job: trigger the reaction through its own door (the reservation
-  sweep is `POST /inventory/reservations/sweep`), or run a declared job with `cy.runJob(name)`
+  clock does not move. It runs no job: trigger the reaction through its own door (a purge job is `POST /__test/jobs/:name`), or run a declared job with `cy.runJob(name)`
   (yields `{ job, result }`; a name the backend does not carry fails and lists the ones it does).
   Open a time journey with `cy.skipUnlessDemo()`. A `loginAs` session is the short tier (1 day): a jump beyond a day ends it, and a staff or admin session also ends after 30 minutes without a request — sign in again after any longer jump.
 - **`cy.travelEverywhere(ms)`** moves both clocks: the server's, and a Date-only browser clock for a
@@ -151,8 +149,7 @@ flowchart LR
 - **The consent build.** A build with Umami configured (`VITE_UMAMI_WEBSITE_ID`) asks every first-time
   visitor for analytics consent; the global hook answers "denied" for every spec so the banner never
   shifts a page. A journey about consent clears the cookie and skips itself when no banner shows
-  (`VI4`, `AC12`, like `consent.cy.ts`), so on a build without Umami it is a no-op. The rows Umami
-  holds are read only on live (`withUmami`, `CU25`).
+  (`VI4`, `AC12`, like `consent.cy.ts`), so on a build without Umami it is a no-op.
 
 Every journey is a spec in `tests/e2e/specs/journeys/`: its file name is the story, its `@module` header tells it, and the `@smoke` tag puts it in the push tier ([Live E2E — Tiers](../build/live-e2e.md#tiers)).
 

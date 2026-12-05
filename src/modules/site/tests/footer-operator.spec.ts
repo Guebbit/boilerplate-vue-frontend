@@ -33,7 +33,7 @@ const answerConfig = (answer: ReturnType<typeof configAnswer> | undefined): void
 
 /** The identity the footer line prints. */
 const OPERATOR = {
-    legalName: 'Guebbit Demo Shop Srl',
+    legalName: 'Example S.r.l.',
     street: 'Via Roma 1',
     city: 'Milano',
     zip: '20100',
@@ -75,14 +75,12 @@ describe('FooterOperator', () => {
     it('prints the legal name and the VAT number', () =>
         mountWithOperator({ ...OPERATOR, vatNumber: 'IT12345678901' }).then((wrapper) => {
             expect(wrapper.get('[data-test="footer-operator"]').text()).toBe(
-                '© Guebbit Demo Shop Srl · VAT IT12345678901'
+                '© Example S.r.l. · VAT IT12345678901'
             );
         }));
 
     it('prints the name alone for an operator with no VAT number', () =>
         mountWithOperator(OPERATOR).then((wrapper) => {
-            expect(wrapper.get('[data-test="footer-operator"]').text()).toBe(
-                '© Guebbit Demo Shop Srl'
-            );
+            expect(wrapper.get('[data-test="footer-operator"]').text()).toBe('© Example S.r.l.');
         }));
 });

@@ -33,10 +33,7 @@ export const FUNCTIONAL_SPEC_GLOBS = [
  * The pixel-diff suite, deliberately outside `npm run complete`: a screenshot answers to the
  * machine that recorded it, so it is a report rather than a gate.
  */
-export const VISUAL_SPEC_GLOBS = [
-    'tests/e2e/visual/**/*.cy.ts',
-    'src/modules/*/tests/e2e/**/*.visual.cy.ts'
-];
+export const VISUAL_SPEC_GLOBS = ['src/modules/*/tests/e2e/**/*.visual.cy.ts'];
 
 /**
  * The specs that need a backend booted with a human-challenge provider (`<name>.antibot.cy.ts`).

@@ -24,19 +24,19 @@ removing a module would make the component meaningless.
 
 Small, single-purpose, and composed into the organisms below.
 
-| File                                     | What it is                                                                                                                 | Read next                                             |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `src/ui/molecules/CopyButton.vue`        | An icon button that copies one text to the clipboard and toasts the outcome — the one copy control in the app.             | [UI Kit](./src-ui.md)                                 |
-| `src/ui/molecules/BrowserStorageRow.vue` | One row of the privacy page's cookies-and-storage table, drawn the same by its owner and by every module that lists a key. | [Browser Storage](../understand/browser-storage.md)   |
-| `src/ui/molecules/DefinitionRow.vue`     | One label/value row of a `<dl>` — the dense list shape, for a panel stating a dozen facts at once.                         | [UI Kit](./src-ui.md)                                 |
-| `src/ui/molecules/LegalPlaceholder.vue`  | The notice, checklist and section list the operator replaces with their lawyer's text on the terms and privacy pages.      | [Browser Storage](../understand/browser-storage.md)   |
-| `src/ui/molecules/StaticPageLinks.vue`   | The cross-links at the bottom of every prose page: the other of `STATIC_PAGES` that this build routes.                     | [Sitemap & Access Control](../understand/sitemap.md)  |
-| `src/ui/molecules/FormImageUpload.vue`   | The image field: file picker, preview, and the client-side limits before a request is made.                                | [Infrastructure](./src-infrastructure.md)             |
-| `src/ui/molecules/ItemDetailField.vue`   | One read-only label/value pair, the atom every detail page is built from; `RecordAsideCard` lists them.                    | [UI Kit](./src-ui.md)                                 |
-| `src/ui/molecules/ListEmptyState.vue`    | The "no rows" state of a list: a title, the 64px secondary icon it owns, and an `#actions` slot.                           | [UI Kit](./src-ui.md)                                 |
-| `src/ui/molecules/ListPagination.vue`    | The paginator: page count in, page changes out, no knowledge of what is being paged.                                       | [State & Routing](../understand/state-and-routing.md) |
-| `src/ui/molecules/SortSelect.vue`        | The "Sort by" picker for a card list: server sort tokens, with a default order first.                                      | [UI Kit](./src-ui.md)                                 |
-| `src/ui/molecules/TableLoadingBar.vue`   | The loading bar a `v-data-table` renders through its `#loader` slot.                                                       | [UI Kit](./src-ui.md)                                 |
+| File                                     | What it is                                                                                                                       | Read next                                             |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `src/ui/molecules/CopyButton.vue`        | An icon button that copies one text to the clipboard and toasts the outcome — the one copy control in the app.                   | [UI Kit](./src-ui.md)                                 |
+| `src/ui/molecules/BrowserStorageRow.vue` | One row of the privacy page's cookies-and-storage table, drawn the same by its owner and by every module that lists a key.       | [Browser Storage](../understand/browser-storage.md)   |
+| `src/ui/molecules/DefinitionRow.vue`     | One label/value row of a `<dl>` — the dense list shape, for a panel stating a dozen facts at once.                               | [UI Kit](./src-ui.md)                                 |
+| `src/ui/molecules/LegalPlaceholder.vue`  | The red LEGAL TEXT MISSING box and the Latin text the operator replaces with their lawyer's text on the terms and privacy pages. | [Browser Storage](../understand/browser-storage.md)   |
+| `src/ui/molecules/StaticPageLinks.vue`   | The cross-links at the bottom of every prose page: the other of `STATIC_PAGES` that this build routes.                           | [Sitemap & Access Control](../understand/sitemap.md)  |
+| `src/ui/molecules/FormImageUpload.vue`   | The image field: file picker, preview, and the client-side limits before a request is made.                                      | [Infrastructure](./src-infrastructure.md)             |
+| `src/ui/molecules/ItemDetailField.vue`   | One read-only label/value pair, the atom every detail page is built from; `RecordAsideCard` lists them.                          | [UI Kit](./src-ui.md)                                 |
+| `src/ui/molecules/ListEmptyState.vue`    | The "no rows" state of a list: a title, the 64px secondary icon it owns, and an `#actions` slot.                                 | [UI Kit](./src-ui.md)                                 |
+| `src/ui/molecules/ListPagination.vue`    | The paginator: page count in, page changes out, no knowledge of what is being paged.                                             | [State & Routing](../understand/state-and-routing.md) |
+| `src/ui/molecules/SortSelect.vue`        | The "Sort by" picker for a card list: server sort tokens, with a default order first.                                            | [UI Kit](./src-ui.md)                                 |
+| `src/ui/molecules/TableLoadingBar.vue`   | The loading bar a `v-data-table` renders through its `#loader` slot.                                                             | [UI Kit](./src-ui.md)                                 |
 
 `src/ui/composables/use-translation-tab-order.ts` derives "which tabs are open, fallback first"
 from any per-locale record — the one piece of logic `TranslationTabs.vue` below does not own,

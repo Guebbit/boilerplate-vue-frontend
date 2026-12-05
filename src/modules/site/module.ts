@@ -1,6 +1,6 @@
 /**
  * @module
- * App-module manifest for `site`: who runs the shop. A plain object satisfying `AppModule`.
+ * App-module manifest for `site`: who runs the site. A plain object satisfying `AppModule`.
  */
 import { defineAsyncComponent } from 'vue';
 import { dictionary } from '@/kernel/registry';

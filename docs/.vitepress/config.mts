@@ -87,6 +87,7 @@ export default defineConfig({
                                 }
                             ]
                         },
+                        { text: 'Extension points', link: '/understand/extension-points' },
                         {
                             text: 'Domain layer & DDD',
                             link: '/understand/domain-layer',

@@ -40,7 +40,7 @@ dropped when another (or nobody) is signed in by the time it lands: a profile or
 stores nothing, a re-proof or password change is refused (`REAUTH_VIEWER_CHANGED`) before its token
 is adopted, and the viewer id decides it, since a cross-tab `login` swaps the person with no epoch
 bump. `module.ts` hands the shell the `session` credential
-(`AppModule.session`): the request interceptor, the keepalive, the step-up and the route guard ask it
+(`AppModule.session`): the request interceptor, the step-up and the route guard ask it
 through `sessionCredential()`, and a build without this module is a guest everywhere. Who the visitor
 IS (`viewer`, the rules, `isAuth`) stays in `infrastructure/session`, because the router guards read
 it before any domain code runs. The 401 answer is `session-refresh.ts`, and a request remembers

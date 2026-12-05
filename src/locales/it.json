@@ -45,7 +45,7 @@
     "analytics-consent": {
         "banner-label": "Consenso analitico",
         "message": "Vorremmo misurare come viene usato il sito e dove si rompe. Nulla viene misurato finché non accetti, e la tua risposta vale per tutto ciò che è elencato qui. Puoi cambiare idea in qualsiasi momento da \"Scelte sulla privacy\" nel piè di pagina.",
-        "usage": "[Testo legale necessario: che cosa misurano le statistiche d'uso di questo negozio, nella riga che mostra il banner del consenso. Deve nominare le pagine visitate e le azioni compiute sul sito. Da fornire dall'utente.] Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo.",
+        "usage": "[Testo legale necessario: che cosa misurano le statistiche d'uso di questo sito, nella riga che mostra il banner del consenso. Deve nominare le pagine visitate e le azioni compiute sul sito. Da fornire dall'utente.] Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo.",
         "crash-reports": "Segnalazioni di errore e velocità delle pagine: errori, quanto velocemente si caricano le pagine e l'indirizzo di ciascuna (mai ciò che segue un ? o un #), inviati al nostro server.",
         "privacy-choices": "Scelte sulla privacy",
         "button-accept": "Accetta",
@@ -69,7 +69,6 @@
         "label-admin-menu": "Amministrazione",
         "section-main": "Naviga",
         "section-account": "Il tuo account",
-        "group-sales": "Vendite",
         "section-admin": "Amministrazione",
         "skip-to-content": "Vai al contenuto principale",
         "badge-items": "{n} elemento | {n} elementi"
@@ -112,67 +111,19 @@
         "related": "Pagine correlate",
         "terms": {
             "title": "Termini di servizio",
-            "version": "Versione {version}",
-            "accessibility": {
-                "title": "Dichiarazione di accessibilità",
-                "intro": "Puntiamo al livello AA delle WCAG 2.2. Questa dichiarazione segue l'European Accessibility Act (Direttiva (UE) 2019/882), Allegato V.",
-                "checklist-title": "Il gestore deve indicare:",
-                "items": [
-                    "Una descrizione generale del servizio in formati accessibili",
-                    "Ciò che un cliente deve sapere per capire come funziona il servizio",
-                    "Come il servizio rispetta i requisiti di accessibilità dell'Allegato I"
-                ],
-                "exemption": "Una microimpresa che vende servizi è esclusa da questi requisiti (Direttiva 2019/882, art. 4, par. 5). Un negozio che si avvale dell'esenzione può dichiararlo qui."
-            },
-            "placeholder": {
-                "notice": "Segnaposto: questo negozio non ha fornito le proprie condizioni di vendita. Il gestore deve sostituire questo testo prima della messa online.",
-                "checklist-title": "Il testo vero deve coprire:",
-                "sections": [
-                    "Identità del venditore",
-                    "Prezzi e pagamento",
-                    "Consegna",
-                    "Preordine e ordine in arretrato",
-                    "Il tuo diritto di recesso, con il relativo modulo tipo",
-                    "La garanzia legale di 2 anni",
-                    "La pausa dei nuovi ordini dopo annullamenti ripetuti: cosa la fa scattare, quanto dura, che non blocca mai un recesso né gli ordini già esistenti, e come contestarla",
-                    "Reclami"
-                ]
-            }
+            "version": "Versione {version}"
         },
         "privacy": {
-            "title": "Privacy",
-            "placeholder": {
-                "notice": "Segnaposto: questo negozio non ha fornito la propria informativa sulla privacy. Il gestore deve sostituire questo testo prima della messa online.",
-                "checklist-title": "Il testo vero deve coprire:",
-                "sections": [
-                    "Chi è responsabile dei dati e come contattarlo",
-                    "Quali dati vengono raccolti, perché e su quale base giuridica",
-                    "Chi riceve i dati (responsabili del trattamento e altri destinatari)",
-                    "Trasferimenti fuori dall'UE",
-                    "Per quanto tempo i dati vengono conservati",
-                    "I diritti della persona (accesso, rettifica, cancellazione, opposizione, portabilità)",
-                    "Come revocare il consenso",
-                    "Messaggi del modulo di contatto: arrivano per email alla casella di assistenza e lì ne resta una copia finché qualcuno non la cancella a mano, fuori dal periodo di conservazione del messaggio salvato",
-                    "Eliminazione dell'account: l'account viene bloccato subito e cancellato dopo un periodo di tolleranza fino a un mese (mai oltre un mese di calendario, GDPR art. 12, par. 3), e come annullarla nel frattempo (il link nell'email, l'accesso o l'assistenza)",
-                    "Il diritto di presentare reclamo all'autorità di controllo",
-                    "Il blocco acquisti, una pausa automatica dopo annullamenti ripetuti: la base giuridica (legittimo interesse, GDPR art. 6, par. 1, lett. f), la logica (art. 13, par. 2, lett. f), cosa comporta per la persona, il diritto di opporsi (art. 21) e come chiedere il riesame di una persona",
-                    "Cookie e archiviazione (la tabella sotto il segnaposto è generata dall'app; aggiungi ciò che non può sapere, come una terza parte che hai aggiunto)"
-                ]
-            },
-            "scope": "[Testo legale necessario: una riga che dica che cosa descrive il testo della Privacy e che non è una consulenza legale. Da fornire dall'utente.] Lorem ipsum dolor sit amet.",
-            "paragraphs": [
-                "[Testo legale necessario: il paragrafo della Privacy sulle analisi. Deve dire quando le analisi sono attive e che richiedono l'accordo del visitatore, che cosa invia il browser del visitatore e che cosa invia il server, che cosa il servizio di analisi ricava e conserva dall'indirizzo e dal browser del visitatore, per quanto tempo, e come rifiutare o ritirare il consenso. Da fornire dall'utente.] Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia.",
-                "[Testo legale necessario: il paragrafo della Privacy su segnalazioni di errore e velocità delle pagine. Deve dire che cosa viene inviato al collettore dell'operatore, che richiede lo stesso accordo, che cosa conserva e che cosa toglie l'indirizzo di una pagina, l'unica chiave memorizzata nel browser, e che cosa fa rifiutare o ritirare il consenso. Da fornire dall'utente.] Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do."
-            ]
+            "title": "Privacy"
         },
         "legal": {
             "title": "Note legali",
-            "intro": "Chi gestisce questo negozio."
+            "intro": "[Testo legale necessario: una riga che dica chi gestisce questo sito. Da fornire dall'utente.] Lorem ipsum dolor sit amet."
         }
     },
     "browser-storage": {
         "title": "Cookie e archiviazione",
-        "intro": "Tutto ciò che questo sito lascia nel tuo browser. Gli elementi strettamente necessari ti tengono connesso, conservano il carrello o ricordano una scelta che hai fatto, quindi non richiedono il tuo consenso.",
+        "intro": "[Testo legale necessario: l'introduzione di una riga alla tabella di cookie e archiviazione. Deve dire che cos'è un elemento strettamente necessario e che non richiede consenso. Da fornire dall'utente.] Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
         "columns": {
             "name": "Nome",
             "kind": "Tipo",
@@ -189,8 +140,8 @@
             "sessionStorage": "Archiviazione di sessione"
         },
         "setter": {
-            "backend": "Il server del negozio",
-            "frontend": "Le pagine del negozio",
+            "backend": "[Testo legale necessario: chi imposta questo elemento dal server. Da fornire dall'utente.] Lorem ipsum",
+            "frontend": "[Testo legale necessario: chi imposta questo elemento dalle pagine. Da fornire dall'utente.] Lorem ipsum",
             "library": "Una libreria nella pagina"
         },
         "party": {
@@ -202,7 +153,7 @@
         },
         "rows": {
             "session": {
-                "purpose": "Ti mantiene connesso. Il negozio lo legge a ogni richiesta; lo script della pagina no.",
+                "purpose": "[Testo legale necessario: a che serve il cookie di accesso e chi può leggerlo. Da fornire dall'utente.] Lorem ipsum dolor sit amet.",
                 "lifetime": "Finché resti connesso: la sessione del browser, o {days} giorni se hai spuntato «Ricorda il mio accesso»",
                 "lifetimeStaff": "Finché resti connesso: la sessione del browser, o {days} giorni se hai spuntato «Ricorda il mio accesso». Un account dello staff viene disconnesso dopo al massimo {hours} ore."
             },

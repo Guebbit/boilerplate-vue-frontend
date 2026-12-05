@@ -482,7 +482,7 @@ describe('UserEdit — what each row allows', () => {
                 .findAllComponents({ name: 'VSelect' })
                 .find((candidate) => candidate.attributes('data-test') === 'user-edit-role');
             expect(select?.props('items')).toEqual([
-                { value: '', title: 'No staff role (customer)' },
+                { value: '', title: 'No staff role' },
                 { value: 'support', title: 'support' },
                 { value: 'manager', title: 'manager' }
             ]);

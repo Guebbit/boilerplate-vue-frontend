@@ -30,7 +30,7 @@ import type { RouteLocationNormalized } from 'vue-router';
  * Anything narrower is not a LEVEL. A screen that needs a permission declares the rule it needs
  * in `meta.can`, and the rule is evaluated against the server's own published rules — there is no
  * ladder of roles here, because the model behind it is not a ladder: a translator is not a lesser
- * admin, and a warehouse operator is not a greater customer.
+ * admin, and a moderator is not a greater user.
  */
 export type RouteAccess = 'guest' | 'auth' | 'open';
 

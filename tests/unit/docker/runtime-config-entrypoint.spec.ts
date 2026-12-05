@@ -68,10 +68,8 @@ describe('40-generate-runtime-config.sh', () => {
         expect(generate({ VITE_API_URL: 'http://localhost:3100' })).toContain('"API_URL"');
     });
 
-    it('writes the helpdesk URL under its runtime key', () => {
-        expect(generate({ VITE_ZAMMAD_URL: 'https://help.example.com' })).toContain(
-            '"ZAMMAD_URL": "https://help.example.com",'
-        );
+    it('writes a value under its runtime key', () => {
+        expect(generate({ VITE_TOURS_ENABLED: 'false' })).toContain('"TOURS_ENABLED": "false",');
     });
 
     it('omits a blank key', () => {

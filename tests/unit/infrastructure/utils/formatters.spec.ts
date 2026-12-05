@@ -13,7 +13,6 @@ import {
     formatDate,
     formatDateTime,
     formatDay,
-    formatUtcDate,
     formatDeadline,
     formatCurrency,
     formatPercent,
@@ -106,34 +105,6 @@ const pretendBrowserZone = (zone: string) => {
         return realToLocaleString.call(this, locales, { timeZone: zone, ...options });
     });
 };
-
-describe('formatUtcDate', () => {
-    it('prints the UTC day of a deadline east of UTC, where the local date is already the next', () => {
-        pretendBrowserZone('Pacific/Auckland');
-        const deadline = '2026-10-30T23:59:59.999Z';
-
-        expect(formatDate(deadline)).toContain('31');
-        expect(formatUtcDate(deadline)).toContain('30');
-        expect(formatUtcDate(deadline)).not.toContain('31');
-    });
-
-    it('prints the month in words and no time of day, whatever zone the browser is in', () => {
-        pretendBrowserZone('Pacific/Auckland');
-
-        const printed = formatUtcDate('2026-12-05T23:59:59.999Z');
-
-        expect(printed).toContain('5');
-        expect(printed).toContain('2026');
-        expect(printed).toMatch(/december|dicembre/i);
-        expect(printed).not.toMatch(/\d:\d\d/);
-    });
-
-    it('falls back for undefined, null and empty input', () => {
-        expect(formatUtcDate()).toBe(EMPTY_VALUE);
-        expect(formatUtcDate(null)).toBe(EMPTY_VALUE);
-        expect(formatUtcDate('')).toBe(EMPTY_VALUE);
-    });
-});
 
 describe('formatDeadline', () => {
     const midnightUtc = '2026-05-05T00:00:00.000Z';

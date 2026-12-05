@@ -80,31 +80,15 @@ const isGuarded = (source: string, name: string): boolean => {
 };
 
 /**
- * Whether a file declares notices, i.e. imports `AppNotice` or `NoticeTarget` from the registry.
- *
- * @param source - one file's full text.
- */
-const declaresNotices = (source: string): boolean =>
-    /import\s+type\s*\{[^}]*\b(?:AppNotice|NoticeTarget)\b[^}]*\}\s*from\s*["']@\/kernel\/registry/.test(
-        source
-    );
-
-/**
- * The text a route-name sweep reads. Two declarations are not references to guard, because the
- * reader guards them by construction:
- * - In a file that declares notices, `route: 'Name'` (`AppNotice.target`, the inbox store's
- *   `targetOf`, the bell, then `useNotificationLink` through `linkIfRouted`).
- * - A manifest's `recordRoutes`, `auditTargets` or `eventTargets` map `{ type: 'Name' }` (the task
- *   page, the audit link and the bell, each through `linkIfRouted`).
- * Any OTHER mention of the name in the file stays visible.
+ * The text a route-name sweep reads. A manifest's `auditTargets` or `eventTargets` map
+ * `{ type: 'Name' }` is not a reference to guard, because the reader guards it by construction (the
+ * audit link and the bell, each through `linkIfRouted`). Any OTHER mention of the name in the file
+ * stays visible.
  *
  * @param source - one file's full text.
  */
 const sweptText = (source: string): string =>
-    (declaresNotices(source)
-        ? source.replaceAll(/\broute:\s*["']\w+["']/g, '')
-        : source
-    ).replaceAll(/\b(?:recordRoutes|auditTargets|eventTargets):\s*\{[^}]*\}/g, '');
+    source.replaceAll(/\b(?:auditTargets|eventTargets):\s*\{[^}]*\}/g, '');
 
 /**
  * Every SINGLE/DOUBLE-quoted string literal in `source` naming a REAL route, deduplicated.
@@ -171,24 +155,5 @@ describe('a module names only its own, the shell’s, or a dependsOn sibling’s
         });
 
         expect(violations).toEqual([]);
-    });
-});
-
-describe('a notice target is guarded by construction', () => {
-    const noticeImport = "import type { NoticeTarget } from '@/kernel/registry';\n";
-    const none = new Set<string>();
-
-    it('lets a notice file name a route as its target', () => {
-        expect(unguardedIn(`${noticeImport}const t = { route: 'UserTarget' };`, none)).toEqual([]);
-    });
-
-    it('refuses `route:` in a file that declares no notices', () => {
-        expect(unguardedIn("const t = { route: 'UserTarget' };", none)).toEqual(['UserTarget']);
-    });
-
-    it('still refuses an unguarded `name:` for the same route in a notice file', () => {
-        const source = `${noticeImport}const t = { route: 'UserTarget' };\nrouter.push({ name: 'UserTarget' });`;
-
-        expect(unguardedIn(source, none)).toEqual(['UserTarget']);
     });
 });

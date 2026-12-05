@@ -93,7 +93,7 @@ describe('OP32 · People and keys ask a fresh session', () => {
              * grant is still 400 s old here, past the critical window.
              */
             cy.step('taking the role away asks too, and the person is a customer again');
-            pickRole(targetId, 'No staff role (customer)');
+            pickRole(targetId, 'No staff role');
             wrongThenRight();
             eventually(
                 () => cy.apiAs<UserLike>('admin', 'GET', `/users/${targetId}`),

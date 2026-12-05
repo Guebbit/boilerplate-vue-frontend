@@ -259,7 +259,7 @@ describe('UserAccessDialog — what the picker offers', () => {
                 .findAllComponents({ name: 'VSelect' })
                 .find((candidate) => candidate.attributes('data-test') === 'user-access-role');
             expect(select?.props('items')).toEqual([
-                { value: '', title: 'No staff role (customer)' },
+                { value: '', title: 'No staff role' },
                 { value: 'support', title: 'support' },
                 { value: 'manager', title: 'manager' }
             ]);

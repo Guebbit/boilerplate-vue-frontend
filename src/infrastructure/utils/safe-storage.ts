@@ -69,19 +69,3 @@ export const writeJson = (kind: StorageKind, key: string, value?: unknown): void
         // Nothing to report to: the app keeps working either way.
     }
 };
-
-/**
- * Removes every key of a storage area that starts with a prefix.
- *
- * @param kind - Which storage area.
- * @param prefix - Keys starting with this are removed.
- */
-export const removeByPrefix = (kind: StorageKind, prefix: string): void => {
-    // eslint-disable-next-line no-restricted-syntax -- Web Storage throws when blocked; nothing saved means nothing to clear
-    try {
-        const storage = area(kind);
-        for (const key of Object.keys(storage)) if (key.startsWith(prefix)) storage.removeItem(key);
-    } catch {
-        // Blocked storage held nothing.
-    }
-};

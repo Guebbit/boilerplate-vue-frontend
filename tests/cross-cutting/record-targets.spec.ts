@@ -1,7 +1,7 @@
 // requires-any-module
 /**
  * @module
- * Every staff page a module declares for a record (`recordRoutes`, `auditTargets`, `eventTargets`)
+ * Every staff page a module declares for a record (`auditTargets`, `eventTargets`)
  * is a route the full build really ships, and none is missing for the types the backend can send.
  */
 import { describe, expect, it } from 'vitest';
@@ -9,7 +9,6 @@ import { createMemoryHistory, createRouter, RouterView } from 'vue-router';
 import {
     collectModuleAuditTargets,
     collectModuleEventTargets,
-    collectModuleRecordRoutes,
     collectModuleRoutes
 } from '@/kernel/registry.ts';
 import { enabledModules } from '@/modules';
@@ -26,7 +25,6 @@ const router = createRouter({
 
 /** What each module declares, by field. A field one module alone declares can be empty in a stripped build. */
 const DECLARED = [
-    ['recordRoutes', Object.entries(collectModuleRecordRoutes(enabledModules))],
     ['auditTargets', Object.entries(collectModuleAuditTargets(enabledModules))],
     [
         'eventTargets',

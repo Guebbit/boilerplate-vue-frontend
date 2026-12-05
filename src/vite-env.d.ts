@@ -30,7 +30,6 @@ interface ImportMetaEnv {
     readonly VITE_APP_LOGO?: string;
     readonly VITE_APP_NAME?: string;
     readonly VITE_AXIOS_TIMEOUT?: string;
-    readonly VITE_CART_STOCK_POLL_SECONDS?: string;
     readonly VITE_FARO_APP_NAME?: string;
     readonly VITE_FARO_APP_VERSION?: string;
     readonly VITE_FARO_ENVIRONMENT?: string;
@@ -39,12 +38,10 @@ interface ImportMetaEnv {
     readonly VITE_LOCALE_APP?: string;
     readonly VITE_MAX_UPLOAD_BYTES?: string;
     readonly VITE_CONTRACT_THROW?: string;
-    readonly VITE_TEST_CARDS?: string;
     readonly VITE_UMAMI_SRC?: string;
     readonly VITE_UMAMI_WEBSITE_ID?: string;
     readonly VITE_UMAMI_REQUIRE_CONSENT?: string;
     readonly VITE_TOURS_ENABLED?: string;
     readonly VITE_VALIDATE_REQUESTS?: string;
     readonly VITE_VALIDATE_RESPONSES?: string;
-    readonly VITE_ZAMMAD_URL?: string;
 }

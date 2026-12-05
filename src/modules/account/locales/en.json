@@ -194,7 +194,7 @@
     },
     "account-export-page": {
         "page-title": "Download my data",
-        "intro": "Your data export is ready. Download it here — it is a single JSON file with everything this shop holds about your account.",
+        "intro": "[Legal text needed: one line saying the data export is ready, that it is a single JSON file, and what it holds about the account. Provided by the user.] Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
         "button-download": "Download my data",
         "saved": "Saved. The file is on your device.",
         "ready-until": "It is kept until {date}.",

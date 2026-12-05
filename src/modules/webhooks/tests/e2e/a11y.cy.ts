@@ -9,7 +9,7 @@
  *
  * Detail and edit pages need a subscription id, and there is no seeded demo fixture for one (this
  * is a from-scratch module) — `cy.createWebhookSubscription()` makes one server-side as admin
- * rather than looking one up, same reasoning `cy.createProduct()` documents.
+ * rather than looking one up, same reasoning `cy.createNote()` documents.
  */
 import { sweepA11y } from '../../../../../tests/support/e2e/a11y-sweep';
 import { sinkEndpoint } from '../../../../../tests/support/e2e/integrator';

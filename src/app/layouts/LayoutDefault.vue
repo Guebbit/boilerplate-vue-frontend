@@ -124,7 +124,7 @@ watch(
 const router = useRouter();
 
 /**
- * The shop's prose pages, cross-linked from the footer so a `contentinfo` landmark exists on every
+ * The site's prose pages, cross-linked from the footer so a `contentinfo` landmark exists on every
  * page. Same pages the modules and the shell declare, the names computed the same way; a page whose
  * module this build does not ship is left out.
  */

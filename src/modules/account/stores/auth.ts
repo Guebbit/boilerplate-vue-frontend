@@ -169,7 +169,7 @@ export const useAccountAuthStore = defineStore('account-auth', () => {
      * restore guard (or {@link setAvatarAfterSignup}) mints the access token from them.
      *
      * Takes its fields as one object rather than positionally, matching
-     * `createUser` / `createProduct`: `username` defaults from `email` and `passwordConfirm`
+     * `createUser`: `username` defaults from `email` and `passwordConfirm`
      * from `password`, which nothing but argument order would otherwise keep straight.
      *
      * @param credentials - Account fields. `username` defaults to `email` and

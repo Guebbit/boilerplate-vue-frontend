@@ -34,7 +34,7 @@ const answerConfig = (answer: ReturnType<typeof configAnswer> | undefined): void
 
 /** The required fields of an operator, nothing optional. */
 const REQUIRED = {
-    legalName: 'Guebbit Demo Shop Srl',
+    legalName: 'Example S.r.l.',
     street: 'Via Roma 1',
     city: 'Milano',
     zip: '20100',
@@ -69,7 +69,7 @@ describe('OperatorIdentityBlock', () => {
 
         const text = await renderedText();
 
-        expect(text).toContain('Guebbit Demo Shop Srl');
+        expect(text).toContain('Example S.r.l.');
         expect(text).toContain('Via Roma 1, 20100 Milano, Italy');
         expect(text).toContain('shop@example.com');
     });

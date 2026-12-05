@@ -45,7 +45,7 @@
     "analytics-consent": {
         "banner-label": "Analytics consent",
         "message": "We'd like to measure how the site is used and where it breaks. Nothing is measured until you say yes, and your answer covers everything listed here. You can change your mind any time from \"Privacy choices\" in the footer.",
-        "usage": "[Legal text needed: what the usage statistics of this shop measure, in the one line the consent banner shows. It must name the pages visited and the actions taken on the site. Provided by the user.] Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo.",
+        "usage": "[Legal text needed: what the usage statistics of this site measure, in the one line the consent banner shows. It must name the pages visited and the actions taken on the site. Provided by the user.] Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo.",
         "crash-reports": "Crash reports and page speed: errors, how fast pages load and the address of each page (never what follows a ? or #), sent to our own server.",
         "privacy-choices": "Privacy choices",
         "button-accept": "Accept",
@@ -69,7 +69,6 @@
         "label-admin-menu": "Administration",
         "section-main": "Browse",
         "section-account": "Your account",
-        "group-sales": "Sales",
         "section-admin": "Administration",
         "skip-to-content": "Skip to main content",
         "badge-items": "{n} item | {n} items"
@@ -112,67 +111,19 @@
         "related": "Related pages",
         "terms": {
             "title": "Terms of service",
-            "version": "Version {version}",
-            "accessibility": {
-                "title": "Accessibility statement",
-                "intro": "We aim to meet WCAG 2.2 level AA. This statement follows the European Accessibility Act (Directive (EU) 2019/882), Annex V.",
-                "checklist-title": "The operator must state:",
-                "items": [
-                    "A general description of the service in accessible formats",
-                    "What a customer needs to understand how the service works",
-                    "How the service meets the accessibility requirements of Annex I"
-                ],
-                "exemption": "A microenterprise that sells services is exempt from these requirements (Directive 2019/882, Art. 4(5)). A shop that relies on the exemption may say so here."
-            },
-            "placeholder": {
-                "notice": "Placeholder: this shop has not supplied its terms of sale. The operator must replace this text before going live.",
-                "checklist-title": "The real text must cover:",
-                "sections": [
-                    "Seller identity",
-                    "Prices and payment",
-                    "Delivery",
-                    "Preorder and backorder",
-                    "Your right of withdrawal, with its model form",
-                    "The 2-year legal guarantee",
-                    "Pausing new orders after repeated cancellations: what triggers it, how long it lasts, that it never blocks a withdrawal or the orders you already have, and how to contest it",
-                    "Complaints"
-                ]
-            }
+            "version": "Version {version}"
         },
         "privacy": {
-            "title": "Privacy",
-            "placeholder": {
-                "notice": "Placeholder: this shop has not supplied its privacy notice. The operator must replace this text before going live.",
-                "checklist-title": "The real text must cover:",
-                "sections": [
-                    "Who is responsible for the data, and how to reach them",
-                    "What data is collected, why, and on which legal basis",
-                    "Who receives the data (processors and other recipients)",
-                    "Transfers outside the EU",
-                    "How long the data is kept",
-                    "The rights of the person (access, correction, erasure, objection, portability)",
-                    "How to withdraw consent",
-                    "Contact-form messages: they are emailed to the support mailbox and copies stay there until someone erases them by hand, outside the retention period of the stored message",
-                    "Account deletion: the account is locked at once and erased after a grace of up to a month (never more than one calendar month, GDPR Art. 12(3)), and how to cancel it in the meantime (the link in the email, signing in, or support)",
-                    "The right to complain to the supervisory authority",
-                    "The purchase hold, an automatic pause after repeated cancellations: the legal basis (legitimate interest, GDPR Art. 6(1)(f)), the logic (Art. 13(2)(f)), what it does to the person, the right to object to it (Art. 21), and how to ask a person to review it",
-                    "Cookies and storage (the table below the placeholder is generated by the app; add what it cannot know, such as a third party you added)"
-                ]
-            },
-            "scope": "[Legal text needed: one line saying what the Privacy text describes and that it is not legal advice. Provided by the user.] Lorem ipsum dolor sit amet.",
-            "paragraphs": [
-                "[Legal text needed: the Privacy paragraph on analytics. It must say when analytics runs and that it needs the visitor's agreement, what the visitor's browser sends and what the server sends, what the analytics service derives and keeps from the visitor's address and browser, for how long, and how to decline or withdraw. Provided by the user.] Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id.",
-                "[Legal text needed: the Privacy paragraph on crash reports and page speed. It must say what is sent to the operator's own collector, that it needs the same agreement, what the address of a page keeps and drops, the one key stored in the browser, and what declining or withdrawing does. Provided by the user.] Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore."
-            ]
+            "title": "Privacy"
         },
         "legal": {
             "title": "Legal notice",
-            "intro": "Who runs this shop."
+            "intro": "[Legal text needed: one line saying who runs this site. Provided by the user.] Lorem ipsum dolor sit amet."
         }
     },
     "browser-storage": {
         "title": "Cookies and storage",
-        "intro": "Everything this site leaves in your browser. Items marked strictly necessary keep you signed in, keep your cart or remember a choice you made, so they do not need your consent.",
+        "intro": "[Legal text needed: the one-line introduction of the cookies and storage table. It must say what a strictly necessary item is and that it needs no consent. Provided by the user.] Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
         "columns": {
             "name": "Name",
             "kind": "Kind",
@@ -189,8 +140,8 @@
             "sessionStorage": "Session storage"
         },
         "setter": {
-            "backend": "The shop’s server",
-            "frontend": "The shop’s pages",
+            "backend": "[Legal text needed: who sets this item from the server. Provided by the user.] Lorem ipsum",
+            "frontend": "[Legal text needed: who sets this item from the pages. Provided by the user.] Lorem ipsum",
             "library": "A library on the page"
         },
         "party": {
@@ -202,7 +153,7 @@
         },
         "rows": {
             "session": {
-                "purpose": "Keeps you signed in. The shop reads it on every request; script on the page cannot.",
+                "purpose": "[Legal text needed: what the sign-in cookie is for and who can read it. Provided by the user.] Lorem ipsum dolor sit amet.",
                 "lifetime": "While you stay signed in: the browser session, or {days} days if you ticked “Remember me”",
                 "lifetimeStaff": "While you stay signed in: the browser session, or {days} days if you ticked “Remember me”. A staff account is signed out after at most {hours} hours."
             },

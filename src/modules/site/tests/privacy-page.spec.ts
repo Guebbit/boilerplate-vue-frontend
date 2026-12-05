@@ -1,6 +1,6 @@
 /**
- * `PrivacyPage` — opens with the operator's identity: the controller GDPR Art. 13(1)(a) names, on
- * a site that may have no shop.
+ * `PrivacyPage` — opens with the missing-text box, then the operator's identity: the controller
+ * GDPR Art. 13(1)(a) names.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
@@ -8,7 +8,6 @@ import type { Ref } from 'vue';
 import PrivacyPage from '../views/PrivacyPage.vue';
 import { publicConfig } from '@/infrastructure/config.ts';
 import { i18n, loadLocale } from '@/i18n';
-import { staticPageParagraphs } from '@/infrastructure/static-pages.ts';
 import vuetify from '@/ui/vuetify';
 import { configAnswer } from '../../../../tests/support/unit/config-answer.ts';
 
@@ -39,37 +38,26 @@ describe('PrivacyPage', () => {
 
         return flushPromises().then(() => {
             expect(wrapper.get('[data-test="operator-identity"]').text()).toContain(
-                'Guebbit Demo Shop Srl'
+                'Example S.r.l.'
             );
         });
     });
 
-    it.each(['en', 'it'])(
-        'puts the scope line before the first paragraph and draws both paragraphs (%s)',
-        (locale) =>
-            loadLocale(locale).then(() => {
-                (publicConfig as Ref<unknown>).value = configAnswer();
-                const wrapper = mount(PrivacyPage, {
-                    global: {
-                        plugins: [vuetify, i18n],
-                        stubs: { StaticPageLinks: true, BrowserStorageTable: true }
-                    }
-                });
-                // Read from the dictionary, so the spec holds whatever the words are.
-                const { tm, rt, t } = i18n.global;
-                const paragraphs = staticPageParagraphs(tm, rt, 'static-pages.privacy.paragraphs');
+    it('puts the missing-text box before the operator block, and says no scope line of its own', () => {
+        (publicConfig as Ref<unknown>).value = configAnswer();
+        const wrapper = mount(PrivacyPage, {
+            global: {
+                plugins: [vuetify, i18n],
+                stubs: { StaticPageLinks: true, BrowserStorageTable: true }
+            }
+        });
 
-                return flushPromises().then(() => {
-                    const text = wrapper.text();
-                    expect(wrapper.get('[data-test="privacy-scope"]').text()).toBe(
-                        t('static-pages.privacy.scope')
-                    );
-                    expect(paragraphs).toHaveLength(2);
-                    for (const paragraph of paragraphs) expect(text).toContain(paragraph);
-                    expect(text.indexOf(t('static-pages.privacy.scope'))).toBeLessThan(
-                        text.indexOf(paragraphs[0])
-                    );
-                });
-            })
-    );
+        return flushPromises().then(() => {
+            const html = wrapper.html();
+            expect(html.indexOf('data-test="legal-placeholder"')).toBeLessThan(
+                html.indexOf('data-test="operator-identity"')
+            );
+            expect(wrapper.find('[data-test="privacy-scope"]').exists()).toBe(false);
+        });
+    });
 });

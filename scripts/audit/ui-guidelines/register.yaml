@@ -710,18 +710,6 @@ rows:
       check: audit
       where: 'ui-guidelines:F10'
       card: plan
-    - id: eaa-statement
-      source: eaa:annex-v
-      rule: 'Accessibility statement published'
-      check: audit
-      where: 'compliance-frontend:accessibility-statement-published'
-      card: UIG-5
-    - id: omnibus-prior-price
-      source: omnibus
-      rule: 'Prior price on a reduction'
-      check: audit
-      where: 'compliance-frontend:price-reduction-prior-price'
-      card: UIG-5
     - id: edpb-deceptive-design
       source: edpb:03/2022
       rule: 'Consent without deceptive design'

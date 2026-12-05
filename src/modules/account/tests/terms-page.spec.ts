@@ -1,6 +1,7 @@
 /**
- * `TermsPage` — names the version of the Terms in force, as `GET /config` states it, once the
- * config has loaded, and shows the operator block only when a module contributes one.
+ * `TermsPage` — opens with the missing-text box, names the version of the Terms in force, as
+ * `GET /config` states it, once the config has loaded, and shows the operator block only when a
+ * module contributes one.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
@@ -71,20 +72,20 @@ describe('TermsPage', () => {
         expect(bare.find('[data-test="operator-block"]').exists()).toBe(false);
     });
 
-    it.each(['en', 'it'])(
-        'states the accessibility statement and the exemption in %s',
-        (locale) => {
-            return loadLocale(locale).then(() => {
-                i18n.global.locale.value = locale;
-                const section = mount(TermsPage, {
-                    global: { plugins: [vuetify, i18n], stubs: { StaticPageLinks: true } }
-                }).get('[data-test="terms-accessibility"]');
+    it('opens with the missing-text box, before the operator block, and carries no accessibility statement', () => {
+        const block = { template: '<dl data-test="operator-block">operator</dl>' };
+        const wrapper = mount(TermsPage, {
+            global: {
+                plugins: [vuetify, i18n],
+                stubs: { StaticPageLinks: true },
+                provide: { [SLOTS_KEY as symbol]: { 'operator-identity': [block] } }
+            }
+        });
+        const html = wrapper.html();
 
-                expect(section.findAll('li').length).toBeGreaterThan(0);
-                expect(section.text()).toContain(
-                    i18n.global.t('static-pages.terms.accessibility.exemption')
-                );
-            });
-        }
-    );
+        expect(html.indexOf('data-test="legal-placeholder"')).toBeLessThan(
+            html.indexOf('data-test="operator-block"')
+        );
+        expect(wrapper.find('[data-test="terms-accessibility"]').exists()).toBe(false);
+    });
 });

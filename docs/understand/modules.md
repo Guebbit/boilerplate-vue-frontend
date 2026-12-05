@@ -100,13 +100,13 @@ Being domain-free is **not enough** to earn a place in `kernel` — most of `inf
 of `ui` are domain-free too. A `kernel` file's _purpose_ has to dissolve if modules do. By that test
 `kernel` holds the module system and the seams that let one module reach another without importing it:
 
-| File                                       | Why it cannot be infrastructure                                                                           |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| `registry.ts`                              | it _is_ the module system: `AppModule`, the nav entries, the route splice                                 |
-| `slots.ts`                                 | extension points: a module owns a slot, others contribute components, nobody imports a contributor        |
-| `route-link.ts`                            | reaches a sibling's route by name, only when this build ships it                                          |
-| `history-link.ts`                          | the same reach, for the audit-log history link                                                            |
-| `inbox-notices.ts`, `use-badge-refresh.ts` | the bell's notices and the staff badges, read by siblings that must not import the module that fills them |
+| File                                       | Why it cannot be infrastructure                                                                                    |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `registry.ts`                              | it _is_ the module system: `AppModule`, the nav entries, the route splice                                          |
+| `slots.ts`                                 | extension points: a module owns a slot, others contribute components, nobody imports a contributor                 |
+| `route-link.ts`                            | reaches a sibling's route by name, only when this build ships it                                                   |
+| `history-link.ts`                          | the same reach, for the audit-log history link                                                                     |
+| `inbox-notices.ts`, `use-badge-refresh.ts` | the bell's stamped messages and the staff badges, read by siblings that must not import the module that fills them |
 
 Each is meaningless in an app with no modules.
 

@@ -382,8 +382,8 @@ export default defineConfig({
          * three. `tsconfig.cypress.json` is what claims them, which
          * is how they get Cypress' ambient types instead of the app's.
          *
-         * The visual suite lives in `tests/e2e/visual/` and is run by its own script, deliberately
-         * outside the sets the npm scripts name.
+         * The visual suite is the `*.visual.cy.ts` files and is run by its own script,
+         * deliberately outside the sets the npm scripts name.
          *
          * Not because it is unimportant, but because it is the one suite whose failures are
          * sometimes environmental — font rendering differs between a developer's machine and a
@@ -453,25 +453,11 @@ export default defineConfig({
             // profile asks `GET /__test/scenario` directly; a deployed backend never mounts it.
             liveScenarioFile: LIVE_SCENARIO_FILE,
             /*
-             * Where the live profile reads its analytics back from. Both repos write into ONE
-             * Umami website, and the analytics journey is the only thing that can prove each event
-             * arrives once rather than twice — a claim no unit test on either side can make,
-             * because neither can see what the other wrote.
-             *
-             * Defaults match the backend's compose stack (`UMAMI_PORT`, `UMAMI_WEBSITE_ID`,
-             * `UMAMI_ADMIN_*` in its `.env-example`), so the spec needs no setup when the stack is
-             * up. Overridable for a Umami that was not started from that compose file.
-             */
-            umamiUrl: process.env.UMAMI_URL ?? 'http://localhost:3080',
-            /*
              * Only used by the live profile: the SMTP catcher the live backend mails into, read
              * over its HTTP API by `cy.emailTo()`. Empty when unset — a live run with no Mailpit
              * skips the mail-driven specs (`cy.skipUnlessMailbox()`) instead of failing them.
              */
             mailpitUrl: process.env.MAILPIT_URL ?? '',
-            umamiWebsiteId: process.env.UMAMI_WEBSITE_ID ?? '00000000-0000-4000-8000-000000000001',
-            umamiUser: process.env.UMAMI_ADMIN_USER ?? 'admin',
-            umamiPassword: process.env.UMAMI_ADMIN_PASSWORD ?? 'umami',
             /*
              * Only the DIFF directory is configured. Baselines are resolved per spec, into a
              * `__snapshots__` folder beside it, so a module owns its own — see the `compareSnapshot`

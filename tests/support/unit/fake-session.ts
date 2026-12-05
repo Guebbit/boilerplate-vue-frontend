@@ -19,7 +19,6 @@ import {
  */
 const FAKE_CREDENTIAL: SessionCredential = {
     authorize: () => {},
-    authorizeFetch: () => {},
     hasSession: () => true,
     restore: () => Promise.resolve(),
     onUnauthorized: (error) => Promise.reject(error),

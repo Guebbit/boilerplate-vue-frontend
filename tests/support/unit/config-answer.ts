@@ -38,7 +38,7 @@ export const configAnswer = (parts: ConfigParts = {}) => ({
     },
     supportEmail: parts.supportEmail ?? 'support@example.com',
     operator: parts.operator ?? {
-        legalName: 'Guebbit Demo Shop Srl',
+        legalName: 'Example S.r.l.',
         street: 'Via Roma 1',
         city: 'Milano',
         zip: '20100',

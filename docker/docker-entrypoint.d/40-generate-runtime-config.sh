@@ -48,7 +48,6 @@ config_entry() {
     config_entry 'APP_EMPTY_VALUE' "${VITE_APP_EMPTY_VALUE:-}"
     config_entry 'AXIOS_TIMEOUT' "${VITE_AXIOS_TIMEOUT:-}"
     config_entry 'MAX_UPLOAD_BYTES' "${VITE_MAX_UPLOAD_BYTES:-}"
-    config_entry 'CART_STOCK_POLL_SECONDS' "${VITE_CART_STOCK_POLL_SECONDS:-}"
     config_entry 'FARO_URL' "${VITE_FARO_URL:-}"
     config_entry 'FARO_APP_NAME' "${VITE_FARO_APP_NAME:-}"
     config_entry 'FARO_APP_VERSION' "${VITE_FARO_APP_VERSION:-}"
@@ -57,7 +56,6 @@ config_entry() {
     config_entry 'UMAMI_WEBSITE_ID' "${VITE_UMAMI_WEBSITE_ID:-}"
     config_entry 'UMAMI_REQUIRE_CONSENT' "${VITE_UMAMI_REQUIRE_CONSENT:-}"
     config_entry 'TOURS_ENABLED' "${VITE_TOURS_ENABLED:-}"
-    config_entry 'ZAMMAD_URL' "${VITE_ZAMMAD_URL:-}"
     # A trailing comma above is always valid JS in an object literal, including after the last
     # real entry, so no entry needs special-casing as "the last one".
     printf '};\n'

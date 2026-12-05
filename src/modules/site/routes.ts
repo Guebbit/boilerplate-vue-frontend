@@ -1,7 +1,7 @@
 /**
  * @module
  * The site module's route table: the privacy page and the legal notice, the two prose pages that
- * say who runs the shop and what it leaves in a visitor's browser.
+ * say who runs the site and what it leaves in a visitor's browser.
  */
 import { staticPageRouteName } from '@/infrastructure/static-pages.ts';
 import type { RouteRecordRaw } from 'vue-router';

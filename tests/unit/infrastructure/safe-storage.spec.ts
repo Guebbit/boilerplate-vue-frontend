@@ -4,12 +4,7 @@
  * for damaged text and for blocked storage.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-    parseJsonSafe,
-    readJson,
-    removeByPrefix,
-    writeJson
-} from '@/infrastructure/utils/safe-storage.ts';
+import { parseJsonSafe, readJson, writeJson } from '@/infrastructure/utils/safe-storage.ts';
 
 beforeEach(() => {
     localStorage.clear();
@@ -46,13 +41,5 @@ describe('safe-storage', () => {
         expect(() => {
             writeJson('local', 'k', 1);
         }).not.toThrow();
-    });
-
-    it('removes only keys with the prefix', () => {
-        sessionStorage.setItem('draft:1', '1');
-        sessionStorage.setItem('other', '2');
-        removeByPrefix('session', 'draft:');
-        expect(sessionStorage.getItem('draft:1')).toBeNull();
-        expect(sessionStorage.getItem('other')).toBe('2');
     });
 });

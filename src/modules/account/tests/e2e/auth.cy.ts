@@ -232,26 +232,25 @@ describe('Authentication', () => {
             cy.skipUnlessLive();
             skipUnlessSessionMode(this, 'jwt');
             cy.loginAs('admin');
-            // `/en/orders` is My orders (own orders only); the staff list is under sales.
-            cy.visit('/en/sales/orders');
+            cy.visit('/en/users');
             cy.get('[data-test=list-row]', { timeout: 10_000 }).should('have.length.at.least', 1);
 
             let forced401 = false;
             /**
-             * Pinned to the API origin: a bare glob would also match the app's own `/en/orders`
-             * document route. The list reads `POST /orders/search`, never `GET /orders`, so that
-             * is the request to fail once.
+             * Pinned to the API origin: a bare glob would also match the app's own `/en/users`
+             * document route. The list reads `POST /users/search`, so that is the request to fail
+             * once.
              */
             cy.env(['apiUrl']).then(({ apiUrl }) => {
                 cy.intercept('POST', `${apiUrl}/account/refresh`).as('refresh');
-                cy.intercept('POST', `${apiUrl}/orders/search`, (request) => {
+                cy.intercept('POST', `${apiUrl}/users/search`, (request) => {
                     if (forced401) {
                         request.continue();
                         return;
                     }
                     forced401 = true;
                     request.reply(rejectEnvelope(401, 'UNAUTHORIZED', 'Unauthorized'));
-                }).as('ordersSearch');
+                }).as('usersSearch');
             });
 
             cy.reload();
@@ -260,8 +259,8 @@ describe('Authentication', () => {
              * The forced 401 must fire, then the retry must reach the API and succeed. Without
              * these waits the test would pass on the ordinary boot refresh alone.
              */
-            cy.wait('@ordersSearch').its('response.statusCode').should('eq', 401);
-            cy.wait('@ordersSearch').its('response.statusCode').should('eq', 200);
+            cy.wait('@usersSearch').its('response.statusCode').should('eq', 401);
+            cy.wait('@usersSearch').its('response.statusCode').should('eq', 200);
             // Boot refresh + the refresh the 401 triggered.
             cy.get('@refresh.all').should('have.length.at.least', 2);
 

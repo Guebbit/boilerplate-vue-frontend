@@ -29,20 +29,13 @@ import { registerLocaleContributors } from '@/i18n';
 import { registerLocaleOverrides } from '@/infrastructure/locale-overrides.ts';
 import { wireSessionCredential } from './fake-session.ts';
 import { registerAuditFlags } from '@/kernel/audit-flags';
-import { registerNotices } from '@/kernel/inbox-notices';
-import {
-    registerAuditTargets,
-    registerEventTargets,
-    registerRecordRoutes
-} from '@/kernel/record-routes';
+import { registerAuditTargets, registerEventTargets } from '@/kernel/record-routes';
 import {
     collectModuleLocaleOverrides,
     collectModuleLocales,
     collectModuleAuditFlags,
     collectModuleAuditTargets,
     collectModuleEventTargets,
-    collectModuleNotices,
-    collectModuleRecordRoutes,
     collectModuleResponseSchemas,
     collectModuleSession
 } from '@/kernel/registry';
@@ -53,8 +46,6 @@ export const wireModulesIntoCore = (): void => {
     registerLocaleContributors(collectModuleLocales(enabledModules));
     registerLocaleOverrides(collectModuleLocaleOverrides(enabledModules));
     wireSessionCredential(collectModuleSession(enabledModules));
-    registerNotices(collectModuleNotices(enabledModules));
-    registerRecordRoutes(collectModuleRecordRoutes(enabledModules));
     registerAuditTargets(collectModuleAuditTargets(enabledModules));
     registerAuditFlags(collectModuleAuditFlags(enabledModules));
     registerEventTargets(collectModuleEventTargets(enabledModules));

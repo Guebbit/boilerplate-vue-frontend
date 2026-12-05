@@ -68,7 +68,6 @@ const SHOP_FILES = [
     'cart.cy.ts',
     'tours.cy.ts',
     'router.spec.ts',
-    'tests/e2e/visual/visual.cy.ts',
     'tests/e2e/specs/tours.cy.ts',
     'stores/addresses.ts'
 ] as const;

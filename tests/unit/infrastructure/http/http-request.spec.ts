@@ -54,7 +54,6 @@ const signIn = (token: string) => {
         authorize: (config) => {
             if (token) config.headers.Authorization = `Bearer ${token}`;
         },
-        authorizeFetch: () => {},
         hasSession: () => true,
         restore: () => Promise.resolve(),
         onUnauthorized: (error) => Promise.reject(error),

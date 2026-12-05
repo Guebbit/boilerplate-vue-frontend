@@ -24,7 +24,7 @@ import type {
 /**
  * What a module that owns the sign-in declares to the shell as `AppModule.session`. Each member
  * answers a question the shell asks but cannot answer: the shell only decides WHEN to ask.
- * Declared here, not in the kernel: interceptors, keepalive and step-up are infrastructure, which
+ * Declared here, not in the kernel: interceptors and step-up are infrastructure, which
  * may not import the kernel.
  */
 export interface SessionCredential {
@@ -35,12 +35,6 @@ export interface SessionCredential {
      * @param config - the outgoing request config, edited in place
      */
     authorize(config: InternalAxiosRequestConfig): void;
-    /**
-     * Puts the credential on the headers of the raw `fetch` that outlives the page.
-     *
-     * @param headers - the request headers, edited in place
-     */
-    authorizeFetch(headers: Record<string, string>): void;
     /**
      * Whether a session is held, in whichever way the deployment keeps one (a token or a cookie).
      */
@@ -177,7 +171,7 @@ export interface SessionViewer {
      */
     email: string;
     /**
-     * The staff role they hold inside the shop, by name — `manager`, `warehouse`, `support`,
+     * The staff role they hold inside the shop, by name — `manager`, `support`,
      * `admin`, or one a deployment added. Absent for a plain customer: `customer` and
      * `unverified` are computed by the server from `verified`, never stored.
      *

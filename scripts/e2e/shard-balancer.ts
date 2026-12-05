@@ -34,21 +34,11 @@ export const SECONDS: Record<string, number> = {
     uploads: 86,
     profile: 83,
     auth: 73,
-    cart: 73,
     a11y: 69,
-    products: 62,
     resilience: 57,
     locale: 52,
-    storefront: 30,
-    wishlist: 18,
-    orders: 33,
     registration: 30,
-    tasks: 26,
-    commerce: 25,
-    home: 20,
-    'password-reset': 19,
-    journey: 15,
-    parity: 1
+    'password-reset': 19
 };
 
 /**
