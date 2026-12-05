@@ -4,13 +4,14 @@
  * blur can tell "changed" from "clicked through", the save/clear/enter handlers that call into the
  * locales store, and the transient saved-mark/error state each cell shows for its own last write.
  */
-import { ref, type Ref } from 'vue';
+import { computed, ref, type Ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { omit } from 'lodash-es';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useDialogStore } from '@/ui/dialog.ts';
 import { useLocalesStore } from '../store.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
+import { useSessionStore } from '@/infrastructure/session.ts';
 import { useCellSaves } from './use-cell-saves.ts';
 import type { Language, LocaleEntry } from '@types';
 
@@ -84,6 +85,9 @@ export function useDictionaryCellEditor({
     /** Locales store whose entry writes this editor calls. */
     const localesStore = useLocalesStore();
 
+    /** Who is signed in: a failure after the screen was left is told only to the one who typed. */
+    const session = useSessionStore();
+
     /**
      * Only its Faro-reporting half is used here — `cellErrors` below is this composable's own
      * per-cell inline mechanism, one message per cell rather than the single slot
@@ -95,6 +99,12 @@ export function useDictionaryCellEditor({
      * Local draft per cell, so a blur can tell "changed" from "clicked through".
      */
     const drafts = ref<Partial<Record<string, string>>>({});
+
+    /**
+     * What each draft's id stands for, since nothing parses an id: the app it was typed under, the
+     * column and the key. Filled with the draft, dropped with it.
+     */
+    const cells = new Map<string, { app: string; tag: string; key: string }>();
 
     /**
      * Cells whose last save just landed; the check mark inside the field, cleared after a beat.
@@ -127,6 +137,7 @@ export function useDictionaryCellEditor({
      */
     const forgetDraft = (id: string) => {
         drafts.value = omit(drafts.value, id);
+        cells.delete(id);
     };
 
     /**
@@ -160,12 +171,26 @@ export function useDictionaryCellEditor({
      * On the cell, not a toast: the toast is gone in seconds, the cell is not — Faro still hears
      * about it, through the same call every other blocked write uses.
      */
-    const failCell = (id: string) => (error: unknown) => {
-        cellErrors.value = {
-            ...cellErrors.value,
-            [id]: t('locales-dictionary-page.error-save')
+    const failCell = (id: string, language: Language, key: string) => {
+        // Read when the save leaves: after a sign-out and a sign-in, the failure is not the next person's.
+        const asked = session.viewer?.id;
+        return (error: unknown) => {
+            if (saves.isGone()) {
+                // No cell is left to carry the message: say it where the person still is.
+                if (session.viewer?.id === asked)
+                    addMessage(
+                        t('locales-dictionary-page.error-save-named', {
+                            key,
+                            language: language.nativeName
+                        })
+                    );
+            } else
+                cellErrors.value = {
+                    ...cellErrors.value,
+                    [id]: t('locales-dictionary-page.error-save')
+                };
+            reportCellFailure(error);
         };
-        reportCellFailure(error);
     };
 
     /**
@@ -229,7 +254,7 @@ export function useDictionaryCellEditor({
         return saves.save(id, {
             write: () => writeCell(language, key, id),
             again: () => writeCell(language, key, id),
-            onFailure: failCell(id)
+            onFailure: failCell(id, language, key)
         });
     };
 
@@ -292,7 +317,11 @@ export function useDictionaryCellEditor({
                     origin?.focus();
                     return;
                 }
-                return saves.save(id, { write: remove, again: remove, onFailure: failCell(id) });
+                return saves.save(id, {
+                    write: remove,
+                    again: remove,
+                    onFailure: failCell(id, language, key)
+                });
             })
             .finally(() => {
                 clearing.delete(id);
@@ -316,8 +345,43 @@ export function useDictionaryCellEditor({
     const handleCellInput = (language: Language, key: string, draft: string | null) => {
         const id = cellId(language.tag, key);
         drafts.value[id] = draft ?? '';
+        cells.set(id, { app: app.value, tag: language.tag, key });
         saves.forgetFailure(id);
         if (cellErrors.value[id]) forgetError(id);
+    };
+
+    /**
+     * Whether a draft holds text that is not stored yet: its write is on its way, or it differs
+     * from the entry. Emptied text is not counted: only Enter or the clear button removes an entry.
+     * A draft typed under another app is not read against this one's entries.
+     */
+    const isUnsaved = (id: string, text: string) => {
+        const cell = cells.get(id);
+        if (cell?.app !== app.value) return false;
+        return (
+            saves.running.has(id) ||
+            (text !== '' && text !== (entryAt(cell.tag, cell.key)?.value ?? ''))
+        );
+    };
+
+    /**
+     * Whether any cell holds text that is not stored yet (the tab close asks about all of it).
+     */
+    const hasUnsaved = computed(() =>
+        Object.entries(drafts.value).some(([id, text]) => isUnsaved(id, text ?? ''))
+    );
+
+    /**
+     * The in-app leave's step: commits the focused cell by blurring it (the blur runs
+     * `handleCellBlur` at once), then answers whether some text is unsaved and nothing is saving it.
+     * A failed cell, or one retrying after a failure, is the question; a first save is not.
+     */
+    const commitFocused = () => {
+        const focused = document.activeElement;
+        if (focused instanceof HTMLElement && boardElement.value?.contains(focused)) focused.blur();
+        return Object.entries(drafts.value).some(
+            ([id, text]) => isUnsaved(id, text ?? '') && !saves.isSettling(id)
+        );
     };
 
     /**
@@ -365,6 +429,8 @@ export function useDictionaryCellEditor({
         handleCellEnter,
         handleCellInput,
         handleBoardFocusin,
-        cellLabel
+        cellLabel,
+        hasUnsaved,
+        commitFocused
     };
 }

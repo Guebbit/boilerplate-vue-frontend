@@ -24,12 +24,24 @@ No module depends on this one and it depends on none. Deleting the folder and it
 
 `observability` sits on no edge of the context map — nothing imports it and it imports nothing.
 
+It also fills `account`'s `profile-sections` slot, which is a contribution and no import: `account`
+never names it, and removing this module just removes the card.
+
 ## The story
 
 Three screens over **two backend modules**, which is the clearest asymmetry in the pairing
 table: `observability` serves health, the metrics overview and the SSE stream, and `audit-logs`
 owns the trail behind the audit table. Neither has a frontend module of its own beyond this one,
 and this one has no backend module of its own.
+
+**Who opened my data.** The profile page carries a fourth, small screen's worth: the person's own
+list of when staff opened a record about them (`GET /account/consultations`, from `audit-logs`: the
+same data as the `consultations` section of the data export, paged and newest first, the last
+`windowDays` days). Each row is a date and a purpose, never the staff member; the server does not send
+one. The card words the purpose by kind of record, `consultation.<targetType>` from the module that
+declares the staff read (`users`, `orders`, `returns`, `tasks`), and falls back to the server's own
+sentence for a kind this build has no words for, so a later module or the PHP twin never shows a
+blank. A failed read shows an error line on the card and nothing else on the profile moves.
 
 It depends on nothing, and reads the observability endpoints directly rather than through any
 other domain's store.

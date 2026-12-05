@@ -9,6 +9,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router';
+import type { Ref } from 'vue';
+import { useNotificationsStore } from '@guebbit/vue-toolkit';
+import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
+import { asStub } from '../../../../tests/support/stub.ts';
 import {
     deleteLocaleEntry,
     listLocaleEntries,
@@ -41,6 +45,25 @@ const pageOf = (count: number) =>
         })),
         meta: { page: 1, pageSize: 10, totalItems: count, totalPages: 1 }
     });
+
+/**
+ * What the screen handed the leave guard, captured from the mocked composable: the three the page
+ * decides (is there unsaved text, is the viewer signed in, the commit step).
+ */
+const guard = vi.hoisted(() => ({
+    hasUnsaved: undefined as undefined | Ref<boolean>,
+    isSignedIn: undefined as undefined | (() => boolean),
+    commit: undefined as undefined | (() => boolean)
+}));
+
+vi.mock('@/ui/composables/use-leave-guard.ts', () => ({
+    useLeaveGuard: (hasUnsaved: Ref<boolean>, isSignedIn: () => boolean, commit: () => boolean) => {
+        guard.hasUnsaved = hasUnsaved;
+        guard.isSignedIn = isSignedIn;
+        guard.commit = commit;
+        return { markSaved: () => undefined };
+    }
+}));
 
 /**
  * The question of a delete is answered yes; the dialog host is not mounted here.
@@ -385,6 +408,118 @@ describe('LocaleEntries inline saves', () => {
                     expect(
                         vi.mocked(replaceLocaleEntry).mock.calls.map((call) => call[3].value)
                     ).toEqual(['Uno', 'Valore']);
+                })
+        );
+    });
+});
+
+/** The text the guard tests type. */
+const TYPED = 'Nuovo';
+
+/** Opens the page attached to the document, so a blur and a focus are real. */
+const openAttached = () => {
+    vi.mocked(listLocaleEntries).mockImplementation(() => pageOf(1));
+    return router
+        .push('/en/locales/it')
+        .then(() =>
+            mount(LocaleEntries, {
+                attachTo: document.body,
+                global: { plugins: [router, vuetify, i18n], stubs: { RouterLink: true } }
+            })
+        )
+        .then((wrapper) => flushPromises().then(() => wrapper));
+};
+
+/** Types into the first value field and keeps the focus in it. */
+const typeAndStay = (wrapper: Awaited<ReturnType<typeof openAttached>>) => {
+    const input = wrapper.get<HTMLInputElement>('[data-test=entry-value-field] input');
+    input.element.focus();
+    return input.setValue(TYPED);
+};
+
+describe('LocaleEntries leave guard', () => {
+    beforeEach(() => {
+        useSessionStore().setViewer(asStub<SessionViewer>({ id: 'ada' }));
+    });
+
+    it('holds nothing before a key is typed, and everything typed after', () =>
+        openAttached().then((wrapper) => {
+            expect(guard.hasUnsaved?.value).toBe(false);
+
+            return typeAndStay(wrapper).then(() => {
+                expect(guard.hasUnsaved?.value).toBe(true);
+                wrapper.unmount();
+            });
+        }));
+
+    it('saves the field being typed in when the leave commits, and asks about nothing', () => {
+        vi.mocked(replaceLocaleEntry).mockImplementation((_tag, _app, id, body) =>
+            Promise.resolve(savedAs(body.value, id))
+        );
+
+        return openAttached().then((wrapper) =>
+            typeAndStay(wrapper).then(() => {
+                const stillUnsaved = guard.commit?.();
+
+                expect(stillUnsaved).toBe(false);
+                expect(replaceLocaleEntry).toHaveBeenCalledOnce();
+                wrapper.unmount();
+            })
+        );
+    });
+
+    it('asks about a row whose save failed, and keeps its text', () => {
+        vi.mocked(replaceLocaleEntry).mockRejectedValue(new Error('refused'));
+
+        return openAttached().then((wrapper) =>
+            typeAndStay(wrapper)
+                .then(() => {
+                    guard.commit?.();
+                    return flushPromises();
+                })
+                .then(() => {
+                    expect(guard.commit?.()).toBe(true);
+                    expect(guard.hasUnsaved?.value).toBe(true);
+                    wrapper.unmount();
+                })
+        );
+    });
+
+    it('says in one toast which row could not be saved when the page was left first', () => {
+        const write = held<ReturnType<typeof rowOf>>();
+        vi.mocked(replaceLocaleEntry).mockReturnValueOnce(write.promise);
+
+        return openAttached().then((wrapper) =>
+            typeAndStay(wrapper)
+                .then(() => {
+                    guard.commit?.();
+                    wrapper.unmount();
+                    write.reject(new Error('refused'));
+                    return flushPromises();
+                })
+                .then(() => {
+                    expect(useNotificationsStore().messages.map((entry) => entry.message)).toEqual([
+                        'generic.key-0 could not be saved.'
+                    ]);
+                })
+        );
+    });
+
+    it('says nothing to another person who signed in meanwhile', () => {
+        const write = held<ReturnType<typeof rowOf>>();
+        vi.mocked(replaceLocaleEntry).mockReturnValueOnce(write.promise);
+
+        return openAttached().then((wrapper) =>
+            typeAndStay(wrapper)
+                .then(() => {
+                    guard.commit?.();
+                    wrapper.unmount();
+                    useSessionStore().setViewer(asStub<SessionViewer>({ id: 'grace' }));
+                    write.reject(new Error('refused'));
+                    return flushPromises();
+                })
+                .then(() => {
+                    expect(useNotificationsStore().messages).toEqual([]);
                 })
         );
     });

@@ -87,5 +87,8 @@
         "live": "Live, first published {date}",
         "withdrawn": "Withdrawn, first published {date}",
         "never": "Never published"
+    },
+    "permission-subject": {
+        "Note": "Notes"
     }
 }

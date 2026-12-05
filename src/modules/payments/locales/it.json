@@ -237,5 +237,9 @@
         "method-bank_transfer": "Bonifico",
         "method-other": "Altro",
         "label-reference": "Riferimento"
+    },
+    "permission-subject": {
+        "Payment": "Pagamenti",
+        "Refund": "Rimborsi"
     }
 }

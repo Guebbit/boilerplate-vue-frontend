@@ -89,5 +89,8 @@
         "total-body": "Items plus shipping. This is the amount on the order.",
         "place-order-title": "Place the order",
         "place-order-body": "Nothing is charged before you confirm. The button stays off while something above needs attention."
+    },
+    "permission-subject": {
+        "Cart": "Cart"
     }
 }

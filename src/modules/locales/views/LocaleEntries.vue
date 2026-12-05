@@ -40,6 +40,8 @@ import { refreshRunningLocale } from '@/infrastructure/locale-overrides.ts';
 import { useLocalesStore } from '../store.ts';
 import { expandEntries } from '../dictionaries.ts';
 import { useCellSaves } from '../composables/use-cell-saves.ts';
+import { useSessionStore } from '@/infrastructure/session.ts';
+import { useLeaveGuard } from '@/ui/composables/use-leave-guard.ts';
 import { notifyErrorMessages } from '@/infrastructure/utils/errors.ts';
 import { formatDateTime } from '@/infrastructure/utils/formatters.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
@@ -174,6 +176,11 @@ const rows = new Map<string, LocaleEntry>();
  * One write per row at a time; a save asked meanwhile runs after it.
  */
 const saves = useCellSaves();
+
+/**
+ * Who is signed in: a forced sign-out is not a leave the person chose, so it never asks.
+ */
+const session = useSessionStore();
 
 /**
  * Row ids whose last save just landed; the check mark beside the field, cleared after a beat.
@@ -376,12 +383,43 @@ const handleValueBlur = (id: string) => {
     // While a save runs the stored text is the OLD one, so "same as stored" proves nothing.
     if (!entry || draft === undefined || (draft === entry.value && !saves.running.has(id))) return;
     clearRowActionError();
+    // Read when the save leaves: after a sign-out and a sign-in, the failure is not the next person's.
+    const asked = session.viewer?.id;
     return saves.save(id, {
         write: () => writeRow(id),
         again: () => writeRow(id),
-        onFailure: reportRowActionError
+        onFailure: (error) => {
+            // The page is gone, so no list is left to block: say it where the person still is.
+            if (saves.isGone() && session.viewer?.id === asked)
+                addMessage(t('locale-entries-page.error-save-named', { key: entry.key }));
+            reportRowActionError(error);
+        }
     });
 };
+
+/**
+ * Whether any row holds text that is not stored yet. A draft here always differs from its row, or
+ * its save is running; emptied text counts, this page saves it.
+ */
+const hasUnsaved = computed(() => Object.keys(drafts.value).length > 0);
+
+/**
+ * The in-app leave's step: blurs the value field being typed in (the blur saves it at once), then
+ * answers whether some text is unsaved and nothing is saving it. A failed row, or one retrying
+ * after a failure, is the question; a first save is not.
+ */
+const commitFocused = () => {
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && focused.closest('[data-test=entry-value-field]'))
+        focused.blur();
+    return Object.keys(drafts.value).some((id) => !saves.isSettling(id));
+};
+
+/**
+ * A link or Back saves the focused row and leaves; it asks only about text nothing is saving, so
+ * the question never costs the text it asks about. A tab close asks about all of it.
+ */
+useLeaveGuard(hasUnsaved, () => session.isAuth, commitFocused);
 
 /**
  * Confirms, then removes one entry and refreshes the page and the running app.

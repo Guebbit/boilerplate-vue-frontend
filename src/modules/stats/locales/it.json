@@ -93,5 +93,8 @@
     },
     "navigation": {
         "label-stats": "Statistiche vendite"
+    },
+    "permission-subject": {
+        "Stats": "Statistiche"
     }
 }

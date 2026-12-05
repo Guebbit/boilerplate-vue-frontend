@@ -173,5 +173,8 @@
     },
     "navigation": {
         "label-products-list": "prodotto | prodotti"
+    },
+    "permission-subject": {
+        "Product": "Prodotti"
     }
 }

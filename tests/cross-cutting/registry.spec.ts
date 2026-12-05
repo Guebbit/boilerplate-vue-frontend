@@ -84,7 +84,9 @@ describe.each(moduleCases)('module %s', (_name, appModule) => {
  * every module; `task-kind`, `task-category` and `task-link` take one key per value of a contract
  * enum, from whichever module owns that value (the core, or the shop); `audit-flag` takes one key
  * per flag, from the module that raises it; `figure` takes one key per overview total, nested under
- * the module that adds it. That is exactly why the merge has to be deep. They
+ * the module that adds it; `permission-subject` takes one key per permission subject, from the
+ * module that owns the subject; `consultation` one per kind of record staff open, from the module
+ * that declares that staff read. That is exactly why the merge has to be deep. They
  * are checked one level lower instead: co-owning the namespace is fine, claiming the same entry
  * inside it is not.
  */
@@ -94,7 +96,9 @@ const CO_OWNED_NAMESPACES = [
     'task-category',
     'task-link',
     'audit-flag',
-    'figure'
+    'figure',
+    'permission-subject',
+    'consultation'
 ] as const;
 
 /** Locale codes any enabled module ships, deduplicated. */

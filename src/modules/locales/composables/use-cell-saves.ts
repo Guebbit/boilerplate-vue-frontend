@@ -4,7 +4,7 @@
  * parallel: it waits, and runs after the first with whatever the cell holds then. Shared by the
  * dictionary board and the entries page, which both save a text field on blur or Enter.
  */
-import { reactive } from 'vue';
+import { onScopeDispose, reactive } from 'vue';
 import { useSessionStore } from '@/infrastructure/session.ts';
 
 /**
@@ -31,7 +31,8 @@ export interface CellSave {
  * Per-cell save queue of one editor.
  *
  * @returns `running` and `save` are the queue; `forgetFailure` and `isSettling` tell a failed cell
- *  from one whose write is still on its way.
+ *  from one whose write is still on its way; `isGone` tells a failure that the screen is no longer
+ *  there to show.
  */
 export function useCellSaves() {
     /**
@@ -48,6 +49,17 @@ export function useCellSaves() {
      * Ids whose last write failed, until their text changes.
      */
     const failed = reactive(new Set<string>());
+
+    /**
+     * The screen that owns this queue is gone, so a failure has no cell left to carry its message.
+     * Only the failure handler reads it: a save already waiting still runs.
+     */
+    let gone = false;
+
+    // `true`: a queue made outside a screen (a test, a script) has no scope to leave, and says nothing.
+    onScopeDispose(() => {
+        gone = true;
+    }, true);
 
     /**
      * The one save each id has waiting, already bound to the viewer who asked for it.
@@ -106,5 +118,10 @@ export function useCellSaves() {
      */
     const isSettling = (id: string) => running.has(id) && !failed.has(id);
 
-    return { running, save, forgetFailure, isSettling };
+    /**
+     * Whether the owning screen was left.
+     */
+    const isGone = () => gone;
+
+    return { running, save, forgetFailure, isSettling, isGone };
 }

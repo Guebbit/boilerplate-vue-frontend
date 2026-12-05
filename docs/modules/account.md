@@ -94,6 +94,16 @@ The profile page owns a `profile-sections` slot, and panels other modules contri
 [`addresses`](./addresses.md) puts the address book there, so a build without that module simply
 has no address section and this module never names it.
 
+Two cards on that page are read-only, from what the server published, with no authority:
+`ProfileAbout` (role, when the account was created and verified, the Terms accepted, the statistics
+answer and its date) reads the loaded profile, and `ProfilePermissions` lists the session's rules
+one line per subject, the actions after it, "your own only" where every rule of that action holds
+for the person's own rows. A subject's name is the owning module's `permission-subject.<Subject>`;
+one nobody worded shows as the contract spells it. The server re-checks every action.
+
+A third card, "who opened my data", fills the same slot from [`observability`](./observability.md#the-story):
+this module does not know it exists.
+
 ## State
 
 State, getters and actions are exactly what the setup function of each store returns: `src/modules/account/stores/`.

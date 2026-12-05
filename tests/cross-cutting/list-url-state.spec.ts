@@ -41,6 +41,8 @@ const NO_URL_STATE: Readonly<Record<string, string>> = {
         'the transfer queue has one fixed order and no filter: a page number is all there is',
     'src/modules/inventory/components/PreorderProductsTable.vue':
         'the preorder products tab has no filter; its page is the board tab beside it',
+    'src/modules/observability/components/ProfileConsultations.vue':
+        'a panel inside the profile, not a list page: nothing a link could replay',
     'src/modules/locales/views/LocalesDictionary.vue':
         'a client-side filter over a board held in memory: no request, nothing a link could replay',
     'src/modules/webhooks/components/WebhookDeliveriesFilters.vue':

@@ -91,6 +91,21 @@ is kept and written next, never forgotten. A write's answer goes into the board 
 failed save drops the waiting one: the message stays on the cell and the text is kept. A save that
 waited runs as the person who asked for it, and not at all if the person changed meanwhile.
 
+**Leaving the board with text typed.** Both screens use the leave guard (`useLeaveGuard`) with a
+`commit` step. A link or Back first blurs the cell being typed in, which saves it, then asks only
+about text nothing is saving: a save that failed, or a retry of one. So a first save never costs the
+text it would ask about, and the question's own dialog cannot blur-and-save behind it. A tab close
+asks about all of it, saving or not, because the browser cancels a request in flight.
+
+Residuals, stated:
+
+- A first save that fails after the page was left is said in one toast naming the cell
+  (`error-save-named`); the text is gone. Newer text waiting behind that save goes with it, under
+  the same toast.
+- Text waiting when another person signs in is dropped, with no toast: nothing is said to them.
+- Not asked: a key typed in "add key", an added row with no cell filled, an app switch, and another
+  language reached by URL on the same screen (a route update).
+
 ## State
 
 State, getters and actions are exactly what the setup function of each store returns: `src/modules/locales/store.ts`.

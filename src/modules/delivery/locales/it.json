@@ -132,5 +132,8 @@
         "hint-message": "L'acquirente lo legge e lo riceve via email. Scrivi che cosa farai e quando.",
         "button-report": "Segnala",
         "success": "La perdita è registrata. Spedisci di nuovo gli articoli, oppure annulla il resto."
+    },
+    "permission-subject": {
+        "Shipment": "Spedizioni"
     }
 }

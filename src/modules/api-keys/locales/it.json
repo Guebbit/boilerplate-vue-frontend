@@ -50,5 +50,8 @@
     },
     "navigation": {
         "label-api-keys": "Chiave API | Chiavi API"
+    },
+    "permission-subject": {
+        "ApiKey": "Chiavi API"
     }
 }

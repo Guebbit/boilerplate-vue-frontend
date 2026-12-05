@@ -5,7 +5,7 @@
  * would be lost: the form is clean, it was just saved, or the session is already over (a forced
  * sign-out is not the visitor's choice to leave).
  */
-import { onScopeDispose, ref, watch, type Ref } from 'vue';
+import { nextTick, onScopeDispose, ref, watch, type Ref } from 'vue';
 import { onBeforeRouteLeave } from 'vue-router';
 import { translate } from '@/i18n';
 import { useDialogStore } from '@/ui/dialog.ts';
@@ -27,11 +27,14 @@ export interface UseLeaveGuardReturn {
  * @param isDirty - Whether the form differs from its baseline (`useStructureFormValidation().isDirty`).
  * @param isSignedIn - Whether the viewer is still signed in. The caller reads the session (a design-system
  *  composable must not): once it is over, a leave is forced, not chosen, and never asks.
+ * @param commit - Called when an in-app leave would lose work: saves what it can, answers whether
+ *  anything is still unsaved. `false` leaves without a question. A tab close never calls it.
  * @returns See {@link UseLeaveGuardReturn}.
  */
 export const useLeaveGuard = (
     isDirty: Readonly<Ref<boolean>>,
-    isSignedIn: () => boolean
+    isSignedIn: () => boolean,
+    commit?: () => boolean
 ): UseLeaveGuardReturn => {
     const dialog = useDialogStore();
 
@@ -55,13 +58,25 @@ export const useLeaveGuard = (
      */
     onBeforeRouteLeave(() => {
         if (!holdsWork()) return true;
-        return dialog.confirm({
-            title: translate('generic.unsaved-changes-title'),
-            message: translate('generic.unsaved-changes-message'),
-            confirmLabel: translate('generic.unsaved-changes-leave'),
-            cancelLabel: translate('generic.unsaved-changes-stay'),
-            color: 'warning'
-        });
+        // Remembered before `commit` blurs it: by the time the dialog closes, focus is on the body.
+        const focused = document.activeElement;
+        if (commit && !commit()) return true;
+        return dialog
+            .confirm({
+                title: translate('generic.unsaved-changes-title'),
+                message: translate('generic.unsaved-changes-message'),
+                confirmLabel: translate('generic.unsaved-changes-leave'),
+                cancelLabel: translate('generic.unsaved-changes-stay'),
+                color: 'warning'
+            })
+            .then((leave) => {
+                if (leave || !(focused instanceof HTMLElement)) return leave;
+                // Stay: the field the person was typing in gets its caret back.
+                return nextTick().then(() => {
+                    if (focused.isConnected) focused.focus();
+                    return leave;
+                });
+            });
     });
 
     /**

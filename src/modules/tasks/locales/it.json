@@ -104,5 +104,11 @@
     "task-link": {
         "user": "Account",
         "export": "Esportazione dati"
+    },
+    "permission-subject": {
+        "Task": "Attività"
+    },
+    "consultation": {
+        "task": "La tua richiesta, per gestirla"
     }
 }

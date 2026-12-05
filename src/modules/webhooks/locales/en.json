@@ -134,5 +134,8 @@
     "navigation": {
         "label-webhooks": "Webhook | Webhooks",
         "label-webhook-deliveries": "Delivery log"
+    },
+    "permission-subject": {
+        "WebhookSubscription": "Webhook subscriptions"
     }
 }

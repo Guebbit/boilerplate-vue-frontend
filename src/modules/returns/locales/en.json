@@ -186,5 +186,11 @@
         "error-channel-required": "Choose how the buyer sent it",
         "button-confirm": "Record withdrawal",
         "success": "Withdrawal recorded. The buyer is emailed the day they stated it."
+    },
+    "permission-subject": {
+        "Return": "Returns"
+    },
+    "consultation": {
+        "return": "Your return, to handle it"
     }
 }

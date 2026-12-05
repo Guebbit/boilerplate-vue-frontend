@@ -8,6 +8,9 @@
  * dictionary from a file, which removes what the file does not name but leaves the API's own
  * dictionary (another app) alone.
  *
+ * Leaving the board mid-edit never loses a typed text: Back saves the cell it was typed in and
+ * leaves silently, and asks only about text that failed to save.
+ *
  * A cleared cell falls back to the language's own shipped file where it has one (Italian does),
  * and to English only where it does not: Spanish is the language with nothing shipped.
  */
@@ -157,5 +160,47 @@ describe('AT2 · Fix a typo in the dictionary', () => {
         cy.step('a filter that matches nothing says so');
         cy.get('[data-test=dictionary-filter-text] input').type('zzz-no-such-key{enter}');
         cy.get('[data-test=dictionary-empty]').should('contain.text', 'No key matches');
+    });
+    it('saves a typed cell on Back without asking, and asks only about text that failed to save', () => {
+        cy.step('the board is reached from the languages list, so Back stays in the app');
+        cy.loginAs('editor');
+        cy.visit('/en/locales');
+        cy.get('[data-test=dictionary-link]').click();
+        filterBoardTo(HERO_KEY);
+
+        cy.step('typed and not left, Back saves the cell and leaves without a question');
+        cy.intercept('POST', '**/locales/es/apps/*/entries').as('write');
+        cellOf(HERO_KEY, 'Español').type(HERO_SPANISH);
+        cy.go('back');
+        cy.get('[data-test=app-dialog]').should('not.exist');
+        cy.wait('@write').its('response.statusCode').should('equal', 201);
+        cy.get('[data-test=dictionary-link]').click();
+        filterBoardTo(HERO_KEY);
+        cellOf(HERO_KEY, 'Español').should('have.value', HERO_SPANISH);
+
+        cy.step('a save that fails keeps the text, says so on the cell, and Back asks');
+        cy.intercept('PUT', '**/locales/es/apps/*/entries/*', { statusCode: 500, body: {} }).as(
+            'failing'
+        );
+        cellOf(HERO_KEY, 'Español').clear();
+        cellOf(HERO_KEY, 'Español').type('Texto nuevo{enter}');
+        cy.wait('@failing');
+        cy.contains('This cell could not be saved').should('exist');
+        cy.go('back');
+        cy.get('[data-test=app-dialog]').should('be.visible');
+
+        cy.step('Stay keeps the text in the field');
+        cy.get('[data-test=app-dialog-cancel]').click();
+        cy.get('[data-test=app-dialog]').should('not.exist');
+        cellOf(HERO_KEY, 'Español').should('have.value', 'Texto nuevo');
+
+        cy.step('once the write works again, Enter saves and Back leaves silently');
+        cy.intercept('PUT', '**/locales/es/apps/*/entries/*', (request) => {
+            request.continue();
+        }).as('working');
+        cellOf(HERO_KEY, 'Español').type('{enter}');
+        cy.wait('@working').its('response.statusCode').should('equal', 200);
+        cy.go('back');
+        cy.get('[data-test=app-dialog]').should('not.exist');
     });
 });

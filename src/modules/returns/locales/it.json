@@ -186,5 +186,11 @@
         "error-channel-required": "Scegli come l'ha inviato l'acquirente",
         "button-confirm": "Registra il recesso",
         "success": "Recesso registrato. All'acquirente arriva il giorno che ha dichiarato."
+    },
+    "permission-subject": {
+        "Return": "Resi"
+    },
+    "consultation": {
+        "return": "Il tuo reso, per gestirlo"
     }
 }

@@ -388,5 +388,14 @@
     },
     "audit-flag": {
         "ownOrder": "Own order"
+    },
+    "permission-subject": {
+        "Order": "Orders",
+        "PurchaseHold": "Purchase holds"
+    },
+    "consultation": {
+        "order": "Your order, to handle it",
+        "invoice": "Your invoice, to handle it",
+        "credit_note": "Your credit note, to handle it"
     }
 }

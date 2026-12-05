@@ -110,5 +110,16 @@
         "label-admin": "Admin",
         "label-audit-log": "Registro di audit",
         "label-realtime": "tempo reale"
+    },
+    "permission-subject": {
+        "AuditLog": "Registro di audit",
+        "ObservabilitySnapshot": "Stato e metriche del sistema"
+    },
+    "profile-consultations": {
+        "title": "Chi ha consultato i miei dati",
+        "window": "Gli ultimi {days} giorni",
+        "empty": "Nessuno ha consultato i tuoi dati in questo periodo.",
+        "error-load": "Impossibile caricare l'elenco",
+        "pagination-label": "Pagine delle consultazioni"
     }
 }

@@ -38,6 +38,8 @@ import ProfileConnectedAccounts from '../components/ProfileConnectedAccounts.vue
 import ProfileDeleteAccount from '../components/ProfileDeleteAccount.vue';
 import ProfileSessions from '../components/ProfileSessions.vue';
 import ProfileExportData from '../components/ProfileExportData.vue';
+import ProfileAbout from '../components/ProfileAbout.vue';
+import ProfilePermissions from '../components/ProfilePermissions.vue';
 import { toRequestBody } from '@/infrastructure/utils/forms.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { useStaleRecord } from '@/infrastructure/utils/use-stale-record.ts';
@@ -558,8 +560,10 @@ const cancelPendingEmail = () => {
         </v-card>
 
         <div class="narrow-column mt-6 grid max-w-xl gap-6">
+            <ProfileAbout />
             <ProfileConnectedAccounts />
             <ProfileSessions />
+            <ProfilePermissions />
             <component :is="section" v-for="(section, index) in profileSections" :key="index" />
             <ProfileExportData />
             <ProfileDeleteAccount />

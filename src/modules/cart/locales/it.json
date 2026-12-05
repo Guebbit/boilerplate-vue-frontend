@@ -89,5 +89,8 @@
         "total-body": "Prodotti più spedizione. È l'importo dell'ordine.",
         "place-order-title": "Conferma l'ordine",
         "place-order-body": "Non viene addebitato nulla prima della conferma. Il pulsante resta spento finché qualcosa sopra richiede attenzione."
+    },
+    "permission-subject": {
+        "Cart": "Carrello"
     }
 }

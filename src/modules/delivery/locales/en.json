@@ -132,5 +132,8 @@
         "hint-message": "The buyer reads this and gets it by email. Say what you will do and when.",
         "button-report": "Report",
         "success": "The loss is recorded. Ship the items again, or cancel the rest."
+    },
+    "permission-subject": {
+        "Shipment": "Shipments"
     }
 }

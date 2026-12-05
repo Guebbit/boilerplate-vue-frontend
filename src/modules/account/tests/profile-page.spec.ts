@@ -128,6 +128,8 @@ const mountProfile = (contributions: Component[] = []) =>
                 ProfileTwoFactor: true,
                 ProfileConnectedAccounts: true,
                 ProfileSessions: true,
+                ProfileAbout: true,
+                ProfilePermissions: true,
                 ProfileExportData: true,
                 ProfileDeleteAccount: true
             }

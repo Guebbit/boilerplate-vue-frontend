@@ -50,5 +50,8 @@
     },
     "navigation": {
         "label-api-keys": "API key | API keys"
+    },
+    "permission-subject": {
+        "ApiKey": "API keys"
     }
 }

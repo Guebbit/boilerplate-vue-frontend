@@ -109,5 +109,9 @@
             "lowStock": "Prodotti sotto scorta",
             "unitsReserved": "Unità impegnate"
         }
+    },
+    "permission-subject": {
+        "StockLevel": "Livelli di scorta",
+        "StockMovement": "Movimenti di magazzino"
     }
 }

@@ -150,7 +150,7 @@ Three fields need care:
 | `navigation[].name` | must be a route **this module declares** — swept by `registry.spec.ts`   |
 | `navigation[].icon` | required, not optional — every surface an entry renders on leads with it |
 
-Two more things need care that are not fields at all:
+Three more things need care that are not fields at all:
 
 - **which subdomain the module sits in, and what kind of relationship each import to a sibling is** —
   write the subdomain in the docblock above the manifest, the way the `widgets` example above does,
@@ -160,6 +160,10 @@ Two more things need care that are not fields at all:
   `module.yaml` the moment it reaches one, next to its `tier:` tag. This is the part that
   stays enforced, on `module.yaml` rather than the manifest: an import to a sibling not in that list fails
   `npm run lint` at the offending line.
+- **the words for the permission subjects it owns** — a module whose subject the profile's permissions
+  card lists adds `permission-subject.<Subject>` to its own locale files, one line per subject
+  (`Note` → "Notes"). A subject nobody worded shows as its raw name, so skipping this is legal and
+  reads poorly. The admin overview's `figure.<key>` works the same way.
 
 The temptation is to fill the docblock in later. Do not — the questions are easiest to answer while
 you still remember why you drew the boundary.

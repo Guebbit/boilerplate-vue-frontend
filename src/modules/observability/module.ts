@@ -4,6 +4,7 @@
  * `AppModule`: routes, nav entries, response-schema validation and locale loaders, assembled from
  * this module's own files and wired into the kernel's registry.
  */
+import { defineAsyncComponent } from 'vue';
 import { LayoutDashboard, Radio, ScrollText } from 'lucide-vue-next';
 import { dictionary } from '@/kernel/registry';
 import type { AppModule } from '@/kernel/registry';
@@ -18,6 +19,9 @@ import routes from './routes';
  *
  * An ops console (plus a live feed) over endpoints the server already exposes, interchangeable
  * with any off-the-shelf dashboard.
+ *
+ * It also fills `account`'s `profile-sections` slot with the person's own "who opened my data" card;
+ * the card reads its own endpoint and no store, so `account` never names this module.
  *
  * Depends on nothing. It reads the observability endpoints directly rather than any other
  * domain's store, so dropping it costs nothing anywhere else — which is the point, since it is
@@ -60,5 +64,11 @@ export default {
     locales: {
         en: () => import('./locales/en.json').then(dictionary),
         it: () => import('./locales/it.json').then(dictionary)
+    },
+    // The profile page's consultations card: lazy, so it does not join the eager entry chunk.
+    slots: {
+        'profile-sections': [
+            defineAsyncComponent(() => import('./components/ProfileConsultations.vue'))
+        ]
     }
 } satisfies AppModule;

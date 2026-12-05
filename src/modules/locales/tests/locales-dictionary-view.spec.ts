@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router';
+import type { Ref } from 'vue';
 import LocalesDictionary from '../views/LocalesDictionary.vue';
 import { useLocalesStore } from '../store.ts';
 import { i18n, loadLocale } from '@/i18n';
@@ -16,6 +17,25 @@ import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 
 wireModulesIntoCore();
+
+/**
+ * What the board handed the leave guard, captured from the mocked composable: is there unsaved
+ * text, is the viewer signed in, the commit step.
+ */
+const guard = vi.hoisted(() => ({
+    hasUnsaved: undefined as undefined | Ref<boolean>,
+    isSignedIn: undefined as undefined | (() => boolean),
+    commit: undefined as undefined | (() => boolean)
+}));
+
+vi.mock('@/ui/composables/use-leave-guard.ts', () => ({
+    useLeaveGuard: (hasUnsaved: Ref<boolean>, isSignedIn: () => boolean, commit: () => boolean) => {
+        guard.hasUnsaved = hasUnsaved;
+        guard.isSignedIn = isSignedIn;
+        guard.commit = commit;
+        return { markSaved: () => undefined };
+    }
+}));
 
 /**
  * The real route tree, so the board's links resolve.
@@ -82,5 +102,88 @@ describe('LocalesDictionary a failed load', () => {
 
         expect(wrapper.find('[data-test=dictionary-load-failed]').exists()).toBe(false);
         expect(wrapper.find('[data-test=dictionary-no-languages]').exists()).toBe(false);
+    });
+});
+
+/** Opens the board with one Italian cell holding stored text, attached so blur and focus are real. */
+const openBoard = () => {
+    const store = useLocalesStore();
+    store.capabilities = [
+        {
+            tag: 'it',
+            baseLanguage: 'it',
+            name: 'Italian',
+            nativeName: 'Italiano',
+            direction: 'ltr',
+            active: true,
+            apps: [store.ownApp],
+            source: 'dynamic',
+            entryCount: 1,
+            revision: 1,
+            actions: { update: true, activate: false, deactivate: true, delete: false }
+        }
+    ];
+    vi.spyOn(store, 'fetchApps').mockResolvedValue(undefined);
+    vi.spyOn(store, 'fetchLanguages').mockResolvedValue(undefined);
+    vi.spyOn(store, 'fetchAllEntries').mockResolvedValue([
+        { id: 'entry-1', locale: 'it', app: store.ownApp, key: 'generic.hello', value: 'Ciao' }
+    ]);
+    vi.spyOn(store, 'fetchApiDictionary').mockResolvedValue({});
+    vi.spyOn(store, 'fetchBundledDictionary').mockResolvedValue({});
+    const edit = vi.spyOn(store, 'editEntry');
+
+    return {
+        edit,
+        mounted: Promise.resolve(
+            mount(LocalesDictionary, {
+                attachTo: document.body,
+                global: { plugins: [router, vuetify, i18n] }
+            })
+        ).then((wrapper) => flushPromises().then(() => wrapper))
+    };
+};
+
+describe('LocalesDictionary leave guard', () => {
+    it('holds no unsaved text before typing and some after', async () => {
+        const { mounted } = openBoard();
+        const wrapper = await mounted;
+
+        expect(guard.hasUnsaved?.value).toBe(false);
+
+        await wrapper.get('[data-test=dictionary-cell] input').setValue('Salve');
+
+        expect(guard.hasUnsaved?.value).toBe(true);
+        wrapper.unmount();
+    });
+
+    it('writes the focused cell when the leave commits, and then asks about nothing', async () => {
+        const { mounted, edit } = openBoard();
+        edit.mockImplementation((_tag, app, id, value) =>
+            Promise.resolve({ id, locale: 'it', app, key: 'generic.hello', value })
+        );
+        const wrapper = await mounted;
+        const input = wrapper.get<HTMLInputElement>('[data-test=dictionary-cell] input');
+        input.element.focus();
+        await input.setValue('Salve');
+
+        const stillUnsaved = guard.commit?.();
+
+        expect(stillUnsaved).toBe(false);
+        expect(edit).toHaveBeenCalledExactlyOnceWith('it', expect.any(String), 'entry-1', 'Salve');
+        wrapper.unmount();
+    });
+
+    it('asks about a cell whose save failed', async () => {
+        const { mounted, edit } = openBoard();
+        edit.mockRejectedValue(new Error('refused'));
+        const wrapper = await mounted;
+        const input = wrapper.get<HTMLInputElement>('[data-test=dictionary-cell] input');
+        input.element.focus();
+        await input.setValue('Salve');
+        guard.commit?.();
+        await flushPromises();
+
+        expect(guard.commit?.()).toBe(true);
+        wrapper.unmount();
     });
 });

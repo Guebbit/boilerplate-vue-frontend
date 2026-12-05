@@ -110,5 +110,16 @@
         "label-admin": "Admin",
         "label-audit-log": "Audit log",
         "label-realtime": "realtime"
+    },
+    "permission-subject": {
+        "AuditLog": "Audit log",
+        "ObservabilitySnapshot": "System health and metrics"
+    },
+    "profile-consultations": {
+        "title": "Who opened my data",
+        "window": "The last {days} days",
+        "empty": "Nobody has opened your data in this period.",
+        "error-load": "The list could not be loaded",
+        "pagination-label": "Consultation pages"
     }
 }

@@ -388,5 +388,14 @@
     },
     "audit-flag": {
         "ownOrder": "Proprio ordine"
+    },
+    "permission-subject": {
+        "Order": "Ordini",
+        "PurchaseHold": "Blocchi di acquisto"
+    },
+    "consultation": {
+        "order": "Il tuo ordine, per gestirlo",
+        "invoice": "La tua fattura, per gestirla",
+        "credit_note": "La tua nota di credito, per gestirla"
     }
 }

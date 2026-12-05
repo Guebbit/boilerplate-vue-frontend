@@ -109,5 +109,9 @@
             "lowStock": "Products low on stock",
             "unitsReserved": "Units reserved"
         }
+    },
+    "permission-subject": {
+        "StockLevel": "Stock levels",
+        "StockMovement": "Stock movements"
     }
 }

@@ -237,5 +237,9 @@
         "method-bank_transfer": "Bank transfer",
         "method-other": "Other",
         "label-reference": "Reference"
+    },
+    "permission-subject": {
+        "Payment": "Payments",
+        "Refund": "Refunds"
     }
 }

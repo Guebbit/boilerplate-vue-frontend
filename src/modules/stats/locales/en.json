@@ -93,5 +93,8 @@
     },
     "navigation": {
         "label-stats": "Sales stats"
+    },
+    "permission-subject": {
+        "Stats": "Statistics"
     }
 }

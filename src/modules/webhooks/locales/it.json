@@ -134,5 +134,8 @@
     "navigation": {
         "label-webhooks": "Webhook | Webhook",
         "label-webhook-deliveries": "Registro consegne"
+    },
+    "permission-subject": {
+        "WebhookSubscription": "Sottoscrizioni webhook"
     }
 }

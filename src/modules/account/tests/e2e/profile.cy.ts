@@ -54,6 +54,30 @@ const loginFromAnotherDevice = () =>
         expect(device.token, 'the second session').to.be.a('string')
     );
 
+describe('Profile about and permissions', () => {
+    beforeEach(() => {
+        cy.visit('/en');
+        cy.restore();
+    });
+
+    it('a customer sees when the account was created', () => {
+        cy.loginAs('user');
+        cy.visit('/en/profile');
+
+        // A formatted date carries its year, whatever the locale's order.
+        cy.get('[data-test=profile-about-created]').invoke('text').should('match', /\d{4}/);
+        cy.get('[data-test=profile-permissions]').should('exist');
+    });
+
+    it('a staff role lists what it may do in this site, and no installation group', () => {
+        cy.loginAs('editor');
+        cy.visit('/en/profile');
+
+        cy.get('[data-test=permission-row][data-subject=Note]').should('exist');
+        cy.get('[data-test=permissions-platform]').should('not.exist');
+    });
+});
+
 describe('Profile self-service', () => {
     beforeEach(() => {
         cy.visit('/en');
