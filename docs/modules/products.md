@@ -7,7 +7,7 @@ audience: [developer]
 
 ::: tip At a glance
 **Owns** — the catalogue screens: the list (storefront grid for shoppers, table for staff) and detail, admin create and edit.
-**Depends on** — the backend modules whose API it calls: [`locales`](./locales.md), [`delivery`](./delivery.md), [`shop`](./shop.md) and the backend's `analytics` relay (`module.yaml` `dependsOn`). [`cart`](./cart.md) and [`wishlist`](./wishlist.md) depend on it, and put their buttons on the product page through the `product-actions` slot.
+**Depends on** — the backend modules whose API it calls: [`locales`](./locales.md), [`delivery`](./delivery.md), and [`shop`](./shop.md) (`module.yaml` `dependsOn`). [`cart`](./cart.md) and [`wishlist`](./wishlist.md) depend on it, and put their buttons on the product page through the `product-actions` slot.
 **Breaks if you change** — the shape of `useProductLines`, `shelfStateOf` or `invalidateProductsCache`. [`cart`](./cart.md), [`wishlist`](./wishlist.md), [`inventory`](./inventory.md) and [`stock-alerts`](./stock-alerts.md) call them.
 :::
 
@@ -234,13 +234,13 @@ on the server as a forbidden one.
 
 ## Wiring
 
-#### The analytics relay
+#### Search, reported to Umami
 
-A product page view and a submitted search are reported to the backend's `POST /analytics/events`
-relay, because the response cache hides those reads from the server. `src/modules/products/browsing-events.ts`
-(`trackProductBrowsing`) is the one call; the consent store decides whether it runs
-(`trackBrowsing` in `infrastructure/analytics-consent.ts` takes the send and runs it only once the
-visitor has agreed). A view cannot call `@api`, which is why the call sits in that file.
+A submitted search is sent to Umami as `products_searched` (term, page, result count), because the
+response cache hides those reads from the server. `ProductsList.vue` calls `trackBrowsing` on the
+consent store, which sends it only once the visitor has agreed. A product page view is Umami's own
+pageview of the page, so the module sends nothing for it. See
+[Umami](../operate/umami.md#browser-events).
 
 #### Endpoints called
 

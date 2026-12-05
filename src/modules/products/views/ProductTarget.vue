@@ -15,7 +15,7 @@ export default {
  * where other modules put the storefront's visitor writes (add to cart, toggle wishlist).
  */
 import { useMissingRecord } from '@/infrastructure/utils/use-missing-record.ts';
-import { computed, watch } from 'vue';
+import { computed } from 'vue';
 import { useHistoryLink } from '@/kernel/history-link.ts';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { useI18n } from 'vue-i18n';
@@ -25,7 +25,6 @@ import { shelfStateOf } from '../domain';
 import { useSlot } from '@/kernel/slots';
 import { availabilityOf, stockCountOf } from '../availability.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
-import { trackProductBrowsing } from '../browsing-events.ts';
 import { Calendar, Circle, Clock, Euro, FileText, Hash, Package, Tag } from 'lucide-vue-next';
 import ItemDetailField from '@/ui/molecules/ItemDetailField.vue';
 import ItemDetailLayout from '@/ui/organisms/ItemDetailLayout.vue';
@@ -123,18 +122,6 @@ const availabilityWatchers = useSlot('availability-watch');
  * The product id as the watcher takes it.
  */
 const watchedIds = computed(() => (id ? [id] : []));
-
-/**
- * Reports the page view to the analytics relay, once per product opened. The response cache hides
- * most product reads from the server, so the page says it; a no-op until the visitor has agreed.
- */
-watch(
-    () => id,
-    (productId) => {
-        if (productId) trackProductBrowsing({ event: 'product_viewed', productId });
-    },
-    { immediate: true }
-);
 
 /**
  * The History link: the audit log filtered on the product. Hidden without `read:AuditLog`, or on a

@@ -63,8 +63,7 @@ export interface ResponseSchemaRoute {
 }
 
 /**
- * Backend `x-module` names with no owning frontend module at all — `analytics`' browsing-event
- * relay (called by the consent store, which is infrastructure), `antibot`'s public
+ * Backend `x-module` names with no owning frontend module at all — `antibot`'s public
  * config/challenge (rendered by whichever form is being guarded, not a module of its own),
  * `shop`'s public record (read once by the shell's shop store, `<module>/shop.ts`) and
  * `audit-logs`' shop-scoped trail (`GET /audit`: `observability`'s `use-audit-trail` reads it, but
@@ -73,7 +72,6 @@ export interface ResponseSchemaRoute {
  * out the day some module's own file starts claiming it.
  */
 const UNCLAIMED_BACKEND_MODULES: ReadonlySet<string> = new Set([
-    'analytics',
     'antibot',
     'audit-logs',
     'sitemap'

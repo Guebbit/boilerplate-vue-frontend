@@ -5,21 +5,18 @@
  * across a reload, the banner does not come back, no Umami tag is loaded and the requests the
  * browsing makes carry a no (`Analytics-Consent: false`), so the backend's own events for them are dropped. Later,
  * in a fresh session, the same visitor accepts: the tag loads, the requests carry the header, and
- * the backend's events for them are recorded.
+ * the browser sends its own `products_searched` straight to Umami.
  *
  * The consent build only: with no Umami configured the banner never shows and the story skips,
- * like `consent.cy.ts`. The rows themselves are read from Umami on the live profile; on demo the
- * header and the tag are the evidence.
+ * like `consent.cy.ts`. The browser's sends and the rows are read on the live profile
+ * (`withUmami`); on demo `script.js` never loads, so the header and the tag are the evidence.
  *
- * The rows are counted against the requests the page really sent, not against a number written
- * here: one search with the header is one `products_searched` row. Asserting the whole story's
- * total after the accepted half also proves the declined half wrote none, without waiting for a
- * row that is never going to come.
+ * The sends are counted against the searches the page really made, not against a number written
+ * here: one search after consent is one send, and the Umami rows grow by the same count. The
+ * declined half must leave no send at all.
  *
- * Only a search with a text of its own is counted. The backend serves a repeated catalogue read
- * from its cache without running the code that emits the event, so a plain list, or a product the
- * page has read before, may or may not leave a row; a search for a text nobody has searched for is
- * always a first read.
+ * Only a search with a text of its own is counted: a search for a text nobody has searched for is
+ * unambiguous, whatever the cache answered.
  */
 import { eventCounts, waitForEvent, withUmami } from '../../../support/e2e/umami';
 
@@ -28,6 +25,11 @@ const TRACKER = 'script[data-website-id]';
 
 /** The two halves of the story, so a request is told apart by when it was made. */
 type Phase = 'declined' | 'accepted';
+
+/** One `products_searched` the browser sent to Umami, and which half of the story made it. */
+interface Sent {
+    phase: Phase;
+}
 
 /** One catalogue request the page made: when, what for, and the consent header it carried. */
 interface Seen {
@@ -92,6 +94,7 @@ describe('VI4 · A guest says no to analytics', () => {
     it('stays quiet after a no, across a reload; a later yes turns it on', () => {
         const since = Date.now() - 60 * 1000;
         const seen: Seen[] = [];
+        const sent: Sent[] = [];
         let phase: Phase = 'declined';
         let before: Record<string, number> = {};
 
@@ -110,6 +113,12 @@ describe('VI4 · A guest says no to analytics', () => {
                 seen.push({ phase, kind: 'view', consent: request.headers[CONSENT_HEADER] });
             }
         ).as('view');
+        // The browser's own events: Umami's tracker posts them to its `/api/send`, bypassing our backend.
+        cy.intercept('POST', '**/api/send', (request) => {
+            const body = request.body as { type?: string; payload?: { name?: string } };
+            if (body.type === 'event' && body.payload?.name === 'products_searched')
+                sent.push({ phase });
+        }).as('umamiSend');
         withUmami((session) => {
             eventCounts(session, since).then((counts) => {
                 before = counts;
@@ -130,6 +139,14 @@ describe('VI4 · A guest says no to analytics', () => {
         browse('declined', 'product.inStock', seen);
         cy.get('[data-test=analytics-consent-banner]').should('not.exist');
         cy.get(TRACKER).should('not.exist');
+        withUmami(() => {
+            cy.then(() => {
+                expect(
+                    sent.filter((one) => one.phase === 'declined'),
+                    'searches the browser sent after a no'
+                ).to.have.length(0);
+            });
+        });
         cy.then(() => {
             const declined = seen.filter((request) => request.phase === 'declined');
             expect(declined.length, 'the browse really asked the catalogue').to.be.greaterThan(2);
@@ -163,8 +180,14 @@ describe('VI4 · A guest says no to analytics', () => {
             ).to.have.length(0);
         });
 
-        cy.step('the backend recorded one row per accepted search, and none for the declined one');
+        cy.step('the browser sent one search per accepted search, and Umami counted each');
         withUmami((session) => {
+            cy.wrap(sent).should((all) => {
+                expect(
+                    all.filter((one) => one.phase === 'accepted'),
+                    'searches the browser sent after the yes'
+                ).to.have.length(searchesOf(seen));
+            });
             waitForEvent(
                 session,
                 since,

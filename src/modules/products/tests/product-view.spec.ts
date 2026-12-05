@@ -16,7 +16,6 @@ import type { Component } from 'vue';
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
 import { SLOTS_KEY } from '@/kernel/slots';
 import { useSessionStore } from '@/infrastructure/session.ts';
-import { useAnalyticsConsentStore } from '@/infrastructure/analytics-consent.ts';
 import Product from '../views/ProductTarget.vue';
 import { useProductsStore } from '../store';
 import { clearAvailability, recordAvailability, recordStockCount } from '../availability.ts';
@@ -26,17 +25,11 @@ import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { noopWatchHandle } from '../../../../tests/support/unit/watch-handle.ts';
-import { createAnalyticsEvent } from '@api';
 import type { Product as ProductType, ProductAvailability } from '@types';
 import { NO_PRODUCT_ACTIONS, aProduct } from './product-fixtures.ts';
 import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
-
-vi.mock('@api', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('@api')>()),
-    createAnalyticsEvent: vi.fn(() => Promise.resolve())
-}));
 
 /**
  * The real app router, scoped to the modules this test suite enables.
@@ -358,28 +351,6 @@ describe('the edit button', () => {
         const editable = { ...widget, actions: { ...widget.actions, update: true } };
 
         expect(mountProduct(editable).find('[data-test=go-to-edit]').exists()).toBe(true);
-    });
-});
-
-describe('the page view', () => {
-    it('is reported to the analytics relay once, with the product opened', () => {
-        // Lets the event through to the mocked relay call: consent is the consent store's own spec.
-        vi.spyOn(useAnalyticsConsentStore(), 'trackBrowsing').mockImplementation((send) => {
-            send().catch(() => undefined);
-        });
-
-        mountProduct({
-            id: 'p-viewed',
-            title: 'Viewed widget',
-            price: '9.99',
-            currency: 'EUR',
-            actions: NO_PRODUCT_ACTIONS
-        });
-
-        expect(createAnalyticsEvent).toHaveBeenCalledExactlyOnceWith({
-            event: 'product_viewed',
-            productId: 'p-viewed'
-        });
     });
 });
 

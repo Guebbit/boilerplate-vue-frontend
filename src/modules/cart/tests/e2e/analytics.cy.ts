@@ -17,10 +17,10 @@
  * A delta of one is the right answer, and it is also what a completely broken backend tracker
  * would produce if the frontend were still emitting — and what a broken FRONTEND tracker produces
  * when the backend is correct. So the spec first proves the browser tracker reaches this Umami, by
- * watching the PAGEVIEW count move. Pageviews are the only thing this app writes into Umami — it
- * emits no custom events at all — which is what makes them the honest liveness signal here: with
- * the browser half demonstrably live and `cart_item_added` still arriving exactly once, the row
- * can only be the backend's.
+ * watching the PAGEVIEW count move. Pageviews are the only thing this journey writes into Umami
+ * (its one custom event, a search's `products_searched`, is never fired on it), which is what makes
+ * them the honest liveness signal here: with the browser half demonstrably live and
+ * `cart_item_added` still arriving exactly once, the row can only be the backend's.
  *
  * ── WHY IT SKIPS UNDER THE DEMO PROFILE ──────────────────────────────────────────────────────
  * `npm run test:e2e` runs a real backend, but the demo profile wires no Umami — so the event is

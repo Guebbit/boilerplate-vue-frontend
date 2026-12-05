@@ -3,4 +3,3 @@ dependsOn:
     - locales
     - delivery
     - shop
-    - analytics # the browsing-event relay

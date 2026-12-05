@@ -20,9 +20,9 @@
  * nothing either one keeps is keyed to an account (data minimisation, GDPR Art. 5(1)(c) and 25(2)).
  *
  * Umami writes the PAGEVIEWS itself, including SPA route changes. The only custom events this app
- * sends are browsing ones (`trackBrowsing` in `analytics-consent.ts`), through the backend's relay
- * and only after consent; every business fact is reported by the backend, from the handler that
- * decided it. See `docs/operate/umami.md` for who sends which event.
+ * sends come from the browser, through `trackBrowsing` (`analytics-consent.ts`) and
+ * `trackUmamiEvent`, after consent; every business fact is the backend's, reported from the
+ * handler that decided it. See `docs/operate/umami.md` for who sends which event.
  */
 
 import { defineStore } from 'pinia';
@@ -37,6 +37,17 @@ import {
     readUmamiRequireConsent
 } from '@/infrastructure/observability/config.ts';
 import { logger } from '@/infrastructure/utils/logger.ts';
+
+/**
+ * The properties of one Umami custom event: flat, string or number values.
+ * https://umami.is/docs/event-data
+ */
+export type UmamiEventData = Readonly<Record<string, string | number>>;
+
+declare global {
+    /** The tracker, set by Umami's script once it has run; absent before then and when blocked. */
+    var umami: { track(name: string, data?: UmamiEventData): Promise<unknown> } | undefined;
+}
 
 /**
  * Drops the query string and fragment from a URL, tolerating a value `URL` cannot parse (an
@@ -234,6 +245,18 @@ export const useObservabilityStore = defineStore('observability', () => {
      * Whether the Umami tracker script is loaded.
      */
     const umamiReady = ref(false);
+
+    /**
+     * Custom events asked for after the tracker was injected and before its script ran. Not
+     * reactive: only the load, error and silence handlers read it.
+     */
+    const pending: [string, UmamiEventData | undefined][] = [];
+
+    /**
+     * Set once the script has loaded (the tracker takes over) or failed (nothing will ever send):
+     * from then on nothing is queued.
+     */
+    let queueClosed = false;
 
     // Faro instance handle (not reactive — used imperatively).
 
@@ -445,6 +468,53 @@ export const useObservabilityStore = defineStore('observability', () => {
     // ── Umami (product analytics) ──────────────────────────────────────────────
 
     /**
+     * Sends one custom event through the tracker. A failed send is logged and dropped: a lost
+     * count must never cost the visitor anything (an allowed fallback for an analytics send).
+     *
+     * @param name - The event's name, as listed in `docs/operate/umami.md`.
+     * @param data - The event's properties, if any.
+     * @returns `true` when the tracker was there to take it.
+     */
+    const sendUmamiEvent = (name: string, data?: UmamiEventData): boolean => {
+        const tracker = globalThis.umami;
+        if (!tracker) return false;
+
+        tracker.track(name, data).catch((error: unknown) => {
+            logger.debug('observability', '[Umami] event not sent', error);
+        });
+        return true;
+    };
+
+    /**
+     * The tracker's script has run: closes the queue and sends what it held.
+     */
+    const flushPending = (): void => {
+        queueClosed = true;
+        for (const [name, data] of pending.splice(0)) sendUmamiEvent(name, data);
+    };
+
+    /**
+     * The tracker's script failed to load: nothing will ever send the held events.
+     */
+    const dropPending = (): void => {
+        queueClosed = true;
+        pending.length = 0;
+    };
+
+    /**
+     * Sends a custom event to Umami, or holds it until the script has loaded. Callers gate on
+     * consent first (`trackBrowsing`); with no tracker injected, or after a failed load, the event
+     * is dropped.
+     *
+     * @param name - The event's name, as listed in `docs/operate/umami.md`.
+     * @param data - The event's properties, if any.
+     */
+    const trackUmamiEvent = (name: string, data?: UmamiEventData): void => {
+        if (sendUmamiEvent(name, data)) return;
+        if (umamiReady.value && !queueClosed) pending.push([name, data]);
+    };
+
+    /**
      * Loads the Umami tracker script, which is all this app asks of Umami: pageviews, including
      * SPA route changes, are recorded by the script itself with nothing to call.
      *
@@ -478,6 +548,9 @@ export const useObservabilityStore = defineStore('observability', () => {
              */
             script.dataset.excludeSearch = 'true';
             script.dataset.excludeHash = 'true';
+            // A `load` hands the held events to the tracker; an `error` (blocked or down) drops them.
+            script.addEventListener('load', flushPending, { once: true });
+            script.addEventListener('error', dropPending, { once: true });
             document.head.append(script);
         }
 
@@ -503,6 +576,7 @@ export const useObservabilityStore = defineStore('observability', () => {
 
         if (answer === false || (answer === undefined && readUmamiRequireConsent())) {
             setUmamiOptOut(true);
+            pending.length = 0;
             return false;
         }
 
@@ -520,6 +594,9 @@ export const useObservabilityStore = defineStore('observability', () => {
         initUmami,
         setUmamiConsent,
         setFaroConsent,
+
+        // Custom events
+        trackUmamiEvent,
 
         // Unified API
         captureException

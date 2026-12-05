@@ -11,7 +11,7 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
-import { createAnalyticsEvent, getCatalogFacets, searchProducts } from '@api';
+import { getCatalogFacets, searchProducts } from '@api';
 import { createPinia, setActivePinia } from 'pinia';
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
 import SortSelect from '@/ui/molecules/SortSelect.vue';
@@ -39,7 +39,6 @@ wireModulesIntoCore();
 vi.mock('@api', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@api')>()),
     searchProducts: vi.fn(),
-    createAnalyticsEvent: vi.fn(() => Promise.resolve()),
     getCatalogFacets: vi.fn(() => Promise.resolve({ categories: [], tags: [] }))
 }));
 
@@ -358,42 +357,40 @@ describe('ProductsList — sorting on the server', () => {
 });
 
 /**
- * Lets every browsing event through to the mocked relay call: whether the visitor consented is
+ * Spies on the consent store's `trackBrowsing` and stubs it out: whether the visitor consented is
  * the consent store's own spec, not this view's.
+ *
+ * @returns The spy, to read what the view asked to track.
  */
-const sendBrowsingEvents = () => {
-    vi.spyOn(useAnalyticsConsentStore(), 'trackBrowsing').mockImplementation((send) => {
-        send().catch(() => undefined);
-    });
-};
+const spyOnBrowsing = () =>
+    vi.spyOn(useAnalyticsConsentStore(), 'trackBrowsing').mockImplementation(() => undefined);
 
-describe('ProductsList — reporting a search to the analytics relay', () => {
+describe('ProductsList — reporting a search to Umami', () => {
     it('reports the term, the page and the result count when the search form is submitted', async () => {
         answerWith('Walnut desk', 'Oak desk');
-        sendBrowsingEvents();
+        const trackBrowsing = spyOnBrowsing();
         const wrapper = await mountList();
         useProductsStore().filters.text = 'desk';
 
         await wrapper.get('form').trigger('submit');
         await flushPromises();
 
-        expect(createAnalyticsEvent).toHaveBeenCalledExactlyOnceWith({
-            event: 'products_searched',
+        expect(trackBrowsing).toHaveBeenCalledExactlyOnceWith('products_searched', {
             text: 'desk',
-            resultCount: 2,
-            page: 1
+            page: 1,
+            result_count: 2
         });
     });
 
     it('does not report a sort change: it refines a search rather than making one', async () => {
         answerWith('Walnut desk');
-        sendBrowsingEvents();
+        const trackBrowsing = spyOnBrowsing();
         const wrapper = await mountList();
 
         emitOn(wrapper.findComponent(SortSelect), 'update:modelValue', '-price');
         await flushPromises();
 
-        expect(createAnalyticsEvent).not.toHaveBeenCalled();
+        expect(trackBrowsing).not.toHaveBeenCalled();
     });
 });
 

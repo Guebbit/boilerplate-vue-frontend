@@ -26,9 +26,10 @@ All HTTP errors flow through the interceptors `src/infrastructure/http/install.t
 
 ### Analytics is not this repo's call to make
 
-There is no `track()` here. Pageviews are Umami's own script, automatic; everything with a request
-behind it is reported by the backend handler that decided it happened, not by a client-side call
-this repo would have to remember to make. This repo's own part is consent: `analytics-consent.ts`
+There is no general `track()` here. Pageviews are Umami's own script, automatic; everything with a
+request behind it is reported by the backend handler that decided it happened, not by a client-side
+call this repo would have to remember to make. The one exception is a search, sent after consent
+through `trackBrowsing` ([`umami.md`](../operate/umami.md#browser-events)). This repo's own part is consent: `analytics-consent.ts`
 persists the visitor's choice, and `http/interceptors.ts`'s `onRequest` forwards it as
 `Analytics-Consent` on every request that qualifies.
 

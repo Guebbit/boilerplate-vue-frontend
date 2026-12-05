@@ -7,7 +7,7 @@
  * and `http/interceptors.ts`'s `Analytics-Consent` header all follow it. The answer also drives
  * Umami (it loads after `granted`, or for a visitor never asked where consent is not required; a no
  * always silences it), Faro (it loads only after
- * `granted`, a withdrawal pauses it), and the browsing events the page reports to the backend
+ * `granted`, a withdrawal pauses it), and the browsing events the page sends to Umami
  * (`trackBrowsing`).
  *
  * While signed in the account's own answer is the effective one (`accountChoice`), the banner
@@ -19,8 +19,10 @@ import { defineStore } from 'pinia';
 import { getCookie, setCookie } from '@guebbit/js-toolkit';
 import { BROWSER_STORAGE_NAME, SIX_MONTHS_DAYS } from '@/infrastructure/browser-storage.ts';
 import { readFaroConfig, readUmamiConfig } from '@/infrastructure/observability/config.ts';
-import { logger } from '@/infrastructure/utils/logger.ts';
-import { useObservabilityStore } from '@/infrastructure/observability/store.ts';
+import {
+    useObservabilityStore,
+    type UmamiEventData
+} from '@/infrastructure/observability/store.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 
 /**
@@ -156,21 +158,18 @@ export const useAnalyticsConsentStore = defineStore('analytics-consent', () => {
     };
 
     /**
-     * Reports one browsing event (a product viewed, a search made) to the backend's relay, so the
-     * cached reads the server never sees still count.
+     * Sends one browsing event (a search made) to Umami, so what only the browser knows is counted.
      *
-     * Nothing is sent, and nothing queued, until the visitor has agreed. A failed send is logged
-     * and dropped: a lost page view must never cost the visitor anything.
+     * Nothing is sent before the visitor has agreed, and nothing is queued before that. Between the
+     * yes and the tracker script's load the event waits in the observability store's small queue.
      *
-     * @param send - The call that reports the event, made only once the visitor has agreed. The
-     *  relay endpoint is the `analytics` module's, so the caller (a `products` view) brings it.
+     * @param name - The event's name, listed in `docs/operate/umami.md`.
+     * @param data - The event's properties, if any.
      */
-    const trackBrowsing = (send: () => Promise<unknown>): void => {
+    const trackBrowsing = (name: string, data?: UmamiEventData): void => {
         if (!isAnalyticsConsentEnabled() || effective.value !== 'granted') return;
 
-        send().catch((error: unknown) => {
-            logger.debug('observability', '[Analytics] browsing event not sent', error);
-        });
+        useObservabilityStore().trackUmamiEvent(name, data);
     };
 
     /**

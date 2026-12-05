@@ -247,62 +247,60 @@ describe('syncTracker while a signed-in account answer is still on its way', () 
     });
 });
 
-describe('trackBrowsing', () => {
-    /** The relay call a view hands over, so a spec can count what would have been sent. */
-    const send = vi.fn(() => Promise.resolve());
+/** The store's send, spied so a spec can count what would have reached Umami. */
+const trackUmamiEvent = async () => {
+    const { useObservabilityStore } = await import('@/infrastructure/observability/store.ts');
+    return vi.spyOn(useObservabilityStore(), 'trackUmamiEvent').mockImplementation(() => undefined);
+};
 
+describe('trackBrowsing', () => {
     beforeEach(() => {
         vi.stubEnv('VITE_UMAMI_WEBSITE_ID', 'site-1');
         vi.stubEnv('VITE_UMAMI_SRC', 'https://umami.example.com/script.js');
-        send.mockClear();
     });
 
-    it('sends nothing before the visitor answers', () => {
-        useAnalyticsConsentStore().trackBrowsing(send);
+    it('sends nothing before the visitor answers', async () => {
+        const track = await trackUmamiEvent();
+        useAnalyticsConsentStore().trackBrowsing('products_searched');
 
-        expect(send).not.toHaveBeenCalled();
+        expect(track).not.toHaveBeenCalled();
     });
 
-    it('sends nothing after a denial', () => {
+    it('sends nothing after a denial', async () => {
+        const track = await trackUmamiEvent();
         const store = useAnalyticsConsentStore();
         store.deny();
-        store.trackBrowsing(send);
+        store.trackBrowsing('products_searched');
 
-        expect(send).not.toHaveBeenCalled();
+        expect(track).not.toHaveBeenCalled();
     });
 
-    it('does not replay an event from before consent once it is granted', () => {
+    it('does not replay an event from before consent once it is granted', async () => {
+        const track = await trackUmamiEvent();
         const store = useAnalyticsConsentStore();
-        store.trackBrowsing(send);
+        store.trackBrowsing('products_searched');
         store.grant();
 
-        expect(send).not.toHaveBeenCalled();
+        expect(track).not.toHaveBeenCalled();
     });
 
-    it('sends the event once the visitor has granted', () => {
+    it('sends the event, with its data, once the visitor has granted', async () => {
+        const track = await trackUmamiEvent();
         const store = useAnalyticsConsentStore();
         store.grant();
-        store.trackBrowsing(send);
+        store.trackBrowsing('products_searched', { page: 1 });
 
-        expect(send).toHaveBeenCalledOnce();
+        expect(track).toHaveBeenCalledExactlyOnceWith('products_searched', { page: 1 });
     });
 
-    it('stops sending after a withdrawal', () => {
+    it('stops sending after a withdrawal', async () => {
+        const track = await trackUmamiEvent();
         const store = useAnalyticsConsentStore();
         store.grant();
         store.deny();
-        store.trackBrowsing(send);
+        store.trackBrowsing('products_searched');
 
-        expect(send).not.toHaveBeenCalled();
-    });
-
-    it('swallows a failed send: a lost page view costs the visitor nothing', async () => {
-        send.mockRejectedValueOnce(new Error('offline'));
-        const store = useAnalyticsConsentStore();
-        store.grant();
-
-        expect(() => store.trackBrowsing(send)).not.toThrow();
-        await Promise.resolve();
+        expect(track).not.toHaveBeenCalled();
     });
 });
 

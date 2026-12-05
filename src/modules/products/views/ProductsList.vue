@@ -25,7 +25,7 @@ import { Check, PackagePlus, SearchX, TriangleAlert } from 'lucide-vue-next';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useProductsStore } from '../store';
 import { useSessionStore } from '@/infrastructure/session.ts';
-import { trackProductBrowsing } from '../browsing-events.ts';
+import { useAnalyticsConsentStore } from '@/infrastructure/analytics-consent.ts';
 import { notifyErrorMessages } from '@/infrastructure/utils/errors.ts';
 import { useAnyFilterChoice } from '@/ui/composables/use-any-filter-choice.ts';
 import { formatCurrency, formatDate } from '@/infrastructure/utils/formatters.ts';
@@ -264,16 +264,15 @@ const { handleSearch: applySearch, handleReset } = useListSearch({
 
 /**
  * The search form's submit: applies the filters, then reports the search (term, page, how many
- * came back) to the analytics relay. Sort changes and paging go through {@link applySearch} alone,
+ * came back) to Umami. Sort changes and paging go through {@link applySearch} alone,
  * since they refine a search rather than make one. Sent only after the visitor consented.
  */
 const handleSearch = () =>
     Promise.resolve(applySearch()).then(() =>
-        trackProductBrowsing({
-            event: 'products_searched',
-            text: filters.value.text || undefined,
-            resultCount: pageItemList.value.length,
-            page: pageCurrent.value
+        useAnalyticsConsentStore().trackBrowsing('products_searched', {
+            ...(filters.value.text ? { text: filters.value.text } : {}),
+            page: pageCurrent.value,
+            result_count: pageItemList.value.length
         })
     );
 

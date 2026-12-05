@@ -73,7 +73,7 @@ flowchart LR
     Err(["HTTP\nerror"])
 
     subgraph Analytics["Umami (product analytics)"]
-        PH["Umami tracker tag\nautomatic pageviews\n(custom events: backend-side)"]
+        PH["Umami tracker tag\nautomatic pageviews\n(custom events: a search, after consent;\nthe rest backend-side)"]
     end
 
     subgraph ErrorMon["Grafana Faro (error monitoring)"]

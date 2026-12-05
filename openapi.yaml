@@ -74,9 +74,6 @@ tags:
   - name: Antibot
     x-family: Core
     description: The human-check challenge a protected form asks for before it submits.
-  - name: Analytics
-    x-family: Core
-    description: Browsing events a browser reports, relayed only after the visitor agreed to be measured.
   - name: Auth
     x-family: Core
     description: Sign up, log in, refresh and end a session, and recover or verify an account by email.
@@ -2485,59 +2482,6 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
       x-module: antibot
-  /analytics/events:
-    post:
-      tags:
-        - Analytics
-      summary: Report one browsing event
-      description: |
-        The relay for events a browser sees and the server cannot: the response cache answers most reads without reaching the application. The set is closed: the events the deployed modules declare (today `product_viewed`, `products_searched`); a business fact (cart, checkout, order, payment, signup, login) is never accepted here, it is emitted by the service that makes it true. A visitor who has not agreed to analytics is not measured: the answer is the same `204`, and nothing is recorded or forwarded. A page should not call this before the visitor has agreed.
-      operationId: createAnalyticsEvent
-      security:
-        - {}
-        - bearerAuth: []
-        - cookieAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/AnalyticsEventRequest"
-      responses:
-        "204":
-          description: Accepted. Whether it was recorded depends on consent, and the answer does not say.
-          headers:
-            x-request-id:
-              $ref: "#/components/headers/RequestId"
-            Cache-Control:
-              $ref: "#/components/headers/CacheControl"
-            Content-Language:
-              $ref: "#/components/headers/ContentLanguage"
-            Vary:
-              $ref: "#/components/headers/Vary"
-            RateLimit-Policy:
-              $ref: "#/components/headers/RateLimit-Policy"
-            RateLimit:
-              $ref: "#/components/headers/RateLimit"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "413":
-          $ref: "#/components/responses/PayloadTooLarge"
-        "415":
-          $ref: "#/components/responses/UnsupportedMediaType"
-        "422":
-          $ref: "#/components/responses/ValidationError"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "500":
-          $ref: "#/components/responses/InternalError"
-        "503":
-          $ref: "#/components/responses/ServiceUnavailable"
-      x-module: analytics
   /account:
     x-versioned:
       - get
@@ -18844,53 +18788,6 @@ components:
         signature:
           type: string
           description: HMAC over the parameters, proving this server issued them.
-    AnalyticsEventRequest:
-      oneOf:
-        - $ref: "#/components/schemas/ProductViewedEvent"
-        - $ref: "#/components/schemas/ProductsSearchedEvent"
-      discriminator:
-        propertyName: event
-        mapping:
-          product_viewed: "#/components/schemas/ProductViewedEvent"
-          products_searched: "#/components/schemas/ProductsSearchedEvent"
-    ProductViewedEvent:
-      type: object
-      additionalProperties: false
-      required:
-        - event
-        - productId
-      properties:
-        event:
-          type: string
-          enum:
-            - product_viewed
-        productId:
-          allOf:
-            - $ref: "#/components/schemas/Id"
-          description: The product whose page was opened.
-    ProductsSearchedEvent:
-      type: object
-      additionalProperties: false
-      required:
-        - event
-        - resultCount
-        - page
-      properties:
-        event:
-          type: string
-          enum:
-            - products_searched
-        text:
-          allOf:
-            - $ref: "#/components/schemas/Text"
-          description: The free-text term searched for, when there was one.
-        resultCount:
-          type: integer
-          minimum: 0
-          maximum: 100000
-          description: How many products the search found.
-        page:
-          $ref: "#/components/schemas/Page"
     ReplaceAccountRequest:
       type: object
       additionalProperties: false
@@ -30012,7 +29909,6 @@ x-tagGroups:
       - Observability
       - Audit
       - Antibot
-      - Analytics
       - Auth
       - Account
       - Users

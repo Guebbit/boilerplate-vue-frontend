@@ -32,12 +32,12 @@ flowchart LR
     Store -.injects the tag.-> Umami[Umami tracker\noptional]
     Nav[Route change] -.automatic pageview.-> Umami
     API[API request] --> Backend[Backend handler] -->|"business events"| Umami
-    Browse[Product page, search] -.after consent.-> Relay[POST /analytics/events] --> Backend
+    Browse[Search] -.after consent.-> Umami
 ```
 
-The shape is the point: this app _injects_ the tracker and nothing else. Pageviews are the
-tracker's job rather than the router's, and every custom event arrives at the same Umami website
-from the other side of the API (browsing ones relayed, after consent).
+The shape is the point: this app _injects_ the tracker, and its one custom call, `trackBrowsing`,
+goes straight to Umami after consent. Pageviews are the tracker's job rather than the router's,
+and every other custom event arrives at the same Umami website from the other side of the API.
 
 ## Consent
 
@@ -77,13 +77,24 @@ block it, a closing tab cannot lose it and a console cannot forge it.
 
 Browsing is the exception, because the response cache (Redis, and the browser's own for searches)
 answers most reads without reaching the backend, so it would under-count. A product page opened
-and a search made are reported by the page through the backend's `POST /analytics/events` relay
-(`trackBrowsing` on the consent store), and only after the visitor accepts: nothing is queued from
-before that. The backend then emits them through its own consent gate. The exact event list is the
-backend's contract, not copied here.
+is the tag's own pageview of `/<lang>/products/<id>`. A search made is sent by the page straight to
+Umami (`trackBrowsing` on the consent store), and only after the visitor accepts: nothing is
+queued from before that.
+
+### Browser events
+
+| Event               | Properties                                         | Sent by                             |
+| ------------------- | -------------------------------------------------- | ----------------------------------- |
+| `products_searched` | `text` (when typed), `page`, `result_count` (rows) | `ProductsList.vue`, the search form |
+
+Between the yes and the tag's load, an event waits in the observability store's small queue. It is
+sent when the script has loaded, and dropped if the script fails (a blocker, Umami down). The
+backend's own names are not copied here; a name listed above must not reuse one of the backend's.
+A fork adds its own with `trackBrowsing` and lists it here, after checking the backend cannot report
+the same fact.
 
 Its pageviews are written by the tag itself; its errors, web vitals and fetch spans go to
-[Faro](./observability.md). There is no other `track()`.
+[Faro](./observability.md).
 
 Emitting the same event from both sides would double-count it, and letting the frontend own the
 canonical version would make the analytics depend on whether a tracker script loaded.
