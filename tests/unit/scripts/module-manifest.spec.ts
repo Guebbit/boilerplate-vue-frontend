@@ -10,10 +10,8 @@ import os from 'node:os';
 import path from 'node:path';
 import {
     assertAcyclicModuleEdges,
-    demoModuleNames,
     loadModuleManifest,
-    moduleDependsOn,
-    resolveStripModules
+    moduleDependsOn
 } from '../../../scripts/module-manifest';
 
 /** The scratch `src/modules` root, fresh per case. */
@@ -86,46 +84,6 @@ describe('loadModuleManifest', () => {
             'Module "cart" must have exactly one tier tag in its module.yaml tags (tier:empty | tier:core | tier:shop).'
         ]);
         expect(manifest.tiers).toEqual({});
-    });
-});
-
-describe('demoModuleNames', () => {
-    it('picks the shop tier, never core', () => {
-        expect(demoModuleNames({ a: 'core', b: 'shop', c: 'core' })).toEqual(['b']);
-    });
-});
-
-describe('resolveStripModules', () => {
-    const folders = ['users', 'cart', 'orders', 'notes'];
-    const edges = { orders: ['cart'] };
-
-    it('takes the shop modules when the flag is absent, and keeps notes', () => {
-        expect(resolveStripModules([])).toEqual(demoModuleNames());
-    });
-
-    it('takes exactly the named modules, so `notes` stays unless it is listed', () => {
-        expect(resolveStripModules(['--modules', 'orders, cart,orders'], folders, edges)).toEqual([
-            'orders',
-            'cart'
-        ]);
-        expect(resolveStripModules(['--modules=cart,orders,notes'], folders, edges)).toEqual([
-            'cart',
-            'orders',
-            'notes'
-        ]);
-    });
-
-    it.each([
-        ['a bare flag', ['--modules'], /names no module/u],
-        ['an empty list', ['--modules='], /names no module/u],
-        ['a folder that is not a module', ['--modules=cart,nope'], /no such module: nope/u],
-        [
-            'a list that keeps a module needing a stripped one',
-            ['--modules=cart'],
-            /orders depends on cart/u
-        ]
-    ])('refuses %s', (_case, argv, message) => {
-        expect(() => resolveStripModules(argv, folders, edges)).toThrow(message);
     });
 });
 

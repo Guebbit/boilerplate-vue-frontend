@@ -30,4 +30,4 @@ module's own `locales/`. A build without the shop shows the layout hero and noth
 
 Who runs the site is not here. The operator's legal identity and the Terms version come from
 `GET /config` (`src/infrastructure/config.ts`), which the core reads, so the footer, the Terms, the
-Legal notice and the Privacy pages work with this module removed (`npm run demo:remove`).
+Legal notice and the Privacy pages work with this module removed.

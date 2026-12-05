@@ -4,7 +4,7 @@
  * order `src/main.ts` installs them, with `enabledModules` empty.
  *
  * This is the shell's own contract: whatever a module contributes, the shell works without it.
- * It carries no `requires-module` / `requires-any-module` header on purpose — it must survive a
+ * It carries no `requires-module` header on purpose — it must survive a
  * strip of every module (`docs/understand/modules-adding-and-deleting.md#a-build-with-zero-modules`).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

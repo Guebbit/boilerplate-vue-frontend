@@ -15,7 +15,7 @@ import {
  * ── Why a table, not journeys ────────────────────────────────────────────────────────────────
  * Each row is one control with no story arc, and a journey is one story per file. Rows sit next
  * to their module (`src/modules/<m>/tests/e2e/actions.cy.ts`) and run through this runner, the
- * way `sweepA11y` runs a module's routes: `demo:remove` takes the rows with the module.
+ * way `sweepA11y` runs a module's routes: deleting a module takes the rows with it.
  *
  * ── What it names ────────────────────────────────────────────────────────────────────────────
  * No domain. Callers pass their own rows; this owns the steps and the assertions.

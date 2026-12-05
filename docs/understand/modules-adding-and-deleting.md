@@ -16,7 +16,7 @@ what the exercise taught.
 The template to copy is `src/modules/notes` ([The module template](./modules.md#the-module-template)): a small note domain with a list, a detail, a create
 form, an edit form (with a cover upload) and one public screen, a store over the generated client,
 the Zod schemas, the response-schema rows, a provide/inject pair and both
-languages. [Its page](../modules/notes.md) says what it does. It has a barrel exporting all of it (unused on purpose); `demo:remove` leaves it standing unless `--modules notes` names it, so copy it first. Copy
+languages. [Its page](../modules/notes.md) says what it does. It has a barrel exporting all of it (unused on purpose); every tier carries it, so copy it first. Copy
 the folder, rename it, and delete the screens you do not need; delete the folder, and its line in
 `src/modules.ts`, once you have your own domain.
 
@@ -107,14 +107,12 @@ what a strip must leave:
 The spec carries no `requires-module` header on purpose: it must survive every strip.
 
 A spec that holds for every build stays; one that needs a module's data says so on a header, and
-`demo:remove` deletes it with that module (`// requires-module: <names>`), or once no module is left
-(`// requires-any-module`, for the sweeps whose non-vacuity canary needs a module to find). The
+`// requires-module: <names>` is what you grep to delete it with that module. The
 module-owned factories in `tests/support/unit/fixtures-<module>.ts` follow the same rule.
 
-How it was proven, and how to run it again: strip a scratch copy of both repos (`npm run
-demo:remove -- --modules <every module>` in the backend, `npm run regenerate` there with
-`FRONTEND_PATH` on the scratch frontend, then `demo:remove` in the frontend and its own
-`npm run regenerate`), and run `vue-tsc --build --force`, `npm run lint`, `npm run test:unit` and
+How it was proven, and how to run it again: delete every module from a scratch copy of both repos (the folders and their lines in
+`src/modules.ts`, backend first, `npm run regenerate` there with `FRONTEND_PATH` on the scratch
+frontend, then the same in the frontend and its own `npm run regenerate`), and run `vue-tsc --build --force`, `npm run lint`, `npm run test:unit` and
 `npm run build-only` in the frontend scratch. All four exit 0. The scratch needs its own git index
 (`lint` and the docs checks read `git ls-files`), and a comment in the shell may not name a module's
 file: write `<module>/routes.ts`, or name the shell-side hook instead (`local/comment-links`).

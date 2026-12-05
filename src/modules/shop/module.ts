@@ -13,7 +13,7 @@ import ShopLanding from './components/ShopLanding.vue';
 /**
  * The shop's settings, loaded once at boot, and the storefront landing on the Home page.
  *
- * Page-less and owned by the shop tier: deleting it (`npm run demo:remove`) removes the load and
+ * Page-less and owned by the shop tier: deleting it removes the load and
  * its readers together, and the core, which reads `GET /config`, never notices.
  *
  * Context map: `docs/modules/shop.md`.

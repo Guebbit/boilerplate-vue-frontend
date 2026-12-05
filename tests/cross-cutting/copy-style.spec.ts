@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * The house style of the interface copy, read from every locale file: how an ellipsis, a quote and
  * a loading label are written, and which words the copy avoids.

@@ -91,7 +91,7 @@ Two cases are signed in (`cart/checkout` as `user`, `orders/sales` as `manager`)
 
 A case is `{ name, route, persona?, prepare?, seo?, exceptions? }` (`tests/support/lighthouse/case.ts`).
 
-- Each module's cases are in `src/modules/<module>/tests/lighthouse.ts` (export `lighthouseCases`); the ones that belong to none are in `tests/lighthouse/site.ts`. The runner finds them by glob, so `npm run demo:remove` takes a removed module's cases with it.
+- Each module's cases are in `src/modules/<module>/tests/lighthouse.ts` (export `lighthouseCases`); the ones that belong to none are in `tests/lighthouse/site.ts`. The runner finds them by glob, so deleting a module takes its cases with it.
 - `route` may contain `{subject:product.rich}`, filled from the backend's `/__test/scenario`. An unknown subject is an error that lists the ones the backend does publish.
 - `seo` is **opt-in**. Mark only the public, crawlable pages. A signed-in page and the cart are never crawled, so they are never SEO-audited by accident.
 - `prepare` drives the page like a person, once per case, before the runs.

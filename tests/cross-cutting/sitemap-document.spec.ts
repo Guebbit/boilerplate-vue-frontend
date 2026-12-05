@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * The route table on `docs/understand/sitemap.md` is generated from the enabled modules' route
  * records, and this is the generator AND its guard: the page says its rows "cannot disagree" with

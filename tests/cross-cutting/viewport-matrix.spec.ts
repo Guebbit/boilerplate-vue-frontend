@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * The device sizes the browser suites lay the app out at come from ONE module,
  * `scripts/e2e/viewports.ts`, and every other file asks it by name.

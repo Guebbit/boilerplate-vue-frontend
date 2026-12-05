@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * A message that counts something has a plural form, and its caller says which: "1 order", never
  * "1 orders".

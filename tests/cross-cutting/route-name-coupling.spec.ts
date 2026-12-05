@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * A route name is a dependency channel `dependsOn` cannot see.
  *

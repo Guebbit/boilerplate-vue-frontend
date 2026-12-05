@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * @module
  * Every staff page a module declares for a record (`recordRoutes`, `auditTargets`, `eventTargets`)

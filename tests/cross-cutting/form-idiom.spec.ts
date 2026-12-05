@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * Every form in this app is wired the same way, and this file is what forces it. There is no
  * composable in the middle: the three answers a correct form supplies are answers a call site

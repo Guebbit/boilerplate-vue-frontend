@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * Invasive CSS, held by a gate: CSS that reaches into Vuetify, raw z-indexes, redefined
  * utilities, native `title` tooltips and scripts that query Vuetify's DOM. Every check lives in

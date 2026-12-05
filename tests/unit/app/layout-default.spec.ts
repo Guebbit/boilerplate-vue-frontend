@@ -176,7 +176,7 @@ describe('LayoutDefault — the footer links', () => {
             history: createMemoryHistory(),
             routes: [
                 { path: '/plain', name: 'Plain', component: leaf('plain content') },
-                ...(['about', 'faq'] as const).map((page) => ({
+                ...(['terms'] as const).map((page) => ({
                     path: `/${page}`,
                     name: staticPageRouteName(page),
                     component: leaf(page)
@@ -190,7 +190,7 @@ describe('LayoutDefault — the footer links', () => {
                 .findAll('a')
                 .map((link) => link.text());
 
-            expect(links).toEqual(['About this shop', 'FAQ']);
+            expect(links).toEqual(['Terms of service']);
         });
     });
 });

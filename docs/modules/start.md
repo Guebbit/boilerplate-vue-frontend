@@ -146,10 +146,10 @@ at all** — its published surface is a component another module mounts. [`payme
 has one, the staff page; paying itself is a component too.
 
 **Tier** is a second, independent axis from Subdomain: `core` ships with every deployment,
-`shop` is the removable pet-supply demo domain (`npm run demo:remove`). `notes` is `core`, and also the
+`shop` is the removable pet-supply demo domain, which the core tiers do not carry. `notes` is `core`, and also the
 module to copy when a new domain starts: [its page](./notes.md) says what it is, the story is
 [Adding & deleting a domain](../understand/modules-adding-and-deleting.md#adding-and-deleting-a-domain), and
-`demo:remove` leaves it standing unless `--modules notes` names it. Every module declares its tier (a `tier:` tag in `tags`) and its `dependsOn` in its own `module.yaml`, the same field names the paired backend uses; `scripts/module-manifest.ts` reads them, and
+every tier carries it. Every module declares its tier (a `tier:` tag in `tags`) and its `dependsOn` in its own `module.yaml`, the same field names the paired backend uses; `scripts/module-manifest.ts` reads them, and
 `eslint.config.ts` refuses a `core` module importing a `shop` one.
 
 `module.yaml` carries its labels in `tags:`. Exactly one is the tier (`tier:core`, `tier:shop` or `tier:empty`); `module-manifest.ts` reads it and refuses a module where it is missing or doubled. Any other tag is a free-form lowercase word for people.

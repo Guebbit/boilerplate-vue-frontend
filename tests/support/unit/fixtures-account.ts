@@ -3,7 +3,7 @@
  * Typed factories for the `account` module's contract entity: `anAccount`. Typed against the
  * generated contract types and parsed through `UpdateAccountResponse`, so a value a spec overrides
  * with one the contract refuses fails at the factory; the result is the original object, never the
- * parse. Deleted with the module (`demo:remove` reads the header).
+ * parse. Deleted with the module (its header names it).
  */
 import { UpdateAccountResponse } from '@api/schemas';
 import { contractBody } from './orval-fixture-schema.ts';

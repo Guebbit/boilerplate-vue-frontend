@@ -44,16 +44,16 @@ several lives in `tests/e2e/specs/journeys/<id>-<slug>.cy.ts` — the existing g
 
 ```mermaid
 flowchart LR
-    S["journey spec"] -->|"// requires-module: a, b"| R["demo:remove deletes it<br/>with those modules"]
+    S["journey spec"] -->|"// requires-module: a, b"| R["the grep target when<br/>you delete those modules"]
     S -->|"cy.step(name)"| F["a failure says which step"]
     S -->|"cy.travel(ms) + trigger the job"| C["demo backend's clock"]
     S -->|"cy.loginAs('twoFactor')"| P["persona accounts"]
 ```
 
 - **The header is mandatory.** A first line `// requires-module: cart, orders` (or `none`) names
-  the modules the spec needs. `npm run demo:remove` deletes a spec whose header names a removed
-  module (`scripts/demo/demo-remove-tests.ts`), and `tests/cross-cutting/journey-headers.spec.ts`
-  refuses a journey with none, or one naming something that is not a module.
+  the modules the spec needs. `git grep "requires-module:.*\bcart\b"` finds the specs that go with a
+  deleted module, and `tests/cross-cutting/journey-headers.spec.ts` (the check is
+  `scripts/spec-headers.ts`) refuses a journey with none, or one naming something that is not a module.
 - **Ids** carry a prefix, and an id is never reused (so a number missing from a prefix is a retired story):
 
     | Prefix | Means                                                    |
