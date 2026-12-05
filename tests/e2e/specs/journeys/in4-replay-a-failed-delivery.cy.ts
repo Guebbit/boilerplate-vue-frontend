@@ -1,4 +1,4 @@
-// requires-module: account, cart, orders, products, webhooks
+// requires-module: account, notes, webhooks
 /**
  * @module
  * IN4 · Replay a failed delivery. Two ways a delivery fails, and what the admin does about each
@@ -15,11 +15,10 @@
  */
 import { loginDevice, webhooksReceived } from '../../../support/e2e/harness';
 import {
-    deliveriesOf,
     deliveryNow,
     eventOf,
     newDelivery,
-    placeOrderAsCustomer,
+    publishNote,
     seededSubscription,
     sinkEndpoint,
     setEnabledOnTheDetailPage
@@ -74,71 +73,72 @@ describe('IN4 · Replay a failed delivery', () => {
 
     it('counts each retry against a dead endpoint, and delivers once a switched-off one is back on', () => {
         seededSubscription().then((seeded) => {
-            cy.step('an endpoint that is down, and an order that announces itself to it');
+            cy.step('an endpoint that is down, and a note that announces itself to it');
             sinkEndpoint(DEAD_PATH)
                 .then((deadUrl) =>
                     cy.apiAs<{ id: string }>('admin', 'POST', '/webhooks/subscriptions', {
                         url: deadUrl,
-                        eventTypes: ['order.created']
+                        eventTypes: ['note.published']
                     })
                 )
                 .then((dead) => {
                     if (!dead) throw new Error('IN4: the dead subscription was not created');
-                    placeOrderAsCustomer();
-                    newDelivery(dead.id, []).then((delivery) => {
-                        cy.loginAs('admin');
-                        openTheLogOf(dead.id);
+                    publishNote()
+                        .then((noteId) => newDelivery(dead.id, noteId))
+                        .then((delivery) => {
+                            cy.loginAs('admin');
+                            openTheLogOf(dead.id);
 
-                        cy.env(['liveProfile']).then(({ liveProfile }) => {
-                            if (liveProfile === true) {
-                                cy.step('live: the broker has already tried it once, and failed');
-                                eventually(
-                                    () => deliveryNow(dead.id, delivery.id),
-                                    (row) => row.error !== undefined
-                                );
-                                return;
-                            }
-                            cy.step(
-                                'demo: nothing has tried it, so the first Replay is the first try'
-                            );
-                            replayInTheLog(delivery.id);
-                        });
-
-                        cy.step('the row says it failed, and why');
-                        deliveryNow(dead.id, delivery.id).then((failed) => {
-                            expect(failed.error, 'why it failed').to.match(DOWN);
-                            expect(failed.status, 'still waiting for a retry').to.equal('pending');
-                            cy.reload();
-                            replayButtonOf(delivery.id)
-                                .closest('[data-test=webhook-delivery-row]')
-                                .within(() => {
-                                    cy.get('[data-test=webhook-delivery-status]').should(
-                                        'have.attr',
-                                        'data-status',
-                                        'pending'
+                            cy.env(['liveProfile']).then(({ liveProfile }) => {
+                                if (liveProfile === true) {
+                                    cy.step(
+                                        'live: the broker has already tried it once, and failed'
                                     );
-                                    cy.contains(DOWN).should('exist');
-                                });
-
-                            cy.step('another Replay is another attempt');
-                            replayInTheLog(delivery.id);
-                            deliveryNow(dead.id, delivery.id).then((again) => {
-                                expect(again.attempt, 'one more attempt').to.equal(
-                                    failed.attempt + 1
+                                    eventually(
+                                        () => deliveryNow(dead.id, delivery.id),
+                                        (row) => row.error !== undefined
+                                    );
+                                    return;
+                                }
+                                cy.step(
+                                    'demo: nothing has tried it, so the first Replay is the first try'
                                 );
-                                expect(again.error).to.match(DOWN);
+                                replayInTheLog(delivery.id);
+                            });
+
+                            cy.step('the row says it failed, and why');
+                            deliveryNow(dead.id, delivery.id).then((failed) => {
+                                expect(failed.error, 'why it failed').to.match(DOWN);
+                                expect(failed.status, 'still waiting for a retry').to.equal(
+                                    'pending'
+                                );
+                                cy.reload();
+                                replayButtonOf(delivery.id)
+                                    .closest('[data-test=webhook-delivery-row]')
+                                    .within(() => {
+                                        cy.get('[data-test=webhook-delivery-status]').should(
+                                            'have.attr',
+                                            'data-status',
+                                            'pending'
+                                        );
+                                        cy.contains(DOWN).should('exist');
+                                    });
+
+                                cy.step('another Replay is another attempt');
+                                replayInTheLog(delivery.id);
+                                deliveryNow(dead.id, delivery.id).then((again) => {
+                                    expect(again.attempt, 'one more attempt').to.equal(
+                                        failed.attempt + 1
+                                    );
+                                    expect(again.error).to.match(DOWN);
+                                });
                             });
                         });
-                    });
                 });
 
-            cy.step('the shop switches its own endpoint off, and an order is placed');
-            const known: string[] = [];
-            deliveriesOf(seeded.id).then((rows) => {
-                known.push(...rows.map((row) => row.id));
-            });
-            placeOrderAsCustomer().then((orderId) => {
-                newDelivery(seeded.id, known).then((delivery) => {
+            cy.step('the shop switches its own endpoint off, and a note is published');
+            publishNote().then((noteId) => {
+                newDelivery(seeded.id, noteId).then((delivery) => {
                     cy.env(['liveProfile']).then(({ liveProfile }) => {
                         if (liveProfile !== true) return;
                         // Live, the broker is mid-delivery: a Replay now could meet its lease (409).
@@ -169,7 +169,7 @@ describe('IN4 · Replay a failed delivery', () => {
                     openTheLogOf(seeded.id);
                     const arrivals = () =>
                         webhooksReceived(seeded.url).then((received) =>
-                            received.filter((request) => eventOf(request).orderId === orderId)
+                            received.filter((request) => eventOf(request).data.noteId === noteId)
                         );
                     arrivals().then((already) => {
                         replayInTheLog(delivery.id);

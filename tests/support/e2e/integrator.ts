@@ -1,12 +1,12 @@
 /// <reference types="cypress" />
 
-import { checkoutAs, eventually } from './steps';
+import { eventually } from './steps';
 import { signatureVerifies, webhooksReceived, type ReceivedWebhook } from './harness';
 
 /**
- * Steps the integrator journeys (IN1–IN7) walk the same way: finding the shop's seeded webhook
- * receiver, placing an order behind the customer's back, and reading the delivery log and the
- * receiver back as data.
+ * Steps the integrator journeys (IN1–IN8) walk the same way: finding the seeded webhook
+ * receiver, publishing a note to make an event, and reading the delivery log and the receiver back
+ * as data.
  *
  * Plain functions over `cy`, like `steps.ts`, and kept apart from it: these name the webhooks
  * module's own vocabulary. Imports `harness.ts` and `steps.ts` only — never `scenario.ts`, whose
@@ -30,6 +30,8 @@ export interface DeliveryRow {
     eventId: string;
     subscriptionId: string;
     eventType: string;
+    /** The record the event is ordered by: the note itself, the order for an order event. */
+    subjectId?: string;
     status: string;
     attempt: number;
     error?: string;
@@ -98,45 +100,25 @@ export const setEnabledOnTheDetailPage = (
 };
 
 /**
- * Cancels every unpaid order the customer has open, so the next checkout is not refused for the
- * per-account unpaid-order cap (the seed leaves a transfer order open, and the cap counts any
- * method).
- *
- * Done BEFORE the order a spec cares about, never after: a cancellation announces itself too, and
- * its delivery row must be older than the `order.created` one the spec waits for. Canceled as the
- * administrator: the customer's OWN cancels count towards the purchase hold, and a spec that places
- * several orders would otherwise be refused at its third.
- *
- * @returns a chain that settles once the open orders are canceled
+ * Counter that keeps the titles of the notes one spec publishes apart.
  */
-const freeTheOpenOrderSlots = (): Cypress.Chainable =>
-    cy
-        .apiAs<{ items: { id: string; status: string }[] }>('user', 'GET', '/orders?pageSize=100')
-        .then((page) => {
-            for (const { id } of (page?.items ?? []).filter(({ status }) => status === 'pending'))
-                cy.apiAs('admin', 'POST', `/orders/${id}/cancel`);
-        });
+let publishedCount = 0;
 
 /**
- * Puts one order in the shop as the customer, through the API: a pickup order paid by card, which
- * is placed (and so announced to webhooks) the moment the checkout answers. The UI checkout is
- * walked by the purchase journeys; here the order is only the trigger.
+ * Publishes one note as the admin and yields its id: the one public event every tier emits
+ * (`note.published`, which a manager may subscribe to as well). The webhook is announced through
+ * the outbox, not inside the publish request, so a spec waits for the delivery row.
  *
- * Frees the customer's open-order slots first, so it can be called more than once in a spec.
- *
- * @returns a chain yielding the new order's id
+ * @param title - the note's title, unique per call when omitted
+ * @returns a chain yielding the new note's id
  */
-export const placeOrderAsCustomer = (): Cypress.Chainable<string> =>
-    freeTheOpenOrderSlots().then(() =>
-        cy.subjectId('product.inStock').then((productId) => {
-            cy.apiAs('user', 'POST', '/cart/items', { productId, quantity: 1 });
-            cy.apiAs('user', 'PUT', '/cart/shipping-method', { shippingMethodId: 'pickup' });
-            return checkoutAs('user').then((order) => {
-                if (!order) throw new Error('placeOrderAsCustomer: the checkout answered no order');
-                return order.id;
-            });
-        })
-    );
+export const publishNote = (
+    title = `Webhook note ${String(Date.now())}-${String(++publishedCount)}`
+): Cypress.Chainable<string> =>
+    cy.createNote({ title }).then((note) => {
+        cy.apiAs('admin', 'POST', `/notes/${note.id}/publish`);
+        return cy.wrap(note.id, { log: false });
+    });
 
 /**
  * One subscription's rows in the delivery log, newest first, as the admin API serves them.
@@ -154,24 +136,24 @@ export const deliveriesOf = (subscriptionId: string): Cypress.Chainable<Delivery
         .then((page) => page?.items ?? []);
 
 /**
- * Waits for a subscription to hold more delivery rows than it did, and yields the new one — the
- * order's `order.created`, which the backend writes through an event rather than inside the
- * checkout's own request.
+ * Waits for the delivery row of one record's event and yields it. The backend writes it through
+ * an event rather than inside the request that caused it, and picking the row by its subject means
+ * another spec's event, or a retry, can never be taken for this one.
  *
  * @param subscriptionId - whose rows
- * @param knownIds - the ids already there before the order
- * @returns a chain yielding the newest row that is not among `knownIds`
+ * @param subjectId - the record the event is about: the note, or the order for an order event
+ * @returns a chain yielding the row whose `subjectId` is `subjectId`
  */
 export const newDelivery = (
     subscriptionId: string,
-    knownIds: string[]
+    subjectId: string
 ): Cypress.Chainable<DeliveryRow> =>
     eventually(
         () => deliveriesOf(subscriptionId),
-        (rows) => rows.some((row) => !knownIds.includes(row.id))
+        (rows) => rows.some((row) => row.subjectId === subjectId)
     ).then((rows) => {
-        const fresh = rows.find((row) => !knownIds.includes(row.id));
-        if (!fresh) throw new Error('newDelivery: no delivery row for the new order');
+        const fresh = rows.find((row) => row.subjectId === subjectId);
+        if (!fresh) throw new Error(`newDelivery: no delivery row for ${subjectId}`);
         return fresh;
     });
 
@@ -209,13 +191,16 @@ export const receivedAtLeast = (
     );
 
 /**
- * What a captured webhook says it is about: the `type` and the order in `data`.
+ * What a captured webhook says it is about: the `type` and the event's `data` (the ids a family
+ * names: `noteId`, `orderId`).
  *
  * @param received - one captured request
  */
-export const eventOf = (received: ReceivedWebhook): { type: string; orderId: string } => {
-    const body = JSON.parse(received.body) as { type: string; data: { orderId: string } };
-    return { type: body.type, orderId: body.data.orderId };
+export const eventOf = (
+    received: ReceivedWebhook
+): { type: string; data: Record<string, unknown> } => {
+    const body = JSON.parse(received.body) as { type: string; data: Record<string, unknown> };
+    return { type: body.type, data: body.data };
 };
 
 /**

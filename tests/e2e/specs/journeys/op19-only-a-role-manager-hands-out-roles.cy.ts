@@ -1,11 +1,11 @@
-// requires-module: account, inventory, users
+// requires-module: account, users, webhooks
 /**
  * @module
  * OP19 · Only a role manager hands out roles. Handing a staff role out, or taking one away, needs
  * `assign:Role`, which only the administrator holds. The moderator and support may edit a
  * customer but are offered no role to grant, and the server refuses a role asked for by hand; the
- * administrator may promote a customer to the warehouse, and that person's next sign-in shows the
- * warehouse menu.
+ * administrator may promote a customer to manager, and that person's next sign-in shows the
+ * manager menu.
  *
  * The person acted on is the seeded `unverified` account: a customer. The grant is on record in the
  * audit trail.
@@ -126,22 +126,22 @@ describe('OP19 · Nobody hands out more than they hold', () => {
             cy.switchUser('support');
             noDoorOffered(targetId, 'moderator', 'support');
 
-            cy.step('the administrator promotes the same account to the warehouse');
+            cy.step('the administrator promotes the same account to manager');
             cy.switchUser('admin');
-            grantRole(targetId, 'warehouse');
+            grantRole(targetId, 'manager');
             cy.get('[data-test=user-manage-access-error]').should('not.exist');
-            roleIs(targetId, 'warehouse');
+            roleIs(targetId, 'manager');
 
             cy.step('the promoted person has no staff menu until an authenticator app is armed');
             cy.switchUser('unverified');
             cy.get('[data-test=staff-enrollment-banner]').should('exist');
             cy.get('[data-test=admin-menu]').should('not.exist');
 
-            cy.step('armed, the same sign-in shows the warehouse menu');
+            cy.step('armed, the same sign-in shows the manager menu');
             enrolAuthenticatorApp();
             cy.reload();
             adminMenuLinks().should((links) => {
-                expect(links).to.include('/en/inventory');
+                expect(links).to.include('/en/webhooks/subscriptions');
                 expect(links).to.not.include('/en/users');
             });
 
@@ -181,20 +181,18 @@ describe('OP19 · Nobody hands out more than they hold', () => {
         });
     });
     it('only a role manager changes a staff account, whoever else may edit people', () => {
-        cy.accountInRole('warehouse').then(({ id: warehouseId }) => {
+        cy.accountInRole('manager').then(({ id: managerId }) => {
             cy.accountInRole('operator').then(({ id: operatorId }) => {
-                cy.apiAs<UserLike>('admin', 'GET', `/users/${warehouseId}`).then((before) => {
-                    cy.step('support opens the warehouse page: no edit door, no access dialog');
+                cy.apiAs<UserLike>('admin', 'GET', `/users/${managerId}`).then((before) => {
+                    cy.step('support opens the manager page: no edit door, no access dialog');
                     cy.loginAs('support');
-                    cy.visit(`/en/users/${warehouseId}`);
+                    cy.visit(`/en/users/${managerId}`);
                     cy.get('[data-test=user-go-to-edit]').should('not.exist');
                     cy.get('[data-test=user-manage-access]').should('not.exist');
 
-                    cy.step(
-                        'by hand the server answers the same, for a warehouse and the operator'
-                    );
+                    cy.step('by hand the server answers the same, for a manager and the operator');
                     loginDevice('support').then((device) => {
-                        for (const target of [warehouseId, operatorId])
+                        for (const target of [managerId, operatorId])
                             refusedWith(
                                 device,
                                 'PATCH',
@@ -204,25 +202,25 @@ describe('OP19 · Nobody hands out more than they hold', () => {
                                 'ROLE_MANAGEMENT_REQUIRED'
                             );
                     });
-                    cy.apiAs<UserLike>('admin', 'GET', `/users/${warehouseId}`).should((user) => {
+                    cy.apiAs<UserLike>('admin', 'GET', `/users/${managerId}`).should((user) => {
                         expect(user?.phone).to.equal(before?.phone);
                     });
 
                     cy.step('the moderator may ban a customer but is shown no door for staff');
                     cy.switchUser('moderator');
-                    cy.visit(`/en/users/${warehouseId}`);
+                    cy.visit(`/en/users/${managerId}`);
                     cy.get('[data-test=user-manage-access]').should('not.exist');
                     loginDevice('moderator').then((device) => {
                         refusedWith(
                             device,
                             'POST',
-                            `/users/${warehouseId}/deactivate`,
+                            `/users/${managerId}/deactivate`,
                             undefined,
                             403,
                             'ROLE_MANAGEMENT_REQUIRED'
                         );
                     });
-                    cy.apiAs<UserLike>('admin', 'GET', `/users/${warehouseId}`).should((user) => {
+                    cy.apiAs<UserLike>('admin', 'GET', `/users/${managerId}`).should((user) => {
                         expect(user?.active).to.not.equal(false);
                     });
 
@@ -234,12 +232,12 @@ describe('OP19 · Nobody hands out more than they hold', () => {
                     cy.get('#user-create-page form').submit();
                     cy.location('pathname').should('match', /\/en\/users\/[\da-f]{24}$/);
 
-                    cy.step('the administrator fixes the warehouse phone: allowed');
+                    cy.step('the administrator fixes the manager phone: allowed');
                     cy.switchUser('admin');
-                    cy.apiAs('admin', 'PATCH', `/users/${warehouseId}`, {
+                    cy.apiAs('admin', 'PATCH', `/users/${managerId}`, {
                         phone: '+39 02 1111 1111'
                     });
-                    cy.apiAs<UserLike>('admin', 'GET', `/users/${warehouseId}`).should((user) => {
+                    cy.apiAs<UserLike>('admin', 'GET', `/users/${managerId}`).should((user) => {
                         expect(user?.phone).to.equal('+39 02 1111 1111');
                     });
 
@@ -250,7 +248,7 @@ describe('OP19 · Nobody hands out more than they hold', () => {
                                 .apiAs<{ items: AuditRowLike[] }>(
                                     'admin',
                                     'GET',
-                                    `/audit?target=${warehouseId}&pageSize=100`
+                                    `/audit?target=${managerId}&pageSize=100`
                                 )
                                 .then((list) => list?.items ?? []),
                         (rows) =>

@@ -8,6 +8,7 @@
  */
 import { computed, reactive } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { RouterLink, useRouter } from 'vue-router';
 import { Search, RotateCw } from 'lucide-vue-next';
 import type { ThemeColor } from '@/ui/types.ts';
 import DataTable from '@/ui/organisms/DataTable.vue';
@@ -15,6 +16,11 @@ import ListPagination from '@/ui/molecules/ListPagination.vue';
 import type { CoreDataTableHeader } from '@/ui/organisms/data-table-headers.ts';
 import { EMPTY_VALUE, formatDateTime } from '@/infrastructure/utils/formatters.ts';
 import { useAnyFilterChoice } from '@/ui/composables/use-any-filter-choice.ts';
+import { eventTargetRouteOf } from '@/kernel/record-routes.ts';
+import { linkIfRouted } from '@/kernel/route-link.ts';
+import { canAccess } from '@/kernel/route-access.ts';
+import { routerLinkI18n } from '@/i18n/router-link.ts';
+import { useSessionStore } from '@/infrastructure/session.ts';
 import type { WebhookDeliveryFilters } from '../types.ts';
 import { WebhookDeliveryStatus } from '../enums.ts';
 import type { WebhookDelivery, WebhookSubscription } from '@types';
@@ -23,6 +29,16 @@ import type { WebhookDelivery, WebhookSubscription } from '@types';
  * i18n translator for this component's template and messages.
  */
 const { t } = useI18n();
+
+/**
+ * The router, for the `hasRoute` guard and for resolving a record page's own access rule.
+ */
+const router = useRouter();
+
+/**
+ * The session, for the record page's access rule.
+ */
+const session = useSessionStore();
 
 /**
  * Delivery rows, pagination totals, the subscriptions the subscription filter offers, the
@@ -154,6 +170,23 @@ const subscriptionLabel = (subscriptionId: string) =>
     subscriptionId;
 
 /**
+ * Where a delivery's record is shown: the page the module that owns the event's family declared
+ * (`AppModule.eventTargets`), opened on the record the event is ordered by. No link when the row
+ * carries no `subjectId` (an old row, or a caller who may not read the event), the family has no
+ * page, the build lacks the route, or the visitor may not enter it.
+ *
+ * @param delivery - The delivery row.
+ * @returns The locale-prefixed route location, or `undefined`.
+ */
+const subjectLink = (delivery: WebhookDelivery) => {
+    const route = eventTargetRouteOf(delivery.eventType);
+    if (!route || !delivery.subjectId) return undefined;
+
+    const link = linkIfRouted(router, route, { id: delivery.subjectId });
+    return link && canAccess(router.resolve(link).meta, session) ? routerLinkI18n(link) : undefined;
+};
+
+/**
  * Localized label of a delivery's status.
  *
  * @param status - The delivery row's `status`.
@@ -264,7 +297,15 @@ const handlePageChange = (page: number) => {
             </template>
 
             <template #[`item.eventType`]="{ item }">
-                <span data-test="webhook-delivery-event">{{ item.eventType }}</span>
+                <RouterLink
+                    v-if="subjectLink(item)"
+                    :to="subjectLink(item)!"
+                    class="text-primary underline"
+                    data-test="webhook-delivery-subject"
+                >
+                    <span data-test="webhook-delivery-event">{{ item.eventType }}</span>
+                </RouterLink>
+                <span v-else data-test="webhook-delivery-event">{{ item.eventType }}</span>
             </template>
 
             <template #[`item.eventId`]="{ item }">

@@ -183,7 +183,7 @@ export const requestAsGuest = (method: string, path: string): Cypress.Chainable<
  * Forget what the receiver has captured so far, so a journey reads only what its own trigger
  * causes. The demo sink is cleared (and started, if nothing has asked for it yet); the live
  * `webhook-tester` is left alone — it keeps a session's history, so a journey picks its own deliveries out by
- * the order they name.
+ * the record they name.
  */
 export const forgetWebhooks = (): Cypress.Chainable<null> =>
     cy

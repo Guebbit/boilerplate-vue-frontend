@@ -35,7 +35,12 @@ link a support conversation can share or bookmark. A tab's state in this codebas
 `ref`, gone on reload; that would not survive being handed to someone else.
 
 Each row names its event id: the id the receiver gets as `webhook-id`, so a delivery in the log and a request
-in the receiver's own log can be matched. A list is served from cache for an hour, so the log has a Refresh
+in the receiver's own log can be matched. The event type links to the record the event is about: the
+row's `subjectId` (the record the event is ordered by, so the order for an order, payment, return or
+shipment event) opened on the page the owning module declared in `eventTargets`, the same table the
+notification bell reads. The link is left out when the row has no `subjectId` (an old row, or a caller
+who may not read the event), the family declares no page (`user.erased`), or the page's own access rule
+refuses the visitor. A list is served from cache for an hour, so the log has a Refresh
 button: it reads the same filters and page again, past the cache.
 
 **The detail and edit pages read their own record.** `store.ts`'s `watchSubscription` is the

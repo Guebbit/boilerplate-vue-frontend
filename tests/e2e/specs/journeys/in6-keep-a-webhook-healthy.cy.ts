@@ -1,9 +1,9 @@
-// requires-module: account, cart, orders, products, webhooks
+// requires-module: account, notes, webhooks
 /**
  * @module
  * IN6 · Keep a webhook healthy from the UI, as the manager. A subscription is refused for an unsafe
  * address, then made; its secret is shown once, rotated, and the old one removed, with the last
- * one refused. It is switched off, found by the list filter, and stays silent through an order;
+ * one refused. It is switched off, found by the list filter, and stays silent through a note;
  * switched back on, it gets a delivery row. The admin sees it too, and the manager deletes it.
  *
  * Run as the manager on purpose: webhooks are not an admin-only corner. The subscription's URL is a
@@ -13,7 +13,7 @@
  */
 import {
     deliveriesOf,
-    placeOrderAsCustomer,
+    publishNote,
     seededSubscription,
     sinkEndpoint,
     setEnabledOnTheDetailPage
@@ -71,7 +71,7 @@ describe('IN6 · Keep a webhook healthy from the UI', () => {
         cy.step('the manager is refused a plain-http address, and a private one');
         cy.loginAs('manager');
         cy.visit('/en/webhooks/subscriptions/create');
-        cy.pickOption('[data-test=webhook-event-types]', 'order.created');
+        cy.pickOption('[data-test=webhook-event-types]', 'note.published');
         cy.get('body').type('{esc}');
         submitTheCreateForm('http://example.com/in6');
         cy.get('[data-test=webhook-url]').should('contain.text', 'must use https');
@@ -125,11 +125,11 @@ describe('IN6 · Keep a webhook healthy from the UI', () => {
             cy.contains('[data-test=list-row]', endpoint).should('not.exist');
 
             cy.step(
-                'an order is placed while it is off: the shop’s own receiver hears, this one not'
+                'a note is published while it is off: the shop’s own receiver hears, this one not'
             );
             seededSubscription().then((seeded) => {
                 deliveriesOf(seeded.id).then((before) => {
-                    placeOrderAsCustomer();
+                    publishNote();
                     eventually(
                         () => deliveriesOf(seeded.id),
                         (rows) => rows.length > before.length
@@ -138,9 +138,9 @@ describe('IN6 · Keep a webhook healthy from the UI', () => {
                 });
             });
 
-            cy.step('switched back on, the next order gets a delivery row, filtered in the log');
+            cy.step('switched back on, the next note gets a delivery row, filtered in the log');
             setEnabledOnTheDetailPage(mine.id, endpoint, true);
-            placeOrderAsCustomer();
+            publishNote();
             eventually(
                 () => deliveriesOf(mine.id),
                 (rows) => rows.length === 1
@@ -148,7 +148,7 @@ describe('IN6 · Keep a webhook healthy from the UI', () => {
             cy.visit('/en/webhooks/deliveries');
             cy.pickOption('[data-test=webhook-delivery-filter-subscription]', endpoint);
             cy.get('[data-test=webhook-delivery-row]').should('have.length', 1);
-            cy.get('[data-test=webhook-delivery-event]').should('have.text', 'order.created');
+            cy.get('[data-test=webhook-delivery-event]').should('have.text', 'note.published');
             cy.get('[data-test=webhook-delivery-status]')
                 .invoke('attr', 'data-status')
                 .then((shown) => {

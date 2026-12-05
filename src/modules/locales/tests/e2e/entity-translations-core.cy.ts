@@ -42,6 +42,18 @@ describe('Entity translations on a note — the generic admin door', () => {
         });
     });
 
+    it('marks a translation outdated once the note’s own title changes', () => {
+        cy.createNote({ title: `EN outdated ${Date.now()}` }).then(({ id }) => {
+            cy.seedNoteTranslations(id, { it: `IT outdated ${Date.now()}` });
+            cy.apiAs('admin', 'PATCH', `/notes/${id}`, { title: `EN changed ${Date.now()}` });
+
+            cy.visit(`/en/locales/translations/note/${id}`);
+            cy.get('[data-test=translation-tab-it]').click();
+
+            cy.get('#translation-panel-it [data-test=entity-translation-outdated]').should('exist');
+        });
+    });
+
     /*
      * Appended last: touch emulation leaks into the tests after it in live Chromium (the desktop
      * pointer is lost), so nothing may follow this block.

@@ -1,13 +1,13 @@
-// requires-module: account, cart, orders, products, webhooks
+// requires-module: account, notes, notifications, webhooks
 /**
  * @module
  * IN8 · An endpoint that never answers. A manager subscribes an address that is down. Each
  * delivery climbs the retry ladder (5 s, 5 min, 30 min, 2 h, 10 h) and ends `exhausted`; the
  * subscription stays on while the failures are young, and switches itself off only once five
  * chains in a row have failed AND the first of them is three days old. The manager hears of it in
- * the inbox (a work notice, no mail), the audit trail says so, the next order writes no row for
- * it. Pointing it at a working address and switching it on clears the count, and a replayed row
- * then arrives.
+ * the inbox (a work notice, no mail) and on the subscription's page, the audit trail says so, the
+ * next note writes no row for it. Pointing it at a working address and switching it on clears the
+ * count, and a replayed row then arrives.
  *
  * Demo only: it moves the demo backend's clock for days (`cy.travel`) and pulls the retry sweep
  * with the job lever (`cy.runJob`). The dead address is a path on the receiver's own origin that
@@ -17,7 +17,7 @@ import { forgetWebhooks } from '../../../support/e2e/harness';
 import {
     deliveriesOf,
     deliveryNow,
-    placeOrderAsCustomer,
+    publishNote,
     receivedAtLeast,
     seededSubscription,
     setEnabledOnTheDetailPage,
@@ -61,21 +61,20 @@ const stateOf = (subscriptionId: string): Cypress.Chainable<SubscriptionState> =
         });
 
 /**
- * Puts one order in the shop and cancels it, so the subscription is told twice (created, then
- * canceled), and waits until both rows are in the log.
+ * Publishes `count` notes, so the subscription is told `count` times, and waits until every row is
+ * in the log.
  *
- * @param subscriptionId - the subscription that must hold two more rows
- * @returns a chain yielding the two new rows' ids
+ * @param subscriptionId - the subscription that must hold `count` more rows
+ * @param count - how many notes to publish
+ * @returns a chain yielding the new rows' ids
  */
-const placeAndCancelOneOrder = (subscriptionId: string): Cypress.Chainable<string[]> =>
+const publishNotes = (subscriptionId: string, count: number): Cypress.Chainable<string[]> =>
     deliveriesOf(subscriptionId).then((before) => {
         const known = new Set(before.map((row) => row.id));
-        placeOrderAsCustomer().then((orderId) => {
-            cy.apiAs('admin', 'POST', `/orders/${orderId}/cancel`);
-        });
+        for (let published = 0; published < count; published++) publishNote();
         return eventually(
             () => deliveriesOf(subscriptionId),
-            (rows) => rows.filter((row) => !known.has(row.id)).length >= 2
+            (rows) => rows.filter((row) => !known.has(row.id)).length >= count
         ).then((rows) => rows.filter((row) => !known.has(row.id)).map((row) => row.id));
     });
 
@@ -123,24 +122,24 @@ describe('IN8 · An endpoint that never answers', () => {
         );
         forgetWebhooks();
 
-        cy.step('the manager subscribes an address that is down, to created and canceled');
+        cy.step('the manager subscribes an address that is down, to published notes');
         let subscriptionId = '';
         let deadUrl = '';
         sinkEndpoint('/in8-dead').then((url) => {
             deadUrl = url;
             cy.apiAs<SubscriptionState>('manager', 'POST', '/webhooks/subscriptions', {
                 url,
-                eventTypes: ['order.created', 'order.canceled']
+                eventTypes: ['note.published']
             }).then((created) => {
                 if (!created) throw new Error('the subscription was not created');
                 subscriptionId = created.id;
             });
         });
 
-        cy.step('the first order: both deliveries climb all six attempts and end exhausted');
+        cy.step('two notes: both deliveries climb all six attempts and end exhausted');
         let firstRows: string[] = [];
         cy.then(() =>
-            placeAndCancelOneOrder(subscriptionId).then((ids) => {
+            publishNotes(subscriptionId, 2).then((ids) => {
                 firstRows = ids;
             })
         );
@@ -150,19 +149,16 @@ describe('IN8 · An endpoint that never answers', () => {
         cy.step('a few failed chains are not enough: the streak is young, the subscription is on');
         cy.then(() =>
             stateOf(subscriptionId).then((state) => {
-                /**
-                 * The seed leaves an unpaid order open, and the first order frees it: its
-                 * cancellation is a third row, so the streak is two or three, below the five.
-                 */
-                expect(state.consecutiveFailures).to.be.at.least(2).and.below(5);
+                // Two notes, two failed chains: below the five that count.
+                expect(state.consecutiveFailures).to.equal(2);
                 expect(state.enabled).to.equal(true);
                 expect(state.disabledAt).to.equal(undefined);
             })
         );
 
-        cy.step('three days later a second order brings the streak to five, and it switches off');
+        cy.step('three days later three more notes bring the streak to five, and it switches off');
         cy.travel(THREE_DAYS_MS);
-        cy.then(() => placeAndCancelOneOrder(subscriptionId));
+        cy.then(() => publishNotes(subscriptionId, 3));
         cy.then(() => walkTheLadder());
         cy.then(() =>
             stateOf(subscriptionId).then((state) => {
@@ -208,14 +204,14 @@ describe('IN8 · An endpoint that never answers', () => {
                 })
         );
 
-        cy.step('the next order writes no row for a switched-off subscription');
+        cy.step('the next note writes no row for a switched-off subscription');
         cy.then(() =>
             deliveriesOf(subscriptionId).then((rows) => {
                 const before = rows.length;
                 seededSubscription().then((seeded) =>
                     deliveriesOf(seeded.id).then((seededBefore) => {
                         const seededKnown = new Set(seededBefore.map((row) => row.id));
-                        placeOrderAsCustomer();
+                        publishNote();
                         // The healthy subscription was told, so the event did travel.
                         eventually(
                             () => deliveriesOf(seeded.id),

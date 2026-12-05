@@ -1,11 +1,11 @@
 /**
  * @module
  * Which staff page shows a record, for the three readers that name records they do not own: the
- * tasks inbox (task link types), the audit log (target types) and the notification bell (parked
- * event families). The enabled modules' `recordRoutes`, `auditTargets` and `eventTargets` are
- * installed once at boot (`main.ts`), the way `inbox-notices.ts` installs the notices, because the
- * kernel may not import `@/modules` and those readers may not import the modules that own the
- * records.
+ * tasks inbox (task link types), the audit log (target types) and the event families, read by the
+ * notification bell and the webhook delivery log. The enabled modules' `recordRoutes`,
+ * `auditTargets` and `eventTargets` are installed once at boot (`main.ts`), the way
+ * `inbox-notices.ts` installs the notices, because the kernel may not import `@/modules` and those
+ * readers may not import the modules that own the records.
  */
 
 /**

@@ -28024,6 +28024,10 @@ components:
           $ref: "#/components/schemas/Id"
         eventType:
           $ref: "#/components/schemas/WebhookEventName"
+        subjectId:
+          allOf:
+            - $ref: "#/components/schemas/Id"
+          description: "The record the event is ordered by: the note or the user itself; the order for an order, payment, return or shipment event. Absent when the caller may not read the event, and on deliveries made before this field."
         attempt:
           type: integer
           minimum: 1

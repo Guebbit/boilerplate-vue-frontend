@@ -738,3 +738,36 @@ export const openStaffReturn = (request: {
         return cy.wrap((response?.body as { id: string }).id, { log: false });
     });
 };
+
+/** One audit row, as far as the history journeys read it. */
+export interface AuditRowLike {
+    action: string;
+    outcome: string;
+    actorRole: string;
+    targetId?: string;
+    metadata?: { reason?: string; mode?: string; from?: string; to?: string };
+}
+
+/**
+ * Every audit row the shop holds for one target, newest first, as the admin API serves them.
+ *
+ * @param targetId - the order, user or note the rows were written against
+ * @returns a chain yielding the rows, up to one page of the contract's largest size
+ */
+export const auditRowsFor = (targetId: string): Cypress.Chainable<AuditRowLike[]> =>
+    cy
+        .apiAs<{ items: AuditRowLike[] }>('admin', 'GET', `/audit?target=${targetId}&pageSize=100`)
+        .then((list) => list?.items ?? []);
+
+/**
+ * Waits until a row for `action` exists: the audit write follows the request, not inside it.
+ *
+ * @param targetId - the order, user or note
+ * @param action - the dotted action name
+ * @returns a chain yielding the target's rows once one is `action`
+ */
+export const auditHas = (targetId: string, action: string): Cypress.Chainable<AuditRowLike[]> =>
+    eventually(
+        () => auditRowsFor(targetId),
+        (rows) => rows.some((row) => row.action === action)
+    );

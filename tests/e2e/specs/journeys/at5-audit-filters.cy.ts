@@ -1,13 +1,15 @@
-// requires-module: account, observability, orders, users
+// requires-module: account, observability, users
 /**
  * @module
- * AT5 · Audit page filters. One known action is written (an admin cancels an order), then each
- * filter on the shop's audit page is held to it: action and actor narrow to rows that carry them,
+ * AT5 · Audit page filters. One known action is written (an admin edits a user), then each
+ * filter on the audit page is held to it: action and actor narrow to rows that carry them,
  * outcome splits success from failure, an API key that made nothing empties the page (the key's own
  * rows are read in `in7-a-key-has-limits`), a `since` in the future empties it too, so does an
  * `until` in the past, and reset brings the trail back. Every assertion reads the row's own cells,
  * since the page has no other handle.
  */
+
+import { auditHas } from '../../../support/e2e/steps';
 
 /** The slice of a user this story reads. */
 interface UserLike {
@@ -27,8 +29,16 @@ describe('AT5 · Audit page filters (action, actor, outcome, API key, since, unt
     });
 
     it('action, actor, outcome, since and until each narrow the trail, and reset restores it', () => {
-        cy.subjectId('order.awaitingTransfer').then((orderId) => {
-            cy.apiAs('admin', 'POST', `/orders/${orderId}/cancel`);
+        // The known action: the admin edits the customer's phone.
+        cy.accountOf('user').then(({ email }) => {
+            cy.apiAs<{ items: UserLike[] }>('admin', 'POST', '/users/search', { email }).then(
+                (found) => {
+                    const userId = String(found?.items[0]?.id);
+                    cy.apiAs('admin', 'PATCH', `/users/${userId}`, { phone: '+390000000005' });
+                    // The audit write follows the request: wait until the row is there.
+                    auditHas(userId, 'admin.user.updated');
+                }
+            );
         });
         // A refused login is a `failure` row; the wrong password is the story's own.
         cy.accountOf('user').then(({ email }) => {
@@ -53,11 +63,11 @@ describe('AT5 · Audit page filters (action, actor, outcome, API key, since, unt
                     cy.get('[data-test=list-row]').its('length').as('all');
 
                     cy.step('action: every row is that action');
-                    cy.get('[data-test=filter-action] input').type('order.canceled');
+                    cy.get('[data-test=filter-action] input').type('admin.user.updated');
                     search();
                     cy.get('[data-test=list-row]').should('have.length.greaterThan', 0);
                     cy.get('[data-test=list-row]').each(($row) => {
-                        expect($row.text()).to.contain('order.canceled');
+                        expect($row.text()).to.contain('admin.user.updated');
                     });
                     cy.get('[data-test=search-reset]').click();
                     cy.settleNetwork();

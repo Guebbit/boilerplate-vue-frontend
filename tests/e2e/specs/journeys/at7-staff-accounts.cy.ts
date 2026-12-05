@@ -1,15 +1,16 @@
-// requires-module: account, inventory, users
+// requires-module: account, users, webhooks
 /**
  * @module
- * AT7 · Staff accounts. The admin creates a warehouse account with a role and a language and
- * no password: every new account is mailed a setup link. The mail arrives in that language, its link
- * sets the password, and the new staff member signs in to exactly the warehouse's menu. The admin
+ * AT7 · Staff accounts. The admin creates a manager account with a role and a language and no
+ * password: every new account is mailed a setup link. The mail arrives in that language, its link
+ * sets the password, and the new staff member signs in to exactly the manager's menu. The admin
  * then edits phone, website and avatar, and meets the stale-record guard when someone else saved
  * first.
  *
- * `warehouse` because only a role manager grants a role, and the admin is the one that holds
- * `assign:Role` (OP19 walks the moderator and support being refused). The address is the story's
- * own: no seed knows it, so it is logged into through the form, not `cy.loginAs`.
+ * `manager` because it is a staff role every tier has, with the webhook screens and nothing on
+ * accounts, the audit trail or keys; only a role manager grants a role, and the admin is the one
+ * that holds `assign:Role` (OP19 walks the moderator and support being refused). The address is
+ * the story's own: no seed knows it, so it is logged into through the form, not `cy.loginAs`.
  */
 import { mailedLinkUrl, expectMailTemplate } from '../../../support/e2e/commands';
 import { enrolAuthenticatorApp } from '../../../support/e2e/security-steps';
@@ -17,8 +18,8 @@ import { adminMenuLinks, signInWith } from '../../../support/e2e/steps';
 
 /** The new staff member, and the password the mailed link sets. */
 const STAFF = {
-    email: 'new.warehouse@example.com',
-    username: 'newwarehouse',
+    email: 'new.manager@example.com',
+    username: 'newmanager',
     password: 'Stocked_Shelf1!'
 };
 
@@ -45,7 +46,7 @@ describe('AT7 · Staff accounts', () => {
         cy.get('[data-test=user-username] input').type(STAFF.username);
         // The account sets its own password through the mailed link: the form has no field for it.
         cy.get('[data-test=user-password]').should('not.exist');
-        cy.pickOption('[data-test=user-role]', 'warehouse');
+        cy.pickOption('[data-test=user-role]', 'manager');
         cy.pickOption('[data-test=user-locale]', 'italian');
         cy.get('#user-create-page form').submit();
         cy.location('pathname').should('match', /\/en\/users\/[\da-f]{24}$/);
@@ -66,7 +67,7 @@ describe('AT7 · Staff accounts', () => {
         cy.get('#password-reset-confirm-page button[type=submit]').click();
         cy.get('#login-page').should('exist');
 
-        cy.step('the new staff member sees the warehouse menu and nothing of the rest');
+        cy.step('the new staff member sees the manager menu and nothing of the rest');
         signInWith(STAFF.email, STAFF.password);
         // A staff role grants nothing until an authenticator app is armed: the banner says so.
         cy.get('[data-test=staff-enrollment-banner]').should('exist');
@@ -76,10 +77,10 @@ describe('AT7 · Staff accounts', () => {
         // Their own language (Italian), so the links are read by where they lead, not by prefix.
         adminMenuLinks().should((links) => {
             const leadsTo = (page: string): boolean => links.some((href) => href.endsWith(page));
-            expect(leadsTo('/inventory')).to.equal(true);
+            expect(leadsTo('/webhooks/subscriptions')).to.equal(true);
             expect(leadsTo('/users')).to.equal(false);
-            expect(leadsTo('/locales')).to.equal(false);
             expect(leadsTo('/audit')).to.equal(false);
+            expect(leadsTo('/api-keys')).to.equal(false);
         });
     });
 
@@ -112,6 +113,16 @@ describe('AT7 · Staff accounts', () => {
                         EDITED.website
                     );
                     cy.get('[data-test=user-edit-avatar] img').should('have.attr', 'src');
+
+                    cy.step(
+                        'the picture is removed after confirming, and stays gone after a reload'
+                    );
+                    cy.get('[data-test=user-edit-avatar-remove]').click();
+                    cy.get('[data-test=app-dialog-confirm]').click();
+                    cy.contains('Profile picture removed').should('exist');
+                    cy.visit(`/en/users/${userId}/edit`);
+                    cy.get('[data-test=user-edit-phone] input').should('have.value', EDITED.phone);
+                    cy.get('[data-test=user-edit-avatar-remove]').should('not.exist');
 
                     cy.step('somebody else saves first: the stale save is refused');
                     cy.apiAs('admin', 'PATCH', `/users/${userId}`, { phone: '+39 000 0000000' });

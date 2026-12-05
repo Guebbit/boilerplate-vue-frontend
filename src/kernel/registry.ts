@@ -314,7 +314,8 @@ export interface AppModule {
     /**
      * The staff page of the record a parked outbox event was about, by the event name's first
      * segment (`order` for `order.paid`) or by the exact event name, which wins over its family.
-     * Declared by the module that owns the event family, so the bell links it without knowing it.
+     * Declared by the module that owns the event family, so the bell and the webhook log link it
+     * without knowing it.
      * An exact name declared `false` says its record is gone: no page, not a guess
      * (`user.erased`). A family no enabled module declares links nowhere.
      */

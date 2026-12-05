@@ -2,9 +2,9 @@
 /**
  * @module
  * AC15 · An account made through a provider proves it is still the owner. It has no password, so
- * the re-auth dialog offers a code mailed to its address instead: "send code" (locked for the
- * server's cooldown afterwards), a wrong code is refused and keeps the dialog, and the right one
- * carries on with the very checkout that was asked for.
+ * the re-auth dialog offers a code mailed to its address instead, and the right one carries on
+ * with the very checkout that was asked for. The dialog's own steps (the send cooldown, a wrong
+ * code) are AC26's.
  *
  * Demo only: the fake OAuth provider exists only there, and time passes by moving the demo
  * backend's clock (`cy.travel`), past the 300 s window that guards money.
@@ -54,25 +54,10 @@ describe('AC15 · A provider account proves it is still the owner', () => {
         cy.wait('@checkout').its('response.statusCode').should('equal', 401);
         cy.get('[data-test=reauth-dialog]').should('be.visible');
 
-        cy.step('the dialog is no dead end: no password field, a way to get a code');
+        cy.step('the dialog asks no password: it offers a code, and the mailed one is asked for');
         cy.get('[data-test=reauth-dialog-password]').should('not.exist');
         cy.get('[data-test=reauth-dialog-code]').should('be.visible');
-        cy.get('[data-test=reauth-dialog-submit]').should('be.disabled');
-
-        cy.step('sending the code locks the button for the server’s own cooldown');
-        cy.intercept('POST', '**/account/reauth/methods/email/send').as('send');
         cy.get('[data-test=reauth-dialog-send]').click();
-        cy.wait('@send').its('response.statusCode').should('equal', 200);
-        cy.get('[data-test=reauth-dialog-sent]').should('be.visible');
-        cy.get('[data-test=reauth-dialog-send]').should('be.disabled');
-
-        cy.step('a wrong code is refused, in words about the code, and the dialog stays');
-        cy.get('[data-test=reauth-dialog-code] input').type('000000');
-        cy.get('[data-test=reauth-dialog-submit]').click();
-        cy.get('[data-test=reauth-dialog-code] .v-messages__message')
-            .should('exist')
-            .and('not.contain.text', 'password');
-        cy.get('[data-test=reauth-dialog]').should('be.visible');
 
         cy.step('the mailed code carries on with the same checkout');
         cy.intercept('POST', '**/account/reauth').as('reauth');
