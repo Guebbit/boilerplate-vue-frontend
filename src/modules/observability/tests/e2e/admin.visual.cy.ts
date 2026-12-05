@@ -28,13 +28,14 @@ sweepVisual(
             redact: [
                 '#admin-page span.text-sm.opacity-muted',
                 '#admin-page .v-card:nth-child(n+5) p[class*="text-2xl"]',
-                '#admin-page [data-test=job-row] dd',
                 '#admin-page [data-test=outbox-pending] dd',
                 '#admin-page [data-test=outbox-dead] dd',
                 '#admin-page [data-test=database-queries] dd',
                 '#admin-page [data-test=database-errors] dd',
                 '#admin-page [data-test=requests-in-flight] dd'
-            ]
+            ],
+            // No job has run on a fresh demo, so the rows may not exist.
+            redactIfPresent: ['#admin-page [data-test=job-row] dd']
         }
     ],
     'admin'

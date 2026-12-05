@@ -77,7 +77,15 @@ sweepVisual(
             name: 'home-signed-in',
             route: '/en',
             readySelector: '#home-page [data-test=shop-landing]',
-            viewports: ['desktop', 'phone']
+            viewports: ['desktop', 'phone'],
+            /**
+             * The landing renders for a guest too, so it is ready before the session is. The
+             * signed-in header and the lazy banners above the page (verify-email, staff
+             * enrollment) only exist once the viewer has loaded: wait for the account menu.
+             */
+            prepare: () => {
+                cy.get('[data-test=user-menu]').should('be.visible');
+            }
         }
     ],
     'user'

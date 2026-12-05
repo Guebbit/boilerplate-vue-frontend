@@ -229,6 +229,12 @@ inside the image. Then review the changed PNGs in the diff, as always. Run the c
 more afterwards: a second run on the fresh baselines must be green, or something on a screen
 varies per run (see below).
 
+### The build sets Umami
+
+Both visual scripts build with a dummy `VITE_UMAMI_WEBSITE_ID` and a `VITE_UMAMI_SRC` that answers
+nothing (`http://127.0.0.1:1/script.js`), so the footer shows "Privacy choices" as on a real site, with no
+`.env` needed. See [Umami](../operate/umami.md).
+
 ### The preview binds `127.0.0.1`
 
 `test:e2e:visual` starts `vite preview --host 127.0.0.1`. Without it the preview binds
