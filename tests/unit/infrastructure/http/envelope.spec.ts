@@ -1,4 +1,3 @@
-// requires-module: account
 /**
  * @module
  * Unit tests for the problem-details readers — the `{ errors }` list. Each
@@ -25,10 +24,10 @@ describe('getFirstApiError', () => {
     });
 
     it('carries `details` through untouched', () => {
-        // The 429 branch of the 2FA store reads `details.retryAfter` off exactly this.
+        // A 429 reads `details.retryAfter` off exactly this.
         expect(
             getFirstApiError({
-                errors: [{ code: 'TWO_FACTOR_RESEND_TOO_SOON', details: { retryAfter: 30 } }]
+                errors: [{ code: 'RATE_LIMITED', details: { retryAfter: 30 } }]
             })?.details
         ).toEqual({ retryAfter: 30 });
     });
@@ -61,24 +60,12 @@ const tooSoon = (code: string, retryAfter: unknown) =>
 
 describe('getRetryAfter', () => {
     it('reads the server`s seconds off the refusal it names', () => {
-        expect(
-            getRetryAfter(
-                tooSoon('EMAIL_VERIFY_RESEND_TOO_SOON', 42),
-                'EMAIL_VERIFY_RESEND_TOO_SOON'
-            )
-        ).toBe(42);
+        expect(getRetryAfter(tooSoon('RATE_LIMITED', 42), 'RATE_LIMITED')).toBe(42);
     });
 
     it('ignores another refusal`s number, and a number that is not one', () => {
-        expect(
-            getRetryAfter(tooSoon('RATE_LIMITED', 42), 'EMAIL_VERIFY_RESEND_TOO_SOON')
-        ).toBeUndefined();
-        expect(
-            getRetryAfter(
-                tooSoon('EMAIL_VERIFY_RESEND_TOO_SOON', '42'),
-                'EMAIL_VERIFY_RESEND_TOO_SOON'
-            )
-        ).toBeUndefined();
-        expect(getRetryAfter(new Error('network'), 'EMAIL_VERIFY_RESEND_TOO_SOON')).toBeUndefined();
+        expect(getRetryAfter(tooSoon('CONFLICT', 42), 'RATE_LIMITED')).toBeUndefined();
+        expect(getRetryAfter(tooSoon('RATE_LIMITED', '42'), 'RATE_LIMITED')).toBeUndefined();
+        expect(getRetryAfter(new Error('network'), 'RATE_LIMITED')).toBeUndefined();
     });
 });

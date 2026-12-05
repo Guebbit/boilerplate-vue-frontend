@@ -79,7 +79,17 @@
         "button-manage-access": "Gestisci accesso",
         "success-access-update": "Accesso utente aggiornato",
         "button-history": "Cronologia",
-        "button-pause-checkout": "Metti in pausa il checkout"
+        "label-verified": "Email verificata il",
+        "value-not-verified": "Non verificata",
+        "label-locale": "Lingua",
+        "label-erases-on": "Verrà cancellato il",
+        "label-two-factor": "Doppio fattore dal",
+        "label-terms": "Termini accettati",
+        "value-terms": "{version}, {date}",
+        "label-analytics": "Consenso alle statistiche",
+        "value-consent-yes": "Sì",
+        "value-consent-no": "No",
+        "value-consent-dated": "{answer}, {date}"
     },
     "user-create-page": {
         "page-title": "Crea utente",
@@ -108,7 +118,10 @@
         "reset-form": "Reimposta modifiche",
         "button-go-to-details": "Torna ai dettagli utente",
         "button-go-to-list": "Torna alla lista utenti",
-        "success-update": "Utente aggiornato con successo"
+        "success-update": "Utente aggiornato con successo",
+        "avatar-button-remove": "Rimuovi immagine",
+        "avatar-confirm-remove": "Rimuovere l'immagine del profilo di questo utente?",
+        "avatar-success-remove": "Immagine del profilo rimossa"
     },
     "user-access-dialog": {
         "title-pick": "Gestisci accesso di {name}",
@@ -126,5 +139,17 @@
     },
     "navigation": {
         "label-users-list": "@:generic.list @:users.user"
+    },
+    "figure": {
+        "users": {
+            "total": "Account utente"
+        }
+    },
+    "permission-subject": {
+        "User": "Account",
+        "Role": "Ruoli"
+    },
+    "consultation": {
+        "user": "Il tuo account, per gestirlo"
     }
 }

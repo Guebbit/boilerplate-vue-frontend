@@ -20,6 +20,7 @@ import { effectScope, nextTick, ref } from 'vue';
 import { flushPromises } from '@vue/test-utils';
 
 import { useWebhooksStore } from '../store';
+import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
 import { orvalMutator } from '@/infrastructure/http';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import {
@@ -213,6 +214,38 @@ describe('useWebhooksStore', () => {
                 .createSecret('sub1')
                 .then((updated) => {
                     expect(updated?.newSecret).toBe('whsec_def456');
+                });
+        });
+
+        it("is not joined by the next person's call: each gets its own one-time secret", () => {
+            const heldForA = Promise.withResolvers<unknown>();
+            vi.mocked(orvalMutator).mockImplementationOnce(() => heldForA.promise);
+            const store = useWebhooksStore();
+            useSessionStore().setViewer(asStub<SessionViewer>({ id: 'a', email: 'a@x.y' }));
+            const asA = store.createSecret('sub1');
+            respondOnceWith({ ...SUBSCRIPTION, newSecret: 'whsec_of_b' });
+            useSessionStore().setViewer(asStub<SessionViewer>({ id: 'b', email: 'b@x.y' }));
+
+            return store
+                .createSecret('sub1')
+                .then((forB) => {
+                    expect(forB?.newSecret).toBe('whsec_of_b');
+                    expect(
+                        vi
+                            .mocked(orvalMutator)
+                            .mock.calls.filter(([config]) => config.method === 'POST')
+                    ).toHaveLength(2);
+                    heldForA.resolve(
+                        parseOrvalFixture('POST', '/webhooks/subscriptions/sub1/secrets', {
+                            ...SUBSCRIPTION,
+                            newSecret: 'whsec_of_a'
+                        })
+                    );
+                    return asA;
+                })
+                .then((forA) => {
+                    expect(forA?.newSecret).toBe('whsec_of_a');
+                    expect(store.writingSubscription).toBe(false);
                 });
         });
 
@@ -474,6 +507,32 @@ describe('useWebhooksStore', () => {
                         method: 'GET'
                     });
                     expect(lastParameters()).toMatchObject({ enabled: false, autoDisabled: true });
+                });
+        });
+
+        it('watchSubscriptionsSearch sends the chosen sort as the contract tokens', () => {
+            respondWithItems([]);
+            const store = useWebhooksStore();
+            store.subscriptionFilters = { sort: '-url' };
+
+            return store
+                .watchSubscriptionsSearch()
+                .search()
+                .then(() => {
+                    expect(lastParameters()).toMatchObject({ sort: ['-url'] });
+                });
+        });
+
+        it('watchSubscriptionsSearch drops a sort token the API does not know', () => {
+            respondWithItems([]);
+            const store = useWebhooksStore();
+            store.subscriptionFilters = { sort: 'price' };
+
+            return store
+                .watchSubscriptionsSearch()
+                .search()
+                .then(() => {
+                    expect(lastParameters().sort).toBeUndefined();
                 });
         });
 

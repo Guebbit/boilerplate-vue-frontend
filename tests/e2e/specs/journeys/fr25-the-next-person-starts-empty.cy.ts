@@ -1,0 +1,61 @@
+// requires-module: account, notes
+/**
+ * @module
+ * FR25 · The next person starts empty. An administrator reads the notes list, then another person
+ * takes over the same tab with no reload: the list the administrator opened must not be what the
+ * next person is served from memory, and the list asks the server again. Then a logout in another
+ * tab: a private page leaves for sign-in, with a notice, and no row of the person who left is
+ * left on screen.
+ *
+ * The administrator sees every note; `support` holds `NoteAuthoring` and owns none of the seeded
+ * ones, so any seeded row on the screen of the second person is a leak.
+ */
+import { otherTab } from '../../../support/e2e/harness';
+
+/** The seeded note only the administrator owns. */
+const ADMIN_ROW = 'Welcome to the notes module';
+
+describe('FR25 · The next person starts empty', () => {
+    beforeEach(() => {
+        cy.visit('/en');
+        cy.restore();
+    });
+
+    it('serves the next person no row of the administrator, and asks the server again', () => {
+        cy.step('the administrator reads the list');
+        cy.loginAs('admin');
+        cy.visit('/en/notes');
+        cy.contains('[data-test=list-row]', ADMIN_ROW).should('exist');
+
+        cy.step('another person takes over the tab, with no reload');
+        cy.switchUser('support');
+
+        cy.step('the list opens with its answer held back: nothing of the administrator shows');
+        cy.intercept('GET', '**/notes?*', (request) => {
+            request.on('response', (response) => {
+                response.setDelay(2500);
+            });
+        }).as('notes');
+        cy.navigateViaMenu('admin', '/en/notes');
+        // The page itself first: an unrendered page has no rows either.
+        cy.get('#notes-list-page').should('exist');
+        cy.contains('[data-test=list-row]', ADMIN_ROW).should('not.exist');
+        cy.wait('@notes');
+        cy.contains('[data-test=list-row]', ADMIN_ROW).should('not.exist');
+        cy.contains('Your session has expired').should('not.exist');
+    });
+
+    it('sends a private page to sign-in when another tab logs out, with no row left behind', () => {
+        cy.step('the administrator is on the list, full');
+        cy.loginAs('admin');
+        cy.visit('/en/notes');
+        cy.contains('[data-test=list-row]', ADMIN_ROW).should('exist');
+
+        cy.step('another tab logs out: this tab leaves for sign-in and says why');
+        otherTab.post({ type: 'logout' });
+        cy.url().should('include', '/en/login').and('include', 'continue');
+        cy.get('#login-page').should('exist');
+        cy.contains('You must be logged to access this page').should('exist');
+        cy.contains('[data-test=list-row]', ADMIN_ROW).should('not.exist');
+    });
+});

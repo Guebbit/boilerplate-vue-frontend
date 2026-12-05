@@ -27,10 +27,9 @@ const apiKeyPermissionsSchema = z
 
 /**
  * Validation schema for the expiry: REQUIRED (a credential that never expires is never rotated)
- * and refused when it names a moment already past. The server accepts a past date and mints a
- * credential that is dead on arrival — that floor exists only here, to catch the mistake before
- * the round trip. The ceiling is the server's alone: the list publishes it as `maxExpiresAt`, and
- * a mint beyond it answers 422 on the field.
+ * and refused when it names a moment already past. The server refuses a past date too (422 on the
+ * field): the form catches the mistake before the round trip. The ceiling is the server's alone:
+ * the list publishes it as `maxExpiresAt`, and a mint beyond it answers 422 on the field.
  */
 const apiKeyExpiresAtSchema = z
     .string({ error: () => translate('api-keys-form.expires-at-required') })

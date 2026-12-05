@@ -7,8 +7,31 @@
  * checks that a shopper is turned away.
  */
 
+import { pollForImageSource, UPLOAD_PATH } from '../../../../../tests/support/e2e/images';
+
 /** A value unique enough per run that two specs racing the same backend cannot collide. */
 const unique = () => `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+
+/**
+ * One note of the editor's, made through the API: `cy.createNote` always creates as the admin,
+ * and an editor neither sees nor edits an admin's note.
+ *
+ * @param title - the note's title
+ * @returns a chain yielding the new note's id
+ */
+const editorNote = (title: string): Cypress.Chainable<string> =>
+    cy
+        .apiAs<{ id: string }>('editor', 'POST', '/notes', {
+            title,
+            body: 'Made by an end-to-end spec.'
+        })
+        .then((note) => {
+            if (!note) throw new Error('editorNote: the create answered no note');
+            return note.id;
+        });
+
+/** The cover as the note's own pages show it (`note-target-page.cover-alt`). */
+const COVER = 'img[alt^="Cover image of"]';
 
 describe('Note', () => {
     beforeEach(() => {
@@ -44,7 +67,7 @@ describe('Note', () => {
         });
     });
 
-    describe('Write, publish, read', () => {
+    describe('Write, publish, read', { tags: '@smoke' }, () => {
         it('creates a draft, publishes it, and lets a stranger read it', () => {
             const title = `e2e-note-${unique()}`;
 
@@ -57,11 +80,25 @@ describe('Note', () => {
             // The new note opens as a draft, and publishing is one click away.
             cy.get('#note-target').should('exist');
             cy.get('[data-test=note-target-status]').should('contain.text', 'Draft');
+
+            // Two quick presses move the note once: the second would only meet a 409 for a move that worked.
+            cy.intercept({ method: 'POST', url: '**/notes/*/publish' }, (request) => {
+                request.on('response', (response) => {
+                    response.setDelay(500);
+                });
+            }).as('publish');
             cy.get('[data-test=note-move-publish]').click();
+            cy.get('[data-test=note-move-publish]').click({ force: true });
             cy.get('[data-test=note-target-status]').should('contain.text', 'Published');
+            cy.get('@publish.all').should('have.length', 1);
+            cy.get('[data-test=note-target-status-error]').should('not.exist');
 
             cy.location('pathname').then((pathname) => {
                 const id = pathname.split('/').at(-1);
+
+                // The author opens the public page from the note's own page.
+                cy.get('[data-test=note-open-public]').click();
+                cy.get('[data-test=note-published-body]').should('exist');
 
                 // A stranger: the session is gone, and the public page still answers.
                 cy.logout();
@@ -115,6 +152,118 @@ describe('Note', () => {
 
             cy.contains('Note deleted').should('exist');
             cy.contains('[data-test=list-row]', 'Notes on a first vet visit').should('not.exist');
+        });
+    });
+
+    describe('Cover, stale, sort', () => {
+        it('shows an uploaded cover on the edit page, the note page and the public page', () => {
+            editorNote(`e2e-cover-${unique()}`).then((id) => {
+                cy.loginAs('editor');
+                cy.visit(`/en/notes/${id}/edit`);
+                // The form hydrates from the record; a file picked before that is wiped by it.
+                cy.get('[data-test=note-title] input').should('not.have.value', '');
+                cy.get('input[type=file]').selectFile('tests/e2e/fixtures/sample-image.png', {
+                    force: true
+                });
+                cy.get('[data-test=note-submit]').click();
+                cy.contains('Note updated').should('exist');
+                pollForImageSource('img[alt="Image preview"]', UPLOAD_PATH).should(
+                    'match',
+                    UPLOAD_PATH
+                );
+
+                cy.visit(`/en/notes/${id}`);
+                pollForImageSource(COVER, UPLOAD_PATH).should('match', UPLOAD_PATH);
+
+                cy.get('[data-test=note-move-publish]').click();
+                cy.get('[data-test=note-target-status]').should('contain.text', 'Published');
+                cy.visit(`/en/notes/published/${id}`);
+                pollForImageSource(COVER, UPLOAD_PATH).should('match', UPLOAD_PATH);
+            });
+        });
+
+        it('brings an archived note back to a draft', () => {
+            editorNote(`e2e-unarchive-${unique()}`).then((id) => {
+                cy.apiAs('editor', 'POST', `/notes/${id}/archive`);
+                cy.loginAs('editor');
+                cy.visit(`/en/notes/${id}`);
+                cy.get('[data-test=note-target-status]').should('contain.text', 'Archived');
+
+                cy.get('[data-test=note-move-unarchive]').click();
+
+                cy.get('[data-test=note-target-status]').should('contain.text', 'Draft');
+            });
+        });
+
+        it('refuses a save over a newer version, and saves once the latest is reloaded', () => {
+            editorNote(`e2e-stale-${unique()}`).then((id) => {
+                cy.loginAs('editor');
+                cy.visit(`/en/notes/${id}/edit`);
+                cy.get('[data-test=note-title] input').should('not.have.value', '');
+
+                cy.step('another writer changes the note behind the open form');
+                const other = `e2e-other-${unique()}`;
+                cy.apiAs('editor', 'PATCH', `/notes/${id}`, { title: other });
+
+                cy.step('this save is refused, and offers the latest');
+                cy.get('[data-test=note-title] input').clear();
+                cy.get('[data-test=note-title] input').type(`e2e-mine-${unique()}`);
+                cy.get('[data-test=note-submit]').click();
+                cy.get('[data-test=note-edit-form-error]').should('not.be.empty');
+                cy.get('[data-test=note-reload-latest]').click();
+                cy.get('[data-test=note-title] input').should('have.value', other);
+                cy.get('[data-test=note-reload-latest]').should('not.exist');
+
+                cy.step('with the latest loaded, the next save goes through');
+                const final = `e2e-final-${unique()}`;
+                cy.get('[data-test=note-title] input').clear();
+                cy.get('[data-test=note-title] input').type(final);
+                cy.get('[data-test=note-submit]').click();
+                cy.contains('Note updated').should('exist');
+            });
+        });
+
+        it('finds a note by its words, and sorts by a header that survives a reload', () => {
+            const stem = `e2e-find-${unique()}`;
+            editorNote(`${stem} Alpha`);
+            editorNote(`${stem} Zulu`);
+            cy.loginAs('editor');
+            cy.visit('/en/notes');
+
+            cy.step('the text filter keeps the one note whose words match');
+            cy.get('[data-test=filter-text] input').type(`${stem} Alpha{enter}`);
+            cy.contains('[data-test=list-row]', `${stem} Alpha`).should('exist');
+            cy.contains('[data-test=list-row]', `${stem} Zulu`).should('not.exist');
+
+            cy.step('both, newest first; the Title header puts Alpha first, and a reload keeps it');
+            cy.get('[data-test=filter-text] input').clear();
+            cy.get('[data-test=filter-text] input').type(`${stem}{enter}`);
+            cy.get('[data-test=list-row]').should('have.length', 2);
+            cy.get('[data-test=list-row]').first().should('contain.text', 'Zulu');
+            cy.contains('th', 'Title').click();
+            cy.location('search').should('include', 'sort=title');
+            cy.get('[data-test=list-row]').first().should('contain.text', 'Alpha');
+            cy.reload();
+            cy.location('search').should('include', 'sort=title');
+            cy.get('[data-test=list-row]').first().should('contain.text', 'Alpha');
+        });
+
+        it('opens the translations screen for an editor, and the history for who may read it', () => {
+            editorNote(`e2e-links-${unique()}`).then((id) => {
+                cy.loginAs('editor');
+                cy.visit(`/en/notes/${id}`);
+                cy.get('[data-test=note-go-to-edit]').should('exist');
+                cy.get('[data-test=note-history]').should('not.exist');
+                cy.get('[data-test=note-translations]').click();
+                cy.get('#entity-translations-page').should('exist');
+
+                cy.logout();
+                cy.loginAs('admin');
+                cy.visit(`/en/notes/${id}`);
+                cy.get('[data-test=note-history]').click();
+                cy.location('pathname').should('include', '/audit');
+                cy.location('search').should('include', `target=${id}`);
+            });
         });
     });
 });

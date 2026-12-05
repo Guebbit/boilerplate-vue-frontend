@@ -100,6 +100,11 @@ describe('AC13 · My password, start to finish', () => {
                 );
                 submitPasswordChange(original, CHANGED);
                 cy.contains('Password changed').should('exist');
+                // Before any reset is asked: `reset-confirm` has this same subject, and the live inbox starts empty.
+                cy.emailTo(
+                    email,
+                    byTemplate('account.password-changed', 'Your password was changed')
+                );
                 refreshDevice(phone).its('status').should('equal', 401);
                 cy.reload();
                 cy.get('#profile-page').should('exist');

@@ -51,4 +51,43 @@ describe('ApiKeysList URL state', () => {
                 expect(listApiKeys).toHaveBeenCalledWith({ page: 2, pageSize: 20 });
             });
     });
+
+    it('reads the sort its link names as the first request', () => {
+        return router
+            .push('/en/api-keys?sort=-expiresAt')
+            .then(() => {
+                mount(ApiKeysList, { global: { plugins: [router, vuetify, i18n] } });
+                return flushPromises();
+            })
+            .then(() => {
+                expect(listApiKeys).toHaveBeenCalledWith(
+                    expect.objectContaining({ sort: ['-expiresAt'] })
+                );
+            });
+    });
+
+    it('sends a header click as the sort from page 1, and keeps it in the URL', () => {
+        return router
+            .push('/en/api-keys?page=2')
+            .then(() => {
+                const wrapper = mount(ApiKeysList, {
+                    global: { plugins: [router, vuetify, i18n] }
+                });
+                return flushPromises().then(() => wrapper);
+            })
+            .then((wrapper) => {
+                const head = (title: string) =>
+                    wrapper.findAll('th').find((cell) => cell.text().includes(title));
+                return head('Expires')?.trigger('click');
+            })
+            .then(() => flushPromises())
+            .then(() => {
+                expect(listApiKeys).toHaveBeenLastCalledWith(
+                    expect.objectContaining({ sort: ['expiresAt'], page: 1 })
+                );
+                return vi.waitFor(() =>
+                    expect(router.currentRoute.value.query.sort).toBe('expiresAt')
+                );
+            });
+    });
 });

@@ -4,10 +4,14 @@
  * the transport, keyed by request URL, same pattern as `sessions.spec.ts`.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
+import { flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 
 import { startProviderLink, useAccountOAuthLinksStore } from '../stores/oauth-links.ts';
 import { orvalMutator } from '@/infrastructure/http';
+import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
+import { asStub } from '../../../../tests/support/stub.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { accountView } from '../../../../tests/support/unit/account-view.ts';
 import { parseOrvalFixture } from '../../../../tests/support/unit/orval-fixture-schema.ts';
@@ -111,5 +115,75 @@ describe('startProviderLink', () => {
         vi.mocked(orvalMutator).mockImplementationOnce(() => Promise.resolve({}));
 
         await expect(startProviderLink('google')).rejects.toThrow('no consent URL');
+    });
+});
+
+/** A signed-in person, by id. */
+const person = (id: string) => asStub<SessionViewer>({ id, email: `${id}@x.y` });
+
+/** The links answer carrying one provider. */
+const linksOf = (provider: string) =>
+    parseOrvalFixture('GET', '/account/oauth/links', {
+        links: [{ provider, connectedAt: '2026-01-01T00:00:00.000Z' }]
+    });
+
+describe('the connected providers of the person who left', () => {
+    it("forgets the previous person's links when they leave, and keeps them on a refresh", () => {
+        const store = useAccountOAuthLinksStore();
+        useSessionStore().setViewer(person('a'));
+
+        return store
+            .fetchLinks()
+            .then(() => {
+                useSessionStore().setViewer(asStub<SessionViewer>({ id: 'a', email: 'new@x.y' }));
+                return nextTick();
+            })
+            .then(() => {
+                expect(store.links).toHaveLength(1);
+                useSessionStore().setViewer(person('b'));
+                return nextTick();
+            })
+            .then(() => {
+                expect(store.links).toEqual([]);
+            });
+    });
+
+    it('keeps the newer read when the older one lands last', () => {
+        const older = Promise.withResolvers<unknown>();
+        const newer = Promise.withResolvers<unknown>();
+        vi.mocked(orvalMutator)
+            .mockImplementationOnce(() => older.promise)
+            .mockImplementationOnce(() => newer.promise);
+        const store = useAccountOAuthLinksStore();
+
+        const reads = Promise.all([store.fetchLinks(), store.fetchLinks()]);
+        newer.resolve(linksOf('github'));
+        older.resolve(linksOf('google'));
+
+        return reads.then(() => {
+            expect(store.links.map(({ provider }) => provider)).toEqual(['github']);
+        });
+    });
+
+    it('keeps an unlink answer still on the wire for the previous person out of the next list', () => {
+        const late = Promise.withResolvers<unknown>();
+        vi.mocked(orvalMutator).mockImplementationOnce(() => late.promise);
+        const store = useAccountOAuthLinksStore();
+        useSessionStore().setViewer(person('a'));
+
+        const unlink = store.unlinkProvider('google');
+
+        return flushPromises()
+            .then(() => {
+                useSessionStore().setViewer(person('b'));
+                return nextTick();
+            })
+            .then(() => {
+                late.resolve(linksOf('of-a'));
+                return unlink;
+            })
+            .then(() => {
+                expect(store.links).toEqual([]);
+            });
     });
 });

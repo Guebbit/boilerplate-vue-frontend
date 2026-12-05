@@ -86,10 +86,10 @@ Both entries are produced in the backend and arrive here as outputs, so a fork h
 resolution: the backend's copy is right, and `npm run sync:frontend` **over there** applies it.
 Editing this side's copy is the failure the list is worst at describing and best at catching.
 
-There is no third entry for analytics event names: this app emits none
-— pageviews are automatic and everything with a request behind it is reported by the backend — so
-there is no catalogue to publish and nothing to keep in step. See
-[Observability](../operate/observability.md#event-taxonomy).
+There is no third entry for analytics event names: the business facts are the backend's, reported by
+the handler that decided them, and this app's own browser events are listed in
+[`umami.md`](../operate/umami.md#browser-events) — so there is no catalogue to publish and nothing
+to keep in step. See [Observability](../operate/observability.md#event-taxonomy).
 
 **Which backend the spec-identity check compares against is `.env`'s `BACKEND_PATH`, not whichever
 one synced last.** This repo pairs with one backend at a time (`boilerplate-node-backend` or

@@ -48,11 +48,26 @@ describe('API keys', () => {
             // The secret is shown exactly once, in a modal — never again after "Done".
             cy.get('[data-test=secret-reveal]').should('be.visible');
             cy.get('[data-test=secret-reveal-value]').invoke('text').should('match', /\S+/);
+            // The dialog also carries a curl line that holds this very secret, and nothing else
+            // shows it once the dialog is gone.
+            cy.get('[data-test=secret-reveal-value]')
+                .invoke('text')
+                .then((text) => text.trim())
+                .then((secret) => {
+                    cy.get('[data-test=api-key-curl]').should('contain.text', secret);
+                    cy.wrap(secret).as('shownSecret');
+                });
             cy.get('[data-test=secret-reveal-confirm-saved] input').click();
             cy.get('[data-test=secret-reveal-continue]').click();
 
             cy.url().should('include', '/api-keys').and('not.include', '/create');
             cy.contains('Credential minted').should('exist');
+            cy.get('[data-test=api-key-curl]').should('not.exist');
+            cy.get<string>('@shownSecret').then((secret) => {
+                cy.reload();
+                cy.get('body').should('not.contain.text', secret);
+                cy.get('[data-test=api-key-curl]').should('not.exist');
+            });
 
             /**
              * A large page size, since this list has no search of its own — the newly minted
@@ -62,6 +77,9 @@ describe('API keys', () => {
             cy.contains('[data-test=list-row]', name).within(() => {
                 cy.get('[data-test=row-revoke]').should('not.be.disabled').click();
             });
+            // The question says what a revoke leaves running. The audit link is `observability`'s,
+            // which this module's own build may not have, so it is not asserted here.
+            cy.get('[data-test=app-dialog-message]').should('contain.text', 'keeps running');
             cy.get('[data-test=app-dialog-confirm]').click();
 
             cy.contains('[data-test=list-row]', name).within(() => {

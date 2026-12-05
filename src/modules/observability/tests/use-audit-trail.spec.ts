@@ -95,6 +95,17 @@ describe('useAuditTrail — platform endpoint', () => {
         });
     });
 
+    it('never sends credential — the operator feed does not filter by key', () => {
+        const { fetchPage } = useAuditTrail('platform');
+
+        return fetchPage({ credential: 'sk_a1b2c3d4' }).then(() => {
+            expect(listObservabilityAuditEntries).toHaveBeenCalledWith(
+                // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- Vitest types `expect.anything()` as `any`, since it is a placeholder matcher usable against anything
+                expect.not.objectContaining({ credential: expect.anything() })
+            );
+        });
+    });
+
     it('sends every filter through under its contract name', () =>
         useAuditTrail('platform')
             .fetchPage({
@@ -102,6 +113,7 @@ describe('useAuditTrail — platform endpoint', () => {
                 action: 'user.login',
                 outcome: 'failure',
                 since: '2026-01-01T00:00:00.000Z',
+                until: '2026-02-01T00:00:00.000Z',
                 page: 3,
                 pageSize: 25
             })
@@ -111,6 +123,7 @@ describe('useAuditTrail — platform endpoint', () => {
                     action: 'user.login',
                     outcome: 'failure',
                     since: '2026-01-01T00:00:00.000Z',
+                    until: '2026-02-01T00:00:00.000Z',
                     page: 3,
                     pageSize: 25
                 });
@@ -130,6 +143,22 @@ describe('useAuditTrail — platform endpoint', () => {
                     })
                 );
             }));
+
+    it.each(['platform', 'shop'] as const)(
+        'converts a datetime-local `until` into a real ISO instant on the %s trail',
+        (endpoint) =>
+            useAuditTrail(endpoint)
+                .fetchPage({ until: '2026-09-24T10:00' })
+                .then(() => {
+                    const call =
+                        endpoint === 'platform' ? listObservabilityAuditEntries : listAuditEntries;
+                    expect(call).toHaveBeenCalledWith(
+                        expect.objectContaining({
+                            until: new Date('2026-09-24T10:00').toISOString()
+                        })
+                    );
+                })
+    );
 
     it('falls back to an empty page when the call fails', () => {
         vi.mocked(listObservabilityAuditEntries).mockRejectedValueOnce(
@@ -177,5 +206,22 @@ describe('useAuditTrail — shop endpoint', () => {
                 expect.objectContaining({ target: undefined })
             );
         });
+    });
+
+    it('sends the key a trail is filtered to, and drops an emptied one', () => {
+        const { fetchPage } = useAuditTrail('shop');
+
+        return fetchPage({ credential: 'sk_a1b2c3d4' })
+            .then(() => {
+                expect(listAuditEntries).toHaveBeenLastCalledWith(
+                    expect.objectContaining({ credential: 'sk_a1b2c3d4' })
+                );
+                return fetchPage({ credential: '' });
+            })
+            .then(() => {
+                expect(listAuditEntries).toHaveBeenLastCalledWith(
+                    expect.objectContaining({ credential: undefined })
+                );
+            });
     });
 });

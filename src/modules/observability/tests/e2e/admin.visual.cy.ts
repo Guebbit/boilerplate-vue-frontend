@@ -22,12 +22,20 @@ sweepVisual(
             readySelector: '#admin-page',
             /**
              * Live figures of the backend process: the clock, uptime, the request/error counters
-             * and latency (KPI cards 5-10) all differ per run. Status cards 1-4 stay photographed.
+             * and latency (KPI cards 5-10) all differ per run, and so do the jobs' last runs, the
+             * outbox counts and the database and in-flight rows. Status cards 1-4 stay photographed.
              */
             redact: [
                 '#admin-page span.text-sm.opacity-muted',
-                '#admin-page .v-card:nth-child(n+5) p[class*="text-2xl"]'
-            ]
+                '#admin-page .v-card:nth-child(n+5) p[class*="text-2xl"]',
+                '#admin-page [data-test=outbox-pending] dd',
+                '#admin-page [data-test=outbox-dead] dd',
+                '#admin-page [data-test=database-queries] dd',
+                '#admin-page [data-test=database-errors] dd',
+                '#admin-page [data-test=requests-in-flight] dd'
+            ],
+            // No job has run on a fresh demo, so the rows may not exist.
+            redactIfPresent: ['#admin-page [data-test=job-row] dd']
         }
     ],
     'admin'

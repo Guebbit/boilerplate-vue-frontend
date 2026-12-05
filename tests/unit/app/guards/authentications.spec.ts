@@ -1,4 +1,4 @@
-// requires-module: notes, users
+// requires-module: notes
 import { asStub } from '../../../support/stub';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
@@ -83,7 +83,7 @@ describe('enforceRouteAccess', () => {
     it('keeps the blocked path as the login continue target', () => {
         // The point of redirecting rather than 403-ing: logging in must land them where they aimed.
         expect(
-            JSON.stringify(enforceRouteAccess(route('auth', ['read', 'User']), routerWithLogin))
+            JSON.stringify(enforceRouteAccess(route('auth', ['read', 'Note']), routerWithLogin))
         ).toContain('/en/target');
     });
 
@@ -98,7 +98,7 @@ describe('enforceRouteAccess', () => {
     it('sends an authenticated visitor without the rule home, with no continue target', () => {
         visitorStanding.isAuth.value = true;
 
-        const result = enforceRouteAccess(route('auth', ['read', 'User']), routerWithLogin);
+        const result = enforceRouteAccess(route('auth', ['read', 'Note']), routerWithLogin);
 
         expect(addMessageMock).toHaveBeenCalledWith('navigation.error-forbidden');
         // Logging in again cannot grant a permission, so offering to continue would loop them.
@@ -106,7 +106,7 @@ describe('enforceRouteAccess', () => {
     });
 
     it('lets a guest into an open route, with no redirect and no toast', () => {
-        const result = enforceRouteAccess(route('open', ['ban', 'User']), routerWithLogin);
+        const result = enforceRouteAccess(route('open', ['admin', 'Note']), routerWithLogin);
 
         expect(result).toBeUndefined();
         expect(addMessageMock).not.toHaveBeenCalled();
@@ -115,7 +115,7 @@ describe('enforceRouteAccess', () => {
     it('sends a signed-in visitor without the rule home from an open route', () => {
         visitorStanding.isAuth.value = true;
 
-        const result = enforceRouteAccess(route('open', ['ban', 'User']), routerWithLogin);
+        const result = enforceRouteAccess(route('open', ['admin', 'Note']), routerWithLogin);
 
         expect(addMessageMock).toHaveBeenCalledWith('navigation.error-forbidden');
         expect(result).toEqual({ name: 'Home', params: { locale: 'en' } });
@@ -132,10 +132,10 @@ describe('enforceRouteAccess', () => {
 
     it('lets a visitor holding the rule through', () => {
         visitorStanding.isAuth.value = true;
-        held.add('read User');
+        held.add('read Note');
 
         expect(
-            enforceRouteAccess(route('auth', ['read', 'User']), routerWithLogin)
+            enforceRouteAccess(route('auth', ['read', 'Note']), routerWithLogin)
         ).toBeUndefined();
         expect(addMessageMock).not.toHaveBeenCalled();
     });
@@ -162,9 +162,9 @@ describe('enforceRouteAccess', () => {
          * the server does not.
          */
         visitorStanding.isAuth.value = true;
-        held.add('read User');
+        held.add('read Note');
 
-        expect(enforceRouteAccess(route('auth', ['update', 'User']), routerWithLogin)).toEqual({
+        expect(enforceRouteAccess(route('auth', ['update', 'Note']), routerWithLogin)).toEqual({
             name: 'Home',
             params: { locale: 'en' }
         });

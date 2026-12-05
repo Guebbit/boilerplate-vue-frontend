@@ -21,6 +21,17 @@ describe('useDialogStore', () => {
         expect(store.queue[0]).toMatchObject({ message: 'Delete it?', color: 'error' });
     });
 
+    it('carries the link and its note to the host, and none by default', () => {
+        const store = useDialogStore();
+        const link = { to: { name: 'Audit' }, label: 'See it', note: 'Kept 180 days.' };
+        // eslint-disable-next-line @typescript-eslint/no-floating-promises -- confirm settles with the viewer's answer and never rejects
+        void store.confirm({ message: 'with', link });
+        // eslint-disable-next-line @typescript-eslint/no-floating-promises -- confirm settles with the viewer's answer and never rejects
+        void store.confirm({ message: 'without' });
+        expect(store.queue[0]?.link).toEqual(link);
+        expect(store.queue[1]).not.toHaveProperty('link');
+    });
+
     it('resolves true when the viewer accepts', () => {
         const store = useDialogStore();
         const answer = store.confirm({ message: 'Delete it?' });
@@ -46,6 +57,19 @@ describe('useDialogStore', () => {
         return Promise.all([first, second]).then((answers) => {
             expect(answers).toEqual([false, true]);
             expect(store.queue).toHaveLength(0);
+        });
+    });
+
+    it('declines every pending question at once and empties the queue', () => {
+        const store = useDialogStore();
+        const first = store.confirm({ message: 'first' });
+        const second = store.confirm({ message: 'second' });
+
+        store.declineAll();
+
+        expect(store.queue).toHaveLength(0);
+        return Promise.all([first, second]).then((answers) => {
+            expect(answers).toEqual([false, false]);
         });
     });
 

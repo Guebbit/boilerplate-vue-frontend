@@ -55,9 +55,9 @@ keyboard user on the page body; every dialog calls it with its open flag, and th
 
 `use-leave-guard.ts` stops a half-typed record form being thrown away: the router's leave hook asks
 through the confirm dialog ("Leave / Stay"), and a tab close or reload gets the browser's own
-prompt, registered only while the form is dirty. It stays silent for a clean form, a form just
+prompt, registered only while the form is dirty. A third parameter, `commit`, is for a screen that saves on blur: it saves what it can when an in-app leave would lose work and answers whether anything is still unsaved, so the question is asked only about that (the dictionary board and the entries page; a tab close never calls it). It stays silent for a clean form, a form just
 saved (`markSaved()`), and a session that has already ended, since a forced sign-out is not a
-choice to leave. Every routed page whose form creates or edits a lasting record for a signed-in viewer calls it (staff create and edit pages, the profile, the translations screen, the `notes` template); one-shot forms (login, signup, reset, contact) and dialogs do not. `form-idiom.spec.ts` enforces it, with a listed reason for each exemption.
+choice to leave. Every routed page whose form creates or edits a lasting record for a signed-in viewer calls it (staff create and edit pages, the profile, the translations screen, the dictionary board, the entries page, the `notes` template); one-shot forms (login, signup, reset, contact) and dialogs do not. `form-idiom.spec.ts` enforces it, with a listed reason for each exemption.
 
 `use-theme-color-meta.ts` keeps the browser's address-bar colour in step with the theme. `index.html`
 ships a `theme-color` pair keyed to the OS preference; this writes the active Vuetify theme's
@@ -66,17 +66,17 @@ ships a `theme-color` pair keyed to the OS preference; this writes the active Vu
 
 ## Organisms
 
-| File                                    | What it is                                                                                                                                                                        | Read next                                                  |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `src/ui/organisms/DataTable.vue`        | The list surface every admin screen uses: columns declared as data, with server sorting (`serverSortKeys`), loading and pagination wired in.                                      | [Admin Dashboard](../operate/admin-dashboard.md)           |
-| `src/ui/organisms/ItemDetailLayout.vue` | The shared skeleton for entity detail and edit pages — product, order, user. What keeps twelve detail screens looking like one app.                                               | [Admin Dashboard](../operate/admin-dashboard.md)           |
-| `src/ui/organisms/ItemDetailHero.vue`   | The header band of that skeleton: title, subtitle, actions.                                                                                                                       | [UI Kit](./src-ui.md)                                      |
-| `src/ui/organisms/CardDetail.vue`       | A card presenting one entity's fields; with `title`/`subtitle`/`#title-actions` it opens with the page heading.                                                                   | [UI Kit](./src-ui.md)                                      |
-| `src/ui/organisms/CardInfo.vue`         | A gradient tile keyed to the theme accent, for summary panels; pages mount it through `RecordAsideCard`.                                                                          | [UI Kit](./src-ui.md)                                      |
-| `src/ui/organisms/RecordAsideCard.vue`  | The right-hand summary card of a detail or edit page: an accent tile plus labelled rows the caller supplies.                                                                      | [UI Kit](./src-ui.md)                                      |
-| `src/ui/organisms/CardMaterialStat.vue` | A statistic tile with a coloured top border keyed to the theme accent — the dashboard's number cards.                                                                             | [Admin Dashboard](../operate/admin-dashboard.md)           |
-| `src/ui/organisms/DialogHost.vue`       | Renders the head of the confirmation queue and answers it. Mounted once by the layout; every `confirm()` in the app resolves here.                                                | [Accessibility testing](../build/accessibility-testing.md) |
-| `src/ui/organisms/TranslationTabs.vue`  | The per-locale tab bar shared by the product create/edit forms and the generic entity-translations screen — open tabs, an "add language" picker, per-tab remove and error badges. | [UI Kit](./src-ui.md)                                      |
+| File                                    | What it is                                                                                                                                                                             | Read next                                                  |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `src/ui/organisms/DataTable.vue`        | The list surface every admin screen uses: columns declared as data, with server sorting (`serverSortKeys`), loading and pagination wired in.                                           | [Admin Dashboard](../operate/admin-dashboard.md)           |
+| `src/ui/organisms/ItemDetailLayout.vue` | The shared skeleton for entity detail and edit pages — product, order, user. What keeps twelve detail screens looking like one app.                                                    | [Admin Dashboard](../operate/admin-dashboard.md)           |
+| `src/ui/organisms/ItemDetailHero.vue`   | The header band of that skeleton: title, subtitle, actions.                                                                                                                            | [UI Kit](./src-ui.md)                                      |
+| `src/ui/organisms/CardDetail.vue`       | A card presenting one entity's fields; with `title`/`subtitle`/`#title-actions` it opens with the page heading.                                                                        | [UI Kit](./src-ui.md)                                      |
+| `src/ui/organisms/CardInfo.vue`         | A gradient tile keyed to the theme accent, for summary panels; pages mount it through `RecordAsideCard`.                                                                               | [UI Kit](./src-ui.md)                                      |
+| `src/ui/organisms/RecordAsideCard.vue`  | The right-hand summary card of a detail or edit page: an accent tile plus labelled rows the caller supplies.                                                                           | [UI Kit](./src-ui.md)                                      |
+| `src/ui/organisms/CardMaterialStat.vue` | A statistic tile with a coloured top border keyed to the theme accent — the dashboard's number cards.                                                                                  | [Admin Dashboard](../operate/admin-dashboard.md)           |
+| `src/ui/organisms/DialogHost.vue`       | Renders the head of the confirmation queue and answers it, with the question's link and note when it has them. Mounted once by the layout; every `confirm()` in the app resolves here. | [Accessibility testing](../build/accessibility-testing.md) |
+| `src/ui/organisms/TranslationTabs.vue`  | The per-locale tab bar shared by the product create/edit forms and the generic entity-translations screen — open tabs, an "add language" picker, per-tab remove and error badges.      | [UI Kit](./src-ui.md)                                      |
 
 ## The dialog store
 
@@ -84,9 +84,9 @@ The one non-component in this tier, and it earns the place: `globalThis.confirm(
 themeable, queued promise. It knows no domain and imports no Vuetify — the copy arrives already
 translated, so the store holds a queue and the promises and nothing else.
 
-| File               | What it is                                                                                                                                           | Read next                                                  |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `src/ui/dialog.ts` | The confirmation queue: `confirm(request)` resolves `true` or `false`, questions queue rather than replace, and `DialogHost.vue` above renders them. | [Accessibility testing](../build/accessibility-testing.md) |
+| File               | What it is                                                                                                                                                                                                                                                              | Read next                                                  |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `src/ui/dialog.ts` | The confirmation queue: `confirm(request)` resolves `true` or `false`, questions queue rather than replace, and `DialogHost.vue` above renders them. A request may carry one `link` and a note, opened in a new tab, shown outside the text the dialog is described by. | [Accessibility testing](../build/accessibility-testing.md) |
 
 ## Vuetify
 

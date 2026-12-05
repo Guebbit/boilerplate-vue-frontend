@@ -12,6 +12,7 @@ import type { ObservabilityHealth, ObservabilityMetricsSummary } from '@types';
 import type { AdminKpiCard } from '../types.ts';
 import {
     EMPTY_VALUE,
+    formatDateTime,
     formatMegabytes,
     formatPercent,
     formatTime,
@@ -20,9 +21,22 @@ import {
 import DefinitionRow from '@/ui/molecules/DefinitionRow.vue';
 
 /**
- * i18n translator for this component's template and messages.
+ * The i18n instance: `te` tells a figure a module labelled from one nobody did.
  */
-const { t } = useI18n();
+const i18n = useI18n();
+
+/**
+ * Translator for this component's template and messages.
+ */
+const { t } = i18n;
+
+/**
+ * A figure's label: the owning module's `figure.<key>` when it ships one, else the key itself,
+ * so a total this build does not know still shows.
+ *
+ * @param key - the figure's `<module>.<name>` key
+ */
+const figureLabel = (key: string): string => (i18n.te(`figure.${key}`) ? t(`figure.${key}`) : key);
 
 /**
  * Health/metrics payloads and their per-call load/error state, owned by the parent.
@@ -273,15 +287,24 @@ const flagText = (value?: boolean) => (value ? t('generic.enabled') : t('generic
             </dl>
         </v-card>
 
-        <v-card v-if="props.metrics?.business" class="p-5" variant="flat" border>
-            <h2 class="mb-3 text-lg font-semibold">{{ t('admin-page.section-business') }}</h2>
+        <!--
+            Totals other modules add (`figures`). The page names no module: a key a module labelled
+            reads `figure.<key>`, any other shows as it is.
+        -->
+        <v-card v-if="props.metrics?.figures?.length" class="p-5" variant="flat" border>
+            <h2 class="mb-3 text-lg font-semibold">{{ t('admin-page.section-figures') }}</h2>
             <dl class="grid gap-x-8 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
-                <DefinitionRow :label="t('admin-page.label-orders-created')">{{
-                    props.metrics.business.ordersCreated ?? 0
-                }}</DefinitionRow>
-                <DefinitionRow :label="t('admin-page.label-checkout-success')">{{
-                    props.metrics.business.checkoutSuccess ?? 0
-                }}</DefinitionRow>
+                <DefinitionRow
+                    v-for="figure in props.metrics.figures"
+                    :key="figure.key"
+                    data-test="figure-row"
+                    :label="figureLabel(figure.key)"
+                >
+                    <span v-if="figure.value === undefined" class="text-warning">{{
+                        t('admin-page.figure-unavailable')
+                    }}</span>
+                    <template v-else>{{ figure.value }}</template>
+                </DefinitionRow>
             </dl>
         </v-card>
 
@@ -336,6 +359,27 @@ const flagText = (value?: boolean) => (value ? t('generic.enabled') : t('generic
                         <span class="sr-only">{{ flagText(props.health.telemetry.otel) }}</span>
                     </DefinitionRow>
                 </template>
+                <DefinitionRow
+                    v-if="props.metrics?.database.queriesTotal !== undefined"
+                    :label="t('admin-page.label-database-queries')"
+                    data-test="database-queries"
+                    >{{ props.metrics.database.queriesTotal }}</DefinitionRow
+                >
+                <DefinitionRow
+                    v-if="props.metrics?.database.errorsTotal !== undefined"
+                    :label="t('admin-page.label-database-errors')"
+                    data-test="database-errors"
+                    ><span
+                        :class="props.metrics.database.errorsTotal > 0 ? 'text-warning' : undefined"
+                        >{{ props.metrics.database.errorsTotal }}</span
+                    ></DefinitionRow
+                >
+                <DefinitionRow
+                    v-if="props.metrics?.http.inFlight !== undefined"
+                    :label="t('admin-page.label-requests-in-flight')"
+                    data-test="requests-in-flight"
+                    >{{ props.metrics.http.inFlight }}</DefinitionRow
+                >
             </dl>
         </v-card>
 
@@ -358,6 +402,57 @@ const flagText = (value?: boolean) => (value ? t('generic.enabled') : t('generic
                         queue.parked
                     }}</span>
                 </DefinitionRow>
+            </dl>
+        </v-card>
+
+        <!--
+            Every scheduled job's last outcome, named as the crontab names it. A job that never ran
+            is not listed, so an empty list says "nothing recorded", not "all fine". In demo the job
+            lever records nothing, so the card stays empty there.
+        -->
+        <v-card v-if="props.health" class="p-5" variant="flat" border>
+            <h2 class="mb-3 text-lg font-semibold">{{ t('admin-page.section-jobs') }}</h2>
+            <dl
+                v-if="props.health.jobs?.length"
+                class="grid gap-x-8 gap-y-1 sm:grid-cols-2 lg:grid-cols-3"
+            >
+                <DefinitionRow
+                    v-for="job in props.health.jobs"
+                    :key="job.name"
+                    :label="job.name"
+                    data-test="job-row"
+                >
+                    <template v-if="job.lastSuccessAt">{{
+                        formatDateTime(job.lastSuccessAt)
+                    }}</template>
+                    <template v-else>{{ t('admin-page.job-never-succeeded') }}</template>
+                    <span v-if="job.lastError" class="block text-warning wrap-anywhere">{{
+                        job.lastError
+                    }}</span>
+                </DefinitionRow>
+            </dl>
+            <p v-else data-test="jobs-empty" class="opacity-muted">
+                {{ t('admin-page.jobs-empty') }}
+            </p>
+        </v-card>
+
+        <!--
+            The domain-event outbox now: rows waiting (retries included) and rows given up on,
+            which wait for an operator. Absent from an older server, so no card then.
+        -->
+        <v-card v-if="props.health?.outbox" class="p-5" variant="flat" border>
+            <h2 class="mb-3 text-lg font-semibold">{{ t('admin-page.section-outbox') }}</h2>
+            <dl class="grid gap-x-8 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
+                <DefinitionRow
+                    :label="t('admin-page.label-outbox-pending')"
+                    data-test="outbox-pending"
+                    >{{ props.health.outbox.pending }}</DefinitionRow
+                >
+                <DefinitionRow :label="t('admin-page.label-outbox-dead')" data-test="outbox-dead"
+                    ><span :class="props.health.outbox.dead > 0 ? 'text-warning' : undefined">{{
+                        props.health.outbox.dead
+                    }}</span></DefinitionRow
+                >
             </dl>
         </v-card>
 

@@ -95,7 +95,9 @@ flowchart TD
     R["request with a bearer"] --> F{"401?"}
     F -- "SESSION_IDLE" --> I["signalIdle: idle notice"]
     F -- "other" --> S{"sent token still the session's?"}
-    S -- "a newer token exists (late 401)" --> Again
+    S -- "a newer token exists (late 401)" --> N{"the same person's?"}
+    N -- "yes" --> Again
+    N -- "another person's" --> Fin["its own 401, final"]
     S -- "no session left (late 401)" --> G
     S -- "yes, or none was sent" --> RF["POST /account/refresh"]
     RF -- "token" --> Again["replay with the new token"]
@@ -109,7 +111,7 @@ flowchart TD
   runs once (`_refreshed`): a private route's second `401` is its answer, and nothing loops.
 - A request that carried no token is never replayed as a guest: being a guest was not what it was refused for.
 - A late `401` (the request left under a token the shared refresh has since replaced or ended) does
-  not refresh again: it is replayed with the newer token, or as a guest when no session is left. A
+  not refresh again: it is replayed with the newer token (unless that token is another person's: then it is final), or as a guest when no session is left. A
   request that sent no token still takes the refresh, so a call made before the session restore
   finished is rescued.
 - The notice is the credential store's own, one per ending (the refresh is single-flight), and is
@@ -130,16 +132,56 @@ The server enforces both limits either way; the dialog is the courtesy.
 
 ## Where token logic lives
 
-| Concern                                                | File                                                                                                                                                                                          |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Token or cookie session, refresh, idle clock, sign-out | `src/modules/account/stores/credential.ts` — the mode, the token or cookie session, the idle and lifetime clocks, cross-tab sync                                                              |
-| Who is signed in                                       | `src/infrastructure/session.ts` — a `{ id, email, role, … }` projection, the caller's own rules, `isAuth`, and the `SessionCredential` a module registers                                     |
-| What account hands the shell                           | `src/modules/account/module.ts` — the `session` credential: `authorize`, `restore`, `onUnauthorized`, `noteActivity`, `persistLocale`                                                         |
-| The visitor's own account record                       | `src/modules/account/stores/profile.ts`                                                                                                                                                       |
-| Attaching Bearer token to requests                     | `src/infrastructure/http/interceptors.ts` (request interceptor) → the credential's `authorize`                                                                                                |
-| Handling `401` responses                               | `src/modules/account/session-refresh.ts` → the credential's `onUnauthorized` (refresh and replay in `jwt` mode, end the session in `cookie` mode; a replay as a guest once the session ended) |
-| Restoring auth on page reload                          | `src/app/guards/authentications.ts` → `tryRestoreAuth` → the credential's `restore`, on every navigation                                                                                      |
-| Route guards                                           | `src/app/guards/authentications.ts` → `enforceRouteAccess`, which asks `canAccess` (`src/kernel/route-access.ts`)                                                                             |
+| Concern                                                | File                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Token or cookie session, refresh, idle clock, sign-out | `src/modules/account/stores/credential.ts` — the mode, the token or cookie session, the idle and lifetime clocks, cross-tab sync                                                                                                                                                                                            |
+| Who is signed in                                       | `src/infrastructure/session.ts` — a `{ id, email, role, … }` projection, the caller's own rules, `isAuth`, and the `SessionCredential` a module registers                                                                                                                                                                   |
+| What account hands the shell                           | `src/modules/account/module.ts` — the `session` credential: `authorize`, `restore`, `onUnauthorized`, `noteActivity`, `persistLocale`                                                                                                                                                                                       |
+| The visitor's own account record                       | `src/modules/account/stores/profile.ts`                                                                                                                                                                                                                                                                                     |
+| Attaching Bearer token to requests                     | `src/infrastructure/http/interceptors.ts` (request interceptor) → the credential's `authorize`                                                                                                                                                                                                                              |
+| Handling `401` responses                               | `src/modules/account/session-refresh.ts` → the credential's `onUnauthorized` (refresh and replay in `jwt` mode, end the session in `cookie` mode; a replay as a guest once the session ended); a request remembers who asked it, and once another person is there its 401 is final (no prompt, refresh, replay or sign-out) |
+| Restoring auth on page reload                          | `src/app/guards/authentications.ts` → `tryRestoreAuth` → the credential's `restore`, on every navigation                                                                                                                                                                                                                    |
+| Route guards                                           | `src/app/guards/authentications.ts` → `enforceRouteAccess`, which asks `canAccess` (`src/kernel/route-access.ts`)                                                                                                                                                                                                           |
+| The next person starts empty                           | `src/app/forget-viewer-queries.ts` (the query cache and held `ETag`s), `src/app/layouts/LayoutDefault.vue` (the page remount, open questions), `useResetOnViewerChange` (a store's own refs) — see [When the person changes](#when-the-person-changes)                                                                      |
+
+## When the person changes {#when-the-person-changes}
+
+Pinia stores, the query cache and a page's own components live as long as the tab does. When one
+person leaves and another takes the same tab (a logout and a login with no reload, or another
+tab's login), nothing of the first may be on screen or in a request for the second: not a list
+the toolkit cached for an hour, not a TOTP secret a form held, not an `ETag` the next write would
+send.
+
+```mermaid
+flowchart TD
+    A[the viewer id changes, and there was a previous one] --> B[sync: drop every held ETag]
+    B --> C{query has a watcher?}
+    C -- yes --> D[empty it in place]
+    C -- no, a write or throwaway read still running --> E[leave it running, drop its entry once it settles]
+    C -- no, idle --> F[remove it]
+    D --> G[post flush: may the new visitor be on this page?]
+    E --> G
+    F --> G
+    G -- yes --> H[read again what a watcher shows]
+    G -- no --> I[ask nothing: the page leaves by itself]
+```
+
+| What holds the person's data                         | Who forgets it                                                                                                                                    |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The query cache (every toolkit list, record, search) | The app, once: `forgetQueriesOnViewerChange` (`src/app/forget-viewer-queries.ts`). A module writes nothing for it.                                |
+| A store's own refs (an address book, a ledger)       | The store: `useResetOnViewerChange`, plus a ticket (`createRequestTickets`) so an answer still on the wire for the person who left cannot land.   |
+| A page's own refs (a form, a one-time secret)        | The route: the layout remounts the page when one person replaces another, and takes it off the screen first when the new person may not be on it. |
+| A keyed `fetchAny` (a write, a one-time secret)      | Its key ends in the viewer id, so a call of the person who left is never joined by the next person's.                                             |
+
+A running `fetchAny` is never cancelled: a session that dies does so inside the failing call, and
+cancelling it would make its caller see a success with nothing in it. Its cache entry goes once it
+settles.
+
+Also on a change of person: a question still open (`useDialogStore().declineAll`) is declined
+while its page is there, and a late answer carries no `ETag` for the new person
+(`hasAskerLeft`). A logout in another tab ends this tab's session locally, then checks the page on
+screen again: a private page goes to Login with `?continue=` and the "You must be logged" notice,
+a public page stays.
 
 ## Route guards
 

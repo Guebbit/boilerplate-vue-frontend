@@ -41,15 +41,6 @@ const PATTERN_SAMPLES: Record<string, string> = {
 };
 
 /**
- * Whether a pattern uses lookaround, which `fast-check`'s `stringMatching` cannot build a string
- * against — it throws `Assertions of kind Lookahead not implemented yet!`. Read from the source
- * rather than caught from that message, which is one library upgrade away from changing.
- * @param source the regex source, as the contract writes it
- * @returns true when the pattern contains `(?=`, `(?!`, `(?<=` or `(?<!`
- */
-export const usesLookaround = (source: string): boolean => /\(\?<?[!=]/.test(source);
-
-/**
  * The registered sample for a pattern.
  * @param source the regex source, as the contract writes it
  * @returns the sample, or `undefined` when the pattern has no entry

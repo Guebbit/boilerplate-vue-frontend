@@ -192,6 +192,7 @@ describe('UsersList — the row actions follow each row’s own `actions`', () =
             const wrapper = await mountWithRows([scheduledRow()]);
 
             expect(wrapper.get('[data-test=row-erases-on]').text()).toContain('Erases on');
+            expect(wrapper.get('[data-test=row-erases-on]').text()).toMatch(/\d{1,2}:\d{2}/);
         });
 
         it('shows no such chip on an account an admin soft-deleted', async () => {

@@ -34,7 +34,7 @@ plus the last form below). Empty means `whole-repo`.
 
     An alias that no journey file matches stops the run: say so, never guess another id.
 
-- **`whole-repo`** runs G and C over `src/`, and F over the six `@smoke` journeys: `op1`, `cu3`,
+- **`whole-repo`** runs G and C over `src/`, and F over these six journeys: `op1`, `cu3`,
   `ac3`, `n1`, `op13`, `cu1`.
 
 ## Naming the scope

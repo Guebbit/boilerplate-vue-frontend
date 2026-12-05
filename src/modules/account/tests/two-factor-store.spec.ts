@@ -6,11 +6,13 @@
  * same pattern as `sessions.spec.ts` and `auth-session.spec.ts`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 
 import { useAccountTwoFactorStore } from '../stores/two-factor.ts';
 import { useAccountDeletionRestoreStore } from '../stores/deletion-restore.ts';
-import { useSessionStore } from '@/infrastructure/session.ts';
+import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
+import { asStub } from '../../../../tests/support/stub.ts';
 import { useCredentialStore } from '../stores/credential.ts';
 import { orvalMutator } from '@/infrastructure/http';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
@@ -721,6 +723,146 @@ describe('per-action loading flags', () => {
             })
             .then(() => {
                 expect(store.mutatingWithCode).toBe(false);
+            });
+    });
+});
+
+/** A signed-in person, by id. */
+const person = (id: string) => asStub<SessionViewer>({ id, email: `${id}@x.y` });
+
+/** The status answer with this many backup codes left. */
+const statusWith = (backupCodesRemaining: number) =>
+    parseOrvalFixture('GET', '/account/2fa', { ...STATUS_OFF, backupCodesRemaining });
+
+/** The answers a secret-carrying write gives, marked with whose they are. */
+const SECRET_WRITES: Record<
+    string,
+    { route: string; call: (s: Store) => Promise<unknown>; answer: (mark: string) => object }
+> = {
+    setupMethod: {
+        route: 'POST /account/2fa/methods/totp/setup',
+        call: (s: Store) => s.setupMethod('totp'),
+        answer: (mark: string) => ({
+            method: 'totp',
+            delivers: false,
+            secret: mark,
+            otpauthUri: 'otpauth://x'
+        })
+    },
+    regenerateBackupCodes: {
+        route: 'POST /account/2fa/backup-codes',
+        call: (s: Store) => s.regenerateBackupCodes('123456'),
+        answer: (mark: string) => ({ backupCodes: [mark], backupCodesRemaining: 1 })
+    }
+};
+
+describe('the two-factor state of the person who left', () => {
+    it("forgets the previous person's status when they leave, and keeps it on a refresh", () => {
+        const store = useAccountTwoFactorStore();
+        useSessionStore().setViewer(person('a'));
+
+        return store
+            .fetchStatus()
+            .then(() => {
+                useSessionStore().setViewer(asStub<SessionViewer>({ id: 'a', email: 'new@x.y' }));
+                return nextTick();
+            })
+            .then(() => {
+                expect(store.status).toEqual(STATUS_OFF);
+                useSessionStore().setViewer(person('b'));
+                return nextTick();
+            })
+            .then(() => {
+                expect(store.status).toBeUndefined();
+            });
+    });
+
+    it('keeps a login challenge opened while nobody is signed in through the sign-in', () => {
+        const store = useAccountTwoFactorStore();
+        store.beginOAuthChallenge({ expiresAt: '2026-01-01T00:10:00.000Z', methods: [] });
+
+        useSessionStore().setViewer(person('b'));
+
+        return nextTick().then(() => {
+            expect(store.challenge).toBeDefined();
+        });
+    });
+
+    it('drops a challenge when the person who was signed in leaves', () => {
+        const store = useAccountTwoFactorStore();
+        useSessionStore().setViewer(person('a'));
+
+        return nextTick()
+            .then(() => {
+                store.beginOAuthChallenge({ expiresAt: '2026-01-01T00:10:00.000Z', methods: [] });
+                useSessionStore().setViewer(person('b'));
+                return nextTick();
+            })
+            .then(() => {
+                expect(store.challenge).toBeUndefined();
+            });
+    });
+
+    it('keeps the newer status read when the older one lands last', () => {
+        const older = Promise.withResolvers<unknown>();
+        const newer = Promise.withResolvers<unknown>();
+        vi.mocked(orvalMutator)
+            .mockImplementationOnce(() => older.promise)
+            .mockImplementationOnce(() => newer.promise);
+        const store = useAccountTwoFactorStore();
+
+        const reads = Promise.all([store.fetchStatus(), store.fetchStatus()]);
+        newer.resolve(statusWith(7));
+        older.resolve(statusWith(1));
+
+        return reads.then(() => {
+            expect(store.status?.backupCodesRemaining).toBe(7);
+        });
+    });
+
+    it.each(Object.entries(SECRET_WRITES))(
+        "%s: a call of the person who left is not joined by the next person's, so a secret never changes hands",
+        (_name, { route, call, answer }) => {
+            const heldForA = Promise.withResolvers<unknown>();
+            vi.mocked(orvalMutator).mockImplementationOnce(() => heldForA.promise);
+            responses[route] = answer('B-MARK');
+            const store = useAccountTwoFactorStore();
+            useSessionStore().setViewer(person('a'));
+            const asA = call(store);
+            useSessionStore().setViewer(person('b'));
+
+            return call(store)
+                .then((reply) => {
+                    expect(JSON.stringify(reply)).toContain('B-MARK');
+                    expect(
+                        vi
+                            .mocked(orvalMutator)
+                            .mock.calls.filter(([config]) => `POST ${config.url}` === route)
+                    ).toHaveLength(2);
+                    heldForA.resolve(parseOrvalFixture('POST', route.slice(5), answer('A-MARK')));
+                    return asA;
+                })
+                .then((reply) => {
+                    expect(JSON.stringify(reply)).toContain('A-MARK');
+                });
+        }
+    );
+
+    it('still turns the busy flag on while a code is being sent', () => {
+        responses['POST /account/2fa/methods/email/setup'] = { method: 'email', delivers: false };
+        const release = gateNextCall();
+        const store = useAccountTwoFactorStore();
+        useSessionStore().setViewer(person('a'));
+
+        const call = store.setupMethod('email');
+
+        return vi
+            .waitFor(() => {
+                expect(store.sendingCode).toBe(true);
+            })
+            .then(() => {
+                release();
+                return call;
             });
     });
 });

@@ -9,7 +9,8 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
-import { ref } from 'vue';
+import { effectScope, ref } from 'vue';
+import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
 import { useDictionaryCellEditor } from '../composables/use-dictionary-cell-editor.ts';
 import type { Language, LocaleEntry } from '@types';
 import { asStub } from '../../../../tests/support/stub.ts';
@@ -20,31 +21,52 @@ const ENGLISH = asStub<Language>({ tag: 'en', nativeName: 'English', source: 'dy
 /** The app a NEW entry is created in. */
 const OWN_APP = 'demo-fe';
 
-/** The store's three writes, re-created per test so call counts start at zero. */
-const addEntry = vi.fn(() => Promise.resolve());
+/** One stored entry, as the store answers a write. */
+const answered = (
+    id: string,
+    tag: string,
+    app: string,
+    key: string,
+    value: string
+): LocaleEntry => ({ id, locale: tag, app, key, value });
 
-/** Stub for the store's `editEntry`. */
-const editEntry = vi.fn(() => Promise.resolve());
+/** The store's three writes, re-created per test so call counts start at zero. */
+const addEntry = vi.fn((tag: string, app: string, body: { key: string; value: string }) =>
+    Promise.resolve<LocaleEntry | undefined>(
+        answered(`created-${body.key}`, tag, app, body.key, body.value)
+    )
+);
+
+/** Stub for the store's `editEntry`; the key is the one every test uses. */
+const editEntry = vi.fn((tag: string, app: string, id: string, value: string) =>
+    Promise.resolve<LocaleEntry | undefined>(answered(id, tag, app, 'greeting', value))
+);
 
 /** Stub for the store's `removeEntry`. */
-const removeEntry = vi.fn(() => Promise.resolve());
+const removeEntry = vi.fn((_tag: string, _app: string, _id: string) => Promise.resolve());
 
 /** What `dialogStore.confirm()` resolves with; flipped per test. */
 let confirmAnswer = true;
+
+/** How many times a confirmation was asked during a test. */
+const confirm = vi.fn(() => Promise.resolve(confirmAnswer));
+
+/** A write that settles when the test says so. */
+const held = <T>() => Promise.withResolvers<T>();
 
 /** Every toast raised during a test. */
 let messages: string[] = [];
 
 vi.mock('../store.ts', () => ({
     useLocalesStore: () => ({
-        addEntry: (...arguments_: unknown[]) => addEntry(...(arguments_ as [])),
-        editEntry: (...arguments_: unknown[]) => editEntry(...(arguments_ as [])),
-        removeEntry: (...arguments_: unknown[]) => removeEntry(...(arguments_ as []))
+        addEntry: (...arguments_: Parameters<typeof addEntry>) => addEntry(...arguments_),
+        editEntry: (...arguments_: Parameters<typeof editEntry>) => editEntry(...arguments_),
+        removeEntry: (...arguments_: Parameters<typeof removeEntry>) => removeEntry(...arguments_)
     })
 }));
 
 vi.mock('@/ui/dialog.ts', () => ({
-    useDialogStore: () => ({ confirm: () => Promise.resolve(confirmAnswer) })
+    useDialogStore: () => ({ confirm: () => confirm() })
 }));
 
 vi.mock('@guebbit/vue-toolkit', () => ({
@@ -88,7 +110,8 @@ const greetingEntry = (value = 'Hello'): LocaleEntry => ({
 });
 
 /**
- * The composable wired to a fixed set of stored entries.
+ * The composable wired to a set of stored entries, kept by key like the aggregation keeps them:
+ * `putEntry` and `dropEntry` change what `entryAt` answers, as in the app.
  *
  * `afterWrite` is a spy rather than a no-op: "the column was reloaded" is part of what a
  * successful write promises, and a mutation that drops the call is otherwise invisible.
@@ -97,14 +120,24 @@ const editorWith = (
     stored: Record<string, LocaleEntry | undefined> = {},
     baselines: Record<string, string | undefined> = {}
 ) => {
-    const afterWrite = vi.fn(() => Promise.resolve());
-    const editor = useDictionaryCellEditor(
-        ref(OWN_APP),
-        (_tag, key) => stored[key],
-        (_tag, key) => baselines[key],
-        afterWrite
-    );
-    return { editor, afterWrite };
+    const app = ref(OWN_APP);
+    const afterWrite = vi.fn((_tag: string) => Promise.resolve<unknown>(undefined));
+    const putEntry = vi.fn((_tag: string, entry: LocaleEntry) => {
+        stored[entry.key] = entry;
+    });
+    const dropEntry = vi.fn((_tag: string, id: string) => {
+        for (const [key, entry] of Object.entries(stored))
+            if (entry?.id === id) stored[key] = undefined;
+    });
+    const editor = useDictionaryCellEditor({
+        app,
+        entryAt: (_tag, key) => stored[key],
+        baselineAt: (_tag, key) => baselines[key],
+        afterWrite,
+        putEntry,
+        dropEntry
+    });
+    return { editor, afterWrite, putEntry, dropEntry, app, stored };
 };
 
 beforeEach(() => {
@@ -418,7 +451,439 @@ describe('cellId', () => {
     it('joins tag and key with a separator no tag can contain', () => {
         const { editor } = editorWith();
 
-        expect(editor.cellId('pt-BR', 'a.b')).toBe('pt-BR|a.b');
+        expect(editor.cellId('pt-BR', 'a.b')).toBe('demo-fe|pt-BR|a.b');
         expect(editor.cellId('en', 'x')).not.toBe(editor.cellId('e', 'nx'));
+    });
+
+    it('carries the app, so two apps cells of one key share no draft', () => {
+        const { editor, app } = editorWith();
+        editor.handleCellInput(ENGLISH, 'greeting', 'Ciao');
+        const first = editor.cellId('en', 'greeting');
+
+        app.value = 'other-app';
+
+        expect(editor.cellId('en', 'greeting')).not.toBe(first);
+        expect(editor.drafts.value[editor.cellId('en', 'greeting')]).toBeUndefined();
+        expect(editor.drafts.value[first]).toBe('Ciao');
+    });
+});
+
+describe('one save per cell at a time', () => {
+    it('writes once when Enter and the blur that follows both save the same text', () => {
+        const create = held<LocaleEntry | undefined>();
+        addEntry.mockReturnValueOnce(create.promise);
+        const { editor } = editorWith();
+        editor.handleCellInput(ENGLISH, 'greeting', 'Ciao');
+
+        const entering = editor.handleCellEnter(ENGLISH, 'greeting', new Event('keydown'));
+        const blurring = editor.handleCellBlur(ENGLISH, 'greeting');
+        create.resolve(answered('created-greeting', 'en', OWN_APP, 'greeting', 'Ciao'));
+
+        expect(blurring).toBeUndefined();
+        return entering!.then(() => {
+            expect(addEntry).toHaveBeenCalledOnce();
+            expect(editEntry).not.toHaveBeenCalled();
+        });
+    });
+
+    it('puts the written entry into the board before the draft goes', () => {
+        const { editor, putEntry } = editorWith();
+        const id = editor.cellId('en', 'greeting');
+        const draftWhenPut: (string | undefined)[] = [];
+        putEntry.mockImplementationOnce(() => {
+            draftWhenPut.push(editor.drafts.value[id]);
+        });
+        editor.handleCellInput(ENGLISH, 'greeting', 'Ciao');
+
+        return editor.handleCellBlur(ENGLISH, 'greeting')!.then(() => {
+            expect(draftWhenPut).toEqual(['Ciao']);
+            expect(editor.drafts.value[id]).toBeUndefined();
+        });
+    });
+
+    it('edits the entry a travelling create answered when newer text is blurred meanwhile', () => {
+        const create = held<LocaleEntry | undefined>();
+        addEntry.mockReturnValueOnce(create.promise);
+        const { editor } = editorWith();
+        editor.handleCellInput(ENGLISH, 'greeting', 'Ci');
+        const first = editor.handleCellBlur(ENGLISH, 'greeting');
+        editor.handleCellInput(ENGLISH, 'greeting', 'Ciao');
+        // The cell is busy: the save waits, so nothing is returned.
+        expect(editor.handleCellBlur(ENGLISH, 'greeting')).toBeUndefined();
+
+        create.resolve(answered('created-greeting', 'en', OWN_APP, 'greeting', 'Ci'));
+        return first!.then(() => {
+            expect(addEntry).toHaveBeenCalledOnce();
+            expect(editEntry).toHaveBeenCalledExactlyOnceWith(
+                'en',
+                OWN_APP,
+                'created-greeting',
+                'Ciao'
+            );
+            expect(editor.drafts.value[editor.cellId('en', 'greeting')]).toBeUndefined();
+        });
+    });
+
+    it('ends with the first text written when it is typed back while the second saves', () => {
+        const edit = held<LocaleEntry | undefined>();
+        editEntry.mockReturnValueOnce(edit.promise);
+        const { editor } = editorWith({ greeting: greetingEntry('A') });
+        editor.handleCellInput(ENGLISH, 'greeting', 'B');
+        const saving = editor.handleCellBlur(ENGLISH, 'greeting');
+        // A is what is stored until B lands: unchanged to the eye, newer than B to the save.
+        editor.handleCellInput(ENGLISH, 'greeting', 'A');
+        // The cell is busy: the save waits, so nothing is returned.
+        expect(editor.handleCellBlur(ENGLISH, 'greeting')).toBeUndefined();
+
+        edit.resolve(answered('entry-greeting', 'en', OWN_APP, 'greeting', 'B'));
+        return saving!.then(() => {
+            expect(editEntry.mock.calls.map((call) => call[3])).toEqual(['B', 'A']);
+        });
+    });
+
+    it('keeps text typed while a save travelled', () => {
+        const create = held<LocaleEntry | undefined>();
+        addEntry.mockReturnValueOnce(create.promise);
+        const { editor } = editorWith();
+        const id = editor.cellId('en', 'greeting');
+        editor.handleCellInput(ENGLISH, 'greeting', 'Ci');
+        const saving = editor.handleCellBlur(ENGLISH, 'greeting');
+        editor.handleCellInput(ENGLISH, 'greeting', 'Ciao');
+
+        create.resolve(answered('created-greeting', 'en', OWN_APP, 'greeting', 'Ci'));
+        return saving!.then(() => {
+            expect(editor.drafts.value[id]).toBe('Ciao');
+        });
+    });
+
+    it('writes nothing for a momentary empty text, and keeps it', () => {
+        const create = held<LocaleEntry | undefined>();
+        addEntry.mockReturnValueOnce(create.promise);
+        const { editor } = editorWith();
+        const id = editor.cellId('en', 'greeting');
+        editor.handleCellInput(ENGLISH, 'greeting', 'Ci');
+        const saving = editor.handleCellBlur(ENGLISH, 'greeting');
+        editor.handleCellInput(ENGLISH, 'greeting', 'Cia');
+        // The cell is busy: the save waits, so nothing is returned.
+        expect(editor.handleCellBlur(ENGLISH, 'greeting')).toBeUndefined();
+        // The reader is mid-edit: the field is emptied when the first save lands.
+        editor.handleCellInput(ENGLISH, 'greeting', '');
+
+        create.resolve(answered('created-greeting', 'en', OWN_APP, 'greeting', 'Ci'));
+        return saving!.then(() => {
+            expect(editEntry).not.toHaveBeenCalled();
+            expect(editor.drafts.value[id]).toBe('');
+        });
+    });
+
+    it('does not put an error on a saved cell when the reload fails', () => {
+        const failure = new Error('reload');
+        const { editor, afterWrite } = editorWith();
+        afterWrite.mockRejectedValueOnce(failure);
+        editor.handleCellInput(ENGLISH, 'greeting', 'Ciao');
+
+        return editor.handleCellBlur(ENGLISH, 'greeting')!.then(() => {
+            expect(editor.cellErrors.value).toEqual({});
+            expect(reportedErrors).toContain(failure);
+        });
+    });
+});
+
+describe('a clear among saves', () => {
+    it('keeps the text typed while the question was open', () => {
+        const { editor } = editorWith({ greeting: greetingEntry() });
+        const id = editor.cellId('en', 'greeting');
+        editor.handleCellInput(ENGLISH, 'greeting', '');
+
+        const clearing = editor.handleCellClear(ENGLISH, 'greeting', new Event('keydown'));
+        editor.handleCellInput(ENGLISH, 'greeting', 'Hola');
+
+        return clearing!.then(() => {
+            expect(removeEntry).toHaveBeenCalledOnce();
+            expect(editor.drafts.value[id]).toBe('Hola');
+        });
+    });
+
+    it('forgets the empty draft once the entry is gone', () => {
+        const { editor, dropEntry } = editorWith({ greeting: greetingEntry() });
+        editor.handleCellInput(ENGLISH, 'greeting', '');
+
+        return editor.handleCellClear(ENGLISH, 'greeting', new Event('keydown'))!.then(() => {
+            expect(dropEntry).toHaveBeenCalledWith('en', 'entry-greeting');
+            expect(editor.drafts.value[editor.cellId('en', 'greeting')]).toBeUndefined();
+        });
+    });
+
+    it('waits for a save that runs, asks once, and removes the entry', () => {
+        const edit = held<LocaleEntry | undefined>();
+        editEntry.mockReturnValueOnce(edit.promise);
+        const { editor } = editorWith({ greeting: greetingEntry() });
+        editor.handleCellInput(ENGLISH, 'greeting', 'Ciao');
+        const saving = editor.handleCellBlur(ENGLISH, 'greeting');
+        editor.handleCellInput(ENGLISH, 'greeting', '');
+
+        const clearing = editor.handleCellClear(ENGLISH, 'greeting', new Event('keydown'));
+        return clearing!
+            .then(() => {
+                expect(removeEntry).not.toHaveBeenCalled();
+                edit.resolve(answered('entry-greeting', 'en', OWN_APP, 'greeting', 'Ciao'));
+                return saving;
+            })
+            .then(() => {
+                expect(confirm).toHaveBeenCalledOnce();
+                expect(removeEntry).toHaveBeenCalledExactlyOnceWith(
+                    'en',
+                    OWN_APP,
+                    'entry-greeting'
+                );
+            });
+    });
+
+    it('removes the entry a travelling create answered', () => {
+        const create = held<LocaleEntry | undefined>();
+        addEntry.mockReturnValueOnce(create.promise);
+        const { editor } = editorWith();
+        editor.handleCellInput(ENGLISH, 'greeting', 'Ciao');
+        const saving = editor.handleCellBlur(ENGLISH, 'greeting');
+        editor.handleCellInput(ENGLISH, 'greeting', '');
+
+        const clearing = editor.handleCellClear(ENGLISH, 'greeting', new Event('keydown'));
+        expect(clearing).toBeDefined();
+        return clearing!
+            .then(() => {
+                create.resolve(answered('created-greeting', 'en', OWN_APP, 'greeting', 'Ciao'));
+                return saving;
+            })
+            .then(() => {
+                expect(confirm).toHaveBeenCalledOnce();
+                expect(removeEntry).toHaveBeenCalledExactlyOnceWith(
+                    'en',
+                    OWN_APP,
+                    'created-greeting'
+                );
+            });
+    });
+});
+
+/** Signs a viewer in, by id only. */
+const signIn = (id: string) => useSessionStore().setViewer(asStub<SessionViewer>({ id }));
+
+/** Rejects with a plain error, as a failed write does. */
+const refused = () => Promise.reject(new Error('refused'));
+
+describe('hasUnsaved', () => {
+    it('is false untouched, and false for an emptied cell', () => {
+        const { editor } = editorWith({ greeting: greetingEntry() });
+        expect(editor.hasUnsaved.value).toBe(false);
+
+        editor.handleCellInput(ENGLISH, 'greeting', '');
+
+        expect(editor.hasUnsaved.value).toBe(false);
+    });
+
+    it('is true for typed text, and false again when the text is the stored one', () => {
+        const { editor } = editorWith({ greeting: greetingEntry() });
+
+        editor.handleCellInput(ENGLISH, 'greeting', 'Ciao');
+        expect(editor.hasUnsaved.value).toBe(true);
+
+        editor.handleCellInput(ENGLISH, 'greeting', 'Hello');
+        expect(editor.hasUnsaved.value).toBe(false);
+    });
+
+    it('is true while its write travels, and false once it landed', () => {
+        const edit = held<LocaleEntry | undefined>();
+        editEntry.mockReturnValueOnce(edit.promise);
+        const { editor } = editorWith({ greeting: greetingEntry() });
+        editor.handleCellInput(ENGLISH, 'greeting', 'Ciao');
+        const saving = editor.handleCellBlur(ENGLISH, 'greeting');
+
+        expect(editor.hasUnsaved.value).toBe(true);
+
+        edit.resolve(answered('entry-greeting', 'en', OWN_APP, 'greeting', 'Ciao'));
+        return saving!.then(() => {
+            expect(editor.hasUnsaved.value).toBe(false);
+        });
+    });
+
+    it('is true for text typed back to the stored one while a save of the newer text travels', () => {
+        editEntry.mockReturnValueOnce(held<LocaleEntry | undefined>().promise);
+        const { editor } = editorWith({ greeting: greetingEntry() });
+        editor.handleCellInput(ENGLISH, 'greeting', 'Ciao');
+        expect(editor.handleCellBlur(ENGLISH, 'greeting')).toBeDefined();
+
+        // The stored text is still the old one: typed back, it looks unchanged, but it is the newer text.
+        editor.handleCellInput(ENGLISH, 'greeting', 'Hello');
+
+        expect(editor.hasUnsaved.value).toBe(true);
+    });
+
+    it('is true after a failed save, which keeps the text', () => {
+        editEntry.mockReturnValueOnce(refused());
+        const { editor } = editorWith({ greeting: greetingEntry() });
+        editor.handleCellInput(ENGLISH, 'greeting', 'Ciao');
+
+        return editor.handleCellBlur(ENGLISH, 'greeting')!.then(() => {
+            expect(editor.hasUnsaved.value).toBe(true);
+        });
+    });
+
+    it('does not read a draft typed under another app against this app’s entries', () => {
+        const { editor, app } = editorWith({ greeting: greetingEntry() });
+        editor.handleCellInput(ENGLISH, 'greeting', 'Ciao');
+
+        app.value = 'other-app';
+
+        expect(editor.hasUnsaved.value).toBe(false);
+    });
+});
+
+/** A board with the cell's input inside, attached so the focus is real. */
+const boardWithFocusedInput = (editor: ReturnType<typeof editorWith>['editor']) => {
+    const board = document.createElement('div');
+    const input = document.createElement('input');
+    board.append(input);
+    document.body.append(board);
+    editor.boardElement.value = board;
+    input.focus();
+    return { board, input };
+};
+
+describe('commitFocused', () => {
+    it('blurs the focused cell, which writes once, and answers false', () => {
+        const { editor } = editorWith({ greeting: greetingEntry() });
+        const { board, input } = boardWithFocusedInput(editor);
+        const started: unknown[] = [];
+        input.addEventListener('blur', () => {
+            started.push(editor.handleCellBlur(ENGLISH, 'greeting'));
+        });
+        editor.handleCellInput(ENGLISH, 'greeting', 'Ciao');
+
+        const stillUnsaved = editor.commitFocused();
+
+        expect(stillUnsaved).toBe(false);
+        expect(started).toHaveLength(1);
+        expect(editEntry).toHaveBeenCalledOnce();
+        board.remove();
+    });
+
+    it('leaves a focus outside the board alone', () => {
+        const { editor } = editorWith({ greeting: greetingEntry() });
+        const { board } = boardWithFocusedInput(editor);
+        const outside = document.createElement('input');
+        document.body.append(outside);
+        outside.focus();
+        editor.handleCellInput(ENGLISH, 'greeting', 'Ciao');
+
+        editor.commitFocused();
+
+        expect(document.activeElement).toBe(outside);
+        board.remove();
+        outside.remove();
+    });
+
+    it('answers true for a failed cell, and while its retry travels', () => {
+        editEntry.mockReturnValueOnce(refused());
+        const { editor } = editorWith({ greeting: greetingEntry() });
+        editor.handleCellInput(ENGLISH, 'greeting', 'Ciao');
+
+        return editor.handleCellBlur(ENGLISH, 'greeting')!.then(() => {
+            expect(editor.commitFocused()).toBe(true);
+            const retry = held<LocaleEntry | undefined>();
+            editEntry.mockReturnValueOnce(retry.promise);
+            expect(editor.handleCellBlur(ENGLISH, 'greeting')).toBeDefined();
+            // The failure is still on the cell while the retry travels: still a question.
+            expect(editor.commitFocused()).toBe(true);
+            retry.resolve(answered('entry-greeting', 'en', OWN_APP, 'greeting', 'Ciao'));
+        });
+    });
+
+    it('answers false for text whose first save is on its way', () => {
+        editEntry.mockReturnValueOnce(held<LocaleEntry | undefined>().promise);
+        const { editor } = editorWith({ greeting: greetingEntry() });
+        editor.handleCellInput(ENGLISH, 'greeting', 'Ciao');
+        expect(editor.handleCellBlur(ENGLISH, 'greeting')).toBeDefined();
+
+        expect(editor.commitFocused()).toBe(false);
+    });
+});
+
+/** Runs the editor in a scope the test can stop, as the screen's own is. */
+const inScope = (stored: Record<string, LocaleEntry | undefined>) => {
+    const scope = effectScope();
+    const made = scope.run(() => editorWith(stored));
+    if (!made) throw new Error('the scope did not run');
+    return { ...made, scope };
+};
+
+describe('a save that fails after the screen was left', () => {
+    it('says it in one toast naming the cell, and still reports it', async () => {
+        signIn('ada');
+        const edit = held<LocaleEntry | undefined>();
+        editEntry.mockReturnValueOnce(edit.promise);
+        const { editor, scope } = inScope({ greeting: greetingEntry() });
+        editor.handleCellInput(ENGLISH, 'greeting', 'Ciao');
+        const saving = editor.handleCellBlur(ENGLISH, 'greeting');
+        scope.stop();
+
+        edit.reject(new Error('refused'));
+        await saving;
+
+        expect(messages).toEqual(['locales-dictionary-page.error-save-named']);
+        expect(reportedErrors).toHaveLength(1);
+        expect(editor.cellErrors.value).toEqual({});
+    });
+
+    it('says nothing to another person who signed in meanwhile', async () => {
+        signIn('ada');
+        const edit = held<LocaleEntry | undefined>();
+        editEntry.mockReturnValueOnce(edit.promise);
+        const { editor, scope } = inScope({ greeting: greetingEntry() });
+        editor.handleCellInput(ENGLISH, 'greeting', 'Ciao');
+        const saving = editor.handleCellBlur(ENGLISH, 'greeting');
+        scope.stop();
+        signIn('grace');
+
+        edit.reject(new Error('refused'));
+        await saving;
+
+        expect(messages).toEqual([]);
+        expect(reportedErrors).toHaveLength(1);
+    });
+
+    it('keeps the cell’s own message while the screen is there', async () => {
+        signIn('ada');
+        editEntry.mockReturnValueOnce(refused());
+        const { editor } = inScope({ greeting: greetingEntry() });
+        editor.handleCellInput(ENGLISH, 'greeting', 'Ciao');
+
+        await editor.handleCellBlur(ENGLISH, 'greeting');
+
+        expect(messages).toEqual([]);
+        expect(Object.values(editor.cellErrors.value)).toEqual([
+            'locales-dictionary-page.error-save'
+        ]);
+    });
+
+    it('still writes the text waiting behind a travelling save after a plain leave', async () => {
+        signIn('ada');
+        const first = held<LocaleEntry | undefined>();
+        editEntry.mockReturnValueOnce(first.promise);
+        const { editor, scope, stored } = inScope({ greeting: greetingEntry() });
+        editor.handleCellInput(ENGLISH, 'greeting', 'Ciao');
+        const saving = editor.handleCellBlur(ENGLISH, 'greeting');
+        editor.handleCellInput(ENGLISH, 'greeting', 'Salve');
+        // Asked while the first travels: it waits, so no promise of its own.
+        expect(editor.handleCellBlur(ENGLISH, 'greeting')).toBeUndefined();
+        scope.stop();
+
+        first.resolve(answered('entry-greeting', 'en', OWN_APP, 'greeting', 'Ciao'));
+        await saving;
+        // The waiting save is bound to the viewer who typed it and runs after the first lands.
+        await vi.waitFor(() => {
+            expect(editEntry).toHaveBeenCalledTimes(2);
+        });
+
+        expect(stored.greeting?.value).toBe('Salve');
     });
 });

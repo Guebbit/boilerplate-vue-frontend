@@ -70,6 +70,12 @@ export interface VisualSweepCase {
      * it holds, so the layout would still move with it.
      */
     redact?: readonly string[];
+    /**
+     * Like {@link VisualSweepCase.redact}, for rows that exist only when the backend has data
+     * (a list that may be empty): none found means nothing to redact, and the empty state is
+     * photographed as is.
+     */
+    redactIfPresent?: readonly string[];
 }
 
 /** What a redacted element shows instead — see {@link VisualSweepCase.redact}. */
@@ -78,6 +84,60 @@ const REDACTED = 'redacted';
 /** The terse spelling for the common case — a route, loaded, photographed. */
 type VisualSweepEntry =
     readonly [name: string, route: string, readySelector: string] | VisualSweepCase;
+
+/**
+ * Asks the browser for `prefers-reduced-motion: reduce`, so the router's `scrollBehavior`
+ * (`behavior: 'smooth'` unless reduced) jumps instead of gliding while the shot is taken.
+ * https://chromedevtools.github.io/devtools-protocol/tot/Emulation/#method-setEmulatedMedia
+ *
+ * Checked right after: `touch.ts` notes some `setEmulatedMedia` features are silent no-ops in an
+ * Electron, and a switch that dropped would otherwise show up as a flaky shot.
+ */
+const reduceMotion = (): void => {
+    cy.wrap(
+        Cypress.automation('remote:debugger:protocol', {
+            command: 'Emulation.setEmulatedMedia',
+            params: { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }
+        }),
+        { log: false }
+    );
+    cy.window({ log: false }).then((win) => {
+        expect(
+            win.matchMedia('(prefers-reduced-motion: reduce)').matches,
+            'reduced-motion emulation took effect'
+        ).to.equal(true);
+    });
+};
+
+/** Frames the page title's top must hold still for before the photograph. */
+const TITLE_STABLE_FRAMES = 5;
+
+/** Frame reads before giving up on a title that never stops moving (the shot then differs). */
+const TITLE_MAX_FRAMES = 120;
+
+/**
+ * Waits until the page title has not moved for {@link TITLE_STABLE_FRAMES} frames.
+ *
+ * A smooth scroll still gliding to the top shifts the content under the fixed app bar, and no
+ * selector shows it: only the title's own position does.
+ * https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame
+ */
+const titleSettled = (): void => {
+    cy.window({ log: false }).then(
+        (win) =>
+            new Cypress.Promise<void>((resolve) => {
+                const read = (before: number | undefined, still: number, left: number) =>
+                    win.requestAnimationFrame(() => {
+                        const top = win.document.querySelector('h1')?.getBoundingClientRect().top;
+                        if (top !== before) read(top, 0, left - 1);
+                        else if (still + 1 < TITLE_STABLE_FRAMES && left > 0)
+                            read(top, still + 1, left - 1);
+                        else resolve();
+                    });
+                read(undefined, 0, TITLE_MAX_FRAMES);
+            })
+    );
+};
 
 /** The size a case without `viewports` is photographed at. */
 const DEFAULT_VIEWPORTS: readonly ViewportName[] = ['desktop'];
@@ -192,6 +252,7 @@ export const sweepVisual = (
             readySelector,
             prepare,
             redact,
+            redactIfPresent,
             viewports,
             theme,
             scrollTo
@@ -212,6 +273,7 @@ export const sweepVisual = (
                          * first paint instead of reflowing under the photograph.
                          */
                         applyViewport(viewport);
+                        reduceMotion();
 
                         // Before the visit, so the page's very first fetch is counted.
                         cy.trackNetwork();
@@ -253,9 +315,16 @@ export const sweepVisual = (
 
                         prepare?.();
                         if (scrollTo) scrollUnderBar(scrollTo);
+                        titleSettled();
 
                         for (const selector of redact ?? [])
                             cy.get(selector).invoke('text', REDACTED);
+
+                        for (const selector of redactIfPresent ?? [])
+                            cy.get('body').then(($body) => {
+                                if ($body.find(selector).length > 0)
+                                    cy.get(selector).invoke('text', REDACTED);
+                            });
 
                         cy.freezeForVisual();
                         cy.compareSnapshot(snapshotName(name, viewport, theme));

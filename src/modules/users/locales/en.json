@@ -79,7 +79,17 @@
         "button-manage-access": "Manage access",
         "success-access-update": "User access updated",
         "button-history": "History",
-        "button-pause-checkout": "Pause checkout"
+        "label-verified": "Email verified on",
+        "value-not-verified": "Not verified",
+        "label-locale": "Language",
+        "label-erases-on": "Erased on",
+        "label-two-factor": "Two-factor since",
+        "label-terms": "Terms accepted",
+        "value-terms": "{version}, {date}",
+        "label-analytics": "Statistics consent",
+        "value-consent-yes": "Yes",
+        "value-consent-no": "No",
+        "value-consent-dated": "{answer}, {date}"
     },
     "user-create-page": {
         "page-title": "Create user",
@@ -108,7 +118,10 @@
         "reset-form": "Reset changes",
         "button-go-to-details": "Back to user details",
         "button-go-to-list": "Back to users list",
-        "success-update": "User updated successfully"
+        "success-update": "User updated successfully",
+        "avatar-button-remove": "Remove picture",
+        "avatar-confirm-remove": "Remove this user's profile picture?",
+        "avatar-success-remove": "Profile picture removed"
     },
     "user-access-dialog": {
         "title-pick": "Manage access for {name}",
@@ -126,5 +139,17 @@
     },
     "navigation": {
         "label-users-list": "@:users.user @:generic.list"
+    },
+    "figure": {
+        "users": {
+            "total": "User accounts"
+        }
+    },
+    "permission-subject": {
+        "User": "Accounts",
+        "Role": "Roles"
+    },
+    "consultation": {
+        "user": "Your account, to handle it"
     }
 }

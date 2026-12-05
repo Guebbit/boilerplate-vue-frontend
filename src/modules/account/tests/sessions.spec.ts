@@ -4,10 +4,14 @@
  * transport and keying answers by request URL, same pattern as `profile.spec.ts`.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
+import { flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 
 import { useAccountSessionsStore } from '../stores/sessions.ts';
 import { orvalMutator } from '@/infrastructure/http';
+import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
+import { asStub } from '../../../../tests/support/stub.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { parseOrvalFixture } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 
@@ -66,6 +70,74 @@ describe('useAccountSessionsStore', () => {
                     '/account/sessions',
                     '/account/sessions/s1'
                 ]);
+            });
+    });
+});
+
+/** A signed-in person, by id. */
+const person = (id: string) => asStub<SessionViewer>({ id, email: `${id}@x.y` });
+
+/** The list answer carrying one session of this id. */
+const listOf = (id: string) =>
+    parseOrvalFixture('GET', '/account/sessions', { sessions: [{ id, current: true }] });
+
+describe('the sessions of the person who left', () => {
+    it("forgets the previous person's sessions when they leave, and keeps them on a refresh", () => {
+        const store = useAccountSessionsStore();
+        useSessionStore().setViewer(person('a'));
+
+        return store
+            .fetchSessions()
+            .then(() => {
+                useSessionStore().setViewer(asStub<SessionViewer>({ id: 'a', email: 'new@x.y' }));
+                return nextTick();
+            })
+            .then(() => {
+                expect(store.sessions).toHaveLength(1);
+                useSessionStore().setViewer(person('b'));
+                return nextTick();
+            })
+            .then(() => {
+                expect(store.sessions).toEqual([]);
+            });
+    });
+
+    it('keeps the newer read when the older one lands last', () => {
+        const older = Promise.withResolvers<unknown>();
+        const newer = Promise.withResolvers<unknown>();
+        vi.mocked(orvalMutator)
+            .mockImplementationOnce(() => older.promise)
+            .mockImplementationOnce(() => newer.promise);
+        const store = useAccountSessionsStore();
+
+        const reads = Promise.all([store.fetchSessions(), store.fetchSessions()]);
+        newer.resolve(listOf('newer'));
+        older.resolve(listOf('older'));
+
+        return reads.then(() => {
+            expect(store.sessions.map(({ id }) => id)).toEqual(['newer']);
+        });
+    });
+
+    it("keeps a read still on the wire for the previous person out of the next person's list", () => {
+        const late = Promise.withResolvers<unknown>();
+        vi.mocked(orvalMutator).mockImplementationOnce(() => late.promise);
+        const store = useAccountSessionsStore();
+        useSessionStore().setViewer(person('a'));
+
+        const read = store.fetchSessions();
+
+        return flushPromises()
+            .then(() => {
+                useSessionStore().setViewer(person('b'));
+                return nextTick();
+            })
+            .then(() => {
+                late.resolve(listOf('of-a'));
+                return read;
+            })
+            .then(() => {
+                expect(store.sessions).toEqual([]);
             });
     });
 });

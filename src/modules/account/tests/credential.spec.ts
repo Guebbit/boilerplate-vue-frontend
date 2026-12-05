@@ -474,6 +474,41 @@ describe('reloadAbilities', () => {
             });
     });
 
+    it("drops the rules of a read the next person's arrival outlived", () => {
+        const gate = Promise.withResolvers<AccountView>();
+        getAccountMock.mockReturnValue(gate.promise);
+        const store = signedIn();
+        useSessionStore().setViewer(
+            { id: '1', email: 'a@b.c', role: 'customer' },
+            viewOf([['read', 'Note']]).abilities
+        );
+
+        const read = store.reloadAbilities();
+        useSessionStore().setViewer({ id: '2', email: 'b@b.c', role: 'customer' });
+        gate.resolve(viewOf([['delete', 'Locale']]));
+
+        return read.then(() => {
+            expect(useSessionStore().tenantAbility.can('delete', 'Locale')).toBe(false);
+            expect(useSessionStore().tenantAbility.can('read', 'Note')).toBe(true);
+            expect(useSessionStore().abilitiesSignal).toBe(0);
+        });
+    });
+
+    it('drops the rules of a read that landed after the person signed out', () => {
+        const gate = Promise.withResolvers<AccountView>();
+        getAccountMock.mockReturnValue(gate.promise);
+        const store = signedIn();
+
+        const read = store.reloadAbilities();
+        useSessionStore().setViewer(undefined);
+        gate.resolve(viewOf([['delete', 'Locale']]));
+
+        return read.then(() => {
+            expect(useSessionStore().tenantAbility.can('delete', 'Locale')).toBe(false);
+            expect(useSessionStore().abilitiesSignal).toBe(0);
+        });
+    });
+
     it('is sent passive: re-reading the rules is not the person acting', () => {
         signedIn();
 
@@ -547,6 +582,27 @@ describe('clearSession', () => {
         return vi
             .waitFor(() => expect(useSessionStore().isAuth).toBe(false))
             .finally(() => channel.close());
+    });
+
+    it("tells the shell the rules emptied on another tab's logout, and never says the session expired", () => {
+        signedIn();
+        const channel = new BroadcastChannel('session');
+
+        channel.postMessage({ type: 'logout' });
+
+        return vi
+            .waitFor(() => expect(useSessionStore().abilitiesSignal).toBeGreaterThan(0))
+            .then(() => {
+                expect(useSessionStore().expiredSignal).toBe(0);
+            })
+            .finally(() => channel.close());
+    });
+
+    it('signals neither an expiry nor a change of rules when this tab signs out itself', () => {
+        signedIn().clearSession();
+
+        expect(useSessionStore().abilitiesSignal).toBe(0);
+        expect(useSessionStore().expiredSignal).toBe(0);
     });
 });
 

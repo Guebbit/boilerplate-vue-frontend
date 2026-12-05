@@ -6,12 +6,17 @@
  */
 
 import { sinkEndpoint } from '../../../../../tests/support/e2e/integrator';
+import { eventually } from '../../../../../tests/support/e2e/steps';
 
 /**
  * A path unique enough per run that two specs racing the same backend cannot collide. Resolved
  * onto the seeded sink's origin by `sinkEndpoint`; free of the word 'dead', which the sink 503s.
  */
 const unique = () => `/e2e-hook-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+
+/** Makes a note and publishes it: one `note.published` event. */
+const publishANote = () =>
+    cy.createNote().then((note) => cy.apiAs('admin', 'POST', `/notes/${note.id}/publish`));
 
 describe('Webhook subscriptions', () => {
     beforeEach(() => {
@@ -28,6 +33,35 @@ describe('Webhook subscriptions', () => {
         it('shows the page title', () => {
             cy.get('#webhooks-list-page').should('exist');
             cy.get('h1').should('contain.text', 'Webhook subscriptions');
+        });
+
+        it('sorts by address from the header, and a reload keeps the order', () => {
+            const stem = `/e2e-sort-${Date.now()}`;
+            sinkEndpoint(`${stem}-a`).then((first) => {
+                sinkEndpoint(`${stem}-b`).then((second) => {
+                    cy.createWebhookSubscription({ url: second });
+                    cy.createWebhookSubscription({ url: first });
+                    cy.visit('/en/webhooks/subscriptions');
+                    cy.pickOption('[data-test=page-size]', '50');
+
+                    /** The two subscriptions' rows in the order the page shows them. */
+                    const order = () =>
+                        cy.get('[data-test=list-row]').then((rows) =>
+                            [...rows]
+                                .map((row) => row.textContent ?? '')
+                                .filter((text) => text.includes(stem))
+                                .map((text) => (text.includes(first) ? 'first' : 'second'))
+                        );
+
+                    cy.contains('th', 'URL').click();
+                    cy.location('search').should('include', 'sort=url');
+                    order().should('deep.equal', ['first', 'second']);
+
+                    cy.reload();
+                    cy.location('search').should('include', 'sort=url');
+                    order().should('deep.equal', ['first', 'second']);
+                });
+            });
         });
     });
 
@@ -80,6 +114,44 @@ describe('Webhook subscriptions', () => {
                         'have.value',
                         editedDescription
                     );
+                });
+        });
+    });
+
+    describe('Delivery log', () => {
+        it('names each delivery by its event id, and Refresh shows the one that arrived since', () => {
+            sinkEndpoint(unique())
+                .then((url) =>
+                    cy.createWebhookSubscription({ url, eventTypes: ['note.published'] })
+                )
+                .then((subscription) => {
+                    /** The subscription's deliveries as the API lists them. */
+                    const deliveries = () =>
+                        cy.apiAs<{ items: { eventId: string }[] }>(
+                            'admin',
+                            'GET',
+                            `/webhooks/deliveries?subscriptionId=${subscription.id}`
+                        );
+                    publishANote();
+                    eventually(deliveries, (page) => (page?.items.length ?? 0) >= 1);
+                    cy.visit(`/en/webhooks/deliveries?subscriptionId=${subscription.id}`);
+                    cy.get('[data-test=webhook-delivery-row]').should('have.length', 1);
+
+                    cy.step('the row carries the event id the API lists, the receiver sees it');
+                    deliveries().then((page) => {
+                        const eventId = page?.items[0]?.eventId ?? '';
+                        expect(eventId, 'an event id').to.not.equal('');
+                        cy.get('[data-test=webhook-delivery-event-id]').should(
+                            'have.text',
+                            eventId
+                        );
+                    });
+
+                    cy.step('a second event is made; Refresh reads it past the cache');
+                    publishANote();
+                    eventually(deliveries, (page) => (page?.items.length ?? 0) >= 2);
+                    cy.get('[data-test=webhook-deliveries-refresh]').click();
+                    cy.get('[data-test=webhook-delivery-row]').should('have.length', 2);
                 });
         });
     });

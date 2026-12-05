@@ -270,5 +270,43 @@
         "lifetime-title": "Your session is about to end",
         "lifetime-message": "For your security a session has a maximum length, however active you are. This one ends in {time}. Save your work now, then sign in again.",
         "button-dismiss": "I'll save my work"
+    },
+    "profile-about": {
+        "title": "About your account",
+        "label-role": "Role",
+        "role-customer": "Customer",
+        "label-created": "Account created",
+        "label-verified": "Email verified on",
+        "not-verified": "Not verified",
+        "label-terms": "Terms accepted",
+        "value-terms": "{version}, {date}",
+        "label-analytics": "Statistics consent",
+        "consent-yes": "Yes",
+        "consent-no": "No",
+        "consent-dated": "{answer}, {date}"
+    },
+    "profile-permissions": {
+        "title": "What you may do",
+        "intro": "What the server lets this account do, for reading. It grants nothing: every action is checked again when you make it.",
+        "second-factor": "Your staff permissions start when an authenticator app is armed.",
+        "group-tenant": "In this site",
+        "group-platform": "On the installation",
+        "action-own-only": "{action} (your own only)"
+    },
+    "permission-action": {
+        "read": "read",
+        "display": "read everyone's",
+        "create": "create",
+        "update": "edit",
+        "delete": "delete",
+        "ban": "block",
+        "assign": "give roles",
+        "export": "export",
+        "admin": "administer",
+        "override": "correct by hand",
+        "start": "start",
+        "receive": "receive",
+        "sweep": "run the clean-up",
+        "checkout": "check out"
     }
 }

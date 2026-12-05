@@ -25,11 +25,23 @@ Five screens over one backend module, split by what they need rather than by CRU
 subscriptions get the usual four (list, create, a detail page that also carries the status and
 secret actions, a plain field-edit form), and the delivery log gets a fifth of its own.
 
+**The subscriptions list sorts on the server** by creation date or address (the contract's
+`WebhookSubscriptionSort`): a header click writes `sort` into the URL and searches again from page 1.
+
 **The delivery log is a route, not a tab, on purpose.** It is read-only and unrelated to the
 subscription CRUD form's own state, and — the actual reason — its `subscriptionId`/`status`
 filters are mirrored into the URL query string (`useListUrlState`, like every other list), so "failed deliveries for subscription X" is a
 link a support conversation can share or bookmark. A tab's state in this codebase is a local
 `ref`, gone on reload; that would not survive being handed to someone else.
+
+Each row names its event id: the id the receiver gets as `webhook-id`, so a delivery in the log and a request
+in the receiver's own log can be matched. The event type links to the record the event is about: the
+row's `subjectId` (the record the event is ordered by, so the order for an order, payment, return or
+shipment event) opened on the page the owning module declared in `eventTargets`, the same table the
+notification bell reads. The link is left out when the row has no `subjectId` (an old row, or a caller
+who may not read the event), the family declares no page (`user.erased`), or the page's own access rule
+refuses the visitor. A list is served from cache for an hour, so the log has a Refresh
+button: it reads the same filters and page again, past the cache.
 
 **The detail and edit pages read their own record.** `store.ts`'s `watchSubscription` is the
 toolkit's `watchOne` over `GET /webhooks/subscriptions/{id}`, so an id past the list's first

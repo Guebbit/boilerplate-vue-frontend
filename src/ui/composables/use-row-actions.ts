@@ -9,7 +9,7 @@
  * `ui` may not reach observability, which `report` does — see `eslint.config.ts`'s tier rules.
  */
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
-import { useDialogStore } from '@/ui/dialog.ts';
+import { useDialogStore, type DialogRequest } from '@/ui/dialog.ts';
 import { singleFlight } from '@/infrastructure/utils/single-flight.ts';
 
 /**
@@ -52,6 +52,10 @@ export interface ConfirmedRowActionRequest extends RowActionRequest {
      * The already-translated question. A destructive one names its row (see `DialogRequest`).
      */
     confirm: string;
+    /**
+     * A link and its note shown under the question, when the viewer may follow it.
+     */
+    link?: DialogRequest['link'];
 }
 
 /**
@@ -103,9 +107,9 @@ export const useRowActions = (sink: RowActionErrorSink): UseRowActionsReturn => 
      * @returns A promise settling once the viewer answered and, on a yes, the write finished.
      */
     const runConfirmed = singleFlight(
-        ({ confirm, ...request }: ConfirmedRowActionRequest): Promise<void> =>
+        ({ confirm, link, ...request }: ConfirmedRowActionRequest): Promise<void> =>
             useDialogStore()
-                .confirm({ message: confirm, color: 'error' })
+                .confirm({ message: confirm, color: 'error', ...(link && { link }) })
                 .then((accepted) => (accepted ? run(request) : undefined))
     );
 

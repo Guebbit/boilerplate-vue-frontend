@@ -26,9 +26,10 @@ All HTTP errors flow through the interceptors `src/infrastructure/http/install.t
 
 ### Analytics is not this repo's call to make
 
-There is no `track()` here. Pageviews are Umami's own script, automatic; everything with a request
-behind it is reported by the backend handler that decided it happened, not by a client-side call
-this repo would have to remember to make. This repo's own part is consent: `analytics-consent.ts`
+There is no general `track()` here. Pageviews are Umami's own script, automatic; everything with a
+request behind it is reported by the backend handler that decided it happened, not by a client-side
+call this repo would have to remember to make. The one exception is a search, sent after consent
+through `trackBrowsing` ([`umami.md`](../operate/umami.md#browser-events)). This repo's own part is consent: `analytics-consent.ts`
 persists the visitor's choice, and `http/interceptors.ts`'s `onRequest` forwards it as
 `Analytics-Consent` on every request that qualifies.
 
@@ -59,6 +60,7 @@ sequenceDiagram
   tag a GET or PATCH answered with, or a POST answered with an `ETag` and a `Content-Location` that names a record it holds (a PUT answers none, so its held tag is dropped); a request interceptor sends it as `If-Match` on the next
   PUT or PATCH of that path. A DELETE sends none: it is optional (RFC 9110 §13.1.1), staff delete on
   purpose, and the server would still answer 412 to one that was sent. A resource never read here is written unconditionally — the API's own default.
+  A tag is the person's who read it: an answer that arrives after another person took the tab is not kept, and every held tag goes when the person changes ([When the person changes](./security.md#when-the-person-changes)).
 - **A write forgets the tag it did not answer.** `PUT /orders/1/shipping-address` changes the row and
   answers no tag, so everything held under that path is dropped rather than sent stale. A cancel is
   the exception: its answer carries the order's new tag and a `Content-Location: /orders/1`, which

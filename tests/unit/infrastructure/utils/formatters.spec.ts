@@ -14,6 +14,7 @@ import {
     formatDateTime,
     formatDay,
     formatUtcDate,
+    formatDeadline,
     formatCurrency,
     formatPercent,
     formatFlag,
@@ -23,6 +24,7 @@ import {
     formatAddressLine,
     formatCountry
 } from '@/infrastructure/utils/formatters';
+import { loadLocale } from '@/i18n';
 
 describe('formatText', () => {
     it('returns the text unchanged when it has content', () => {
@@ -130,6 +132,47 @@ describe('formatUtcDate', () => {
         expect(formatUtcDate()).toBe(EMPTY_VALUE);
         expect(formatUtcDate(null)).toBe(EMPTY_VALUE);
         expect(formatUtcDate('')).toBe(EMPTY_VALUE);
+    });
+});
+
+describe('formatDeadline', () => {
+    const midnightUtc = '2026-05-05T00:00:00.000Z';
+
+    it('west of UTC prints the evening before, with its time and zone', () => {
+        pretendBrowserZone('America/New_York');
+
+        const printed = formatDeadline(midnightUtc);
+
+        expect(printed).toContain('May 4');
+        expect(printed).not.toContain('May 5');
+        expect(printed).toContain('20:00');
+        expect(printed).toMatch(/EDT|GMT-4/);
+    });
+
+    it('east of UTC prints the next day at noon', () => {
+        pretendBrowserZone('Pacific/Auckland');
+
+        const printed = formatDeadline(midnightUtc);
+
+        expect(printed).toContain('May 5');
+        expect(printed).toContain('12:00');
+    });
+
+    it('prints the month as a word in the active language', async () => {
+        pretendBrowserZone('Europe/Rome');
+        await loadLocale('it');
+
+        try {
+            expect(formatDeadline(midnightUtc)).toMatch(/mag/i);
+        } finally {
+            await loadLocale('en');
+        }
+    });
+
+    it('falls back for undefined, null and empty input', () => {
+        expect(formatDeadline()).toBe(EMPTY_VALUE);
+        expect(formatDeadline(null)).toBe(EMPTY_VALUE);
+        expect(formatDeadline('')).toBe(EMPTY_VALUE);
     });
 });
 

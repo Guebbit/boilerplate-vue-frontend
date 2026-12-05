@@ -7,6 +7,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { defineComponent, h, ref } from 'vue';
+import type { Ref } from 'vue';
 import NoteStatusActions from '../components/NoteStatusActions.vue';
 import { provideNote } from '../provided';
 import { i18n, loadLocale } from '@/i18n';
@@ -23,10 +24,12 @@ wireModulesIntoCore();
  *
  * @param open - The events the server flagged open, or `undefined` while the note loads.
  * @param changeStatus - What the provider does when asked.
+ * @param busy - The event the provider is applying, `undefined` when none.
  */
 const mountUnder = (
     open: readonly NoteEvent[] | undefined,
-    changeStatus: (next: NoteEvent) => Promise<unknown> = vi.fn().mockResolvedValue(undefined)
+    changeStatus: (next: NoteEvent) => Promise<unknown> = vi.fn().mockResolvedValue(undefined),
+    busy: Ref<NoteEvent | undefined> = ref()
 ) => {
     const Provider = defineComponent({
         setup() {
@@ -46,7 +49,8 @@ const mountUnder = (
                           })
                         : undefined
                 ),
-                changeStatus
+                changeStatus,
+                busy
             });
         },
         render() {
@@ -96,4 +100,24 @@ describe('NoteStatusActions', () => {
                 })
         );
     });
+
+    it('marks the pressed button busy and disables the others while a move runs', () =>
+        mountUnder(['publish', 'archive'], undefined, ref<NoteEvent | undefined>('publish')).then(
+            (wrapper) => {
+                const publish = wrapper.get('[data-test=note-move-publish]');
+                expect(publish.attributes('aria-busy')).toBe('true');
+                expect(publish.attributes('disabled')).toBeUndefined();
+                expect(
+                    wrapper.get('[data-test=note-move-archive]').attributes('disabled')
+                ).toBeDefined();
+            }
+        ));
+
+    it('leaves every button idle when no move runs', () =>
+        mountUnder(['publish', 'archive']).then((wrapper) => {
+            for (const button of wrapper.findAll('[data-test^=note-move-]')) {
+                expect(button.attributes('aria-busy')).not.toBe('true');
+                expect(button.attributes('disabled')).toBeUndefined();
+            }
+        }));
 });

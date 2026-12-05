@@ -115,7 +115,7 @@ export const eventCounts = (
  * How many pageviews were recorded since `since` — the app's only unconditional write.
  *
  * A different endpoint from {@link eventCounts} because it is a different kind of fact: Umami's
- * `metrics?type=event` answers for CUSTOM events only, and this app fires none. The pageview is
+ * `metrics?type=event` answers for CUSTOM events only, and this app fires only `products_searched`, after consent. The pageview is
  * what the tracker script sends by itself on load, so it is the one signal that says "the browser
  * half is alive" without either repo having to emit anything for the test's benefit.
  *

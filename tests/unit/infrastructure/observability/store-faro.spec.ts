@@ -444,6 +444,48 @@ describe('stripTokensFromTelemetry on events', () => {
         expect(attribute(result, 'duration')).toBe('12');
     });
 
+    it('cuts everything after a ? or # from the four addresses a security-policy event carries', () => {
+        const result = stripTokensFromTelemetry(
+            fakeTransportItem({
+                type: 'event',
+                payload: {
+                    name: 'securitypolicyviolation',
+                    attributes: {
+                        blockedURI: 'https://cdn.example/x.js?email=ada%40example.com',
+                        documentURI: 'https://shop.example/reset#token=secret',
+                        referrer: 'https://shop.example/users?email=ada%40example.com#x',
+                        sourceFile: 'https://shop.example/app.js?v=1',
+                        effectiveDirective: 'script-src-elem'
+                    }
+                }
+            })
+        );
+
+        expect(attribute(result, 'blockedURI')).toBe('https://cdn.example/x.js');
+        expect(attribute(result, 'documentURI')).toBe('https://shop.example/reset');
+        expect(attribute(result, 'referrer')).toBe('https://shop.example/users');
+        expect(attribute(result, 'sourceFile')).toBe('https://shop.example/app.js');
+        expect(attribute(result, 'effectiveDirective')).toBe('script-src-elem');
+    });
+
+    it.each(['inline', 'eval', 'data', ''])(
+        'leaves a blocked-URI keyword or an empty referrer (%j) as it is: it is not an address',
+        (value) => {
+            const result = stripTokensFromTelemetry(
+                fakeTransportItem({
+                    type: 'event',
+                    payload: {
+                        name: 'securitypolicyviolation',
+                        attributes: { blockedURI: value, referrer: value }
+                    }
+                })
+            );
+
+            expect(attribute(result, 'blockedURI')).toBe(value);
+            expect(attribute(result, 'referrer')).toBe(value);
+        }
+    );
+
     it('leaves the `name` attribute of any other event alone: it is not necessarily a URL', () => {
         const result = stripTokensFromTelemetry(
             fakeTransportItem({

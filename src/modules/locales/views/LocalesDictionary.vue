@@ -35,6 +35,8 @@ import ListEmptyState from '@/ui/molecules/ListEmptyState.vue';
 import ListPagination from '@/ui/molecules/ListPagination.vue';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { useLocalesStore } from '../store.ts';
+import { useSessionStore } from '@/infrastructure/session.ts';
+import { useLeaveGuard } from '@/ui/composables/use-leave-guard.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import LanguageFormDialog from '../components/LanguageFormDialog.vue';
 import DataTable from '@/ui/organisms/DataTable.vue';
@@ -115,6 +117,8 @@ const {
     loadFailed,
     loadBoard,
     loadLanguage,
+    putEntry,
+    dropEntry,
     afterWrite,
     addPendingKey,
     resetPendingKeys
@@ -134,8 +138,21 @@ const {
     handleCellEnter,
     handleCellInput,
     handleBoardFocusin,
-    cellLabel
-} = useDictionaryCellEditor(app, entryAt, baselineAt, afterWrite);
+    cellLabel,
+    hasUnsaved,
+    commitFocused
+} = useDictionaryCellEditor({ app, entryAt, baselineAt, afterWrite, putEntry, dropEntry });
+
+/**
+ * Who is signed in: a forced sign-out is not a leave the person chose, so it never asks.
+ */
+const session = useSessionStore();
+
+/**
+ * A link or Back saves the focused cell and leaves; it asks only about text nothing is saving, so
+ * the question never costs the text it asks about. A tab close asks about all of it.
+ */
+useLeaveGuard(hasUnsaved, () => session.isAuth, commitFocused);
 
 /**
  * Client-side text filter over keys and values.

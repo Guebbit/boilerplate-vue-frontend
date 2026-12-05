@@ -57,18 +57,26 @@ const note = ref<Note>();
 const onMissingRecord = useMissingRecord();
 
 /**
- * Reads the note whenever the route id changes.
+ * Reads the note whenever the route id changes. An answer that lands after the id changed, or the
+ * page went, is for nobody here: it neither fills the page nor opens the Error page.
+ *
+ * Vue `watch` callback's third argument registers a cleanup that runs before the next run and on unmount.
+ * https://vuejs.org/api/reactivity-core.html#watch
  */
 watch(
     () => id,
-    (current) => {
+    (current, _previous, onCleanup) => {
         note.value = undefined;
         if (!current) return;
+        let left = false;
+        onCleanup(() => {
+            left = true;
+        });
         return fetchPublished(current)
             .then((found) => {
-                note.value = found;
+                if (!left) note.value = found;
             })
-            .catch(onMissingRecord);
+            .catch((error: unknown) => (left ? undefined : onMissingRecord(error)));
     },
     { immediate: true }
 );

@@ -60,7 +60,7 @@ tab closes. It captures:
 
 - Uncaught errors + unhandled promise rejections
 - Console errors
-- Content Security Policy violations
+- Content Security Policy violations, with the four addresses each carries (the blocked one, the page, the referrer and the source file) cut at the first `?` or `#`
 - Views (which screen an error happened on)
 - Core Web Vitals and performance timing, with the URL of each timed page or resource (query and fragment
   stripped)
@@ -126,10 +126,10 @@ The trace-propagation origin is derived from `VITE_API_URL`, the same value the 
 ### Event taxonomy
 
 **This app emits almost no custom events**, and that is the design rather than an omission. The one
-exception is browsing: a product page opened and a search made are reported to the backend's
-`POST /analytics/events` relay (`trackBrowsing` on the consent store), because the response cache
-hides most reads from the server. Nothing is sent, and nothing queued, before the visitor accepts
-analytics. The rule: the browser sends only page and consent events, the server sends the business ones, and nothing is sent before consent.
+exception is browsing: a search made is sent straight to Umami (`trackBrowsing` on the consent
+store), after the visitor has accepted; nothing is sent, and nothing queued, before that. The rule:
+the browser sends only page, consent and browsing events, the server sends the business ones, and
+nothing is sent before consent.
 Two things cover the rest of the ground:
 
 - **Pageviews**, including SPA route changes, are written by the Umami tag itself. There is nothing
@@ -140,18 +140,17 @@ Two things cover the rest of the ground:
 **Everything else is the backend's**, emitted from the handler that decided the outcome — where an
 extension cannot block it, a closing tab cannot lose it and a console cannot forge it. Reading one
 Umami dashboard, the rule tells you which side produced a row without anyone maintaining a list:
-**if an API call happens at that moment, the row is the backend's; otherwise it is a pageview.**
+**a pageview or a name listed in [`umami.md`](./umami.md#browser-events) is the browser's; every other row is the backend's.**
 Signups, logins, logouts, every cart and wishlist mutation, checkout outcomes, orders and payments
 are all emitted there.
 
-The names live beside the controllers that fire them, in the backend's
+The backend's names live beside the controllers that fire them, in its
 `src/modules/<name>/analytics.ts` — deliberately not restated here. A list in this repo is a copy of
-the other repo's data with nothing comparing the two, which lets the two sides drift and emit the same event twice, unnoticed.
+the other repo's data with nothing comparing the two, which lets the two sides drift and emit the same event twice, unnoticed. The browser's own are listed in [`umami.md`](./umami.md#browser-events).
 
-There is no general `track()`; `trackBrowsing` sends only the backend's closed browsing list. An app
-built on this boilerplate that genuinely has another moment only the browser can see adds it to the
-backend's relay contract — but check first that the backend cannot report the same fact, because a
-name emitted from both sides writes two rows nothing downstream can tell apart.
+An app built on this boilerplate that genuinely has another moment only the browser can see adds it
+with `trackBrowsing` and lists it in `umami.md` — but check first that the backend cannot report the
+same fact, because a name emitted from both sides writes two rows nothing downstream can tell apart.
 
 ### Environment variables
 

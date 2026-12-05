@@ -15,6 +15,9 @@
 /** The language this story launches: a tag the seed does not know and the app ships no file for. */
 const TAG = 'de';
 
+/** The native name the editor gives it once it is live. */
+const RENAMED = 'Deutsch (Deutschland)';
+
 /** What the JSON import brings: two nested keys, in the shape a translator's file has. */
 const IMPORTED = {
     'static-pages': { legal: { title: 'Impressum' } },
@@ -183,6 +186,38 @@ describe('AT1 · Launch a new language', () => {
         );
         cy.loginAs('editor');
         cy.visit('/en/locales');
+
+        cy.step('the editor renames it, switches it off, and only staff see it as a draft');
+        cy.get(`[data-language=${TAG}] [data-test=row-edit]`).click();
+        cy.get('[data-test=language-native-name] input').clear();
+        cy.get('[data-test=language-native-name] input').type(RENAMED);
+        cy.get('[data-test=language-save]').click();
+        cy.get('[data-test=language-form]').should('not.exist');
+        // `data-language` sits on the actions cell; the name and the chip are in the same table row.
+        cy.get(`[data-language=${TAG}]`).closest('tr').should('contain.text', RENAMED);
+        cy.get(`[data-language=${TAG}] [data-test=row-deactivate]`).click();
+        cy.get(`[data-language=${TAG}] [data-test=row-activate]`).should('exist');
+        cy.get(`[data-language=${TAG}]`)
+            .closest('tr')
+            .find('[data-test=language-active-chip]')
+            .should('contain.text', 'Disabled');
+        offeredToGuests().should('not.equal', 'offered');
+        cy.visit('/en');
+        cy.get('[data-test=language-switcher]').first().click();
+        cy.get(`[data-test=language-draft-${TAG}]`).should('exist');
+        cy.logout();
+        cy.visit('/en');
+        cy.get('[data-test=language-switcher]').first().click();
+        cy.get('[data-test=language-option-en]').should('exist');
+        cy.get(`[data-test=language-option-${TAG}]`).should('not.exist');
+
+        cy.step('switched on again, a guest is offered it once more');
+        cy.loginAs('editor');
+        cy.visit('/en/locales');
+        cy.get(`[data-language=${TAG}] [data-test=row-activate]`).click();
+        cy.get(`[data-language=${TAG}] [data-test=row-deactivate]`).should('exist');
+        offeredToGuests().should('equal', 'offered');
+
         // The server's flags decide: the fallback has neither a delete nor a deactivate button.
         cy.get('[data-language=en] [data-test=row-delete]').should('not.exist');
         cy.get('[data-language=en] [data-test=row-deactivate]').should('not.exist');

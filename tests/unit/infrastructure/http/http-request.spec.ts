@@ -25,8 +25,15 @@ const noteActivity = vi.fn();
 /** The credential the spec registers, or none: what `sessionCredential()` answers. */
 const registered = vi.hoisted(() => ({ value: undefined as SessionCredential | undefined }));
 
+/** The signed-in person the mocked session store reports, or nobody. */
+const viewer = vi.hoisted(() => ({ value: undefined as { id: string } | undefined }));
+
 vi.mock('@/infrastructure/session', () => ({
-    useSessionStore: () => ({}),
+    useSessionStore: () => ({
+        get viewer() {
+            return viewer.value;
+        }
+    }),
     sessionCredential: () => registered.value
 }));
 
@@ -90,6 +97,7 @@ const makeConfig = (headers: Record<string, string> = {}) =>
 beforeEach(() => {
     hasSession.value = false;
     registered.value = undefined;
+    viewer.value = undefined;
     analyticsConsentChoice.value = 'unknown';
     analyticsGuestConsentEnabled = false;
     vi.clearAllMocks();
@@ -155,6 +163,23 @@ describe('onRequest', () => {
         expect(onRequest(config)).toBe(config);
     });
 
+    it('stamps the request with the viewer it is first sent for', () => {
+        viewer.value = { id: 'A' };
+
+        expect(onRequest(makeConfig())).toMatchObject({ _askedBy: 'A' });
+    });
+
+    it('keeps the stamp of a replay, whoever is signed in by then', () => {
+        viewer.value = { id: 'B' };
+        const replay = { ...makeConfig(), _askedBy: 'A' };
+
+        expect(onRequest(replay)._askedBy).toBe('A');
+    });
+
+    it('stamps nothing for a guest', () => {
+        expect(onRequest(makeConfig())._askedBy).toBeUndefined();
+    });
+
     it('adds Analytics-Consent when anonymous, the flag is on, and consent was granted', () => {
         analyticsGuestConsentEnabled = true;
         analyticsConsentChoice.value = 'granted';
@@ -176,14 +201,31 @@ describe('onRequest', () => {
         expect(onRequest(makeConfig()).headers['Analytics-Consent']).toBeUndefined();
     });
 
-    it('omits Analytics-Consent once denied', () => {
+    it('sends Analytics-Consent false to a guest who denied', () => {
         analyticsGuestConsentEnabled = true;
+        analyticsConsentChoice.value = 'denied';
+
+        expect(onRequest(makeConfig()).headers['Analytics-Consent']).toBe('false');
+    });
+
+    it('sends Analytics-Consent false to a signed-in caller who denied, in either credential mode', () => {
+        analyticsGuestConsentEnabled = true;
+        analyticsConsentChoice.value = 'denied';
+
+        signIn('abc.def.ghi');
+        expect(onRequest(makeConfig()).headers['Analytics-Consent']).toBe('false');
+        signIn('');
+        expect(onRequest(makeConfig()).headers['Analytics-Consent']).toBe('false');
+    });
+
+    it('omits Analytics-Consent when the flag is off, denied or not', () => {
+        analyticsGuestConsentEnabled = false;
         analyticsConsentChoice.value = 'denied';
 
         expect(onRequest(makeConfig()).headers['Analytics-Consent']).toBeUndefined();
     });
 
-    it('never adds Analytics-Consent for a signed-in caller, even with a stale granted cookie', () => {
+    it('never adds a yes for a signed-in caller, even with a stale granted cookie', () => {
         /**
          * The account's own stored preference is authoritative once signed in — see `onRequest`'s
          * own docblock for why a leftover guest-cookie choice must not override it.
@@ -203,7 +245,7 @@ describe('onRequest in cookie mode', () => {
         expect(onRequest(makeConfig()).headers.Authorization).toBeUndefined();
     });
 
-    it('never adds Analytics-Consent for a signed-in caller, though it holds no token', () => {
+    it('never adds a yes for a signed-in caller, though it holds no token', () => {
         signIn('');
         analyticsGuestConsentEnabled = true;
         analyticsConsentChoice.value = 'granted';

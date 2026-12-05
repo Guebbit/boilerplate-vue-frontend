@@ -24,12 +24,24 @@ No module depends on this one and it depends on none. Deleting the folder and it
 
 `observability` sits on no edge of the context map — nothing imports it and it imports nothing.
 
+It also fills `account`'s `profile-sections` slot, which is a contribution and no import: `account`
+never names it, and removing this module just removes the card.
+
 ## The story
 
 Three screens over **two backend modules**, which is the clearest asymmetry in the pairing
 table: `observability` serves health, the metrics overview and the SSE stream, and `audit-logs`
 owns the trail behind the audit table. Neither has a frontend module of its own beyond this one,
 and this one has no backend module of its own.
+
+**Who opened my data.** The profile page carries a fourth, small screen's worth: the person's own
+list of when staff opened a record about them (`GET /account/consultations`, from `audit-logs`: the
+same data as the `consultations` section of the data export, paged and newest first, the last
+`windowDays` days). Each row is a date and a purpose, never the staff member; the server does not send
+one. The card words the purpose by kind of record, `consultation.<targetType>` from the module that
+declares the staff read (`users`, `orders`, `returns`, `tasks`), and falls back to the server's own
+sentence for a kind this build has no words for, so a later module or the PHP twin never shows a
+blank. A failed read shows an error line on the card and nothing else on the profile moves.
 
 It depends on nothing, and reads the observability endpoints directly rather than through any
 other domain's store.
@@ -48,11 +60,31 @@ rather than in the generated types, which only describe what the API actually re
 
 A row's target links to the record's staff page when a module declared one: each module lists the
 route of the records it owns in `auditTargets` on its manifest, keyed by the row's `targetType`
-(`orders` declares `order`, `users` declares `user`). A type nobody declares shows as plain text, and
+(`users` declares `user`, `notes` declares `note`). A type nobody declares shows as plain text, and
 this module names none of them. The audit flags work the same way: a module that raises one lists it
 in `auditFlags` on its manifest (`orders` declares `ownOrder`), and the shop trail's flag filter and
 row badges read that list, labelled by the module's own `audit-flag.<flag>` entry. A build whose
-modules declare none has no flag filter.
+modules declare none has no flag filter. The overview's totals work the same way: the backend answers
+`figures`, a list of `{ key, value? }` where each key is `<module>.<name>`, and the Overview tab draws
+one row per item, labelled by the owning module's own `figure.<key>` entry (`inventory` labels
+`inventory.lowStock`, `users` labels `users.total`). A key nobody labelled shows as it is, a total that
+could not be read says "Unavailable", and a build whose backend answers none has no Totals card.
+The health answer feeds three more cards: `jobs` (each scheduled job's last success and error, or
+"Never succeeded"), `outbox` (`pending` and `dead`, absent from an older server, so no card) and, in
+System info, the database and in-flight counters of the metrics overview.
+
+Both trails take a time window: `since` (after) and `until` (up to and including), URL keys `audit-since`
+and `audit-until`, each to the minute. The field holds minutes, so "until 10:00" stops at 10:00:00.000;
+to keep 10:00:30, pick 10:01. It holds local wall time, so a link carrying one reads as another
+instant in another time zone.
+
+The shop trail can be filtered on, and shows, the API key behind a row. The filter is `credential`
+(URL key `audit-credential`), the key's public name: `sk_` plus the eight characters the keys list
+calls its prefix. The "Via key" column shows that name, or a dash for a row a person made. Both exist
+on the shop trail only: the operator's `GET /observability/audit` has no such filter, so its tab gains
+neither. A whole key pasted into the filter is cut to its public name before it reaches the address or
+the request, so a leaked secret never lands in the browser's history. A link from the `api-keys` revoke question lands here, filtered, for what a key left behind
+(a webhook it made keeps running after it is revoked).
 
 The audit table is a read of somebody else's collection, and this client never writes to it. Every
 row it shows was written server-side by a module that had no idea a dashboard existed.

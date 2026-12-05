@@ -73,7 +73,6 @@ sequenceDiagram
 | `cy.resetTouch()`     | Emulation off, if this spec turned it on.                                                                      |
 | `.shouldBeTappable()` | Visible, enabled, and the topmost element at its centre. Fails naming what covers it.                          |
 | `.tap()`              | `shouldBeTappable()`, a wait for the box to hold still for two frames, then `realTouch` (cypress-real-events). |
-| `cy.tapAway()`        | Taps the page heading: closes a sticky tooltip the way a person does. Moving the mouse does not.               |
 
 `.click()` is not a tap. It is a synthetic mouse event: no `touchstart`, and Vuetify's touch paths never run.
 `realTouch` checks nothing itself and does not wait for an element to stop moving, which is why `.tap()` runs the actionability checks and waits for the box to settle first: a bar that re-flows when the bell arrives would send the finger to its neighbour.
@@ -125,7 +124,6 @@ label, so the input is on the allowlist above.
 
 - Switch emulation before the visit when import-time state matters.
 - Never wait on time. Overlays: Vuetify's `.v-overlay--active` class.
-- Close a sticky tooltip with `cy.tapAway()`, not a mouse move.
 - Tooltip content ignores pointer events, so compare **rectangles**, not a hit test.
 - Put touch `describe`s **last** in a spec that mixes pointers: see the next section.
 

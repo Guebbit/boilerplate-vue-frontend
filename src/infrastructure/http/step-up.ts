@@ -14,7 +14,7 @@
 
 import { instance } from './client.ts';
 import { getFirstApiError, isObjectRecord } from './envelope.ts';
-import { onResponseReject } from './interceptors.ts';
+import { hasAskerLeft, onResponseReject } from './interceptors.ts';
 import { readProblemBody } from './problem.ts';
 import { sessionCredential } from '@/infrastructure/session.ts';
 import { useReauthPromptStore } from './reauth-prompt.ts';
@@ -83,9 +83,16 @@ export const onResponseRejectWithStepUp = (
             !originalRequest?._steppedUp &&
             originalRequest
         ) {
+            /**
+             * The person who asked has left (a late challenge): nothing is parked, and B must
+             * never prove a password for A's request.
+             */
+            if (hasAskerLeft(originalRequest)) return onResponseReject(error);
             demandedMethods = methodsOf(details);
             return requestFreshSession()
                 .then(() => {
+                    // Falls to the `.catch` below, which answers with this request's own 401.
+                    if (hasAskerLeft(originalRequest)) throw error;
                     const replay: AxiosRequestConfigWithRetry = {
                         ...originalRequest,
                         _steppedUp: true

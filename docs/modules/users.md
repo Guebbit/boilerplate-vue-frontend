@@ -55,7 +55,7 @@ would rank it correctly either way, and a reader should not have to know that.
 state. `UsersList` reads `restore` and `hardDelete` instead of deriving them from `deletedAt`;
 `UserAccessDialog` offers the role on `assignRole` (own account included: no rule refuses it) and the
 status on whichever of `activate` / `deactivate` fits. A row with a `purgeAt` is an account its owner
-asked to delete: it carries an "Erases on {date}" chip, and its Restore asks for a confirmation first
+asked to delete: it carries an "Erases on {date}" chip that says the moment, in the reader's zone, and its Restore asks for a confirmation first
 (erasure is the owner's right under the GDPR; restore only when they asked staff to), while a plain
 soft delete keeps the one-click restore. `restore` is false once `purgeAt` has passed. Neither the role nor the status is a field of the edit `PATCH`:
 `UserEdit` has an Activate and a Deactivate button, saves the profile first and then calls the role door
@@ -64,6 +64,19 @@ confirmed role/status choice into those door calls and an `activate` / `deactiva
 holding no role has nothing for `revoke-role` to take, and the role in force is never sent again (it would
 answer `409 USER_ROLE_ALREADY_ASSIGNED`). `/account` is a
 different schema, `Account`, with no `actions`.
+
+### What the detail page shows
+
+Beside the identity fields, the detail page shows the account's state for whoever may read it
+(`read:User`: support, moderator, admin): the date the email was verified (or "Not verified", shown only once
+the full record has landed, so a verified account never flashes it), the language, the erasure date of an
+account scheduled for deletion, the date two-factor was switched on, the terms version and date accepted, and
+the statistics consent as an answer with its date (a refusal is dated too). A tile appears only when its value
+exists. Phone and website stay in the edit form, and an email change waiting for confirmation is never sent to
+staff.
+
+Edit has a "Remove picture" button, shown when the account has a picture and the row allows `update`. It asks first,
+then sends `imageUrl: null` through the same `PATCH` door the owner's own removal uses; a refusal shows in place.
 
 The purchase hold is not here: `orders` owns the held accounts page, its dialog and its badge.
 

@@ -130,3 +130,32 @@ describe('SecretRevealModal — owning its dialog', () => {
         expect(named).toEqual(titles);
     });
 });
+
+describe('SecretRevealModal — what else the caller shows', () => {
+    it('renders the default slot inside the dialog', () => {
+        const wrapper = mount(SecretRevealModal, {
+            props: { secret: 'sk_abc' },
+            slots: { default: '<p data-test="extra">try it</p>' },
+            global: {
+                plugins: [vuetify, i18n],
+                stubs: {
+                    VDialog: {
+                        props: ['modelValue'],
+                        template: '<div v-if="modelValue" v-bind="$attrs"><slot /></div>'
+                    }
+                }
+            }
+        });
+
+        expect(wrapper.get('[data-test=secret-reveal] [data-test=extra]').text()).toBe('try it');
+    });
+
+    it('renders nothing extra for a caller that passes no slot', () => {
+        const wrapper = mountModal({ secret: 'sk_abc' });
+
+        expect(wrapper.get('[data-test=secret-reveal]').find('[data-test=extra]').exists()).toBe(
+            false
+        );
+        expect(wrapper.get('[data-test=secret-reveal-value]').text()).toBe('sk_abc');
+    });
+});

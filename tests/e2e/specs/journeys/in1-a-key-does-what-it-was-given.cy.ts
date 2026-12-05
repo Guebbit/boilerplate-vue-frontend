@@ -7,8 +7,12 @@
  *
  * The key holds `read:WebhookSubscription`: a read a guest cannot make, so "it works" proves the key was
  * recognised, and the write is refused for want of `create:WebhookSubscription`, not for want of a login.
- * (`display:Product` would prove nothing: a key's product reads are a guest's, since
- * `GET /products/:id` scopes by the session and a key has none.)
+ * (`display:Product` would prove less: `GET /products/:id` narrows by `request.caller`, which a key
+ * sets, but a published product reads the same for a guest.)
+ *
+ * The dialog also shows a curl line that tries the key on `GET /locales`. The journey parses it (the
+ * key and the path) and sends nothing from the reveal step: a call would mark the key used before the
+ * list is asserted unused. After the script's first read the parsed key is sent for real.
  */
 import { requestAsGuest, requestWithKey } from '../../../support/e2e/harness';
 import { datetimeLocalIn } from '../../../support/e2e/integrator';
@@ -28,7 +32,7 @@ const KEY_NAME = `in1-reader-${String(Date.now())}`;
 /** A subscription body the key is not allowed to create. */
 const A_WRITE = { url: 'https://127.0.0.1:1/in1', eventTypes: ['note.published'] };
 
-describe('IN1 · A key can do exactly what it was given', () => {
+describe('IN1 · A key can do exactly what it was given', { tags: '@smoke' }, () => {
     beforeEach(() => {
         cy.visit('/en');
         cy.restore();
@@ -50,6 +54,16 @@ describe('IN1 · A key can do exactly what it was given', () => {
             .then((text) => text.trim())
             .then((secret) => {
                 expect(secret, 'a secret key').to.match(/^sk_/);
+                cy.get('[data-test=api-key-curl]')
+                    .invoke('text')
+                    .then((text) => text.trim())
+                    .then((line) => {
+                        const [, bearer, url] = /Bearer (\S+)" (\S+)$/.exec(line) ?? [];
+                        expect(bearer, 'the key in the curl line').to.equal(secret);
+                        expect(new URL(url ?? '').pathname, 'the call it makes').to.match(
+                            /\/locales$/
+                        );
+                    });
                 cy.get('[data-test=secret-reveal-confirm-saved] input').click();
                 cy.get('[data-test=secret-reveal-continue]').click();
                 cy.url().should('include', '/api-keys').and('not.include', '/create');
@@ -87,6 +101,16 @@ describe('IN1 · A key can do exactly what it was given', () => {
                 requestWithKey(secret, 'GET', '/webhooks/subscriptions')
                     .its('status')
                     .should('equal', 200);
+
+                cy.step('the key the curl line carries is accepted, and a mistyped one is not');
+                requestWithKey(secret, 'GET', '/locales').its('status').should('equal', 200);
+                requestWithKey(
+                    `${secret.slice(0, -1)}${secret.endsWith('x') ? 'y' : 'x'}`,
+                    'GET',
+                    '/locales'
+                )
+                    .its('status')
+                    .should('equal', 401);
 
                 cy.step('the same key is refused a write it was not given');
                 requestWithKey(secret, 'POST', '/webhooks/subscriptions', A_WRITE)
@@ -126,6 +150,7 @@ describe('IN1 · A key can do exactly what it was given', () => {
                 requestWithKey(secret, 'GET', '/webhooks/subscriptions')
                     .its('status')
                     .should('equal', 401);
+                requestWithKey(secret, 'GET', '/locales').its('status').should('equal', 401);
 
                 cy.step('logging out everywhere revokes the keys the admin minted, and says so');
                 const secondName = `in1-second-${String(Date.now())}`;

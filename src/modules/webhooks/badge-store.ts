@@ -6,6 +6,7 @@
  */
 import { ref } from 'vue';
 import { defineStore } from 'pinia';
+import { useSessionStore } from '@/infrastructure/session.ts';
 import { useStructureRestApi } from '@guebbit/vue-toolkit';
 import { queryClient } from '@/infrastructure/query-client.ts';
 import { asPassive } from '@/infrastructure/http/passive.ts';
@@ -40,7 +41,11 @@ export const useWebhooksBadgeStore = defineStore('webhooks-badge', () => {
         fetchAny(
             // One row is enough: only `meta.totalItems` is read.
             () => listWebhookSubscriptions({ pageSize: 1, autoDisabled: true }, asPassive()),
-            { key: ['auto-disabled-total'], staleTime: BADGE_FRESH_MS, forced }
+            {
+                key: ['auto-disabled-total', useSessionStore().viewer?.id ?? 'guest'],
+                staleTime: BADGE_FRESH_MS,
+                forced
+            }
         ).then((page) => {
             if (page) autoDisabledTotal.value = page.meta.totalItems;
         });

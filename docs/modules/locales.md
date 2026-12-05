@@ -20,9 +20,9 @@ assumed, so removing the route degrades that one link instead of breaking the bu
 | **Subdomain** | `generic` — A solved problem. Modelling effort here would be waste. |
 
 ::: info Almost stands alone
-No module imports this one and it imports none. `products`' `ProductEdit` still names its
-`EntityTranslations` route to guard a link, so deleting the folder and its line in `src/modules.ts`
-costs that one guarded link, checked rather than assumed.
+No module imports this one and it imports none. `products`' `ProductEdit` and `notes`' `NoteTarget` still name
+the `EntityTranslations` route to guard a link, so deleting the folder and its line in `src/modules.ts`
+costs those guarded links, checked rather than assumed.
 :::
 
 ## Its neighbourhood
@@ -83,6 +83,29 @@ confirmation first: a replace deletes every key not in the file, a merge overwri
 and either one loses a colleague's recent edits. The API still accepts an optional `If-Match` from
 other clients.
 
+**One save per cell at a time.** On the dictionary board and on the entries page a cell never has two
+writes in flight (`useCellSaves`). A save asked while one travels waits, then runs with whatever the
+cell holds by then, so Enter followed by the blur is one request, and text typed while a save travels
+is kept and written next, never forgotten. A write's answer goes into the board before its draft goes
+(`putEntry`, `dropEntry`), and a column read that left before the write is ignored when it lands. A
+failed save drops the waiting one: the message stays on the cell and the text is kept. A save that
+waited runs as the person who asked for it, and not at all if the person changed meanwhile.
+
+**Leaving the board with text typed.** Both screens use the leave guard (`useLeaveGuard`) with a
+`commit` step. A link or Back first blurs the cell being typed in, which saves it, then asks only
+about text nothing is saving: a save that failed, or a retry of one. So a first save never costs the
+text it would ask about, and the question's own dialog cannot blur-and-save behind it. A tab close
+asks about all of it, saving or not, because the browser cancels a request in flight.
+
+Residuals, stated:
+
+- A first save that fails after the page was left is said in one toast naming the cell
+  (`error-save-named`); the text is gone. Newer text waiting behind that save goes with it, under
+  the same toast.
+- Text waiting when another person signs in is dropped, with no toast: nothing is said to them.
+- Not asked: a key typed in "add key", an added row with no cell filled, an app switch, and another
+  language reached by URL on the same screen (a route update).
+
 ## State
 
 State, getters and actions are exactly what the setup function of each store returns: `src/modules/locales/store.ts`.
@@ -92,7 +115,7 @@ State, getters and actions are exactly what the setup function of each store ret
 Paths, route names, access and permission per screen: `src/modules/locales/routes.ts`; every module's together are in the generated [sitemap](../understand/sitemap.md).
 
 `EntityTranslations` is the generic translation door: any domain with translatable content links to
-it by route name (`ProductEdit.vue`'s own "Translations" button does, guarded by
+it by route name (`ProductEdit.vue`'s and `NoteTarget.vue`'s own "Translations" buttons do, guarded by
 `router.hasRoute('EntityTranslations')` first — a build with this module disabled carries no such
 route to resolve). Gated on `translations.read` rather than that other domain's own permission, on
 purpose — see the route table's own comment in `routes.ts`.

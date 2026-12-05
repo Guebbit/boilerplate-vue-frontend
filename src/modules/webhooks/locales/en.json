@@ -115,6 +115,7 @@
         "column-created-at": "Created at",
         "column-subscription": "Subscription",
         "column-event-type": "Event",
+        "column-event-id": "Event id",
         "column-attempt": "Attempt",
         "column-status": "Status",
         "column-response-code": "Response",
@@ -126,11 +127,15 @@
         "showing": "Showing {shown} of {total}",
         "button-replay": "Replay",
         "button-replay-named": "Replay delivery {id}",
+        "button-refresh": "Refresh",
         "success-replay": "Delivery replayed",
         "duration-ms": "{ms} ms"
     },
     "navigation": {
         "label-webhooks": "Webhook | Webhooks",
         "label-webhook-deliveries": "Delivery log"
+    },
+    "permission-subject": {
+        "WebhookSubscription": "Webhook subscriptions"
     }
 }

@@ -31,7 +31,7 @@ beforeEach(() => {
     /**
      * A build with Umami configured asks for analytics consent on every first visit, and the
      * banner would shift every page (and every visual baseline). Declining is the neutral answer:
-     * no tracker, no `Analytics-Consent` header — what these specs ran under before the banner
+     * no tracker, `Analytics-Consent: false` on every request — what these specs ran under before the banner
      * followed Umami's config. A spec about consent itself clears or overrides the cookie.
      */
     cy.setCookie('analyticsConsent', 'denied');

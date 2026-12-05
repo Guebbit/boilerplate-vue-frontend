@@ -59,6 +59,8 @@ import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { useStaleRecord } from '@/infrastructure/utils/use-stale-record.ts';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import { imageUploadSchema } from '@/infrastructure/utils/uploads.ts';
+import { singleFlight } from '@/infrastructure/utils/single-flight.ts';
+import { useDialogStore } from '@/ui/dialog.ts';
 
 /**
  * Generic i18n/notifications helpers.
@@ -338,6 +340,28 @@ const submitForm = () => {
 };
 
 /**
+ * Removes the account's picture after confirmation: `imageUrl: null` is what the API reads as
+ * "remove it", the same door the owner's own remove uses. A refusal (403, 412) shows in place.
+ *
+ * @returns A promise settling once the dialog closes and, if accepted, the call has finished.
+ */
+const handleRemoveAvatar = singleFlight(() => {
+    if (!id) return Promise.resolve();
+    return useDialogStore()
+        .confirm({ message: t('user-edit-page.avatar-confirm-remove'), color: 'error' })
+        .then((accepted) => {
+            if (!accepted) return;
+            clearSubmitError();
+            clearStale();
+            return updateUser(id, { imageUrl: null })
+                .then(() => addMessage(t('user-edit-page.avatar-success-remove')))
+                .catch((error: unknown) => {
+                    if (!handleStaleSave(error)) reportSubmitError(error);
+                });
+        });
+});
+
+/**
  * Activates the account — no confirm step: it only lets the owner sign in again.
  *
  * @returns A promise settling once the call has finished; a failure blocks the form in place.
@@ -518,6 +542,17 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                             :progress="uploadProgress"
                             :disabled="isSubmitting || !rowActions?.update"
                         />
+                        <v-btn
+                            v-if="currentUser?.imageUrl && rowActions?.update"
+                            variant="text"
+                            color="error"
+                            class="self-start"
+                            data-test="user-edit-avatar-remove"
+                            :disabled="isSubmitting || loading"
+                            @click="handleRemoveAvatar"
+                        >
+                            {{ t('user-edit-page.avatar-button-remove') }}
+                        </v-btn>
 
                         <InlineErrorAlert
                             :message="submitError"

@@ -3,13 +3,13 @@
  * @module
  * The guest analytics-consent banner, pinned to the bottom edge: shown while the choice is
  * `unknown`, or after the footer's "privacy choices" link reopens it, and only when Umami or Faro
- * is configured. It names each purpose that is configured (usage statistics for Umami, crash
- * reports and page speed for Faro), because one answer covers them all. Accept/Decline both persist
+ * is configured. It names usage statistics always and crash reports and page speed when Faro is
+ * configured, because one answer covers them all. Accept/Decline both persist
  * through `useAnalyticsConsentStore`, which the http layer's `onRequest` interceptor reads to
  * decide whether an anonymous request carries `Analytics-Consent`.
  */
 import { useI18n } from 'vue-i18n';
-import { readFaroConfig, readUmamiConfig } from '@/infrastructure/observability/config.ts';
+import { readFaroConfig } from '@/infrastructure/observability/config.ts';
 import {
     useAnalyticsConsentStore,
     isAnalyticsConsentEnabled
@@ -49,11 +49,9 @@ const consent = useAnalyticsConsentStore();
             data-test="analytics-consent-banner"
         >
             {{ t('analytics-consent.message') }}
-            <!-- Said only when Umami is configured: with Faro alone there are no pages visited
-                 to report. -->
-            <template v-if="readUmamiConfig() !== undefined">
-                {{ t('analytics-consent.usage') }}
-            </template>
+            <!-- Said whenever the banner shows: the yes also reaches the server, whose own
+                 statistics this page cannot see. -->
+            {{ t('analytics-consent.usage') }}
             <!-- Crash reports and performance timing follow the same consent: said only when a
                  receiver is configured, since otherwise there are none. -->
             <template v-if="readFaroConfig() !== undefined">

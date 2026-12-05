@@ -37,7 +37,7 @@ import {
     isAnalyticsConsentEnabled
 } from '@/infrastructure/analytics-consent.ts';
 import { warn } from '@/infrastructure/utils/logger.ts';
-import { absentIs } from '@/infrastructure/utils/errors.ts';
+import { rethrowUnlessAbsent } from '@/infrastructure/utils/errors.ts';
 
 /**
  * Which `isLoading`/mutation key `updateProfile` runs under: one per avatar path, and `save` for
@@ -156,12 +156,21 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
      * @param known - The account view a sign-in already answered with: adopted as if just read,
      *  so a sign-in costs no `GET /account`.
      * @returns A promise resolving with the profile, or `undefined` when the
-     *  response carries no payload.
+     *  response carries no payload, or when the person it was asked for left meanwhile (nothing
+     *  is stored, no tracker moves).
      */
     const fetchProfile = (forced = false, known?: AccountView) => {
+        /**
+         * Who was signed in when the read went out. `undefined` (nobody yet, a signup that sets no
+         * viewer) never guards: that answer is the one that publishes the viewer.
+         */
+        const asked = session.viewer?.id;
         return fetchTarget(
             () =>
                 (known ? Promise.resolve(known) : apiGetAccount()).then((view) => {
+                    // A late answer for a person who has since left is nobody's: drop it whole.
+                    if (!known && asked !== undefined && session.viewer?.id !== asked)
+                        return undefined;
                     /**
                      * The cached record is the writable `Account`; the view's two extra members
                      * belong to the session store, and a `PUT` must never send them back.
@@ -175,10 +184,12 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
                      * (`updateProfile`), which is what turns a withdrawal into a pause.
                      */
                     const obs = useObservabilityStore();
+                    const consent = useAnalyticsConsentStore();
+                    // First, so the effective answer below already holds the account's own.
+                    consent.setAccountChoice(payload.analyticsConsent);
                     // The account's own answer rules Umami while signed in, over the guest cookie.
-                    obs.setUmamiConsent(payload.analyticsConsent === true);
+                    obs.setUmamiConsent(consent.effectiveAnswer);
                     obs.setFaroConsent(payload.analyticsConsent === true);
-                    useAnalyticsConsentStore().setAccountChoice(payload.analyticsConsent);
                     /**
                      * Keep the shell's projection in step with the record just loaded, rules
                      * included: a screen that renders before them hides what it should show.
@@ -296,6 +307,8 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
         options?: AxiosRequestConfig
     ) => {
         if (!selectedIdentifier.value) return Promise.reject(new Error('invalid user'));
+        // Who was signed in when the write went out: its answer is dropped for anyone else.
+        const asked = session.viewer?.id;
         /**
          * Listed field by field rather than spread: a `Partial<Account>` can carry `role`,
          * `verifiedAt` or `deletedAt`, and none of those is a user's to send. The two branches
@@ -328,7 +341,7 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
                     : apiUpdateAccount(withImageUrl, options)
                 ).then((data) => {
                     // The projection must not lag the record — same rule as fetchProfile.
-                    publishViewer(data);
+                    if (asked === undefined || session.viewer?.id === asked) publishViewer(data);
                     return data;
                 }),
             /**
@@ -349,8 +362,12 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
              * Refetch rather than trust the local patch: `updateTarget` merges what was SENT, and
              * the server writes facts the patch never carried — a new `pendingEmail`, a processed
              * avatar digest. One extra GET per profile save, for a store that never invents state.
+             * Skipped when the person left meanwhile: as a guest it would be a 401, as another
+             * person it would read their record into this one's save.
              */
-            fetchProfile(true).then(() => result)
+            asked === undefined || session.viewer?.id === asked
+                ? fetchProfile(true).then(() => result)
+                : result
         );
     };
 
@@ -395,7 +412,7 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
         fetchAny(
             () => apiRequestEmailChange({ email }).then(refetchProfile),
             // The same bucket as the resend and cancel buttons: one email change in flight at a time.
-            { key: ['pending-email'], forced: true }
+            { key: ['pending-email', useSessionStore().viewer?.id ?? 'guest'], forced: true }
         );
 
     /**
@@ -412,7 +429,7 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
              * Own bucket so the Resend/Cancel buttons spin apart from the form; `forced` skips the
              * keyed cache a write must never be served from.
              */
-            { key: ['pending-email'], forced: true }
+            { key: ['pending-email', useSessionStore().viewer?.id ?? 'guest'], forced: true }
         );
 
     /**
@@ -427,7 +444,7 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
      */
     const resendPendingEmail = (): Promise<number> =>
         fetchAny(() => apiResendPendingEmail().then(withFreshProfile), {
-            key: ['pending-email'],
+            key: ['pending-email', useSessionStore().viewer?.id ?? 'guest'],
             forced: true
         }).then((payload) => payload?.resendAfter ?? 0);
 
@@ -445,15 +462,20 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
      * @param password - The new password.
      * @param passwordConfirm - Its confirmation.
      * @returns A promise resolving once the API accepts the change and the fresh token is stored.
+     * @throws {Error} `REAUTH_VIEWER_CHANGED` when another person (or nobody) is signed in by the
+     *  time the answer lands: the token is not adopted.
      */
-    const changePassword = (currentPassword: string, password: string, passwordConfirm: string) =>
-        fetchAny(() =>
+    const changePassword = (currentPassword: string, password: string, passwordConfirm: string) => {
+        const asked = session.viewer?.id;
+        return fetchAny(() =>
             apiChangePassword({ currentPassword, password, passwordConfirm })
                 .then((data) => {
+                    if (session.viewer?.id !== asked) throw new Error('REAUTH_VIEWER_CHANGED');
                     credential.adoptSession(data);
                 })
                 .then(refetchProfile)
         );
+    };
 
     /**
      * Spends the emailed verification token. Public — the visitor following the link is not
@@ -585,8 +607,8 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
     const fetchAccountExport = () =>
         fetchAny(() =>
             apiGetAccountExport().catch((error: unknown) => {
-                if (absentIs(error, 404)) return undefined;
-                throw error;
+                rethrowUnlessAbsent(error, 404);
+                return undefined;
             })
         );
 

@@ -1,5 +1,5 @@
 /**
- * `AppAnalyticsConsentBanner` — its three states: hidden while Umami is unconfigured, shown
+ * `AppAnalyticsConsentBanner` — its three states: hidden while neither Umami nor Faro is configured, shown
  * while the guest's choice is `unknown`, and gone again the moment either button is pressed.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -40,12 +40,10 @@ vi.mock('@/infrastructure/analytics-consent.ts', () => ({
 /** Whether the mocked build has a Faro receiver configured. */
 let faroConfigured = false;
 
-/** Whether the mocked build has a Umami website id configured. */
-let umamiConfigured = true;
-
 vi.mock('@/infrastructure/observability/config.ts', () => ({
     readFaroConfig: () => (faroConfigured ? { url: 'http://collector/collect' } : undefined),
-    readUmamiConfig: () => (umamiConfigured ? { websiteId: 'site-1' } : undefined)
+    // No Umami in this browser: the usage sentence must not depend on it.
+    readUmamiConfig: () => undefined
 }));
 
 vi.mock('vue-i18n', async (importOriginal) => {
@@ -60,7 +58,6 @@ const mountBanner = () =>
 beforeEach(() => {
     flagEnabled = true;
     faroConfigured = false;
-    umamiConfigured = true;
     consentChoice.value = 'unknown';
     promptOpen.value = true;
     grant.mockReset();
@@ -68,7 +65,7 @@ beforeEach(() => {
 });
 
 describe('AppAnalyticsConsentBanner', () => {
-    it('renders nothing when Umami is not configured, whatever the choice', () => {
+    it('renders nothing when neither Umami nor Faro is configured, whatever the choice', () => {
         flagEnabled = false;
 
         expect(mountBanner().find('[data-test="analytics-consent-banner"]').exists()).toBe(false);
@@ -80,14 +77,15 @@ describe('AppAnalyticsConsentBanner', () => {
         expect(mountBanner().text()).toContain('analytics-consent.crash-reports');
     });
 
-    it('names the usage statistics only when Umami is configured', () => {
-        expect(mountBanner().text()).toContain('analytics-consent.usage');
+    it('names the usage statistics whatever the browser measures: the yes also reaches the server', () => {
+        const withoutFaro = mountBanner().text();
+        expect(withoutFaro).toContain('analytics-consent.usage');
+        expect(withoutFaro).not.toContain('analytics-consent.crash-reports');
 
-        umamiConfigured = false;
         faroConfigured = true;
-        const faroOnly = mountBanner().text();
-        expect(faroOnly).not.toContain('analytics-consent.usage');
-        expect(faroOnly).toContain('analytics-consent.crash-reports');
+        const withFaro = mountBanner().text();
+        expect(withFaro).toContain('analytics-consent.usage');
+        expect(withFaro).toContain('analytics-consent.crash-reports');
     });
 
     it('says nothing about crash reports when no Faro receiver is configured', () => {

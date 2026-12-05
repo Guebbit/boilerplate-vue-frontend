@@ -24,9 +24,9 @@ import type { NoteEvent } from '../store.ts';
 const { t } = useI18n();
 
 /**
- * The provided pair: the note to read, the mutation to ask for.
+ * The provided note, the mutation to ask for, and the event it is applying right now.
  */
-const { note, changeStatus } = useProvidedNote();
+const { note, changeStatus, busy } = useProvidedNote();
 
 /**
  * Every event a note has, in button order. Which are open is the server's answer, never this
@@ -47,6 +47,8 @@ const openEvents = computed(() => EVENTS.filter((event) => note.value?.actions[e
             :key="event"
             variant="tonal"
             color="primary"
+            :loading="busy === event"
+            :disabled="busy !== undefined && busy !== event"
             :data-test="`note-move-${event}`"
             @click="changeStatus(event)"
         >

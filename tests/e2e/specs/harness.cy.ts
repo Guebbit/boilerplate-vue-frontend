@@ -126,14 +126,14 @@ describe('The journey harness', () => {
 
     describe('the staff accounts', () => {
         it('are all described by the backend', () => {
-            for (const role of ['manager', 'warehouse', 'support', 'operator'] as const)
+            for (const role of ['manager', 'support', 'operator'] as const)
                 cy.accountOf(role).should((account) => {
                     expect(account.email, role).to.equal(`${role}@example.com`);
                 });
         });
 
         it('each sign in through the real form', () => {
-            for (const role of ['manager', 'warehouse', 'support', 'operator'] as const) {
+            for (const role of ['manager', 'support', 'operator'] as const) {
                 cy.loginAs(role);
                 cy.get('[data-test=user-menu]').should('exist');
                 cy.logout();

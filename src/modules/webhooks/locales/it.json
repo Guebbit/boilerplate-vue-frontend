@@ -115,6 +115,7 @@
         "column-created-at": "Creata il",
         "column-subscription": "Sottoscrizione",
         "column-event-type": "Evento",
+        "column-event-id": "Id evento",
         "column-attempt": "Tentativo",
         "column-status": "Stato",
         "column-response-code": "Risposta",
@@ -126,11 +127,15 @@
         "showing": "Visualizzate {shown} di {total}",
         "button-replay": "Ripeti",
         "button-replay-named": "Ripeti la consegna {id}",
+        "button-refresh": "Aggiorna",
         "success-replay": "Consegna ripetuta",
         "duration-ms": "{ms} ms"
     },
     "navigation": {
         "label-webhooks": "Webhook | Webhook",
         "label-webhook-deliveries": "Registro consegne"
+    },
+    "permission-subject": {
+        "WebhookSubscription": "Sottoscrizioni webhook"
     }
 }

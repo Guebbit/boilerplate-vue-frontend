@@ -270,5 +270,43 @@
         "lifetime-title": "La sessione sta per terminare",
         "lifetime-message": "Per la tua sicurezza una sessione ha una durata massima, per quanto tu sia attivo. Questa termina tra {time}. Salva il lavoro ora, poi accedi di nuovo.",
         "button-dismiss": "Salvo il lavoro"
+    },
+    "profile-about": {
+        "title": "Il tuo account",
+        "label-role": "Ruolo",
+        "role-customer": "Cliente",
+        "label-created": "Account creato il",
+        "label-verified": "Email verificata il",
+        "not-verified": "Non verificata",
+        "label-terms": "Termini accettati",
+        "value-terms": "{version}, {date}",
+        "label-analytics": "Consenso alle statistiche",
+        "consent-yes": "Sì",
+        "consent-no": "No",
+        "consent-dated": "{answer}, {date}"
+    },
+    "profile-permissions": {
+        "title": "Cosa puoi fare",
+        "intro": "Cosa il server consente a questo account, solo da leggere. Non concede nulla: ogni azione viene controllata di nuovo quando la fai.",
+        "second-factor": "I tuoi permessi di staff iniziano quando un'app di autenticazione è attiva.",
+        "group-tenant": "In questo sito",
+        "group-platform": "Sull'installazione",
+        "action-own-only": "{action} (solo i tuoi)"
+    },
+    "permission-action": {
+        "read": "leggere",
+        "display": "leggere quelli di tutti",
+        "create": "creare",
+        "update": "modificare",
+        "delete": "eliminare",
+        "ban": "bloccare",
+        "assign": "assegnare ruoli",
+        "export": "esportare",
+        "admin": "amministrare",
+        "override": "correggere a mano",
+        "start": "avviare",
+        "receive": "ricevere",
+        "sweep": "eseguire la pulizia",
+        "checkout": "fare il checkout"
     }
 }

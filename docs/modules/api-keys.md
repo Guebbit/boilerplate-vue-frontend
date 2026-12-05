@@ -22,31 +22,50 @@ detail page — a credential's fields are fixed at mint time.
 
 ## The story
 
-Two screens over three endpoints — smaller than webhooks, because there is no `PATCH`: a
+Two screens over three of the module's four endpoints (they never read one key) — smaller than webhooks, because there is no `PATCH`: a
 credential's name, permissions and expiry are fixed at mint time, so there is nothing to edit and
-no detail page either, since the nine flat fields all fit a list row.
+no detail page either, since a key's fields all fit a list row.
 
 **Minting asks for a fresh session and an expiry.** `POST /api-keys` is a critical step-up, so the
 shared [reauth prompt](./account.md) opens before the mint goes through; the form requires an
-expiry (at most one year ahead, the same bound the server enforces), because a key that never
-expires never gets rotated. The server also revokes a person's keys when they log out everywhere
-or reset their password, which shows up here as `Revoked` rows.
+expiry (in the future and at most one year ahead, the bounds the server enforces), because a key that never
+expires never gets rotated. The server also revokes a person's keys in four cases, which show up
+here as `Revoked` rows: they log out everywhere, they reset their password, they report an email
+change as not theirs, or a staff member loses their last authenticator app.
 
-**Only `admin` holds `apikeys.*` today**, through its declared superset of every tenant key — no
-preset role names an `apikeys` key outright, and there is no wildcard of any kind. `meta.can`
+**The revoke question says what a revoke leaves running, and links to what the key did.** Revoking
+takes the key's access away and nothing else: a webhook it created keeps running, because it belongs
+to the shop. The question says so, and, to a visitor who may read the audit log (`read:AuditLog`),
+adds a link to the audit trail filtered on that key (`audit-credential=sk_<publicPrefix>`). The link
+opens in a new tab, so the question stays open, and its note says an empty list does not prove the key
+is safe (entries are kept for a limited time and ordinary reads are not recorded). The audit route is
+a sibling's, reached by name only when the build ships it (`linkIfRouted`, as the History link does):
+no import, and no link without the route or without the permission. A revoke without
+`read:AuditLog` works as before.
+
+**Only `admin` holds the `ApiKey` rules today**, through its declared superset of every tenant key — no
+preset role names an `ApiKey` rule outright, and there is no wildcard of any kind. `meta.can`
 gates both routes on the rule, the same way every other screen in this app does, so the nav entry
 and both routes simply disappear for anyone else; nothing here hardcodes a role name.
 
 **The permissions field is free text, not a picker.** the `abilities` of `GET /account` publish CASL
-packed rules (`[action, subject]`, wildcards expanded) — but not the permission KEY strings themselves (`display:Product`), which are
-`<family>.<breadth>.<action>` triples this repo has no source for. A `v-combobox` (multiple,
+packed rules (`[action, subject]`, wildcards expanded) — but not the permission KEY strings themselves (`read:User`). The
+generated vocabulary lists every rule id (`PERMISSION_RULE_IDS`) but not which of them a key can use, so a picker would offer
+rules the server refuses. A `v-combobox` (multiple,
 chips, no fixed `:items`) is the honest V1; a `422` naming the refused keys (`details.permissions`) lands on the
 field directly rather than as a toast.
+
+**The list sorts on the server** by creation, expiry or last use (the contract's `ApiKeySort`): a header click
+writes `sort` into the URL and searches again from page 1. It is the list's only criterion, so there is no filter form.
 
 **The secret-reveal modal is shared with `webhooks`, not copied.** Minting a credential returns a
 plaintext secret exactly once, the same shape webhooks' subscription-create/rotate flow already
 had — `src/ui/organisms/SecretRevealModal.vue` is the module-agnostic reveal dialog both modules
-share, with `title`/`intro` as overridable props.
+share, with `title`/`intro` as overridable props and a default slot for what else the caller shows with the
+secret. The key's dialog uses the slot for a curl line that tries the key on `GET /locales`: the one call of the
+API where any valid key answers 200 and an unknown one 401, whatever the key may do (`/config` takes no credential,
+and a call per permission would need a table kept by hand). The line is computed from the held secret, so it
+lives and dies with the dialog and is never stored, logged or put in a URL.
 
 ::: tip Deleting this module
 Nothing outside `src/modules/api-keys/` references it — no store, no schema, no component beyond
@@ -59,7 +78,7 @@ and its line in `src/modules.ts`; the backend module is unaffected.
 State, getters and actions are exactly what the setup function of each store returns: `src/modules/api-keys/store.ts`.
 
 Store `api-keys`, from `store.ts` — one `useStructureCrudApi` instance (search only; there is no
-`get`/`update`, and no filters beyond pagination) behind one `defineStore`. Only what the setup
+`get`/`update`, and no filters beyond the header's sort) behind one `defineStore`. Only what the setup
 function returns is listed — an internal ref is not part of the surface.
 
 ## Screens

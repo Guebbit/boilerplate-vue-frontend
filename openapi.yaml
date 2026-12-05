@@ -404,7 +404,7 @@ paths:
         Registers a language in the dynamic tier so entries can be translated into it.
 
         A language created switched on is served at once: a request in it is answered in
-        it (product text, search, `Content-Language`). The API's own messages have no
+        it (translated text, search, `Content-Language`). The API's own messages have no
         wording of their own in it until a dictionary file is deployed, so each falls back
         to the default language. It carries only the frontend app until one exists.
       operationId: createLocale
@@ -1038,7 +1038,7 @@ paths:
         route, which is the whole point of the flag. A caller holding `display:Locale`
         (staff, or an API key minted with it) is the exception: they get an inactive
         language's dictionary too, so a draft's interface strings can be read before it is
-        switched on; the same caller previews its product text on the product reads.
+        switched on; the same caller previews its translated text on the reads that translate.
 
         Public and cacheable, like every other locale read; a staff answer skips the
         shared cache.
@@ -2000,7 +2000,7 @@ paths:
         This is NOT the liveness probe the container HEALTHCHECK calls (`GET /livez`) or
         the readiness probe a load balancer calls (`GET /readyz`) — this is the detailed,
         authenticated view for a dashboard. `dependencies` performs no I/O: each is read from the connection state its adapter
-        already maintains. `jobs` and `queues` read live.
+        already maintains. `jobs`, `queues` and `outbox` read live.
 
         Requires the operator role (`read:ObservabilitySnapshot`).
       operationId: getObservabilityHealth
@@ -2137,7 +2137,8 @@ paths:
       summary: Metrics overview (JSON)
       description: |
         Key operational metrics derived from Prometheus counters/histograms,
-        returned as structured JSON for dashboard KPI cards and charts.
+        returned as structured JSON for dashboard KPI cards and charts, plus the
+        totals other modules add.
         Requires the operator role (`read:ObservabilitySnapshot`).
       operationId: getObservabilityMetricsOverview
       security:
@@ -2229,6 +2230,12 @@ paths:
             type: string
             format: date-time
           description: Return events strictly after this ISO-8601 timestamp — an exclusive bound
+        - name: until
+          in: query
+          schema:
+            type: string
+            format: date-time
+          description: Return events up to and including this ISO-8601 timestamp — an inclusive bound, so a window that ends at T and one `since` T share no event and miss none
         - $ref: "#/components/parameters/PageParam"
         - $ref: "#/components/parameters/PageSizeParam"
       responses:
@@ -2322,12 +2329,24 @@ paths:
             type: string
             maxLength: 64
           description: Filter by the id of the person whose data the row is about (`subjectId`), which is how "who looked at this person's data" is answered. Only staff reads of a person's record carry one.
+        - name: credential
+          in: query
+          schema:
+            type: string
+            maxLength: 32
+          description: "Filter by the API key behind the entry: its public name, e.g. `sk_a1b2c3d4`. A key made something that outlives it (a webhook) is found this way. Entries are kept for the retention period."
         - name: since
           in: query
           schema:
             type: string
             format: date-time
           description: Return events strictly after this ISO-8601 timestamp — an exclusive bound
+        - name: until
+          in: query
+          schema:
+            type: string
+            format: date-time
+          description: Return events up to and including this ISO-8601 timestamp — an inclusive bound, so a window that ends at T and one `since` T share no event and miss none
         - $ref: "#/components/parameters/PageParam"
         - $ref: "#/components/parameters/PageSizeParam"
       responses:
@@ -2369,6 +2388,57 @@ paths:
         "403":
           - FORBIDDEN
           - SECOND_FACTOR_ENROLLMENT_REQUIRED
+  /account/consultations:
+    get:
+      tags:
+        - Account
+      summary: Who opened my data
+      description: |
+        The caller's own consultations list, the same data as the `consultations` section of
+        the account export, paged and newest first: when staff opened a record about the
+        caller, what kind of record and why. Never the staff member (CJEU C-579/21).
+        It covers the last `windowDays` days, because the audit trail is kept that long and
+        no longer.
+      operationId: listAccountConsultations
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PageSizeParam"
+      responses:
+        "200":
+          description: One page of consultations, newest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditConsultationsPage"
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+            ETag:
+              $ref: "#/components/headers/EntityTag"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: audit-logs
   /antibot/challenge:
     get:
       tags:
@@ -5143,6 +5213,7 @@ paths:
           - REAUTH_REQUIRED
         "403":
           - FORBIDDEN
+          - ROLE_MANAGEMENT_REQUIRED
           - SECOND_FACTOR_ENROLLMENT_REQUIRED
       security:
         - bearerAuth:
@@ -5328,6 +5399,7 @@ paths:
           - REAUTH_REQUIRED
         "403":
           - FORBIDDEN
+          - ROLE_MANAGEMENT_REQUIRED
           - SECOND_FACTOR_ENROLLMENT_REQUIRED
         "409":
           - USER_ALREADY_ACTIVE
@@ -5461,6 +5533,7 @@ paths:
           - REAUTH_REQUIRED
         "403":
           - FORBIDDEN
+          - ROLE_MANAGEMENT_REQUIRED
           - SECOND_FACTOR_ENROLLMENT_REQUIRED
         "409":
           - USER_ERASURE_DUE
@@ -5526,6 +5599,7 @@ paths:
           - REAUTH_REQUIRED
         "403":
           - FORBIDDEN
+          - ROLE_MANAGEMENT_REQUIRED
           - SECOND_FACTOR_ENROLLMENT_REQUIRED
       x-alias-of: deleteUserById
       security:
@@ -6623,7 +6697,7 @@ paths:
         key list itself), which would grant nothing while looking like it grants something.
 
         Minting needs a critically fresh session (`401 REAUTH_REQUIRED`): a key outlives the
-        session that made it. `expiresAt` is required and at most one year ahead, or the
+        session that made it. `expiresAt` is required, in the future and at most one year ahead, or the
         request is refused with 422. The minter is mailed that a key was created, and every
         key a person minted is revoked (and listed to them by mail) when they log out
         everywhere, reset their password or report an email change as not theirs. The keys a staff
@@ -6783,7 +6857,7 @@ paths:
       tags:
         - Notes
       summary: List notes
-      description: Returns the caller's own notes, newest first by default. A caller holding `display:Note` sees everyone's.
+      description: Returns the caller's own notes, newest first by default. A caller holding `display:Note` sees everyone's. `text` matches a note's title and body, and its title in the request's language.
       operationId: listNotes
       security:
         - bearerAuth:
@@ -7521,7 +7595,7 @@ components:
         maxLength: 202
         pattern: ^("[A-Za-z0-9_-]{1,200}"|[A-Za-z0-9_-]{1,200})$
       description: |
-        An opaque, client-generated value (a UUID by convention) that makes a retried write safe. A key belongs to its caller (the account, or the address on a public route): two callers sending the same value never see each other's replies. Repeating this request with the SAME key and the SAME body replays the first response (`Idempotent-Replayed: true`, no repeated write) instead of running it again; the same key with a DIFFERENT body answers 422; a key still being processed by another in-flight request answers 409. A 429 is never stored: every budget refuses before the key is claimed, so a retry after `Retry-After` with the same key runs for real. Omitting the header simply forgoes replay protection — the write still happens normally.
+        An opaque, client-generated value that makes a retried write safe. Use a random id (such as a UUID), a new one for every new write. A key belongs to its caller (the account, or the address on a public route): two callers sending the same value never see each other's replies. All the sessions and credentials of one account are ONE caller: two programs of one person that send the same value with the same request share one answer, and once the first has answered, the second program's write does not run. Repeating this request with the SAME key and the SAME body replays the first response (`Idempotent-Replayed: true`, no repeated write) instead of running it again; the same key with a DIFFERENT body answers 422; a key still being processed by another in-flight request answers 409. A 429 is never stored: every budget refuses before the key is claimed, so a retry after `Retry-After` with the same key runs for real. Omitting the header simply forgoes replay protection — the write still happens normally.
     IfMatchHeader:
       name: If-Match
       in: header
@@ -9310,7 +9384,7 @@ components:
       required:
         - name
       description: |-
-        One lease-guarded job's last observed outcome, read off its `leases` document (`src/infrastructure/persistence/lease.ts`). Absent `lastSuccessAt` means the job has never completed since its lease document was created; absent `lastError` means its most recent attempt did not fail.
+        One scheduled job's last observed outcome, read off its `leases` document (`src/infrastructure/persistence/lease.ts`). Absent `lastSuccessAt` means the job has never completed since its lease document was created; absent `lastError` means its most recent attempt did not fail.
         Not part of `status`, same reasoning as `telemetry`: a job that has not run recently costs staleness, not this instance's ability to serve a request — see docs/reference/ops.md#scheduled-jobs.
       properties:
         name:
@@ -9334,6 +9408,22 @@ components:
         parked:
           type: integer
           minimum: 0
+    ObservabilityHealthOutbox:
+      type: object
+      additionalProperties: false
+      required:
+        - pending
+        - dead
+      description: The domain-event outbox, counted now. Not part of `status`, same reasoning as `jobs`.
+      properties:
+        pending:
+          type: integer
+          minimum: 0
+          description: Domain events waiting to be delivered, retries included.
+        dead:
+          type: integer
+          minimum: 0
+          description: Events parked after the last attempt, which wait for an operator.
     ObservabilityHealth:
       type: object
       additionalProperties: false
@@ -9374,7 +9464,7 @@ components:
           $ref: "#/components/schemas/ObservabilityHealthSystem"
         jobs:
           type: array
-          description: Every lease-guarded job that has attempted to run at least once. See `ObservabilityHealthJob`.
+          description: Every scheduled job that has attempted to run at least once. See `ObservabilityHealthJob`.
           items:
             $ref: "#/components/schemas/ObservabilityHealthJob"
         queues:
@@ -9382,6 +9472,8 @@ components:
           description: Every worker queue's current dead-letter depth. Empty when the queue is disabled or unreachable, never zero-filled — see `ObservabilityHealthQueue`.
           items:
             $ref: "#/components/schemas/ObservabilityHealthQueue"
+        outbox:
+          $ref: "#/components/schemas/ObservabilityHealthOutbox"
         timestamp:
           type: string
           format: date-time
@@ -9398,6 +9490,20 @@ components:
         p95:
           type: number
           description: 95th-percentile latency in ms
+    ObservabilityFigure:
+      type: object
+      additionalProperties: false
+      required:
+        - key
+      description: One total a module adds to the overview, read when the page asks for it.
+      properties:
+        key:
+          type: string
+          description: "`<module>.<name>`, for example `users.total`; unique in the list. Never a closed list: a client labels the keys it knows and shows the others as they are."
+        value:
+          type: integer
+          minimum: 0
+          description: The total. Absent when it could not be read this time, which the server logged. Absent is not zero.
     ObservabilityMetricsSummary:
       type: object
       additionalProperties: false
@@ -9447,22 +9553,11 @@ components:
             signupSuccess:
               type: integer
               minimum: 0
-        business:
-          type: object
-          additionalProperties: false
-          properties:
-            checkoutSuccess:
-              type: integer
-              minimum: 0
-            ordersCreated:
-              type: integer
-              minimum: 0
-            lowStockProducts:
-              type: integer
-              minimum: 0
-            reservedUnits:
-              type: integer
-              minimum: 0
+        figures:
+          type: array
+          description: Totals other modules add to this page, in the order they are registered. Absent when no module adds one.
+          items:
+            $ref: "#/components/schemas/ObservabilityFigure"
         database:
           type: object
           additionalProperties: false
@@ -9501,7 +9596,7 @@ components:
           type: string
         actorCredentialId:
           type: string
-          description: The API key the action was done with. Absent when a person did it themselves.
+          description: The API key the action was done with, or, on a refused key, the key that was presented (only when its secret was right). Absent when a person did it themselves.
         actorRole:
           type: string
           enum:
@@ -9593,6 +9688,46 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AuditEntryItem"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+    AuditConsultation:
+      type: object
+      additionalProperties: false
+      required:
+        - timestamp
+        - targetType
+        - targetId
+        - purpose
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        targetType:
+          type: string
+          description: The kind of record opened, e.g. order.
+        targetId:
+          type: string
+          description: The record opened.
+        purpose:
+          type: string
+          description: Why staff open this kind of record, e.g. handling your order.
+    AuditConsultationsPage:
+      type: object
+      additionalProperties: false
+      required:
+        - windowDays
+        - items
+        - meta
+      description: One page of the caller's consultations, with the window they cover.
+      properties:
+        windowDays:
+          type: integer
+          minimum: 1
+          description: How many days back the list reaches (`NODE_AUDIT_RETENTION_DAYS`).
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditConsultation"
         meta:
           $ref: "#/components/schemas/PaginationMeta"
     AntibotChallengeParameters:
@@ -10561,27 +10696,6 @@ components:
             request:
               type: boolean
               description: "`POST /account/export` would start a new build. `false` while one is `building`: asking then only returns that one."
-    AuditConsultation:
-      type: object
-      additionalProperties: false
-      required:
-        - timestamp
-        - targetType
-        - targetId
-        - purpose
-      properties:
-        timestamp:
-          type: string
-          format: date-time
-        targetType:
-          type: string
-          description: The kind of record opened, e.g. order.
-        targetId:
-          type: string
-          description: The record opened.
-        purpose:
-          type: string
-          description: Why staff open this kind of record, e.g. handling your order.
     AuditConsultations:
       type: object
       additionalProperties: false
@@ -10761,6 +10875,17 @@ components:
         updatedAt:
           type: string
           format: date-time
+        translations:
+          type: object
+          description: The title in the other languages the site is served in, keyed by language tag, where one is stored. Absent when there is none. Never who translated it.
+          additionalProperties:
+            type: object
+            additionalProperties: false
+            required:
+              - title
+            properties:
+              title:
+                type: string
     AccountExportResponse:
       type: object
       additionalProperties: false
@@ -11380,6 +11505,10 @@ components:
           $ref: "#/components/schemas/Id"
         eventType:
           $ref: "#/components/schemas/WebhookEventName"
+        subjectId:
+          allOf:
+            - $ref: "#/components/schemas/Id"
+          description: "The record the event is ordered by: the note or the user itself; the order for an order, payment, return or shipment event. Absent when the caller may not read the event, and on deliveries made before this field."
         attempt:
           type: integer
           minimum: 1
@@ -11499,7 +11628,7 @@ components:
           items:
             type: string
           minItems: 1
-          description: The permission rules this credential was minted with, each spelled `<action>:<Subject>` (`display:Note`). Re-floored against the minter's CURRENT permissions on every request; this is the snapshot taken at mint time.
+          description: The permission rules this credential was minted with, each spelled `<action>:<Subject>` (`read:User`). Re-floored against the minter's CURRENT permissions on every request; this is the snapshot taken at mint time.
         lastUsedAt:
           type: string
           format: date-time
@@ -11554,11 +11683,11 @@ components:
             type: string
             maxLength: 100
           minItems: 1
-          description: The permission rules to mint this credential with, each spelled `<action>:<Subject>` (`read:Note`). Must be a subset of the caller's own current permissions, or the request is refused with 422.
+          description: The permission rules to mint this credential with, each spelled `<action>:<Subject>` (`read:User`). Each must be one of the caller's own current permissions and one a credential can use, or the request is refused with 422.
         expiresAt:
           type: string
           format: date-time
-          description: Required, and at most one year from now (422 beyond it). Once past, the credential is refused exactly like a revoked one.
+          description: Required, in the future, and at most one year from now (422 otherwise). Once past, the credential is refused exactly like a revoked one.
     ApiKeyCreated:
       type: object
       additionalProperties: false

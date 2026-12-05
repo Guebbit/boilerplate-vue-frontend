@@ -23,6 +23,8 @@ import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { Calendar, Clock, FileText, Hash, NotebookPen, User } from 'lucide-vue-next';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
+import { useSessionStore } from '@/infrastructure/session.ts';
+import { linkIfRouted } from '@/kernel/route-link.ts';
 import { useNoteStore } from '../store';
 import { provideNote } from '../provided.ts';
 import NoteStatusActions from '../components/NoteStatusActions.vue';
@@ -54,6 +56,11 @@ const { t } = useI18n();
 const router = useRouter();
 
 /**
+ * The session, for the abilities that gate the translations and history buttons.
+ */
+const session = useSessionStore();
+
+/**
  * Toast dispatcher, used to report every outcome to the visitor.
  */
 const { addMessage } = useNotificationsStore();
@@ -76,6 +83,20 @@ const { watchNote, deleteNote } = useNoteStore();
 const { currentNote } = storeToRefs(useNoteStore());
 
 /**
+ * The note's translations screen; absent when the build has no such screen.
+ */
+const translationsTo = computed(() =>
+    id ? linkIfRouted(router, 'EntityTranslations', { entityType: 'note', id }) : undefined
+);
+
+/**
+ * The audit log filtered on this note; absent when the build has no such screen.
+ */
+const historyTo = computed(() =>
+    id ? linkIfRouted(router, 'AuditLog', undefined, { target: id }) : undefined
+);
+
+/**
  * What a 404 or 403 on the routed record does: the Error page, not a page left on placeholders.
  */
 const onMissingRecord = useMissingRecord();
@@ -91,14 +112,14 @@ watchNote(() => id, { onError: onMissingRecord });
  * `changeStatus` is handed down through provide/inject, so the descendant that renders the buttons
  * never touches the store.
  */
-const { changeStatus, error: statusError } = useNoteTransition(() => id);
+const { changeStatus, busy, error: statusError } = useNoteTransition(() => id);
 
 /**
  * The providing half of the provide/inject pair; `NoteStatusActions` is the injecting half.
  * Reachable by every descendant of this page and by nothing above it, which is the scope the
  * mechanism actually has.
  */
-provideNote({ note: currentNote, changeStatus });
+provideNote({ note: currentNote, changeStatus, busy });
 
 /**
  * Hero heading.
@@ -271,6 +292,30 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                     :to="routerLinkI18n({ name: 'NoteEdit', params: { id } })"
                 >
                     {{ t('note-target-page.button-go-to-edit') }}
+                </v-btn>
+                <v-btn
+                    v-if="translationsTo && session.can('read', 'Translation')"
+                    variant="tonal"
+                    data-test="note-translations"
+                    :to="routerLinkI18n(translationsTo)"
+                >
+                    {{ t('note-target-page.button-translations') }}
+                </v-btn>
+                <v-btn
+                    v-if="currentNote?.status === 'published'"
+                    variant="tonal"
+                    data-test="note-open-public"
+                    :to="routerLinkI18n({ name: 'NotePublished', params: { id: currentNote.id } })"
+                >
+                    {{ t('note-target-page.button-open-public') }}
+                </v-btn>
+                <v-btn
+                    v-if="historyTo && session.can('read', 'AuditLog')"
+                    variant="tonal"
+                    data-test="note-history"
+                    :to="routerLinkI18n(historyTo)"
+                >
+                    {{ t('generic.button-history') }}
                 </v-btn>
                 <v-btn
                     v-if="currentNote?.actions.delete"

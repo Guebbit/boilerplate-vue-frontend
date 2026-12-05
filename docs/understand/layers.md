@@ -216,6 +216,8 @@ A call to the generated client has two homes, and one question picks between the
   advisory check, a preview, a panel mounted twice. Calling `@api` directly is legal here
   (Composable → Client in the diagram above, for one-shot calls only).
 - Never a component or `src/ui` (the lint above).
+- A store ref that holds what a signed-in read answered takes `useResetOnViewerChange`; a keyed
+  resource needs nothing ([When the person changes](./security.md#when-the-person-changes)).
 
 Stores-only would add one-line pass-through actions for state nothing else reads. The standard
 this follows is the same split server-state libraries make: a keyed cache reached by thin

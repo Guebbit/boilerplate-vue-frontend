@@ -22,7 +22,8 @@ describe('Entity translations on a note — the generic admin door', () => {
 
         cy.createNote({ title: `EN ${Date.now()}` }).then(({ id }) => {
             cy.seedNoteTranslations(id, { it: originalItTitle });
-            cy.visit(`/en/locales/translations/note/${id}`);
+            cy.visit(`/en/notes/${id}`);
+            cy.get('[data-test=note-translations]').click();
 
             cy.get('[data-test=translation-tab-it]').click();
             // Scoped to the `it` PANEL: every open locale's fields stay in the DOM, so `:visible` races the tab transition.
@@ -38,6 +39,18 @@ describe('Entity translations on a note — the generic admin door', () => {
             cy.visit(`/it/notes/${id}`);
             cy.contains(editedItTitle).should('exist');
             cy.contains(originalItTitle).should('not.exist');
+        });
+    });
+
+    it('marks a translation outdated once the note’s own title changes', () => {
+        cy.createNote({ title: `EN outdated ${Date.now()}` }).then(({ id }) => {
+            cy.seedNoteTranslations(id, { it: `IT outdated ${Date.now()}` });
+            cy.apiAs('admin', 'PATCH', `/notes/${id}`, { title: `EN changed ${Date.now()}` });
+
+            cy.visit(`/en/locales/translations/note/${id}`);
+            cy.get('[data-test=translation-tab-it]').click();
+
+            cy.get('#translation-panel-it [data-test=entity-translation-outdated]').should('exist');
         });
     });
 

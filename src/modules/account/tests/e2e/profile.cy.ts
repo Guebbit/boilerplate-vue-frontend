@@ -9,7 +9,11 @@
  */
 import { seedAccount } from '../../../../../tests/support/e2e/scenario';
 import { loginDevice } from '../../../../../tests/support/e2e/harness';
-import { expectMailTemplate, mailedLinkUrl } from '../../../../../tests/support/e2e/commands';
+import {
+    byTemplate,
+    expectMailTemplate,
+    mailedLinkUrl
+} from '../../../../../tests/support/e2e/commands';
 
 describe('Profile access', () => {
     it('a guest asking for /profile lands on the login, target remembered', () => {
@@ -49,6 +53,30 @@ const loginFromAnotherDevice = () =>
     loginDevice('user').then((device) =>
         expect(device.token, 'the second session').to.be.a('string')
     );
+
+describe('Profile about and permissions', () => {
+    beforeEach(() => {
+        cy.visit('/en');
+        cy.restore();
+    });
+
+    it('a customer sees when the account was created', () => {
+        cy.loginAs('user');
+        cy.visit('/en/profile');
+
+        // A formatted date carries its year, whatever the locale's order.
+        cy.get('[data-test=profile-about-created]').invoke('text').should('match', /\d{4}/);
+        cy.get('[data-test=profile-permissions]').should('exist');
+    });
+
+    it('a staff role lists what it may do in this site, and no installation group', () => {
+        cy.loginAs('editor');
+        cy.visit('/en/profile');
+
+        cy.get('[data-test=permission-row][data-subject=Note]').should('exist');
+        cy.get('[data-test=permissions-platform]').should('not.exist');
+    });
+});
 
 describe('Profile self-service', () => {
     beforeEach(() => {
@@ -248,6 +276,33 @@ describe('Profile self-service', () => {
             cy.get('[type=password]').should('not.be.disabled').type(seedAccount('user').password);
             cy.get('form').submit();
             cy.url().should('not.include', '/login');
+        });
+
+        it('lets the owner sign in during the grace period and restore the account from the sign-in', () => {
+            cy.skipUnlessMailbox();
+            cy.get('[data-test=profile-delete-account] button').click();
+            cy.get('[data-test=app-dialog-confirm]').click();
+            cy.get('#home-page').should('exist');
+
+            // The same credentials are not refused: the sign-in offers to restore instead.
+            cy.visit('/en/login');
+            cy.get('[type=email]').should('not.be.disabled').type(seedAccount('user').email);
+            cy.get('[type=password]').should('not.be.disabled').type(seedAccount('user').password);
+            cy.get('form').submit();
+            cy.get('#account-restore-challenge-page').should('exist');
+            cy.get('[data-test=account-restore-challenge-restore]').click();
+
+            cy.get('#home-page').should('exist');
+            cy.visit('/en/profile');
+            cy.get('#profile-page').should('exist');
+
+            // The inbox also holds the deletion mail: the restored mail is found by what it says.
+            cy.emailTo(
+                seedAccount('user').email,
+                byTemplate('account.restored', 'Your account is restored')
+            ).then((email) => {
+                expectMailTemplate(email, 'account.restored');
+            });
         });
     });
 });

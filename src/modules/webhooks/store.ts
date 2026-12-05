@@ -16,9 +16,11 @@
  */
 import { computed } from 'vue';
 import { defineStore } from 'pinia';
+import { useSessionStore } from '@/infrastructure/session.ts';
 import { listWebhookSubscriptionsQueryPageSizeMax } from '@api/schemas';
 import { useAsyncAction, useStructureCrudApi } from '@guebbit/vue-toolkit';
 import { queryClient } from '@/infrastructure/query-client.ts';
+import { sortTokensOf } from '@/infrastructure/utils/sort.ts';
 import {
     listWebhookSubscriptions,
     getWebhookSubscription,
@@ -31,7 +33,8 @@ import {
     deleteWebhookSubscriptionSecret,
     listWebhookDeliveries,
     replayWebhookDelivery,
-    listWebhookEvents
+    listWebhookEvents,
+    WebhookSubscriptionSortItem
 } from '@api';
 import { translate } from '@/i18n';
 import { getErrorMessage } from '@/infrastructure/utils/errors.ts';
@@ -50,6 +53,8 @@ interface SubscriptionFilters {
     enabled?: boolean;
     /** Switched off by the failure guard (`true`) or not (`false`). */
     autoDisabled?: boolean;
+    /** The API's JSON:API sort grammar as one CSV, the form a URL holds. */
+    sort?: string;
 }
 
 /** Search criteria for the delivery log — everything but pagination. */
@@ -65,6 +70,17 @@ interface DeliveryFilters {
  * deliveries filter dropdown; acceptable, not worth a special case.
  */
 const MAX_PAGE_SIZE = listWebhookSubscriptionsQueryPageSizeMax;
+
+/**
+ * Settings every subscription write shares: its own bucket, so the target page's buttons
+ * disable apart from reads, and `forced` because a keyed `fetchAny` would be served from cache.
+ * The viewer id is in the key: a one-time secret still in flight for the person who left is
+ * never joined by the next person's call.
+ */
+const writeSettings = () => ({
+    key: ['write', useSessionStore().viewer?.id ?? 'guest'],
+    forced: true
+});
 
 /**
  * Webhook subscriptions, their delivery log, and the event catalogue that feeds both forms.
@@ -122,7 +138,8 @@ export const useWebhooksStore = defineStore('webhooks', () => {
                     page,
                     pageSize,
                     enabled: filters.enabled,
-                    autoDisabled: filters.autoDisabled
+                    autoDisabled: filters.autoDisabled,
+                    sort: sortTokensOf(filters.sort, WebhookSubscriptionSortItem)
                 }).then((r) => ({ items: r.items, totalItems: r.meta.totalItems })),
 
             get: (id) => getWebhookSubscription(id),
@@ -171,12 +188,6 @@ export const useWebhooksStore = defineStore('webhooks', () => {
         );
 
     /**
-     * Settings every subscription write shares: its own bucket, so the target page's buttons
-     * disable apart from reads, and `forced` because a keyed `fetchAny` would be served from cache.
-     */
-    const WRITE_SETTINGS = { key: ['write'], forced: true };
-
-    /**
      * Whether a secret, enable or disable write is in flight.
      */
     const writingSubscription = computed(() => isLoadingSubscriptions(['write']));
@@ -200,7 +211,7 @@ export const useWebhooksStore = defineStore('webhooks', () => {
                     editSubscriptionRecord(record, id);
                     return updated;
                 }),
-            WRITE_SETTINGS
+            writeSettings()
         );
 
     /**
@@ -222,7 +233,7 @@ export const useWebhooksStore = defineStore('webhooks', () => {
                         editSubscriptionRecord(updated, id);
                         return updated;
                     }),
-            WRITE_SETTINGS
+            writeSettings()
         );
 
     /**
@@ -239,7 +250,7 @@ export const useWebhooksStore = defineStore('webhooks', () => {
                     editSubscriptionRecord(updated, id);
                     return updated;
                 }),
-            WRITE_SETTINGS
+            writeSettings()
         );
 
     /**
@@ -254,7 +265,7 @@ export const useWebhooksStore = defineStore('webhooks', () => {
                     editSubscriptionRecord(updated, id);
                     return updated;
                 }),
-            WRITE_SETTINGS
+            writeSettings()
         );
 
     /**

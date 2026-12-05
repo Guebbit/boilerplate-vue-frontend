@@ -35,12 +35,18 @@ misleadingly ordinary-looking domain. Five things about it are worth knowing bef
 **The credential is in here, and the shell asks for it through one declaration.** The credential
 (an access token in `jwt` mode, a held-cookie flag in `cookie` mode: the backend's `NODE_SESSION_MODE`,
 read from `GET /config`) lives in `stores/credential.ts`, with the refresh, the idle and lifetime
-clocks, cross-tab sign-out and every way a session ends. `module.ts` hands the shell the `session` credential
+clocks, cross-tab sign-out and every way a session ends. A sign-out in another tab also makes the page on screen be checked again: a private page goes to Login, a public one stays. An answer asked for by one person is
+dropped when another (or nobody) is signed in by the time it lands: a profile or abilities read
+stores nothing, a re-proof or password change is refused (`REAUTH_VIEWER_CHANGED`) before its token
+is adopted, and the viewer id decides it, since a cross-tab `login` swaps the person with no epoch
+bump. `module.ts` hands the shell the `session` credential
 (`AppModule.session`): the request interceptor, the keepalive, the step-up and the route guard ask it
 through `sessionCredential()`, and a build without this module is a guest everywhere. Who the visitor
 IS (`viewer`, the rules, `isAuth`) stays in `infrastructure/session`, because the router guards read
-it before any domain code runs. The 401 answer is `session-refresh.ts`; the language write is
-`locale-preference.ts`.
+it before any domain code runs. The 401 answer is `session-refresh.ts`, and a request remembers
+who asked it: once another person is there its 401 is final (no prompt, refresh, replay or
+sign-out); the language write is
+`locale-preference.ts`. A profile save answered after its person left does nothing: no toast, no change of language.
 
 **It also owns what the shell used to show for it.** The terms page (`views/TermsPage.vue`, the
 `StaticTerms` route) and its sign-up checkbox share the Terms version; the idle prompt
@@ -52,6 +58,7 @@ terms page shows who runs the site by rendering the `operator-identity` slot, wh
 ends a session (over `credential`, the token and its clocks), `account-profile` owns the editable record once one exists, and `account-sessions`,
 `account-oauth-links`, `account-two-factor` and `account-deletion-restore` each own a panel's own
 slice, and `account-oauth-providers` holds the deployment's provider list — a public fact, not the visitor's.
+The three panels' stores (`account-sessions`, `account-oauth-links`, `account-two-factor`) empty when the person changes, and a read answered out of order or for someone who left never overwrites a newer one.
 A store that outlives its panel would be a cache nobody invalidates.
 
 **Connecting a provider is a signed-in step.** A sign-in with a provider whose email matches an
@@ -86,6 +93,16 @@ because the two sides genuinely have different relationships to the same data.
 The profile page owns a `profile-sections` slot, and panels other modules contribute fill it (`orders` puts the buyer's purchase-hold notice there):
 `addresses` puts the address book there, so a build without that module simply
 has no address section and this module never names it.
+
+Two cards on that page are read-only, from what the server published, with no authority:
+`ProfileAbout` (role, when the account was created and verified, the Terms accepted, the statistics
+answer and its date) reads the loaded profile, and `ProfilePermissions` lists the session's rules
+one line per subject, the actions after it, "your own only" where every rule of that action holds
+for the person's own rows. A subject's name is the owning module's `permission-subject.<Subject>`;
+one nobody worded shows as the contract spells it. The server re-checks every action.
+
+A third card, "who opened my data", fills the same slot from [`observability`](./observability.md#the-story):
+this module does not know it exists.
 
 ## State
 
@@ -179,7 +196,7 @@ sequenceDiagram
 An account in the grace of its own deletion takes a third branch at the same two places (the password
 step, and the second step once the code passed): no session, a `DeletionPending` claim check instead.
 `stores/deletion-restore.ts` holds it, `views/AccountRestoreChallenge.vue` offers "Restore my account"
-or "Leave it deleted", and `POST /account/login/restore` redeems it. An OAuth sign-in lands on
+or "Leave it deleted", and `POST /account/login/restore` redeems it. The `purgeAt` it prints is the moment, in the reader's own zone with its name (`formatDeadline`): a day alone can read later than the real end. An OAuth sign-in lands on
 `?deletionPending=1&purgeAt&expiresAt` and the claim check stays in a cookie the backend reads.
 
 Three rules fall out of that shape and are easy to break:
@@ -214,6 +231,11 @@ refresh at all: a plain 401 ends the session. See [Security](../understand/secur
 So the step-up interceptor is layered _outside_ the refresh one and reads the error **code** before
 the refresh branch can ever run.
 
+A prompt belongs to the person who was signed in when it opened: when the viewer changes or leaves,
+the prompt closes and every parked request gets its own 401 back. A challenge that arrives after its
+asker left (the request was stamped `_askedBy` when it was sent) parks nothing, so the next person's
+password can never replay it.
+
 ```mermaid
 flowchart TD
     R["response error"] --> S{"401 with<br/>REAUTH_REQUIRED?"}
@@ -223,7 +245,7 @@ flowchart TD
     SF --> D["ReauthDialog.vue<br/>one prompt, N parked requests"]
     D -->|password or mailed code proven| RA["reauth store reauth()<br/>adopts the re-minted session"]
     RA --> RP["replay the request once<br/>(_dontRetry)"]
-    D -->|canceled| REJ["normalized rejection"]
+    D -->|canceled, or the person left| REJ["normalized rejection"]
 
     classDef gate fill:#fef3c7,stroke:#d97706,color:#111827;
     classDef ok fill:#ccfbf1,stroke:#0f766e,color:#111827;

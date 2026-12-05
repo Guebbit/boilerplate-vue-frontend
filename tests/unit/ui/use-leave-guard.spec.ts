@@ -118,4 +118,89 @@ describe('useLeaveGuard', () => {
         dispatchEvent(savedEvent);
         expect(savedEvent.defaultPrevented).toBe(false);
     });
+
+    describe('with a `commit` step', () => {
+        /** What `commit` answers: whether anything is still unsaved. */
+        let unsaved: boolean;
+
+        /** The calls `commit` got, and the field it saw focused when it ran. */
+        const commit = vi.fn<() => boolean>();
+
+        /** A field the person was typing in, attached so focus is real. */
+        let field: HTMLInputElement;
+
+        /** The scope of the guarded form under test. */
+        let committed: ReturnType<typeof effectScope>;
+
+        beforeEach(() => {
+            unsaved = true;
+            commit.mockReset();
+            commit.mockImplementation(() => {
+                // The real step blurs the focused cell, which is what saves it.
+                field.blur();
+                return unsaved;
+            });
+            field = document.createElement('input');
+            document.body.append(field);
+            field.focus();
+            committed = effectScope();
+            committed.run(() => useLeaveGuard(dirty, () => signedIn, commit));
+            dirty.value = true;
+        });
+
+        afterEach(() => {
+            committed.stop();
+            field.remove();
+        });
+
+        it('leaves without a question when the commit left nothing unsaved', () => {
+            unsaved = false;
+
+            expect(registered.guard?.()).toBe(true);
+            expect(commit).toHaveBeenCalledTimes(1);
+            expect(confirm).not.toHaveBeenCalled();
+        });
+
+        it('asks once when the commit left something unsaved', async () => {
+            await expect(registered.guard?.()).resolves.toBe(true);
+
+            expect(commit).toHaveBeenCalledTimes(1);
+            expect(confirm).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not call the commit when the form is clean or the session is over', () => {
+            dirty.value = false;
+            expect(registered.guard?.()).toBe(true);
+            dirty.value = true;
+            signedIn = false;
+            expect(registered.guard?.()).toBe(true);
+
+            expect(commit).not.toHaveBeenCalled();
+        });
+
+        it('never calls the commit for a tab close, which asks about all of it', async () => {
+            await nextTick();
+            const event = new Event('beforeunload', { cancelable: true });
+            dispatchEvent(event);
+
+            expect(event.defaultPrevented).toBe(true);
+            expect(commit).not.toHaveBeenCalled();
+        });
+
+        it('gives the focus back to the field the commit blurred when the viewer stays', async () => {
+            answer = false;
+
+            await expect(registered.guard?.()).resolves.toBe(false);
+            await nextTick();
+
+            expect(document.activeElement).toBe(field);
+        });
+
+        it('leaves the focus alone when the viewer leaves', async () => {
+            await expect(registered.guard?.()).resolves.toBe(true);
+            await nextTick();
+
+            expect(document.activeElement).not.toBe(field);
+        });
+    });
 });

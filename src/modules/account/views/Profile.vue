@@ -38,6 +38,8 @@ import ProfileConnectedAccounts from '../components/ProfileConnectedAccounts.vue
 import ProfileDeleteAccount from '../components/ProfileDeleteAccount.vue';
 import ProfileSessions from '../components/ProfileSessions.vue';
 import ProfileExportData from '../components/ProfileExportData.vue';
+import ProfileAbout from '../components/ProfileAbout.vue';
+import ProfilePermissions from '../components/ProfilePermissions.vue';
 import { toRequestBody } from '@/infrastructure/utils/forms.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { useStaleRecord } from '@/infrastructure/utils/use-stale-record.ts';
@@ -260,6 +262,8 @@ const submitForm = () => {
      * both states, so only a keyboard submit reaches here.
      */
     if (!isDirty.value || savingProfile.value) return;
+    // Who is saving: the promise outlives the page, and its tail acts only for this person.
+    const asked = session.viewer?.id;
     clearSaveError();
     clearStale();
     /**
@@ -279,6 +283,7 @@ const submitForm = () => {
     )
         .then((body) => updateProfile(body))
         .then(() => {
+            if (session.viewer?.id !== asked) return;
             /**
              * Re-baseline on what the server now holds: the store refetched it, and a form
              * left dirty against a stale baseline would refuse the next hydration forever.
@@ -293,6 +298,7 @@ const submitForm = () => {
             return applyLanguagePreference(profile.value?.locale);
         })
         .catch((error: unknown) => {
+            if (session.viewer?.id !== asked) return;
             if (handleStaleSave(error)) return;
             applyServerErrors(error, { onUnmapped: () => reportSaveError(error) });
         });
@@ -554,8 +560,10 @@ const cancelPendingEmail = () => {
         </v-card>
 
         <div class="narrow-column mt-6 grid max-w-xl gap-6">
+            <ProfileAbout />
             <ProfileConnectedAccounts />
             <ProfileSessions />
+            <ProfilePermissions />
             <component :is="section" v-for="(section, index) in profileSections" :key="index" />
             <ProfileExportData />
             <ProfileDeleteAccount />

@@ -10,7 +10,7 @@
  * would now fire only on the very first navigation, never again. `router/index.ts`'s `afterEach`
  * is the sole place that still runs it, on every page change.
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { useI18n } from 'vue-i18n';
@@ -32,6 +32,8 @@ import { useCoreStore, useIsLoading, useNotificationsStore } from '@guebbit/vue-
 import { MAIN_CONTENT } from '@/app/router/announcer.ts';
 import { queryClient } from '@/infrastructure/query-client.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
+import { useResetOnViewerChange } from '@/infrastructure/utils/use-reset-on-viewer-change.ts';
+import { useDialogStore } from '@/ui/dialog.ts';
 import { useSlot } from '@/kernel/slots.ts';
 import { linkIfRouted } from '@/kernel/route-link.ts';
 import { enforceRouteAccess } from '@/app/guards/authentications.ts';
@@ -257,10 +259,15 @@ const normalizeAlertType = (type?: string): 'success' | 'info' | 'warning' | 'er
     type === 'success' || type === 'warning' || type === 'error' ? type : 'info';
 
 /**
+ * The session store: who is signed in, read by the replacement watch below.
+ */
+const session = useSessionStore();
+
+/**
  * The session store's own counter, bumped only when a session died on its own (a refresh the
  * server definitively refused) and never on an explicit logout.
  */
-const { expiredSignal, abilitiesSignal } = storeToRefs(useSessionStore());
+const { expiredSignal, abilitiesSignal } = storeToRefs(session);
 
 /**
  * A session that died on its own: say so, then re-enter the current route. A forced `replace` to
@@ -288,6 +295,61 @@ watch(abilitiesSignal, () => {
     // eslint-disable-next-line @typescript-eslint/no-floating-promises -- vue-router reports a failed navigation through router.onError (app/router/index.ts)
     if (verdict) void router.replace(verdict);
 });
+
+/**
+ * Bumped when one person straightforwardly replaces another, and bound as the page's `key`: the
+ * page remounts, so nothing the first person typed, or was shown once (a TOTP secret, an API key),
+ * is still in a component when the second one is looking.
+ */
+const pageOwner = ref(0);
+
+/**
+ * True for one tick while a page the new person may not be on is taken off the screen.
+ */
+const pageLeft = ref(false);
+
+/**
+ * A question asked of the person who left is declined while its page is still there. Registered
+ * before the remount watch below, so it runs first.
+ */
+useResetOnViewerChange(useDialogStore().declineAll);
+
+/**
+ * Leaves a page the person may no longer be on. Unmounted first: its leave guard would otherwise
+ * ask the new person about values that are not theirs.
+ *
+ * @returns `true` when the page is being left.
+ */
+const leaveForbiddenPage = (): boolean => {
+    const verdict = enforceRouteAccess(router.currentRoute.value, router);
+    if (!verdict) return false;
+    pageLeft.value = true;
+    // eslint-disable-next-line @typescript-eslint/no-floating-promises -- vue-router reports a failed navigation through router.onError (app/router/index.ts)
+    void nextTick()
+        .then(() => router.replace(verdict))
+        .finally(() => {
+            pageLeft.value = false;
+        });
+    return true;
+};
+
+/**
+ * One person replaced another with no sign-out in between (a sign-in in another tab): the page is
+ * left if the new person may not be on it, else remounted, and focus goes back to the main region
+ * if the removed page held it. A sign-out or a first sign-in is not a replacement.
+ */
+watch(
+    () => session.viewer?.id,
+    (current, previous) => {
+        if (current === undefined || previous === undefined || leaveForbiddenPage()) return;
+        pageOwner.value += 1;
+        // eslint-disable-next-line @typescript-eslint/no-floating-promises -- nextTick never rejects
+        void nextTick().then(() => {
+            if (document.activeElement === document.body)
+                document.querySelector<HTMLElement>(MAIN_CONTENT)?.focus();
+        });
+    }
+);
 
 /*
  * The layout preloads nothing.
@@ -346,7 +408,7 @@ watch(abilitiesSignal, () => {
             <PageHeader v-if="!customHero && heroTitle" :title="heroTitle" />
 
             <div class="mx-auto w-full max-w-7xl px-4 pb-12" :class="centered && CENTERED_CLASSES">
-                <RouterView />
+                <RouterView v-if="!pageLeft" :key="pageOwner" />
             </div>
         </v-main>
 

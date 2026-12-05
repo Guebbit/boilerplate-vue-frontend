@@ -1,4 +1,4 @@
-// requires-module: notes, users
+// requires-module: notes
 /**
  * @module
  * `canAccess`: the one access rule the router guard, the nav and the History link share. A pure
@@ -20,8 +20,8 @@ const guest = visitor(false);
 /** A signed-in visitor with no rules. */
 const customer = visitor(true);
 
-/** A signed-in visitor who may update locales and read translations. */
-const editor = visitor(true, 'update Locale', 'read Translation');
+/** A signed-in visitor who may update notes and read translations. */
+const editor = visitor(true, 'update Note', 'read Translation');
 
 /** A customer: reads notes, but only their own rows. */
 const rowReader = visitor(true, 'read Note');
@@ -29,8 +29,8 @@ const rowReader = visitor(true, 'read Note');
 /** Staff: reads every row, so holds the staff action `display` beside the plain read. */
 const rowStaff = visitor(true, 'read Note', 'display Note');
 
-/** A signed-in visitor who may also read users. */
-const owner = visitor(true, 'update Locale', 'read Translation', 'read User');
+/** A signed-in visitor who may also administer notes. */
+const owner = visitor(true, 'update Note', 'read Translation', 'admin Note');
 
 describe('canAccess', () => {
     /*
@@ -53,29 +53,31 @@ describe('canAccess', () => {
          * The permission half. A rule always implies a session: rules are published for a caller
          * the server identified, so a stranger is refused before the ability is consulted.
          */
-        ['locale-write', { access: 'auth', can: ['update', 'Locale'] }, guest, false],
-        ['locale-write', { access: 'auth', can: ['update', 'Locale'] }, customer, false],
-        ['locale-write', { access: 'auth', can: ['update', 'Locale'] }, editor, true],
-        ['locale-write', { access: 'auth', can: ['update', 'Locale'] }, owner, true],
+        ['note-write', { access: 'auth', can: ['update', 'Note'] }, guest, false],
+        ['note-write', { access: 'auth', can: ['update', 'Note'] }, customer, false],
+        ['note-write', { access: 'auth', can: ['update', 'Note'] }, editor, true],
+        ['note-write', { access: 'auth', can: ['update', 'Note'] }, owner, true],
         /**
          * The rule is the whole requirement, and holding a DIFFERENT one is not a partial answer:
-         * this is what the old coarse gate got wrong, letting anyone who could edit a locale
-         * reach a screen about accounts.
+         * a visitor who may update notes is still turned away from a screen that needs `admin`.
          */
-        ['user-read', { access: 'auth', can: ['read', 'User'] }, editor, false],
-        ['user-read', { access: 'auth', can: ['read', 'User'] }, owner, true],
+        ['admin-only', { access: 'auth', can: ['admin', 'Note'] }, editor, false],
+        ['admin-only', { access: 'auth', can: ['admin', 'Note'] }, owner, true],
+        // The subject counts too: the same action on another subject is a different rule.
+        ['translation-read', { access: 'auth', can: ['read', 'Translation'] }, rowReader, false],
+        ['translation-read', { access: 'auth', can: ['read', 'Translation'] }, editor, true],
         // A rule with no `access`: still refused for a stranger, on the same reasoning.
-        ['rule-only', { can: ['read', 'User'] }, guest, false],
-        ['rule-only', { can: ['read', 'User'] }, owner, true],
+        ['rule-only', { can: ['admin', 'Note'] }, guest, false],
+        ['rule-only', { can: ['admin', 'Note'] }, owner, true],
         /**
          * `open` is the one exception: a guest passes, and the rule is asked of the signed-in only.
          * So the cart is a guest's, and a signed-in role with no basket is still turned away.
          */
         ['open', { access: 'open' }, guest, true],
         ['open', { access: 'open' }, customer, true],
-        ['open-with-rule', { access: 'open', can: ['update', 'Locale'] }, guest, true],
-        ['open-with-rule', { access: 'open', can: ['update', 'Locale'] }, customer, false],
-        ['open-with-rule', { access: 'open', can: ['update', 'Locale'] }, editor, true],
+        ['open-with-rule', { access: 'open', can: ['update', 'Note'] }, guest, true],
+        ['open-with-rule', { access: 'open', can: ['update', 'Note'] }, customer, false],
+        ['open-with-rule', { access: 'open', can: ['update', 'Note'] }, editor, true],
         /**
          * The staff action: a customer's own-rows `read` opens the plain route and not the
          * `display` one; staff, who hold both, open either.

@@ -18,7 +18,7 @@ import {
 } from '@api';
 import type { MfaChallenge } from '@types';
 import { useAnalyticsConsentStore } from '@/infrastructure/analytics-consent.ts';
-import { useIdempotencyKey } from '@/infrastructure/http/idempotency.ts';
+import { sendKeyed, useIdempotencyKey } from '@/infrastructure/http/idempotency.ts';
 import { useAccountProfileStore } from './profile.ts';
 
 /**
@@ -154,9 +154,9 @@ export const useAccountAuthStore = defineStore('account-auth', () => {
         });
 
     /**
-     * `Idempotency-Key` for `signup` — a network error or a 5xx during the round trip
-     * resends the SAME key on retry, so a lost response never creates two accounts; any other
-     * outcome (success, or a 422 like "email taken") mints a fresh one for the next attempt.
+     * `Idempotency-Key` for `signup`: a lost connection or `IDEMPOTENCY_IN_FLIGHT` resends the
+     * SAME key, so a lost response never creates two accounts; any answer, a 5xx included (or a
+     * 422 like "email taken"), mints a fresh one for the next attempt.
      */
     const signupIdempotencyKey = useIdempotencyKey();
 
@@ -197,25 +197,22 @@ export const useAccountAuthStore = defineStore('account-auth', () => {
         options?: AxiosRequestConfig
     ) =>
         fetchAny(() =>
-            apiSignup(
-                {
-                    email,
-                    username,
-                    password,
-                    passwordConfirm,
-                    termsAccepted,
-                    analyticsConsent
-                },
-                signupIdempotencyKey.withKey(options)
-            )
-                .then(() => {
-                    signupIdempotencyKey.settle();
-                    return undefined;
-                })
-                .catch((error: unknown) => {
-                    signupIdempotencyKey.settle(error);
-                    throw error;
-                })
+            sendKeyed(
+                signupIdempotencyKey,
+                (keyed) =>
+                    apiSignup(
+                        {
+                            email,
+                            username,
+                            password,
+                            passwordConfirm,
+                            termsAccepted,
+                            analyticsConsent
+                        },
+                        keyed
+                    ),
+                options
+            ).then(() => undefined)
         );
 
     /**

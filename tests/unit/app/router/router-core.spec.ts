@@ -1,4 +1,4 @@
-// requires-module: account, notes, site
+// requires-module: notes
 /**
  * Router wiring — the twin of router.spec.ts, for the core cut, which keeps no About, FAQ or
  * Contact route.
@@ -155,7 +155,7 @@ describe('robots meta', () => {
 
     it('marks a route with meta.access as noindex', () =>
         loadRouter().then((router) =>
-            router.push('/en/login').then(() => {
+            router.push('/en/notes').then(() => {
                 expect(robotsContent()).toBe('noindex');
             })
         ));
@@ -169,7 +169,7 @@ describe('robots meta', () => {
 
     it('leaves a public route without one', () =>
         loadRouter().then((router) =>
-            router.push('/en/privacy').then(() => {
+            router.push('/en/notes/published/an-example').then(() => {
                 expect(robotsContent()).toBeNull();
             })
         ));
@@ -177,8 +177,8 @@ describe('robots meta', () => {
     it('removes it again when the visitor goes back to a public route', () =>
         loadRouter().then((router) =>
             router
-                .push('/en/login')
-                .then(() => router.push('/en/legal'))
+                .push('/en/notes')
+                .then(() => router.push('/en/notes/published/an-example'))
                 .then(() => {
                     expect(robotsContent()).toBeNull();
                     expect(document.head.querySelectorAll('meta[name="robots"]')).toHaveLength(0);
@@ -188,7 +188,7 @@ describe('robots meta', () => {
     it('keeps a single tag across several private pages', () =>
         loadRouter().then((router) =>
             router
-                .push('/en/login')
+                .push('/en/notes')
                 .then(() => router.push('/en/error/500'))
                 .then(() => {
                     expect(document.head.querySelectorAll('meta[name="robots"]')).toHaveLength(1);
@@ -215,22 +215,22 @@ describe('unknown routes', () => {
         ));
 
     /**
-     * An address with no locale but a real page's name keeps its path: `/privacy` is the privacy
-     * page under the default locale, not an unsupported locale that falls back to Home.
+     * An address with no locale but a real page's name keeps its path: `/notes` is the notes
+     * list under the default locale, not an unsupported locale that falls back to Home.
      */
     it('keeps the path of a locale-less address for a page the app serves', () =>
         loadRouter().then((router) =>
-            router.push('/privacy?tag=a').then(() => {
-                expect(router.currentRoute.value.name).toBe('StaticPrivacy');
-                expect(router.currentRoute.value.params.locale).not.toBe('privacy');
+            router.push('/notes?tag=a').then(() => {
+                expect(router.currentRoute.value.name).toBe('NotesList');
+                expect(router.currentRoute.value.params.locale).not.toBe('notes');
                 expect(router.currentRoute.value.query.tag).toBe('a');
             })
         ));
 
     it('keeps a deeper locale-less path too', () =>
         loadRouter().then((router) =>
-            router.push('/login/2fa').then(() => {
-                expect(router.currentRoute.value.name).toBe('TwoFactorChallenge');
+            router.push('/notes/published/an-example').then(() => {
+                expect(router.currentRoute.value.name).toBe('NotePublished');
             })
         ));
 
@@ -270,28 +270,6 @@ describe('unknown routes', () => {
                 expect(router.currentRoute.value.params.locale).toBe('en');
             })
         ));
-});
-
-/**
- * The prose pages — the module-owned route records, one naming formula.
- *
- * Worth pinning because the NAME is computed (`'Static' + page[0].toUpperCase() + page.slice(1)`)
- * and every navigation to these pages is by name. An off-by-one in that expression produces
- * `StaticLegal` → `Staticlegal`, which TypeScript cannot see and which fails only as a dead link.
- */
-describe('static prose pages', () => {
-    // Terms lives with `account` and Privacy with `site`: their routes are the modules', spliced in.
-    it.each([
-        ['terms', 'StaticTerms'],
-        ['privacy', 'StaticPrivacy'],
-        ['legal', 'StaticLegal']
-    ])('serves /%s as the route named %s, from its module', (page, name) =>
-        loadRouter().then((router) =>
-            router.push(`/en/${page}`).then(() => {
-                expect(router.currentRoute.value.name).toBe(name);
-            })
-        )
-    );
 });
 
 describe('global auth restore', () => {

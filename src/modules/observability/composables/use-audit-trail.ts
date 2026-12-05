@@ -58,22 +58,25 @@ export const useAuditTrail = (endpoint: AuditEndpoint): UseAuditTrailReturn => {
                       outcome: filters.outcome,
                       /**
                        * `datetime-local` has no timezone of its own; the contract wants a real
-                       * ISO instant. An already-ISO `since` (e.g. re-run from a saved filter)
-                       * round-trips unchanged.
+                       * ISO instant. This goes for both bounds. An already-ISO `since` or
+                       * `until` (e.g. re-run from a saved filter) round-trips unchanged.
                        */
                       since: filters.since ? new Date(filters.since).toISOString() : undefined,
+                      until: filters.until ? new Date(filters.until).toISOString() : undefined,
                       page: filters.page,
                       pageSize: filters.pageSize
                   })
                 : listAuditEntries({
                       ...filters,
                       since: filters.since ? new Date(filters.since).toISOString() : undefined,
+                      until: filters.until ? new Date(filters.until).toISOString() : undefined,
                       /**
-                       * `target` and `flag` exist on the shop trail only. The spread carries
-                       * `flag` as it is: it is absent when none is chosen, and its type is
+                       * `target`, `credential` and `flag` exist on the shop trail only. The spread
+                       * carries `flag` as it is: it is absent when none is chosen, and its type is
                        * `never` on a build whose contract declares no flag.
                        */
-                      target: filters.target || undefined
+                      target: filters.target || undefined,
+                      credential: filters.credential || undefined
                   }),
         {
             fallbackErrorMessage: translate('admin-page.error-load-audit'),
@@ -100,7 +103,7 @@ export const useAuditTrail = (endpoint: AuditEndpoint): UseAuditTrailReturn => {
      * Resolves with nothing: every consumer reads the state refs, and the rejection is already
      * swallowed into `error` by {@link useAsyncAction}.
      *
-     * @param filters - Actor/action/outcome/since/target/flag criteria and the page to read.
+     * @param filters - Actor/action/outcome/since/until/target/credential/flag criteria and the page to read.
      * @returns A promise resolving once `entries`/`total`/`pages`, or `error`, are set.
      */
     const fetchPage = (filters: AdminAuditFilters = {}) => run(filters).then(() => undefined);

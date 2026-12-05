@@ -9,22 +9,27 @@
  * touch the session yet"), so those log in through the real `useAccountAuthStore().login` first, exactly
  * like a real caller would.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
+import { deleteCookie, setCookie } from '@guebbit/js-toolkit';
 
 import { useAccountProfileStore } from '../stores/profile.ts';
 import { useAccountAuthStore } from '../stores/auth.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { useCredentialStore } from '../stores/credential.ts';
 import { orvalMutator } from '@/infrastructure/http';
+import { useAnalyticsConsentStore } from '@/infrastructure/analytics-consent.ts';
+import { useObservabilityStore } from '@/infrastructure/observability/store.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import {
+    contractBody,
     contractRequest,
     parseOrvalFixture
 } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 
 import * as schemas from '@api/schemas';
 import { accountView } from '../../../../tests/support/unit/account-view.ts';
+import type { AccountView } from '@types';
 
 wireModulesIntoCore();
 
@@ -52,10 +57,18 @@ const USER = { id: 'u1', username: 'ada', email: 'ada@example.com', role: 'custo
  */
 let responses: Record<string, unknown>;
 
+/**
+ * Requests still "on the wire", by `METHOD /path`: the answer waits for the promise, so a case
+ * can change who is signed in before it lands. Rebuilt for each test.
+ */
+let held: Record<string, Promise<undefined>>;
+
 vi.mock('@/infrastructure/http', () => ({
     orvalMutator: vi.fn((config: { url: string; method: string }) => {
         const key = `${config.method?.toUpperCase()} ${config.url}`;
-        return Promise.resolve(parseOrvalFixture(config.method, config.url, responses[key]));
+        return (held[key] ?? Promise.resolve()).then(() =>
+            parseOrvalFixture(config.method, config.url, responses[key])
+        );
     })
 }));
 
@@ -68,6 +81,7 @@ const requestedUrls = () =>
 beforeEach(() => {
     setActivePinia(createPinia());
     vi.clearAllMocks();
+    held = {};
     responses = {
         'POST /account/login': { token: 'jwt-token' },
         'GET /account': accountView(USER),
@@ -309,6 +323,28 @@ describe('fetchAccountExport', () => {
                 expect(requestedUrls().at(-1)).toBe('/account/export');
                 expect(data).toEqual(EXPORT);
             }));
+
+    it('answers nothing when there is no export: a 404', () => {
+        vi.mocked(orvalMutator).mockRejectedValueOnce({ status: 404 });
+
+        return useAccountProfileStore()
+            .fetchAccountExport()
+            .then((data) => expect(data).toBeUndefined());
+    });
+
+    it('rejects with that very error for anything but a 404', () => {
+        const failure = { status: 500 };
+        vi.mocked(orvalMutator).mockRejectedValueOnce(failure);
+
+        return useAccountProfileStore()
+            .fetchAccountExport()
+            .then(
+                () => {
+                    throw new Error('fetchAccountExport() should have rejected');
+                },
+                (error: unknown) => expect(error).toBe(failure)
+            );
+    });
 });
 
 describe('downloadAccountExport', () => {
@@ -405,5 +441,224 @@ describe('the self-service actions', () => {
                  */
                 expect(requestedUrls().slice(-3)).toEqual(expect.arrayContaining(['/account']));
             });
+    });
+});
+
+/** How many `GET /account` the transport has seen. */
+const accountReads = () =>
+    vi
+        .mocked(orvalMutator)
+        .mock.calls.filter(
+            ([config]) => config.method?.toUpperCase() === 'GET' && config.url === '/account'
+        ).length;
+
+/**
+ * Holds the answer of one route until the returned `release` runs.
+ *
+ * @param route - the `METHOD /path` key
+ * @returns the function that lets the answer through
+ */
+const hold = (route: string) => {
+    const gate = Promise.withResolvers<undefined>();
+    held[route] = gate.promise;
+    return () => {
+        gate.resolve(undefined);
+    };
+};
+
+/**
+ * Reads the account while the guest cookie says no, and answers what Umami was told.
+ *
+ * @param account - the account's own stored answer, `undefined` for never asked
+ */
+const umamiToldAfterFetch = (account: boolean | undefined) => {
+    setCookie('analyticsConsent', 'denied', { path: '/' });
+    responses['GET /account'] = accountView({ ...USER, analyticsConsent: account });
+    const setUmamiConsent = vi
+        .spyOn(useObservabilityStore(), 'setUmamiConsent')
+        .mockReturnValue(false);
+    return useAccountProfileStore()
+        .fetchProfile(true)
+        .then(() => setUmamiConsent);
+};
+
+/**
+ * What a profile read tells the trackers: Umami follows the account's own answer, over the guest cookie.
+ */
+describe('fetchProfile and the trackers', () => {
+    afterEach(() => deleteCookie('analyticsConsent'));
+
+    it('holds Umami for an account that never answered while the guest cookie says no', () =>
+        umamiToldAfterFetch(undefined).then((spy) => {
+            expect(spy).toHaveBeenCalledWith(false);
+        }));
+
+    it("follows the account's yes over the guest cookie's no", () =>
+        umamiToldAfterFetch(true).then((spy) => {
+            expect(spy).toHaveBeenCalledWith(true);
+        }));
+
+    it('records the account answer before it tells Umami, so Umami reads the effective one', () => {
+        responses['GET /account'] = accountView({ ...USER, analyticsConsent: true });
+        const answerSeen: (boolean | undefined)[] = [];
+        vi.spyOn(useObservabilityStore(), 'setUmamiConsent').mockImplementation(() => {
+            answerSeen.push(useAnalyticsConsentStore().effectiveAnswer);
+            return false;
+        });
+
+        return useAccountProfileStore()
+            .fetchProfile(true)
+            .then(() => {
+                expect(answerSeen).toEqual([true]);
+            });
+    });
+});
+
+/**
+ * An answer asked for by one person, landing when another (or nobody) is there: it is not for
+ * them, so it publishes nothing, moves no tracker and triggers no read as the wrong person.
+ */
+describe('an answer that lands after the person left', () => {
+    /** The person who asked, and the one who takes over. */
+    const A = { id: 'u1', email: 'a@example.com' };
+    const B = { id: 'u2', email: 'b@example.com' };
+
+    describe('fetchProfile', () => {
+        it('stores nothing and moves no tracker when the person signed out meanwhile', () => {
+            responses['GET /account'] = accountView({ ...USER, analyticsConsent: true });
+            useSessionStore().setViewer(A);
+            const release = hold('GET /account');
+
+            const read = useAccountProfileStore().fetchProfile(true);
+            useCredentialStore().clearSession();
+            release();
+
+            return read.then((result) => {
+                expect(result).toBeUndefined();
+                expect(useSessionStore().viewer).toBeUndefined();
+                expect(useAccountProfileStore().profile).toBeUndefined();
+                expect(useAnalyticsConsentStore().effective).toBe('unknown');
+            });
+        });
+
+        it('leaves the next person alone when they signed in meanwhile', () => {
+            useSessionStore().setViewer(A);
+            const release = hold('GET /account');
+
+            const read = useAccountProfileStore().fetchProfile(true);
+            useSessionStore().setViewer(B);
+            release();
+
+            return read.then((result) => {
+                expect(result).toBeUndefined();
+                expect(useSessionStore().viewer?.id).toBe('u2');
+                expect(useAccountProfileStore().profile).toBeUndefined();
+            });
+        });
+
+        it('still publishes a first read, even when a viewer lands meanwhile', () => {
+            const release = hold('GET /account');
+
+            const read = useAccountProfileStore().fetchProfile(true);
+            useSessionStore().setViewer(B);
+            release();
+
+            return read.then(() => {
+                expect(useSessionStore().viewer?.id).toBe('u1');
+                expect(useAccountProfileStore().profile).toMatchObject({ id: 'u1' });
+            });
+        });
+
+        it("never drops a sign-in's own answer (`known`)", () => {
+            useSessionStore().setViewer(A);
+
+            const read = useAccountProfileStore().fetchProfile(
+                true,
+                contractBody<AccountView>(
+                    schemas.GetAccountResponse,
+                    accountView({ ...USER, id: 'u2' })
+                )
+            );
+            useSessionStore().setViewer(B);
+
+            return read.then(() => {
+                expect(useSessionStore().viewer?.id).toBe('u2');
+                expect(useAccountProfileStore().profile).toMatchObject({ id: 'u2' });
+            });
+        });
+    });
+
+    describe('updateProfile', () => {
+        it('resolves with the write but publishes nothing and reads nothing as a guest', () => {
+            const profile = useAccountProfileStore();
+            return profile
+                .fetchProfile(true)
+                .then(() => {
+                    const release = hold('PATCH /account');
+                    const reads = accountReads();
+                    const write = profile.updateProfile({ username: 'ada2' });
+                    useCredentialStore().clearSession();
+                    release();
+                    return write.then((result) => ({ result, reads }));
+                })
+                .then(({ result, reads }) => {
+                    expect(result).toMatchObject({ username: 'ada2' });
+                    expect(useSessionStore().viewer).toBeUndefined();
+                    expect(accountReads()).toBe(reads);
+                });
+        });
+
+        it('publishes nothing and reads nothing as the next person', () => {
+            const profile = useAccountProfileStore();
+            return profile
+                .fetchProfile(true)
+                .then(() => {
+                    const release = hold('PATCH /account');
+                    const reads = accountReads();
+                    const write = profile.updateProfile({ username: 'ada2' });
+                    useSessionStore().setViewer(B);
+                    release();
+                    return write.then(() => reads);
+                })
+                .then((reads) => {
+                    expect(useSessionStore().viewer?.id).toBe('u2');
+                    expect(accountReads()).toBe(reads);
+                });
+        });
+
+        it('still publishes and refetches for the same person', () => {
+            const profile = useAccountProfileStore();
+            return profile.fetchProfile(true).then(() => {
+                const reads = accountReads();
+                return profile.updateProfile({ username: 'ada2' }).then(() => {
+                    expect(accountReads()).toBe(reads + 1);
+                });
+            });
+        });
+    });
+
+    describe('changePassword', () => {
+        it('refuses to adopt the token of the person who left, and reads nothing', () => {
+            useSessionStore().setViewer(A);
+            useCredentialStore().setAccessToken('a-token');
+            const release = hold('POST /account/password');
+            const reads = accountReads();
+
+            const change = useAccountProfileStore().changePassword(
+                'old',
+                'New-secret-1!',
+                'New-secret-1!'
+            );
+            useSessionStore().setViewer(B);
+            useCredentialStore().setAccessToken('b-token');
+            release();
+
+            return expect(change)
+                .rejects.toThrow('REAUTH_VIEWER_CHANGED')
+                .then(() => {
+                    expect(useCredentialStore().accessToken).toBe('b-token');
+                    expect(accountReads()).toBe(reads);
+                });
+        });
     });
 });

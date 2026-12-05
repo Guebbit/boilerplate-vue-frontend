@@ -17,6 +17,24 @@ describe('byTemplate', () => {
     it('lets an inbox email through, which has no template name', () => {
         expect(byTemplate('orders.order-confirm')({ to: 'a@b.c', subject: 's' })).toBe(true);
     });
+
+    it('holds an inbox email to the subject fragment when one is given', () => {
+        const matches = byTemplate('account.restored', 'Your account is restored');
+
+        expect(matches({ to: 'a@b.c', subject: 'Your account is restored' })).toBe(true);
+        expect(matches({ to: 'a@b.c', subject: 'Your deletion is scheduled' })).toBe(false);
+    });
+
+    it('ignores the subject fragment where the email names its template', () => {
+        const matches = byTemplate('account.restored', 'Your account is restored');
+
+        expect(matches({ to: 'a@b.c', subject: 'anything', template: 'account.restored' })).toBe(
+            true
+        );
+        expect(matches({ to: 'a@b.c', subject: 'anything', template: 'account.deletion' })).toBe(
+            false
+        );
+    });
 });
 
 describe('inLocale', () => {

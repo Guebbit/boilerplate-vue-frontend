@@ -97,9 +97,9 @@
         "filter-app-all": "Tutti i app",
         "column-app": "App",
         "table-caption": "Traduzioni per {tag}",
-        "key-named": "{key} — {hint}",
         "button-delete-named": "Elimina {key}",
-        "pagination-label": "Pagine delle traduzioni"
+        "pagination-label": "Pagine delle traduzioni",
+        "error-save-named": "{key} non è stato salvato."
     },
     "locales-dictionary-page": {
         "page-title": "Dizionario",
@@ -138,7 +138,8 @@
         "success-save-named": "Salvato {key} in {language}.",
         "success-remove-named": "Rimosso {key} da {language}.",
         "error-save": "Questa cella non è stata salvata. Riprova.",
-        "pagination-label": "Pagine del dizionario"
+        "pagination-label": "Pagine del dizionario",
+        "error-save-named": "{key} in {language} non è stato salvato."
     },
     "entry-form": {
         "title": "Aggiungi una voce",
@@ -183,5 +184,9 @@
     },
     "navigation": {
         "label-locales": "Lingua | Lingue"
+    },
+    "permission-subject": {
+        "Locale": "Lingue",
+        "Translation": "Traduzioni"
     }
 }

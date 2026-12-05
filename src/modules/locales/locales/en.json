@@ -97,9 +97,9 @@
         "filter-app-all": "Every app",
         "column-app": "App",
         "table-caption": "Translations for {tag}",
-        "key-named": "{key} — {hint}",
         "button-delete-named": "Delete {key}",
-        "pagination-label": "Translation pages"
+        "pagination-label": "Translation pages",
+        "error-save-named": "{key} could not be saved."
     },
     "locales-dictionary-page": {
         "page-title": "Dictionary",
@@ -138,7 +138,8 @@
         "success-save-named": "Saved {key} in {language}.",
         "success-remove-named": "Removed {key} from {language}.",
         "error-save": "This cell could not be saved. Try again.",
-        "pagination-label": "Dictionary pages"
+        "pagination-label": "Dictionary pages",
+        "error-save-named": "{key} in {language} could not be saved."
     },
     "entry-form": {
         "title": "Add an entry",
@@ -183,5 +184,9 @@
     },
     "navigation": {
         "label-locales": "Language | Languages"
+    },
+    "permission-subject": {
+        "Locale": "Languages",
+        "Translation": "Translations"
     }
 }

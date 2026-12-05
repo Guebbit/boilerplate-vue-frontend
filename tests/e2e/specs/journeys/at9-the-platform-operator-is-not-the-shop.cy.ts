@@ -69,12 +69,12 @@ describe('AT9 · The platform operator is not the shop', () => {
     it('the operator reads the incident trail with no addresses and no protected-role rows', () => {
         cy.step('two incidents: a refused sign-in, and support reaching for a staff account');
         refuseALogin();
-        cy.accountInRole('warehouse').then(({ id: warehouseId }) => {
+        cy.accountInRole('manager').then(({ id: managerId }) => {
             loginDevice('support').then((device) => {
                 refusedWith(
                     device,
                     'PATCH',
-                    `/users/${warehouseId}`,
+                    `/users/${managerId}`,
                     { phone: '+39 02 0000 0000' },
                     403,
                     'ROLE_MANAGEMENT_REQUIRED'
@@ -116,7 +116,7 @@ describe('AT9 · The platform operator is not the shop', () => {
                         .apiAs<{ items: AuditRowLike[] }>(
                             'admin',
                             'GET',
-                            `/audit?target=${warehouseId}&pageSize=100`
+                            `/audit?target=${managerId}&pageSize=100`
                         )
                         .then((list) => list?.items ?? []),
                 (rows) =>

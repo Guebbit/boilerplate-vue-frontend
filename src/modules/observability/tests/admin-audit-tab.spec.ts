@@ -14,6 +14,7 @@ import * as schemas from '@api/schemas';
 import AdminAuditTab from '../components/AdminAuditTab.vue';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
+import { EMPTY_VALUE } from '@/infrastructure/utils/formatters.ts';
 import { registerAuditFlags } from '@/kernel/audit-flags';
 import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
@@ -247,8 +248,8 @@ describe('the target and flag filters (shop trail)', () => {
     });
 });
 
-/** One row on `targetType`/`targetId`, with the fields the table needs. */
-const rowOn = (targetType?: string, targetId?: string) => ({
+/** One row on `targetType`/`targetId`, made by an API key when one is named, with the fields the table needs. */
+const rowOn = (targetType?: string, targetId?: string, actorCredentialId?: string) => ({
     actorUserId: 'u1',
     actorRole: 'admin',
     actorScope: 'tenant',
@@ -257,7 +258,8 @@ const rowOn = (targetType?: string, targetId?: string) => ({
     timestamp: '2026-10-18T08:00:00.000Z',
     level: 'info',
     targetType,
-    targetId
+    targetId,
+    actorCredentialId
 });
 
 /** Mounts the shop trail answering `items`. */
@@ -280,7 +282,7 @@ describe('the target column', () => {
 
         return flushPromises().then(() => {
             const cell = wrapper.get('[data-test=audit-target]');
-            expect(cell.text()).toBe('user 6adc8373');
+            expect(cell.text()).toBe('user e46df72f');
             expect(cell.element.tagName).toBe('A');
             expect(cell.attributes('href')).toBe('/en/users/6adc83737c230dfde46df72f');
         });
@@ -385,4 +387,146 @@ describe('list state in the URL', () => {
                 );
             });
     });
+});
+
+describe('the `until` filter', () => {
+    it.each(['platform', 'shop'] as const)('shows the field on the %s trail', (endpoint) => {
+        const wrapper = mountTab({ endpoint });
+
+        return flushPromises().then(() => {
+            expect(wrapper.find('[data-test=filter-until]').exists()).toBe(true);
+        });
+    });
+
+    it('opens filtered on the instant a link names, and reset clears it', () =>
+        router
+            .push('/en/audit?audit-until=2026-09-24T10:00')
+            .then(() => {
+                const wrapper = mountTab({ endpoint: 'platform' });
+                return flushPromises().then(() => {
+                    expect(listObservabilityAuditEntries).toHaveBeenCalledWith(
+                        expect.objectContaining({
+                            until: new Date('2026-09-24T10:00').toISOString()
+                        })
+                    );
+                    vi.mocked(listObservabilityAuditEntries).mockClear();
+                    return wrapper.get('[data-test=search-reset]').trigger('click');
+                });
+            })
+            .then(() => flushPromises())
+            .then(() => {
+                expect(listObservabilityAuditEntries).toHaveBeenLastCalledWith(
+                    expect.objectContaining({ until: undefined })
+                );
+            }));
+});
+
+describe('the API key filter and column (shop trail)', () => {
+    it('sends the key typed in the filter, and no such field exists on the platform trail', () => {
+        const shop = mountTab({ endpoint: 'shop' });
+
+        return flushPromises()
+            .then(() => {
+                vi.mocked(listAuditEntries).mockClear();
+                return shop.get('[data-test=filter-credential] input').setValue('sk_a1b2c3d4');
+            })
+            .then(() => shop.get('form').trigger('submit'))
+            .then(() => flushPromises())
+            .then(() => {
+                expect(listAuditEntries).toHaveBeenCalledWith(
+                    expect.objectContaining({ credential: 'sk_a1b2c3d4', page: 1 })
+                );
+                const platform = mountTab({ endpoint: 'platform' });
+                return flushPromises().then(() => {
+                    expect(platform.find('[data-test=filter-credential]').exists()).toBe(false);
+                    expect(
+                        vi.mocked(listObservabilityAuditEntries).mock.lastCall?.[0]
+                    ).not.toHaveProperty('credential');
+                });
+            });
+    });
+
+    it('shows the key behind a row in its own column, and a dash for a row a person made', () => {
+        const wrapper = mountWith([rowOn(undefined, undefined, 'sk_a1b2c3d4'), rowOn()]);
+
+        return flushPromises().then(() => {
+            const cells = wrapper.findAll('[data-test=audit-credential]');
+            expect(cells).toHaveLength(1);
+            expect(cells[0]?.text()).toBe('sk_a1b2c3d4');
+            expect(wrapper.text()).toContain('Via key');
+            // The person's row has no key: its cell in that column is the dash, not a blank.
+            const columnIndex = wrapper
+                .findAll('th')
+                .findIndex((header) => header.text() === 'Via key');
+            const bodyRows = wrapper.findAll('tbody tr');
+            expect(bodyRows[0]?.findAll('td')[columnIndex]?.text()).toBe('sk_a1b2c3d4');
+            expect(bodyRows[1]?.findAll('td')[columnIndex]?.text()).toBe(EMPTY_VALUE);
+        });
+    });
+
+    it('has no such column on the platform trail', () => {
+        const wrapper = mountTab({ endpoint: 'platform' });
+
+        return flushPromises().then(() => {
+            expect(wrapper.text()).not.toContain('Via key');
+        });
+    });
+
+    it('cuts a pasted whole key to its public name before the URL and the request', () => {
+        // A paste often starts with a space and ends with a newline.
+        const wholeKey = ` sk_a1b2c3d4_${'x'.repeat(43)}\n`;
+        const wrapper = mountTab({ endpoint: 'shop' });
+
+        return flushPromises()
+            .then(() => {
+                vi.mocked(listAuditEntries).mockClear();
+                return wrapper.get('[data-test=filter-credential] input').setValue(wholeKey);
+            })
+            .then(() => wrapper.get('form').trigger('submit'))
+            .then(() => flushPromises())
+            .then(() => {
+                expect(listAuditEntries).toHaveBeenCalledWith(
+                    expect.objectContaining({ credential: 'sk_a1b2c3d4' })
+                );
+                expect(router.currentRoute.value.query['audit-credential']).toBe('sk_a1b2c3d4');
+                expect(router.currentRoute.value.fullPath).not.toContain('xxxx');
+                expect(wrapper.get('[data-test=filter-credential] input').element).toHaveProperty(
+                    'value',
+                    'sk_a1b2c3d4'
+                );
+            });
+    });
+
+    it('keeps only the name of a whole key a link carried', () =>
+        router
+            .push(`/en/audit?audit-credential=sk_a1b2c3d4_${'x'.repeat(43)}`)
+            .then(() => {
+                mountTab({ endpoint: 'shop' });
+                return flushPromises();
+            })
+            .then(() => {
+                expect(listAuditEntries).toHaveBeenCalledWith(
+                    expect.objectContaining({ credential: 'sk_a1b2c3d4' })
+                );
+            }));
+
+    it('opens filtered on the key a link names, and reset clears it', () =>
+        router
+            .push('/en/audit?audit-credential=sk_a1b2c3d4')
+            .then(() => {
+                const wrapper = mountTab({ endpoint: 'shop' });
+                return flushPromises().then(() => {
+                    expect(listAuditEntries).toHaveBeenCalledWith(
+                        expect.objectContaining({ credential: 'sk_a1b2c3d4' })
+                    );
+                    vi.mocked(listAuditEntries).mockClear();
+                    return wrapper.get('[data-test=search-reset]').trigger('click');
+                });
+            })
+            .then(() => flushPromises())
+            .then(() => {
+                expect(listAuditEntries).toHaveBeenLastCalledWith(
+                    expect.objectContaining({ credential: undefined })
+                );
+            }));
 });

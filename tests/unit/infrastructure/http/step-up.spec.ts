@@ -32,6 +32,8 @@ interface LoggedRequest {
 interface Scenario {
     /** Whether `/checkout` still demands a fresh session. Flipped to `false` mid-test to simulate a successful reauth having rotated the session server-side. */
     requiresReauth: boolean;
+    /** When set, `/checkout` waits for it before answering: a challenge still on the wire. */
+    hold?: Promise<undefined>;
 }
 
 /** Every request the stub server has seen, in order. */
@@ -61,7 +63,9 @@ const handlers = [
     http.post(`${API}/checkout`, ({ request }) => {
         const authorization = request.headers.get('authorization') ?? undefined;
         requestLog.push({ route: 'POST /checkout', authorization });
-        return scenario.requiresReauth ? reauthRequired() : HttpResponse.json({ orderId: 'o1' });
+        const answer = () =>
+            scenario.requiresReauth ? reauthRequired() : HttpResponse.json({ orderId: 'o1' });
+        return scenario.hold ? scenario.hold.then(answer) : answer();
     }),
     // A route that refuses everyone with a plain 401: nothing to step up, nothing to refresh.
     http.get(`${API}/orders`, () => {
@@ -298,5 +302,161 @@ describe('the step-up flow in cookie mode', () => {
                         expect(session.expiredSignal).toBe(0);
                     });
             });
+    });
+});
+
+/**
+ * Holds the next `/checkout` answers until the returned function runs: a challenge still on the wire.
+ *
+ * @returns the function that lets the held answers go
+ */
+const holdCheckout = () => {
+    const gate = Promise.withResolvers<undefined>();
+    scenario.hold = gate.promise;
+    return () => {
+        gate.resolve(undefined);
+    };
+};
+
+/** The person whose request is parked or on the wire. */
+const A = { id: 'A', email: 'a@x.test' };
+
+/** The person who takes over from {@link A}. */
+const B = { id: 'B', email: 'b@x.test' };
+
+/**
+ * A request stamped for one person, answered under another: the prompt belongs to whoever asked,
+ * and a challenge that arrives once they are gone is nobody's to answer.
+ */
+describe('the step-up flow when the person changes', () => {
+    it('answers a parked request with its own 401 when its person leaves, and closes the prompt', () => {
+        useSessionStore().setViewer(A);
+
+        return loadHttp().then(({ orvalMutator }) => {
+            const pending = orvalMutator({ url: '/checkout', method: 'POST', data: {} });
+
+            return waitForPrompt()
+                .then(() => {
+                    useSessionStore().setViewer(undefined);
+                    return expect(pending).rejects.toMatchObject({
+                        errors: [{ code: 'REAUTH_REQUIRED' }]
+                    });
+                })
+                .then(() => {
+                    expect(useReauthPromptStore().isOpen).toBe(false);
+                    expect(timesRequested()).toBe(1);
+                });
+        });
+    });
+
+    it("opens a NEW prompt for the next person's own challenge and replays only their request", () => {
+        useSessionStore().setViewer(A);
+
+        return loadHttp().then(({ orvalMutator }) => {
+            const asA = orvalMutator({ url: '/checkout', method: 'POST', data: {} });
+
+            return waitForPrompt()
+                .then(() => {
+                    useSessionStore().setViewer(B);
+                    return expect(asA).rejects.toMatchObject({ status: 401 });
+                })
+                .then(() => {
+                    expect(useReauthPromptStore().isOpen).toBe(false);
+                    const asB = orvalMutator({ url: '/checkout', method: 'POST', data: {} });
+                    return waitForPrompt().then(() => {
+                        scenario.requiresReauth = false;
+                        useReauthPromptStore().resolveStepUp();
+                        return asB;
+                    });
+                })
+                .then(() => {
+                    // A's one request, B's request and B's replay: nothing of A's went again.
+                    expect(timesRequested()).toBe(3);
+                });
+        });
+    });
+
+    it('leaves the prompt open when the same person is set again', () => {
+        useSessionStore().setViewer(A);
+
+        return loadHttp().then(({ orvalMutator }) => {
+            const pending = orvalMutator({ url: '/checkout', method: 'POST', data: {} });
+
+            return waitForPrompt().then(() => {
+                useSessionStore().setViewer({ ...A, role: 'manager' });
+                return Promise.resolve().then(() => {
+                    expect(useReauthPromptStore().isOpen).toBe(true);
+                    scenario.requiresReauth = false;
+                    useReauthPromptStore().resolveStepUp();
+                    return pending;
+                });
+            });
+        });
+    });
+
+    it("does not replay the first person's request when the prompt is resolved in the same tick as the switch", () => {
+        useSessionStore().setViewer(A);
+
+        return loadHttp().then(({ orvalMutator }) => {
+            const pending = orvalMutator({ url: '/checkout', method: 'POST', data: {} });
+
+            return waitForPrompt().then(() => {
+                // The viewer watcher has not run yet when B's proof resolves the prompt.
+                useSessionStore().setViewer(B);
+                scenario.requiresReauth = false;
+                useReauthPromptStore().resolveStepUp();
+                return expect(pending)
+                    .rejects.toMatchObject({ errors: [{ code: 'REAUTH_REQUIRED' }] })
+                    .then(() => {
+                        expect(timesRequested()).toBe(1);
+                    });
+            });
+        });
+    });
+
+    it.each([
+        ['another person', B],
+        ['nobody', undefined]
+    ])('opens no prompt for a challenge that arrives once %s is signed in', (_who, next) => {
+        useSessionStore().setViewer(A);
+        const release = holdCheckout();
+
+        return loadHttp().then(({ orvalMutator }) => {
+            const pending = orvalMutator({ url: '/checkout', method: 'POST', data: {} });
+
+            // The request interceptor stamps asynchronously: switch once the request is at the server.
+            return vi
+                .waitFor(() => expect(timesRequested()).toBe(1))
+                .then(() => {
+                    useSessionStore().setViewer(next);
+                    release();
+                    return expect(pending).rejects.toMatchObject({ status: 401 });
+                })
+                .then(() => {
+                    expect(useReauthPromptStore().isOpen).toBe(false);
+                    expect(timesRequested()).toBe(1);
+                });
+        });
+    });
+
+    it('opens nothing when the next person signs in after the held challenge was refused', () => {
+        useSessionStore().setViewer(A);
+        const release = holdCheckout();
+
+        return loadHttp().then(({ orvalMutator }) => {
+            const pending = orvalMutator({ url: '/checkout', method: 'POST', data: {} });
+
+            return vi
+                .waitFor(() => expect(timesRequested()).toBe(1))
+                .then(() => {
+                    useSessionStore().setViewer(undefined);
+                    release();
+                    return expect(pending).rejects.toMatchObject({ status: 401 });
+                })
+                .then(() => {
+                    useSessionStore().setViewer(B);
+                    expect(useReauthPromptStore().isOpen).toBe(false);
+                });
+        });
     });
 });

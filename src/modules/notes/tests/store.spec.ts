@@ -22,6 +22,7 @@ import {
 
 import * as schemas from '@api/schemas';
 import { asStub } from '../../../../tests/support/stub.ts';
+import { keyedWriteCases } from '../../../../tests/support/unit/keyed-write-cases.ts';
 
 wireModulesIntoCore();
 
@@ -187,20 +188,19 @@ describe('useNoteStore', () => {
                     expect(keyOfLastRequest()).toBeTruthy();
                 }));
 
-        it('resends the same key after a network error, and a fresh one after a 4xx', () => {
-            const store = useNoteStore();
-            vi.mocked(orvalMutator).mockRejectedValueOnce(new Error('network down'));
+        it('keeps the caller’s request options beside the header', () => {
+            const onUploadProgress = vi.fn();
 
-            return store
-                .createNote({ title: 'A title', body: 'A body' })
-                .catch(() => undefined)
+            return useNoteStore()
+                .createNote({ title: 'A title', body: 'A body' }, { onUploadProgress })
                 .then(() => {
-                    const first = keyOfLastRequest();
-                    return store.createNote({ title: 'A title', body: 'A body' }).then(() => {
-                        expect(keyOfLastRequest()).toBe(first);
-                    });
+                    const [, options] = vi.mocked(orvalMutator).mock.calls.at(-1) ?? [];
+                    expect(options).toMatchObject({ onUploadProgress });
+                    expect(keyOfLastRequest()).toBeTruthy();
                 });
         });
+
+        keyedWriteCases(() => useNoteStore().createNote({ title: 'A title', body: 'A body' }));
     });
 
     describe('transitionNote', () => {

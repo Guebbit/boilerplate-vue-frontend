@@ -1,4 +1,4 @@
-// requires-module: account, users
+// requires-module: notes
 /**
  * Unit tests for the client-side upload limits.
  *
@@ -120,7 +120,7 @@ describe('imageUploadSchema', () => {
 
     /**
      * The thunk contract every schema in this app keeps: one module-scope object, parsed twice,
-     * in two languages, with nothing rebuilt in between. See `@/modules/users/schemas.ts`.
+     * in two languages, with nothing rebuilt in between. See `@/modules/notes/schemas.ts`.
      */
     it('follows the active locale from the same schema object', () => {
         expect(messagesOf(fileOfSize(1024, 'image/gif'))).toEqual([

@@ -18,6 +18,7 @@ import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { orvalMutator } from '@/infrastructure/http';
 import { useSessionStore } from '@/infrastructure/session.ts';
+import { formatDateTime, formatDeadline } from '@/infrastructure/utils/formatters.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { emitOn } from '../../../../tests/support/unit/mounted-vm.ts';
 import {
@@ -237,5 +238,128 @@ describe('User (detail page)', () => {
                     vi.mocked(orvalMutator).mock.calls.some(([config]) => config.method === 'PATCH')
                 ).toBe(false);
             });
+    });
+});
+
+describe('User (detail page) — the account state staff see', () => {
+    /** Every state tile the page can show, by its `data-test`. */
+    const TILES = [
+        'user-verified',
+        'user-locale',
+        'user-erases-on',
+        'user-two-factor-since',
+        'user-terms',
+        'user-analytics-consent'
+    ];
+
+    /**
+     * Which of {@link TILES} the page renders.
+     *
+     * @param wrapper - the mounted page
+     * @returns the `data-test` of each tile found, in page order
+     */
+    const shownTiles = (wrapper: ReturnType<typeof mountPage>) =>
+        TILES.filter((tile) => wrapper.find(`[data-test=${tile}]`).exists());
+
+    it('shows every tile with its value on a full record', () => {
+        queueGetResponses(
+            aUser({
+                id: 'u1',
+                updatedAt: '2026-03-01T10:00:00.000Z',
+                verifiedAt: '2026-01-02T10:00:00.000Z',
+                locale: 'it',
+                purgeAt: '2026-12-31T10:00:00.000Z',
+                twoFactorEnabledAt: '2026-02-01T10:00:00.000Z',
+                termsAcceptedAt: '2026-01-03T10:00:00.000Z',
+                termsVersion: 'v3',
+                analyticsConsent: false,
+                analyticsConsentAt: '2026-01-04T10:00:00.000Z'
+            })
+        );
+        const wrapper = mountPage();
+
+        return flushPromises().then(() => {
+            expect(shownTiles(wrapper)).toEqual(TILES);
+            expect(wrapper.get('[data-test=user-verified]').text()).not.toContain(
+                i18n.global.t('user-target-page.value-not-verified')
+            );
+            expect(wrapper.get('[data-test=user-locale]').text()).toContain(
+                i18n.global.t('generic.it')
+            );
+            expect(wrapper.get('[data-test=user-verified]').text()).toContain(
+                formatDateTime('2026-01-02T10:00:00.000Z')
+            );
+            expect(wrapper.get('[data-test=user-erases-on]').text()).toContain(
+                formatDeadline('2026-12-31T10:00:00.000Z')
+            );
+            expect(wrapper.get('[data-test=user-two-factor-since]').text()).toContain(
+                formatDateTime('2026-02-01T10:00:00.000Z')
+            );
+            expect(wrapper.get('[data-test=user-terms]').text()).toContain('v3');
+            expect(wrapper.get('[data-test=user-terms]').text()).toContain(
+                formatDateTime('2026-01-03T10:00:00.000Z')
+            );
+            // A refusal is dated too: it reads as the answer, never as "agreed on".
+            const consent = wrapper.get('[data-test=user-analytics-consent]').text();
+            expect(consent).toContain(i18n.global.t('user-target-page.value-consent-no'));
+            expect(consent).toContain(formatDateTime('2026-01-04T10:00:00.000Z'));
+        });
+    });
+
+    /** A language the API added at runtime has no `generic.<code>` entry: it reads as a name, never the raw key. */
+    it('names a language that has no dictionary entry, never the raw key', () => {
+        queueGetResponses(aUser({ id: 'u1', updatedAt: '2026-03-01T10:00:00.000Z', locale: 'fr' }));
+        const wrapper = mountPage();
+
+        return flushPromises().then(() => {
+            const text = wrapper.get('[data-test=user-locale]').text();
+            expect(text).not.toContain('generic.fr');
+            expect(text).toContain('French');
+        });
+    });
+
+    it('shows only "Not verified" on a bare record', () => {
+        queueGetResponses(aUser({ id: 'u1', updatedAt: '2026-03-01T10:00:00.000Z' }));
+        const wrapper = mountPage();
+
+        return flushPromises().then(() => {
+            expect(shownTiles(wrapper)).toEqual(['user-verified']);
+            expect(wrapper.get('[data-test=user-verified]').text()).toContain(
+                i18n.global.t('user-target-page.value-not-verified')
+            );
+        });
+    });
+
+    /**
+     * The list's partial row has no `updatedAt`: before the full record lands, a verified user
+     * must not flash "Not verified".
+     */
+    it('shows no verified tile until the full record has landed', () => {
+        queueGetResponses(aUser({ id: 'u1', purgeAt: '2026-12-31T10:00:00.000Z' }));
+        const wrapper = mountPage();
+
+        return flushPromises().then(() => {
+            expect(shownTiles(wrapper)).toEqual(['user-erases-on']);
+        });
+    });
+
+    it('shows no tile for a private field the staff reader is not meant to see', () => {
+        queueGetResponses(
+            aUser({
+                id: 'u1',
+                updatedAt: '2026-03-01T10:00:00.000Z',
+                pendingEmail: 'secret-new@example.com',
+                phone: '+15550100',
+                website: 'https://ada.example.com'
+            })
+        );
+        const wrapper = mountPage();
+
+        return flushPromises().then(() => {
+            const text = wrapper.text();
+            expect(text).not.toContain('secret-new@example.com');
+            expect(text).not.toContain('+15550100');
+            expect(text).not.toContain('ada.example.com');
+        });
     });
 });

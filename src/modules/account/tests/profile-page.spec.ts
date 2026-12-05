@@ -25,6 +25,9 @@ import {
     parseOrvalFixture
 } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
+import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
+import { useNotificationsStore } from '@guebbit/vue-toolkit';
+import { asStub } from '../../../../tests/support/stub.ts';
 import { accountView } from '../../../../tests/support/unit/account-view.ts';
 
 wireModulesIntoCore();
@@ -125,6 +128,8 @@ const mountProfile = (contributions: Component[] = []) =>
                 ProfileTwoFactor: true,
                 ProfileConnectedAccounts: true,
                 ProfileSessions: true,
+                ProfileAbout: true,
+                ProfilePermissions: true,
                 ProfileExportData: true,
                 ProfileDeleteAccount: true
             }
@@ -510,4 +515,80 @@ describe('the profile-sections slot', () => {
             expect(wrapper.find('[data-test=contributed-panel]').exists()).toBe(false);
         });
     });
+});
+
+/**
+ * Signs a person in, so the page knows who is saving.
+ *
+ * @param id - the viewer's id
+ */
+const become = (id: string) =>
+    useSessionStore().setViewer(asStub<SessionViewer>({ id, email: `${id}@x.y` }));
+
+/**
+ * Starts a save the server holds back.
+ *
+ * @returns the held answer, the page and the route's `replace` spy
+ */
+const startHeldSave = () => {
+    responses['GET /account'] = accountView({ ...USER, id: 'a' });
+    become('a');
+    const held = Promise.withResolvers<unknown>();
+    const replace = vi.spyOn(router, 'replace');
+    const wrapper = mountProfile();
+
+    return flushPromises()
+        .then(() => {
+            vi.mocked(orvalMutator).mockImplementationOnce(() => held.promise);
+            replace.mockClear();
+            return wrapper.get('input[type=tel]').setValue('+1 555 0100');
+        })
+        .then(() => wrapper.get('form').trigger('submit'))
+        .then(() => ({ held, wrapper, replace }));
+};
+
+/**
+ * A save is a promise that outlives the page: when the person who pressed it has left, its answer
+ * is for nobody here, and must not toast, re-baseline the form or move the route for the next person.
+ */
+describe('a save answered after the person changed', () => {
+    it('toasts and follows the saved language when the same person is still here', () =>
+        startHeldSave().then(({ held, replace }) => {
+            responses['GET /account'] = accountView({ ...USER, id: 'a', locale: 'it' });
+            held.resolve(parseOrvalFixture('PATCH', '/account', { ...USER, id: 'a' }));
+
+            return flushPromises().then(() => {
+                expect(useNotificationsStore().messages).toHaveLength(1);
+                expect(replace).toHaveBeenCalled();
+            });
+        }));
+
+    it('does nothing when it resolves for someone else: no toast, no new language, still dirty', () =>
+        startHeldSave().then(({ held, wrapper, replace }) => {
+            responses['GET /account'] = accountView({ ...USER, id: 'b', locale: 'it' });
+            become('b');
+            held.resolve(parseOrvalFixture('PATCH', '/account', { ...USER, id: 'b' }));
+
+            return flushPromises().then(() => {
+                expect(useNotificationsStore().messages.map(({ message }) => message)).toEqual([]);
+                expect(replace).not.toHaveBeenCalled();
+                expect(wrapper.get('button[type=submit]').attributes('disabled')).toBeUndefined();
+            });
+        }));
+
+    it.each([
+        ['a 422', aProblem(422, [{ code: 'VALIDATION_FAILED', message: 'Invalid' }])],
+        ['a 412', aProblem(412, [{ code: 'PRECONDITION_FAILED', message: 'Stale' }])]
+    ])('shows nothing when %s arrives for someone else', (_name, problem) =>
+        startHeldSave().then(({ held, wrapper }) => {
+            responses['GET /account'] = accountView({ ...USER, id: 'b' });
+            become('b');
+            held.reject(problem);
+
+            return flushPromises().then(() => {
+                expect(wrapper.find('[data-test=profile-form-error]').exists()).toBe(false);
+                expect(wrapper.find('[data-test=profile-reload-latest]').exists()).toBe(false);
+            });
+        })
+    );
 });

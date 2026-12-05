@@ -7,6 +7,7 @@
  */
 import { DIALOG_MAX_WIDTH } from '@/ui/organisms/dialog-width.ts';
 import { computed, useId } from 'vue';
+import { RouterLink } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { useI18n } from 'vue-i18n';
 import { useFullscreenDialog } from '@/ui/composables/use-fullscreen-dialog.ts';
@@ -92,6 +93,21 @@ useReturnFocus(() => isOpen.value);
             <v-card-title v-if="current.title" :id="titleId">{{ current.title }}</v-card-title>
             <v-card-text :id="messageId" data-test="app-dialog-message">
                 {{ current.message }}
+            </v-card-text>
+            <!-- Outside `messageId`, so the dialog's name and description stay the question. -->
+            <v-card-text v-if="current.link" class="pt-0">
+                <RouterLink
+                    :to="current.link.to"
+                    target="_blank"
+                    rel="noopener"
+                    class="inline-flex min-h-11 items-center text-link underline sm:min-h-0"
+                    data-test="app-dialog-link"
+                >
+                    {{ current.link.label }}
+                </RouterLink>
+                <p class="m-0 mt-2 text-sm opacity-muted" data-test="app-dialog-link-note">
+                    {{ current.link.note }}
+                </p>
             </v-card-text>
             <v-card-actions>
                 <v-spacer />

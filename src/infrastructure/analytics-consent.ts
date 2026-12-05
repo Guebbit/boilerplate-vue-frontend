@@ -5,8 +5,9 @@
  * `getCookie`/`setCookie`, already a dependency here, rather than a new one or `localStorage`.
  * Gated by Umami or Faro being configured (`isAnalyticsConsentEnabled`): the banner, the footer link
  * and `http/interceptors.ts`'s `Analytics-Consent` header all follow it. The answer also drives
- * Umami (it loads only after `granted`, a withdrawal silences it), Faro (it loads only after
- * `granted`, a withdrawal pauses it), and the browsing events the page reports to the backend
+ * Umami (it loads after `granted`, or for a visitor never asked where consent is not required; a no
+ * always silences it), Faro (it loads only after
+ * `granted`, a withdrawal pauses it), and the browsing events the page sends to Umami
  * (`trackBrowsing`).
  *
  * While signed in the account's own answer is the effective one (`accountChoice`), the banner
@@ -18,8 +19,10 @@ import { defineStore } from 'pinia';
 import { getCookie, setCookie } from '@guebbit/js-toolkit';
 import { BROWSER_STORAGE_NAME, SIX_MONTHS_DAYS } from '@/infrastructure/browser-storage.ts';
 import { readFaroConfig, readUmamiConfig } from '@/infrastructure/observability/config.ts';
-import { logger } from '@/infrastructure/utils/logger.ts';
-import { useObservabilityStore } from '@/infrastructure/observability/store.ts';
+import {
+    useObservabilityStore,
+    type UmamiEventData
+} from '@/infrastructure/observability/store.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 
 /**
@@ -103,6 +106,14 @@ export const useAnalyticsConsentStore = defineStore('analytics-consent', () => {
     });
 
     /**
+     * {@link effective} as the three answers the trackers and the backend take: `true`, `false`, or
+     * `undefined` for never asked.
+     */
+    const effectiveAnswer = computed<boolean | undefined>(() =>
+        effective.value === 'unknown' ? undefined : effective.value === 'granted'
+    );
+
+    /**
      * Records the account's answer (`undefined` clears it, e.g. on sign-out).
      *
      * @param value - The account's `analyticsConsent`, or `undefined` for no answer.
@@ -132,35 +143,33 @@ export const useAnalyticsConsentStore = defineStore('analytics-consent', () => {
         (useSessionStore().hasSession || Boolean(getCookie(BROWSER_STORAGE_NAME.isAuth)));
 
     /**
-     * Pushes the current answer to the trackers: Umami loads on `granted` and is silenced
-     * otherwise, and Faro follows. Called at boot, on every answer and after a logout (the
-     * account's own answer stops applying then). While a signed-in account's answer has not
-     * arrived, nothing starts: a stale `granted` guest cookie must not boot a tracker for an
-     * account that declined.
+     * Pushes the current answer to the trackers: Umami loads on `granted` and is silenced on a
+     * no, and (where consent is not required) loads for a visitor never asked; Faro loads on
+     * `granted` only. Called at boot, on every answer and after a logout (the account's own
+     * answer stops applying then). While a signed-in account's answer has not arrived, Umami is
+     * held, also where consent is not required, and Faro does not start: a stale `granted` guest
+     * cookie must not boot a tracker for an account that declined.
      */
     const syncTracker = () => {
         const observability = useObservabilityStore();
-        const granted = effective.value === 'granted' && !awaitingAccountAnswer();
-        observability.setUmamiConsent(granted);
-        observability.setFaroConsent(granted);
+        const pending = awaitingAccountAnswer();
+        observability.setUmamiConsent(pending ? false : effectiveAnswer.value);
+        observability.setFaroConsent(!pending && effectiveAnswer.value === true);
     };
 
     /**
-     * Reports one browsing event (a product viewed, a search made) to the backend's relay, so the
-     * cached reads the server never sees still count.
+     * Sends one browsing event (a search made) to Umami, so what only the browser knows is counted.
      *
-     * Nothing is sent, and nothing queued, until the visitor has agreed. A failed send is logged
-     * and dropped: a lost page view must never cost the visitor anything.
+     * Nothing is sent before the visitor has agreed, and nothing is queued before that. Between the
+     * yes and the tracker script's load the event waits in the observability store's small queue.
      *
-     * @param send - The call that reports the event, made only once the visitor has agreed. The
-     *  relay endpoint is the `analytics` module's, so the caller (a `products` view) brings it.
+     * @param name - The event's name, listed in `docs/operate/umami.md`.
+     * @param data - The event's properties, if any.
      */
-    const trackBrowsing = (send: () => Promise<unknown>): void => {
+    const trackBrowsing = (name: string, data?: UmamiEventData): void => {
         if (!isAnalyticsConsentEnabled() || effective.value !== 'granted') return;
 
-        send().catch((error: unknown) => {
-            logger.debug('observability', '[Analytics] browsing event not sent', error);
-        });
+        useObservabilityStore().trackUmamiEvent(name, data);
     };
 
     /**
@@ -203,6 +212,7 @@ export const useAnalyticsConsentStore = defineStore('analytics-consent', () => {
     return {
         choice,
         effective,
+        effectiveAnswer,
         promptOpen,
         grant,
         deny,

@@ -5,6 +5,7 @@
  */
 
 import { ref } from 'vue';
+import type { RouteLocationRaw } from 'vue-router';
 import { defineStore } from 'pinia';
 
 /**
@@ -41,6 +42,12 @@ export interface DialogRequest {
      * Colour of the confirming button — `error` for a destructive action, the default otherwise.
      */
     color?: 'primary' | 'error' | 'warning';
+    /**
+     * One link below the question, opened in a new tab so the question stays open, and a note
+     * under it. Both arrive already translated and the location already localized: this store
+     * and the host build no routes.
+     */
+    link?: { to: RouteLocationRaw; label: string; note: string };
 }
 
 /**
@@ -105,5 +112,12 @@ export const useDialogStore = defineStore('dialog', () => {
         entry?.resolve(answer);
     };
 
-    return { queue, confirm, answer };
+    /**
+     * Declines every pending question at once, for a person who left while it was open.
+     */
+    const declineAll = () => {
+        for (const entry of queue.value.splice(0)) entry.resolve(false);
+    };
+
+    return { queue, confirm, answer, declineAll };
 });

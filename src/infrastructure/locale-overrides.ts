@@ -146,7 +146,7 @@ const draftLanguages = reactive(new Set<string>());
 
 /**
  * Whether the caller is previewing this language as a draft: it is offered, but switched off.
- * Choosing it is the opt-in to see the product text in it, uncached (see docs/understand/i18n.md).
+ * Choosing it is the opt-in to see the translated text in it, uncached (see docs/understand/i18n.md).
  *
  * @param tag - a language tag from the switcher
  */

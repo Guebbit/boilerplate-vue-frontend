@@ -25,26 +25,33 @@
         "status-suspended": "Sospesa",
         "button-revoke": "Revoca",
         "button-revoke-named": "Revoca la credenziale {name}",
-        "confirm-revoke": "Revocare {name}? Chi la sta ancora usando smetterà immediatamente di autenticarsi.",
+        "confirm-revoke": "Revocare {name}? Chi la sta ancora usando smetterà immediatamente di autenticarsi. Ciò che ha già creato, per esempio un webhook, continua a funzionare.",
+        "link-key-trail": "Azioni registrate di questa chiave (si apre in una nuova scheda)",
+        "note-key-trail": "Le voci restano 180 giorni per impostazione predefinita e le normali letture non vengono registrate: un elenco vuoto non prova che la chiave sia sicura.",
         "success-revoke": "Credenziale revocata"
     },
     "api-key-create-page": {
         "page-title": "Nuova chiave API",
         "label-name": "Nome",
         "label-permissions": "Permessi",
-        "hint-permissions": "Digita un permesso come azione:Soggetto e premi invio, es. display:Product. Deve essere uno che possiedi attualmente.",
+        "hint-permissions": "Digita un permesso come azione:Soggetto e premi invio, es. read:User. Deve essere uno che possiedi attualmente e che una chiave può usare.",
         "label-expires-at": "Scade il",
         "hint-expires-at": "Obbligatoria, al massimo tra un anno.",
         "button-submit": "Genera credenziale",
         "button-go-to-list": "Torna alle chiavi API",
         "success-create": "Credenziale generata",
-        "error-permission-refused": "Non posseduta: {key}"
+        "error-permission-refused": "Non assegnabile a questa chiave: {key}"
     },
     "api-key-secret-modal": {
         "title": "Salva subito questa credenziale",
-        "intro": "Questa è l'unica volta in cui questo segreto viene mostrato. Se lo perdi, genera una nuova credenziale e revoca questa."
+        "intro": "Questa è l'unica volta in cui questo segreto viene mostrato. Se lo perdi, genera una nuova credenziale e revoca questa.",
+        "try-intro": "Provala: 200 significa che la chiave è accettata, 401 che non lo è.",
+        "button-copy-curl": "Copia il comando"
     },
     "navigation": {
         "label-api-keys": "Chiave API | Chiavi API"
+    },
+    "permission-subject": {
+        "ApiKey": "Chiavi API"
     }
 }

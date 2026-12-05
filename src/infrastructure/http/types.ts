@@ -67,4 +67,9 @@ export type AxiosRequestConfigWithRetry = AxiosRequestConfig & {
      * run on it again.
      */
     _steppedUp?: boolean;
+    /**
+     * The viewer id the request was first sent for, stamped by `onRequest` and kept on every
+     * replay. Absent when nobody was signed in. See `hasAskerLeft`.
+     */
+    _askedBy?: string;
 };

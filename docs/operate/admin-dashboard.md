@@ -29,7 +29,7 @@ flowchart LR
 
     KPI --> K1["status · database · uptime · requests"]
     KPI --> K2["errors · error rate · latency p50 / p95"]
-    AUDIT --> A1["actor · action · outcome · since"]
+    AUDIT --> A1["actor · action · outcome · since · until"]
 
     classDef api fill:#dbeafe,stroke:#2563eb,color:#111827;
     classDef comp fill:#ede9fe,stroke:#7c3aed,color:#111827;
@@ -54,10 +54,24 @@ Eight KPI cards, fetched live:
 └─────────────┘ └──────────────┘ └──────────┘ └──────────────┘
 ```
 
+Below the cards, a **Totals** card lists the counts other modules add (accounts, products low on stock,
+units reserved), one row each. A count the backend could not read says "Unavailable"; a build with none
+shows no card. See [the module page](../modules/observability.md).
+
+Then the cards read off the health answer:
+
+- **Jobs**: every scheduled job's last success, or "Never succeeded", with its last error under it in
+  amber. A job that never ran is not listed, so an empty card says "No scheduled run recorded yet", not
+  "all fine". On the demo stack the job lever records nothing, so the card stays empty there.
+- **Events to deliver**: the outbox now, two numbers. _Waiting_ is events still to deliver, retries
+  included. _Given up_ (amber above zero) is events parked after their last attempt; they wait for an
+  operator, and this page acts on none. An older server sends no outbox, and then there is no card.
+- **System info** also carries the database commands and errors counters and the requests in flight.
+
 ### Audit Log tab
 
 Audit events with optional filters — **actor** (user id), **action** (dot-notation string),
-**outcome** (success / failure), **since** (ISO-8601). Rendered as a colour-coded table with
+**outcome** (success / failure), **since** and **until** (ISO-8601: after `since`, up to `until`, to the minute). Rendered as a colour-coded table with
 truncated request and trace ids; hover for the full value.
 
 The trace id is the useful one: it is the same id the API reports to Tempo, so a row here is a

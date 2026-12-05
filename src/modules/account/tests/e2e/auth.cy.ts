@@ -34,7 +34,7 @@ describe('Authentication', () => {
         cy.restore();
     });
 
-    describe('Login', () => {
+    describe('Login', { tags: '@smoke' }, () => {
         beforeEach(() => {
             cy.visit('/en/login');
         });
@@ -177,7 +177,7 @@ describe('Authentication', () => {
         });
     });
 
-    describe('Logout', () => {
+    describe('Logout', { tags: '@smoke' }, () => {
         it('logs out and redirects to home', () => {
             cy.loginAs('user');
             cy.visit('/en/logout');

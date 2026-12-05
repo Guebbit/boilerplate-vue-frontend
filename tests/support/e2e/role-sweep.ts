@@ -62,7 +62,6 @@ export const SWEEP_PERSONAS: readonly E2ERole[] = [
     'editor',
     'moderator',
     'manager',
-    'warehouse',
     'support',
     'operator',
     'admin'

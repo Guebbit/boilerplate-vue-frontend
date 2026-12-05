@@ -13,8 +13,8 @@ export default {
  * @module
  * The generic translation door's own screen: `GET`/`PATCH /translations/{entityType}/{id}`, one
  * tab per language but the default that the entity has a row for, each showing the entity's own
- * text (the default language) read-only beside it and flagged when it is out of date. Reachable for any `translatables`-registered entity
- * — currently only `product`, linked from `ProductEdit.vue`'s "Translations" action. The field
+ * text (the default language) read-only beside it and flagged when it is out of date. Reachable for any `translatables`-registered entity,
+ * from the page of that record (a note's page, the shop's product form). The field
  * set comes from the response's own `fields`, the registry's declared list for this entity type —
  * never guessed from whatever the fetched rows happen to carry, which would offer nothing for a
  * field no row has filled in yet.

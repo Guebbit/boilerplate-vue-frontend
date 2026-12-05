@@ -60,6 +60,8 @@
         "label-updated-at": "Updated at",
         "section-status": "Status",
         "button-go-to-edit": "Edit",
+        "button-translations": "Translations",
+        "button-open-public": "Open public page",
         "button-go-to-list": "Back to notes",
         "button-delete": "Delete",
         "confirm-delete": "Delete the note \"{title}\"? This cannot be undone.",
@@ -85,5 +87,8 @@
         "live": "Live, first published {date}",
         "withdrawn": "Withdrawn, first published {date}",
         "never": "Never published"
+    },
+    "permission-subject": {
+        "Note": "Notes"
     }
 }

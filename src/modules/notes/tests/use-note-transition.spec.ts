@@ -24,8 +24,11 @@ const MOVED = asStub<Note>({ id: 'ex-1', status: 'published' });
 /** What the composable gave back to the host that is mounted right now. */
 const hosted: { current?: ReturnType<typeof useNoteTransition> } = {};
 
+/** The id the host routes to; `undefined` makes the host route nowhere. */
+let routed: string | undefined = 'ex-1';
+
 /** The id the host routes to. */
-const routedId = () => 'ex-1';
+const routedId = () => routed;
 
 /** The host's empty render. */
 const renderNothing = () => h('div');
@@ -45,9 +48,24 @@ const mountHost = () => {
 };
 
 beforeEach(() => {
+    routed = 'ex-1';
     setActivePinia(createPinia());
     return loadLocale('en');
 });
+
+/** A move that settles when the test says so. */
+const held = () => {
+    const settle: { resolve?: (note: Note) => void; reject?: (reason: unknown) => void } = {};
+    const store = useNoteStore();
+    const move = vi.spyOn(store, 'transitionNote').mockImplementation(
+        () =>
+            new Promise<Note>((resolve, reject) => {
+                settle.resolve = resolve;
+                settle.reject = reject;
+            })
+    );
+    return { store, move, settle };
+};
 
 describe('useNoteTransition', () => {
     it('moves the note and leaves no error', () => {
@@ -55,7 +73,7 @@ describe('useNoteTransition', () => {
         const move = vi.spyOn(store, 'transitionNote').mockResolvedValue(MOVED);
         const { changeStatus, error } = mountHost();
 
-        return changeStatus('publish').then(() => {
+        return Promise.resolve(changeStatus('publish')).then(() => {
             expect(move).toHaveBeenCalledWith('ex-1', 'publish');
             expect(error.value).toBeFalsy();
         });
@@ -69,7 +87,7 @@ describe('useNoteTransition', () => {
         const reread = vi.spyOn(store, 'fetchNote').mockResolvedValue(MOVED);
         const { changeStatus, error } = mountHost();
 
-        return changeStatus('publish').then(() => {
+        return Promise.resolve(changeStatus('publish')).then(() => {
             expect(error.value).toBeTruthy();
             expect(reread).toHaveBeenCalledTimes(1);
             expect(reread).toHaveBeenCalledWith('ex-1', { forced: true });
@@ -84,9 +102,94 @@ describe('useNoteTransition', () => {
         const reread = vi.spyOn(store, 'fetchNote').mockResolvedValue(MOVED);
         const { changeStatus, error } = mountHost();
 
-        return changeStatus('publish').then(() => {
+        return Promise.resolve(changeStatus('publish')).then(() => {
             expect(error.value).toBeTruthy();
             expect(reread).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('a press while a move runs', () => {
+        it('goes out once, and the second press answers nothing', () => {
+            const { move, settle } = held();
+            const { changeStatus, busy } = mountHost();
+
+            const first = changeStatus('publish');
+            const second = changeStatus('archive');
+
+            expect(second).toBeUndefined();
+            expect(move).toHaveBeenCalledTimes(1);
+            expect(busy.value).toBe('publish');
+            settle.resolve?.(MOVED);
+            expect(first).toBeDefined();
+            return first?.then(() => {
+                expect(busy.value).toBeUndefined();
+            });
+        });
+
+        it('lets a press after the answer go out', () => {
+            const { move, settle } = held();
+            const { changeStatus } = mountHost();
+
+            const first = changeStatus('publish');
+            settle.resolve?.(MOVED);
+            expect(first).toBeDefined();
+            return first?.then(() => {
+                const third = changeStatus('archive');
+                expect(move).toHaveBeenCalledTimes(2);
+                expect(move).toHaveBeenLastCalledWith('ex-1', 'archive');
+                settle.resolve?.(MOVED);
+                return third;
+            });
+        });
+
+        it('is free again after a 409, once the record is re-read', () => {
+            const { store, settle } = held();
+            const { changeStatus, busy } = mountHost();
+            let busyDuringReread: string | undefined;
+            vi.spyOn(store, 'fetchNote').mockImplementation(
+                () =>
+                    new Promise<Note>((resolve) => {
+                        // The re-read is still running: busy must hold until it ends.
+                        setTimeout(() => {
+                            busyDuringReread = busy.value;
+                            resolve(MOVED);
+                        }, 0);
+                    })
+            );
+            const first = changeStatus('publish');
+            settle.reject?.(aProblem(409, [{ code: 'NOTE_NOT_PUBLISHABLE', message: 'No' }]));
+            expect(first).toBeDefined();
+            return first?.then(() => {
+                expect(busyDuringReread).toBe('publish');
+                expect(busy.value).toBeUndefined();
+            });
+        });
+
+        it('is free again after a 500', () => {
+            const { settle } = held();
+            const { changeStatus, busy } = mountHost();
+
+            const first = changeStatus('publish');
+            settle.reject?.(aProblem(500, [{ code: 'INTERNAL', message: 'Server error' }]));
+            expect(first).toBeDefined();
+            return first?.then(() => {
+                expect(busy.value).toBeUndefined();
+            });
+        });
+
+        it('sends nothing and is not stuck when no note is routed', () => {
+            const { move, settle } = held();
+            routed = undefined;
+            const { changeStatus, busy } = mountHost();
+
+            expect(changeStatus('publish')).toBeUndefined();
+            expect(busy.value).toBeUndefined();
+
+            routed = 'ex-1';
+            const again = changeStatus('publish');
+            expect(move).toHaveBeenCalledTimes(1);
+            settle.resolve?.(MOVED);
+            return again;
         });
     });
 });

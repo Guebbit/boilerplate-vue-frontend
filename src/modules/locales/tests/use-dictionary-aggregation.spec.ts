@@ -65,6 +65,11 @@ let apiBaselineAnswer: Record<string, string>;
  */
 let appBaselineAnswer: Record<string, string>;
 
+/**
+ * What the faked `fetchAllEntries` runs; a test swaps it to hold a read in flight.
+ */
+let fetchEntries: () => Promise<LocaleEntry[]>;
+
 vi.mock('../store.ts', () => ({
     useLocalesStore: () => ({
         ownApp: OWN_APP,
@@ -73,7 +78,7 @@ vi.mock('../store.ts', () => ({
         loading: ref(false),
         fetchApps: vi.fn(() => Promise.resolve(apps.value)),
         fetchLanguages: vi.fn(() => Promise.resolve(capabilities.value)),
-        fetchAllEntries: vi.fn(() => Promise.resolve(entriesAnswer)),
+        fetchAllEntries: vi.fn(() => fetchEntries()),
         fetchApiDictionary: vi.fn(() => Promise.resolve(apiBaselineAnswer)),
         fetchBundledDictionary: vi.fn(() => Promise.resolve(appBaselineAnswer))
     })
@@ -92,6 +97,7 @@ vi.mock('@/infrastructure/locale-overrides.ts', () => ({
 beforeEach(() => {
     setActivePinia(createPinia());
     entriesAnswer = [];
+    fetchEntries = () => Promise.resolve(entriesAnswer);
     apiBaselineAnswer = {};
     appBaselineAnswer = {};
 });
@@ -226,5 +232,50 @@ describe('useDictionaryAggregation', () => {
         return board.afterWrite('en').then(() => {
             expect(refreshRunningLocaleMock).toHaveBeenCalledWith('en');
         });
+    });
+
+    it('puts a written entry into its column, adding a new row and replacing one of the same id', () => {
+        entriesAnswer = [entry('a.key', 'old')];
+        const board = useDictionaryAggregation(ref(OWN_APP));
+
+        return board.loadLanguage('en').then(() => {
+            board.putEntry('en', entry('b.key', 'new'));
+            board.putEntry('en', entry('a.key', 'changed'));
+
+            expect(board.entryAt('en', 'b.key')?.value).toBe('new');
+            expect(board.entryAt('en', 'a.key')?.value).toBe('changed');
+            expect(board.allKeys.value).toEqual(['a.key', 'b.key']);
+        });
+    });
+
+    it('takes a removed entry out of its column', () => {
+        entriesAnswer = [entry('a.key', 'x')];
+        const board = useDictionaryAggregation(ref(OWN_APP));
+
+        return board.loadLanguage('en').then(() => {
+            board.dropEntry('en', entry('a.key', 'x').id);
+
+            expect(board.entryAt('en', 'a.key')).toBeUndefined();
+        });
+    });
+
+    it('ignores a column read that left before a write and lands after it, and takes the next', () => {
+        const read = Promise.withResolvers<LocaleEntry[]>();
+        fetchEntries = () => read.promise;
+        const board = useDictionaryAggregation(ref(OWN_APP));
+
+        const stale = board.loadLanguage('en');
+        board.putEntry('en', entry('a.key', 'written'));
+        read.resolve([entry('a.key', 'old')]);
+        return stale
+            .then(() => {
+                expect(board.entryAt('en', 'a.key')?.value).toBe('written');
+
+                fetchEntries = () => Promise.resolve([entry('a.key', 'reloaded')]);
+                return board.loadLanguage('en');
+            })
+            .then(() => {
+                expect(board.entryAt('en', 'a.key')?.value).toBe('reloaded');
+            });
     });
 });

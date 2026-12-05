@@ -7,6 +7,7 @@
  */
 import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';
+import { useSessionStore } from '@/infrastructure/session.ts';
 import { useStructureCrudApi } from '@guebbit/vue-toolkit';
 import {
     listLocales,
@@ -529,7 +530,10 @@ export const useLocalesStore = defineStore('locales', () => {
              * Own bucket so the save button spins apart from every read; `forced` because a keyed
              * fetchAny would otherwise be served from cache.
              */
-            { key: ['entity-translations-save'], forced: true }
+            {
+                key: ['entity-translations-save', useSessionStore().viewer?.id ?? 'guest'],
+                forced: true
+            }
         );
 
     /**

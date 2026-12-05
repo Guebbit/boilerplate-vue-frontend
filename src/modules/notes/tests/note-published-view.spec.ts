@@ -125,4 +125,80 @@ describe('NotePublished', () => {
             expect(wrapper.find('[data-test=note-published-body]').exists()).toBe(false);
         });
     });
+
+    describe('a read that lands after the page moved on', () => {
+        /** A second note, so the page has somewhere to move to. */
+        const SECOND: Note = { ...PUBLISHED, id: 'ex-2', title: 'Second', body: 'Second body.' };
+
+        /**
+         * Answers each id by its own promise, held until the case settles it.
+         *
+         * @returns the held answers by id, and the page
+         */
+        const mountHeld = () => {
+            const held = {
+                'ex-1': Promise.withResolvers<Note | undefined>(),
+                'ex-2': Promise.withResolvers<Note | undefined>()
+            };
+            const { wrapper } = mountPage(() => held['ex-1'].promise);
+            vi.spyOn(useNoteStore(), 'fetchPublished').mockImplementation(
+                (id) => held[id as 'ex-1' | 'ex-2'].promise
+            );
+            return { held, wrapper };
+        };
+
+        it("does not fill the page with the previous id's note", () => {
+            const { held, wrapper } = mountHeld();
+
+            return wrapper
+                .setProps({ id: 'ex-2' })
+                .then(() => {
+                    held['ex-2'].resolve(SECOND);
+                    return flushPromises();
+                })
+                .then(() => {
+                    held['ex-1'].resolve(PUBLISHED);
+                    return flushPromises();
+                })
+                .then(() => {
+                    expect(wrapper.get('[data-test=note-published-body]').text()).toBe(
+                        'Second body.'
+                    );
+                });
+        });
+
+        it("does not open the Error page for the previous id's late 404", () => {
+            const { held, wrapper } = mountHeld();
+            const failure = Object.assign(
+                new Error('Not Found'),
+                aProblem(404, [{ code: 'NOT_FOUND', message: 'The note was not found.' }])
+            );
+
+            return wrapper
+                .setProps({ id: 'ex-2' })
+                .then(() => {
+                    held['ex-2'].resolve(SECOND);
+                    held['ex-1'].reject(failure);
+                    return flushPromises();
+                })
+                .then(() => {
+                    expect(router.currentRoute.value.name).not.toBe('Error');
+                });
+        });
+
+        it('does not open the Error page for a 404 that lands after the page is gone', () => {
+            const { held, wrapper } = mountHeld();
+            const failure = Object.assign(
+                new Error('Not Found'),
+                aProblem(404, [{ code: 'NOT_FOUND', message: 'The note was not found.' }])
+            );
+            wrapper.unmount();
+
+            held['ex-1'].reject(failure);
+
+            return flushPromises().then(() => {
+                expect(router.currentRoute.value.name).not.toBe('Error');
+            });
+        });
+    });
 });

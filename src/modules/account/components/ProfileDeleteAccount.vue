@@ -27,7 +27,7 @@ import { useAccountProfileStore } from '../stores/profile.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { useDialogStore } from '@/ui/dialog.ts';
 import { singleFlight } from '@/infrastructure/utils/single-flight.ts';
-import { formatDate } from '@/infrastructure/utils/formatters.ts';
+import { formatDeadline } from '@/infrastructure/utils/formatters.ts';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 
@@ -74,7 +74,7 @@ const leaveWithNotice = (schedule?: { purgeAt: string }) =>
         .push(routerLinkI18n({ name: 'Home' }))
         .then(() =>
             addMessage(
-                t('profile-page.deletion-scheduled', { date: formatDate(schedule?.purgeAt) })
+                t('profile-page.deletion-scheduled', { date: formatDeadline(schedule?.purgeAt) })
             )
         );
 

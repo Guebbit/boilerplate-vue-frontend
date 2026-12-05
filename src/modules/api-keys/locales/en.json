@@ -25,26 +25,33 @@
         "status-suspended": "Suspended",
         "button-revoke": "Revoke",
         "button-revoke-named": "Revoke credential {name}",
-        "confirm-revoke": "Revoke {name}? Anything still using it will stop authenticating immediately.",
+        "confirm-revoke": "Revoke {name}? Anything still using it will stop authenticating immediately. What it already set up, such as a webhook, keeps running.",
+        "link-key-trail": "Recorded actions of this key (opens in a new tab)",
+        "note-key-trail": "Entries are kept for 180 days by default and ordinary reads are not recorded, so an empty list does not prove the key is safe.",
         "success-revoke": "Credential revoked"
     },
     "api-key-create-page": {
         "page-title": "New API key",
         "label-name": "Name",
         "label-permissions": "Permissions",
-        "hint-permissions": "Type a permission as action:Subject and press enter, e.g. display:Product. Must be one you currently hold.",
+        "hint-permissions": "Type a permission as action:Subject and press enter, e.g. read:User. Must be one you currently hold and a key can use.",
         "label-expires-at": "Expires at",
         "hint-expires-at": "Required, at most one year from now.",
         "button-submit": "Mint credential",
         "button-go-to-list": "Back to API keys",
         "success-create": "Credential minted",
-        "error-permission-refused": "Not held: {key}"
+        "error-permission-refused": "Cannot be given to this key: {key}"
     },
     "api-key-secret-modal": {
         "title": "Save this credential now",
-        "intro": "This is the only time this secret is shown. If you lose it, mint a new credential and revoke this one."
+        "intro": "This is the only time this secret is shown. If you lose it, mint a new credential and revoke this one.",
+        "try-intro": "Try it: 200 means the key is accepted, 401 that it is not.",
+        "button-copy-curl": "Copy the command"
     },
     "navigation": {
         "label-api-keys": "API key | API keys"
+    },
+    "permission-subject": {
+        "ApiKey": "API keys"
     }
 }

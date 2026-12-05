@@ -298,7 +298,6 @@ export interface DemoOutboxEmail {
     locale?: string;
     token?: string;
     lines?: string[];
-    attachments?: string[];
 }
 
 /**
@@ -942,6 +941,18 @@ export const mailedLinkUrl = (email: MailedEmail): string => {
     expect(linkLine, 'a `linkUrl:` line in the mailed variables').to.be.a('string');
     return String(linkLine).slice(LINK_URL_PREFIX.length);
 };
+
+/**
+ * The link the export mail carries. The link has no `?token=`, which is what a live inbox's
+ * `linkUrl:` line is read from, so there the body's links are searched; the demo outbox records
+ * the link as its `linkUrl:` line.
+ *
+ * @param mail - the export mail `emailTo` returned
+ * @returns the URL of the download page
+ * @throws when the mail carries no link, on the demo outbox and on a live one alike
+ */
+export const exportLinkOf = (mail: MailedEmail): string =>
+    mail.links?.find((href) => href.includes('/account-export')) ?? mailedLinkUrl(mail);
 
 Cypress.Commands.add('enrollEmailTwoFactor', (email: string) => {
     cy.visit('/en/profile');

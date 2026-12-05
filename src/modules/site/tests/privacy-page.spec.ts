@@ -8,6 +8,7 @@ import type { Ref } from 'vue';
 import PrivacyPage from '../views/PrivacyPage.vue';
 import { publicConfig } from '@/infrastructure/config.ts';
 import { i18n, loadLocale } from '@/i18n';
+import { staticPageParagraphs } from '@/infrastructure/static-pages.ts';
 import vuetify from '@/ui/vuetify';
 import { configAnswer } from '../../../../tests/support/unit/config-answer.ts';
 
@@ -42,4 +43,33 @@ describe('PrivacyPage', () => {
             );
         });
     });
+
+    it.each(['en', 'it'])(
+        'puts the scope line before the first paragraph and draws both paragraphs (%s)',
+        (locale) =>
+            loadLocale(locale).then(() => {
+                (publicConfig as Ref<unknown>).value = configAnswer();
+                const wrapper = mount(PrivacyPage, {
+                    global: {
+                        plugins: [vuetify, i18n],
+                        stubs: { StaticPageLinks: true, BrowserStorageTable: true }
+                    }
+                });
+                // Read from the dictionary, so the spec holds whatever the words are.
+                const { tm, rt, t } = i18n.global;
+                const paragraphs = staticPageParagraphs(tm, rt, 'static-pages.privacy.paragraphs');
+
+                return flushPromises().then(() => {
+                    const text = wrapper.text();
+                    expect(wrapper.get('[data-test="privacy-scope"]').text()).toBe(
+                        t('static-pages.privacy.scope')
+                    );
+                    expect(paragraphs).toHaveLength(2);
+                    for (const paragraph of paragraphs) expect(text).toContain(paragraph);
+                    expect(text.indexOf(t('static-pages.privacy.scope'))).toBeLessThan(
+                        text.indexOf(paragraphs[0])
+                    );
+                });
+            })
+    );
 });

@@ -185,6 +185,3 @@ export const TEXT_MODE_AT: Partial<Record<ViewportName, Exclude<LayoutMode, 'nor
     desktop: 'text-200',
     phone: 'text-spacing'
 };
-
-/** The text modes that fail the run; the others only report (Q2.4). */
-export const BLOCKING_TEXT_MODES: readonly LayoutMode[] = ['normal', 'text-spacing'];

@@ -5,6 +5,8 @@
  * this one is the functional coverage of create, edit, delete and list.
  */
 
+import { byTemplate } from '../../../../../tests/support/e2e/commands';
+
 /** A value unique enough per run that two specs racing the same backend cannot collide. */
 const unique = () => `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
 
@@ -73,6 +75,8 @@ describe('Users', () => {
 
             cy.url().should('include', '/users/').and('not.include', '/create');
             cy.contains(username).should('exist');
+            // Staff create an account already verified: once the full record lands the tile shows a date.
+            cy.get('[data-test=user-verified]').should('not.contain.text', 'Not verified');
         });
     });
 
@@ -175,6 +179,61 @@ describe('Users', () => {
 
             searchUser(username, 'Include deleted');
             cy.contains('[data-test=list-row]', username).should('not.exist');
+        });
+
+        it('shows when a customer’s own deletion erases them, and restoring it mails them', () => {
+            cy.skipUnlessMailbox();
+
+            cy.step('a customer schedules the deletion of their own account');
+            cy.accountOf('user').then(({ email }) => {
+                cy.apiAs('user', 'DELETE', '/account');
+                cy.apiAs<{ items: { id: string; username: string }[] }>(
+                    'admin',
+                    'POST',
+                    '/users/search',
+                    // A scheduled deletion soft-deletes the row, which the default search leaves out.
+                    { email, deleted: 'include' }
+                ).then((found) => {
+                    const { id, username } = found?.items[0] ?? { id: '', username: '' };
+
+                    cy.step(
+                        'staff find them under "include deleted": the row says when they erase'
+                    );
+                    searchUser(username, 'Include deleted');
+                    cy.contains('[data-test=list-row]', username).within(() => {
+                        cy.get('[data-test=row-erases-on]').should('exist');
+                    });
+                    cy.visit(`/en/users/${id}`);
+                    cy.get('[data-test=user-erases-on]').should('exist');
+
+                    cy.step('restoring needs a deliberate yes, and the chip goes');
+                    searchUser(username, 'Include deleted');
+                    cy.contains('[data-test=list-row]', username).within(() => {
+                        cy.get('[data-test=row-restore]').click();
+                    });
+                    cy.get('[data-test=app-dialog-confirm]').click();
+                    cy.contains('User restored').should('exist');
+                    searchUser(username, 'Include deleted');
+                    cy.contains('[data-test=list-row]', username).within(() => {
+                        cy.get('[data-test=row-erases-on]').should('not.exist');
+                    });
+
+                    cy.step('the customer is mailed that the account is back');
+                    // The inbox also holds `deletion-scheduled`: an unfiltered read would pass without this mail.
+                    cy.emailTo(
+                        email,
+                        byTemplate('account.restored', 'Your account is restored')
+                    ).then((mail) => {
+                        cy.env(['liveProfile']).then(({ liveProfile }) => {
+                            // The demo outbox keeps only `code:` / `linkUrl:` lines, so only live reads the staff note.
+                            if (liveProfile === true)
+                                expect(mail.text, 'the staff note').to.contain(
+                                    'Our team restored it'
+                                );
+                        });
+                    });
+                });
+            });
         });
     });
 });

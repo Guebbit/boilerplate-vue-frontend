@@ -20,11 +20,23 @@ sweepVisual('account', [
     }
 ]);
 
+/**
+ * What changes on every seed of the profile: the about card's dates are stamped with the seeding
+ * time, and the clock freeze covers only the browser. A consultation row carries the time of a
+ * staff read.
+ */
+const PROFILE_REDACT = ['[data-test=profile-about] dd', '[data-test=consultation-row]'];
+
 sweepVisual(
     'account — signed in',
     [
         // Off by default — the 2FA panel in its ordinary, nothing-armed state.
-        ['profile, 2FA panel off', '/en/profile', '#profile-page'],
+        {
+            name: 'profile, 2FA panel off',
+            route: '/en/profile',
+            readySelector: '#profile-page',
+            redact: PROFILE_REDACT
+        },
         {
             /**
              * Reached through a real enrollment, not `cy.visit` — the code comes from the demo
@@ -47,7 +59,7 @@ sweepVisual(
                 cy.get('[data-test=two-factor-backup-codes]').should('be.visible');
             },
             // Freshly random on every enrollment — the layout is what this screen pins.
-            redact: ['[data-test=backup-codes-list] li']
+            redact: ['[data-test=backup-codes-list] li', ...PROFILE_REDACT]
         }
     ],
     'user'

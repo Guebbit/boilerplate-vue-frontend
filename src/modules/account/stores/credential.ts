@@ -252,8 +252,11 @@ export const useCredentialStore = defineStore('credential', () => {
     const reloadAbilities = (): Promise<void> => {
         const core = useSessionStore();
         if (!core.viewer) return Promise.resolve();
+        const asked = core.viewer.id;
         abilitiesInFlight ??= apiGetAccount(asPassive())
             .then((answer) => {
+                // The person left (or another came) while it was out: these rules are not theirs.
+                if (core.viewer?.id !== asked) return;
                 core.setAbilities(answer.abilities);
                 core.signalAbilitiesChanged();
             })
@@ -449,7 +452,8 @@ export const useCredentialStore = defineStore('credential', () => {
      * telling the other tabs — {@link clearSession} is the public action; this is the half a
      * cross-tab broadcast also needs, since re-broadcasting what arrived AS a broadcast would loop.
      *
-     * Domain caches are NOT cleared from here — the account module resets its own on logout.
+     * Domain caches are NOT cleared from here — the app forgets them when the viewer leaves
+     * (`src/app/forget-viewer-queries.ts`).
      */
     const clearSessionLocally = () => {
         accessToken.value = undefined;
@@ -520,7 +524,8 @@ export const useCredentialStore = defineStore('credential', () => {
     /**
      * Reacts to another tab's broadcast: a `login` re-reads the shared session, a `logout`
      * clears this tab's session locally without echoing the message back, so two tabs cannot
-     * ping-pong it.
+     * ping-pong it. A `logout` also tells the shell the rules just emptied, so the page on
+     * screen is checked again: a private one goes to sign-in, a public one stays.
      */
     const onBroadcast = (event: MessageEvent<unknown>) => {
         /**
@@ -528,7 +533,10 @@ export const useCredentialStore = defineStore('credential', () => {
          * running an older or newer build with a different message shape.
          */
         const message = event.data as { type?: unknown; endsAt?: unknown } | undefined;
-        if (message?.type === 'logout') clearSessionLocally();
+        if (message?.type === 'logout') {
+            clearSessionLocally();
+            useSessionStore().signalAbilitiesChanged();
+        }
         /** Another tab signed in: the shared session is now that person's, so this tab re-reads it. */
         // eslint-disable-next-line @typescript-eslint/no-floating-promises -- rereadSession never rejects (a failed re-read is dropped)
         if (message?.type === 'login') void rereadSession();

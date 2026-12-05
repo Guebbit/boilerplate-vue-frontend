@@ -61,7 +61,7 @@ describe('AT11 · A staff member walks away', () => {
     it('a staff member is asked, can stay, and is signed out when they ignore it', () => {
         cy.step('the sign-in gives a staff member the 30-minute limit');
         cy.intercept('POST', SIGN_IN).as('signIn');
-        cy.loginAs('warehouse');
+        cy.loginAs('manager');
         // The first answer is the code challenge; the second, from the code, opens the session.
         cy.wait('@signIn');
         cy.wait('@signIn')
@@ -92,7 +92,7 @@ describe('AT11 · A staff member walks away', () => {
         cy.contains(ENDED).should('exist');
         cy.url().should('include', '/login').and('include', 'continue');
         cy.get('[data-test=user-menu]').should('not.exist');
-        cy.accountOf('warehouse').then(({ email, password, totpSecret }) => {
+        cy.accountOf('manager').then(({ email, password, totpSecret }) => {
             cy.get('[type=email]').should('not.be.disabled').type(email);
             cy.get('[type=password]').should('not.be.disabled').type(password);
             cy.get('form').submit();
@@ -108,8 +108,8 @@ describe('AT11 · A staff member walks away', () => {
 
     it('the server decides: a request after the limit is refused whatever the tab shows', () => {
         cy.step('a staff member is signed in on this tab and on a second device');
-        cy.loginAs('warehouse');
-        loginDevice('warehouse').then((device) => {
+        cy.loginAs('manager');
+        loginDevice('manager').then((device) => {
             cy.step('only the server’s clock moves: the tab shows no prompt');
             cy.travel(PAST_IDLE_MS);
             cy.get(DIALOG).should('not.exist');
@@ -137,7 +137,7 @@ describe('AT11 · A staff member walks away', () => {
     });
 
     it('"Sign out" in the prompt leaves at once', () => {
-        cy.loginAs('warehouse');
+        cy.loginAs('manager');
         cy.travelEverywhere(BEFORE_WARNING_MS + INTO_WARNING_MS);
         cy.get(DIALOG).should('be.visible');
         cy.get('[data-test=idle-session-leave]').click();
