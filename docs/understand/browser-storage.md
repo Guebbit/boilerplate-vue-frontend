@@ -51,7 +51,6 @@ the `privacy-storage` slot, drawn with the shared `ui/molecules/BrowserStorageRo
 | Module    | Rows                                                                                               |
 | --------- | -------------------------------------------------------------------------------------------------- |
 | `account` | `session`, `isAuth`, `rememberMe`, `device` and the seven `oauth*` keys (`AccountStorageRows.vue`) |
-| `cart`    | `guestCart`, `guestCartMergeAttempt`, `checkoutDraft`, `checkoutAttempt` (`CartStorageRows.vue`)   |
 | `antibot` | the Cloudflare note, only for Turnstile (`TurnstileStorageNote.vue`)                               |
 
 A build without a module lists none of its rows, because its code is not there to set them. The

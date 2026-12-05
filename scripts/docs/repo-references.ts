@@ -21,57 +21,6 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 /** Where this repo's path aliases are declared — the app config, not the solution root. */
 const TSCONFIG = 'tsconfig.app.json';
 
-/** Why the paths of the next two lists are exempt. */
-const SHOP_TIER = 'shop tier: present on demo-shop and main only';
-
-/**
- * The modules the `core` tier does not carry: the docs still name their folders, spelled in full
- * (`src/modules/cart/`), from `modules/` or from the module's own name (`cart/store.ts`).
- */
-const SHOP_MODULES = [
-    'addresses',
-    'cart',
-    'delivery',
-    'inventory',
-    'notifications',
-    'orders',
-    'payments',
-    'products',
-    'returns',
-    'shop',
-    'shop-tasks',
-    'stats',
-    'stock-alerts',
-    'tasks',
-    'wishlist'
-] as const;
-
-/** Files of those modules (and their specs) the docs name by their bare name or a tests path. */
-const SHOP_FILES = [
-    'ProductsList.vue',
-    'ProductEdit.vue',
-    'ProductTarget.vue',
-    'OrderTarget.vue',
-    'OrderReferenceSearch.vue',
-    'ReturnTarget.vue',
-    'InventoryLedger.vue',
-    'ShopLanding.vue',
-    'CartStorageRows.vue',
-    'ProfileAddresses.vue',
-    'TestCardPicker.vue',
-    'use-release-date-confirm.ts',
-    'availability.ts',
-    'timeline.ts',
-    'reorder.ts',
-    'notifications-bell.spec.ts',
-    'analytics.cy.ts',
-    'cart.cy.ts',
-    'tours.cy.ts',
-    'router.spec.ts',
-    'tests/e2e/specs/tours.cy.ts',
-    'stores/addresses.ts'
-] as const;
-
 /**
  * Paths that legitimately do not exist in a clean checkout, each with the reason it is exempt.
  * Prefix match. An entry here is an argument, not a mute button — a path with no reason to be
@@ -131,14 +80,7 @@ export const ALLOWED: { prefix: string; reason: string }[] = [
     },
     { prefix: 'dist/', reason: 'the build output, written by build' },
     { prefix: 'dist-e2e/', reason: 'the e2e build output' },
-    { prefix: 'driver.js', reason: 'an npm package whose name reads like a filename' },
-    ...SHOP_MODULES.flatMap((name) =>
-        [`src/modules/${name}/`, `modules/${name}/`, `${name}/`].map((prefix) => ({
-            prefix,
-            reason: SHOP_TIER
-        }))
-    ),
-    ...SHOP_FILES.map((prefix) => ({ prefix, reason: SHOP_TIER }))
+    { prefix: 'driver.js', reason: 'an npm package whose name reads like a filename' }
 ];
 
 /**

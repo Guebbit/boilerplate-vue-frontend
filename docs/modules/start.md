@@ -24,7 +24,7 @@ The division is one rule: **a horizontal page owns a mechanism, a module page ow
 `cart` page lists what its store holds and links back. Neither says the other's half.
 
 The test that keeps it honest is the one this architecture is already built on — delete
-`src/modules/cart/` and exactly one page in this site dies with it. Every other page loses a link and
+`src/modules/notes/` and exactly one page in this site dies with it. Every other page loses a link and
 nothing else.
 
 ::: warning Read every page with one caveat

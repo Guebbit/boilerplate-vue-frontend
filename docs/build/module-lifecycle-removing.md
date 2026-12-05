@@ -58,13 +58,12 @@ flowchart TD
 ### A route name is a string — the one gate nothing else catches
 
 This is the failure class worth remembering, because **neither the compiler, `vue-tsc`, nor lint can
-see it.** Three places in the app shell address a module's route by name:
+see it.** Two places in the app shell address a module's route by name:
 
-| File                                          | Names                       |
-| --------------------------------------------- | --------------------------- |
-| `src/modules/shop/components/ShopLanding.vue` | `ProductsList`              |
-| `src/app/components/AppNavigation.vue`        | `Signup`, the sign-in route |
-| `src/app/router/navigation.ts`                | the sign-in route           |
+| File                                   | Names                       |
+| -------------------------------------- | --------------------------- |
+| `src/app/components/AppNavigation.vue` | `Signup`, the sign-in route |
+| `src/app/router/navigation.ts`         | the sign-in route           |
 
 Each rendered a control that navigated nowhere once its module was deleted — and a 401 with no
 sign-in route aborted the navigation and stranded the visitor on a blank screen. All of them now ask
@@ -94,7 +93,7 @@ Deleting `products`, `cart`, `orders` **and `account`** together — four folder
 |                    |                                                                                                                                                                                                          |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/` type-checks | **no** — 12 errors: 4 in the shell (`AppVerificationBanner.vue`, `ReauthDialog.vue` importing `account`'s stores directly), the rest in `inventory` (reaches `products`) and `wishlist` (reaches `cart`) |
-| production build   | **fails** — `vite build` cannot resolve `InventoryLedger.vue`'s static import of `@/modules/products`, on top of the type errors above                                                                   |
+| production build   | **fails** — `vite build` cannot resolve a static import of the deleted `products` module, on top of the type errors above                                                                                |
 | app-shell breakage | **none** — no menu entry, no sign-in button, no dead link                                                                                                                                                |
 | unit specs failing | the openapi parity table, `response-schema-map.spec.ts`                                                                                                                                                  |
 

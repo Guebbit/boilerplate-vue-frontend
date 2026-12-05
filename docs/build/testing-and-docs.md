@@ -167,7 +167,7 @@ flowchart TB
 
 Merging any two would mean one of those questions stops being asked. The merge that _was_ worth doing — the demo dataset, which would otherwise be written out by hand on both sides — is the one already done.
 
-**The one gap:** this repo has no counterpart to the backend's per-module `src/modules/<name>/factories.ts`, so "give me a product" is hand-rolled wherever it is needed — `src/modules/products/tests/store.spec.ts` carries its own literal. One literal is not yet a pattern; worth folding into a shared builder when a second call site appears.
+**The one gap:** this repo has no counterpart to the backend's per-module `src/modules/<name>/factories.ts`, so "give me a note" is hand-rolled wherever it is needed — `src/modules/notes/tests/store.spec.ts` carries its own `NOTE` literal. Worth folding into a shared builder when more call sites copy it.
 
 ## What each layer can and cannot catch
 

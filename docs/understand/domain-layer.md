@@ -56,8 +56,7 @@ flowchart TD
 ```
 
 `formatters` means locale display (`Intl`: dates, numbers, money). A pure serializer that escapes
-for a target format (CSV, Mermaid source) is a rule with a trap, so it stays in `domain/`: see
-`stats/domain/csv.ts` and `stats/domain/mermaid.ts`. The import fence around `domain/` is a feature
+for a target format (CSV, Mermaid source) is a rule with a trap, so it stays in `domain/`. The import fence around `domain/` is a feature
 there, because it guards escaping code.
 
 ### The worked example
@@ -230,7 +229,7 @@ map and subdomain distillation — why the enforcement moved off a manifest fiel
 | Context map            | the module pages under `docs/modules/`, next to each module's imports; which siblings it may reach is a generated ESLint rule |
 | Ubiquitous language    | the code's own identifiers, per context — and often deliberately different from the server's word for the same thing          |
 | Subdomain distillation | the table in `strategic-ddd.md` §4; a `generic` module carrying a `domain/` folder is a review question, not a spec           |
-| Domain service         | `cart/domain/quantity.ts`                                                                                                     |
+| Domain service         | `notes/domain/publication.ts`                                                                                                 |
 
 **Tactical DDD — absent, and mostly correctly so:**
 

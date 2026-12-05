@@ -415,11 +415,10 @@ export default defineConfig({
          * That takes both halves of the funnel down at once, not just the browser's: the API
          * forwards the caller's user-agent so its own events attribute to the same visitor, which
          * means a headless run makes the SERVER's events look like bot traffic too. Without this,
-         * the analytics journey can prove nothing — and it is written to fail rather than pass when it
-         * cannot see the browser's own events, so this line is what keeps that check honest.
+         * a spec that looks for Umami's rows could see neither half.
          *
          * Not settable per-spec: the user-agent is fixed when the browser launches, so it belongs
-         * here rather than beside the one spec that depends on it.
+         * here rather than beside a spec that depends on it.
          */
         userAgent:
             'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',

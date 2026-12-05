@@ -66,7 +66,7 @@ because nothing on the server needs it and it should not travel with every reque
 `TOURS_ENABLED` (`VITE_TOURS_ENABLED` at build time, overridable at container start like the other
 [runtime values](../operate/environment.md)) is on unless it reads `false`. Off, no tour opens, the account
 menu entry and the "Show me around" buttons are gone. The Cypress `window:before:load` hook injects
-it **off** so a first-login tour never covers the screen under test; `tours.cy.ts` turns it on
+it **off** so a first-login tour never covers the screen under test; a spec that exercises a tour turns it on
 per visit.
 
 ## Tests
@@ -76,7 +76,6 @@ per visit.
 | `tests/unit/app/tours.spec.ts`                | step order, absent anchors dropped, copy exists in both languages, axe on the popover, Esc and focus |
 | `tests/unit/app/tour-host.spec.ts`            | when the welcome tour opens, `?tour=` handling                                                       |
 | `tests/unit/infrastructure/tour-seen.spec.ts` | the seen key includes account and version; damaged record; six months                                |
-| `tests/e2e/specs/tours.cy.ts`                 | first sight, skip, stays closed, replay from the menu, `?tour=`                                      |
 
 ## Why driver.js
 

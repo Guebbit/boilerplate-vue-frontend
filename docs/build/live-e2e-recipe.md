@@ -65,7 +65,7 @@ docker run -d --name e2e-webhooks-tls --network host \
   "$(image compose.override.yaml 'docker\.io/library/caddy')" caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
 ```
 
-`analytics.cy.ts` also needs Umami and its Postgres (see [below](#point-the-backend-at-umami-or-the-analytics-spec-fails-with-umami-running)). Without them that one spec fails; the rest do not need it.
+An analytics spec also needs Umami and its Postgres (see [below](#point-the-backend-at-umami-or-the-analytics-spec-fails-with-umami-running)); core carries none, so the rest does not need them.
 
 ### 2. Backend
 
@@ -162,7 +162,7 @@ Chromium falls back to "no pointer", not to the flag, so put touch tests last in
 
 `compose:restart` starts Umami on `:3080`, and the frontend's tracker finds it on its own — `VITE_UMAMI_SRC` and `VITE_UMAMI_WEBSITE_ID` in `.env-example` already name it. The **backend** is the half that does not: `NODE_UMAMI_*` is commented out there, because the compose stack sets it on the `app` service, and `npm run host` runs the backend outside that service. So a backend booted the way the recipe above describes emits nothing, logs `Analytics provider is 'umami' but ... events are being discarded`, and carries on.
 
-That failure is quiet in the worst way. `analytics.cy.ts` asserts that ONE add-to-cart writes ONE row, and with the backend silent the frontend's own row is still written — one row, spec green, for exactly the wrong reason. Its control assertion catches the mirror case (a silent _frontend_) but nothing catches a silent backend except knowing to set these, in step 2:
+That failure is quiet in the worst way. An analytics spec asserts that ONE tracked action writes ONE row, and with the backend silent the frontend's own row is still written — one row, spec green, for exactly the wrong reason. Its control assertion catches the mirror case (a silent _frontend_) but nothing catches a silent backend except knowing to set these, in step 2:
 
 ```sh
 export NODE_ANALYTICS_PROVIDER=umami \
@@ -170,7 +170,7 @@ export NODE_ANALYTICS_PROVIDER=umami \
        NODE_UMAMI_WEBSITE_ID=00000000-0000-4000-8000-000000000001
 ```
 
-`INGEST_HOST` is `localhost:3080` and not the compose stack's `http://umami:3000`: that hostname resolves only from inside the job network, and `host` puts the process outside it. The website id is the fixed UUID `umami-init` stamps, and it must match the frontend's — both trackers writing into **one** website is the arrangement `analytics.cy.ts` exists to police, not an accident to tidy up.
+`INGEST_HOST` is `localhost:3080` and not the compose stack's `http://umami:3000`: that hostname resolves only from inside the job network, and `host` puts the process outside it. The website id is the fixed UUID `umami-init` stamps, and it must match the frontend's — both trackers writing into **one** website is the arrangement an analytics spec exists to police, not an accident to tidy up.
 
 The `test-e2e-live` CI job sets all of this itself, including the two `VITE_UMAMI_*` build variables, since a runner has no `.env`.
 

@@ -1,6 +1,6 @@
 // requires-module: notes
 /**
- * Router wiring — the twin of router.spec.ts, for the core cut, which keeps no About, FAQ or
+ * Router wiring, for the core cut, which keeps no About, FAQ or
  * Contact route.
  *
  * `tests/unit/kernel/route-access.spec.ts` proves `canAccess` decides correctly. This

@@ -83,9 +83,7 @@ queued from before that.
 
 ### Browser events
 
-| Event               | Properties                                         | Sent by                             |
-| ------------------- | -------------------------------------------------- | ----------------------------------- |
-| `products_searched` | `text` (when typed), `page`, `result_count` (rows) | `ProductsList.vue`, the search form |
+Core sends no named browser event of its own: the tag's pageview is the only browsing signal here. A module that tracks one lists it in this section.
 
 Between the yes and the tag's load, an event waits in the observability store's small queue. It is
 sent when the script has loaded, and dropped if the script fails (a blocker, Umami down). The

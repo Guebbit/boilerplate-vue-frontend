@@ -248,12 +248,12 @@ flowchart LR
 
 ### Example from this repo
 
-For a product flow you typically move through:
+For a note flow you typically move through:
 
-- `src/modules/products/views/ProductsList.vue`
-- `src/modules/<name>/composables/<useThing>.ts` (optional — products has `use-release-date-confirm.ts`)
-- `src/modules/products/store.ts`
-- `contracts/rest.generated/index.ts` → `listProducts()`
+- `src/modules/notes/views/NotesList.vue`
+- `src/modules/<name>/composables/<useThing>.ts` (optional — notes has `use-note-transition.ts`)
+- `src/modules/notes/store.ts`
+- `contracts/rest.generated/index.ts` → `listNotes()`
 - `src/infrastructure/http/index.ts`
 
 The same shape repeats for every entity. The entity names are examples.

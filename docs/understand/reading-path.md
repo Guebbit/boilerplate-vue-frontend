@@ -89,22 +89,22 @@ segment. Then three guards run in order: `localeChoice`, `tryRestoreAuth`, `enfo
 for the permission — and enforced centrally by `enforceRouteAccess`, never inside a component.
 See [Sitemap & Access Control](./sitemap.md).
 
-### 5 · `src/modules/products/module.ts` — one module, declared
+### 5 · `src/modules/notes/module.ts` — one module, declared
 
-~30 lines. **`products` is the reference module** — when you add a domain, copy this one.
+~70 lines. **`notes` is the reference module** — when you add a domain, copy this one.
 
 **Take away:** everything a module contributes is either lazy (routes, locales) or eager because
 the first request needs it (response schemas) — the manifest is the whole surface.
 
-### 6 · `src/modules/products/routes.ts` — this domain's pages
+### 6 · `src/modules/notes/routes.ts` — this domain's pages
 
-Four routes, all lazily imported, paths relative to the locale parent.
+Five routes, all lazily imported, paths relative to the locale parent.
 
-**Take away:** `meta: { access: 'auth', can: ['create', 'Product'] }` on create (and `update` on
+**Take away:** `meta: { access: 'auth', can: ['create', 'Note'] }` on create (and `update` on
 edit) is the whole authorization declaration for those pages — the rule the API itself checks,
 not a role name.
 
-### 7 · `src/modules/products/views/ProductsList.vue` — one page
+### 7 · `src/modules/notes/views/NotesList.vue` — one page
 
 The most important single file on this list. Every list view has this shape: pull state and actions
 from the store with `storeToRefs`, render, delegate everything else.
@@ -112,7 +112,7 @@ from the store with `storeToRefs`, render, delegate everything else.
 **Take away:** views hold **no** API calls and **no** business rules. If you see `axios` or a
 generated client function inside a `.vue` file, that is a bug, not a pattern.
 
-### 8 · `src/modules/products/store.ts` — the state and the calls
+### 8 · `src/modules/notes/store.ts` — the state and the calls
 
 A Pinia store built on `@guebbit/vue-toolkit`'s `useStructureCrudApi`, calling the **generated**
 client functions imported from `@api`.

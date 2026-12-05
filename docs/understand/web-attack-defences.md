@@ -196,15 +196,6 @@ Families: the API surface, automation and abuse.
 | Missing rate limits per key/user                 | no surface here — a rate limit is a server-side budget by construction; this app cannot enforce one against itself                                                                     | — (backend's row)                                         |
 | CAPTCHA bypass                                   | no surface: this deployment ships no CAPTCHA to bypass, on either side — see the backend's anti-automation plan                                                                        | —                                                         |
 
-## Business logic — this app echoes money, never decides it
-
-Family: business logic, money and payments.
-
-| Attack                                    | Control                                                                                                                                                                                                                                                                                                                    | Where                                |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| Trusting client-side validation (partial) | the cart badge and summary render `liveSummary.value.total` — a server-computed field from `GET /cart/summary` — never a client-side sum of line items; the one sum (a line's unit price times its quantity, and the guest cart's items total) is display only, exact in minor units, and the server prices the real order | `modules/cart/store.ts#badgeTotal`   |
-| Price manipulation                        | the only amount a checkout carries is `expectedTotal`, the cart summary's own `totalPrice` and `currency` echoed back, and the server refuses (409 `CART_TOTAL_CHANGED`) when it would charge anything else; a staff price or refund the form types is the server's to validate                                            | `modules/cart/`, `modules/payments/` |
-
 ## What is still open
 
 ### Deliberate, and why

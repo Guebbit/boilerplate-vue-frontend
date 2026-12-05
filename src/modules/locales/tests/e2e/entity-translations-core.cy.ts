@@ -3,9 +3,6 @@
  * End-to-end coverage of the generic translation door's own screen on a `note`, the one
  * translatable subject every tier ships: an editor changes a translation and the note's own
  * page shows it, and a swipe inside a field leaves the language alone.
- *
- * The product twin (`products/tests/e2e/entity-translations.cy.ts`) adds what only the shop can
- * show: the storefront reflecting the edit and the link from the product edit page.
  */
 import { applyViewport } from '../../../../../tests/support/e2e/apply-viewport';
 

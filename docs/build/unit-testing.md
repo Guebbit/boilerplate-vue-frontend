@@ -67,7 +67,7 @@ vi.mock('@api', () => ({
 }));
 ```
 
-`createPinia()` + `setActivePinia()` in a `beforeEach` gives every test a clean store. This is the layer that catches a store forgetting to fire (or over-firing) an analytics event, or mishandling a not-yet-fetched empty state — see `src/modules/cart/tests/store.spec.ts`'s header comment for the two specific regressions this pattern was built to catch.
+`createPinia()` + `setActivePinia()` in a `beforeEach` gives every test a clean store. This is the layer that catches a store forgetting to fire (or over-firing) an analytics event, or mishandling a not-yet-fetched empty state.
 
 ### The exception — a real HTTP server for the transport specs
 
@@ -206,4 +206,4 @@ sweeps every enabled module for invariants without naming one.
 `vitest.config.ts` collects the first three; the fourth is never collected, only imported.
 
 E2E stays central in `tests/e2e/` regardless: every spec there is cross-app by construction —
-`cart.cy.ts` walks browse → cart → checkout across three modules and belongs to none of them.
+a journey walks several modules and belongs to none of them.

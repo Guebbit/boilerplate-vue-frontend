@@ -44,17 +44,16 @@ its handler sees. The notifications stream is documented in
 
 ## Where the code lives
 
-| Concern                         | File                                                           |
-| ------------------------------- | -------------------------------------------------------------- |
-| SSE client factory              | `src/infrastructure/create-sse-client.ts`                      |
-| SSE event names per stream      | `contracts/asyncapi.generated.ts` (`*_CHANNELS`)               |
-| SSE composable                  | `src/modules/observability/use-realtime-observability.ts`      |
-| Notifications stream composable | `src/modules/notifications/composables/use-inbox-lifecycle.ts` |
-| Observability SSE store + state | `src/modules/observability/store.ts`                           |
-| Generated realtime types        | `contracts/asyncapi.generated.ts` (DO NOT edit)                |
-| Module-level type helpers       | `src/modules/observability/types.ts`                           |
-| Route                           | `src/modules/observability/views/RealtimePlayground.vue`       |
-| Route definition                | `src/modules/observability/routes.ts`                          |
+| Concern                         | File                                                      |
+| ------------------------------- | --------------------------------------------------------- |
+| SSE client factory              | `src/infrastructure/create-sse-client.ts`                 |
+| SSE event names per stream      | `contracts/asyncapi.generated.ts` (`*_CHANNELS`)          |
+| SSE composable                  | `src/modules/observability/use-realtime-observability.ts` |
+| Observability SSE store + state | `src/modules/observability/store.ts`                      |
+| Generated realtime types        | `contracts/asyncapi.generated.ts` (DO NOT edit)           |
+| Module-level type helpers       | `src/modules/observability/types.ts`                      |
+| Route                           | `src/modules/observability/views/RealtimePlayground.vue`  |
+| Route definition                | `src/modules/observability/routes.ts`                     |
 
 ## SSE client lifecycle
 

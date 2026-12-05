@@ -36,8 +36,8 @@ shell shows who is signed in — left the app shell intact (no menu entry, no si
 link) but neither `src/` type-checking nor the production build clean: 12 type errors, 4 of them in
 the shell (`AppVerificationBanner.vue` and `ReauthDialog.vue` importing `account`'s stores
 directly), the rest in `inventory` (which reaches `products`) and `wishlist` (which reaches `cart`);
-`vite build` then fails outright on `InventoryLedger.vue`'s static import of the now-missing
-`@/modules/products` — real coupling the deletion makes visible, not a flaw in the procedure.
+`vite build` then fails outright on a static import of the now-missing
+`products` module — real coupling the deletion makes visible, not a flaw in the procedure.
 
 **None of this is fixable inside this repo alone.** The type errors and the failed build name
 `inventory`'s and `wishlist`'s direct imports of `products`/`cart` — the coupling the procedure
@@ -54,7 +54,7 @@ remembering:
 
 1. **A route name is a string.** Three places in the app shell addressed a module's route by name,
    and neither the compiler, the type-checker nor lint could see any of them: `Home.vue`'s
-   call-to-action (now `ShopLanding.vue`'s) pointed at `ProductsList`, and `loginContinueTo` plus the sign-in/sign-up buttons
+   call-to-action pointed at `ProductsList`, and `loginContinueTo` plus the sign-in/sign-up buttons
    pointed at `Login` / `Signup`. Each rendered a control that navigated nowhere, and a 401 with no
    sign-in route aborted the navigation and stranded the visitor with nothing on screen. All now
    ask `router.hasRoute()` first. **This class of bug is invisible to every gate except actually
@@ -85,7 +85,7 @@ remembering:
    logic one level down: `modules/account/stores/auth.ts` establishes or ends a session (login,
    signup, password reset, logout), `stores/profile.ts` owns the editable record itself
    (fetch/update, role view, email verification, account deletion), and `stores/sessions.ts` /
-   `stores/addresses.ts` / `stores/oauth-providers.ts` / `stores/two-factor.ts` each hold state scoped to the
+   `stores/oauth-providers.ts` / `stores/two-factor.ts` each hold state scoped to the
    one component that renders it. The shell knows only _someone is signed in, here is their name and
    picture, here is their role_ — the second seam divides responsibilities within the account
    domain, without moving anything across the session/account boundary. The shell's other calls

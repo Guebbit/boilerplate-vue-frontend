@@ -115,7 +115,7 @@ State, getters and actions are exactly what the setup function of each store ret
 Paths, route names, access and permission per screen: `src/modules/locales/routes.ts`; every module's together are in the generated [sitemap](../understand/sitemap.md).
 
 `EntityTranslations` is the generic translation door: any domain with translatable content links to
-it by route name (`ProductEdit.vue`'s and `NoteTarget.vue`'s own "Translations" buttons do, guarded by
+it by route name (`NoteTarget.vue`'s own "Translations" button does, guarded by
 `router.hasRoute('EntityTranslations')` first — a build with this module disabled carries no such
 route to resolve). Gated on `translations.read` rather than that other domain's own permission, on
 purpose — see the route table's own comment in `routes.ts`.

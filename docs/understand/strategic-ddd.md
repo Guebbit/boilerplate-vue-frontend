@@ -141,11 +141,9 @@ reasoning: a generic subdomain is something every product needs and nobody compe
 
 There is no `subdomain` field on the manifest, and no spec holding it. Nothing would read it at runtime, and the one check it enables — refusing `domain/` inside a `generic` module — would be a test acting on a label nothing else consults. The table above is guidance for a reader deciding where a rule goes; no test proves it, the same as `core`.
 
-There is deliberately **no** rule, enforced or otherwise, that `core` must have a `domain/`. `cart`
-has one because quantity clamping is a genuine client-side rule. `products` and `orders` have one
-too, and what is in it is the point: reading answers, never making them. `shelfStateOf` ranks the
-flags the API already sent into one badge; `timeline.ts` words an event the server recorded;
-`reorder.ts` diffs the cart the server returned; `publicationOf` (in `notes`) reads a status and a first-publish date into one sentence. Prices and status transitions stay the server's to
+There is deliberately **no** rule, enforced or otherwise, that `core` must have a `domain/`. `notes`
+has one, and what is in it is the point: reading answers, never making them. `publicationOf` reads a
+status and a first-publish date into one sentence. Status transitions stay the server's to
 decide — a second implementation here would be drift, not thoroughness.
 
 ::: tip These values are this project's, not a rule for the next one

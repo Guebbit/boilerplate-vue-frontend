@@ -53,7 +53,7 @@ A retried test overwrites its own entry rather than appending; the four CI shard
 
 ### The rule set is pinned
 
-axe's default is "everything except experimental", and what "everything" means moves with every axe-core release: an `npm update` could add a rule and fail a page that had not changed. `cy.checkPageA11y()` therefore passes `runOnly` by tag — `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`, `best-practice`. One AAA rule, `identical-links-same-purpose` (same link text, same destination), is **reported, not gated**: axe can only answer "pass" or "incomplete" for it, so `checkPageA11y` runs it in its own pass and writes its `incomplete` nodes into the report as `needsReview`, for a person to read. Gating on `violations` only, with `incomplete` kept for manual review, is how GOV.UK, jest-axe, Playwright and Storybook use axe. The law asks AA (2.4.4, a link text that names its destination); that two notices of one code read differently is proven by `notifications-bell.spec.ts`. The contract is written down; widening it is an edit to one list.
+axe's default is "everything except experimental", and what "everything" means moves with every axe-core release: an `npm update` could add a rule and fail a page that had not changed. `cy.checkPageA11y()` therefore passes `runOnly` by tag — `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`, `best-practice`. One AAA rule, `identical-links-same-purpose` (same link text, same destination), is **reported, not gated**: axe can only answer "pass" or "incomplete" for it, so `checkPageA11y` runs it in its own pass and writes its `incomplete` nodes into the report as `needsReview`, for a person to read. Gating on `violations` only, with `incomplete` kept for manual review, is how GOV.UK, jest-axe, Playwright and Storybook use axe. The law asks AA (2.4.4, a link text that names its destination). The contract is written down; widening it is an edit to one list.
 
 ## Waiting for content, not the shell
 
@@ -163,7 +163,6 @@ An axe sweep reads the DOM and asks whether the markup is well-formed. It cannot
 | ArrowDown opens the administration menu; Escape closes it and leaves focus on the button   | `AppNavMenu.vue` over Vuetify's `v-menu`          |
 | ArrowDown opens the language switcher; Escape closes it and leaves focus on the button     | `AppLanguageSwitcher.vue` over Vuetify's `v-menu` |
 | The confirmation dialog keeps focus inside; Escape declines                                | `DialogHost.vue`                                  |
-| A facet chip toggles `aria-pressed` with Enter and with Space                              | `ProductsList.vue`                                |
 
 Each case is one control. The FR12 [journey](../reference/tests-e2e.md#journeys-—-stories-that-cross-modules) walks a whole purchase with no mouse, the address and cancel dialogs included, so a trap on any page between the bar and a refunded order fails there too.
 
