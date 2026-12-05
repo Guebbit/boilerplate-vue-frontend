@@ -135,4 +135,21 @@ describe('entry chunk budget', () => {
          */
         expect(html).not.toContain(schemaChunk);
     });
+
+    it('carries no development panel, in a chunk of its own or inside another', () => {
+        const panelSource = path.join(ROOT, 'src', 'app', 'dev', 'DevelopmentPanel.vue');
+        const assets = path.join(buildOutputDirectory, 'assets');
+
+        // Canary: the markers below must be ones the panel really has, or a rename passes on nothing.
+        expect(readFileSync(panelSource, 'utf8')).toContain('dev-panel');
+
+        const files = readdirSync(assets);
+        expect(files.length).toBeGreaterThan(0);
+        expect(files.filter((file) => file.startsWith('DevelopmentPanel-'))).toEqual([]);
+        expect(
+            files.filter((file) =>
+                readFileSync(path.join(assets, file), 'utf8').includes('dev-panel')
+            )
+        ).toEqual([]);
+    });
 });
