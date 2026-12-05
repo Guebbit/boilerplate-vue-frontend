@@ -83,6 +83,14 @@ confirmation first: a replace deletes every key not in the file, a merge overwri
 and either one loses a colleague's recent edits. The API still accepts an optional `If-Match` from
 other clients.
 
+**One save per cell at a time.** On the dictionary board and on the entries page a cell never has two
+writes in flight (`useCellSaves`). A save asked while one travels waits, then runs with whatever the
+cell holds by then, so Enter followed by the blur is one request, and text typed while a save travels
+is kept and written next, never forgotten. A write's answer goes into the board before its draft goes
+(`putEntry`, `dropEntry`), and a column read that left before the write is ignored when it lands. A
+failed save drops the waiting one: the message stays on the cell and the text is kept. A save that
+waited runs as the person who asked for it, and not at all if the person changed meanwhile.
+
 ## State
 
 State, getters and actions are exactly what the setup function of each store returns: `src/modules/locales/store.ts`.

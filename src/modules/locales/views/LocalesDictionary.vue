@@ -115,6 +115,8 @@ const {
     loadFailed,
     loadBoard,
     loadLanguage,
+    putEntry,
+    dropEntry,
     afterWrite,
     addPendingKey,
     resetPendingKeys
@@ -135,7 +137,7 @@ const {
     handleCellInput,
     handleBoardFocusin,
     cellLabel
-} = useDictionaryCellEditor(app, entryAt, baselineAt, afterWrite);
+} = useDictionaryCellEditor({ app, entryAt, baselineAt, afterWrite, putEntry, dropEntry });
 
 /**
  * Client-side text filter over keys and values.

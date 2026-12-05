@@ -10,6 +10,10 @@ import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useLocalesStore } from '../store.ts';
 import { refreshRunningLocale } from '@/infrastructure/locale-overrides.ts';
 import { notifyErrorMessages } from '@/infrastructure/utils/errors.ts';
+import {
+    createRequestTickets,
+    type RequestTickets
+} from '@/infrastructure/utils/request-ticket.ts';
 import { LocaleAppKind } from '@api';
 import type { LocaleEntry } from '@types';
 
@@ -161,18 +165,54 @@ export function useDictionaryAggregation(app: Ref<string>) {
     );
 
     /**
-     * Reloads one language's column: its rows and both baselines.
+     * One read ordering per language column: a slow old read must not put old rows back over a
+     * newer one, nor over a write the board already applied.
      */
-    const loadLanguage = (tag: string) =>
-        Promise.all([
+    const columnTickets: Partial<Record<string, RequestTickets>> = {};
+
+    /**
+     * The ordering of one language's column reads.
+     */
+    const ticketsOf = (tag: string) => (columnTickets[tag] ??= createRequestTickets());
+
+    /**
+     * Reloads one language's column: its rows and both baselines. An answer is stored only if no
+     * newer read or write of the column landed since it left.
+     */
+    const loadLanguage = (tag: string) => {
+        const claim = ticketsOf(tag).take();
+        return Promise.all([
             localesStore.fetchAllEntries(tag),
             localesStore.fetchApiDictionary(tag),
             localesStore.fetchBundledDictionary(tag)
         ]).then(([entries, apiBaseline, appBaseline]) => {
+            if (!claim()) return;
             entriesByTag.value[tag] = entries ?? [];
             apiBaselines.value[tag] = apiBaseline;
             appBaselines.value[tag] = appBaseline;
         });
+    };
+
+    /**
+     * Puts one written entry into its column at once, replacing the row of the same id. A read of
+     * the column that left before this write is dead: it would put the old rows back.
+     */
+    const putEntry = (tag: string, entry: LocaleEntry) => {
+        ticketsOf(tag).reset();
+        const rows = entriesByTag.value[tag] ?? [];
+        entriesByTag.value[tag] = rows.some(({ id }) => id === entry.id)
+            ? rows.map((row) => (row.id === entry.id ? entry : row))
+            : [...rows, entry];
+    };
+
+    /**
+     * Takes one removed entry out of its column at once; kills the column's earlier reads, like
+     * {@link putEntry}.
+     */
+    const dropEntry = (tag: string, id: string) => {
+        ticketsOf(tag).reset();
+        entriesByTag.value[tag] = (entriesByTag.value[tag] ?? []).filter((row) => row.id !== id);
+    };
 
     /**
      * Whether the last {@link loadBoard} failed; cleared when the next one starts.
@@ -228,6 +268,8 @@ export function useDictionaryAggregation(app: Ref<string>) {
         loadFailed,
         loadBoard,
         loadLanguage,
+        putEntry,
+        dropEntry,
         afterWrite,
         addPendingKey,
         resetPendingKeys

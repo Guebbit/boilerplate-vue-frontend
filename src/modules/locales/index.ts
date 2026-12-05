@@ -14,6 +14,7 @@
 export * from './domain/enums';
 export * from './dictionaries';
 export * from './store';
+export * from './composables/use-cell-saves';
 export * from './composables/use-dictionary-aggregation';
 export * from './composables/use-dictionary-cell-editor';
 export * from './domain';

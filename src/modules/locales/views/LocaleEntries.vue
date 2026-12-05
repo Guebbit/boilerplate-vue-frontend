@@ -39,6 +39,7 @@ import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { refreshRunningLocale } from '@/infrastructure/locale-overrides.ts';
 import { useLocalesStore } from '../store.ts';
 import { expandEntries } from '../dictionaries.ts';
+import { useCellSaves } from '../composables/use-cell-saves.ts';
 import { notifyErrorMessages } from '@/infrastructure/utils/errors.ts';
 import { formatDateTime } from '@/infrastructure/utils/formatters.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
@@ -164,6 +165,17 @@ watch(importOpen, (open) => {
 const drafts = ref<Record<string, string>>({});
 
 /**
+ * Every row a value was typed into, as it was then and as each write answered: the row to save when
+ * it is no longer on the page (another page, a filter, or a language left behind).
+ */
+const rows = new Map<string, LocaleEntry>();
+
+/**
+ * One write per row at a time; a save asked meanwhile runs after it.
+ */
+const saves = useCellSaves();
+
+/**
  * Row ids whose last save just landed; the check mark beside the field, cleared after a beat.
  */
 const savedRows = ref<Record<string, true>>({});
@@ -231,6 +243,7 @@ watch(tag, (nextTag) => {
     filters.value.tag = nextTag;
     pageCurrent.value = 1;
     drafts.value = {};
+    rows.clear();
     // eslint-disable-next-line @typescript-eslint/no-floating-promises -- search is the toolkit's watch-search: its onError handler reports a failure
     void search();
 });
@@ -311,27 +324,63 @@ const {
 } = useBlockingError();
 
 /**
- * Saves one row's value on blur — if it actually changed.
+ * Records a keystroke in one row's value. A text equal to the stored one is no draft, unless a
+ * save of the row is on its way: the stored text is then about to change, and the typed-back text
+ * is the newer one.
  *
- * @param entry - The row as the store knows it.
- * @returns Nothing; success shows on the row, a failure blocks the list in place
- *  ({@link rowActionError}).
+ * @param item - The row as the page shows it.
+ * @param text - What the field holds now.
  */
-const handleValueBlur = (entry: LocaleEntry) => {
-    const draft = drafts.value[entry.id] as string | undefined;
-    if (draft === undefined || draft === entry.value) return;
+const handleValueInput = (item: LocaleEntry, text: string) => {
+    rows.set(item.id, item);
+    if (text === item.value && !saves.running.has(item.id))
+        drafts.value = omit(drafts.value, item.id);
+    else drafts.value[item.id] = text;
+};
+
+/**
+ * Writes what one row holds now: reads the draft and the row afresh, so a repeat after another save
+ * sees what that save left. Nothing to write writes nothing.
+ *
+ * The write names the entry's own language, never the page's: a save that waited may run after
+ * the viewer left for another one.
+ */
+const writeRow = (id: string): Promise<unknown> => {
+    const entry = pageItemList.value.find((item) => item.id === id) ?? rows.get(id);
+    const draft = drafts.value[id] as string | undefined;
+    if (!entry || draft === undefined || draft === entry.value) return Promise.resolve();
+    return localesStore.editEntry(entry.locale, entry.app, entry.id, draft).then((saved) => {
+        // The store answers nothing only for a write it did not make.
+        if (!saved) return;
+        rows.set(id, saved);
+        if (drafts.value[id] === draft) drafts.value = omit(drafts.value, id);
+        // Feedback on the row, not a toast: ten edits in a row would be ten toasts.
+        savedRows.value[id] = true;
+        setTimeout(() => {
+            savedRows.value = omit(savedRows.value, id);
+        }, 1500);
+        return refreshRunningLocale(saved.locale);
+    });
+};
+
+/**
+ * Saves one row's value on blur or Enter — if it actually changed.
+ *
+ * @param id - The row.
+ * @returns Nothing; success shows on the row, a failure blocks the list in place
+ *  ({@link rowActionError}). A save asked while one of the row travels waits for it.
+ */
+const handleValueBlur = (id: string) => {
+    const entry = pageItemList.value.find((item) => item.id === id) ?? rows.get(id);
+    const draft = drafts.value[id] as string | undefined;
+    // While a save runs the stored text is the OLD one, so "same as stored" proves nothing.
+    if (!entry || draft === undefined || (draft === entry.value && !saves.running.has(id))) return;
     clearRowActionError();
-    return localesStore
-        .editEntry(tag.value, entry.app, entry.id, draft)
-        .then(() => {
-            // Feedback on the row, not a toast: ten edits in a row would be ten toasts.
-            savedRows.value[entry.id] = true;
-            setTimeout(() => {
-                savedRows.value = omit(savedRows.value, entry.id);
-            }, 1500);
-            return refreshRunningLocale(tag.value);
-        })
-        .catch((error: unknown) => reportRowActionError(error));
+    return saves.save(id, {
+        write: () => writeRow(id),
+        again: () => writeRow(id),
+        onFailure: reportRowActionError
+    });
 };
 
 /**
@@ -353,6 +402,7 @@ const handleDelete = singleFlight((entry: LocaleEntry) => {
             return localesStore
                 .removeEntry(tag.value, entry.app, entry.id)
                 .then(() => {
+                    drafts.value = omit(drafts.value, entry.id);
                     addMessage(t('locale-entries-page.success-delete'));
                     return Promise.all([search(true), refreshRunningLocale(tag.value)]);
                 })
@@ -384,6 +434,13 @@ const handleImport = (payload: {
              */
             if (payload.mode === 'merge' && result?.removed)
                 addMessage(t('locale-entries-page.error-merge-removed'));
+            // A replace deleted every row of the app that was not sent: their drafts have no row left.
+            if (payload.mode === 'replace') {
+                const sent = new Set(payload.entries.map(({ key }) => key));
+                for (const [id, row] of rows)
+                    if (row.app === payload.app && !sent.has(row.key))
+                        drafts.value = omit(drafts.value, id);
+            }
             return Promise.all([
                 search(true),
                 // Holds the all-apps list's new tag for the entry writes' `If-Match`.
@@ -593,9 +650,9 @@ const handleExport = () => {
                     density="compact"
                     hide-details
                     data-test="entry-value-field"
-                    @update:model-value="(draft) => (drafts[item.id] = draft)"
-                    @blur="handleValueBlur(item)"
-                    @keydown.enter.prevent="handleValueBlur(item)"
+                    @update:model-value="(text: string) => handleValueInput(item, text)"
+                    @blur="handleValueBlur(item.id)"
+                    @keydown.enter.prevent="handleValueBlur(item.id)"
                 >
                     <template v-if="savedRows[item.id]" #append-inner>
                         <Check
