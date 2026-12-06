@@ -63,7 +63,7 @@ The word shows up in four senses across this documentation. They are related, bu
 
 | When you read…                | It means                                         | Example                           |
 | ----------------------------- | ------------------------------------------------ | --------------------------------- |
-| "a domain", "modular domains" | one business area = one folder in `src/modules/` | `notes`, `webhooks`               |
+| "a domain", "modular domains" | one business area = one folder in `src/modules/` | `notes`, `admin-key`              |
 | "the `domain/` folder"        | the pure-rules layer _inside_ one of those       | `notes/domain/publication.ts`     |
 | "a domain store"              | the Pinia store owning that area's data          | `notes/store.ts`                  |
 | "the domain" (in DDD)         | the business itself, as a thing to be modelled   | [Domain layer](./domain-layer.md) |
@@ -78,13 +78,13 @@ one name instead of learning your folder layout — which is why lint can enforc
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 35, 'rankSpacing': 45}}}%%
 flowchart LR
-    SIB["📦 <b>orders</b><br/><i>a sibling domain</i>"]
+    SIB["📦 <b>a sibling</b><br/><i>a sibling domain</i>"]
     B["<b>index.ts</b><br/>the barrel<br/><i>no logic — just re-exports</i>"]
     S["store.ts"]
     V["views/"]
     D["domain/"]
 
-    SIB ==>|"import { useCartStore }<br/>from '@/modules/cart'"| B
+    SIB ==>|"import { useNoteStore }<br/>from '@/modules/notes'"| B
     B -.-> S
     B -.-> V
     B -.-> D

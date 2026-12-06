@@ -16,16 +16,9 @@ Keep REST and async contracts separate:
 
 Current scope of `asyncapi.yaml`:
 
-| Family        | Transport | Channels                                                                                                                 |
-| ------------- | --------- | ------------------------------------------------------------------------------------------------------------------------ |
-| observability | SSE       | `observability.metrics.snapshot`, `.updated`, `.heartbeat`                                                               |
-| notifications | SSE       | `notifications.created`, `.deleted`, `.read`                                                                             |
-| orders        | webhook   | `order.created`, `.paid`, `.canceled`, `.redacted`                                                                       |
-| shipments     | webhook   | `shipment.shipped`, `.delivered`, `.lost`                                                                                |
-| payments      | webhook   | `payment.succeeded`, `.failed`, `.refunded`, `.refund_failed`, `.refund_reversed`, `.dispute_opened`, `.dispute_updated` |
-| returns       | webhook   | `return.requested`, `.received`, `.closed`                                                                               |
-| users         | webhook   | `user.erased`, `user.updated`                                                                                            |
-| notes         | webhook   | `note.published`                                                                                                         |
+The empty tier declares **no channel**: `asyncapi.yaml` carries its `info` and nothing else, and the generated
+`contracts/asyncapi.generated.ts` has an empty list of event names. A fork that adds a module with a stream adds
+its channels, and a row here per family (an SSE stream, or a webhook).
 
 SSE channels are streams this app opens. Webhook channels bind to `subscriberEndpoint`: outbound HTTPS deliveries from the backend to a subscriber URL, which a browser never receives, so only their contract is shared. The backend's RabbitMQ worker queues are not here — see below.
 
@@ -50,11 +43,7 @@ backend broke something.
 
 ## Servers declared
 
-| Name                    | Protocol | Purpose                                             | Env var                           |
-| ----------------------- | -------- | --------------------------------------------------- | --------------------------------- |
-| `sseLocal`              | `http`   | SSE observability stream                            | `VITE_API_SSE`                    |
-| `sseNotificationsLocal` | `http`   | SSE notifications stream                            | none (derived from the REST base) |
-| `subscriberEndpoint`    | `https`  | outbound webhook deliveries, a URL per subscription | none                              |
+None on the empty tier. A fork's streams declare theirs: `sseLocal` (`http`, `VITE_API_SSE`) for a stream this app opens, `subscriberEndpoint` (`https`) for outbound webhook deliveries.
 
 A server travels with the channels bound to it. The AMQP broker is declared beside the queues in the backend's own contract and never reaches this file.
 
@@ -167,9 +156,9 @@ or a hand copy):
 
 ## Naming convention
 
-Channels use dot-separated topic-style naming (e.g. `observability.metrics.snapshot`). The generator
-derives the FE types from them: each stream's channels become one `<STREAM>_CHANNELS` constant (`OBSERVABILITY_CHANNELS`,
-`NOTIFICATIONS_CHANNELS`, ...), and together they feed `SseEventName` and `SseEventPayloadMap` — the
+Channels use dot-separated topic-style naming (e.g. `note.published`). The generator
+derives the FE types from them: each stream's channels become one `<STREAM>_CHANNELS` constant (a fork's `NOTIFICATIONS_CHANNELS`,
+...), and together they feed `SseEventName` and `SseEventPayloadMap` — the
 single source of truth for SSE event names, never hardcode strings.
 
 ## How this complements OpenAPI

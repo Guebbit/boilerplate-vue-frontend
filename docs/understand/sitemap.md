@@ -40,19 +40,19 @@ permission it needs, because "administrator" could never say _of what_.
 
 A navigation entry also says **where** it sits, with `section` — placement, never permission:
 
-| Section   | Desktop (`lg` and up)                                                   | Phone drawer           |
-| --------- | ----------------------------------------------------------------------- | ---------------------- |
-| `main`    | Inline in the app bar, each entry its glyph and its label in full       | Under "Browse"         |
-| `account` | The account menu (the signed-in visitor's icon), with logout at the end | Under "Your account"   |
-| `admin`   | The staff menu, rendered only when at least one entry is reachable      | Under "Administration" |
+| Section   | Desktop (`lg` and up)                                                              | Phone drawer           |
+| --------- | ---------------------------------------------------------------------------------- | ---------------------- |
+| `main`    | Inline in the app bar, each entry its glyph and its label in full                  | Under "Browse"         |
+| `account` | The account menu (the signed-in visitor's icon); the empty tier has no entry in it | Under "Your account"   |
+| `admin`   | The staff menu, rendered only when at least one entry is reachable                 | Under "Administration" |
 
-An entry can also carry a **`group`**, the i18n key of a sub-heading inside its menu or drawer section. The heading is drawn once above the first entry of a run that shares it, so entries of one group should be adjacent by `order`. The admin menu's "Sales" group (orders, payments, statistics) is the case. Like `section`, it is presentation: it grants and hides nothing.
+An entry can also carry a **`group`**, the i18n key of a sub-heading inside its menu or drawer section. The heading is drawn once above the first entry of a run that shares it, so entries of one group should be adjacent by `order`. A fork's admin menu uses it to cluster related screens. Like `section`, it is presentation: it grants and hides nothing.
 
 Every entry carries a lucide `icon`. Whether a section's chrome renders at all follows from the same `meta.access` rule as the entries: an anonymous visitor sees neither menu, and a drawer heading appears only above something visible.
 
-An entry in a menu section can also be **`pinned`**: it is lifted out of its menu and rendered as its own button beside the account menu, on every width, wearing its `badge` count and the short live text its `detail` accessor returns. A cart is the canonical case — a shop's cart is never behind a dropdown — and it shows "3 items, €59.97" right on the bar. The drawer still lists a pinned entry under its section.
+An entry in a menu section can also be **`pinned`**: it is lifted out of its menu and rendered as its own button beside the account menu, on every width, wearing its `badge` count and the short live text its `detail` accessor returns. A fork's cart is the canonical case — a shop's cart is never behind a dropdown — and shows its count and total right on the bar. The empty tier pins nothing. The drawer still lists a pinned entry under its section.
 
-An entry can also wear a **staff badge**: the count of open work behind its screen. On core that is Webhooks (subscriptions the failure guard switched off); it re-reads on the triggers of `@/kernel/use-badge-refresh`.
+An entry can also wear a **staff badge**: the count of open work behind its screen. On the empty tier no entry wears one; a fork's entry does, and it re-reads on the triggers of `@/kernel/use-badge-refresh`.
 
 The phone drawer opens from the **right**, under the hamburger that sits last in the bar. On a phone the `main` section lives only in the drawer; the account and administration menus, the pinned buttons, sign-in and the footer's prose-page links stay on the bar and below the page at every width, so every entry is reachable without the drawer except the `main` ones.
 

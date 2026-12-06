@@ -5,6 +5,10 @@ audience: [developer]
 
 # Lighthouse
 
+::: warning Written against the core and shop tiers
+This page describes the Cypress apparatus, which is still in the tree. The paired backend's empty tier has no demo profile and no seeded data, so the accounts, products, carts and orders its examples name do not exist there, and the empty tier runs none of this. Whether the apparatus stays is the user's card C108.
+:::
+
 A local [Lighthouse](https://github.com/GoogleChrome/lighthouse) run over six representative routes, two of them signed in, under a phone profile. It is the **lab** half of performance. The **field** half is already there: Faro reports real users' Web Vitals to your own collector (consent-gated). Lab and field answer different questions, and neither replaces the other.
 
 No external service is involved. Every path that could phone home is listed in [No byte leaves the machine](#no-byte-leaves-the-machine), with how it is switched off.

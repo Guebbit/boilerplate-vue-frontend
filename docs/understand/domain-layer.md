@@ -25,7 +25,7 @@ types, never retyped.
 
 ### Why it is thin here — and why that is correct
 
-Prices, totals, checkout eligibility and permissions are decided by the API. Restating them on the
+Computed values, eligibility and permissions are decided by the API. Restating them on the
 client gives you two implementations of one rule, drifting apart — the exact failure
 `scripts/pairing/spec-identity.ts` exists to catch across these two repos.
 
@@ -160,8 +160,7 @@ from inside a rule.
 
 **On a frontend, be honest about the size of the prize.** The API decides prices, totals and
 eligibility, so this layer is thin here by design and always will be — see
-[Why it is thin here](#why-it-is-thin-here-—-and-why-that-is-correct). The backend repo's
-order totals are property-tested over 3,900
+[Why it is thin here](#why-it-is-thin-here-—-and-why-that-is-correct). A backend with money in it can property-test its totals over thousands of
 generated baskets with no database; nothing
 on this side will ever be that dramatic. What it buys here is smaller and still real: a rule the
 template cannot silently delete, testable without mounting a component.

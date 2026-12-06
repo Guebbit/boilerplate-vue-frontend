@@ -71,11 +71,10 @@ Silence is not one of the three.
 
 Families: authentication, client-side.
 
-The full login → refresh flow is diagrammed in [Security](./security.md). The one fact
-worth repeating here, because most of the client-side rows below trace back to it: the access token lives in
-a Pinia ref, in memory only, and is attached explicitly per request; it is never in a cookie, never
-in `localStorage`. The only thing the browser sends automatically is the refresh cookie, and that
-one is `HttpOnly` — set by the backend, unreadable from here by construction.
+The sign-in is described in [Security](./security.md). The one fact
+worth repeating here, because most of the client-side rows below trace back to it: the admin key lives in
+`sessionStorage` (gone when the tab closes) and is attached explicitly per request; it is never in a cookie, never
+in `localStorage`, never in a URL. The browser sends no credential automatically: there is no cookie.
 
 | Attack | Control | Where |
 | ------ | ------- | ----- |

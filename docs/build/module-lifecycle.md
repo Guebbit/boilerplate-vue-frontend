@@ -181,9 +181,8 @@ vue-router's own ranking makes irrelevant for distinct paths.
 
 ### 4 · The a11y sweep
 
-Skip this step only when the module has no `routes.ts` at all (`delivery`, `notifications` and
-`shop-tasks` are the examples — each is reached through another module's page or the app bar,
-or has no screen at all).
+Skip this step only when the module has no `routes.ts` at all (a module reached through another module's page or the app bar,
+or with no screen at all).
 
 Otherwise write the a11y spec: an axe run that visits every `path` the module's `routes.ts`
 declares, at whatever authentication level that route needs. the a11y-coverage spec

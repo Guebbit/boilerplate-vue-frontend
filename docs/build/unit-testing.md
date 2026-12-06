@@ -62,8 +62,8 @@ A domain store is tested by stubbing where the network starts, not by hitting on
 
 ```ts
 vi.mock('@api', () => ({
-    getCart: vi.fn(() => Promise.resolve(CART)),
-    addCartItem: vi.fn(() => Promise.resolve(CART))
+    getNoteById: vi.fn(() => Promise.resolve(NOTE)),
+    publishNote: vi.fn(() => Promise.resolve(NOTE))
 }));
 ```
 
@@ -160,7 +160,7 @@ reads the real imports cannot disagree with them. The same rule lets a spec reac
 | `mutation-safe-imports.spec.ts` | An import specifier a mutant could rewrite into something that still runs                                                     |
 
 They belong to no module and must never name one — see the rule below. A spec here iterates the
-registry; the moment it writes `products`, deleting that domain breaks a test that is not about it.
+registry; the moment it writes `notes`, deleting that domain breaks a test that is not about it.
 
 Two of them (`cypress-spec-globs`, `spec-identity`) answer the same kind of question about the repo's
 tooling rather than its modules, and live in `tests/unit/scripts/` for that reason.
@@ -195,7 +195,7 @@ Two homes, and the rule is ownership rather than kind:
 
 > A spec outside a module may **iterate** the registry. It may never **name** a domain.
 
-A platform spec asserting `navigation.label-products-list` is the same coupling the manifest
+A platform spec asserting `navigation.label-notes-list` is the same coupling the manifest
 removed from `src/`, just moved into `tests/` — deleting a domain then breaks a test that is not
 about that domain at all. So mechanism tests use invented domains (`public-domain`, `/widgets`) and
 invented schemas, per-domain facts live with their module, and `tests/cross-cutting/registry.spec.ts`

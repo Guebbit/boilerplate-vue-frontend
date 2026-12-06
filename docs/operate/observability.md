@@ -76,7 +76,7 @@ The receiver sees the visitor's IP address: it is the operator's own Alloy, not 
 included) and lets its transport send. `setFaroConsent(false)` pauses the transport, which drops what is
 reported from then on; a later grant unpauses it. Nothing is removed on a withdrawal, because the SDK's
 `instrumentations.remove` only takes out the last instrumentation added. It is called next to every
-`setUmamiConsent` (the consent store's `syncTracker`, and the profile store once the account's own answer
+`setUmamiConsent` (the consent store's `syncTracker`, and a fork's profile store once an account's own answer
 arrives). It is idempotent, and a withdrawal that lands while Faro is still loading wins: the transport is
 paused the moment Faro exists.
 

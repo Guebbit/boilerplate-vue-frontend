@@ -70,7 +70,7 @@ The count is one knob, `TEST_PROPERTY_RUNS` (default 200, floor 10), set in `.en
 
 One property file, covering two modules. It is listed as a table anyway because the split with the example files beside it is the part worth navigating, not the count.
 
-The same technique and the same two rules apply in the paired backend, over its order totals, its serializer and its search escaping — a larger surface, because that is where the pure domain functions live.
+The same technique and the same two rules apply in the paired backend, over its serializer and its search escaping — a larger surface, because that is where the pure domain functions live.
 
 ## Related pages
 

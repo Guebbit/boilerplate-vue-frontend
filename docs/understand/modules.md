@@ -13,9 +13,9 @@ delete one. [Layers](./layers.md) is the folder map; this is the reasoning behin
 > Deleting a domain is `rm -rf` of one folder plus removing one line from a registry, and
 > `complete` stays green.
 
-The driving scenario is a boilerplate that gets carved up: today an ecommerce demo; tomorrow an
+The driving scenario is a boilerplate that gets carved up: a fork may start as an ecommerce demo; tomorrow an
 event portal that keeps users, replaces products with events and drops the cart; later a marketing
-site that keeps almost none of it. **"Which slices are in this build" has to be a configuration
+site that keeps almost none of it. The empty tier is the end of that road: `notes` and `admin-key`. **"Which slices are in this build" has to be a configuration
 question, not a surgery question.**
 
 ## The tiers
@@ -177,7 +177,7 @@ A navigation entry is `{ name, label, order, icon, section?, badge?, pinned?, de
 it points at, the label key, its rank, its lucide glyph, and the part of the chrome it sits in —
 `main` in the bar, `account` or `admin` in a menu. A `pinned` menu entry is lifted onto the bar as
 its own button beside the account menu, wearing its `badge` count and the text its `detail`
-accessor returns (the cart's total). `section` and `pinned` are placement only; who sees the entry
+accessor returns (a fork's cart total). `section` and `pinned` are placement only; who sees the entry
 is still the route's `meta.access`. See [Sitemap](./sitemap.md#navigation-sections).
 
 What subdomain a module sits in, and what kind of relationship each arrow to a sibling is, are the
@@ -192,13 +192,13 @@ only place that HAS to. The corner loading indicator follows the same rule: a mo
 stores in with `loadingKeys` (their `resourceKey` prefixes), and `LayoutDefault.vue` collects them.
 A module that omits the field is invisible to the indicator, which is the right default for one
 whose requests are background noise. `slots` lets a module contribute components to a place another
-module owns — the product page's cart and wishlist buttons, and the app
+module owns — in a fork, the product page's cart and wishlist buttons and the app
 bar's notifications bell — so the owner never imports its contributors. The owner names its slot in
 its own `module.ts`, by declaration merging into `SlotNames` (`src/kernel/slots.ts`), the way a
 module adds a log scope. `setup` is boot work a
-module owns (the `shop` module loads its settings there), run once after mount: the core never
+module owns (a fork's `shop` module loads its settings there), run once after mount: the core never
 loads, or reads, what a removable module owns. Who runs the site (`operator`, the Terms version)
-is `GET /config`, so the footer, Terms, Legal and Privacy pages keep working with the shop removed.
+is `GET /config`, so those pages keep working with the shop removed.
 
 Which siblings a module may reach at all is enforced separately, by a generated ESLint rule rather
 than a manifest field: each module's `module.yaml` `dependsOn` names which siblings it

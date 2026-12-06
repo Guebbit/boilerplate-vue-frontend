@@ -57,7 +57,7 @@ configured; there is no separate flag. Faro follows the same answer
 with their own legal basis. That also makes the banner's promise untrue, so change its copy too.
 
 The tag sends the page URL, the referrer without its query and fragment (under the browser's default referrer policy), screen size and language, and no account id: the
-browser never calls `identify`. The backend writes into the same Umami website and sends no account
+browser never calls `identify`, and the empty tier has no account to identify. The backend writes into the same Umami website and sends no account
 id either, so a signed-in visitor is not identifiable through Umami. A deployer who picks PostHog
 instead gets the account id as its `distinct_id` from the backend, and must add that to the banner
 copy. This repo does not claim CNIL's audience-measurement exemption for the shipped Umami (it was ruled
@@ -68,13 +68,13 @@ so consent is the basis, not an exemption.
 
 One rule: **browsing is sent by this app, business facts by the backend.**
 
-The backend emits every business fact — a cart change, a completed checkout, an order, a logout —
+The backend emits every business fact — a note published, say —
 from the request that performed it, where the data is authoritative and where an extension cannot
 block it, a closing tab cannot lose it and a console cannot forge it.
 
 Browsing is the exception, because the response cache (Redis, and the browser's own for searches)
-answers most reads without reaching the backend, so it would under-count. A product page opened
-is the tag's own pageview of `/<lang>/products/<id>`. A search made is sent by the page straight to
+answers most reads without reaching the backend, so it would under-count. A note page opened
+is the tag's own pageview of `/<lang>/notes/<id>`. A search made is sent by the page straight to
 Umami (`trackBrowsing` on the consent store), and only after the visitor accepts: nothing is
 queued from before that.
 

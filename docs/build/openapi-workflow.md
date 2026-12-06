@@ -130,19 +130,19 @@ Naming convention: schema name + property name, PascalCase. Example: `HealthPing
 
 ### Multipart operations generate two functions
 
-Several operations accept the same payload as either JSON or `multipart/form-data` — everything
-with an optional image: replace/update the account, create and replace/update a user, update an
-example. Orval only emits
+An operation that accepts the same payload as either JSON or `multipart/form-data` is the case this
+section is about. The empty tier has none: its one multipart operation, `replaceNoteCover`, takes only
+multipart, so it generates one function. Orval only emits
 `FormData` encoding for operations with a **single** request content type; given two, it passes
 the body straight to the mutator and generates no encoding at all.
 
 `splitByContentType` therefore generates one function per content type, and an inline
 `transformer` in `orval.config.ts` names them:
 
-| Call                               | Sends                                                  |
-| ---------------------------------- | ------------------------------------------------------ |
-| `updateAccount(body)`              | `application/json`                                     |
-| `updateAccountWithMultipart(body)` | `multipart/form-data`, encoded by the generated client |
+| Call                             | Sends                                                  |
+| -------------------------------- | ------------------------------------------------------ |
+| `updateThing(body)`              | `application/json`                                     |
+| `updateThingWithMultipart(body)` | `multipart/form-data`, encoded by the generated client |
 
 The JSON function keeps the plain operation name, so JSON call sites are unaffected by the split.
 Pick the `WithMultipart` variant only when there is a file to send — see a module store,
@@ -155,11 +155,11 @@ Do not hand-roll `FormData` in a store. The generated encoder already omits unse
 ### Per-call axios options
 
 `orvalMutator` declares a second `options` parameter, so every generated function takes an
-optional third argument forwarded to axios — this is how an avatar component passes
-`onUploadProgress` through `updateAccount` without bypassing the generated client:
+optional third argument forwarded to axios — this is how a cover-image component passes
+`onUploadProgress` through `replaceNoteCover` without bypassing the generated client:
 
 ```ts
-updateAccountWithMultipart(body, { onUploadProgress });
+replaceNoteCover(id, body, { onUploadProgress });
 ```
 
 `options` cannot override the url, method or body: the codegen-built config is merged last.

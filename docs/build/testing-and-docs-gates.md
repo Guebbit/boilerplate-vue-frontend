@@ -99,7 +99,7 @@ reasoning is shared; what differs is the frontend-specific shape of each.
 half, the _runtime_ one: does this list still render in one frame with 500 rows, or did a `computed`
 become quadratic? The tool for it is a benchmark harness.
 
-**Why it is not here.** The demo's data volumes are fixtures — a handful of products and orders — so
+**Why it is not here.** The demo's data volumes are fixtures — a handful of notes — so
 any threshold measured against them is inherited by forks as authoritative while describing nothing
 they will experience. Timing numbers are also a property of the machine, and on a shared CI runner a
 render benchmark largely measures the runner; that flakiness is what gets a job disabled.

@@ -5,6 +5,10 @@ audience: [developer]
 
 # Live E2E: the recipe
 
+::: warning Written against the core and shop tiers
+This page describes the Cypress apparatus, which is still in the tree. The paired backend's empty tier has no demo profile and no seeded data, so the accounts, products, carts and orders its examples name do not exist there, and the empty tier runs none of this. Whether the apparatus stays is the user's card C108.
+:::
+
 Part of [Live E2E](./live-e2e.md): the exact commands that bring the backend stack up for a live run.
 
 ## The recipe

@@ -5,6 +5,10 @@ audience: [developer]
 
 # Live E2E (FE ↔ real backend)
 
+::: warning Written against the core and shop tiers
+This page describes the Cypress apparatus, which is still in the tree. The paired backend's empty tier has no demo profile and no seeded data, so the accounts, products, carts and orders its examples name do not exist there, and the empty tier runs none of this. Whether the apparatus stays is the user's card C108.
+:::
+
 The demo profile ([The demo profile](./demo-profile.md)) runs the same API this one does, minus the infrastructure: in-memory Mongo, cache and queue disabled. What it cannot prove is full-stack behaviour — a real Redis, a real broker, a session cookie crossing a real network — and that gap is closed by running the same Cypress specs against the fully-composed backend instead.
 
 **This is the full-stack profile.** Both profiles run the real application; this one runs it with everything attached. This page documents it: when CI runs it, how to run it by hand, and what guards it.

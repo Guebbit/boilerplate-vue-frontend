@@ -79,8 +79,8 @@ client-side rules are load-bearing**, not where the business logic lives.
 | `-.->` dashed | `published-language` | Receives vocabulary rather than state — a Zod schema, a pure function, or a self-contained component. The strongest edge. |
 
 ::: info `shared-kernel` is absent, and that is a finding
-The backend has one: `account → users`, because both write the same User record. Here the same
-pair is `published-language`, because this client shares only the validation vocabulary and the
+A backend with accounts has one: `account → users`, because both write the same User record. Here the same
+pair, in a fork that has it, is `published-language`, because this client shares only the validation vocabulary and the
 server remains the single writer. That divergence is what
 [Domain layer](../understand/domain-layer.md) means by the domain living behind the API.
 :::
@@ -92,9 +92,7 @@ Every diagram under `/modules/` uses this and only this.
 One row per domain: its subdomain and its tier. Everything countable about a module is read off
 the code, not kept here.
 
-One row is worth noticing before you read any page: `delivery` has **no screens
-at all** — its published surface is a component another module mounts. `payments`
-has one, the staff page; paying itself is a component too.
+The rows are the empty tier's two modules: `notes` (screens, store, publication rule) and `admin-key` (the key screen and the credential).
 
 **Tier** is a second, independent axis from Subdomain: `core` ships with every deployment,
 `shop` is the removable pet-supply demo domain, which the core tiers do not carry. `notes` is `core`, and also the

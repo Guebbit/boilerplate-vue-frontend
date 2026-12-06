@@ -5,6 +5,10 @@ audience: [developer]
 
 # End-to-end tests and journeys
 
+::: warning Written against the core and shop tiers
+This page describes the Cypress apparatus, which is still in the tree. The paired backend's empty tier has no demo profile and no seeded data, so the accounts, products, carts and orders its examples name do not exist there, and the empty tier runs none of this. Whether the apparatus stays is the user's card C108.
+:::
+
 The `tests/e2e/` half of [Tests](./tests.md): a real browser against a real backend.
 
 ## The suite

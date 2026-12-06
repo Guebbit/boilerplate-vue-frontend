@@ -79,11 +79,11 @@ the contract is a two-repo change driven from the backend, which owns the fragme
 assembled from — not a frontend chore.
 
 ------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| production build | **fails** — `vite build` cannot resolve a static import of the deleted `products` module, on top of the type errors above |
+| production build | **fails** — `vite build` cannot resolve a static import of the deleted `notes` module, on top of the type errors above |
 | app-shell breakage | **none** — no menu entry, no sign-in button, no dead link |
 
 None of this is fixable inside this repo alone: the type errors and the failed build are real
-coupling the deletion makes visible — `inventory` and `wishlist` import `products`/`cart` directly
+coupling the deletion makes visible — a fork's `inventory` and `wishlist` import `products`/`cart` directly
 rather than through an event, unlike the pairs this page elsewhere holds up as the pattern to
 copy — and the shared contract is a gate that isn't this repo's to satisfy alone.
 

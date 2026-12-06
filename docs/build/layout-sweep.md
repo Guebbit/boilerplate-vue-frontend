@@ -5,6 +5,10 @@ audience: [developer]
 
 # Layout Sweep
 
+::: warning Written against the core and shop tiers
+This page describes the Cypress apparatus, which is still in the tree. The paired backend's empty tier has no demo profile and no seeded data, so the accounts, products, carts and orders its examples name do not exist there, and the empty tier runs none of this. Whether the apparatus stays is the user's card C108.
+:::
+
 Does every page fit, and stay usable, at every width? The layout sweep lays each page the
 accessibility sweep visits out at five device sizes and names the element that does not fit.
 

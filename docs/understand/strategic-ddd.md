@@ -23,16 +23,16 @@ The backend states the same four ideas for the API. Where the two disagree is a 
 
 ## The problem this solves
 
-Every architecture document says things like "the cart owns checkout" and "admin depends on
+Every architecture document says things like "the notes module owns publishing" and "admin depends on
 nothing". Those sentences are true when written and unverifiable forever after. Six months later the
 document says one thing, the imports say another, and the document is the one that loses — quietly,
 because nothing fails.
 
 This client had exactly that, twice:
 
-- `cart` declared `dependsOn: ['orders']` long after checkout moved into the cart store and the
+- a module declared `dependsOn: ['orders']` long after the work moved into its own store and the
   import disappeared.
-- `orders` published `useOrdersStore` "for the cart's checkout" — same vanished import, and the
+- a module published its store "for a sibling's checkout" — same vanished import, and the
   export outlived its reason by a whole refactor.
 
 Both were found the day a typed `dependsOn` field and a spec reconciling it against real imports
@@ -44,7 +44,7 @@ shows up: `eslint.config.ts`'s generated coupling rule, checked on every `npm ru
 
 ## 1. Bounded context — the folder
 
-One module is one context. `rm -rf src/modules/wishlist` plus one line in `src/modules.ts` deletes
+One module is one context. `rm -rf src/modules/notes` plus one line in `src/modules.ts` deletes
 the domain, and anything that breaks is real coupling worth seeing. Covered in
 [Modules](./modules.md).
 
@@ -53,7 +53,7 @@ the domain, and anything that breaks is real coupling worth seeing. Covered in
 A module's imports are its dependency list. What they do not say is what KIND of reach each one is,
 and the kinds differ enormously in what they cost when the upstream moves:
 
-| Kind                 | What it means                                                        | Cost when the upstream changes                  | Example                   |
+| Kind                 | What it means                                                        | Cost when the upstream changes                  | A fork's example          |
 | -------------------- | -------------------------------------------------------------------- | ----------------------------------------------- | ------------------------- |
 | `conformist`         | reads another module's store as it is, no translation, no say        | **high** — its shape is your shape too          | `stock-alerts → products` |
 | `customer-supplier`  | calls a sibling's store to make something happen                     | medium — the call survives, the payload may not | `wishlist → cart`         |
@@ -97,7 +97,7 @@ language co-evolve, and the code is the primary expression of both.
 
 What an identifier cannot carry is the meaning behind it, and that lives in
 **[Glossary](../reference/glossary.md)** — one section per module. On a client it is worth more than it first
-looks, because this repo's word is frequently not the server's: a `Cart` here is _a view of the
+looks, because this repo's word is frequently not the server's: a fork's `Cart` here is _a view of the
 server's cart, not a second copy of it_, while the backend's `Cart` is _one open basket per user,
 priced against the live catalogue_. Both are right in their own context, and a single shared
 glossary would have to pick one and be wrong in the other place.
@@ -115,11 +115,11 @@ the store or component each entry describes. The glossary sits beside the meanin
 DDD's own advice is the part most often skipped: tactical patterns belong in the **core** domain,
 and everything else should use the simplest thing that works.
 
-| Subdomain    | Meaning                                                         | Here                                                                                                                       |
-| ------------ | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `core`       | the reason the product exists — worth client-side rules         | `products`, `cart`, `orders`                                                                                               |
-| `supporting` | specific to this business, not a differentiator — keep it plain | `delivery`, `inventory`, `notifications`, `payments`, `returns`, `shop`, `shop-tasks`, `stats`, `stock-alerts`, `wishlist` |
-| `generic`    | a solved problem, interchangeable with something bought         | `admin-key`, `notes`                                                                                                       |
+| Subdomain    | Meaning                                                         | Here                                                                |
+| ------------ | --------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `core`       | the reason the product exists — worth client-side rules         | none here; a fork's `products`, `cart`, `orders`                    |
+| `supporting` | specific to this business, not a differentiator — keep it plain | none here; a fork's `delivery`, `inventory`, `payments`, `wishlist` |
+| `generic`    | a solved problem, interchangeable with something bought         | `admin-key`, `notes`                                                |
 
 `notes` is not classified: it is the template a new domain is copied from. Its `domain/` holds
 one reading rule, `publicationOf`, the smallest case of a client rule that reads an answer and
@@ -156,16 +156,16 @@ in this table is an argument for building an aggregate.
 has to know whether to show a cancel button, which statuses to offer, whether to render a card form
 — and the shortest path to each answer is a comparison written here.
 
-Three shapes are tempting: a status dropdown listing every value of the enum, a cancel button
-testing for `pending` or `paid`, a pay form testing for `pending`. Each agrees with the API on the
+Three shapes are tempting: a status dropdown listing every value of the enum, an archive button
+testing for `published`, a publish button testing for `draft`. Each agrees with the API on the
 day it is written, and nothing tells you when it stops. The answer is not a better comparison — it
-is no comparison. Every read of an order or a payment carries an `actions` block the server computed
+is no comparison. Every read of a note carries an `actions` block the server computed
 for that caller:
 
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 40}}}%%
 flowchart LR
-    API["API decides<br/><i>per caller, per record</i>"] --> A["actions: { publish,<br/>cancel, pay, refund }"]
+    API["API decides<br/><i>per caller, per record</i>"] --> A["actions: { publish,<br/>archive, unarchive }"]
     A --> D["v-select :items"]
     A --> B["v-btn :disabled"]
     A --> F["card form v-if"]
@@ -211,7 +211,7 @@ puts a component there, and the owner imports nothing.
 
 ## What this does not give you
 
-Everything above is about **boundaries and vocabulary**. None of it makes an invalid order
+Everything above is about **boundaries and vocabulary**. None of it makes an invalid note
 unconstructable or turns `status: string` into a closed set — and on this side of the API, none of it
 should. See [Domain layer](./domain-layer.md) §5 for when a client genuinely does own rules
 (offline-first, a complex editor, a client-side pricing engine), and what changes if it does.

@@ -5,6 +5,10 @@ audience: [developer]
 
 # Accessibility Testing
 
+::: warning Written against the core and shop tiers
+This page describes the Cypress apparatus, which is still in the tree. The paired backend's empty tier has no demo profile and no seeded data, so the accounts, products, carts and orders its examples name do not exist there, and the empty tier runs none of this. Whether the apparatus stays is the user's card C108.
+:::
+
 Automated accessibility checks over the routes a user actually reaches. `axe` is injected into the running page and run against the DOM as it currently stands — and, for the states a visitor has to act to reach, against the page after that action. A second, smaller suite presses real keys, and a lint plugin reads every template before any of it runs.
 
 ## What this can and cannot tell you

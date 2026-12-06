@@ -30,8 +30,8 @@ reached through the module's barrel (`@/modules/<name>`), never by their file pa
 // Always call useXYZStore() inside functions, not at top level
 // Avoids circular dependency issues
 const doSomething = () => {
-    const authStore = useAccountAuthStore();
-    authStore.login({ email, password });
+    const noteStore = useNoteStore();
+    noteStore.publish(id);
 };
 ```
 
@@ -58,7 +58,7 @@ Every route is nested under `/:locale`:
 
 ```
 /:locale/               → Home
-/:locale/products       → ProductsList
+/:locale/notes          → NotesList
 /:locale/admin          → Admin (needs `['read', 'ObservabilitySnapshot']`)
 ```
 
