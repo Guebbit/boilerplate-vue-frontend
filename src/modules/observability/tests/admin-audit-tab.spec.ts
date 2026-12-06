@@ -49,8 +49,8 @@ const router = createRouter({
     ]
 });
 
-/** Mounts the audit tab for the platform or the shop trail, optionally filtered to one target. */
-const mountTab = (props: { endpoint: 'platform' | 'shop'; target?: string }) => {
+/** Mounts the audit tab for the platform or the tenant trail, optionally filtered to one target. */
+const mountTab = (props: { endpoint: 'platform' | 'tenant'; target?: string }) => {
     // The copy buttons toast through the notifications store, which needs an active Pinia.
     const pinia = createPinia();
     setActivePinia(pinia);
@@ -98,8 +98,8 @@ describe('endpoint selection', () => {
         });
     });
 
-    it('reads GET /audit for the shop endpoint, on mount', () => {
-        mountTab({ endpoint: 'shop' });
+    it('reads GET /audit for the tenant endpoint, on mount', () => {
+        mountTab({ endpoint: 'tenant' });
 
         return flushPromises().then(() => {
             expect(listAuditEntries).toHaveBeenCalledTimes(1);
@@ -107,8 +107,8 @@ describe('endpoint selection', () => {
         });
     });
 
-    it('starts the shop request on the target it was given', () => {
-        mountTab({ endpoint: 'shop', target: 'o1' });
+    it('starts the tenant request on the target it was given', () => {
+        mountTab({ endpoint: 'tenant', target: 'o1' });
 
         return flushPromises().then(() => {
             expect(listAuditEntries).toHaveBeenCalledWith(
@@ -132,7 +132,7 @@ describe('endpoint selection', () => {
 
 describe('the filter form', () => {
     it('re-fetches through the same endpoint when the search is submitted', () => {
-        const wrapper = mountTab({ endpoint: 'shop' });
+        const wrapper = mountTab({ endpoint: 'tenant' });
 
         return flushPromises()
             .then(() => {
@@ -149,9 +149,9 @@ describe('the filter form', () => {
     });
 });
 
-describe('the target and flag filters (shop trail)', () => {
+describe('the target and flag filters (tenant trail)', () => {
     it('lets the pre-filled target be edited, then searches on the new one', () => {
-        const wrapper = mountTab({ endpoint: 'shop', target: 'o1' });
+        const wrapper = mountTab({ endpoint: 'tenant', target: 'o1' });
 
         return flushPromises()
             .then(() => {
@@ -172,7 +172,7 @@ describe('the target and flag filters (shop trail)', () => {
     });
 
     it('sends the flag once one is chosen', () => {
-        const wrapper = mountTab({ endpoint: 'shop' });
+        const wrapper = mountTab({ endpoint: 'tenant' });
 
         return flushPromises()
             .then(() => {
@@ -189,7 +189,7 @@ describe('the target and flag filters (shop trail)', () => {
     });
 
     it('clears both on reset', () => {
-        const wrapper = mountTab({ endpoint: 'shop', target: 'o1' });
+        const wrapper = mountTab({ endpoint: 'tenant', target: 'o1' });
 
         return flushPromises()
             .then(() => {
@@ -209,7 +209,7 @@ describe('the target and flag filters (shop trail)', () => {
 
     it('offers the flag select only when a module declared a flag', () => {
         registerAuditFlags([]);
-        const wrapper = mountTab({ endpoint: 'shop' });
+        const wrapper = mountTab({ endpoint: 'tenant' });
 
         return flushPromises().then(() => {
             expect(wrapper.find('[data-test=filter-flag]').exists()).toBe(false);
@@ -221,7 +221,7 @@ describe('the target and flag filters (shop trail)', () => {
         router
             .push(`/en/audit?audit-flag=${SAMPLE_FLAG}`)
             .then(() => {
-                mountTab({ endpoint: 'shop' });
+                mountTab({ endpoint: 'tenant' });
                 return flushPromises();
             })
             .then(() => {
@@ -236,7 +236,7 @@ describe('the target and flag filters (shop trail)', () => {
         return router
             .push(`/en/audit?audit-flag=${SAMPLE_FLAG}&audit-actor=ada`)
             .then(() => {
-                mountTab({ endpoint: 'shop' });
+                mountTab({ endpoint: 'tenant' });
                 return flushPromises();
             })
             .then(() => {
@@ -262,7 +262,7 @@ const rowOn = (targetType?: string, targetId?: string, actorCredentialId?: strin
     actorCredentialId
 });
 
-/** Mounts the shop trail answering `items`. */
+/** Mounts the tenant trail answering `items`. */
 const mountWith = (items: ReturnType<typeof rowOn>[]) => {
     vi.mocked(listAuditEntries).mockResolvedValueOnce(
         contractBody<Awaited<ReturnType<typeof listAuditEntries>>>(
@@ -273,7 +273,7 @@ const mountWith = (items: ReturnType<typeof rowOn>[]) => {
             }
         )
     );
-    return mountTab({ endpoint: 'shop' });
+    return mountTab({ endpoint: 'tenant' });
 };
 
 describe('the target column', () => {
@@ -324,7 +324,7 @@ describe('the correlation ids', () => {
                 }
             )
         );
-        const wrapper = mountTab({ endpoint: 'shop' });
+        const wrapper = mountTab({ endpoint: 'tenant' });
 
         return flushPromises().then(() => {
             expect(wrapper.get('[data-test=audit-copy-requestId]').attributes('aria-label')).toBe(
@@ -364,7 +364,7 @@ describe('a flagged row', () => {
                 }
             )
         );
-        const wrapper = mountTab({ endpoint: 'shop' });
+        const wrapper = mountTab({ endpoint: 'tenant' });
 
         return flushPromises().then(() => {
             expect(wrapper.findAll(`[data-test=audit-flag-${SAMPLE_FLAG}]`)).toHaveLength(1);
@@ -390,7 +390,7 @@ describe('list state in the URL', () => {
 });
 
 describe('the `until` filter', () => {
-    it.each(['platform', 'shop'] as const)('shows the field on the %s trail', (endpoint) => {
+    it.each(['platform', 'tenant'] as const)('shows the field on the %s trail', (endpoint) => {
         const wrapper = mountTab({ endpoint });
 
         return flushPromises().then(() => {
@@ -421,16 +421,16 @@ describe('the `until` filter', () => {
             }));
 });
 
-describe('the API key filter and column (shop trail)', () => {
+describe('the API key filter and column (tenant trail)', () => {
     it('sends the key typed in the filter, and no such field exists on the platform trail', () => {
-        const shop = mountTab({ endpoint: 'shop' });
+        const tenantTab = mountTab({ endpoint: 'tenant' });
 
         return flushPromises()
             .then(() => {
                 vi.mocked(listAuditEntries).mockClear();
-                return shop.get('[data-test=filter-credential] input').setValue('sk_a1b2c3d4');
+                return tenantTab.get('[data-test=filter-credential] input').setValue('sk_a1b2c3d4');
             })
-            .then(() => shop.get('form').trigger('submit'))
+            .then(() => tenantTab.get('form').trigger('submit'))
             .then(() => flushPromises())
             .then(() => {
                 expect(listAuditEntries).toHaveBeenCalledWith(
@@ -475,7 +475,7 @@ describe('the API key filter and column (shop trail)', () => {
     it('cuts a pasted whole key to its public name before the URL and the request', () => {
         // A paste often starts with a space and ends with a newline.
         const wholeKey = ` sk_a1b2c3d4_${'x'.repeat(43)}\n`;
-        const wrapper = mountTab({ endpoint: 'shop' });
+        const wrapper = mountTab({ endpoint: 'tenant' });
 
         return flushPromises()
             .then(() => {
@@ -501,7 +501,7 @@ describe('the API key filter and column (shop trail)', () => {
         router
             .push(`/en/audit?audit-credential=sk_a1b2c3d4_${'x'.repeat(43)}`)
             .then(() => {
-                mountTab({ endpoint: 'shop' });
+                mountTab({ endpoint: 'tenant' });
                 return flushPromises();
             })
             .then(() => {
@@ -514,7 +514,7 @@ describe('the API key filter and column (shop trail)', () => {
         router
             .push('/en/audit?audit-credential=sk_a1b2c3d4')
             .then(() => {
-                const wrapper = mountTab({ endpoint: 'shop' });
+                const wrapper = mountTab({ endpoint: 'tenant' });
                 return flushPromises().then(() => {
                     expect(listAuditEntries).toHaveBeenCalledWith(
                         expect.objectContaining({ credential: 'sk_a1b2c3d4' })

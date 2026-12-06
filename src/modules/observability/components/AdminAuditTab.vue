@@ -3,7 +3,7 @@
  * @module
  * Audit-log tab: filter form, table and pager over one audit trail. Self-fetching — `endpoint`
  * picks which of the two contract-backed reads {@link useAuditTrail} drives, so this one component covers the platform dashboard's audit tab,
- * a record's own history and the shop-wide audit page without duplicating the fetch/pagination
+ * a record's own history and the site-wide audit page without duplicating the fetch/pagination
  * wiring three times.
  */
 import { computed, ref } from 'vue';
@@ -38,7 +38,7 @@ const { t } = useI18n();
 const props = defineProps<{
     endpoint: AuditEndpoint;
     /** The target filter's starting value (e.g. one record's id, from a "History" link). The
-     * visitor can edit or clear it; it is not a fixed scope. Shop trail only. */
+     * visitor can edit or clear it; it is not a fixed scope. Tenant trail only. */
     target?: string;
 }>();
 
@@ -50,7 +50,7 @@ const router = useRouter();
 /**
  * Whether the filters the platform trail's contract does not declare (`target`, `credential`, `flag`) show.
  */
-const isShop = computed(() => props.endpoint === 'shop');
+const isTenant = computed(() => props.endpoint === 'tenant');
 
 /**
  * The flags the enabled modules raise on audit entries. None: no flag filter, no flag badge.
@@ -77,7 +77,7 @@ type AuditCriteria = Omit<AdminAuditFilters, 'page' | 'pageSize'>;
  * Live audit filter form state.
  */
 const filters = ref<AuditCriteria>({
-    target: props.endpoint === 'shop' ? props.target : undefined
+    target: props.endpoint === 'tenant' ? props.target : undefined
 });
 
 /**
@@ -131,7 +131,7 @@ const toKeyName = (value?: string) => {
 filters.value.credential = toKeyName(filters.value.credential);
 
 // A link without a `target` still starts a record's own history on that record.
-if (filters.value.target === undefined && props.endpoint === 'shop' && props.target)
+if (filters.value.target === undefined && props.endpoint === 'tenant' && props.target)
     filters.value.target = props.target;
 
 /**
@@ -214,8 +214,8 @@ const pageSizeOptions = [20, 50, 100];
 const tableHeaders = computed<CoreDataTableHeader<AuditEntryItem>[]>(() => [
     { title: t('admin-page.audit-col-timestamp'), key: 'timestamp' },
     { title: t('admin-page.audit-col-actor'), key: 'actorUserId' },
-    // The key behind the row (its public name), on the shop trail only: the operator's feed does not filter by it.
-    ...(isShop.value
+    // The key behind the row (its public name), on the tenant trail only: the operator's feed does not filter by it.
+    ...(isTenant.value
         ? [{ title: t('admin-page.audit-col-credential'), key: 'actorCredentialId' as const }]
         : []),
     { title: t('admin-page.audit-col-role'), key: 'actorRole' },
@@ -338,7 +338,7 @@ void load();
                         hide-details
                     />
                     <v-text-field
-                        v-if="isShop"
+                        v-if="isTenant"
                         v-model="filters.target"
                         type="text"
                         data-test="filter-target"
@@ -346,7 +346,7 @@ void load();
                         hide-details
                     />
                     <v-text-field
-                        v-if="isShop"
+                        v-if="isTenant"
                         v-model="filters.credential"
                         type="text"
                         name="credential"
@@ -356,7 +356,7 @@ void load();
                         hide-details
                     />
                     <v-select
-                        v-if="isShop && auditFlags.length > 0"
+                        v-if="isTenant && auditFlags.length > 0"
                         v-model="flagChoice"
                         data-test="filter-flag"
                         :items="flagOptions"

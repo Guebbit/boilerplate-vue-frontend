@@ -1,7 +1,7 @@
 // requires-module: account, observability
 /**
  * @module
- * AT4 · Housekeeping on the admin page. The administrator of a shop who is also the
+ * AT4 · Housekeeping on the admin page. The administrator of a tenant who is also the
  * installation's operator (the seeded `root` holds both memberships) refreshes the overview,
  * reads the platform audit trail (incidents only) through its filters, and opens, reads and
  * closes the realtime stream.

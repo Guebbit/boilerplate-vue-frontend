@@ -1,9 +1,9 @@
 // requires-module: account, api-keys, users
 /**
  * @module
- * AT10 · The last administrator removes itself. The shop's one administrator switches its own
+ * AT10 · The last administrator removes itself. The tenant's one administrator switches its own
  * account off through "manage access", warned once, and nothing stops it: there is no guard and
- * no repair command, by decision (a locked-out shop is fixed in the database by a technician).
+ * no repair command, by decision (a locked-out tenant is fixed in the database by a technician).
  * This story pins the lock-out and only that. The session ends at once, the login is refused, the
  * admin-only pages are shut to everyone who is left, and no remaining staff role may hand the
  * administrator role out again (only a holder of `assign:Role` hands roles out). Nor may it

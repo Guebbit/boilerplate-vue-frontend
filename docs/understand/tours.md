@@ -10,12 +10,9 @@ a browser, and can be opened again any time. Built on [driver.js](https://driver
 
 ## What it does
 
-| Tour          | Opens                                          | Shows                                                                   |
-| ------------- | ---------------------------------------------- | ----------------------------------------------------------------------- |
-| `welcome`     | by itself after the first sign-in, then replay | the app bar and the entries this account can see, then the account menu |
-| `checkout`    | "Show me around" on the cart, or `?tour=`      | lines, delivery and payment, note, total, place order                   |
-| `order-staff` | "Show me around" on an order, staff only       | payment, shipment, timeline                                             |
-| `stock-board` | "Show me around" on the stock page             | receipt and adjustment forms, the board, the ledger                     |
+| Tour      | Opens                                          | Shows                                                                   |
+| --------- | ---------------------------------------------- | ----------------------------------------------------------------------- |
+| `welcome` | by itself after the first sign-in, then replay | the app bar and the entries this account can see, then the account menu |
 
 Page tours never open on their own. Nothing blocks: Esc, the close button and a click outside all
 end a tour, and the focus goes back to where it was.

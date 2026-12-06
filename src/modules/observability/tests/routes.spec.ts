@@ -1,6 +1,6 @@
 /**
  * @module
- * The access requirement every observability route declares — the console, the shop's audit
+ * The access requirement every observability route declares — the console, the site's audit
  * trail and the realtime playground alike.
  *
  * A route that quietly loses its `meta.access` is indistinguishable from a public one: it keeps

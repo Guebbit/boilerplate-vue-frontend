@@ -13,7 +13,7 @@ import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { toPathname } from './url.ts';
 
 /**
- * The tag last seen per resource, keyed by the resource's own path (`/products/abc`). Module state,
+ * The tag last seen per resource, keyed by the resource's own path (`/notes/abc`). Module state,
  * not a Pinia store: it is transport bookkeeping no view renders, and it must survive a route change.
  */
 const tags = new Map<string, string>();
@@ -33,7 +33,7 @@ const CONDITIONAL_METHODS = new Set(['put', 'patch']);
 /**
  * The tag currently held for a resource, or `undefined` when it was never read through here.
  *
- * @param url - The resource's path, e.g. `/products/abc`.
+ * @param url - The resource's path, e.g. `/notes/abc`.
  */
 export const knownEtag = (url: string): string | undefined => tags.get(toPathname(url));
 
@@ -73,7 +73,7 @@ export const onEtagRequest = (config: InternalAxiosRequestConfig): InternalAxios
 };
 
 /**
- * Whether `path` is the resource `key` or something under it (`/orders/1/cancel` is under `/orders/1`).
+ * Whether `path` is the resource `key` or something under it (`/notes/1/publish` is under `/notes/1`).
  */
 const isUnder = (path: string, key: string): boolean => path === key || path.startsWith(`${key}/`);
 

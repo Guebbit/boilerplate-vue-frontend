@@ -15,7 +15,7 @@ import type {
 } from '@types';
 
 /**
- * The type of the shop audit read's `flag` parameter: the contract's `AuditFlag` union where a
+ * The type of the site audit read's `flag` parameter: the contract's `AuditFlag` union where a
  * module adds a flag, `never` where none does (the parameter is then absent from the contract).
  */
 export type AuditFlagParameter = ListAuditEntriesParams extends { flag?: infer Flag }
@@ -55,11 +55,11 @@ export interface AdminAuditFilters {
     since?: string;
     /** ISO timestamp upper bound — only events at or before this time. */
     until?: string;
-    /** Shop trail only: the id of the record the action was taken on. */
+    /** Tenant trail only: the id of the record the action was taken on. */
     target?: string;
-    /** Shop trail only: the API key behind the entry, by its public name (`sk_` + 8). */
+    /** Tenant trail only: the API key behind the entry, by its public name (`sk_` + 8). */
     credential?: string;
-    /** Shop trail only: keeps the entries carrying this flag (`metadata.<flag>` is `true`). */
+    /** Tenant trail only: keeps the entries carrying this flag (`metadata.<flag>` is `true`). */
     flag?: AuditFlagParameter;
     /** Requested page number, 1-based. */
     page?: number;

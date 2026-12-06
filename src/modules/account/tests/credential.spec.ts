@@ -63,7 +63,7 @@ vi.mock('@api', () => ({
     logout: () => logoutMock(),
     // eslint-disable-next-line @typescript-eslint/no-unsafe-return -- deliberately untyped vi.fn(), see above
     logoutAll: () => logoutAllMock(),
-    // The "still there?" answer; a shopper's names no timeout.
+    // The "still there?" answer; a customer's names no timeout.
     touchSession: () => Promise.resolve({ lastActiveAt: new Date().toISOString() })
 }));
 

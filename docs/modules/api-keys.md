@@ -35,7 +35,7 @@ change as not theirs, or a staff member loses their last authenticator app.
 
 **The revoke question says what a revoke leaves running, and links to what the key did.** Revoking
 takes the key's access away and nothing else: a webhook it created keeps running, because it belongs
-to the shop. The question says so, and, to a visitor who may read the audit log (`read:AuditLog`),
+to the tenant. The question says so, and, to a visitor who may read the audit log (`read:AuditLog`),
 adds a link to the audit trail filtered on that key (`audit-credential=sk_<publicPrefix>`). The link
 opens in a new tab, so the question stays open, and its note says an empty list does not prove the key
 is safe (entries are kept for a limited time and ordinary reads are not recorded). The audit route is

@@ -44,14 +44,14 @@ sequenceDiagram
     participant F as Edit form
     participant I as etag.ts (interceptors)
     participant A as API
-    F->>A: GET /products/1
+    F->>A: GET /notes/1
     A-->>I: 200 + ETag "100"
-    Note over I: remembers "100" for /products/1
-    F->>A: PATCH /products/1
+    Note over I: remembers "100" for /notes/1
+    F->>A: PATCH /notes/1
     Note over I: adds If-Match: "100"
     A-->>F: 200 + ETag "200"
     Note over I: replaces it with "200"
-    F->>A: PATCH /products/1 (someone else saved meanwhile)
+    F->>A: PATCH /notes/1 (someone else saved meanwhile)
     A-->>F: 412 PRECONDITION_FAILED
     Note over F: warns, offers "reload latest"
 ```
@@ -61,10 +61,9 @@ sequenceDiagram
   PUT or PATCH of that path. A DELETE sends none: it is optional (RFC 9110 §13.1.1), staff delete on
   purpose, and the server would still answer 412 to one that was sent. A resource never read here is written unconditionally — the API's own default.
   A tag is the person's who read it: an answer that arrives after another person took the tab is not kept, and every held tag goes when the person changes ([When the person changes](./security.md#when-the-person-changes)).
-- **A write forgets the tag it did not answer.** `PUT /orders/1/shipping-address` changes the row and
-  answers no tag, so everything held under that path is dropped rather than sent stale. A cancel is
-  the exception: its answer carries the order's new tag and a `Content-Location: /orders/1`, which
-  is kept. A sign-out drops all of them.
+- **A write forgets the tag it did not answer.** A write that changes a row and answers no tag drops
+  everything held under that path rather than sent stale. An action whose answer carries the row's new
+  tag and a `Content-Location` is the exception: that tag is kept. A sign-out drops all of them.
 - **A write that moves a held record reads it again.** The transport drops the tag and says nothing
   about the new one, so the store reads the record back (a plain `GET` hands the new tag over);
   without it the next save would go out unchecked. The order after an address `PUT`, a payment or a
@@ -86,8 +85,7 @@ sequenceDiagram
 
 ### Downloads are named by the server
 
-The invoice, a credit note, the orders CSV and the account export are files the server names
-(`Content-Disposition`, RFC 6266): `invoice-<number>.pdf`, `orders-<shop date>.csv`. The browser can
+The account export is a file the server names (`Content-Disposition`, RFC 6266). The browser can
 read that header only because the API lists it in its CORS `exposedHeaders`.
 
 ```mermaid
@@ -95,8 +93,8 @@ sequenceDiagram
     participant V as View
     participant D as download.ts (interceptor)
     participant A as API
-    V->>A: GET /orders/1/invoice
-    A-->>D: 200 blob + Content-Disposition: inline#59; filename="invoice-2026-0042.pdf"
+    V->>A: GET /account/export/file
+    A-->>D: 200 blob + Content-Disposition: inline#59; filename="data-export.json"
     Note over D: parses the header (content-disposition package),<br/>wraps the blob in a File of that name
     D-->>V: File
     Note over V: saveDownload(file) saves file.name

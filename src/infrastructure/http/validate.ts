@@ -78,7 +78,7 @@ export const isReportOnly = (): boolean =>
  * An unmapped route fails open — logged, not thrown — because a gap in the map means the map is
  * stale, not that the response is wrong.
  *
- * a contract mismatch is a defect in THIS deployment, never something a shopper caused or
+ * a contract mismatch is a defect in THIS deployment, never something a visitor caused or
  * can act on. The full issue list — which fields, which rule — is a developer diagnostic, so it
  * goes to Faro; what the rejection carries for a call site to show is the same generic envelope
  * every other unreadable failure gets.

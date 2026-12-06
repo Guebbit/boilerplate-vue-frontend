@@ -70,7 +70,7 @@ tags:
     description: Operational observability endpoints (metrics, health, audit, events). Protected endpoints require admin role.
   - name: Audit
     x-family: Core
-    description: The shop's action history — who did what, when, to which row, platform-world rows included, since one deployment is one shop and its staff may read them. Read-only, and separate from Observability's operational audit, which is the platform operator's view.
+    description: The tenant's action history — who did what, when, to which row, platform-world rows included, since one deployment is one tenant and its staff may read them. Read-only, and separate from Observability's operational audit, which is the platform operator's view.
   - name: Antibot
     x-family: Core
     description: The human-check challenge a protected form asks for before it submits.
@@ -92,6 +92,9 @@ tags:
   - name: Notes
     x-family: Core
     description: The note module - the small, complete domain to copy when starting a new one, and the anchor of the core tests. It stays standalone, so it depends on no module and no module depends on it.
+  - name: Sitemap
+    x-family: Catalogue
+    description: The public pages, as sitemap files for search engines.
 paths:
   /:
     get:
@@ -2190,8 +2193,8 @@ paths:
         Returns the most recent INCIDENT events, newest first, from the persisted audit trail:
         security refusals (`security.*`), failed sign-ins, a failed second factor or OAuth
         sign-in, a replayed refresh token, and a webhook subscription
-        disabled for failing. Never what a shop's customers did (orders, payments, accounts,
-        successful sign-ins): that is a shop admin's `GET /audit`.
+        disabled for failing. Never what a tenant's customers did (orders, payments, accounts,
+        successful sign-ins): that is a tenant admin's `GET /audit`.
         Every `ip` is a keyed digest (`hmac:` and 12 hex characters), comparable across rows
         but not readable.
         Entries are retained for a deployment-configured period (180 days by default) and expire after.
@@ -2280,10 +2283,10 @@ paths:
     get:
       tags:
         - Audit
-      summary: The shop's own action history
+      summary: The tenant's own action history
       description: |
         A filtered, paged read over the same trail `GET /observability/audit` serves — but
-        scoped to one shop and reached with a role a shop actually has, not a platform one.
+        scoped to one tenant and reached with a role a tenant actually has, not a platform one.
         Newest first. `meta.totalItems` counts every entry matching the filters, not just
         the page.
 
@@ -3635,7 +3638,7 @@ paths:
       tags:
         - Account
       summary: Count the caller's own session as active, and read its idle clock
-      description: "Marks the session as having seen a real request now, and answers its idle clock. A staff or admin session that sees none for `idleTimeoutSeconds` ends (`401 SESSION_IDLE`); a client shows a \"still there?\" prompt before then and calls this when the person answers. A shopper's session never idles out, so the field is absent. Every other request counts as activity too, except one sent with the `Session-Passive: true` header: a poll or a keep-alive that is not the person acting."
+      description: "Marks the session as having seen a real request now, and answers its idle clock. A staff or admin session that sees none for `idleTimeoutSeconds` ends (`401 SESSION_IDLE`); a client shows a \"still there?\" prompt before then and calls this when the person answers. A customer's session never idles out, so the field is absent. Every other request counts as activity too, except one sent with the `Session-Passive: true` header: a poll or a keep-alive that is not the person acting."
       operationId: touchSession
       x-error-codes:
         "401":
@@ -5712,7 +5715,7 @@ paths:
     get:
       tags:
         - Webhooks
-      summary: List this shop's webhook subscriptions
+      summary: List this tenant's webhook subscriptions
       description: |
         Newest first unless `sort` says otherwise. Never returns a secret — the ring's
         plaintext exists only in the response of the call that minted it (`POST` here, or
@@ -5881,7 +5884,7 @@ paths:
       summary: Get one webhook subscription
       description: |
         The same shape the list rows carry (and never a secret). 404 for an id outside this
-        shop's subscriptions, whether it never existed or belongs to another shop.
+        tenant's subscriptions, whether it never existed or belongs to another tenant.
       operationId: getWebhookSubscription
       security:
         - bearerAuth:
@@ -6458,7 +6461,7 @@ paths:
       tags:
         - Webhooks
       summary: Get one delivery
-      description: One row of this shop's delivery log, the same shape the list gives it, with `actions.replay`. Another shop's delivery, an unknown id and a malformed one are the same 404.
+      description: One row of this tenant's delivery log, the same shape the list gives it, with `actions.replay`. Another tenant's delivery, an unknown id and a malformed one are the same 404.
       operationId: getWebhookDelivery
       security:
         - bearerAuth:
@@ -6636,7 +6639,7 @@ paths:
     get:
       tags:
         - ApiKeys
-      summary: List this shop's machine-to-machine credentials
+      summary: List this tenant's machine-to-machine credentials
       description: Newest first unless `sort` says otherwise. Never returns a credential's secret — that exists only in the response of the call that minted it.
       operationId: listApiKeys
       security:
@@ -6777,7 +6780,7 @@ paths:
       tags:
         - ApiKeys
       summary: Get a machine-to-machine credential
-      description: One credential of this shop, with the same `status` the list gives it. Never its secret — that exists only in the response of the call that minted it. Another shop's credential, an unknown id and a malformed one are the same 404.
+      description: One credential of this tenant, with the same `status` the list gives it. Never its secret — that exists only in the response of the call that minted it. Another tenant's credential, an unknown id and a malformed one are the same 404.
       operationId: getApiKey
       security:
         - bearerAuth:
@@ -7549,6 +7552,102 @@ paths:
         "403":
           - FORBIDDEN
           - SECOND_FACTOR_ENROLLMENT_REQUIRED
+  /sitemap/index.xml:
+    get:
+      tags:
+        - Sitemap
+      summary: Sitemap index
+      description: "The one address a search engine needs: it lists one `{source}-{page}.xml` per run of each source that has pages. Always an index, so the address the frontend's `robots.txt` names never changes as the pages grow. Public; built from the live sources on each request and cacheable for an hour."
+      operationId: getSitemapIndex
+      security: []
+      responses:
+        "200":
+          description: The sitemap index, as XML
+          headers:
+            Cache-Control:
+              description: "`public, max-age=3600`"
+              schema:
+                type: string
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+            ETag:
+              $ref: "#/components/headers/EntityTag"
+          content:
+            application/xml:
+              schema:
+                $ref: "#/components/schemas/SitemapDocument"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: sitemap
+  /sitemap/{source}-{page}.xml:
+    get:
+      tags:
+        - Sitemap
+      summary: One run of the pages a module lists
+      description: "One run of one source: `pages` (the home page and the static pages), or the pages a module with public pages lists (`notes`: the published notes, `products`: the public catalogue, active and not deleted). One `url` per active language, each with `xhtml:link` alternates for every language and `x-default`. `lastmod` is the page's last change when the source knows it: a product's `updatedAt`, which a translation edit also moves and a sale does not, a note's `updatedAt`; nothing dates a prose page. A run holds as many pages as keep the file at or under 50,000 `url` entries. A source or a number the index does not list answers `404`."
+      operationId: getSitemapSource
+      security: []
+      parameters:
+        - name: source
+          in: path
+          required: true
+          description: The source's name, as the index lists it. 1 to 32 lowercase letters.
+          schema:
+            type: string
+            pattern: ^[a-z]{1,32}$
+            maxLength: 32
+        - name: page
+          in: path
+          required: true
+          description: 1-based number of the file, as the index lists it.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: The pages of this run, as XML
+          headers:
+            Cache-Control:
+              description: "`public, max-age=3600`"
+              schema:
+                type: string
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+            ETag:
+              $ref: "#/components/headers/EntityTag"
+          content:
+            application/xml:
+              schema:
+                $ref: "#/components/schemas/SitemapDocument"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: sitemap
 components:
   securitySchemes:
     bearerAuth:
@@ -7677,14 +7776,14 @@ components:
       required: true
       schema:
         $ref: "#/components/schemas/TranslatableEntityType"
-      description: A `translatables` registry key — `product` in V1.
+      description: A `translatables` registry key — `note` in V1.
     TranslationEntityIdPathParam:
       name: id
       in: path
       required: true
       schema:
         $ref: "#/components/schemas/Id"
-      description: Identifier of the translated entity — a product id, in V1.
+      description: Identifier of the translated entity — a note id, in V1.
     ReauthMethodPathParam:
       name: method
       in: path
@@ -9171,7 +9270,7 @@ components:
       type: string
       maxLength: 64
       minLength: 1
-      description: "A `translatables` registry key — `product` in V1. Not an enum: the set grows as more of the kernel registry declares translatable collections, and this contract does not enumerate a kernel manifest. An unregistered value answers 404, like any path that names nothing; the length bounds here stay 422."
+      description: "A `translatables` registry key — `note` in V1. Not an enum: the set grows as more of the kernel registry declares translatable collections, and this contract does not enumerate a kernel manifest. An unregistered value answers 404, like any path that names nothing; the length bounds here stay 422."
       example: product
     TranslationSource:
       type: object
@@ -9685,7 +9784,7 @@ components:
           enum:
             - tenant
             - platform
-          description: Which world this action happened in — a shop or the installation.
+          description: Which world this action happened in — a tenant or the installation.
         action:
           type: string
           pattern: ^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$
@@ -10360,7 +10459,7 @@ components:
         idleTimeoutSeconds:
           type: integer
           minimum: 1
-          description: How long the session may then sit unused before it ends. Absent when no idle timeout applies to this account (a shopper, or the timeout is switched off).
+          description: How long the session may then sit unused before it ends. Absent when no idle timeout applies to this account (a customer, or the timeout is switched off).
         idleRemainingSeconds:
           type: integer
           minimum: 0
@@ -10368,7 +10467,7 @@ components:
         lifetimeRemainingSeconds:
           type: integer
           minimum: 0
-          description: How many seconds are left before the staff lifetime cap ends the session, which activity cannot extend. Absent for a shopper, and when the cap is switched off.
+          description: How many seconds are left before the staff lifetime cap ends the session, which activity cannot extend. Absent for a customer, and when the cap is switched off.
     VerifyEmailConfirmRequest:
       type: object
       additionalProperties: false
@@ -10654,7 +10753,7 @@ components:
 
         BOTH SCOPES ARE ANSWERED, and that is the whole reason this is not a single rule
         list. A request resolves to exactly one scope — the one the key it is asking about
-        declares — but a CLIENT renders screens from both at once: a shop's catalogue and
+        declares — but a CLIENT renders screens from both at once: a tenant's catalogue and
         the installation's health dashboard sit in one navigation. Publishing only the
         caller's tenant rules would leave every platform screen with no rule to grey out,
         so it would be gated on a tenant key that happens to correlate, which is exactly
@@ -10697,14 +10796,14 @@ components:
         tenantId:
           type: string
           description: |
-            The shop `tenant`'s rules are about. Absent when the caller has no tenant
+            The tenant that the `tenant` rules are about. Absent when the caller has no tenant
             membership at all — a pure platform operator administers the installation
-            rather than acting inside one shop.
+            rather than acting inside one tenant.
         tenant:
           allOf:
             - $ref: "#/components/schemas/PackedRules"
           description: |
-            What the caller may do INSIDE their shop. Empty for a caller with no tenant
+            What the caller may do INSIDE their tenant. Empty for a caller with no tenant
             membership.
         platform:
           allOf:
@@ -10712,7 +10811,7 @@ components:
           description: |
             What the caller may do ACROSS the installation — health, metrics, the
             operational audit. Empty for everyone but a platform operator, which is
-            most callers: an operator is not a super-member and holds no shop's keys.
+            most callers: an operator is not a super-member and holds no tenant's keys.
         version:
           type: integer
           minimum: 1
@@ -11964,6 +12063,9 @@ components:
         imageUpload:
           type: string
           format: binary
+    SitemapDocument:
+      type: string
+      description: "A sitemap file (sitemaps.org 0.9): an `urlset` of `url` entries, or a `sitemapindex` of `sitemap` entries. Served as `application/xml`, not JSON."
     SessionConfig:
       type: object
       additionalProperties: false
@@ -12254,7 +12356,7 @@ x-error-codes:
     description: A dependency (database, broker) is unreachable, or the server is at a capacity limit (a full queue, the process ceiling on open live streams). Carries a `Retry-After` hint.
   SESSION_IDLE:
     status: 401
-    description: A staff or admin session saw no real request for longer than `NODE_SESSION_IDLE_TIME_STAFF`, and ended. Sign in again. A shopper never gets this.
+    description: A staff or admin session saw no real request for longer than `NODE_SESSION_IDLE_TIME_STAFF`, and ended. Sign in again. A customer never gets this.
   TOO_MANY_REQUESTS:
     scope: app
     status: 429
@@ -12316,7 +12418,7 @@ x-error-codes:
     description: The delivery belongs to a subscription that is disabled, so nothing can be sent until it is enabled.
   WEBHOOK_SUBSCRIPTION_LIMIT_REACHED:
     status: 409
-    description: This shop already holds the most webhook subscriptions it may; delete one first.
+    description: This tenant already holds the most webhook subscriptions it may; delete one first.
 x-tagGroups:
   - name: Core
     tags:
@@ -12331,3 +12433,6 @@ x-tagGroups:
       - Webhooks
       - ApiKeys
       - Notes
+  - name: Catalogue
+    tags:
+      - Sitemap

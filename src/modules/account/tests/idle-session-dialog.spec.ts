@@ -19,7 +19,7 @@ import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules
 // The dialog's words live in this module's dictionary, which the app wires in at boot.
 wireModulesIntoCore();
 
-/** The idle clock the mocked store reports; `undefined` is a shopper. */
+/** The idle clock the mocked store reports; `undefined` is a customer. */
 const idle = ref<{ timeoutMs: number; endsAt: number } | undefined>();
 
 /** The lifetime cap's deadline the mocked store reports; `undefined` is no cap. */
@@ -117,7 +117,7 @@ describe('IdleSessionDialog', () => {
         );
     });
 
-    it('renders nothing for a shopper, whose session never idles out', () => {
+    it('renders nothing for a customer, whose session never idles out', () => {
         const wrapper = mountDialog();
 
         vi.advanceTimersByTime(5000);

@@ -6,7 +6,7 @@ audience: [developer]
 # site
 
 ::: tip At a glance
-**Owns** — who runs the shop: the operator line in the footer, the privacy page (with its cookies and storage table) and the legal notice, and the operator block shown on the terms page.
+**Owns** — who runs the site: the operator line in the footer, the privacy page (with its cookies and storage table) and the legal notice, and the operator block shown on the terms page.
 **Depends on** — nothing.
 **Breaks if you change** — the three slots it fills or owns: `app-footer` (the shell's, in `src/kernel/slots.ts`), `operator-identity` ([`account`](./account.md)'s, in its `module.ts`) and `privacy-storage` (its own, in `module.ts`).
 :::
@@ -18,7 +18,7 @@ audience: [developer]
 
 ## The story
 
-An operator of a shop in the EU has to say who they are on every page, and has to tell visitors what
+An operator of a site in the EU has to say who they are on every page, and has to tell visitors what
 the site leaves in their browser. Both are facts about the deployment, not about a domain: the operator
 comes from `GET /config` (`operator`), the paired backend's `site` module, and the list of cookies from
 the shared inventory (`infrastructure/browser-storage.ts`). This module is the frontend half.

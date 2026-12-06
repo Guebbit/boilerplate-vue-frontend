@@ -24,7 +24,7 @@ export const registerAuditTargets = (targets: Record<string, string>): void => {
 /**
  * The route name a module declared for an audit row's target type.
  *
- * @param type - The row's `targetType` (`order`).
+ * @param type - The row's `targetType` (`note`).
  * @returns The route name, or `undefined` for a type no enabled module declares.
  */
 export const auditTargetRouteOf = (type: string): string | undefined =>

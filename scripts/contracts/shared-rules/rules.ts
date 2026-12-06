@@ -169,7 +169,7 @@ export const SHARED_RULES = {
                     exportName: 'STATIC_PAGE_NAMES',
                     shape: 'verbatim',
                     field: 'pages',
-                    description: "The shop's prose pages, in the order they are linked everywhere."
+                    description: "The site's prose pages, in the order they are linked everywhere."
                 }
             ]
         }

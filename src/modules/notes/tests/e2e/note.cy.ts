@@ -4,7 +4,7 @@
  * a note, publishes it, and a stranger reads it; the lists narrow to who is asking. The backend's
  * demo scenario seeds the editor three notes (one per status) and the admin one published
  * note, so each list starts with something in it. Authoring is staff-only; `roles.cy.ts`
- * checks that a shopper is turned away.
+ * checks that a customer is turned away.
  */
 
 import { pollForImageSource, UPLOAD_PATH } from '../../../../../tests/support/e2e/images';

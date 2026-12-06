@@ -1,7 +1,7 @@
 // requires-module: account
 /**
  * @module
- * AT11 · A staff member walks away. A shopper's session never idles out; a staff member's ends
+ * AT11 · A staff member walks away. A customer's session never idles out; a staff member's ends
  * after 30 minutes without a request. Two minutes before that the page asks "Still there?", and
  * "Stay signed in" keeps it. Ignoring it signs the tab out and sends it to login, remembering
  * where it was. The server is the authority, not the tab: a request after the limit is refused
@@ -40,8 +40,8 @@ describe('AT11 · A staff member walks away', () => {
         cy.visit('/en');
     });
 
-    it('a shopper is never asked: the session does not idle out', () => {
-        cy.step('the sign-in tells a shopper no idle limit');
+    it('a customer is never asked: the session does not idle out', () => {
+        cy.step('the sign-in tells a customer no idle limit');
         cy.intercept('POST', SIGN_IN).as('signIn');
         cy.loginAs('user');
         cy.wait('@signIn')

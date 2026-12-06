@@ -16,7 +16,7 @@ sweepA11y(
     [
         ['admin dashboard', '/en/admin'],
         /**
-         * The shop's own audit trail — a different route and a different rule (`read:AuditLog`)
+         * The site's own audit trail — a different route and a different rule (`read:AuditLog`)
          * from the dashboard's platform-only tab above, see `AuditLog.vue`.
          */
         ['audit log', '/en/audit'],

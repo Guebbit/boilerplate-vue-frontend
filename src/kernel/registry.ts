@@ -28,7 +28,7 @@ import type { SlotName, Slots } from '@/kernel/slots';
  * Where an entry lives in the shell's chrome.
  *
  * - `main`: inline in the app bar, the pages anyone would browse to.
- * - `account`: inside the signed-in visitor's own menu — their profile and what is theirs alone (a cart, say).
+ * - `account`: inside the signed-in visitor's own menu — their profile and what is theirs alone (their notes, say).
  * - `admin`: inside the administration dropdown.
  *
  * The mobile drawer lists every section under its own heading, so placement only decides how the
@@ -78,7 +78,7 @@ export interface AppNavigationEntry {
     order?: number;
 
     /**
-     * A live count the entry wears — a cart's item count is one example.
+     * A live count the entry wears — a note count is one example.
      *
      * An accessor rather than a number because the count is reactive state the module owns: the
      * shell calls this once inside its setup and renders whatever the ref holds, without ever
@@ -99,7 +99,7 @@ export interface AppNavigationEntry {
 
     /**
      * i18n key of a sub-heading this entry sits under inside its section's menu or drawer, for
-     * pages that belong together ("Sales": orders, payments, statistics). Entries with the same
+     * pages that belong together ("Content": notes, locales). Entries with the same
      * `group` should be adjacent by `order`: the heading is drawn above the first of a run, so a
      * stranger between two of them would split the group in two.
      *
@@ -108,8 +108,8 @@ export interface AppNavigationEntry {
     group?: string;
 
     /**
-     * Also shown as its own button beside the account menu, on every width — a cart is one
-     * example: it is never behind a dropdown.
+     * Also shown as its own button beside the account menu, on every width — a shortcut to the
+     * user's own notes is one example: it is never behind a dropdown.
      *
      * Placement again, not permission: the entry keeps its `section` (that is where the drawer
      * lists it), it is only lifted OUT of that section's menu on desktop and worn on the bar
@@ -119,8 +119,8 @@ export interface AppNavigationEntry {
     pinned?: boolean;
 
     /**
-     * A short live text worn beside the icon of a {@link pinned} entry — a cart's formatted
-     * total, for example. Same contract as {@link badge}: an accessor the shell calls once in its setup, and a
+     * A short live text worn beside the icon of a {@link pinned} entry — the formatted
+     * count of open notes, for example. Same contract as {@link badge}: an accessor the shell calls once in its setup, and a
      * ref it renders without knowing whose store it reads. `undefined` or empty renders nothing.
      */
     detail?: () => Ref<string | undefined>;
@@ -207,7 +207,7 @@ export interface AppModule {
 
     /**
      * The staff page for each kind of record an audit row can be about: the row's `targetType`
-     * (`order`) and the route name of the page that shows it (`OrderTarget`, taking `{ id }`).
+     * (`note`) and the route name of the page that shows it (`NoteTarget`, taking `{ id }`).
      * Declared by the module that owns the record, so the audit log links it without knowing it.
      * A type no enabled module declares shows as plain text.
      */
@@ -223,7 +223,7 @@ export interface AppModule {
 
     /**
      * The staff page of the record a parked outbox event was about, by the event name's first
-     * segment (`order` for `order.paid`) or by the exact event name, which wins over its family.
+     * segment (`note` for `note.published`) or by the exact event name, which wins over its family.
      * Declared by the module that owns the event family, so the bell and the webhook log link it
      * without knowing it.
      * An exact name declared `false` says its record is gone: no page, not a guess
@@ -288,7 +288,7 @@ export interface AppModule {
     session?: SessionCredential;
 
     /**
-     * Boot work this domain owns, run once after the app is mounted (the shop loads its settings
+     * Boot work this domain owns, run once after the app is mounted (a module loads its settings
      * here). Fire-and-forget: it must never throw, and the app does not wait for it.
      */
     setup?: () => void;
@@ -311,7 +311,7 @@ export const dictionary = ({
 }): TranslationDictionaries => value;
 
 /**
- * Strip a leading/trailing slash, so `'products'` and `'/products/'` compare equal.
+ * Strip a leading/trailing slash, so `'notes'` and `'/notes/'` compare equal.
  *
  * @param path - one route record's own `path`, not yet joined to its ancestors'.
  */

@@ -227,15 +227,15 @@ reload.
 
 the `abilities` of `GET /account` answers **two** rule lists, and the store keeps them as two abilities:
 
-| Ability           | What it covers                                                      | Who has any                                         |
-| ----------------- | ------------------------------------------------------------------- | --------------------------------------------------- |
-| `tenantAbility`   | this shop — products, orders, users, locales, webhooks, credentials | everyone, down to the `guest` role a stranger holds |
-| `platformAbility` | the installation — health, metrics, the operational audit           | a platform operator, and nobody else                |
+| Ability           | What it covers                                                        | Who has any                                         |
+| ----------------- | --------------------------------------------------------------------- | --------------------------------------------------- |
+| `tenantAbility`   | this tenant — products, orders, users, locales, webhooks, credentials | everyone, down to the `guest` role a stranger holds |
+| `platformAbility` | the installation — health, metrics, the operational audit             | a platform operator, and nobody else                |
 
 They are never merged. A tenant rule can never satisfy a platform key and the reverse is equally
 impossible, so `session.can(action, subject)` asks each in turn: a subject is declared in exactly
 one scope, so at most one of them can answer yes. That is what lets the observability dashboard be
-gated on `['read', 'ObservabilitySnapshot']` like any other screen, instead of on a shop key that
+gated on `['read', 'ObservabilitySnapshot']` like any other screen, instead of on a tenant key that
 merely correlated with it.
 
 ::: warning The client's copy has no authority

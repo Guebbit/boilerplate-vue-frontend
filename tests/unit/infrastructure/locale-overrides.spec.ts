@@ -52,7 +52,7 @@ let snapshot: string[] = [];
  *
  * @param tag - the language tag
  * @param apps - which apps have words in that language
- * @param state - `active` and `source`; a deployed file the shop switched off reads `static` and off
+ * @param state - `active` and `source`; a deployed file the deployment switched off reads `static` and off
  * @returns the capability row
  */
 const capability = (
@@ -147,10 +147,10 @@ describe('fetchRemoteLocales', () => {
     });
 
     /**
-     * A deployed file the shop has switched off keeps its row in every caller's manifest, as off.
+     * A deployed file the deployment has switched off keeps its row in every caller's manifest, as off.
      * A visitor gets the deployed file alone (`static`); there is nothing of theirs to preview.
      */
-    it('leaves out a deployed language the shop has switched off', () => {
+    it('leaves out a deployed language the deployment has switched off', () => {
         getLocalesMock.mockResolvedValue(
             contractResponse(schemas.ListLocalesResponse, {
                 locales: [
@@ -303,7 +303,7 @@ describe('mergeRemoteLocales', () => {
      * stop. Taken out of the list, the switcher stops offering it and the locale guard redirects
      * an `/it/…` address to the default language.
      */
-    it('takes a bundled language away once the shop has switched it off', () => {
+    it('takes a bundled language away once the deployment has switched it off', () => {
         getLocalesMock.mockResolvedValue(
             contractResponse(schemas.ListLocalesResponse, {
                 locales: [

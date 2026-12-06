@@ -26,7 +26,7 @@ const router = createRouter({
     ]
 });
 
-/** Mounts the shop audit-log page with the real router, i18n and Vuetify. */
+/** Mounts the site audit-log page with the real router, i18n and Vuetify. */
 const mountAuditLog = () =>
     mount(AuditLog, {
         global: {
@@ -40,12 +40,12 @@ const mountAuditLog = () =>
 beforeEach(() => loadLocale('en'));
 
 describe('with no target query param', () => {
-    it("passes no target to AdminAuditTab — the shop's whole trail", () => {
+    it("passes no target to AdminAuditTab — the site's whole trail", () => {
         return router.push('/en/audit').then(() => {
             const wrapper = mountAuditLog();
 
             const tab = wrapper.getComponent(AdminAuditTab);
-            expect(tab.props('endpoint')).toBe('shop');
+            expect(tab.props('endpoint')).toBe('tenant');
             expect(tab.props('target')).toBeUndefined();
         });
     });

@@ -11,7 +11,7 @@ each row go deeper.
 ## The 30-second version
 
 ```bash
-npm run test:unit -- src/modules/products     # one module, unit-level, seconds
+npm run test:unit -- src/modules/notes        # one module, unit-level, seconds
 npm run test:unit                             # every unit test
 npm run test:report                           # WHERE the time and the failures are, per module
 npm run complete                              # the whole gate, exactly as CI runs it
@@ -44,15 +44,15 @@ log and the JSON report) in one vitest invocation. Reach for the individual comm
 **One module's unit tests** — the path is the filter:
 
 ```bash
-npm run test:unit -- src/modules/products
-npm run test:unit -- src/modules/cart/tests/store.spec.ts
+npm run test:unit -- src/modules/notes
+npm run test:unit -- src/modules/notes/tests/publication.spec.ts
 ```
 
 **One e2e spec** — via `E2E_SPEC`, because `start-server-and-test` takes exactly three arguments
 and an appended one lands in the wrong place:
 
 ```bash
-E2E_SPEC=src/modules/orders/tests/e2e/orders.cy.ts npm run test:e2e:serial
+E2E_SPEC=src/modules/notes/tests/e2e/note.cy.ts npm run test:e2e:serial
 E2E_SPEC='src/modules/*/tests/e2e/a11y.cy.ts' npm run test:e2e:serial
 ```
 
@@ -60,7 +60,7 @@ E2E_SPEC='src/modules/*/tests/e2e/a11y.cy.ts' npm run test:e2e:serial
 
 ```bash
 npx vitest                          # watches everything
-npx vitest src/modules/products     # watches one module
+npx vitest src/modules/notes        # watches one module
 ```
 
 ## Reading a failure
@@ -80,8 +80,8 @@ npx vitest src/modules/products     # watches one module
 
 
   failures
-  ✖ [orders] orderService.cancel releases the hold
-      src/modules/orders/tests/unit/service-crud.test.ts
+  ✖ [notes] publication marks the note published
+      src/modules/notes/tests/publication.spec.ts
       Error: expected 2 to be 3
 ```
 
@@ -106,25 +106,25 @@ is no imitation left to disagree with it.
 Three kinds of spec live inside a module, so deleting the module deletes them:
 
 ```
-src/modules/products/tests/
-  store.spec.ts              unit — vitest
-  routes.spec.ts             unit
-  seeds.spec.ts              unit
-  e2e/products.cy.ts         functional e2e — in the gate
+src/modules/notes/tests/
+  provided.spec.ts           unit — vitest
+  publication.spec.ts        unit
+  record-targets.spec.ts     unit
+  e2e/note.cy.ts             functional e2e — in the gate
   e2e/a11y.cy.ts             accessibility sweep — in the gate
-  e2e/products.visual.cy.ts  visual regression — NOT in the gate
+  e2e/note.visual.cy.ts      visual regression — NOT in the gate
   e2e/__snapshots__/*.png    its baselines
 ```
 
 A module that serves routes **must** have an `e2e/a11y.cy.ts` —
 `tests/cross-cutting/a11y-coverage.spec.ts` fails if it does not. Modules that serve no page
-(`delivery`, `payments`) are exempt, because there is nothing to audit.
+(a headless module) are exempt, because there is nothing to audit.
 
 Adding a screen to either sweep is a line, not a file:
 
 ```ts
-sweepA11y('products — public', [['products list', '/en/products']]);
-sweepVisual('products', [['products-list', '/en/products', '#products-list-page']]);
+sweepA11y('note', [['list', '/en/notes']], 'editor');
+sweepVisual('note', [['list', '/en/notes', '#notes-list-page']], 'editor');
 ```
 
 ## Updating a visual baseline

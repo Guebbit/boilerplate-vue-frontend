@@ -12,7 +12,7 @@ password reset, scheduled deletion and its restore.
 **Breaks if you change** — nothing outside this folder. The step-up prompt is this module's:
 `infrastructure/http/step-up.ts` parks a `REAUTH_REQUIRED` 401 and waits for
 `src/modules/account/components/ReauthDialog.vue`, which calls the reauth store's `reauth()`. Every flow behind the
-backend's freshness gate — email change, account delete, session revoke, checkout, payments, 2FA
+backend's freshness gate — email change, account delete, session revoke, 2FA
 management — is answered through that one prompt.
 :::
 

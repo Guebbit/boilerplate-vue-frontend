@@ -3,7 +3,7 @@
  * Composable wrapping the admin dashboard's two read endpoints (health, metrics). The audit trail
  * is NOT here — `AdminAuditTab.vue` fetches its own through
  * `useAuditTrail`, which is what lets that component be reused unchanged for a record's history
- * and the shop-wide audit page, not just this dashboard's tab. Each read is a
+ * and the site-wide audit page, not just this dashboard's tab. Each read is a
  * {@link useAsyncAction}, so a failure resolves into that panel's own error ref rather than
  * rejecting.
  */

@@ -270,7 +270,7 @@
         "sent": "Email di verifica inviata, controlla la posta."
     },
     "staff-enrollment-banner": {
-        "message": "Il tuo ruolo di staff è disattivato finché non configuri un'app di autenticazione. Puoi comunque acquistare come cliente.",
+        "message": "Il tuo ruolo di staff è disattivato finché non configuri un'app di autenticazione. Puoi comunque usare il sito come cliente.",
         "button": "Configura ora"
     },
     "idle-session": {

@@ -66,7 +66,7 @@ interface DeliveryFilters {
 /**
  * The API's own page-size ceiling (`listWebhookSubscriptionsQueryPageSizeMax`), reused as the
  * "fetch everything this call can return" size for `fetchAllSubscriptions` — there is no true
- * unpaginated endpoint. A shop with more than this many subscriptions will not see the rest in the
+ * unpaginated endpoint. A tenant with more than this many subscriptions will not see the rest in the
  * deliveries filter dropdown; acceptable, not worth a special case.
  */
 const MAX_PAGE_SIZE = listWebhookSubscriptionsQueryPageSizeMax;

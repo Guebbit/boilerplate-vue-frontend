@@ -41,7 +41,7 @@ import { brandName } from '@/app/utils/branding.ts';
 const moduleRoutes = collectModuleRoutes(enabledModules);
 
 /**
- * The shop's own routes under `/:locale` — Home and the Error shell —
+ * The site's own routes under `/:locale` — Home and the Error shell —
  * named separately from `moduleRoutes` so {@link assertUniqueRoutes} can check both against each
  * other below, and shared with the router spec's "app + module" duplicate-route cases.
  */
@@ -84,9 +84,9 @@ const appName = brandName();
 const prefersReducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
- * Redirects for an address written without its locale (`/products`, `/orders/42`): each page's own
+ * Redirects for an address written without its locale (`/notes`, `/notes/42`): each page's own
  * first segment, sent to the same address under the default locale. Without them `/:locale` reads
- * `products` as a locale, finds it unsupported, and lands on Home with the path gone. Declared
+ * `notes` as a locale, finds it unsupported, and lands on Home with the path gone. Declared
  * ahead of `/:locale`, and only for segments the app really serves, so `/nonsense` is still read
  * as an unsupported locale.
  */

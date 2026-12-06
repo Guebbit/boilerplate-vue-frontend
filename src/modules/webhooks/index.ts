@@ -15,6 +15,8 @@ export * from './enums';
 export * from './badge-store';
 export * from './store';
 export * from './types';
+export * from './domain/event-options';
+export * from './domain/subscription-status';
 export * from './composables/use-auto-disabled-badge';
 export { default as SubscriptionStatusChip } from './components/SubscriptionStatusChip.vue';
 export { default as WebhookDeliveriesFilters } from './components/WebhookDeliveriesFilters.vue';

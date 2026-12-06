@@ -95,7 +95,7 @@
         "label-add-language": "Aggiungi lingua",
         "draft": "Bozza",
         "draft-title": "{name} (Bozza)",
-        "draft-hint": "Bozza — non visibile ai clienti"
+        "draft-hint": "Bozza — non visibile ai visitatori"
     },
     "image": {
         "placeholder-alt": "Nessuna immagine disponibile — immagine segnaposto"
@@ -235,9 +235,9 @@
         "welcome-nav-body": "Queste sono le pagine che puoi aprire. Quello che vedi dipende da ciò che il tuo account può fare.",
         "welcome-menu-toggle-title": "Trova la tua strada",
         "welcome-menu-toggle-body": "Apri il menu per raggiungere le pagine che il tuo account può usare.",
-        "welcome-admin-title": "Gestire il negozio",
-        "welcome-admin-body": "Ordini, magazzino, pagamenti e il resto del back office del negozio sono in questo menu.",
+        "welcome-admin-title": "Gestire il sito",
+        "welcome-admin-body": "Note, utenti, lingue e il resto del back office sono in questo menu.",
         "welcome-account-title": "Il tuo account",
-        "welcome-account-body": "Profilo, ordini e impostazioni sono qui. Puoi riaprire questo giro da questo menu, alla voce \"Fammi fare un giro\"."
+        "welcome-account-body": "Profilo e impostazioni sono qui. Puoi riaprire questo giro da questo menu, alla voce \"Fammi fare un giro\"."
     }
 }

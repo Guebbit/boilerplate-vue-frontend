@@ -2,7 +2,7 @@
  * @module
  * Unit tests for `useAuditTrail` — the fetcher `AdminAuditTab.vue` drives for all three audit
  * surfaces. What is worth pinning: which contract call each `endpoint` reaches, that `target` is
- * merged into every `shop` request and never sent to `platform` (whose contract declares no such
+ * merged into every `tenant` request and never sent to `platform` (whose contract declares no such
  * filter), that the envelope splits into rows/total/pages rather than tracked state that could
  * disagree, and that a dead endpoint degrades to `error` instead of rejecting.
  */
@@ -22,7 +22,7 @@ const meta = () => ({
     totalPages: 1
 });
 
-/** One platform-trail row; the platform trail answers the same `AuditEntryItem` as the shop one. */
+/** One platform-trail row; the platform trail answers the same `AuditEntryItem` as the tenant one. */
 const EVENT_ITEM: AuditEntryItem = {
     actorUserId: 'ada@example.com',
     actorRole: 'admin',
@@ -33,7 +33,7 @@ const EVENT_ITEM: AuditEntryItem = {
     level: 'info'
 };
 
-/** One shop-trail row exactly as `AuditEntryItem` declares it. */
+/** One tenant-trail row exactly as `AuditEntryItem` declares it. */
 const ENTRY_ITEM: AuditEntryItem = {
     actorUserId: 'ada@example.com',
     actorRole: 'admin',
@@ -144,7 +144,7 @@ describe('useAuditTrail — platform endpoint', () => {
                 );
             }));
 
-    it.each(['platform', 'shop'] as const)(
+    it.each(['platform', 'tenant'] as const)(
         'converts a datetime-local `until` into a real ISO instant on the %s trail',
         (endpoint) =>
             useAuditTrail(endpoint)
@@ -175,9 +175,9 @@ describe('useAuditTrail — platform endpoint', () => {
     });
 });
 
-describe('useAuditTrail — shop endpoint', () => {
+describe('useAuditTrail — tenant endpoint', () => {
     it('reads GET /audit and splits the envelope', () => {
-        const { entries, total, pages, fetchPage } = useAuditTrail('shop');
+        const { entries, total, pages, fetchPage } = useAuditTrail('tenant');
 
         return fetchPage().then(() => {
             expect(listAuditEntries).toHaveBeenCalledTimes(1);
@@ -189,7 +189,7 @@ describe('useAuditTrail — shop endpoint', () => {
     });
 
     it("sends the target filter, for one record's history", () => {
-        const { fetchPage } = useAuditTrail('shop');
+        const { fetchPage } = useAuditTrail('tenant');
 
         return fetchPage({ target: 'o1', actor: 'ada@example.com' }).then(() => {
             expect(listAuditEntries).toHaveBeenCalledWith(
@@ -198,8 +198,8 @@ describe('useAuditTrail — shop endpoint', () => {
         });
     });
 
-    it('asks for the whole shop trail when no target is set, an emptied one included', () => {
-        const { fetchPage } = useAuditTrail('shop');
+    it('asks for the whole tenant trail when no target is set, an emptied one included', () => {
+        const { fetchPage } = useAuditTrail('tenant');
 
         return fetchPage({ target: '' }).then(() => {
             expect(listAuditEntries).toHaveBeenCalledWith(
@@ -209,7 +209,7 @@ describe('useAuditTrail — shop endpoint', () => {
     });
 
     it('sends the key a trail is filtered to, and drops an emptied one', () => {
-        const { fetchPage } = useAuditTrail('shop');
+        const { fetchPage } = useAuditTrail('tenant');
 
         return fetchPage({ credential: 'sk_a1b2c3d4' })
             .then(() => {
