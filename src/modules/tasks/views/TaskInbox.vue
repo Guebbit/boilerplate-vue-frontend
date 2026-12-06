@@ -53,9 +53,9 @@ const { t } = useI18n();
 const session = useSessionStore();
 
 /**
- * A task's order number as a link to the staff orders list filtered to it, when the build ships one.
+ * A task's reference as a link to the staff orders list filtered to it, when the build ships one.
  */
-const orderNumberLink = useOrderNumberLink();
+const referenceLink = useOrderNumberLink();
 
 /**
  * Toast dispatcher.
@@ -447,29 +447,29 @@ const handleDelete = (requestId: string, subject: string) =>
                             {{ formatDateTime(request.createdAt) }}
                         </p>
                         <p
-                            v-if="request.category || request.orderNumber"
+                            v-if="request.category || request.reference"
                             class="text-sm opacity-muted"
                             data-test="task-category"
                         >
                             <v-chip v-if="request.category" size="x-small" variant="tonal" label>
                                 {{ t(`task-category.${request.category}`) }}
                             </v-chip>
-                            <span v-if="request.orderNumber" class="ml-2">
+                            <span v-if="request.reference" class="ml-2">
                                 <router-link
-                                    v-if="orderNumberLink(request.orderNumber)"
-                                    :to="orderNumberLink(request.orderNumber)!"
+                                    v-if="referenceLink(request.reference)"
+                                    :to="referenceLink(request.reference)!"
                                     data-test="task-order-link"
                                 >
                                     {{
-                                        t('tasks-page.label-order', {
-                                            number: request.orderNumber
+                                        t('tasks-page.label-reference', {
+                                            number: request.reference
                                         })
                                     }}
                                 </router-link>
                                 <template v-else>
                                     {{
-                                        t('tasks-page.label-order', {
-                                            number: request.orderNumber
+                                        t('tasks-page.label-reference', {
+                                            number: request.reference
                                         })
                                     }}
                                 </template>

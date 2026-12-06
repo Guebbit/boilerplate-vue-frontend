@@ -16,7 +16,7 @@
         "message-required": "Il messaggio è obbligatorio",
         "too-long": "Troppo lungo: massimo {max} caratteri",
         "label-category": "Di cosa si tratta? (facoltativo)",
-        "label-order-number": "Numero d'ordine (facoltativo)",
+        "label-reference": "Riferimento (ordine, prenotazione…) (facoltativo)",
         "category-none": "Non so"
     },
     "tasks-page": {
@@ -46,7 +46,7 @@
         "success-delete": "Task eliminato.",
         "filter-category": "Categoria",
         "filter-category-any": "Qualsiasi categoria",
-        "label-order": "Ordine {number}",
+        "label-reference": "Rif. {number}",
         "filter-assignee": "Assegnato a",
         "filter-assignee-any": "Chiunque",
         "filter-assignee-me": "Me",

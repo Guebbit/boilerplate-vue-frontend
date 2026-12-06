@@ -97,7 +97,7 @@
         "label-add-language": "Aggiungi lingua",
         "draft": "Bozza",
         "draft-title": "{name} (Bozza)",
-        "draft-hint": "Bozza — non visibile ai clienti"
+        "draft-hint": "Bozza — non visibile ai visitatori"
     },
     "image": {
         "placeholder-alt": "Nessuna immagine disponibile — immagine segnaposto"

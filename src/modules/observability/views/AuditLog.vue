@@ -11,7 +11,7 @@ export default {
 <script setup lang="ts">
 /**
  * @module
- * The shop's own audit trail — reachable by any tenant role `read:AuditLog` holds
+ * The site's own audit trail — reachable by any tenant role `read:AuditLog` holds
  * (`manager`/`support`/`moderator`/`admin`), unlike `Admin.vue`'s installation-wide tab, which is
  * platform-`operator`-only. Doubles as a single record's history: `?target=<id>` (set by the
  * "History" link on `UserTarget.vue`/`OrderTarget.vue`) pre-fills the target filter in {@link AdminAuditTab},
@@ -35,7 +35,7 @@ const { t } = useI18n();
 const route = useRoute();
 
 /**
- * The record the target filter starts on, or `undefined` for the shop's whole trail.
+ * The record the target filter starts on, or `undefined` for the site's whole trail.
  *
  * @returns The `target` query param, or `undefined` when absent or repeated (a malformed link).
  */
@@ -60,6 +60,6 @@ const heroTitle = computed(() =>
              carry. -->
         <!-- `-mx-4`: the header brings its own gutter, and this one sits inside the layout's. -->
         <PageHeader :title="heroTitle" class="-mx-4" />
-        <AdminAuditTab endpoint="shop" :target="target" />
+        <AdminAuditTab endpoint="tenant" :target="target" />
     </div>
 </template>

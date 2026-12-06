@@ -30,15 +30,15 @@ below mark the boundary. See [Strategic DDD](../understand/strategic-ddd.md) and
 Not a module's vocabulary but the API's, and the one place this client evaluates a policy rather
 than rendering an answer. See [Security](../understand/security.md#route-guards).
 
-| Term               | What it means here                                                                                                                                                                           |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Permission key** | The unit of access, e.g. `products.update`. Declared in the API's own key file; a deployment may never invent one. This client never spells a key — it asks about the RULE the key produces. |
-| **Rule**           | An `[action, subject]` pair as CASL evaluates it: `['update', 'Product']`. What `meta.can` declares and what `session.can()` answers.                                                        |
-| **Action**         | One of `read`, `create`, `update`, `delete`. `manage` exists on the API's keys and is never published as a rule, so no screen may ask for it.                                                |
-| **Subject**        | The type a rule is about — `Product`, `Order`, `User`, `ObservabilitySnapshot`. Singular, and NOT the key's plural first segment.                                                            |
-| **Role**           | A named bundle of keys — `customer`, `manager`, `warehouse`, `support`, `editor`, `moderator`, `admin`, `operator`. Data the deployment may edit, so nothing here branches on the name.      |
-| **Scope**          | `tenant` (this shop) or `platform` (the installation). Two abilities, never merged; neither can satisfy the other's keys.                                                                    |
-| **Ability**        | The compiled rule set this client asks. Fetched, never derived — a client that computed its own would keep a duplicate that drifts.                                                          |
+| Term               | What it means here                                                                                                                                                                                                                 |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Permission key** | The unit of access, e.g. `read:Note`, spelled `<action>:<Subject>`. Declared in the API's own key file; a deployment may never invent one. This client never spells a key — it asks about the RULE the key produces.               |
+| **Rule**           | An `[action, subject]` pair as CASL evaluates it: `['update', 'Note']`. What `meta.can` declares and what `session.can()` answers.                                                                                                 |
+| **Action**         | A verb the API's key file declares: `read`, `create`, `update`, `delete` and the staff verbs `display`, `admin`, `ban`, `assign`. `manage` exists on the API's keys and is never published as a rule, so no screen may ask for it. |
+| **Subject**        | The type a rule is about — `Note`, `User`, `ObservabilitySnapshot`. Singular, and NOT the key's plural first segment.                                                                                                              |
+| **Role**           | A named bundle of keys; the list is the API's own role rules, in the paired backend. Data the deployment may edit, so nothing here branches on the name.                                                                           |
+| **Scope**          | `tenant` (the deployment's one tenant) or `platform` (the installation). Two abilities, never merged; neither can satisfy the other's keys.                                                                                        |
+| **Ability**        | The compiled rule set this client asks. Fetched, never derived — a client that computed its own would keep a duplicate that drifts.                                                                                                |
 
 ## `account`
 

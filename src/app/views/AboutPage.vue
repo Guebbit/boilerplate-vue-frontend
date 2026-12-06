@@ -11,7 +11,7 @@ export default {
 <script setup lang="ts">
 /**
  * @module
- * The shop's About page. Structure lives here — intro, a "what you can try" feature grid, an
+ * The site's About page. Structure lives here — intro, a "what you can try" feature grid, an
  * "under the hood" stack list, a "take it for a spin" walkthrough with CTAs — and every word
  * lives in the dictionary under `static-pages.about.*`. The feature/stack KEYS are declared in
  * this file (an icon is not translatable) and each key reads its title and text from the

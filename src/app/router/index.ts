@@ -42,7 +42,7 @@ import { brandName } from '@/app/utils/branding.ts';
 const moduleRoutes = collectModuleRoutes(enabledModules);
 
 /**
- * The shop's own routes under `/:locale` — Home, the About and FAQ pages, and the Error shell —
+ * The site's own routes under `/:locale` — Home, the About and FAQ pages, and the Error shell —
  * named separately from `moduleRoutes` so {@link assertUniqueRoutes} can check both against each
  * other below, and shared with the router spec's "app + module" duplicate-route cases.
  */
@@ -54,10 +54,10 @@ const shellChildRoutes: RouteRecordRaw[] = [
         component: () => import('@/app/views/Home.vue')
     },
     /*
-     * The shop's prose pages the shell keeps, one component each — every word comes from the
+     * The site's prose pages the shell keeps, one component each — every word comes from the
      * dictionary, the structure (feature grid, FAQ topics) from the component. About the SHOP, not a
      * domain. Terms lives with `account` (it owns the sign-up checkbox), Privacy and Legal with
-     * `site`, which knows who runs the shop.
+     * `site`, which knows who runs the site.
      */
     {
         path: 'about',

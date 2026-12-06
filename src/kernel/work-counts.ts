@@ -5,7 +5,7 @@
  *
  * One writer (`shop-tasks`, from `GET /shop-tasks/summary`), many readers (the manifests of the
  * modules that own the screens). The keys are whatever the writer's summary names, so the kernel
- * names no shop code of its own. A key the caller may not open is simply absent.
+ * names no module's code of its own. A key the caller may not open is simply absent.
  */
 import { computed, ref } from 'vue';
 import type { ComputedRef } from 'vue';

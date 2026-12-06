@@ -103,19 +103,14 @@ const overviewMermaid = (): string =>
 const overviewEdges = (): Edge[] => parseEdges(overviewMermaid());
 
 describe('the context map in the overview', () => {
-    it('reads some edges at all', () => {
-        expect(overviewEdges().length).toBeGreaterThan(5);
+    it("finds the map's Mermaid block and at least one node", () => {
+        const { declared } = nodesAndEnds(overviewMermaid());
+
+        expect(declared.size).toBeGreaterThan(0);
     });
 
-    /**
-     * The map draws the full build. A build that left a module out has no `dependsOn` for it, so an
-     * edge with an end in a missing module is not this build's to judge: only edges between
-     * modules that are here are held to `dependsOn`.
-     */
     it('draws only edges dependsOn allows', () => {
-        const here = new Set(moduleFolderNames);
         const refused = overviewEdges()
-            .filter(({ from, to }) => here.has(from) && here.has(to))
             .filter(({ from, to }) => !(moduleDependsOn[from] ?? []).includes(to))
             .map((edge) => key(edge));
         expect(refused).toEqual([]);
@@ -125,6 +120,18 @@ describe('the context map in the overview', () => {
         const { declared, ends } = nodesAndEnds(overviewMermaid());
 
         expect(ends.filter((id) => !declared.has(id))).toEqual([]);
+    });
+
+    it('names a module on disk in every node it declares', () => {
+        // A `subgraph ID["label"]` line names a group, not a module.
+        const withoutGroups = overviewMermaid()
+            .split('\n')
+            .filter((line) => !/^\s*subgraph\b/.test(line))
+            .join('\n');
+        const { declared } = nodesAndEnds(withoutGroups);
+        const here = new Set(moduleFolderNames);
+
+        expect([...declared.values()].filter((label) => !here.has(label))).toEqual([]);
     });
 
     it('draws a node for every module there is', () => {

@@ -51,9 +51,8 @@ now reach it as contributions to a slot instead of imports, so every edge points
 slot's name is declared by its owner, `products`, in its own `module.ts`; the kernel
 (`src/kernel/slots.ts`) names only the shell's slots and `profile-sections`.
 
-The modules in this build are `account`, `antibot`, `api-keys`, `cart`, `delivery`, `notes`, `inventory`,
-`locales`, `notifications`, `observability`, `orders`, `payments`, `products`, `returns`,
-`shop`, `shop-tasks`, `site`, `stats`, `stock-alerts`, `tasks`, `users`, `webhooks` and `wishlist`.
+The modules in this build are the folders under `src/modules/`; [the module map](../modules/start.md#the-whole-map)
+draws them, and `tests/cross-cutting/module-map.spec.ts` keeps it true.
 
 `notes` is the odd one: it serves no business at all. It is a small note domain with its own
 screens, store, form, teaching route guard and provide/inject pair: everything that exists to show

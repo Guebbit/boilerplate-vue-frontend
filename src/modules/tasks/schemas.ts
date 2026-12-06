@@ -11,7 +11,7 @@ import {
     createContactTaskBodyEmailMax,
     createContactTaskBodySubjectMax,
     createContactTaskBodyMessageMax,
-    createContactTaskBodyOrderNumberMax
+    createContactTaskBodyReferenceMax
 } from '@api/schemas';
 
 /**
@@ -40,7 +40,7 @@ export const contactSchema = z.object({
         error: () => translate('contact-page.message-required')
     }),
     category: z.enum(TaskCategory).optional(),
-    orderNumber: cappedText(createContactTaskBodyOrderNumberMax).optional(),
+    reference: cappedText(createContactTaskBodyReferenceMax).optional(),
     /**
      * Never shown to a visitor, so never validated — the BE decides what a filled value means;
      * this form only has to carry it through unedited.
@@ -49,7 +49,7 @@ export const contactSchema = z.object({
 });
 
 /**
- * The contract's order-number bound; the contact view reads it from here because a component
+ * The contract's reference bound; the contact view reads it from here because a component
  * does not import `@api/schemas`.
  */
-export { createContactTaskBodyOrderNumberMax as orderNumberMax } from '@api/schemas';
+export { createContactTaskBodyReferenceMax as referenceMax } from '@api/schemas';

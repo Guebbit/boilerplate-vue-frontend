@@ -73,17 +73,23 @@ flowchart LR
     end
     demo["notes"]
     account -.-> users
-    cart -.-> account
     cart -.-> addresses
     cart -.-> delivery
     cart -.-> payments
     cart ==> products
+    cart --> shop
+    delivery --> shop
     inventory ==> products
     inventory -.-> delivery
+    notifications -.-> tasks
     orders ==> cart
     orders -.-> delivery
+    orders -.-> inventory
     orders ==> payments
     orders -.-> returns
+    orders --> shop
+    products --> shop
+    returns -.-> payments
     stockAlerts --> products
     wishlist ==> cart
     wishlist --> products

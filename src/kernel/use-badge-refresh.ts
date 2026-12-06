@@ -41,8 +41,8 @@ export interface BadgeRefreshOptions {
 }
 
 /**
- * Staff work notices carry `.staff.` in their code (`notifications.staff.task-opened`,
- * `shop-tasks.staff.low-stock`); a buyer's message does not.
+ * Staff work notices carry `.staff.` in their code (`notifications.staff.task-opened`);
+ * a person's own message does not.
  */
 const STAFF_NOTICE_MARKER = '.staff.';
 

@@ -97,7 +97,7 @@
         "label-add-language": "Add language",
         "draft": "Draft",
         "draft-title": "{name} (Draft)",
-        "draft-hint": "Draft — not visible to shoppers"
+        "draft-hint": "Draft — not visible to visitors"
     },
     "image": {
         "placeholder-alt": "No image available — placeholder picture"

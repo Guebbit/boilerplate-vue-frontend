@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import {
     createContactTaskBodyMessageMax,
     createContactTaskBodyNameMax,
-    createContactTaskBodyOrderNumberMax,
+    createContactTaskBodyReferenceMax,
     createContactTaskBodySubjectMax
 } from '@api/schemas';
 import { contactSchema } from '../schemas';
@@ -30,7 +30,7 @@ describe('contactSchema', () => {
         ['name', createContactTaskBodyNameMax],
         ['subject', createContactTaskBodySubjectMax],
         ['message', createContactTaskBodyMessageMax],
-        ['orderNumber', createContactTaskBodyOrderNumberMax]
+        ['reference', createContactTaskBodyReferenceMax]
     ])('caps %s at the contract maximum', (field, max) => {
         const parse = (value: string) =>
             contactSchema.safeParse({ ...validMessage, [field]: value }).success;

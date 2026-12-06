@@ -207,11 +207,12 @@ What goes in: the module's stores, composables, components (as named default re-
 Siblings still import only through `index.ts`; lint refuses a reach past it and a module importing
 its own barrel.
 
-The modules that offer **state access** are the ones siblings read or ask to change state: `cart`
-(asked to refetch by `wishlist`, to refill by `orders`) and `products` (read by `cart`, `wishlist`,
-`inventory` and `stock-alerts` through `useProductLines` and `shelfStateOf`). The ones whose siblings
-use a **component** or a **schema** are answering a narrower question, and are the better shape for
-a caller to reach for first: `PaymentPanel` renders a payment without its caller learning what a
+The modules that offer **state access** are the ones siblings read or ask to change state. In the shop
+build that is `cart` (asked to refetch by `wishlist`, to refill by `orders`) and `products` (read by
+`cart`, `wishlist`, `inventory` and `stock-alerts` through `useProductLines` and `shelfStateOf`). The
+ones whose siblings use a **component** or a **schema** are answering a narrower question, and are the
+better shape for a caller to reach for first: in every tier `users` publishes `usersSchema` for
+`account`'s forms, and in the shop `PaymentPanel` renders a payment without its caller learning what a
 provider is. The client's other way to let one module serve another without a barrel is the slot
 (`src/kernel/slots.ts`): the owner names it in its own `module.ts`, the contributor's manifest
 puts a component there, and the owner imports nothing.

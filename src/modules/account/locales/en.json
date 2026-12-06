@@ -204,7 +204,7 @@
     },
     "account-export-page": {
         "page-title": "Download my data",
-        "intro": "Your data export is ready. Download it here — it is a single JSON file with everything this shop holds about your account.",
+        "intro": "Your data export is ready. Download it here — it is a single JSON file with everything this site holds about your account.",
         "button-download": "Download my data",
         "saved": "Saved. The file is on your device.",
         "ready-until": "It is kept until {date}.",
@@ -270,7 +270,7 @@
         "sent": "Verification email sent, check your inbox."
     },
     "staff-enrollment-banner": {
-        "message": "Your staff role is switched off until you set up an authenticator app. You can still shop as a customer.",
+        "message": "Your staff role is switched off until you set up an authenticator app. You can still use this site as a customer.",
         "button": "Set up now"
     },
     "idle-session": {

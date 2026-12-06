@@ -21,7 +21,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useNotificationsStore, useStructureFormValidation } from '@guebbit/vue-toolkit';
 import { useTasksStore } from '../store.ts';
-import { contactSchema, orderNumberMax } from '../schemas.ts';
+import { contactSchema, referenceMax } from '../schemas.ts';
 import { TaskCategory } from '../enums.ts';
 import type { TaskCategory as TTaskCategory } from '@types';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
@@ -42,8 +42,8 @@ interface ContactForm {
     message?: string;
     /** What the message is about; optional, and filled from `?category=` when an order page links here. */
     category?: TTaskCategory;
-    /** The order the visitor says this is about, free text; filled from `?order=`. */
-    orderNumber?: string;
+    /** The reference (order, booking…) the visitor gave, free text; filled from `?reference=`. */
+    reference?: string;
     /**
      * Honeypot. A real visitor never sees or reaches this field — see the template — so it
      * stays empty; a bot's generic autofill often populates it by name. The BE writes a non-empty
@@ -58,8 +58,8 @@ interface ContactForm {
 const { t, locale } = useI18n();
 
 /**
- * The address the visitor arrived on, whose `?category=` and `?order=` pre-fill the form (an order
- * page links here so the visitor does not retype what the shop already knows).
+ * The address the visitor arrived on, whose `?category=` and `?reference=` pre-fill the form (an order
+ * page links here so the visitor does not retype what the team already knows).
  */
 const route = useRoute();
 
@@ -83,13 +83,13 @@ const categoryFromLink = (): TTaskCategory | undefined => {
 };
 
 /**
- * The order number a link named, when it is plain text.
+ * The reference a link named, when it is plain text.
  *
- * @returns the order number, or an empty string.
+ * @returns the reference, or an empty string.
  */
-const orderFromLink = (): string => {
-    const wanted = route.query.order;
-    return typeof wanted === 'string' ? wanted.slice(0, orderNumberMax) : '';
+const referenceFromLink = (): string => {
+    const wanted = route.query.reference;
+    return typeof wanted === 'string' ? wanted.slice(0, referenceMax) : '';
 };
 
 /**
@@ -147,7 +147,7 @@ const {
         subject: '',
         message: '',
         category: categoryFromLink(),
-        orderNumber: orderFromLink(),
+        reference: referenceFromLink(),
         website: ''
     },
     contactSchema,
@@ -194,7 +194,7 @@ const submitForm = () =>
                 subject: form.value.subject ?? '',
                 message: form.value.message ?? '',
                 category: form.value.category || undefined,
-                orderNumber: form.value.orderNumber?.trim() || undefined,
+                reference: form.value.reference?.trim() || undefined,
                 website: form.value.website || undefined
             },
             withAntibotToken(antibotToken.value)
@@ -275,11 +275,11 @@ const submitForm = () =>
                 class="mb-2"
             />
             <v-text-field
-                v-model="form.orderNumber"
+                v-model="form.reference"
                 type="text"
-                :maxlength="orderNumberMax"
-                data-test="contact-order-number"
-                :label="t('contact-page.label-order-number')"
+                :maxlength="referenceMax"
+                data-test="contact-reference"
+                :label="t('contact-page.label-reference')"
                 class="mb-2"
             />
             <v-textarea

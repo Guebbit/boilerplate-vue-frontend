@@ -132,7 +132,7 @@ watch(drawer, (isOpen) => {
  * The two entries the app shell owns, because their routes belong to no domain.
  *
  * Everything else is contributed by whichever modules are enabled — see `navigation` in each
- * `<module>/module.ts`. This component does not know that products or orders exist, which is the point:
+ * `<module>/module.ts`. This component does not know which domains exist, which is the point:
  * deleting a domain removes its menu entry with it, instead of leaving a link to a route that no
  * longer resolves. What the shell does know is the three PLACES an entry can sit — the bar, the
  * account menu, the administration menu — and a module picks one with `section`.

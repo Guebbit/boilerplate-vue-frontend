@@ -206,8 +206,8 @@ ordering, a client-only state machine.
 
 ### The folder is optional
 
-Nine of the nineteen modules have one — `cart`, `delivery`, `notes`, `inventory`, `locales`,
-`notifications`, `orders`, `products` and `stats` — and the rest have no rule that clears the floor
+Some modules have one — `account`, `locales`, `notes` and `webhooks` in every tier, and `cart`, `delivery`,
+`inventory`, `orders`, `products`, `returns` and `stats` in the shop — and the rest have no rule that clears the floor
 above. `ls -d src/modules/*/domain` is the current list; this sentence is not checked against it.
 
 Worth noting: `canAccess()` in `src/kernel/route-access.ts` is already exactly this pattern

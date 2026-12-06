@@ -1,9 +1,9 @@
 /**
  * @module
- * The bell's notices, read by a sibling that must not import the notifications module, and the
+ * The bell's notices, read by a sibling that must not import the module that fills the inbox, and the
  * registry of how each code is worded and linked.
  *
- * The notifications module keeps each server row in a persistent toolkit message's `meta`, stamped
+ * The module that fills the inbox keeps each server row in a persistent toolkit message's `meta`, stamped
  * `source: 'inbox'`. This reads that stamp and the row's `code` and `readAt`, nothing more, so a
  * counter can follow the inbox with no dependency on the module that fills it. The modules'
  * `notices` are installed here once at boot, the way locale loaders are installed in `@/i18n`.
@@ -19,7 +19,7 @@ import type { AppNotice } from '@/kernel/registry';
  */
 export interface InboxNotice {
     /**
-     * The row's code (`notifications.staff.low-stock`).
+     * The row's code (`notifications.staff.task-opened`).
      */
     code: string;
     /**

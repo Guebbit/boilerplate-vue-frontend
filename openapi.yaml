@@ -70,7 +70,7 @@ tags:
     description: Operational observability endpoints (metrics, health, audit, events). Protected endpoints require admin role.
   - name: Audit
     x-family: Core
-    description: The shop's action history — who did what, when, to which row, platform-world rows included, since one deployment is one shop and its staff may read them. Read-only, and separate from Observability's operational audit, which is the platform operator's view.
+    description: The tenant's action history — who did what, when, to which row, platform-world rows included, since one deployment is one tenant and its staff may read them. Read-only, and separate from Observability's operational audit, which is the platform operator's view.
   - name: Antibot
     x-family: Core
     description: The human-check challenge a protected form asks for before it submits.
@@ -85,7 +85,7 @@ tags:
     description: Administration of user accounts and their roles.
   - name: Tasks
     x-family: Core
-    description: Situations someone must take and close — what visitors tell the shop, and what the system opens for staff.
+    description: Situations someone must take and close — what visitors tell the team, and what the system opens for staff.
   - name: Products
     x-family: Catalogue
     description: The catalogue - browsing, searching and managing products and their images.
@@ -127,7 +127,7 @@ tags:
     description: The note module - the small, complete domain to copy when starting a new one, and the anchor of the core tests. It stays standalone, so it depends on no module and no module depends on it.
   - name: Notifications
     x-family: Core
-    description: The signed-in user's in-app notifications, their own and the shop's work notices for staff.
+    description: The signed-in user's in-app notifications, their own and the site's work notices for staff.
   - name: Shop
     x-family: Running the shop
     description: The shop itself — who it is, where it ships, and what it trades in.
@@ -2236,8 +2236,8 @@ paths:
         Returns the most recent INCIDENT events, newest first, from the persisted audit trail:
         security refusals (`security.*`), failed sign-ins, a failed second factor or OAuth
         sign-in, a replayed refresh token, and a webhook subscription
-        disabled for failing. Never what a shop's customers did (orders, payments, accounts,
-        successful sign-ins): that is a shop admin's `GET /audit`.
+        disabled for failing. Never what a tenant's customers did (orders, payments, accounts,
+        successful sign-ins): that is a tenant admin's `GET /audit`.
         Every `ip` is a keyed digest (`hmac:` and 12 hex characters), comparable across rows
         but not readable.
         Entries are retained for a deployment-configured period (180 days by default) and expire after.
@@ -2326,10 +2326,10 @@ paths:
     get:
       tags:
         - Audit
-      summary: The shop's own action history
+      summary: The tenant's own action history
       description: |
         A filtered, paged read over the same trail `GET /observability/audit` serves — but
-        scoped to one shop and reached with a role a shop actually has, not a platform one.
+        scoped to one tenant and reached with a role a tenant actually has, not a platform one.
         Newest first. `meta.totalItems` counts every entry matching the filters, not just
         the page.
 
@@ -8855,7 +8855,7 @@ paths:
       tags:
         - Orders
       summary: Replace order
-      description: Replaces the order identified by `{id}` in the path (RFC 9110 §9.3.4). `email` is the only writable field — `status` moves only through an action endpoint (`POST /orders/{id}/cancel`, `POST /orders/{id}/override-status`), never a field on this body. See `docs/understand/tactical-ddd.md#who-writes-the-status`.
+      description: Replaces the order identified by `{id}` in the path (RFC 9110 §9.3.4). `email` is the only writable field — `status` moves only through an action endpoint (`POST /orders/{id}/cancel`, `POST /orders/{id}/override-status`), never a field on this body. See `docs/modules/orders-status-and-timeline.md#placement-and-permission`.
       operationId: replaceOrderById
       security:
         - bearerAuth:
@@ -8921,7 +8921,7 @@ paths:
       tags:
         - Orders
       summary: Edit order
-      description: Updates the order identified by `{id}` in the path, merging — an omitted `email` leaves the stored one untouched. `status` moves only through an action endpoint (`POST /orders/{id}/cancel`, `POST /orders/{id}/override-status`), never a field on this body. See `docs/understand/tactical-ddd.md#who-writes-the-status`.
+      description: Updates the order identified by `{id}` in the path, merging — an omitted `email` leaves the stored one untouched. `status` moves only through an action endpoint (`POST /orders/{id}/cancel`, `POST /orders/{id}/override-status`), never a field on this body. See `docs/modules/orders-status-and-timeline.md#placement-and-permission`.
       operationId: updateOrderById
       security:
         - bearerAuth:
@@ -14091,7 +14091,7 @@ paths:
     get:
       tags:
         - Webhooks
-      summary: List this shop's webhook subscriptions
+      summary: List this tenant's webhook subscriptions
       description: |
         Newest first unless `sort` says otherwise. Never returns a secret — the ring's
         plaintext exists only in the response of the call that minted it (`POST` here, or
@@ -14260,7 +14260,7 @@ paths:
       summary: Get one webhook subscription
       description: |
         The same shape the list rows carry (and never a secret). 404 for an id outside this
-        shop's subscriptions, whether it never existed or belongs to another shop.
+        tenant's subscriptions, whether it never existed or belongs to another tenant.
       operationId: getWebhookSubscription
       security:
         - bearerAuth:
@@ -14837,7 +14837,7 @@ paths:
       tags:
         - Webhooks
       summary: Get one delivery
-      description: One row of this shop's delivery log, the same shape the list gives it, with `actions.replay`. Another shop's delivery, an unknown id and a malformed one are the same 404.
+      description: One row of this tenant's delivery log, the same shape the list gives it, with `actions.replay`. Another tenant's delivery, an unknown id and a malformed one are the same 404.
       operationId: getWebhookDelivery
       security:
         - bearerAuth:
@@ -15015,7 +15015,7 @@ paths:
     get:
       tags:
         - ApiKeys
-      summary: List this shop's machine-to-machine credentials
+      summary: List this tenant's machine-to-machine credentials
       description: Newest first unless `sort` says otherwise. Never returns a credential's secret — that exists only in the response of the call that minted it.
       operationId: listApiKeys
       security:
@@ -15156,7 +15156,7 @@ paths:
       tags:
         - ApiKeys
       summary: Get a machine-to-machine credential
-      description: One credential of this shop, with the same `status` the list gives it. Never its secret — that exists only in the response of the call that minted it. Another shop's credential, an unknown id and a malformed one are the same 404.
+      description: One credential of this tenant, with the same `status` the list gives it. Never its secret — that exists only in the response of the call that minted it. Another tenant's credential, an unknown id and a malformed one are the same 404.
       operationId: getApiKey
       security:
         - bearerAuth:
@@ -15933,7 +15933,7 @@ paths:
       tags:
         - Notifications
       summary: List notifications
-      description: "The caller's own inbox, newest first, plus the work notices (`audience: staff`) of their shop whose permission sets they hold right now: a staff member who loses a role stops seeing the notices that role earned, and a member promoted later sees only those written after. A notification stays until its owner deletes it (`DELETE /notifications/{id}`, `DELETE /notifications`), the per-user cap trims it, or the account goes. Never paginated: the inbox is bounded by that cap, so one read is the whole of it. Empty and absent are the same state — this never answers 404. A client keeps the list live with `GET /notifications/stream`; the stream carries only what is written while it is open, so this read is what a login, a reload or a dropped connection starts from."
+      description: "The caller's own inbox, newest first, plus the work notices (`audience: staff`) of their site whose permission sets they hold right now: a staff member who loses a role stops seeing the notices that role earned, and a member promoted later sees only those written after. A notification stays until its owner deletes it (`DELETE /notifications/{id}`, `DELETE /notifications`), the per-user cap trims it, or the account goes. Never paginated: the inbox is bounded by that cap, so one read is the whole of it. Empty and absent are the same state — this never answers 404. A client keeps the list live with `GET /notifications/stream`; the stream carries only what is written while it is open, so this read is what a login, a reload or a dropped connection starts from."
       operationId: listNotifications
       security:
         - bearerAuth: []
@@ -16653,14 +16653,14 @@ components:
       required: true
       schema:
         $ref: "#/components/schemas/TranslatableEntityType"
-      description: A `translatables` registry key — `product` in V1.
+      description: A `translatables` registry key — `note` in V1.
     TranslationEntityIdPathParam:
       name: id
       in: path
       required: true
       schema:
         $ref: "#/components/schemas/Id"
-      description: Identifier of the translated entity — a product id, in V1.
+      description: Identifier of the translated entity — a note id, in V1.
     ReauthMethodPathParam:
       name: method
       in: path
@@ -18267,7 +18267,7 @@ components:
       type: string
       maxLength: 64
       minLength: 1
-      description: "A `translatables` registry key — `product` in V1. Not an enum: the set grows as more of the kernel registry declares translatable collections, and this contract does not enumerate a kernel manifest. An unregistered value answers 404, like any path that names nothing; the length bounds here stay 422."
+      description: "A `translatables` registry key — `note` in V1. Not an enum: the set grows as more of the kernel registry declares translatable collections, and this contract does not enumerate a kernel manifest. An unregistered value answers 404, like any path that names nothing; the length bounds here stay 422."
       example: product
     TranslationSource:
       type: object
@@ -18781,7 +18781,7 @@ components:
           enum:
             - tenant
             - platform
-          description: Which world this action happened in — a shop or the installation.
+          description: Which world this action happened in — a tenant or the installation.
         action:
           type: string
           pattern: ^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$
@@ -19755,7 +19755,7 @@ components:
 
         BOTH SCOPES ARE ANSWERED, and that is the whole reason this is not a single rule
         list. A request resolves to exactly one scope — the one the key it is asking about
-        declares — but a CLIENT renders screens from both at once: a shop's catalogue and
+        declares — but a CLIENT renders screens from both at once: a tenant's catalogue and
         the installation's health dashboard sit in one navigation. Publishing only the
         caller's tenant rules would leave every platform screen with no rule to grey out,
         so it would be gated on a tenant key that happens to correlate, which is exactly
@@ -19798,14 +19798,14 @@ components:
         tenantId:
           type: string
           description: |
-            The shop `tenant`'s rules are about. Absent when the caller has no tenant
+            The tenant that the `tenant` rules are about. Absent when the caller has no tenant
             membership at all — a pure platform operator administers the installation
-            rather than acting inside one shop.
+            rather than acting inside one tenant.
         tenant:
           allOf:
             - $ref: "#/components/schemas/PackedRules"
           description: |
-            What the caller may do INSIDE their shop. Empty for a caller with no tenant
+            What the caller may do INSIDE their tenant. Empty for a caller with no tenant
             membership.
         platform:
           allOf:
@@ -19813,7 +19813,7 @@ components:
           description: |
             What the caller may do ACROSS the installation — health, metrics, the
             operational audit. Empty for everyone but a platform operator, which is
-            most callers: an operator is not a super-member and holds no shop's keys.
+            most callers: an operator is not a super-member and holds no tenant's keys.
         version:
           type: integer
           minimum: 1
@@ -20048,8 +20048,9 @@ components:
           type: string
         category:
           $ref: "#/components/schemas/TaskCategory"
-        orderNumber:
+        reference:
           type: string
+          description: Reference (order, booking…) the visitor gave, as they typed it.
         status:
           $ref: "#/components/schemas/TaskStatus"
         notes:
@@ -22347,8 +22348,9 @@ components:
           type: string
         category:
           type: string
-        orderNumber:
+        reference:
           type: string
+          description: Reference (order, booking…) the visitor gave, as they typed it.
         createdAt:
           type: string
           format: date-time
@@ -23050,9 +23052,9 @@ components:
           description: The message cut to 160 characters, ending in `…` when it was longer. The whole message is `GET /tasks/{id}`.
         category:
           $ref: "#/components/schemas/TaskCategory"
-        orderNumber:
+        reference:
           type: string
-          description: The order the visitor said this is about, as they typed it. Not checked against any order.
+          description: Reference (order, booking…) the visitor said this is about, as they typed it. Not checked against anything.
         assigneeId:
           $ref: "#/components/schemas/Id"
         assigneeName:
@@ -23112,11 +23114,11 @@ components:
           maxLength: 5000
         category:
           $ref: "#/components/schemas/TaskCategory"
-        orderNumber:
+        reference:
           type: string
           minLength: 1
           maxLength: 40
-          description: The order the visitor says this is about, free text. Not checked against any order.
+          description: Reference (order, booking…) the visitor says this is about, free text. Not checked against anything.
         website:
           type: string
           maxLength: 200
@@ -23240,9 +23242,9 @@ components:
           type: string
         category:
           $ref: "#/components/schemas/TaskCategory"
-        orderNumber:
+        reference:
           type: string
-          description: The order the visitor said this is about, as they typed it. Not checked against any order.
+          description: Reference (order, booking…) the visitor said this is about, as they typed it. Not checked against anything.
         link:
           $ref: "#/components/schemas/TaskLink"
         routeSet:
@@ -28678,14 +28680,14 @@ components:
         country:
           allOf:
             - $ref: "#/components/schemas/CountryCode"
-          description: Country of the postal address, ISO-3166 alpha-2 (`NODE_LEGAL_COUNTRY`). Also the shop's VAT jurisdiction.
+          description: Country of the postal address, ISO-3166 alpha-2 (`NODE_LEGAL_COUNTRY`).
         email:
           allOf:
             - $ref: "#/components/schemas/Email"
           description: Where a visitor writes to (`NODE_LEGAL_EMAIL`, or the support address when unset).
         phone:
           type: string
-          description: Telephone number (`NODE_LEGAL_PHONE`); absent when none is set. A deployment with the shop always sets it.
+          description: Telephone number (`NODE_LEGAL_PHONE`); absent when none is set.
     ProductTitles:
       type: object
       additionalProperties:
@@ -30049,7 +30051,7 @@ x-error-codes:
     description: The delivery belongs to a subscription that is disabled, so nothing can be sent until it is enabled.
   WEBHOOK_SUBSCRIPTION_LIMIT_REACHED:
     status: 409
-    description: This shop already holds the most webhook subscriptions it may; delete one first.
+    description: This tenant already holds the most webhook subscriptions it may; delete one first.
   WISHLIST_LIMIT_REACHED:
     status: 409
     description: The wishlist already holds `NODE_WISHLIST_MAX` products (250 by default) — remove one before saving another. Saving a product already there is never refused.

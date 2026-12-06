@@ -16,7 +16,7 @@
         "message-required": "A message is required",
         "too-long": "Too long: {max} characters at most",
         "label-category": "What is it about? (optional)",
-        "label-order-number": "Order number (optional)",
+        "label-reference": "Reference (order, booking…) (optional)",
         "category-none": "Not sure"
     },
     "tasks-page": {
@@ -46,7 +46,7 @@
         "success-delete": "Task deleted.",
         "filter-category": "Category",
         "filter-category-any": "Any category",
-        "label-order": "Order {number}",
+        "label-reference": "Ref. {number}",
         "filter-assignee": "Assigned to",
         "filter-assignee-any": "Anyone",
         "filter-assignee-me": "Me",

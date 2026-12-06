@@ -328,7 +328,7 @@ onMounted(loadOpened);
                     :to="
                         routerLinkI18n({
                             name: 'Contact',
-                            query: { category: 'cancellation', order: orderNumber }
+                            query: { category: 'cancellation', reference: orderNumber }
                         })
                     "
                     data-test="withdraw-blocked-contact"

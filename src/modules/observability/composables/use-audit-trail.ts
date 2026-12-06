@@ -2,7 +2,7 @@
  * @module
  * Self-contained fetcher behind `AdminAuditTab.vue`: one composable wired to whichever of the
  * two contract-backed audit reads its `endpoint` says, so the platform dashboard's audit tab, a
- * record's own history and the shop-wide audit page all page through the same code instead of
+ * record's own history and the site-wide audit page all page through the same code instead of
  * three copies of the same pagination/error bookkeeping. See `useAdminObservability` for the twin
  * this pattern is lifted from.
  */
@@ -16,10 +16,10 @@ import { getErrorMessage } from '@/infrastructure/utils/errors.ts';
 
 /**
  * Which trail to read: `platform` is the installation-wide log (`GET /observability/audit`,
- * held by `read:ObservabilitySnapshot`); `shop` is the tenant-scoped one (`GET /audit`,
+ * held by `read:ObservabilitySnapshot`); `tenant` is the tenant-scoped one (`GET /audit`,
  * held by `read:AuditLog` — `manager`/`support`/`moderator`/`admin`).
  */
-export type AuditEndpoint = 'platform' | 'shop';
+export type AuditEndpoint = 'platform' | 'tenant';
 
 /**
  * Shape returned by {@link useAuditTrail}.
@@ -45,7 +45,7 @@ export interface UseAuditTrailReturn {
  * not blank the page it sits on.
  *
  * @param endpoint - Which trail to read — fixed for the composable's lifetime, since every call
- *  site (the dashboard tab, one record's history, the shop audit page) reads exactly one.
+ *  site (the dashboard tab, one record's history, the site audit page) reads exactly one.
  * @returns Rows, pagination totals, load/error state and the fetcher.
  */
 export const useAuditTrail = (endpoint: AuditEndpoint): UseAuditTrailReturn => {
@@ -71,7 +71,7 @@ export const useAuditTrail = (endpoint: AuditEndpoint): UseAuditTrailReturn => {
                       since: filters.since ? new Date(filters.since).toISOString() : undefined,
                       until: filters.until ? new Date(filters.until).toISOString() : undefined,
                       /**
-                       * `target`, `credential` and `flag` exist on the shop trail only. The spread
+                       * `target`, `credential` and `flag` exist on the tenant trail only. The spread
                        * carries `flag` as it is: it is absent when none is chosen, and its type is
                        * `never` on a build whose contract declares no flag.
                        */
