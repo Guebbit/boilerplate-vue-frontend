@@ -44,15 +44,12 @@ and every other custom event arrives at the same Umami website from the other si
 Umami waits for the visitor, the same private-by-default rule as the backend's
 `NODE_ANALYTICS_REQUIRE_CONSENT`.
 
-| Moment                        | What happens                                                                                                                          |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Boot, no answer yet           | No tag injected; `localStorage['umami.disabled']` set; the banner shows                                                               |
-| Guest accepts                 | `analyticsConsent` cookie = `granted`, tag injected, opt-out lifted                                                                   |
-| Guest declines / withdraws    | Cookie = `denied`, `umami.disabled` set, the tag (if loaded) goes silent; every request then carries `Analytics-Consent: false`       |
-| Signed in, profile loaded     | The account's own `analyticsConsent` rules, over the guest cookie; the banner stays hidden while the account holds an answer          |
-| Signed in, banner or link     | Its buttons write the account (`PATCH /account`), never the guest cookie                                                              |
-| Logout / account deletion     | the guest cookie's answer applies again                                                                                               |
-| Footer "Privacy choices" link | Reopens the banner for any visitor, so withdrawing is as easy as agreeing (GDPR Art. 7(3)); signed in, its answer goes to the account |
+| Moment                        | What happens                                                                                                                    |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Boot, no answer yet           | No tag injected; `localStorage['umami.disabled']` set; the banner shows                                                         |
+| Guest accepts                 | `analyticsConsent` cookie = `granted`, tag injected, opt-out lifted                                                             |
+| Guest declines / withdraws    | Cookie = `denied`, `umami.disabled` set, the tag (if loaded) goes silent; every request then carries `Analytics-Consent: false` |
+| Footer "Privacy choices" link | Reopens the banner for any visitor, so withdrawing is as easy as agreeing (GDPR Art. 7(3))                                      |
 
 The banner and the link show whenever Umami (`VITE_UMAMI_WEBSITE_ID`) or Faro (`VITE_FARO_URL`) is
 configured; there is no separate flag. Faro follows the same answer

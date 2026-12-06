@@ -72,7 +72,7 @@ gitignored and rebuilt by `postinstall`.
 
 Import from `@types` — `src/types/index.ts` re-exports the generated file. The shapes the
 contract does not describe (`RealtimeMetricsEntry`, `RealtimeConnectionStatus`) are the
-`observability` module's own, in its own types file:
+owning module's own, in its own types file:
 
 ```ts
 import type { SseEventName, SseEventPayload, MetricsSnapshotEvent } from '@types';

@@ -8,23 +8,16 @@ audience: [developer]
 How the app receives server-pushed events, and where the mechanism ends and a module begins.
 
 ::: tip Mechanism here, domain on its module page
-The SSE client, its reconnection behaviour and the generated event types are here. What the
-`observability` **module** is — the realtime playground screen, its store, and why the transport
-is not part of it — is on its module page.
+The SSE client, its reconnection behaviour and the generated event types are here. A screen that
+uses the transport belongs to its own module; the empty tier has none.
 :::
 
-The boilerplate exposes one realtime transport — Server-Sent Events — driven by contracts in `asyncapi.yaml` and demonstrated in the `RealtimePlayground` view (`/:locale/playground/realtime`).
+The boilerplate exposes one realtime transport — Server-Sent Events — driven by contracts in `asyncapi.yaml`.
 
 `asyncapi.yaml` here is the SHARED half of the backend's async contract:
 `boilerplate-node-backend/asyncapi.public.yaml`, copied over verbatim. The backend's own document also declares RabbitMQ worker queues, and those
 never reach this repo — a browser cannot open a broker connection, so their payload types would be a
 contract this app carries and cannot honour. See [AsyncAPI Workflow](../build/asyncapi-workflow.md).
-
-Requires a signed-in user who can `read` `ObservabilitySnapshot` — anyone else is redirected Home by the route's
-`meta.access: 'auth'` and `meta.can`, not by a check inside the component. See [Sitemap & Access Control](./sitemap.md). The gate exists
-because the stream itself (`GET /observability/events`) needs the platform-scope `read:ObservabilitySnapshot` rule on the
-API side too — see
-[Admin Dashboard](../operate/admin-dashboard.md).
 
 ## Transport at a glance
 

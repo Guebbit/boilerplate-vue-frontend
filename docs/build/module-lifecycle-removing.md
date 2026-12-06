@@ -87,8 +87,7 @@ assembled from — not a frontend chore.
 
 ### What it actually cost
 
-Deleting `products`, `cart`, `orders` **and `account`** together — four folders, five lines, and
-`account` is the hard one because the app shell shows who is signed in:
+Deleting a module that the shell reads on every page (a sign-in module is the hard one) is the interesting case:
 
 |                    |                                                                                                                           |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------- |
@@ -129,9 +128,7 @@ so what stays red is only the cross-cutting suite — and that is the point of r
 and its like walk arcs that pass THROUGH the deleted domain, and their failure is
 the honest report that the arc is gone.
 
-Include `account` and at least one depended-upon domain. Deleting a leaf proves very little; the set
-above is interesting because `cart → orders`, `cart → products` are declared edges and `account` is
-the one the shell reads on every page.
+Include a module the shell reads on every page and at least one depended-upon domain. Deleting a leaf proves very little.
 
 ### Why this is a procedure and not a test
 

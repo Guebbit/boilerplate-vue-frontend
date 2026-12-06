@@ -64,11 +64,9 @@ and the kinds differ enormously in what they cost when the upstream moves:
 [Modules](../modules/start.md#the-whole-map) draws the map once, and that is the only place a kind
 is drawn. Each module's page, under "Its neighbourhood", links there and keeps one bullet per edge saying why.
 `tests/cross-cutting/module-map.spec.ts` holds the overview to `dependsOn`. A
-`module.ts` docblock points at its page and states no kind. `cart` reaches four siblings, and its
-page says how it depends on each: three `published-language` vocabularies (`delivery`, `payments`,
-`account`) and one `customer-supplier` call (`products`, whose cached catalogue it drops after each
-cart write). `published-language` is the cheapest relationship in the table and the one to copy:
-`delivery` publishes a component and no storage at all.
+`module.ts` docblock points at its page and states no kind. A module's page says how it depends on each
+sibling it reaches. `published-language` is the cheapest relationship in the table and the one to copy:
+a module publishes a component and no storage at all.
 
 ### Why there is no dependency field on the manifest
 
@@ -90,12 +88,7 @@ field someone is tempted to add:
 
 ### The one worth still noticing
 
-The backend has a fourth kind, `shared-kernel`, and exactly one edge that is one: `account → users`,
-because both modules write the same User record. Here the same pair is `published-language` —
-`account` and `users` share `usersSchema`/`usersPasswordSchema`, field rules rather than a store,
-because neither module writes anything; the API does. That divergence is what
-[Domain layer](./domain-layer.md) means by the domain living behind the API, and it is worth reading
-a module's docblock for, even though nothing checks it holds.
+The backend has a fourth kind, `shared-kernel`, for two modules that write the same record. The frontend has none: neither module writes anything, the API does. That divergence is what [Domain layer](./domain-layer.md) means by the domain living behind the API, and it is worth reading a module's docblock for, even though nothing checks it holds.
 
 ## 3. Ubiquitous language — per context, not per app
 
@@ -126,7 +119,7 @@ and everything else should use the simplest thing that works.
 | ------------ | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `core`       | the reason the product exists — worth client-side rules         | `products`, `cart`, `orders`                                                                                               |
 | `supporting` | specific to this business, not a differentiator — keep it plain | `delivery`, `inventory`, `notifications`, `payments`, `returns`, `shop`, `shop-tasks`, `stats`, `stock-alerts`, `wishlist` |
-| `generic`    | a solved problem, interchangeable with something bought         | `account`, `api-keys`, `tasks`, `locales`, `observability`, `users`, `webhooks`                                            |
+| `generic`    | a solved problem, interchangeable with something bought         | `admin-key`, `notes`                                                                                                       |
 
 `notes` is not classified: it is the template a new domain is copied from. Its `domain/` holds
 one reading rule, `publicationOf`, the smallest case of a client rule that reads an answer and
@@ -136,7 +129,7 @@ case: the moves, Edit and Delete all come from `Note.actions`.
 The same split is drawn as a map in [Modules](../modules/start.md#the-whole-map).
 
 The rule of thumb that follows: **a `generic` module's `domain/` is a smell, not a ban.** Expect it
-to be small (`locales` and `webhooks` each keep one file); a large one says the label is wrong. The
+to be small (a generic module keeps a file or two); a large one says the label is wrong. The
 reasoning: a generic subdomain is something every product needs and nobody competes on, so it has little business rule to model.
 
 There is no `subdomain` field on the manifest, and no spec holding it. Nothing would read it at runtime, and the one check it enables — refusing `domain/` inside a `generic` module — would be a test acting on a label nothing else consults. The table above is guidance for a reader deciding where a rule goes; no test proves it, the same as `core`.
@@ -201,7 +194,7 @@ Unused exports are allowed on purpose. An export nobody imports yet costs nothin
 makes the next author, or an AI, copy the logic, redeclare the type or reach around the barrel. It
 is the paired backend's rule (`CLAUDE.md` § Module barrels there), held here too.
 
-What goes in: the module's stores, composables, components (as named default re-exports) and `domain/` rules. What never does: `views/`, `routes.ts`, `module.ts`, locales and `provided.ts`, and two files that would pull the generated Zod contract into the entry chunk (`entry-chunk-budget.spec.ts` budgets it): `response-schemas.ts`, wired lazily, and `schemas.ts`, published only where a sibling imports it (`users`).
+What goes in: the module's stores, composables, components (as named default re-exports) and `domain/` rules. What never does: `views/`, `routes.ts`, `module.ts`, locales and `provided.ts`, and two files that would pull the generated Zod contract into the entry chunk (`entry-chunk-budget.spec.ts` budgets it): `response-schemas.ts`, wired lazily, and `schemas.ts`, published only where a sibling imports it.
 Siblings still import only through `index.ts`; lint refuses a reach past it and a module importing
 its own barrel.
 
@@ -209,8 +202,7 @@ The modules that offer **state access** are the ones siblings read or ask to cha
 build that is `cart` (asked to refetch by `wishlist`, to refill by `orders`) and `products` (read by
 `cart`, `wishlist`, `inventory` and `stock-alerts` through `useProductLines` and `shelfStateOf`). The
 ones whose siblings use a **component** or a **schema** are answering a narrower question, and are the
-better shape for a caller to reach for first: in every tier `users` publishes `usersSchema` for
-`account`'s forms, and in the shop `PaymentPanel` renders a payment without its caller learning what a
+better shape for a caller to reach for first: in the shop `PaymentPanel` renders a payment without its caller learning what a
 provider is. The client's other way to let one module serve another without a barrel is the slot
 (`src/kernel/slots.ts`): the owner names it in its own `module.ts`, the contributor's manifest
 puts a component there, and the owner imports nothing.

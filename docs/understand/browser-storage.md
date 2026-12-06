@@ -43,7 +43,7 @@ without both keys in both languages fails `tests/unit/infrastructure/browser-sto
 
 ## Who lists which row
 
-The table is `site`'s, and it lists only what the shell itself
+The table is the shell's, and it lists only what the shell itself
 sets: the theme, the consent choice, the tour record, the stale-deploy reload guard and the two tracker
 switches. Every other row belongs to the module whose code sets it and arrives as a `<tbody>` through
 the `privacy-storage` slot, drawn with the shared `ui/molecules/BrowserStorageRow.vue`:
@@ -78,7 +78,7 @@ The inventory is data, not prose:
   (the row and its place in `order`) with its two translated cells; a backend one arrives through
   the sync and the build fails until `order` places it. No scan finds a forgotten frontend item, so
   the review does.
-- **Cloudflare** is named under the table (by `antibot`) when the human check is Turnstile, because it is the one
+- **Cloudflare** is named under the table (by an anti-bot module) when the human check is Turnstile, because it is the one
   third party a visitor meets that the list cannot hold: its script runs on the site's page.
 
 See the paired backend's data-protection page for the legal reading of each row.

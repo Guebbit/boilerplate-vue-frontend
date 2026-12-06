@@ -227,38 +227,11 @@ export default defineConfig({
                     items: [{ text: 'The whole map', link: '/modules/start' }]
                 },
                 {
-                    text: 'supporting',
-                    collapsed: false,
-                    items: [{ text: 'webhooks', link: '/modules/webhooks' }]
-                },
-                {
                     text: 'generic',
                     collapsed: false,
                     items: [
-                        { text: 'account', link: '/modules/account' },
-                        { text: 'api-keys', link: '/modules/api-keys' },
-                        { text: 'notes', link: '/modules/notes' },
-                        {
-                            text: 'locales',
-                            link: '/modules/locales',
-                            items: [
-                                {
-                                    text: 'Runtime overrides',
-                                    link: '/modules/locales-overrides'
-                                }
-                            ]
-                        },
-                        {
-                            text: 'observability',
-                            link: '/modules/observability',
-                            items: [
-                                {
-                                    text: 'The dashboard',
-                                    link: '/modules/observability-dashboard'
-                                }
-                            ]
-                        },
-                        { text: 'users', link: '/modules/users' }
+                        { text: 'admin-key', link: '/modules/admin-key' },
+                        { text: 'notes', link: '/modules/notes' }
                     ]
                 }
             ],
@@ -269,7 +242,6 @@ export default defineConfig({
                         { text: 'Overview', link: '/operate/start' },
                         { text: 'Environment Variables', link: '/operate/environment' },
                         { text: 'Observability', link: '/operate/observability' },
-                        { text: 'Admin Dashboard', link: '/operate/admin-dashboard' },
                         { text: 'Umami', link: '/operate/umami' }
                     ]
                 }

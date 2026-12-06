@@ -147,15 +147,13 @@ generated code inherits all of the above without knowing it exists.
 
 ## What to skip on a first pass
 
-| Skip                                                           | Until                                                                                                          |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `src/ui/**` (molecules, organisms, vuetify)                    | You are building a screen. Presentational only, no domain knowledge.                                           |
-| `src/i18n/index.ts`                                            | You are adding a language. It is the densest file in the repo and explains nothing about the architecture.     |
-| `src/infrastructure/observability/store.ts`                    | You are adding tracking. See [Observability](../operate/observability.md).                                     |
-| `src/modules/account/**`                                       | It is the biggest and least typical module (auth, sessions, addresses, password flows). Read `products` first. |
-| `src/modules/observability/**`                                 | It is a demonstration of a capability (an ops console, a live feed), not part of the core shape.               |
-| `src/modules/notes/**`                                         | It demonstrates the shape of a module and anchors the core tests. It stays standalone.                         |
-| `eslint.config.ts`, `stryker.config.json`, `cypress.config.ts` | You are changing the gate itself.                                                                              |
+| Skip                                                           | Until                                                                                                      |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `src/ui/**` (molecules, organisms, vuetify)                    | You are building a screen. Presentational only, no domain knowledge.                                       |
+| `src/i18n/index.ts`                                            | You are adding a language. It is the densest file in the repo and explains nothing about the architecture. |
+| `src/infrastructure/observability/store.ts`                    | You are adding tracking. See [Observability](../operate/observability.md).                                 |
+| `src/modules/notes/**`                                         | It demonstrates the shape of a module and anchors the core tests. It stays standalone.                     |
+| `eslint.config.ts`, `stryker.config.json`, `cypress.config.ts` | You are changing the gate itself.                                                                          |
 
 ---
 

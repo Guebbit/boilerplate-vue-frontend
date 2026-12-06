@@ -18,7 +18,7 @@ the array-parameters spec builds a real generated call and reads the URL.
 
 ### Auth-first routing
 
-Route guards run on every navigation. A guard that refuses a guest redirects to Login with `?continue=` preserved so the user lands back after login. A `401` on an API call is not a redirect: the interceptor hands it to the session credential's `onUnauthorized` (the `account` module's the session refresh), which renews the token and replays the request once, and only a dead session (the refresh answered 401/403) signs the visitor out. With no module declaring a credential there is nothing to renew and the `401` is simply the answer.
+Route guards run on every navigation. A guard that refuses a guest redirects to Login with `?continue=` preserved so the user lands back after login. A `401` on an API call is not a redirect: the interceptor hands it to the session credential's `onUnauthorized` (the sign-in module's own handler: `admin-key` forgets its key), and nothing is renewed or replayed. With no module declaring a credential there is nothing to do and the `401` is simply the answer.
 
 ### Interceptors own error shape
 
@@ -66,26 +66,19 @@ sequenceDiagram
   tag and a `Content-Location` is the exception: that tag is kept. A sign-out drops all of them.
 - **A write that moves a held record reads it again.** The transport drops the tag and says nothing
   about the new one, so the store reads the record back (a plain `GET` hands the new tag over);
-  without it the next save would go out unchecked. The order after an address `PUT`, a payment or a
-  note; the webhook after a secret `DELETE`. `/account` follows one rule: **re-read `GET /account`
-  after every write that changes the user record**: an email change (request, cancel, resend,
-  confirm), the password, the export request, the avatar, every two-factor write (setup, confirm,
-  remove, disable, backup codes) and an OAuth unlink. Writes that do not change it (the idle touch,
-  `POST /account/password/check`, the verification resend, sessions revoke, logout-all, the address
-  book, which is not part of the `/account` answer) still drop the tag and are not re-read: the next
-  profile save goes out unconditional, which is accepted because the profile page reads on mount.
+  without it the next save would go out unchecked. A note's publish or archive re-reads it. A write that does not change the record still drops the tag and is not re-read: the next save goes out unconditional, which is accepted because the page reads on mount.
 - **A form handles the refusal with `useStaleRecord`** (`src/infrastructure/utils/use-stale-record.ts`):
   a `412` becomes a _warning_ through the form's own `useBlockingError` — nothing is wrong with the
   request, the record moved — plus a "reload latest" button that re-reads the record, re-hydrates the
   form and, by that read, refreshes the tag. The stale edit is never resent on its own.
 - **Where it is wired:** every edit form of a versioned resource (`grep useStaleRecord src`), the
-  profile picture panel included (it reloads `/account` and leaves the details form's typing alone). Anything
+  cover panel included. Anything
   built on the generated client gets the header for free; only a form that wants to _answer_ a 412
   needs the composable.
 
 ### Downloads are named by the server
 
-The account export is a file the server names (`Content-Disposition`, RFC 6266). The browser can
+A download is a file the server names (`Content-Disposition`, RFC 6266). The browser can
 read that header only because the API lists it in its CORS `exposedHeaders`.
 
 ```mermaid
@@ -93,7 +86,7 @@ sequenceDiagram
     participant V as View
     participant D as download.ts (interceptor)
     participant A as API
-    V->>A: GET /account/export/file
+    V->>A: GET a file route
     A-->>D: 200 blob + Content-Disposition: inline#59; filename="data-export.json"
     Note over D: parses the header (content-disposition package),<br/>wraps the blob in a File of that name
     D-->>V: File
@@ -153,8 +146,7 @@ to see it":
   used for its own load error, repurposed here for a write.
 - **Blocking, hosted in a child** — the failure and the `useBlockingError()` instance still belong
   to the parent (it owns the store call), but the control the visitor is looking at is a dialog
-  component the parent doesn't render the markup of. `locales`' three form dialogs
-  (three form dialogs) are the worked
+  component the parent doesn't render the markup of. a form dialog hosted by a page is the worked
   example: each exposes a named `error` slot right above its own button row, and the parent fills
   it with its own `InlineErrorAlert` — the same instantiation any other shape uses, just placed
   inside a `<template #error>` rather than directly in the parent's template. The dialog never

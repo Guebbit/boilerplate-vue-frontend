@@ -127,7 +127,7 @@ If an exclusion ever becomes necessary again, exclude the ELEMENT and never the 
 
 ## Why a sweep per module, and not one central list
 
-There is no central spec listing every route. A central list would survive a **deleted module** badly: `rm -rf src/modules/users` would leave it naming `/en/users` and `/en/users/create`, and the a11y suite would fail on routes the app no longer serves. Routes belong to modules, so their accessibility coverage does too.
+There is no central spec listing every route. A central list would survive a **deleted module** badly: `rm -rf src/modules/notes` would leave it naming `/en/notes` and `/en/notes/create`, and the a11y suite would fail on routes the app no longer serves. Routes belong to modules, so their accessibility coverage does too.
 
 The readable list was not discarded, it was **upgraded into an assertion**. the a11y-coverage spec fails when a module declaring routes has no sweep, and fails the other way too when a sweep outlives the routes it audited. A list that is checked beats a list that is merely readable, because nothing obliges a reader to read it.
 
@@ -205,7 +205,7 @@ The whole set, nothing switched off. The rules that look at native `<label>`/`<i
 | ------------------------------------------------------------------------- | ---------------------------------------------------- |
 | `npm run test:e2e`                                                        | Runs every module's sweep with the rest of the suite |
 | `E2E_SPEC='src/modules/*/tests/e2e/a11y.cy.ts' npm run test:e2e:serial`   | Every sweep, and nothing else                        |
-| `E2E_SPEC=src/modules/users/tests/e2e/a11y.cy.ts npm run test:e2e:serial` | One module's                                         |
+| `E2E_SPEC=src/modules/notes/tests/e2e/a11y.cy.ts npm run test:e2e:serial` | One module's                                         |
 | `E2E_SPEC=tests/e2e/specs/keyboard.cy.ts npm run test:e2e:serial`         | The keyboard suite alone                             |
 | `npm run lint`                                                            | Includes the template a11y rules                     |
 

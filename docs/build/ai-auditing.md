@@ -52,7 +52,7 @@ flowchart LR
 | `scripts/audit/silent-failures/SKILL.md`      | Which errors are swallowed or hidden — an empty catch, a log and go on, a fallback that looks like success, a query error the screen never shows, a floating promise? Each shape names the lint rule that could catch it.                                                                                                                                     | `reports/audit-<run>/silent-failures/`      |
 
 Every prompt takes the scope [`RULES.md` rule 5](https://github.com/Guebbit/boilerplate-vue-frontend/blob/main/scripts/audit/RULES.md) names: a module, a path, `--diff` or `whole-repo`, and an empty
-argument means `whole-repo`. `design-manual` adds `shell` (the app-level sweep) as a scope; `ui-guidelines` adds `flow:<journey id>` (`flow:cu1`, or the alias `cart`, `checkout` or `account`); a
+argument means `whole-repo`. `design-manual` adds `shell` (the app-level sweep) as a scope; `ui-guidelines` adds `flow:<journey id>` (`flow:cu1`, or its alias); a
 whole-app run starts with a ~45 minute capture, so it prints the command and waits for a person.
 `css-invasive` takes the same scopes, defaults to the whole app, and reads source only: it starts
 from `npm run audit:css -- --json` and judges what the scanner cannot.
