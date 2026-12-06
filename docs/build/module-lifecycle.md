@@ -186,8 +186,8 @@ Skip this step only when the module has no `routes.ts` at all (`delivery`, `noti
 `shop-tasks` are the examples — each is reached through another module's page or the app bar,
 or has no screen at all).
 
-Otherwise write `tests/e2e/a11y.cy.ts`: an axe run that visits every `path` the module's `routes.ts`
-declares, at whatever authentication level that route needs. `tests/cross-cutting/a11y-coverage.spec.ts`
+Otherwise write the a11y spec: an axe run that visits every `path` the module's `routes.ts`
+declares, at whatever authentication level that route needs. the a11y-coverage spec
 reads both files and fails on any route its sweep does not reach — a routed page with no sweep
 cannot merge, and a sweep that outlives its module's routes cannot either. `tasks` is a short
 reference: one public route, one `auth` route, one file.
@@ -229,7 +229,6 @@ A scaffold `events` module, measured:
 
 |                                                  |                                                                                                                                                             |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| files added                                      | 8 — `module.ts`, `routes.ts`, one view, `locales/{en,it}.json`, `tests/routes.spec.ts`, `tests/e2e/a11y.cy.ts`, its `docs/modules/` page                    |
 | lines, across those 8 files                      | ~196                                                                                                                                                        |
 | existing files needing an edit to accommodate it | **3** — `src/modules.ts` (the import and the array entry), the pairing table in `docs/modules/start.md`, the sidebar config in `docs/.vitepress/config.mts` |
 | documentation written by hand                    | the whole page — every block, per step 5 above                                                                                                              |

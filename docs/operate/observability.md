@@ -186,4 +186,3 @@ obs.captureException(error);
 
 - [Umami](./umami.md)
 - [Request Flow](../understand/request-flow.md)
-- [Observability dashboard](../modules/observability-dashboard.md#the-five-reads) — the reads the privacy page's table is built from.

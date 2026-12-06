@@ -67,7 +67,6 @@ The count is one knob, `TEST_PROPERTY_RUNS` (default 200, floor 10), set in `.en
 | `tests/unit/infrastructure/utils/formatters.property.spec.ts` | Every property in this repo — the formatters and the two upload predicates   |
 | `tests/unit/infrastructure/utils/formatters.spec.ts`          | The example-based half: exact rendered strings, the shipped copy             |
 | `tests/unit/infrastructure/utils/uploads.spec.ts`             | The example-based half: the exact size boundary, the non-canonical mime type |
-| `src/modules/users/tests/schemas.property.spec.ts`            | The user form against the contract's `CreateUserBody`, by generated payloads |
 
 One property file, covering two modules. It is listed as a table anyway because the split with the example files beside it is the part worth navigating, not the count.
 

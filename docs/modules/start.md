@@ -41,21 +41,12 @@ client-side rules of a domain — the reasoning behind the rules lives in the
 flowchart LR
     subgraph GENERIC["generic"]
         direction TB
-        account["account"]
-        antibot["antibot"]
-        apiKeys["api-keys"]
-        locales["locales"]
-        observability["observability"]
-        site["site"]
-        users["users"]
-        webhooks["webhooks"]
+        adminKey["admin-key"]
     end
     demo["notes"]
-    account -.-> users
-    observability -.-> account
 
     classDef generic fill:#ccfbf1,stroke:#0f766e,color:#111827;
-    class account,antibot,apiKeys,locales,observability,site,users,webhooks generic;
+    class adminKey generic;
     style GENERIC fill:#f8fdfc,stroke:#cbd5e1
 ```
 
@@ -116,32 +107,10 @@ every tier carries it. Every module declares its tier (a `tier:` tag in `tags`) 
 
 `notes` is unclassified: it is the template a new domain is copied from, not a subdomain.
 
-| Module                                                                                 | Subdomain    | Group     |
-| -------------------------------------------------------------------------------------- | ------------ | --------- |
-| [`account`](./account.md)                                                              | `generic`    | `core`    |
-| `addresses`                                                                            | `supporting` | `shop`    |
-| [`antibot`](./antibot.md)                                                              | `generic`    | `core`    |
-| [`api-keys`](./api-keys.md)                                                            | `generic`    | `core`    |
-| `cart`                                                                                 | `core`       | `shop`    |
-| `delivery`                                                                             | `supporting` | `shop`    |
-| [`example`](../understand/modules-adding-and-deleting.md#adding-and-deleting-a-domain) | —            | `example` |
-| `tasks`                                                                                | `generic`    | `shop`    |
-| `inventory`                                                                            | `supporting` | `shop`    |
-| [`locales`](./locales.md)                                                              | `generic`    | `core`    |
-| `notifications`                                                                        | `supporting` | `shop`    |
-| [`observability`](./observability.md)                                                  | `generic`    | `core`    |
-| `orders`                                                                               | `core`       | `shop`    |
-| `payments`                                                                             | `supporting` | `shop`    |
-| `products`                                                                             | `core`       | `shop`    |
-| `returns`                                                                              | `supporting` | `shop`    |
-| `shop`                                                                                 | `supporting` | `shop`    |
-| `shop-tasks`                                                                           | `supporting` | `shop`    |
-| [`site`](./site.md)                                                                    | `generic`    | `core`    |
-| `stats`                                                                                | `supporting` | `shop`    |
-| `stock-alerts`                                                                         | `supporting` | `shop`    |
-| [`users`](./users.md)                                                                  | `generic`    | `core`    |
-| [`webhooks`](./webhooks.md)                                                            | `generic`    | `core`    |
-| `wishlist`                                                                             | `supporting` | `shop`    |
+| Module                        | Subdomain | Group   |
+| ----------------------------- | --------- | ------- |
+| [`admin-key`](./admin-key.md) | `generic` | `empty` |
+| [`notes`](./notes.md)         | —         | `core`  |
 
 Screens, stores and calls are not counted here: they are the generated [sitemap](../understand/sitemap.md) and each module's `module.ts`. Who depends on whom is [the whole map](#the-whole-map), checked against every `module.yaml`.
 
@@ -149,14 +118,12 @@ Screens, stores and calls are not counted here: they are the generated [sitemap]
 
 Most domains exist on both sides under the same name. **The two that do not are the
 interesting ones**, and until this table the asymmetry was written down nowhere in either repository:
-[`account`](./account.md) folds the account of record into one module, and
-[`observability`](./observability.md) renders three backend domains over one console and playground.
+`account` folds the account of record into one module, and
+`observability` renders three backend domains over one console and playground.
 
 Keeping the table below in step with the backend is a review job, not a checked one.
 
-| This repository                       | boilerplate-node-backend       | Note                                                                                                                                                                         |
-| ------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`account`](./account.md)             | `account` + `users`            | It reads `users` for the account of record — the backend keeps that a separate domain.                                                                                       |
-| [`observability`](./observability.md) | `observability` + `audit-logs` | One set of screens over two backend domains: `observability` serves health, the metrics overview and the SSE stream, and `audit-logs` owns the trail behind the audit table. |
+| This repository | boilerplate-node-backend | Note |
+| --------------- | ------------------------ | ---- |
 
 Every other module here has a backend module of the same name.

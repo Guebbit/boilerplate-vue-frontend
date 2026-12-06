@@ -43,18 +43,16 @@ without both keys in both languages fails `tests/unit/infrastructure/browser-sto
 
 ## Who lists which row
 
-The table is `site`'s (`components/BrowserStorageTable.vue`), and it lists only what the shell itself
+The table is `site`'s, and it lists only what the shell itself
 sets: the theme, the consent choice, the tour record, the stale-deploy reload guard and the two tracker
 switches. Every other row belongs to the module whose code sets it and arrives as a `<tbody>` through
 the `privacy-storage` slot, drawn with the shared `ui/molecules/BrowserStorageRow.vue`:
 
-| Module    | Rows                                                                                               |
-| --------- | -------------------------------------------------------------------------------------------------- |
-| `account` | `session`, `isAuth`, `rememberMe`, `device` and the seven `oauth*` keys (`AccountStorageRows.vue`) |
-| `antibot` | the Cloudflare note, only for Turnstile (`TurnstileStorageNote.vue`)                               |
+| Module | Rows |
+| ------ | ---- |
 
 A build without a module lists none of its rows, because its code is not there to set them. The
-order is the shell's rows, then each module's in module order. `tests/cross-cutting/browser-storage-owners.spec.ts`
+order is the shell's rows, then each module's in module order. the browser-storage-owners spec
 mounts the table with every enabled module and fails on a key nobody lists or one listed twice.
 
 ## What is in it

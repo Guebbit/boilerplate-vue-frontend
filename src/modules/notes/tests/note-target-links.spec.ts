@@ -1,6 +1,6 @@
 /**
  * @module
- * `NoteTarget`'s translations, public-page and history buttons: each follows the viewer's
+ * `NoteTarget`'s translations and public-page buttons: each follows the viewer's
  * ability, the note's status and whether the build has the screen.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -83,13 +83,6 @@ beforeEach(() => {
 });
 
 describe('the note page buttons', () => {
-    it('links to the translations of the note for a caller who may read them', async () => {
-        const wrapper = await open({ can: [['read', 'Translation']] });
-        expect(wrapper.get('[data-test=note-translations]').attributes('href')).toBe(
-            '/en/locales/translations/note/ex-1'
-        );
-    });
-
     it('has no translations link without read:Translation', async () => {
         const wrapper = await open({});
         expect(wrapper.find('[data-test=note-translations]').exists()).toBe(false);
@@ -110,27 +103,11 @@ describe('the note page buttons', () => {
         );
     });
 
-    it('links to the audit log of the note for a caller who may read it', async () => {
-        const wrapper = await open({ can: [['read', 'AuditLog']] });
-        expect(wrapper.get('[data-test=note-history]').attributes('href')).toBe(
-            '/en/audit?target=ex-1'
-        );
-    });
-
-    it('has no history link without read:AuditLog', async () => {
-        const wrapper = await open({});
-        expect(wrapper.find('[data-test=note-history]').exists()).toBe(false);
-    });
-
-    it('shows neither link in a build that has only the notes routes', async () => {
+    it('shows no translations link in a build that has only the notes routes', async () => {
         const wrapper = await open({
-            can: [
-                ['read', 'Translation'],
-                ['read', 'AuditLog']
-            ],
+            can: [['read', 'Translation']],
             routes: notesRoutes
         });
         expect(wrapper.find('[data-test=note-translations]').exists()).toBe(false);
-        expect(wrapper.find('[data-test=note-history]').exists()).toBe(false);
     });
 });

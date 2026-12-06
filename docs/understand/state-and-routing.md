@@ -15,16 +15,11 @@ Pinia is the official state management library for Vue 3. Stores hold reactive d
 
 ### Stores in this repo
 
-| Store                  | File                                        | Owns                                                                                                                                                |
-| ---------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Session                | `src/infrastructure/session.ts`             | `isAuth`, the `viewer` projection, the caller's two abilities and `can()`; asks the registered credential whether a session is held                 |
-| Credential             | `src/modules/account/stores/credential.ts`  | access token or cookie session, refresh, idle and lifetime clocks, logout / logout-all                                                              |
-| Account auth           | `src/modules/account/stores/auth.ts`        | login, signup, password reset, logout / logout-everywhere                                                                                           |
-| Account profile        | `src/modules/account/stores/profile.ts`     | the visitor's own editable `User` record, role view, email verification, account deletion                                                           |
-| Account sessions       | `src/modules/account/stores/sessions.ts`    | the device-session list, scoped to `ProfileSessions.vue`                                                                                            |
-| Observability          | `src/infrastructure/observability/store.ts` | Faro init, Umami init, `captureException()`, `trackUmamiEvent()` (behind `trackBrowsing`) — no identify; pageviews are Umami's own automatic script |
-| Realtime observability | `src/modules/observability/store.ts`        | SSE connection state, live metrics stream                                                                                                           |
-| Example                | `src/modules/notes/store.ts`                | the worked example of a domain store: search, read, create, edit, delete, a cover upload and a public read                                          |
+| Store         | File                                        | Owns                                                                                                                                                |
+| ------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Session       | `src/infrastructure/session.ts`             | `isAuth`, the `viewer` projection, the caller's two abilities and `can()`; asks the registered credential whether a session is held                 |
+| Observability | `src/infrastructure/observability/store.ts` | Faro init, Umami init, `captureException()`, `trackUmamiEvent()` (behind `trackBrowsing`) — no identify; pageviews are Umami's own automatic script |
+| Example       | `src/modules/notes/store.ts`                | the worked example of a domain store: search, read, create, edit, delete, a cover upload and a public read                                          |
 
 Domain stores live inside `src/modules/<name>/store.ts` and follow the same pattern. They are
 reached through the module's barrel (`@/modules/<name>`), never by their file path.

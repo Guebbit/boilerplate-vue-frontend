@@ -3,7 +3,7 @@
  * Generates the TypeScript realtime contract types from `asyncapi.yaml`.
  *
  * SHARED SCRIPT — started byte-identical in both repos of the pair. NOT byte-identical any more:
- * this copy also emits an inlined-JSON-Schema map for `create-sse-client.ts`'s runtime SSE-frame
+ * this copy also emits an inlined-JSON-Schema map for the SSE client's runtime SSE-frame
  * validation, which the backend copy has no use for and emits queue-payload Zod validators
  * instead. `--out` is a required argument rather than a hardcoded default, so the two repos are
  * also free to write it to different paths — this copy's caller points it at
@@ -19,7 +19,7 @@
  *
  * From whichever document it is given it emits the payload interfaces, the message aliases, the
  * per-namespace channel constants and unions, the SSE event name/payload maps, and each SSE
- * payload's JSON Schema with every `$ref` inlined — what `create-sse-client.ts` hands to Zod's own
+ * payload's JSON Schema with every `$ref` inlined — what the SSE client hands to Zod's own
  * `fromJSONSchema` to validate a frame. An export a repo happens not to use is harmless —
  * tree-shaken there, type-only here.
  *

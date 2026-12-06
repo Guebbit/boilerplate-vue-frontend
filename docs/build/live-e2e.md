@@ -103,7 +103,7 @@ flowchart LR
 
 ## The role sweep
 
-`sweepRoles(label, cases)` (`tests/support/e2e/role-sweep.ts`) signs each persona in once, with `cy.loginAsFast` (one `POST /account/login` and the `isAuth` hint, no form), and walks a module's pages. Each module's `roles.cy.ts` holds its case list. What a persona may open is derived from its own the `abilities` of `GET /account`, evaluated like `session.can` (both scopes), never typed. An allowed page must render, keep its path and call no door that answers 401 or 403; a refused one turns the visitor back. A case with no `can` asks no rule, so every persona, the shopper included, must load it. The jwt leg only: the doors a page calls do not depend on how the session is kept.
+`sweepRoles(label, cases)` (`tests/support/e2e/role-sweep.ts`) signs each persona in once, with `cy.loginAsFast` (one `POST /account/login` and the `isAuth` hint, no form), and walks a module's pages. Each module's a role-sweep spec holds its case list. What a persona may open is derived from its own the `abilities` of `GET /account`, evaluated like `session.can` (both scopes), never typed. An allowed page must render, keep its path and call no door that answers 401 or 403; a refused one turns the visitor back. A case with no `can` asks no rule, so every persona, the shopper included, must load it. The jwt leg only: the doors a page calls do not depend on how the session is kept.
 
 ## A backend with a boot-time knob
 
@@ -202,7 +202,7 @@ The check lives there, not here: the slowest harness available, in the repo that
 
 ## Live session refresh
 
-`src/modules/account/tests/e2e/auth.cy.ts` has one live-only case: it forces a single `401` on an otherwise-valid authenticated request and asserts the session survives. It runs here rather than in the demo suite for history's sake more than necessity — both profiles now cross `:8085 → :3000` over a real network — and stays live-only so the case also covers the fully-composed stack.
+a module's auth spec has one live-only case: it forces a single `401` on an otherwise-valid authenticated request and asserts the session survives. It runs here rather than in the demo suite for history's sake more than necessity — both profiles now cross `:8085 → :3000` over a real network — and stays live-only so the case also covers the fully-composed stack.
 
 ## File map
 
@@ -211,13 +211,11 @@ The check lives there, not here: the slowest harness available, in the repo that
 | `scripts/pairing/paired-backend-path.ts`         | `resolveBackendPath()`, read by `cypress.config.ts`                 |
 | `src/infrastructure/http/index.ts`               | `orvalMutator`, `VITE_VALIDATE_RESPONSES` gate                      |
 | `src/infrastructure/http/response-schema-map.ts` | Route → Zod schema table `orvalMutator` validates against           |
-| `src/modules/account/tests/e2e/auth.cy.ts`       | Live session-refresh case (alongside the demo-profile auth specs)   |
 | `tests/support/e2e/commands.ts`                  | `cy.restore()`'s live branch, `cy.skipUnlessLive()`, `cy.emailTo()` |
 | `scripts/e2e/mail-message.ts`                    | A Mailpit message read back into the outbox's shape                 |
 | `scripts/e2e/mail-filters.ts`                    | `byTemplate` and `inLocale`, the matchers `cy.emailTo()` takes      |
 | `scripts/e2e/declared-statuses.ts`               | The statuses the contract declares for one operation                |
 | `scripts/e2e/webhook-tester.ts`                  | A `webhook-tester` session, read in the demo sink's shape           |
-| `scripts/e2e/webhook-tls.ts`, `scripts/e2e/tls/` | The demo webhook sink's test CA and leaf (backend-owned copies)     |
 | `tests/support/e2e/scenario.ts`                  | the accounts and subject ids, from the route or the described file  |
 | `cypress.config.ts`                              | `env.backendPath`, `env.liveProfile`, `env.apiUrl`                  |
 
@@ -225,6 +223,6 @@ The check lives there, not here: the slowest harness available, in the repo that
 
 - [The recipe](./live-e2e-recipe.md)
 - [Testing](./testing-and-docs.md) — suite overview
-- [Unit Testing](./unit-testing.md) — `http-validate-responses.spec.ts` unit-tests the gate this page's response validation relies on
+- [Unit Testing](./unit-testing.md) — the response-validation spec unit-tests the gate this page's response validation relies on
 - [The demo profile](./demo-profile.md) — the fast profile this one complements
 - [OpenAPI Workflow](./openapi-workflow.md)

@@ -59,8 +59,6 @@ Teaching code is genuinely useful in a boilerplate and genuinely noise in an app
 question is not "delete or keep" but _where does it live_: in a module the registry drops in one
 line, under the same deletion rule as every other domain, instead of in `app/`.
 
-Related and cheap: one live `TODO`, at `src/modules/account/views/Profile.vue:232`.
-
 ## Conventions to enforce
 
 - **Always call `useXYZStore()` inside a function, never at module top level**, unless the

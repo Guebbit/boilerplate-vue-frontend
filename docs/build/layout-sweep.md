@@ -9,7 +9,7 @@ Does every page fit, and stay usable, at every width? The layout sweep lays each
 accessibility sweep visits out at five device sizes and names the element that does not fit.
 
 It is not a new suite. The checks run inside [the accessibility sweep](./accessibility-testing.md),
-so `tests/cross-cutting/a11y-coverage.spec.ts` already guarantees every route gets them.
+so the a11y-coverage spec already guarantees every route gets them.
 
 ## What it catches, and what it cannot
 

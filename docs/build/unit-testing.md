@@ -71,7 +71,7 @@ vi.mock('@api', () => ({
 
 ### The exception — a real HTTP server for the transport specs
 
-`src/modules/account/tests/session-refresh.spec.ts` (and, on the same approach, `step-up.spec.ts` and the two `http-validate-*.spec.ts`) is deliberately **not** stubbed at the module boundary. The 401 → refresh → replay flow lives entirely inside axios's interceptor chain (registered by `src/infrastructure/http/install.ts`, which each of these specs calls through `tests/support/unit/install-interceptors.ts`), so a hand-rolled stub would never actually exercise it — there'd be nothing to intercept. It registers handlers on the shared `msw/node` server and asserts on the request sequence. Any spec mocks an API read the same way, and the handlers are dropped after each test:
+a module's session spec (and, on the same approach, the two `http-validate-*.spec.ts`) is deliberately **not** stubbed at the module boundary. The 401 → refresh → replay flow lives entirely inside axios's interceptor chain (registered by `src/infrastructure/http/install.ts`, which each of these specs calls through `tests/support/unit/install-interceptors.ts`), so a hand-rolled stub would never actually exercise it — there'd be nothing to intercept. It registers handlers on the shared `msw/node` server and asserts on the request sequence. Any spec mocks an API read the same way, and the handlers are dropped after each test:
 
 ```ts
 import { http, HttpResponse } from 'msw';
@@ -89,11 +89,11 @@ beforeEach(() => {
 
 ### Response-validation and mock-transport tests
 
-`tests/unit/infrastructure/http/http-validate-responses.spec.ts` unit-tests the load-bearing piece behind both e2e profiles: `orvalMutator`'s contract check, which parses every response through its OpenAPI-derived Zod schema and rejects a 2xx that violates it.
+the response-validation spec unit-tests the load-bearing piece behind both e2e profiles: `orvalMutator`'s contract check, which parses every response through its OpenAPI-derived Zod schema and rejects a 2xx that violates it.
 
 ### Same-origin by default
 
-Every unit spec runs with the page at the API's own origin (`http://api.test/`, set in `vitest.config.ts`), because jsdom's `XMLHttpRequest` enforces CORS and a mocked MSW answer carries no CORS headers. A spec therefore cannot exercise a cross-origin call; only `session-refresh.spec.ts` does, by echoing the CORS headers itself.
+Every unit spec runs with the page at the API's own origin (`http://api.test/`, set in `vitest.config.ts`), because jsdom's `XMLHttpRequest` enforces CORS and a mocked MSW answer carries no CORS headers. A spec therefore cannot exercise a cross-origin call; only the session spec does, by echoing the CORS headers itself.
 
 ## What the harness enforces for every spec
 
@@ -155,7 +155,6 @@ reads the real imports cannot disagree with them. The same rule lets a spec reac
 | Spec                            | Refuses                                                                                                                       |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `registry.spec.ts`              | A module whose manifest breaks an invariant every enabled module must satisfy                                                 |
-| `a11y-coverage.spec.ts`         | A routed module with no accessibility sweep — or a sweep outliving its routes                                                 |
 | `form-idiom.spec.ts`            | A form reaching the toolkit directly, leaving a page form with nothing to focus, or a record-editing page with no leave guard |
 | `schemas-i18n.spec.ts`          | A Zod message that stops following the active locale                                                                          |
 | `mutate-scope.spec.ts`          | A Stryker `mutate` pattern that matches no file                                                                               |

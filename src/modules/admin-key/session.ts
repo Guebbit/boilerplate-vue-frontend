@@ -1,0 +1,91 @@
+/**
+ * @module
+ * The shared admin key as this app's session: kept in `sessionStorage` (gone when the tab
+ * closes), sent as the bearer on every request, never in a query string or a `VITE_` variable.
+ * There is no sign-out, no refresh and no idle clock: the key either works or the first 401 drops it.
+ *
+ * @see boilerplate-node-backend/docs/modules/admin-key.md
+ */
+import { ref } from 'vue';
+import { BROWSER_STORAGE_NAME } from '@/infrastructure/browser-storage.ts';
+import { onResponseReject } from '@/infrastructure/http/interceptors.ts';
+import { useSessionStore, type SessionCredential } from '@/infrastructure/session.ts';
+import { readJson, writeJson } from '@/infrastructure/utils/safe-storage.ts';
+
+/**
+ * Reads the key left in this tab's `sessionStorage`, if any.
+ */
+const storedKey = (): string | undefined => {
+    const value = readJson('session', BROWSER_STORAGE_NAME.adminKey);
+    return typeof value === 'string' && value !== '' ? value : undefined;
+};
+
+/**
+ * The key this tab holds, `undefined` until one is entered.
+ */
+const adminKey = ref(storedKey());
+
+/**
+ * The one identity the key stands for. Only what the shell renders from: the server decides
+ * everything else, and re-checks every request.
+ */
+const ADMIN_VIEWER = { id: 'admin-key', email: 'admin', role: 'admin', verified: true };
+
+/**
+ * Every rule, because the key is the full admin: CASL's `manage` on `all` answers yes to any
+ * question the screens ask. It decides what is shown, never what is allowed.
+ */
+const ADMIN_ABILITIES = { tenant: [['manage', 'all']] };
+
+/**
+ * Tells the shell who the key holder is, once.
+ */
+const identify = (): void => {
+    const session = useSessionStore();
+    if (adminKey.value && !session.viewer) session.setViewer(ADMIN_VIEWER, ADMIN_ABILITIES);
+};
+
+/**
+ * Keeps a key the visitor typed, and tells the shell.
+ *
+ * @param key - the shared admin key
+ */
+export const signInWithKey = (key: string): void => {
+    adminKey.value = key;
+    writeJson('session', BROWSER_STORAGE_NAME.adminKey, key);
+    identify();
+};
+
+/**
+ * Drops the key and the identity it gave, so the shell treats the visitor as a guest again.
+ */
+const dropKey = (): void => {
+    adminKey.value = undefined;
+    writeJson('session', BROWSER_STORAGE_NAME.adminKey);
+    useSessionStore().setViewer();
+};
+
+/**
+ * How this module proves a session to the shell.
+ */
+export const adminKeySession: SessionCredential = {
+    /** Puts the key on the outgoing request, when one is held. */
+    authorize: (config) => {
+        if (adminKey.value) config.headers.Authorization = `Bearer ${adminKey.value}`;
+    },
+    /** A session exists exactly when a key is held. */
+    hasSession: () => adminKey.value !== undefined,
+    /** Tells the shell who the key holder is; nothing to fetch. */
+    restore: () => {
+        identify();
+        return Promise.resolve();
+    },
+    /** A 401 means the server refused this key: forget it, and let the shell send the visitor back to the key screen. */
+    onUnauthorized: (error) => {
+        dropKey();
+        useSessionStore().signalExpired();
+        return Promise.resolve(onResponseReject(error));
+    },
+    /** No idle clock: the key never times out. */
+    noteActivity: () => undefined
+};

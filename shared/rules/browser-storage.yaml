@@ -25,6 +25,7 @@ order:
     - analyticsConsent
     - toursSeen
     - staleDeployReloaded
+    - adminKey
     - umamiDisabled
     - faroNavigation
 
@@ -52,6 +53,11 @@ items:
         necessity: necessary
     staleDeployReloaded:
         name: 'app:stale-deploy-reloaded'
+        setter: frontend
+        kind: sessionStorage
+        necessity: necessary
+    adminKey:
+        name: 'app:admin-key'
         setter: frontend
         kind: sessionStorage
         necessity: necessary

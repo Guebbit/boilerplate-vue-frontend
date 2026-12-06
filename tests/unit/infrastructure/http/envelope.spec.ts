@@ -8,8 +8,7 @@ import {
     getFirstApiError,
     getRateLimitPolicy,
     getRateLimitWait,
-    getRetryAfter,
-    isTwoFactorOff
+    getRetryAfter
 } from '@/infrastructure/http/envelope.ts';
 import { aProblem } from '../../../support/unit/fixtures.ts';
 
@@ -92,15 +91,5 @@ describe('getRateLimitWait', () => {
     it('reads the wait of a RATE_LIMITED refusal, and of nothing else', () => {
         expect(getRateLimitWait(tooSoon('RATE_LIMITED', 90))).toBe(90);
         expect(getRateLimitWait(tooSoon('CONFLICT', 90))).toBeUndefined();
-    });
-});
-
-describe('isTwoFactorOff', () => {
-    it('is true for the stop`s own code only', () => {
-        expect(
-            isTwoFactorOff(aProblem(422, [{ code: 'TWO_FACTOR_FACTORS_OFF', message: 'x' }]))
-        ).toBe(true);
-        expect(isTwoFactorOff(aProblem(422, [{ code: 'VALIDATION', message: 'x' }]))).toBe(false);
-        expect(isTwoFactorOff(undefined)).toBe(false);
     });
 });

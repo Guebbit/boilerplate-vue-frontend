@@ -95,7 +95,7 @@ because both modules write the same User record. Here the same pair is `publishe
 `account` and `users` share `usersSchema`/`usersPasswordSchema`, field rules rather than a store,
 because neither module writes anything; the API does. That divergence is what
 [Domain layer](./domain-layer.md) means by the domain living behind the API, and it is worth reading
-`account/module.ts`'s docblock for, even though nothing checks it holds.
+a module's docblock for, even though nothing checks it holds.
 
 ## 3. Ubiquitous language — per context, not per app
 

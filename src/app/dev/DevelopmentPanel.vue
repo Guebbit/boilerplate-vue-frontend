@@ -5,7 +5,7 @@
  * it, and the local services around it. `Home.vue` loads it only in development, so a production
  * build carries neither this file nor its data.
  *
- * Reads, never asks: the registry, the router, the session and the public config the app already
+ * Reads, never asks: the registry, the router and the session the app already
  * holds. A link follows the menu's rule (`router.hasRoute` and `canAccess`), so a refused line
  * says why instead of bouncing.
  *
@@ -19,7 +19,6 @@ import AppNavPinnedButton from '@/app/components/AppNavPinnedButton.vue';
 import { CORE_BLOCKS } from '@/app/dev/core-functions.ts';
 import type { CoreBlock, CoreLine } from '@/app/dev/core-functions.ts';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
-import { publicConfig } from '@/infrastructure/config.ts';
 import { readUmamiConfig } from '@/infrastructure/observability/config.ts';
 import { readApiUrl } from '@/infrastructure/runtime-config.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
@@ -38,7 +37,6 @@ const TEXT = {
     moreRights: 'sign in with more rights',
     docs: 'Docs:',
     services: 'Local services',
-    unknown: 'unknown: the API did not answer',
     sameOrigin: 'same origin',
     sample: 'Sample pinned button',
     sampleLabel: 'Sample',
@@ -128,10 +126,9 @@ interface ServiceRow {
 }
 
 /**
- * The rows under "Local services". Those that read the public config say so when it is absent.
+ * The rows under "Local services".
  */
 const services = computed((): ServiceRow[] => {
-    const config = publicConfig.value;
     const umami = readUmamiConfig() ? 'configured' : 'not configured';
 
     return [
@@ -158,26 +155,9 @@ const services = computed((): ServiceRow[] => {
             links: [{ label: 'https://127.0.0.1:3070', href: 'https://127.0.0.1:3070' }]
         },
         {
-            key: 'session',
-            label: 'Session',
-            text: config ? `mode: ${config.session.mode}` : TEXT.unknown
-        },
-        {
-            key: 'human-check',
-            label: 'Human check',
-            text: config
-                ? `provider: ${config.antibot.provider}; identity budgets always on; email policy: ${config.antibot.rungs.emailPolicy}`
-                : TEXT.unknown
-        },
-        {
             key: 'statistics',
             label: 'Statistics',
             text: `This browser: Umami ${umami}; loads only after a yes. The API's provider: server only, on the Admin page.`
-        },
-        {
-            key: 'audit-retention',
-            label: 'Audit trail kept',
-            text: 'NODE_AUDIT_RETENTION_DAYS, 180 days unless set'
         }
     ];
 });

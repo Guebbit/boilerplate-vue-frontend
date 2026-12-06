@@ -34,14 +34,14 @@ in `src/modules.ts`, with **zero** edits to any existing file. Deleting `product
 **and `account`** together — four folders, five lines, and `account` is the hard one because the app
 shell shows who is signed in — left the app shell intact (no menu entry, no sign-in button, no dead
 link) but neither `src/` type-checking nor the production build clean: 12 type errors, 4 of them in
-the shell (`AppVerificationBanner.vue` and `ReauthDialog.vue` importing `account`'s stores
+the shell (a verification banner and a re-auth dialog importing `account`'s stores
 directly), the rest in `inventory` (which reaches `products`) and `wishlist` (which reaches `cart`);
 `vite build` then fails outright on a static import of the now-missing
 `products` module — real coupling the deletion makes visible, not a flaw in the procedure.
 
 **None of this is fixable inside this repo alone.** The type errors and the failed build name
 `inventory`'s and `wishlist`'s direct imports of `products`/`cart` — the coupling the procedure
-exists to surface — and `response-schema-map.spec.ts` reports `expected [ 'GET /products', …(25) ]
+exists to surface — and the response-schema-map spec reports `expected [ 'GET /products', …(25) ]
 to deeply equal []` — operations that `openapi.yaml` documents and no enabled module covers.
 
 That is the parity gate working exactly as intended. Deleting a domain from the frontend does not
@@ -80,19 +80,19 @@ remembering:
    shell reach into a domain to render a name. The first seam is `infrastructure/session.ts` — a
    `{ id, email, role, imageUrl, thumbnailUrl, verified }` projection, the caller's rules and the
    `SessionCredential` slot — and the account module's own stores, which hold the token and the calls a
-   session needs to restore or end itself (`stores/credential.ts`, handed to the shell as
+   session needs to restore or end itself (a credential store, handed to the shell as
    `AppModule.session`). The second seam runs by the same
-   logic one level down: `modules/account/stores/auth.ts` establishes or ends a session (login,
-   signup, password reset, logout), `stores/profile.ts` owns the editable record itself
-   (fetch/update, role view, email verification, account deletion), and `stores/sessions.ts` /
-   `stores/oauth-providers.ts` / `stores/two-factor.ts` each hold state scoped to the
+   logic one level down: an auth store establishes or ends a session (login,
+   signup, password reset, logout), a profile store owns the editable record itself
+   (fetch/update, role view, email verification, account deletion), and a sessions store /
+   a providers store / a two-factor store each hold state scoped to the
    one component that renders it. The shell knows only _someone is signed in, here is their name and
    picture, here is their role_ — the second seam divides responsibilities within the account
    domain, without moving anything across the session/account boundary. The shell's other calls
    that need a session but not the credential lifecycle — the step-up re-proof and the verification
-   resend now sit in `account` (`stores/reauth.ts`, `email-verification.ts`), and the shell
+   resend now sit in `account` (a re-auth store, an email-verification file), and the shell
    renders their dialog and banner through the `app-dialogs` and `app-banners` slots; the language
-   preference is the credential's `persistLocale` (`account/locale-preference.ts`).
+   preference is the credential's `persistLocale`.
 
 ### A build with zero modules
 

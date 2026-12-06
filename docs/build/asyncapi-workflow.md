@@ -72,7 +72,7 @@ gitignored and rebuilt by `postinstall`.
 
 Import from `@types` — `src/types/index.ts` re-exports the generated file. The shapes the
 contract does not describe (`RealtimeMetricsEntry`, `RealtimeConnectionStatus`) are the
-`observability` module's own, in `src/modules/observability/types.ts`:
+`observability` module's own, in its own types file:
 
 ```ts
 import type { SseEventName, SseEventPayload, MetricsSnapshotEvent } from '@types';
@@ -98,7 +98,7 @@ npm run check                 # among its checks: the spec is the backend's byte
 ## Shared with the backend
 
 `scripts/contracts/generate-asyncapi-types.ts` and the backend's generator of the same name are **not** byte-identical: this copy emits an
-inlined-JSON-Schema map for `create-sse-client.ts`'s runtime SSE-frame validation, which the
+inlined-JSON-Schema map for the SSE client's runtime SSE-frame validation, which the
 backend copy has no use for and emits queue-payload Zod validators instead. What both copies
 still share is the input format, the channel/message-naming machinery, and `--out` being a
 required argument, not a hardcoded default — which is why the two repos are free to write it to

@@ -56,7 +56,7 @@ const { t } = useI18n();
 const router = useRouter();
 
 /**
- * The session, for the abilities that gate the translations and history buttons.
+ * The session, for the ability that gates the translations button.
  */
 const session = useSessionStore();
 
@@ -87,13 +87,6 @@ const { currentNote } = storeToRefs(useNoteStore());
  */
 const translationsTo = computed(() =>
     id ? linkIfRouted(router, 'EntityTranslations', { entityType: 'note', id }) : undefined
-);
-
-/**
- * The audit log filtered on this note; absent when the build has no such screen.
- */
-const historyTo = computed(() =>
-    id ? linkIfRouted(router, 'AuditLog', undefined, { target: id }) : undefined
 );
 
 /**
@@ -308,14 +301,6 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                     :to="routerLinkI18n({ name: 'NotePublished', params: { id: currentNote.id } })"
                 >
                     {{ t('note-target-page.button-open-public') }}
-                </v-btn>
-                <v-btn
-                    v-if="historyTo && session.can('read', 'AuditLog')"
-                    variant="tonal"
-                    data-test="note-history"
-                    :to="routerLinkI18n(historyTo)"
-                >
-                    {{ t('generic.button-history') }}
                 </v-btn>
                 <v-btn
                     v-if="currentNote?.actions.delete"

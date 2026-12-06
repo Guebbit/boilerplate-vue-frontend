@@ -25,7 +25,7 @@ The `tests/e2e/` half of [Tests](./tests.md): a real browser against a real back
 | ---------------------- | --------------------------------------------------------------------------------- | ------------------------------------- |
 | `tests/e2e/fixtures/*` | Files the browser suites upload, including one that is deliberately not an image. | [Security](../understand/security.md) |
 
-**Role sweeps.** A module's `roles.cy.ts` walks its pages once per staff persona through
+**Role sweeps.** A module's a role-sweep spec walks its pages once per staff persona through
 `sweepRoles` (`tests/support/e2e/role-sweep.ts`): an allowed page renders and calls no door that
 answers 401 or 403, a refused one turns the visitor back, and the menu link and the `session.can`-gated
 buttons follow. What a persona may open is derived from its own the `abilities` of `GET /account`, never
@@ -34,7 +34,7 @@ typed into a case. How it works: [Live E2E](../build/live-e2e.md#the-role-sweep)
 ### Journeys — stories that cross modules
 
 A story that walks **one** module lives in that module's `tests/e2e/`. A story that crosses
-several lives in `tests/e2e/specs/journeys/<id>-<slug>.cy.ts` — the existing glob already matches.
+several lives in a journey spec under `tests/e2e/specs/` — the existing glob already matches.
 
 ```mermaid
 flowchart LR
@@ -151,7 +151,7 @@ flowchart LR
   shifts a page. A journey about consent clears the cookie and skips itself when no banner shows
   (`VI4`, `AC12`, like `consent.cy.ts`), so on a build without Umami it is a no-op.
 
-Every journey is a spec in `tests/e2e/specs/journeys/`: its file name is the story, its `@module` header tells it, and the `@smoke` tag puts it in the push tier ([Live E2E — Tiers](../build/live-e2e.md#tiers)).
+Every journey is a spec under `tests/e2e/specs/`: its file name is the story, its `@module` header tells it, and the `@smoke` tag puts it in the push tier ([Live E2E — Tiers](../build/live-e2e.md#tiers)).
 
 ## Read next
 

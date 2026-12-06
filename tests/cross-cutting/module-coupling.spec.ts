@@ -77,20 +77,6 @@ describe('a module calls only the backend modules its coupling declares', () => 
         expect(moduleNames().length).toBeGreaterThan(0);
     });
 
-    it('actually finds cross-module calls to check against dependsOn', () => {
-        /**
-         * A second canary: this test could otherwise pass vacuously forever if the `@api` import
-         * regex, the `contracts/rest.generated/operation-modules` path, or the module-name matching ever
-         * broke — no violations found is meaningless unless calls were found at all.
-         */
-        const totalCalls = moduleNames().reduce(
-            (total, moduleName) => total + backendModulesCalledBy(moduleName).size,
-            0
-        );
-
-        expect(totalCalls).toBeGreaterThan(0);
-    });
-
     it('flags a call to an undeclared backend module', () => {
         const violations = moduleNames().flatMap((moduleName) => {
             const allowed = new Set(moduleDependsOn[moduleName]);

@@ -8,19 +8,17 @@ Run `npm run docs:dev`, or read `docs/`.
 
 ---
 
-## This repository: core
+## This repository: the empty tier
 
-This is `boilerplate-vue-frontend-core`, the core tier. It holds the base frontend modules and no shop:
-`account`, `antibot`, `api-keys`, `locales`, `observability`, `site`, `users` and `webhooks`, plus the
-`notes` module to copy. There is no storefront, cart, orders or payments screen.
+This is `boilerplate-vue-frontend`, the empty tier: the shell, one example module to copy (`notes`) and
+`admin-key`, one field that takes the shared key the backend signs in with. There are no accounts, no
+admin screens, no storefront.
 
-It is for people who want the shell, sign-in, accounts and the admin screens already done, and will
-add their own domain on top.
+Two other repositories hold more:
 
-Two other repositories hold more or less:
-
-- `poc-shop-frontend`: core plus the shop screens, answered by the paired backend's seeded data.
-- `boilerplate-vue-frontend`: the empty tier, the kernel and the `notes` module.
+- `boilerplate-vue-frontend-core`: this tier plus `account`, `antibot`, `api-keys`, `locales`,
+  `observability`, `site`, `users` and `webhooks`.
+- `poc-shop-frontend`: core plus the shop screens.
 
 ---
 
@@ -29,19 +27,29 @@ Two other repositories hold more or less:
 > Requires **[Node.js 24+](https://nodejs.org/)** (the repo and CI run 26, see `.nvmrc`) and `npm`.
 
 The dev server talks to the paired backend at `http://localhost:3000` — there is no
-backend-less mode. The lightest way to have one is its demo profile: the real API against an
-in-memory, seeded database, no Docker.
+backend-less mode. Start the backend's stack first (`npm run compose:up` in its folder), with
+`NODE_ADMIN_KEY` set in its `.env`.
 
 ```bash
 npm ci                    # install exactly the lockfile
 cp .env-example .env
-npm --prefix ../boilerplate-node-backend run demo   # terminal 1
-npm run dev                                         # terminal 2 — http://localhost:8080
+npm run dev               # http://localhost:8080
 ```
 
-That gives you a browsable app with a signed-in user, every screen of it answered by the real API.
+### Switch on
 
-Or start the full stack (`compose`) for real Redis/queue behaviour.
+The empty tier ships everything below switched off. One line and one command or variable each:
+
+- **Sign-in (the admin key)** — `openssl rand -hex 32` into the backend's `NODE_ADMIN_KEY`, then open the Login route
+  (the key screen) and paste it. The key stays in `sessionStorage` for that tab and goes out as the bearer.
+- **Umami analytics** — the backend's `npm run compose:up:full` starts it; set `VITE_UMAMI_SRC` and
+  `VITE_UMAMI_WEBSITE_ID` here (an empty id keeps the tracker out of the page). Events wait for a yes unless
+  `VITE_UMAMI_REQUIRE_CONSENT` is `false`.
+- **OpenTelemetry tracing** — set `OTEL_EXPORTER_OTLP_ENDPOINT` in the backend's `.env`. The browser half is
+  Faro, below.
+- **Browser crash reports (Faro)** — set `VITE_FARO_URL` to a Faro receiver's collect URL (core's Alloy, e.g.
+  `http://localhost:12347/collect`). The empty tier ships no receiver.
+- **The monitoring stack** — not in this tier: the backend's page "Add monitoring from core" lists what to copy.
 
 → Full setup, both modes, port map and the pre-commit gate: **[Getting Started](./docs/build/run-locally.md)**
 → What to set up by hand before it is yours (domain, TLS, brand, legal): **[INSTALL.md](./INSTALL.md)**

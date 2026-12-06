@@ -91,15 +91,6 @@ export const getRateLimitPolicy = (value: unknown): string | undefined => {
 };
 
 /**
- * Whether a refusal is the 2FA stop: too many wrong codes in a row switched the app and emailed
- * codes off, and only a backup code works until one is used.
- *
- * @param value - Whatever a `.catch` caught, still unknown at this boundary.
- */
-export const isTwoFactorOff = (value: unknown): boolean =>
-    getFirstApiError(value)?.code === ERROR_CODES.TWO_FACTOR_FACTORS_OFF;
-
-/**
  * The wait a rate-limit refusal asks for, in seconds: a spent budget and the 2FA wrong-code lock
  * both answer `RATE_LIMITED` with `details.retryAfter`.
  *

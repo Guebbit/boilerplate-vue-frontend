@@ -14,11 +14,11 @@ Part of [Request Flow](./request-flow.md): the strategies that apply to every ca
 The shared axios instance repeats an array parameter (`?id=a&id=b`, `paramsSerializer.indexes: null`
 in `client.ts`), which is what the contract declares (`style: form, explode: true`) and all the
 backend reads. axios' own default is `?id[]=a&id[]=b`, refused as an unknown field `id[]` (a `422`).
-`tests/unit/infrastructure/http/array-parameters.spec.ts` builds a real generated call and reads the URL.
+the array-parameters spec builds a real generated call and reads the URL.
 
 ### Auth-first routing
 
-Route guards run on every navigation. A guard that refuses a guest redirects to Login with `?continue=` preserved so the user lands back after login. A `401` on an API call is not a redirect: the interceptor hands it to the session credential's `onUnauthorized` (the `account` module's `session-refresh.ts`), which renews the token and replays the request once, and only a dead session (the refresh answered 401/403) signs the visitor out. With no module declaring a credential there is nothing to renew and the `401` is simply the answer.
+Route guards run on every navigation. A guard that refuses a guest redirects to Login with `?continue=` preserved so the user lands back after login. A `401` on an API call is not a redirect: the interceptor hands it to the session credential's `onUnauthorized` (the `account` module's the session refresh), which renews the token and replays the request once, and only a dead session (the refresh answered 401/403) signs the visitor out. With no module declaring a credential there is nothing to renew and the `401` is simply the answer.
 
 ### Interceptors own error shape
 
@@ -149,19 +149,19 @@ to see it":
   confirm dialog (`notes`' `NotesList.vue` is the worked example). Each row's own button has
   nowhere to host an alert, and the dialog that confirmed the action has already closed by the
   time the request answers, so every write action on that page shares ONE `useBlockingError()`,
-  rendered as one `InlineErrorAlert` above the table — the same slot `AdminAuditTab.vue` already
+  rendered as one `InlineErrorAlert` above the table — the same slot an admin tab already
   used for its own load error, repurposed here for a write.
 - **Blocking, hosted in a child** — the failure and the `useBlockingError()` instance still belong
   to the parent (it owns the store call), but the control the visitor is looking at is a dialog
   component the parent doesn't render the markup of. `locales`' three form dialogs
-  (`EntryFormDialog.vue`, `EntriesImportDialog.vue`, `LanguageFormDialog.vue`) are the worked
+  (three form dialogs) are the worked
   example: each exposes a named `error` slot right above its own button row, and the parent fills
   it with its own `InlineErrorAlert` — the same instantiation any other shape uses, just placed
   inside a `<template #error>` rather than directly in the parent's template. The dialog never
   imports `InlineErrorAlert` or learns that an error exists; it only leaves the slot, the same way
   `FormCard.vue` leaves slots for whatever the parent's fields are (default) and for its blocking error (`#after-submit`). This is what a
-  dialog reused by more than one parent (`LanguageFormDialog.vue`, shared by `LocalesList.vue` and
-  `LocalesDictionary.vue`) needs — each caller fills the slot with its own state, and the dialog
+  dialog reused by more than one parent (a form dialog, shared by a list and
+  a dictionary view) needs — each caller fills the slot with its own state, and the dialog
   stays ignorant of both.
 - **Ambient** — a list's own search/refresh, a background poll, and a badge or count fetch. None
   of these stopped something the visitor just asked for in this view; the view keeps working
@@ -170,8 +170,8 @@ to see it":
   a lie there, so the list says so: an error state with a Retry where it has room for one, or, for a list that is only a table, its empty text
   (`generic.load-failed`).
 
-- **The record itself is not there** — a detail page (`NoteTarget.vue`, `UserTarget.vue`,
-  `WebhookTarget.vue`) whose id the API answers 404 or 403. There is no view left to keep working, so
+- **The record itself is not there** — a detail page (`NoteTarget.vue`, a target view,
+  a target view) whose id the API answers 404 or 403. There is no view left to keep working, so
   `useMissingRecord()` (`src/infrastructure/utils/use-missing-record.ts`) replaces the route with
   the shell's Error page, carrying the status; any other failure still toasts. The API answers 404
   for a record the caller may not see, so the visitor learns no more than "not found".

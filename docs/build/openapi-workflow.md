@@ -112,12 +112,12 @@ Never import from the file path directly (`../../contracts/rest.generated/index.
 Orval generates enums as `as const` objects (not TypeScript `enum` declarations). Use them with `z.nativeEnum()` or for runtime checks:
 
 ```ts
-import { ReauthPasswordRequestMethod } from '@api';
+import { NoteStatus } from '@api';
 
-const schema = z.nativeEnum(ReauthPasswordRequestMethod);
+const schema = z.nativeEnum(NoteStatus);
 ```
 
-Naming convention: schema name + property name, PascalCase. Example: `ReauthPasswordRequest.method` → `ReauthPasswordRequestMethod`. An enum named in the contract (`OutsideMoneyMethod`) keeps its own name wherever it is used.
+Naming convention: schema name + property name, PascalCase. Example: `HealthPing.status` → `HealthPingStatus`. An enum named in the contract (`NoteStatus`) keeps its own name wherever it is used.
 
 ## Orval configuration
 
@@ -145,7 +145,7 @@ the body straight to the mutator and generates no encoding at all.
 | `updateAccountWithMultipart(body)` | `multipart/form-data`, encoded by the generated client |
 
 The JSON function keeps the plain operation name, so JSON call sites are unaffected by the split.
-Pick the `WithMultipart` variant only when there is a file to send — see `modules/account/stores/profile.ts`,
+Pick the `WithMultipart` variant only when there is a file to send — see a module store,
 which branches on `imageUpload` and is the reference for this pattern.
 
 Do not hand-roll `FormData` in a store. The generated encoder already omits unset optional fields
@@ -155,7 +155,7 @@ Do not hand-roll `FormData` in a store. The generated encoder already omits unse
 ### Per-call axios options
 
 `orvalMutator` declares a second `options` parameter, so every generated function takes an
-optional third argument forwarded to axios — this is how `ProfileAvatar.vue` passes
+optional third argument forwarded to axios — this is how an avatar component passes
 `onUploadProgress` through `updateAccount` without bypassing the generated client:
 
 ```ts

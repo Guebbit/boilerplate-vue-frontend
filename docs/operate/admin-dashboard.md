@@ -8,7 +8,7 @@ audience: [operator]
 The in-app view of the backend's health and metrics, for the staff who run it.
 
 ::: tip Mechanism here, domain on its module page
-The panels, the refresh behaviour and the metric definitions are here. What the `observability` **module** is — its five reads, the shapes it assembles, and why it is built to be deleted — is on [its module page](../modules/observability.md) and [The dashboard](../modules/observability-dashboard.md).
+The panels, the refresh behaviour and the metric definitions are here. What the `observability` **module** is — its five reads, the shapes it assembles, and why it is built to be deleted — is on its module page and The dashboard.
 :::
 
 Route: `/:locale/admin`. Requires a signed-in user who can `read` `ObservabilitySnapshot` — anyone else is redirected Home by the route's
@@ -56,7 +56,7 @@ Eight KPI cards, fetched live:
 
 Below the cards, a **Totals** card lists the counts other modules add (accounts, products low on stock,
 units reserved), one row each. A count the backend could not read says "Unavailable"; a build with none
-shows no card. See [the module page](../modules/observability.md).
+shows no card. See the module page.
 
 Then the cards read off the health answer:
 
@@ -79,8 +79,5 @@ starting point for a distributed trace rather than a dead end.
 
 ## Files
 
-| File                                                               | Role                                                      |
-| ------------------------------------------------------------------ | --------------------------------------------------------- |
-| `src/modules/observability/views/Admin.vue`                        | Tab shell (Overview + Audit Log)                          |
-| `src/modules/observability/composables/use-admin-observability.ts` | Fetches health, metrics and audit; exposes reactive state |
-| `src/modules/observability/types.ts`                               | View-model types (`AdminKpiCard`, `AdminAuditFilters`)    |
+| File | Role |
+| ---- | ---- |

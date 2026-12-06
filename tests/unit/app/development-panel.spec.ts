@@ -8,18 +8,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import { http, HttpResponse } from 'msw';
 import DevelopmentPanel from '@/app/dev/DevelopmentPanel.vue';
 import { CORE_BLOCKS } from '@/app/dev/core-functions.ts';
 import router from '@/app/router';
 import { i18n } from '@/i18n';
-import { loadConfig, resetConfig } from '@/infrastructure/config.ts';
-import { useSessionStore } from '@/infrastructure/session.ts';
 import type { AppModule } from '@/kernel/registry';
 import vuetify from '@/ui/vuetify';
 import { server } from '../../support/unit/msw-server';
-import { configAnswer } from '../../support/unit/config-answer';
-import { signInForTest } from '../../support/unit/fake-session';
 
 /**
  * The registry the panel reads: the real one, replaceable per case. The panel reads it when it
@@ -42,10 +37,7 @@ vi.mock('@/modules', async (importActual) => {
 const realModules = [...holder.modules];
 
 /** The blocks that exist without a module folder of their own. */
-const EXTRA_BLOCKS = ['access', 'audit-logs', 'core'];
-
-/** A signed-in person, whatever the rules say they may do. */
-const VIEWER = { id: 'u1', email: 'a@b.c', role: 'customer' };
+const EXTRA_BLOCKS = ['core'];
 
 /** The pinia the case runs on, so a sign-in made before the mount is the panel's too. */
 let pinia: ReturnType<typeof createPinia>;
@@ -69,16 +61,6 @@ const recordRequest = ({ request }: { request: Request }) => {
 const mountPanel = () => {
     wrapper = mount(DevelopmentPanel, { global: { plugins: [pinia, router, i18n, vuetify] } });
     return wrapper;
-};
-
-/**
- * Signs in a person who holds the given rules.
- *
- * @param rules - the packed rules of both scopes
- */
-const signInWith = (rules: { tenant?: unknown[][]; platform?: unknown[][] }) => {
-    signInForTest();
-    useSessionStore().setViewer(VIEWER, rules);
 };
 
 /**
@@ -107,7 +89,6 @@ beforeEach(() => {
 
 afterEach(() => {
     server.events.removeListener('request:start', recordRequest);
-    resetConfig();
     wrapper?.unmount();
     wrapper = undefined;
 });
@@ -173,25 +154,6 @@ describe('the links follow the menu rule', () => {
                     router.resolve({ name: route, params: { locale: 'en' } }).meta.access === 'auth'
             )
         ).toEqual([]);
-        expect(panel.find('[data-route=UsersList]').exists()).toBe(false);
-        expect(panel.text()).toContain('sign in with more rights');
-    });
-
-    it('links the users list to an administrator and not the operator page', () => {
-        signInWith({ tenant: [['read', 'User']], platform: [] });
-
-        const panel = mountPanel();
-
-        expect(linkedRoutes(panel)).toContain('UsersList');
-        expect(linkedRoutes(panel)).not.toContain('Admin');
-        expect(linkedRoutes(panel)).not.toContain('Login');
-        expect(panel.text()).toContain('only when signed out');
-    });
-
-    it('links the operator page to the operator', () => {
-        signInWith({ tenant: [], platform: [['read', 'ObservabilitySnapshot']] });
-
-        expect(linkedRoutes(mountPanel())).toContain('Admin');
     });
 
     it('says a server-only line is proven by tests and gives it no link', () => {
@@ -202,25 +164,6 @@ describe('the links follow the menu rule', () => {
 });
 
 describe('the services', () => {
-    it('says the config is unknown, and asks for nothing, when the API did not answer', () => {
-        const panel = mountPanel();
-
-        expect(panel.get('[data-service=session]').text()).toContain('unknown');
-        expect(panel.get('[data-service=human-check]').text()).toContain('unknown');
-        expect(requested).toEqual([]);
-    });
-
-    it('prints what the public config holds', async () => {
-        server.use(http.get('*/config', () => HttpResponse.json(configAnswer())));
-        await loadConfig();
-
-        const panel = mountPanel();
-
-        expect(panel.get('[data-service=session]').text()).toContain('mode: jwt');
-        expect(panel.get('[data-service=human-check]').text()).toContain('provider: none');
-        expect(panel.get('[data-service=human-check]').text()).toContain('email policy: off');
-    });
-
     it('links the API health routes', () => {
         const hrefs = mountPanel()
             .findAll('[data-service=api] a')

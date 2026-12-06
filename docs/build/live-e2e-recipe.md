@@ -139,7 +139,7 @@ The variables go in front of `compose:restart` when the backend runs in its cont
 
 The counters reset on every restore only when they live in Redis (`NODE_RATE_LIMIT_REDIS_URL`, step 2). Without it they sit in the backend process's memory, where the restore clears them only for the `e2e:live` entry; the antibot entry's command reseed cannot reach them at all. CI sets the URL job-wide.
 
-This covers the BROWSER's traffic. The `e2e:live` backend builds the shop inside its own process, so it also raises every other budget while it does, except the ones a live spec reads for real (`LIVE_SPEC_BUDGETS`, with the specs that need each, in `boilerplate-node-backend/scenarios/rate-limits.ts`). The antibot entry's backend is `e2e:serve`, and its seed runs in a process that counts in its own memory, so it neither spends a real visitor's allowance nor inherits what one already spent.
+This covers the BROWSER's traffic. The `e2e:live` backend builds the shop inside its own process, so it also raises every other budget while it does, except the ones a live spec reads for real (`LIVE_SPEC_BUDGETS`, with the specs that need each, in the backend's live rate-limit exclusions). The antibot entry's backend is `e2e:serve`, and its seed runs in a process that counts in its own memory, so it neither spends a real visitor's allowance nor inherits what one already spent.
 
 ### Why `test:e2e:live` runs on Chromium, not Cypress' default Electron
 

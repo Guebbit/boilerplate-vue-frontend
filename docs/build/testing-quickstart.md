@@ -116,8 +116,8 @@ src/modules/notes/tests/
   e2e/__snapshots__/*.png    its baselines
 ```
 
-A module that serves routes **must** have an `e2e/a11y.cy.ts` —
-`tests/cross-cutting/a11y-coverage.spec.ts` fails if it does not. Modules that serve no page
+A module that serves routes **must** have an a11y.cy.ts —
+the a11y-coverage spec fails if it does not. Modules that serve no page
 (a headless module) are exempt, because there is nothing to audit.
 
 Adding a screen to either sweep is a line, not a file:

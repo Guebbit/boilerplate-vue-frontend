@@ -120,7 +120,7 @@ flowchart TD
 ### A staff session has a lifetime cap, and the idle prompt warns about it
 
 The server ends a staff session after its idle timeout, and also after a maximum length that
-activity cannot extend. `src/modules/account/components/IdleSessionDialog.vue` counts both down from the server's own seconds (not
+activity cannot extend. an idle-session dialog counts both down from the server's own seconds (not
 the browser clock) and opens two minutes before whichever ends first:
 
 - **Idle:** "Stay signed in" is a touch and keeps the session.
@@ -132,17 +132,13 @@ The server enforces both limits either way; the dialog is the courtesy.
 
 ## Where token logic lives
 
-| Concern                                                | File                                                                                                                                                                                                                                                                                                                        |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Token or cookie session, refresh, idle clock, sign-out | `src/modules/account/stores/credential.ts` — the mode, the token or cookie session, the idle and lifetime clocks, cross-tab sync                                                                                                                                                                                            |
-| Who is signed in                                       | `src/infrastructure/session.ts` — a `{ id, email, role, … }` projection, the caller's own rules, `isAuth`, and the `SessionCredential` a module registers                                                                                                                                                                   |
-| What account hands the shell                           | `src/modules/account/module.ts` — the `session` credential: `authorize`, `restore`, `onUnauthorized`, `noteActivity`, `persistLocale`                                                                                                                                                                                       |
-| The visitor's own account record                       | `src/modules/account/stores/profile.ts`                                                                                                                                                                                                                                                                                     |
-| Attaching Bearer token to requests                     | `src/infrastructure/http/interceptors.ts` (request interceptor) → the credential's `authorize`                                                                                                                                                                                                                              |
-| Handling `401` responses                               | `src/modules/account/session-refresh.ts` → the credential's `onUnauthorized` (refresh and replay in `jwt` mode, end the session in `cookie` mode; a replay as a guest once the session ended); a request remembers who asked it, and once another person is there its 401 is final (no prompt, refresh, replay or sign-out) |
-| Restoring auth on page reload                          | `src/app/guards/authentications.ts` → `tryRestoreAuth` → the credential's `restore`, on every navigation                                                                                                                                                                                                                    |
-| Route guards                                           | `src/app/guards/authentications.ts` → `enforceRouteAccess`, which asks `canAccess` (`src/kernel/route-access.ts`)                                                                                                                                                                                                           |
-| The next person starts empty                           | `src/app/forget-viewer-queries.ts` (the query cache and held `ETag`s), `src/app/layouts/LayoutDefault.vue` (the page remount, open questions), `useResetOnViewerChange` (a store's own refs) — see [When the person changes](#when-the-person-changes)                                                                      |
+| Concern                            | File                                                                                                                                                                                                                                                   |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Who is signed in                   | `src/infrastructure/session.ts` — a `{ id, email, role, … }` projection, the caller's own rules, `isAuth`, and the `SessionCredential` a module registers                                                                                              |
+| Attaching Bearer token to requests | `src/infrastructure/http/interceptors.ts` (request interceptor) → the credential's `authorize`                                                                                                                                                         |
+| Restoring auth on page reload      | `src/app/guards/authentications.ts` → `tryRestoreAuth` → the credential's `restore`, on every navigation                                                                                                                                               |
+| Route guards                       | `src/app/guards/authentications.ts` → `enforceRouteAccess`, which asks `canAccess` (`src/kernel/route-access.ts`)                                                                                                                                      |
+| The next person starts empty       | `src/app/forget-viewer-queries.ts` (the query cache and held `ETag`s), `src/app/layouts/LayoutDefault.vue` (the page remount, open questions), `useResetOnViewerChange` (a store's own refs) — see [When the person changes](#when-the-person-changes) |
 
 ## When the person changes {#when-the-person-changes}
 
@@ -265,7 +261,7 @@ turn it on. Once on, `POST /account/signup`, `POST /account/password/reset` and 
 always require an `antibot-challenge-token` header; `POST /account/login` and
 `POST /payments/:id/confirm` only require it after a prior failure.
 
-`src/modules/antibot/components/HumanCheck.vue` is the one provider-neutral component every gated form
+the human-check component is the one provider-neutral component every gated form
 renders. The `antibot` module contributes it to the `human-check` slot, and each form renders what the
 slot holds (`useSlot('human-check')`) and listens for its `solved` event, so a form never imports the
 widget:
@@ -284,7 +280,6 @@ flowchart TD
 
 | Concern                                       | File                                                                                                 |
 | --------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| The widget itself                             | `src/modules/antibot/components/HumanCheck.vue`                                                      |
 | Header attach + 403 detection                 | `src/infrastructure/http/antibot.ts`                                                                 |
 | Always-guarded forms (signup, reset, contact) | Render the `human-check` slot unconditionally                                                        |
 | Conditionally-guarded forms (login, payment)  | Render the slot only after `ANTIBOT_VERIFICATION_FAILED`, then let the visitor retry the same submit |
@@ -292,8 +287,8 @@ flowchart TD
 **Why `altcha` is the one npm dependency.** It is the official web component for the backend's
 self-hosted `altcha` provider — same project family as the backend's `altcha-lib` — MIT-licensed,
 actively maintained, and typed. Its `Challenge`/`ChallengeParameters` types match the backend's
-`AntibotChallenge` contract schema field-for-field, so `HumanCheck.vue` fetches a challenge through
-the generated client (`src/modules/antibot/challenge.ts`) and hands it straight to the widget's `.configure()`, no translation layer.
+`AntibotChallenge` contract schema field-for-field, so the human-check component fetches a challenge through
+the generated client and hands it straight to the widget's `.configure()`, no translation layer.
 **Turnstile gets no wrapper**: it is one vendor `<script>` tag and one `window.turnstile.render()`
 call, not worth a dependency — see `docs/reference/package-dependencies.md`.
 

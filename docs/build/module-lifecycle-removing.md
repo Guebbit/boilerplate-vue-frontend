@@ -75,7 +75,7 @@ sign-in route aborted the navigation and stranded the visitor on a blank screen.
 ### The contract is not ours alone
 
 `openapi.yaml` is shared **byte-identically** with the paired backend. Deleting a domain here does
-not delete it from the contract, so `response-schema-map.spec.ts` reports the orphaned operations:
+not delete it from the contract, so the response-schema-map spec reports the orphaned operations:
 
 ```
 expected [ 'GET /products', …(25) ] to deeply equal []
@@ -90,12 +90,10 @@ assembled from — not a frontend chore.
 Deleting `products`, `cart`, `orders` **and `account`** together — four folders, five lines, and
 `account` is the hard one because the app shell shows who is signed in:
 
-|                    |                                                                                                                                                                                                          |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/` type-checks | **no** — 12 errors: 4 in the shell (`AppVerificationBanner.vue`, `ReauthDialog.vue` importing `account`'s stores directly), the rest in `inventory` (reaches `products`) and `wishlist` (reaches `cart`) |
-| production build   | **fails** — `vite build` cannot resolve a static import of the deleted `products` module, on top of the type errors above                                                                                |
-| app-shell breakage | **none** — no menu entry, no sign-in button, no dead link                                                                                                                                                |
-| unit specs failing | the openapi parity table, `response-schema-map.spec.ts`                                                                                                                                                  |
+|                    |                                                                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| production build   | **fails** — `vite build` cannot resolve a static import of the deleted `products` module, on top of the type errors above |
+| app-shell breakage | **none** — no menu entry, no sign-in button, no dead link                                                                 |
 
 None of this is fixable inside this repo alone: the type errors and the failed build are real
 coupling the deletion makes visible — `inventory` and `wishlist` import `products`/`cart` directly

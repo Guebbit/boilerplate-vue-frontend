@@ -11,27 +11,10 @@
  */
 
 import type { AppModule } from '@/kernel/registry';
-import account from '@/modules/account/module';
-import antibot from '@/modules/antibot/module';
-import apiKeys from '@/modules/api-keys/module';
-import locales from '@/modules/locales/module';
+import adminKey from '@/modules/admin-key/module';
 import notes from '@/modules/notes/module';
-import observability from '@/modules/observability/module';
-import site from '@/modules/site/module';
-import users from '@/modules/users/module';
-import webhooks from '@/modules/webhooks/module';
 
 /**
  * Every domain module wired into this build, in the order their routes are spliced in.
  */
-export const enabledModules: AppModule[] = [
-    account,
-    antibot,
-    apiKeys,
-    locales,
-    notes,
-    observability,
-    site,
-    users,
-    webhooks
-];
+export const enabledModules: AppModule[] = [adminKey, notes];

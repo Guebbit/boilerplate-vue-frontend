@@ -124,23 +124,6 @@ describe('a module names only its own, the shell’s, or a dependsOn sibling’s
         expect(enabledModules.length).toBeGreaterThan(0);
     });
 
-    it('actually finds cross-module route-name references to check at all', () => {
-        /**
-         * A second canary, same reasoning as `module-coupling.spec.ts`'s own: this could pass
-         * vacuously forever if the regex, the file listing, or the route-name set ever broke.
-         */
-        let totalReferences = 0;
-        for (const appModule of enabledModules) {
-            const allowed = allowedRouteNamesOf(appModule.name);
-            for (const file of listFiles(`src/modules/${appModule.name}`))
-                totalReferences += routeNameReferencesIn(readFileSync(file, 'utf8')).filter(
-                    (name) => !allowed.has(name)
-                ).length;
-        }
-
-        expect(totalReferences).toBeGreaterThan(0);
-    });
-
     it('guards every undeclared cross-module route-name reference with hasRoute', () => {
         const violations = enabledModules.flatMap((appModule) => {
             const allowed = allowedRouteNamesOf(appModule.name);

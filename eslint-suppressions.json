@@ -4,57 +4,9 @@
       "count": 2
     }
   },
-  "src/modules/account/components/ProfileTwoFactor.vue": {
-    "local/field-autofill": {
-      "count": 3
-    }
-  },
-  "src/modules/account/components/ReauthDialog.vue": {
-    "local/field-autofill": {
-      "count": 4
-    }
-  },
-  "src/modules/account/components/TwoFactorEnroll.vue": {
-    "local/field-autofill": {
-      "count": 2
-    },
-    "local/img-dimensions": {
-      "count": 1
-    }
-  },
-  "src/modules/account/views/Profile.vue": {
-    "local/field-autofill": {
-      "count": 4
-    }
-  },
-  "src/modules/account/views/TwoFactorChallenge.vue": {
-    "local/field-autofill": {
-      "count": 2
-    }
-  },
-  "src/modules/locales/views/LocaleEntries.vue": {
-    "local/field-autofill": {
-      "count": 4
-    }
-  },
-  "src/modules/locales/views/LocalesDictionary.vue": {
-    "local/field-autofill": {
-      "count": 4
-    }
-  },
   "src/modules/notes/views/NotesList.vue": {
     "local/field-autofill": {
       "count": 2
-    }
-  },
-  "src/modules/observability/components/AdminAuditTab.vue": {
-    "local/field-autofill": {
-      "count": 8
-    }
-  },
-  "src/modules/users/views/UsersList.vue": {
-    "local/field-autofill": {
-      "count": 8
     }
   },
   "src/ui/molecules/FormImageUpload.vue": {

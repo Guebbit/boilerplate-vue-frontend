@@ -232,7 +232,6 @@ Its backend twin, `../boilerplate-node-backend/src/modules/notes`, shows the sam
 | Upload with progress                               | show         | `views/NoteEdit.vue`                                         |
 | Typed provide/inject                               | show         | `provided.ts`                                                |
 | A barrel                                           | point        | `notes/index.ts`                                             |
-| A slot contribution                                | point        | `account/module.ts`                                          |
 | Step-up, antibot, realtime                         | point        | `infrastructure/http/step-up.ts`, `antibot`, `observability` |
 
 ```mermaid
