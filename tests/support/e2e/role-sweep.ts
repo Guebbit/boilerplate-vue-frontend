@@ -44,7 +44,7 @@ export interface RoleSweepCase {
     route: string | (() => Cypress.Chainable<string>);
     /**
      * `[action, subject]` the page requires: allowed personas open it, the rest are turned back.
-     * Absent means the page asks no rule, so a no-rule case lets the shopper in too: every
+     * Absent means the page asks no rule, so a no-rule case lets the customer in too: every
      * persona must load it with no 401/403.
      */
     can?: readonly [action: string, subject: string];
@@ -56,7 +56,7 @@ export interface RoleSweepCase {
     buttons?: readonly RoleSweepButton[];
 }
 
-/** The staff personas a sweep walks by default, plus the shopper who must be turned back. */
+/** The staff personas a sweep walks by default, plus the customer who must be turned back. */
 export const SWEEP_PERSONAS: readonly E2ERole[] = [
     'user',
     'editor',
@@ -106,7 +106,7 @@ const evaluatorOf = (persona: E2ERole): Cypress.Chainable<Evaluator> =>
     });
 
 /**
- * Whether the administration menu lists `href`. A persona with no menu (the shopper) lists none.
+ * Whether the administration menu lists `href`. A persona with no menu (the customer) lists none.
  *
  * @param href - the link to look for
  */
@@ -207,7 +207,7 @@ const walkCases = (
  *
  * @param label - what this group of pages is, for the describe title
  * @param cases - the pages and what opens them
- * @param personas - who to sweep; every staff persona and the shopper by default
+ * @param personas - who to sweep; every staff persona and the customer by default
  */
 export const sweepRoles = (
     label: string,

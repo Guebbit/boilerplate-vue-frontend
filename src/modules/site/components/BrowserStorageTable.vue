@@ -48,7 +48,7 @@ const SHELL_ITEMS: ReadonlySet<BrowserStorageItem['id']> = new Set([
 
 /**
  * The shell's items this deployment can hold: an item tied to analytics or crash reports is left
- * out when the shop configured neither, so the page never lists a cookie the shop cannot set.
+ * out when the site configured neither, so the page never lists a cookie the site cannot set.
  */
 const items: BrowserStorageItem[] = browserStorageFor({
     analytics: isAnalyticsConsentEnabled(),

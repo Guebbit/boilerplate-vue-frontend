@@ -35,7 +35,7 @@ flowchart LR
 | `setter`    | `backend` (sent as `Set-Cookie`), `frontend` (this app's code) or `library` (code it loads)  |
 | `party`     | `first` for everything here; a vendor widget on the page is named under the table instead    |
 | `necessity` | `necessary` (exempt, ePrivacy Art. 5(3)) or `consent` (exists only after the visitor agreed) |
-| `when`      | `analytics` or `faro`: the row is shown only when the shop configured that                   |
+| `when`      | `analytics` or `faro`: the row is shown only when the deployment configured that             |
 
 The purpose and lifetime cells are **translation keys**, `browser-storage.rows.<id>.purpose` and
 `.lifetime`, in English and Italian. Admins override them at runtime like any other text. A row
@@ -82,6 +82,6 @@ The inventory is data, not prose:
   the sync and the build fails until `order` places it. No scan finds a forgotten frontend item, so
   the review does.
 - **Cloudflare** is named under the table (by `antibot`) when the human check is Turnstile, because it is the one
-  third party a visitor meets that the list cannot hold: its script runs on the shop's page.
+  third party a visitor meets that the list cannot hold: its script runs on the site's page.
 
 See the paired backend's data-protection page for the legal reading of each row.

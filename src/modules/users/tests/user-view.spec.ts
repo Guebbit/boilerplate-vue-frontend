@@ -95,7 +95,7 @@ describe('the "History" link', () => {
         expect(wrapper.find('[data-test=user-history]').exists()).toBe(false);
     });
 
-    it("links to the shop audit trail, filtered to this user's id, for a visitor who holds it", () => {
+    it("links to the tenant audit trail, filtered to this user's id, for a visitor who holds it", () => {
         signIn(true);
         const wrapper = mountUser();
 

@@ -7,7 +7,7 @@ audience: [developer]
 
 ::: tip At a glance
 **Owns** — the observability console (service health, KPIs, the platform's own audit log), the
-shop's own audit trail, and the realtime SSE playground over the same metrics stream.
+tenant's own audit trail, and the realtime SSE playground over the same metrics stream.
 **Depends on** — nothing. It reads the observability endpoints directly.
 **Breaks if you change** — nothing outside this folder. It is designed to be deleted.
 :::
@@ -62,7 +62,7 @@ A row's target links to the record's staff page when a module declared one: each
 route of the records it owns in `auditTargets` on its manifest, keyed by the row's `targetType`
 (`users` declares `user`, `notes` declares `note`). A type nobody declares shows as plain text, and
 this module names none of them. The audit flags work the same way: a module that raises one lists it
-in `auditFlags` on its manifest (`orders` declares `ownOrder`), and the shop trail's flag filter and
+in `auditFlags` on its manifest (`orders` declares `ownOrder`), and the tenant trail's flag filter and
 row badges read that list, labelled by the module's own `audit-flag.<flag>` entry. A build whose
 modules declare none has no flag filter. The overview's totals work the same way: the backend answers
 `figures`, a list of `{ key, value? }` where each key is `<module>.<name>`, and the Overview tab draws
@@ -78,10 +78,10 @@ and `audit-until`, each to the minute. The field holds minutes, so "until 10:00"
 to keep 10:00:30, pick 10:01. It holds local wall time, so a link carrying one reads as another
 instant in another time zone.
 
-The shop trail can be filtered on, and shows, the API key behind a row. The filter is `credential`
+The tenant trail can be filtered on, and shows, the API key behind a row. The filter is `credential`
 (URL key `audit-credential`), the key's public name: `sk_` plus the eight characters the keys list
 calls its prefix. The "Via key" column shows that name, or a dash for a row a person made. Both exist
-on the shop trail only: the operator's `GET /observability/audit` has no such filter, so its tab gains
+on the tenant trail only: the operator's `GET /observability/audit` has no such filter, so its tab gains
 neither. A whole key pasted into the filter is cut to its public name before it reaches the address or
 the request, so a leaked secret never lands in the browser's history. A link from the `api-keys` revoke question lands here, filtered, for what a key left behind
 (a webhook it made keeps running after it is revoked).
@@ -144,7 +144,7 @@ the typed subscription and the feed.
 error rather than an empty panel.
 :::
 
-The playground route needs `['read', 'ObservabilitySnapshot']` — a PLATFORM key, so a shop's own
+The playground route needs `['read', 'ObservabilitySnapshot']` — a PLATFORM key, so a tenant's own
 unrestricted role cannot reach it and a platform operator can. A live metrics feed is an
 operator's tool, and the route's `meta.can` is the only place that is declared.
 

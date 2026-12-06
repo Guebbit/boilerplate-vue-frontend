@@ -1,6 +1,6 @@
 /**
  * `browser-storage.ts` — the inventory of what the app leaves in a browser: every named item has
- * one row and the translated cells the privacy page shows, and an item tied to a feature the shop
+ * one row and the translated cells the privacy page shows, and an item tied to a feature the deployment
  * did not configure is left out.
  */
 import { readFileSync } from 'node:fs';
@@ -59,7 +59,7 @@ describe('the inventory', () => {
 /**
  * The ids of the rows shown under one set of conditions.
  *
- * @param conditions - Which optional features the shop configured.
+ * @param conditions - Which optional features the deployment configured.
  * @param conditions.analytics - A consent banner exists.
  * @param conditions.faro - A Faro receiver is configured.
  * @returns The row ids, in display order.

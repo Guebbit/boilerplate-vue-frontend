@@ -146,13 +146,13 @@ export const useCredentialStore = defineStore('credential', () => {
      * and the moment it ends for inactivity on THIS client's clock (`endsAt`, epoch milliseconds).
      * `endsAt` is the answer's receipt time plus the seconds the server said were left, never the
      * server's timestamp measured against this browser's clock, which may be wrong.
-     * `undefined` for a shopper, whose session never idles out, and until the first answer lands.
+     * `undefined` for a customer, whose session never idles out, and until the first answer lands.
      */
     const idle = ref<{ timeoutMs: number; endsAt: number }>();
 
     /**
      * The moment the staff lifetime cap ends the session, on this client's clock (epoch
-     * milliseconds). Activity cannot move it. `undefined` for a shopper, when the cap is off, and
+     * milliseconds). Activity cannot move it. `undefined` for a customer, when the cap is off, and
      * until the first answer lands.
      */
     const lifetimeEndsAt = ref<number>();
@@ -272,8 +272,8 @@ export const useCredentialStore = defineStore('credential', () => {
      * Each deadline is the moment this answer landed plus the seconds the server said are left
      * (the idea of OAuth's `expires_in`, RFC 6749 §5.1).
      *
-     * @param activity - the server's clock; the idle fields are absent for a shopper, whose session
-     *  never idles out, and the lifetime one for a shopper or with the cap off
+     * @param activity - the server's clock; the idle fields are absent for a customer, whose session
+     *  never idles out, and the lifetime one for a customer or with the cap off
      */
     const applyActivity = (activity: SessionActivity) => {
         const receivedAt = Date.now();

@@ -196,7 +196,7 @@ describe('orvalMutator contract validation', () => {
     });
 
     /**
-     * a contract mismatch is this deployment's own defect, never something a shopper can
+     * a contract mismatch is this deployment's own defect, never something a visitor can
      * act on — the rejection a call site sees is the same generic envelope every unreadable
      * failure gets, never the raw "[contract] ... does not match the OpenAPI schema" diagnostic.
      */

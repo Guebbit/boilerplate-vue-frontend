@@ -1,18 +1,18 @@
 /**
  * @module
- * Shared list of the shop's prose pages (about/FAQ/terms/privacy/legal) and the one formula that
+ * Shared list of the site's prose pages (about/FAQ/terms/privacy/legal) and the one formula that
  * turns a page name into its route name. The router, the footer and every page that cross-links
  * its siblings all read from here, so the mapping lives in exactly one place.
  */
 import { STATIC_PAGE_NAMES } from './static-pages.generated';
 
 /**
- * The shop's prose pages, in the order they are linked everywhere (footer, cross-links).
+ * The site's prose pages, in the order they are linked everywhere (footer, cross-links).
  */
 export const STATIC_PAGES = STATIC_PAGE_NAMES;
 
 /**
- * One of the shop's prose pages.
+ * One of the site's prose pages.
  */
 export type StaticPageName = (typeof STATIC_PAGES)[number];
 

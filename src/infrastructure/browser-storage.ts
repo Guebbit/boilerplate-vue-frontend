@@ -3,7 +3,7 @@
  * Every cookie and storage key this app leaves in a visitor's browser: one row each, written once,
  * read by the code that sets it (the names) and by the privacy page (`#cookies`, as a table).
  * The purpose and lifetime cells are not text here but translation keys under
- * `browser-storage.rows.<id>`, so a shop edits the wording at runtime like any other text.
+ * `browser-storage.rows.<id>`, so a site edits the wording at runtime like any other text.
  * Cookies the backend sets are listed too: the visitor's browser holds them all the same.
  * The legal reading of the two `necessity` values lives in the paired backend's page.
  *
@@ -54,7 +54,7 @@ export interface BrowserStorageItem {
      */
     setter: BrowserStorageSetter;
     /**
-     * Whose domain holds it. Everything here is the shop's own; a vendor widget that sets its own
+     * Whose domain holds it. Everything here is the site's own; a vendor widget that sets its own
      * cookies is named on the page instead (see the antibot note).
      */
     party: 'first';
@@ -92,7 +92,7 @@ export const BROWSER_STORAGE_ITEMS: readonly BrowserStorageItem[] = BROWSER_STOR
 
 /**
  * The inventory a visitor of this deployment can actually hold: items whose condition does not
- * hold here are left out, so the page never lists a cookie the shop cannot set.
+ * hold here are left out, so the page never lists a cookie the site cannot set.
  *
  * @param conditions - Which optional conditions hold in this deployment.
  * @param conditions.analytics - A consent banner exists (Umami or Faro is configured).

@@ -22,7 +22,7 @@ defineProps<{
 }>();
 
 /**
- * The slots: what the shopper or operator can do next.
+ * The slots: what the visitor or operator can do next.
  */
 defineSlots<{
     /**

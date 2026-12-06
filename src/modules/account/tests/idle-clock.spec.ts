@@ -78,7 +78,7 @@ describe('the idle clock, carried by the answer that sets the viewer', () => {
         }
     );
 
-    it('stays empty for a shopper, and is cleared with the session', () => {
+    it('stays empty for a customer, and is cleared with the session', () => {
         useSessionStore().setViewer(viewer);
         useCredentialStore().applyActivity({ lastActiveAt: '2026-10-14T10:00:00.000Z' });
         expect(useCredentialStore().idle).toBeUndefined();
@@ -124,7 +124,7 @@ describe('the idle clock', () => {
         expect(useCredentialStore().lifetimeEndsAt).toBe(BROWSER_NOW + 7_200_000);
     });
 
-    it('is absent for a shopper, whose answer names no timeout', async () => {
+    it('is absent for a customer, whose answer names no timeout', async () => {
         touchAnswer = { lastActiveAt: '2026-10-14T10:00:00.000Z' };
 
         await useCredentialStore().touchSession();

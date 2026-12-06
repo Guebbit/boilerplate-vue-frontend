@@ -110,7 +110,7 @@ type PackedRules = unknown[][];
  */
 export interface PackedAbilities {
     /**
-     * What the caller may do inside this shop.
+     * What the caller may do inside this tenant.
      */
     tenant?: PackedRules;
     /**
@@ -177,7 +177,7 @@ export interface SessionViewer {
      */
     email: string;
     /**
-     * The staff role they hold inside the shop, by name — `manager`, `warehouse`, `support`,
+     * The staff role they hold inside the tenant, by name — `manager`, `warehouse`, `support`,
      * `admin`, or one a deployment added. Absent for a plain customer: `customer` and
      * `unverified` are computed by the server from `verified`, never stored.
      *
@@ -248,7 +248,7 @@ export const useSessionStore = defineStore('session', () => {
     /**
      * The rules the SERVER enforces, unpacked from the server's `abilities` — one ability per
      * scope, because the model has two worlds and they never merge. `tenant` is what the caller
-     * may do inside this shop; `platform` is what they may do across the installation.
+     * may do inside this tenant; `platform` is what they may do across the installation.
      *
      * Not a copy of the policy — the policy itself, evaluated here. That is the whole point: a
      * client that decides what to render from its own rules keeps a duplicate, and the duplicate

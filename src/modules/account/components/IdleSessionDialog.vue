@@ -40,7 +40,7 @@ const fullscreen = useFullscreenDialog();
 const session = useCredentialStore();
 
 /**
- * The idle clock and the lifetime cap's deadline; `undefined` for a shopper (and, for the cap,
+ * The idle clock and the lifetime cap's deadline; `undefined` for a customer (and, for the cap,
  * when it is off), for whom this component renders nothing. `idleSignal` counts the sessions that
  * ended for inactivity.
  */

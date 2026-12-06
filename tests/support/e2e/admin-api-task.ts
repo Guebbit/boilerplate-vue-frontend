@@ -133,7 +133,7 @@ const login = (
  * A staff login asks a code, and the backend accepts a code once per 30-second step, so signing in
  * on every call would make a spec of a dozen calls wait minutes for the clock. Kept per account
  * until the data is restored (`forgetAdminTokens`) or the backend refuses it with a 401, when the
- * call signs in again and retries once. A shopper's login has no such cost and stays per call.
+ * call signs in again and retries once. A customer's login has no such cost and stays per call.
  */
 const staffTokens = new Map<string, string>();
 

@@ -3687,7 +3687,7 @@ paths:
       tags:
         - Account
       summary: Count the caller's own session as active, and read its idle clock
-      description: "Marks the session as having seen a real request now, and answers its idle clock. A staff or admin session that sees none for `idleTimeoutSeconds` ends (`401 SESSION_IDLE`); a client shows a \"still there?\" prompt before then and calls this when the person answers. A shopper's session never idles out, so the field is absent. Every other request counts as activity too, except one sent with the `Session-Passive: true` header: a poll or a keep-alive that is not the person acting."
+      description: "Marks the session as having seen a real request now, and answers its idle clock. A staff or admin session that sees none for `idleTimeoutSeconds` ends (`401 SESSION_IDLE`); a client shows a \"still there?\" prompt before then and calls this when the person answers. A customer's session never idles out, so the field is absent. Every other request counts as activity too, except one sent with the `Session-Passive: true` header: a poll or a keep-alive that is not the person acting."
       operationId: touchSession
       x-error-codes:
         "401":
@@ -19430,7 +19430,7 @@ components:
         idleTimeoutSeconds:
           type: integer
           minimum: 1
-          description: How long the session may then sit unused before it ends. Absent when no idle timeout applies to this account (a shopper, or the timeout is switched off).
+          description: How long the session may then sit unused before it ends. Absent when no idle timeout applies to this account (a customer, or the timeout is switched off).
         idleRemainingSeconds:
           type: integer
           minimum: 0
@@ -19438,7 +19438,7 @@ components:
         lifetimeRemainingSeconds:
           type: integer
           minimum: 0
-          description: How many seconds are left before the staff lifetime cap ends the session, which activity cannot extend. Absent for a shopper, and when the cap is switched off.
+          description: How many seconds are left before the staff lifetime cap ends the session, which activity cannot extend. Absent for a customer, and when the cap is switched off.
     VerifyEmailConfirmRequest:
       type: object
       additionalProperties: false
@@ -29928,7 +29928,7 @@ x-error-codes:
     description: A dependency (database, broker) is unreachable, or the server is at a capacity limit (a full queue, the process ceiling on open live streams). Carries a `Retry-After` hint.
   SESSION_IDLE:
     status: 401
-    description: A staff or admin session saw no real request for longer than `NODE_SESSION_IDLE_TIME_STAFF`, and ended. Sign in again. A shopper never gets this.
+    description: A staff or admin session saw no real request for longer than `NODE_SESSION_IDLE_TIME_STAFF`, and ended. Sign in again. A customer never gets this.
   STOCK_ALERT_LIMIT_REACHED:
     status: 409
     description: The account already waits for `NODE_STOCK_ALERTS_MAX` products (100 by default) — cancel one request before adding another. Asking again for a product already waited for is never refused.

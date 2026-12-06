@@ -306,14 +306,14 @@ describe('initFaro', () => {
 
 describe('stripSensitiveUrlParts', () => {
     it('drops the query string and fragment from an absolute URL', () => {
-        expect(stripSensitiveUrlParts('https://shop.example/account/verify?token=secret#top')).toBe(
-            'https://shop.example/account/verify'
+        expect(stripSensitiveUrlParts('https://app.example/account/verify?token=secret#top')).toBe(
+            'https://app.example/account/verify'
         );
     });
 
     it('leaves a URL with neither untouched', () => {
-        expect(stripSensitiveUrlParts('https://shop.example/orders')).toBe(
-            'https://shop.example/orders'
+        expect(stripSensitiveUrlParts('https://app.example/orders')).toBe(
+            'https://app.example/orders'
         );
     });
 
@@ -339,11 +339,11 @@ describe('stripTokensFromTelemetry', () => {
     it('strips the page URL every item carries', () => {
         const result = stripTokensFromTelemetry(
             fakeTransportItem({
-                meta: { page: { url: 'https://shop.example/verify?token=secret' } }
+                meta: { page: { url: 'https://app.example/verify?token=secret' } }
             })
         );
 
-        expect(result.meta.page?.url).toBe('https://shop.example/verify');
+        expect(result.meta.page?.url).toBe('https://app.example/verify');
     });
 
     it('leaves an item with no page meta alone', () => {
@@ -367,7 +367,7 @@ describe('stripTokensFromTelemetry', () => {
                                                         key,
                                                         value: {
                                                             stringValue:
-                                                                'https://shop.example/verify?token=secret'
+                                                                'https://app.example/verify?token=secret'
                                                         }
                                                     }
                                                 ]
@@ -393,7 +393,7 @@ describe('stripTokensFromTelemetry', () => {
                 }
             ).resourceSpans[0]?.scopeSpans[0]?.spans[0]?.attributes[0];
 
-            expect(spans?.value.stringValue).toBe('https://shop.example/verify');
+            expect(spans?.value.stringValue).toBe('https://app.example/verify');
         }
     );
 
@@ -415,12 +415,12 @@ describe('stripTokensFromTelemetry on events', () => {
                     type: 'event',
                     payload: {
                         name: eventName,
-                        attributes: { name: 'https://shop.example/users?email=ada%40example.com#x' }
+                        attributes: { name: 'https://app.example/users?email=ada%40example.com#x' }
                     }
                 })
             );
 
-            expect(attribute(result, 'name')).toBe('https://shop.example/users');
+            expect(attribute(result, 'name')).toBe('https://app.example/users');
         }
     );
 
@@ -431,16 +431,16 @@ describe('stripTokensFromTelemetry on events', () => {
                 payload: {
                     name: 'faro.navigation',
                     attributes: {
-                        fromUrl: 'https://shop.example/users?email=a%40b.c',
-                        toUrl: 'https://shop.example/reset#token=secret',
+                        fromUrl: 'https://app.example/users?email=a%40b.c',
+                        toUrl: 'https://app.example/reset#token=secret',
                         duration: '12'
                     }
                 }
             })
         );
 
-        expect(attribute(result, 'fromUrl')).toBe('https://shop.example/users');
-        expect(attribute(result, 'toUrl')).toBe('https://shop.example/reset');
+        expect(attribute(result, 'fromUrl')).toBe('https://app.example/users');
+        expect(attribute(result, 'toUrl')).toBe('https://app.example/reset');
         expect(attribute(result, 'duration')).toBe('12');
     });
 
@@ -452,9 +452,9 @@ describe('stripTokensFromTelemetry on events', () => {
                     name: 'securitypolicyviolation',
                     attributes: {
                         blockedURI: 'https://cdn.example/x.js?email=ada%40example.com',
-                        documentURI: 'https://shop.example/reset#token=secret',
-                        referrer: 'https://shop.example/users?email=ada%40example.com#x',
-                        sourceFile: 'https://shop.example/app.js?v=1',
+                        documentURI: 'https://app.example/reset#token=secret',
+                        referrer: 'https://app.example/users?email=ada%40example.com#x',
+                        sourceFile: 'https://app.example/app.js?v=1',
                         effectiveDirective: 'script-src-elem'
                     }
                 }
@@ -462,9 +462,9 @@ describe('stripTokensFromTelemetry on events', () => {
         );
 
         expect(attribute(result, 'blockedURI')).toBe('https://cdn.example/x.js');
-        expect(attribute(result, 'documentURI')).toBe('https://shop.example/reset');
-        expect(attribute(result, 'referrer')).toBe('https://shop.example/users');
-        expect(attribute(result, 'sourceFile')).toBe('https://shop.example/app.js');
+        expect(attribute(result, 'documentURI')).toBe('https://app.example/reset');
+        expect(attribute(result, 'referrer')).toBe('https://app.example/users');
+        expect(attribute(result, 'sourceFile')).toBe('https://app.example/app.js');
         expect(attribute(result, 'effectiveDirective')).toBe('script-src-elem');
     });
 

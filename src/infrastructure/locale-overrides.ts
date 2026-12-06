@@ -121,7 +121,7 @@ interface RemoteLocales {
     offered: string[];
     /**
      * Languages the manifest lists as switched off for this caller: a language this build may
-     * bundle a file for that the shop has since switched off, and that the caller cannot preview.
+     * bundle a file for that the deployment has since switched off, and that the caller cannot preview.
      */
     switchedOff: string[];
     /** Offered languages that are switched off: drafts, which only a caller who may preview gets. */
@@ -219,7 +219,7 @@ const readRemoteLocales = (): Promise<RemoteLocales> =>
  * and did not care about the backend's half — so nothing here prevents it or warns about it. If it
  * is ever wrong, it is wrong in a way only a person can judge.
  *
- * A language the shop has SWITCHED OFF is left out of the result, whatever else the manifest knows
+ * A language the deployment has SWITCHED OFF is left out of the result, whatever else the manifest knows
  * about it. {@link mergeRemoteLocales} is what also takes a bundled one away from the switcher.
  *
  * The writing direction and native name of every language offered are recorded on the way past,
@@ -247,7 +247,7 @@ export const fetchLocaleOverrides = (locale: string): Promise<TranslationDiction
 
 /**
  * Brings {@link supportedLanguages} in line with the API's manifest: adds the languages the API
- * offers and this build does not bundle, and takes away a bundled one the shop has switched off.
+ * offers and this build does not bundle, and takes away a bundled one the deployment has switched off.
  *
  * The union for the first half, not a replacement: the folder scan stays the offline default, so a
  * build with no network still offers everything it shipped. A language only the API knows about

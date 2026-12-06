@@ -263,7 +263,7 @@ export const formatCountry = (code?: string | null): string =>
 
 /**
  * The fields a postal address prints on one line. `fullName` is the addressee, when there is one —
- * a frozen order address names a person, the shop's own address does not.
+ * a frozen order address names a person, the operator's own address does not.
  */
 export interface AddressLineParts {
     /** The addressee, printed first when present. */
