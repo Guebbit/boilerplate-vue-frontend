@@ -5,7 +5,7 @@
  * not marked `noindex`. It catches a frontend route that was renamed while the backend's page list
  * (or its product link template) still points at the old name.
  *
- * Reads `GET /sitemap/pages.xml` and the first products file the index names, takes the path of each
+ * Reads `GET /sitemap/pages-1.xml` and the first products file the index names, takes the path of each
  * `<loc>` (the origin is the backend's `NODE_FRONTEND_URL`, not necessarily this run's), and visits it.
  */
 
@@ -36,7 +36,7 @@ describe('The sitemap', () => {
         cy.env(['apiUrl']).then(({ apiUrl }) => {
             const api = String(apiUrl);
 
-            cy.request({ url: `${api}/sitemap/pages.xml` }).then(({ body }) => {
+            cy.request({ url: `${api}/sitemap/pages-1.xml` }).then(({ body }) => {
                 const pages = pathsOf(String(body));
 
                 // The home page in every language is among them: the list is not empty by accident.
