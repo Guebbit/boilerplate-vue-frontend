@@ -102,8 +102,7 @@ A phone is not a narrow desktop. What a user can do depends on the **input**, no
   (`useCopyToClipboard`) whose name holds the whole id.
 - **Gestures are an enhancement, never the only route**, and never inside an input. WCAG 2.5.1 (pointer
   gestures) and 2.5.7 (dragging). The trap to avoid: a swipe that starts in a text field switching a
-  panel. `v-window` swipes between its items, so the translation panels (product create and edit,
-  the entity translations screen) are a `v-tabs-window`, Vuetify's own component for a `v-tabs`
+  panel. `v-window` swipes between its items, so the translation panels (a record's create and edit) are a `v-tabs-window`, Vuetify's own component for a `v-tabs`
   panel set, which does not.
 - **Target size** is the layout lane's: WCAG 2.5.8 gates at 24 px, and the 44 px comfort tier applies at
   phone widths.

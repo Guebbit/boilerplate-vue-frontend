@@ -100,8 +100,7 @@ Nothing needs rescoping to add one: `src/modules/<name>/tests/` is already outsi
 than the app's), `tsconfig.vitest.json` excludes it, and both `cypress.config.ts` and
 `scripts/e2e/run-shards.ts` discover the two homes by glob rather than by list.
 
-`notes` is the template to copy ([The module template](../understand/modules.md#the-module-template)); `cart`
-is the next read — it has one of everything, including the `domain/` folder that nothing may import a
+`notes` is the template to copy ([The module template](../understand/modules.md#the-module-template)): it has one of everything, including the `domain/` folder that nothing may import a
 framework into.
 
 ### 2 · The manifest
@@ -119,8 +118,8 @@ import { widgetsResponseSchemas } from './response-schemas';
 /**
  * Widgets: a supporting subdomain, specific to this business but not a differentiator.
  *
- * Reaches into `products` — a `conformist` read of `useProductLines` as it is, to name the
- * product a widget belongs to.
+ * Reaches into `notes` — a `conformist` read of its store as it is, to name the
+ * note a widget belongs to.
  */
 export default {
     name: 'widgets',
@@ -174,7 +173,7 @@ you still remember why you drew the boundary.
 // src/modules.ts
 import widgets from '@/modules/widgets/module';
 
-export const enabledModules: AppModule[] = [account, apiKeys, cart /* … */, widgets];
+export const enabledModules: AppModule[] = [adminKey, notes /* … */, widgets];
 ```
 
 Keep the array alphabetical. Order only decides the sequence route records are spliced in, which

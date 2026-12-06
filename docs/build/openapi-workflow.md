@@ -177,7 +177,7 @@ npm run gen:api         # regenerate contracts/rest.generated/ from openapi.yaml
 
 ## Mocks
 
-Orval can emit an MSW stub per operation, and `orval.config.ts` deliberately declares no `mocks` block: the stubs are stateless — no cart persistence, no login, no filtering — so they could never answer a journey spec.
+Orval can emit an MSW stub per operation, and `orval.config.ts` deliberately declares no `mocks` block: the stubs are stateless — no persistence, no sign-in, no filtering — so they could never answer a journey spec.
 
 There is no hand-written mock of the new endpoint to update: dev and e2e run against the paired backend's **demo profile** (`npm --prefix ../boilerplate-node-backend run demo`) — the real API against an in-memory, seeded database — so the new endpoint exists the moment the backend implements it. See [The demo profile](./demo-profile.md).
 

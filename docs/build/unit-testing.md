@@ -79,8 +79,7 @@ import { server } from '../../../support/unit/msw-server.ts';
 
 beforeEach(() => {
     server.use(
-        http.get(`${API}/account/refresh`, () => HttpResponse.json({ token: 'fresh-token' })),
-        http.get(`${API}/orders`, ({ request }) => /* 401 unless Authorization matches */ )
+        http.get(`${API}/notes`, ({ request }) => /* 401 unless Authorization matches */ )
     );
 });
 ```

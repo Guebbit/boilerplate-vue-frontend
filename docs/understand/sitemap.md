@@ -31,8 +31,8 @@ Every screen the enabled modules contribute, generated from their route records 
 
 Paths are relative to the localised root. **Access** is the route’s own `meta.access` — the STANDING it requires — and **Permission** is its
 `meta.can`, the `[action, subject]` rule evaluated against the caller's own rules from
-the `abilities` of `GET /account` — a staff screen asks the staff action (`display Order`), which a customer holding only
-`read:Order` does not hold. Together they are the only place a screen's requirement is declared; a
+the `abilities` of `GET /account` — a staff screen asks the staff action (`display Note`), which a role holding only
+`read:Note` does not hold. Together they are the only place a screen's requirement is declared; a
 menu entry inherits both rather than restating them. There is no `admin` level: a screen names the
 permission it needs, because "administrator" could never say _of what_.
 
@@ -50,7 +50,7 @@ An entry can also carry a **`group`**, the i18n key of a sub-heading inside its 
 
 Every entry carries a lucide `icon`. Whether a section's chrome renders at all follows from the same `meta.access` rule as the entries: an anonymous visitor sees neither menu, and a drawer heading appears only above something visible.
 
-An entry in a menu section can also be **`pinned`**: it is lifted out of its menu and rendered as its own button beside the account menu, on every width, wearing its `badge` count and the short live text its `detail` accessor returns. The cart is the canonical case — a shop's cart is never behind a dropdown — and it shows "3 items, €59.97" right on the bar. The drawer still lists a pinned entry under its section.
+An entry in a menu section can also be **`pinned`**: it is lifted out of its menu and rendered as its own button beside the account menu, on every width, wearing its `badge` count and the short live text its `detail` accessor returns. A cart is the canonical case — a shop's cart is never behind a dropdown — and it shows "3 items, €59.97" right on the bar. The drawer still lists a pinned entry under its section.
 
 An entry can also wear a **staff badge**: the count of open work behind its screen. On core that is Webhooks (subscriptions the failure guard switched off); it re-reads on the triggers of `@/kernel/use-badge-refresh`.
 

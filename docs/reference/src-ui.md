@@ -7,7 +7,7 @@ audience: [developer]
 
 `src/ui/` holds the design system: the components that know **no domain**, and the one store that
 serves them. Anything here can be dropped into any module — or into a different project — because
-nothing in it names a product, an order or a user.
+nothing in it names a note or a person.
 
 This directory has no counterpart in the paired backend. It is the one place where being a
 frontend changes the shape of the repository rather than just the contents.
@@ -57,7 +57,7 @@ keyboard user on the page body; every dialog calls it with its open flag, and th
 through the confirm dialog ("Leave / Stay"), and a tab close or reload gets the browser's own
 prompt, registered only while the form is dirty. A third parameter, `commit`, is for a screen that saves on blur: it saves what it can when an in-app leave would lose work and answers whether anything is still unsaved, so the question is asked only about that (the dictionary board and the entries page; a tab close never calls it). It stays silent for a clean form, a form just
 saved (`markSaved()`), and a session that has already ended, since a forced sign-out is not a
-choice to leave. Every routed page whose form creates or edits a lasting record for a signed-in viewer calls it (staff create and edit pages, the profile, the translations screen, the dictionary board, the entries page, the `notes` template); one-shot forms (login, signup, reset, contact) and dialogs do not. `form-idiom.spec.ts` enforces it, with a listed reason for each exemption.
+choice to leave. Every routed page whose form creates or edits a lasting record for a signed-in viewer calls it (the `notes` template); one-shot forms (the key screen) and dialogs do not. `form-idiom.spec.ts` enforces it, with a listed reason for each exemption.
 
 `use-theme-color-meta.ts` keeps the browser's address-bar colour in step with the theme. `index.html`
 ships a `theme-color` pair keyed to the OS preference; this writes the active Vuetify theme's
@@ -76,7 +76,7 @@ ships a `theme-color` pair keyed to the OS preference; this writes the active Vu
 | `src/ui/organisms/RecordAsideCard.vue`  | The right-hand summary card of a detail or edit page: an accent tile plus labelled rows the caller supplies.                                                                           | [UI Kit](./src-ui.md)                                      |
 | `src/ui/organisms/CardMaterialStat.vue` | A statistic tile with a coloured top border keyed to the theme accent.                                                                                                                 | —                                                          |
 | `src/ui/organisms/DialogHost.vue`       | Renders the head of the confirmation queue and answers it, with the question's link and note when it has them. Mounted once by the layout; every `confirm()` in the app resolves here. | [Accessibility testing](../build/accessibility-testing.md) |
-| `src/ui/organisms/TranslationTabs.vue`  | The per-locale tab bar shared by the product create/edit forms and the generic entity-translations screen — open tabs, an "add language" picker, per-tab remove and error badges.      | [UI Kit](./src-ui.md)                                      |
+| `src/ui/organisms/TranslationTabs.vue`  | The per-locale tab bar shared by the create/edit forms of a translatable record — open tabs, an "add language" picker, per-tab remove and error badges.                                | [UI Kit](./src-ui.md)                                      |
 
 ## The dialog store
 

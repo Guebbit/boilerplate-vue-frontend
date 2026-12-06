@@ -82,7 +82,7 @@ export const useNoteStore = defineStore('note', () => {
 
 ## API style used in this repo
 
-- Resource-oriented URLs (`/notes`, `/notes/:id`, `/users/search`).
+- Resource-oriented URLs (`/notes`, `/notes/:id`, `/notes/search`).
 - Consistent shapes: the resource itself for success (a list is `{ items, meta }`, a result with nothing to say is `204`); RFC 9457 problem details (`AxiosResponseErrorData`) for errors (shaped by `src/infrastructure/http/index.ts`).
 - Auth levels: `none` → `user` → `admin`.
-- Treat sample entities (`users`, `notes`, `webhooks`, `admin`) as pattern examples, not product law.
+- Treat sample entities (`notes`) as pattern examples, not product law.

@@ -12,8 +12,8 @@ reads every locale file. The rest is judged by the C items of the
 ## Voice
 
 - **Second person, active voice.** "We could not save your address", not "The address could not be saved".
-  The app says "your cart", never "the user's cart" or "my cart". Staff screens address staff the same way.
-- **Sentence case** for every title, button and label: "Place order", not "Place Order".
+  The app says "your notes", never "the user's notes" or "my notes". Staff screens address staff the same way.
+- **Sentence case** for every title, button and label: "Publish note", not "Publish Note".
 - **A button says the action**: "Save address", "Place order". Never "OK", "Submit" or "Yes" alone.
 - **An error says what happened and what to do next.** "That code is wrong. Check the app and try again."
 - **Device-agnostic verbs.** "Select", not "click" or "tap": the words name the action, not the device.

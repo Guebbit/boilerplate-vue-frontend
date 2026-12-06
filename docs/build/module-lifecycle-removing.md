@@ -58,15 +58,8 @@ flowchart TD
 ### A route name is a string — the one gate nothing else catches
 
 This is the failure class worth remembering, because **neither the compiler, `vue-tsc`, nor lint can
-see it.** Two places in the app shell address a module's route by name:
-
-| File                                   | Names                       |
-| -------------------------------------- | --------------------------- |
-| `src/app/components/AppNavigation.vue` | `Signup`, the sign-in route |
-| `src/app/router/navigation.ts`         | the sign-in route           |
-
-Each rendered a control that navigated nowhere once its module was deleted — and a 401 with no
-sign-in route aborted the navigation and stranded the visitor on a blank screen. All of them now ask
+see it.** The app shell addresses a module's route by name (the sign-in route, from `AppNavigation.vue` and `src/app/router/navigation.ts`). A control that names a deleted module's route navigates nowhere, and a 401 with no
+sign-in route aborts the navigation and strands the visitor on a blank screen. So the shell asks
 `router.hasRoute()` first.
 
 **If you add a reference to a route by name from outside the module that declares it, guard it with
@@ -78,26 +71,25 @@ sign-in route aborted the navigation and stranded the visitor on a blank screen.
 not delete it from the contract, so the response-schema-map spec reports the orphaned operations:
 
 ```
-expected [ 'GET /products', …(25) ] to deeply equal []
+expected [ 'GET /notes', … ] to deeply equal []
 ```
 
 **That is the parity gate working, and a green suite would mean it had stopped checking.** Trimming
 the contract is a two-repo change driven from the backend, which owns the fragments the document is
 assembled from — not a frontend chore.
 
-### What it actually cost
-
-Deleting a module that the shell reads on every page (a sign-in module is the hard one) is the interesting case:
-
-|                    |                                                                                                                           |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| production build   | **fails** — `vite build` cannot resolve a static import of the deleted `products` module, on top of the type errors above |
-| app-shell breakage | **none** — no menu entry, no sign-in button, no dead link                                                                 |
+------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| production build | **fails** — `vite build` cannot resolve a static import of the deleted `products` module, on top of the type errors above |
+| app-shell breakage | **none** — no menu entry, no sign-in button, no dead link |
 
 None of this is fixable inside this repo alone: the type errors and the failed build are real
 coupling the deletion makes visible — `inventory` and `wishlist` import `products`/`cart` directly
 rather than through an event, unlike the pairs this page elsewhere holds up as the pattern to
 copy — and the shared contract is a gate that isn't this repo's to satisfy alone.
+
+### What it costs here
+
+On the empty tier the two modules import no sibling, so deleting `notes` leaves `admin-key` standing and the shell intact. The contract is the one gate that fails, as above. A fork with more modules records its own measurement here.
 
 ---
 
@@ -114,7 +106,7 @@ rsync -a --exclude node_modules --exclude .git ./ "$SB"/
 cp -al node_modules "$SB"/node_modules            # same filesystem, or copy it
 cd "$SB"
 
-rm -rf src/modules/{products,cart,orders,account}
+rm -rf src/modules/notes
 # drop the imports + array entries from src/modules.ts
 
 npm run build                                     # THE assertion: does type-check and build both pass, or name real coupling

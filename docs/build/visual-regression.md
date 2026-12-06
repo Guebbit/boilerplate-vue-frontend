@@ -219,7 +219,7 @@ what the backend's CORS list expects.
 ### What varies between two runs of an unchanged app
 
 A screen that shows a value minted per run — an id created at boot, a date relative to today, a
-freshly random backup code, a live counter or a clock — cannot be compared as it stands. `sweepVisual`'s `redact` option
+freshly random code, a live counter or a clock — cannot be compared as it stands. `sweepVisual`'s `redact` option
 replaces those elements' text with one fixed placeholder before the photograph. Replaced, not
 hidden: a hidden table cell still sizes its column by the text inside it.
 

@@ -19,27 +19,23 @@ what separates a full-page overlay from a corner indicator from a single button'
 ## Key naming
 
 A `resourceKey` is the store's Pinia id; a store that owns several resources suffixes it
-(`webhooks-subscriptions`, `webhooks-deliveries`). An action inside the store adds a key segment of
+(`note`, `note-cover`). An action inside the store adds a key segment of
 its own:
 
-| Key                                 | Set by                                                               |
-| ----------------------------------- | -------------------------------------------------------------------- |
-| `account-profile`                   | any `useAccountProfileStore` call without its own action key         |
-| `account-profile` · `avatar-upload` | `updateProfile` when the payload carries an `imageUpload`            |
-| `account-profile` · `avatar-remove` | `updateProfile` when the payload clears the image (`imageUrl: null`) |
-| `account-two-factor` · `confirm`    | `confirmMethod`                                                      |
-| `cart`, `orders`, `products`, …     | the domain store of the same Pinia id                                |
+| Key    | Set by                                                     |
+| ------ | ---------------------------------------------------------- |
+| `note` | the notes store, for every call without its own action key |
 
 The resource half is declared once, where the toolkit composable is created:
 
 ```ts
-useStructureRestApi<Account, string>({ resourceKey: 'account-profile', queryClient });
+useStructureRestApi<Note, string>({ resourceKey: 'note', queryClient });
 ```
 
 The action half is per call:
 
 ```ts
-fetchAny(() => apiSetupTwoFactorMethod(method), { key: ['setup'] });
+fetchAny(() => apiPublishNote(id), { key: ['publish'] });
 ```
 
 TanStack counts per key, so two overlapping calls on one key cannot clear each other.
@@ -49,10 +45,9 @@ TanStack counts per key, so two overlapping calls on one key cannot clear each o
 ```mermaid
 flowchart TB
     subgraph Query ["shared QueryClient: in-flight work by resourceKey"]
-        K2["account-profile"]
-        K3["account-profile · avatar-upload"]
-        K4["cart"]
-        K5["observability-realtime (listed nowhere)"]
+        K2["note"]
+        K3["note · publish"]
+        K5["a resource nobody lists"]
     end
 
     subgraph Core ["useCoreStore().loadings"]
@@ -61,14 +56,13 @@ flowchart TB
 
     Overlay["LayoutDefault\nfull-page overlay"]
     Corner["LayoutDefault\ncorner indicator"]
-    Button["ProfileAvatar\nremove button"]
+    Button["NoteView\npublish button"]
     Silent(["rendered by nothing"])
 
     K1 -->|MAIN_LOADING_KEYS| Overlay
-    K2 -->|"loadingKeys: ['account']"| Corner
-    K3 -->|"prefix 'account'"| Corner
-    K4 -->|"loadingKeys: ['cart']"| Corner
-    K3 -->|"isLoading(['avatar-upload'])"| Button
+    K2 -->|"loadingKeys: ['note']"| Corner
+    K3 -->|"prefix 'note'"| Corner
+    K3 -->|"isLoading(['publish'])"| Button
     K5 --> Silent
 ```
 
@@ -78,10 +72,9 @@ Three levels:
   module sets it by default; the static splash in `index.html` covers boot.
 - **Corner indicator** — `useIsLoading(SIDE_LOADING_KEYS, queryClient)`, where the list is every
   enabled module's manifest `loadingKeys` (`collectModuleLoadingKeys`). A key is a string prefix of
-  `resourceKey`: `'account'` covers `account-profile`, `account-auth`, and so on, and `'webhooks'`
-  covers both webhook resources.
-- **One control** — the store's own `isLoading(['avatar-upload'])`, exposed as a named computed
-  (`uploadingAvatar`, `sendingCode`, `mutatingWithCode`, …). Components bind to those rather than
+  `resourceKey`: `'note'` covers `note`, `note-cover`, and so on.
+- **One control** — the store's own `isLoading(['publish'])`, exposed as a named computed
+  (`publishing`, …). Components bind to those rather than
   declaring local `ref(false)` flags, so two buttons on one store never spin together.
 
 **A resource nobody lists renders nothing in the corner** — that is the point of the opt-in: a

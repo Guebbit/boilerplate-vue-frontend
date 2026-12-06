@@ -43,10 +43,9 @@ holds only the pure rules — the part you can test without mounting a component
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 35, 'rankSpacing': 40}}}%%
 flowchart TD
-    D["🛒 <b>cart</b> — the domain<br/><i>everything about carts</i>"]
+    D["📝 <b>notes</b> — the domain<br/><i>everything about notes</i>"]
     D --> V["<b>views/ · routes.ts</b><br/>what the visitor sees"]
     D --> S["<b>store.ts</b><br/>the data and the calls"]
-    D --> MK["<b>mocks/</b><br/>the fake backend"]
     D --> DM["<b>domain/</b> — the rules folder<br/><i>just the rules · no Vue · no store</i>"]
 
     classDef dom fill:#dbeafe,stroke:#2563eb,color:#111827;
@@ -54,7 +53,7 @@ flowchart TD
     classDef normal fill:#f1f5f9,stroke:#64748b,color:#111827;
     class D dom;
     class DM pure;
-    class V,S,MK normal;
+    class V,S normal;
 ```
 
 On a frontend that folder is **thin by design** — prices, totals and eligibility are decided by the

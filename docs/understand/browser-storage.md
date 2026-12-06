@@ -21,9 +21,7 @@ flowchart LR
     List --> Table["site: BrowserStorageTable\n#cookies on the privacy page"]
     Locales["src/locales/*.json\nbrowser-storage.rows.id.purpose / .lifetime"] --> Table
     Config["Umami / Faro configured?"] --> Table
-    Account["account: AccountStorageRows"] -->|"privacy-storage slot"| Table
-    Cart["cart: CartStorageRows"] -->|"privacy-storage slot"| Table
-    Antibot["antibot: TurnstileStorageNote\nGET /config, turnstile"] -->|"privacy-storage slot"| Table
+    Module["a module: its StorageRows"] -->|"privacy-storage slot"| Table
 ```
 
 ## One row
@@ -65,15 +63,10 @@ The inventory is data, not prose:
 
 ## Rules that follow from the list
 
-- **`isAuth` is the backend's.** It sets the cookie beside the session cookie with the same
-  lifetime; the frontend only reads it (to decide whether a restore is worth trying) and clears it
-  on sign-out.
-- **The guest cart expires.** It is stored as `{ savedAt, lines }` and dropped when read after thirty
-  days without a change.
+- **The admin key is a storage key**, not a cookie: it lives in `sessionStorage` for the tab, and the
+  browser never sends it by itself.
 - **The tour record is a storage key**, not a cookie: nothing on the server needs it, and it should
   not travel with every request.
-- **"Remember me (uses a cookie)"**: the checkbox is the visitor's own request for the persistent
-  session, which is why the cookie it sets is exempt from consent (WP29 Opinion 04/2012).
 - **A new cookie or key means a new row.** A frontend one goes in `shared/rules/browser-storage.yaml`
   (the row and its place in `order`) with its two translated cells; a backend one arrives through
   the sync and the build fails until `order` places it. No scan finds a forgotten frontend item, so

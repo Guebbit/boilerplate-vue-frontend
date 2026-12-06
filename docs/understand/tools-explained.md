@@ -205,7 +205,7 @@ this diagram exists to prevent.
 
 **What it is.** Umami is a self-hosted, open-source, privacy-friendly product analytics platform. It captures pageviews and custom events and lets you analyse funnels and retention.
 
-**Problem it solves.** Infrastructure metrics tell you the app is healthy but not whether users are completing signups or dropping off at checkout. Umami answers product questions from a user perspective.
+**Problem it solves.** Infrastructure metrics tell you the app is healthy but not whether users are finishing what they started. Umami answers product questions from a user perspective.
 
 **In this repo.** The tracker script is injected when `VITE_UMAMI_WEBSITE_ID` is set and the visitor has accepted the consent banner, and that is all this app asks of it: pageviews are automatic, a search is sent from the browser after consent, and every other custom event is emitted by the backend into the same website. Disabled (no-op) when the id is absent.
 

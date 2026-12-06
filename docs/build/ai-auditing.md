@@ -80,7 +80,7 @@ the other repo has its own history.
 (`boilerplate-node-backend/scripts/audit/compliance-rules.yaml`) and both prompts that read it live
 in the backend, once — `boilerplate-node-backend/scripts/audit/compliance-backend/SKILL.md` audits that
 repo, and `boilerplate-node-backend/scripts/audit/compliance-frontend/SKILL.md` runs from there against
-**this** checkout. So a rule spanning both repos, like the mandatory signup-consent checkbox, has
+**this** checkout. So a rule spanning both repos, like a mandatory consent checkbox, has
 exactly one home and no second copy to drift from. To audit this repo's compliance half, run
 `/audit-compliance-frontend` from the backend.
 It reads this repo at `../boilerplate-vue-frontend` — the main checkout. A worktree branch is not
@@ -94,7 +94,7 @@ This page is per-repo in the same way. It names this repo's own tools and its ow
 
 | Argument     | `<SCOPE>`                                      |
 | ------------ | ---------------------------------------------- |
-| a module     | the module name, `cart`                        |
+| a module     | the module name, `notes`                       |
 | a path       | slugged, `src/` dropped                        |
 | `--diff`     | the current branch name, slugged               |
 | `whole-repo` | `whole-repo`; an empty argument means the same |
@@ -126,7 +126,7 @@ Write the expectations down before opening `src/`: that file is the uncontaminat
 
 ## How to run one
 
-Each prompt is an [Agent Skill](https://agentskills.io): a folder holding a `SKILL.md` an AI reads and follows. In Claude Code, `/audit-spec-drift cart` or `/audit-code-shape --diff` passes the argument through as the scope. In any other tool: "Read `scripts/audit/spec-drift/SKILL.md` and follow it, scope `cart`." The tool must be able to read the repo.
+Each prompt is an [Agent Skill](https://agentskills.io): a folder holding a `SKILL.md` an AI reads and follows. In Claude Code, `/audit-spec-drift notes` or `/audit-code-shape --diff` passes the argument through as the scope. In any other tool: "Read `scripts/audit/spec-drift/SKILL.md` and follow it, scope `notes`." The tool must be able to read the repo.
 
 The pointer's `allowed-tools` only skips prompts; what keeps an audit read-only is rule 1 of `RULES.md`. Use a long-context model for `spec-drift` and `spec-gaps`: small local models invent `file:line` citations.
 
@@ -240,8 +240,8 @@ mismatch.
 
 ## Does it work?
 
-Four scopes ran on this side — the HTTP layer and response validation, the payments store, login-view
-i18n, and the cart quantity domain — plus the frontend half of a cross-repo differential against
+Four scopes ran on this side of the full tree (the HTTP layer and response validation, a payments store, login-view
+i18n, and a quantity domain) — plus the frontend half of a cross-repo differential against
 `boilerplate-node-backend`.
 
 It produced fixes, not a report nobody read:

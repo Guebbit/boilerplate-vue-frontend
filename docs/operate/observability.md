@@ -141,8 +141,7 @@ Two things cover the rest of the ground:
 extension cannot block it, a closing tab cannot lose it and a console cannot forge it. Reading one
 Umami dashboard, the rule tells you which side produced a row without anyone maintaining a list:
 **a pageview or a name listed in [`umami.md`](./umami.md#browser-events) is the browser's; every other row is the backend's.**
-Signups, logins, logouts, every cart and wishlist mutation, checkout outcomes, orders and payments
-are all emitted there.
+A note published is emitted there.
 
 The backend's names live beside the controllers that fire them, in its
 `src/modules/<name>/analytics.ts` — deliberately not restated here. A list in this repo is a copy of

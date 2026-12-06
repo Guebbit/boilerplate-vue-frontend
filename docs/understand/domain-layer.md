@@ -62,24 +62,30 @@ there, because it guards escaping code.
 ### The worked example
 
 ```ts
-// modules/cart/domain/quantity.ts
-export const MIN_LINE_QUANTITY = 1;
-export const steppedQuantity = (quantity: number, step: number) =>
-    Math.max(MIN_LINE_QUANTITY, quantity + step);
+// modules/notes/domain/publication.ts
+export const publicationOf = ({ status, publishedAt }: Pick<Note, 'status' | 'publishedAt'>) => {
+    switch (status) {
+        case 'published':
+            return { state: 'live', firstPublishedAt: publishedAt };
+        case 'draft':
+        case 'archived':
+            return publishedAt
+                ? { state: 'withdrawn', firstPublishedAt: publishedAt }
+                : { state: 'never' };
+    }
+};
 ```
 
-A line cannot reach zero by stepping — zero is not a quantity, it is a removal, which is a different
-call with a different confirmation. That is a rule, not a template detail, and it is testable
+`publishedAt` is stamped on the first publish and never moved or cleared, so the date alone never
+means "live" — the status does. That is a rule, not a template detail, and it is testable
 without mounting a component.
 
-The clamp is the reason this is a rule rather than a template detail. `:disabled` already stops a
-decrement at 1, so `Math.max` looks redundant — it is not: a double click fires twice before Vue
-re-renders `:disabled`, and the second one would send `quantity: 0` to an endpoint that reads it as
-"remove". Someone tidying the template would delete that guard as dead code and reopen the bug,
-which is exactly the kind of trap that earns a name.
+The exhaustive `switch` is the reason this is a rule rather than a template detail: a status the contract adds stops
+compiling here until it is placed. Someone tidying a template would collapse it into an `if` and lose
+that guarantee, which is exactly the kind of trap that earns a name.
 
-A companion that did **not** earn one: `canDecrement(q) => q > MIN_LINE_QUANTITY` does not belong here:
-the template says `:disabled="item.quantity <= MIN_LINE_QUANTITY"` in the template. One caller, no trap —
+A companion that did **not** earn one: `isLive(note) => note.status === 'published'` does not belong here:
+the template says `v-if="note.status === 'published'"`. One caller, no trap —
 see [the floor](#the-floor-testable-without-mounting-a-component-is-necessary-not-sufficient).
 
 ### The rule, enforced by lint
@@ -205,14 +211,13 @@ ordering, a client-only state machine.
 
 ### The folder is optional
 
-Some modules have one — `notes` in every tier, and `cart`, `delivery`,
-`inventory`, `orders`, `products`, `returns` and `stats` in the shop — and the rest have no rule that clears the floor
+Some modules have one — `notes` — and the rest have no rule that clears the floor
 above. `ls -d src/modules/*/domain` is the current list; this sentence is not checked against it.
 
 Worth noting: `canAccess()` in `src/kernel/route-access.ts` is already exactly this pattern
 — a pure function, requirement in, boolean out. It stays out of any domain because it is a rule
 about _this application's route tree_, not about one domain; the kernel holds it because the guard,
-the nav, the History link and the api-keys revoke link all ask it.
+the nav and the route guard both ask it.
 
 ---
 

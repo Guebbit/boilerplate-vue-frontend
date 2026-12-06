@@ -45,9 +45,8 @@ Two modules that each need the other are not a dependency pair: either they are 
 of them is holding state that belongs to the other. A cycle anywhere in the `dependsOn` graph fails every
 `npm run lint` — a top-level check in `eslint.config.ts`, `scripts/module-manifest.ts`'s
 `assertAcyclicModuleEdges` — so this is a rule for review at the moment a new edge is proposed, not
-only after the fact. `cart` and `products` once needed each other; the product page's buttons
-now reach it as contributions to a slot instead of imports, so every edge points one way. The
-slot's name is declared by its owner, `products`, in its own `module.ts`; the kernel
+only after the fact. Two modules that needed each other reach one another as contributions to a slot instead of imports, so every edge points one way. A
+slot's name is declared by its owner, in its own `module.ts`; the kernel
 (`src/kernel/slots.ts`) names only the shell's slots and `profile-sections`.
 
 The modules in this build are the folders under `src/modules/`; [the module map](../modules/start.md#the-whole-map)
@@ -55,45 +54,21 @@ draws them, and `tests/cross-cutting/module-map.spec.ts` keeps it true.
 
 `notes` is the odd one: it serves no business at all. It is a small note domain with its own
 screens, store, form, teaching route guard and provide/inject pair: everything that exists to show
-the shape of a module rather than to run a shop. A module rather than part of the app shell
+the shape of a module rather than to run a business. A module rather than part of the app shell
 precisely because that makes it deletable in one `rm -rf` plus one line, which is the first thing
 anyone starting a real project from this repo should do once they have their own domain.
 
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 40, 'rankSpacing': 50}}}%%
 flowchart LR
-    orders --> cart
-    orders --> delivery
-    orders --> payments
-    orders --> returns
-    cart --> account
-    cart --> delivery
-    cart --> payments
-    cart --> products
-    wishlist --> products
-    wishlist --> cart
-    inventory --> products
-    inventory --> delivery
-    stock-alerts --> products
-    account --> users
-
-    api-keys:::leaf
     notes:::leaf
-    locales:::leaf
-    notifications:::leaf
-    observability:::leaf
-    shop-tasks:::leaf
-    stats:::leaf
-    tasks:::leaf
-    webhooks:::leaf
+    admin-key:::leaf
 
     classDef leaf fill:#f1f5f9,stroke:#94a3b8,color:#111827;
 ```
 
-Read an arrow as "imports from, through the target's barrel". `orders → payments` because
-checkout settles a payment; `wishlist → products` because the saved lines are joined to their product records;
-`cart → account` because the signed-in cart picks a delivery address.
-Nothing points back, which is what keeps the graph a DAG.
+Read an arrow as "imports from, through the target's barrel". The empty tier has none: `notes` and
+`admin-key` import no sibling. Nothing points back, which is what keeps the graph a DAG.
 
 ::: tip This list goes stale
 It is a snapshot of `src/modules.ts`, and that file is the only authority. `npm run test:unit`
@@ -208,7 +183,7 @@ A call to the generated client has two homes, and one question picks between the
 > deduplicated, or be invalidated by a write.
 
 - **Yes: the module's `store.ts`**, through the toolkit and WITH a `key`. A write to a cached
-  resource lives there too. `fetchTranslationLocales` in the products store is the case to read.
+  resource lives there too. a store's own translation reads are the case to read.
 - **No: a composable.** The state belongs to one mounted instance: a debounced search, an
   advisory check, a preview, a panel mounted twice. Calling `@api` directly is legal here
   (Composable → Client in the diagram above, for one-shot calls only).

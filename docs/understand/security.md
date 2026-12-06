@@ -20,7 +20,7 @@ A `401` means the server refused the key: the app forgets it and sends the visit
 Pinia stores, the query cache and a page's own components live as long as the tab does. When one
 person leaves and another takes the same tab (a logout and a login with no reload, or another
 tab's login), nothing of the first may be on screen or in a request for the second: not a list
-the toolkit cached for an hour, not a TOTP secret a form held, not an `ETag` the next write would
+the toolkit cached for an hour, not a one-time value a form held, not an `ETag` the next write would
 send.
 
 ```mermaid
