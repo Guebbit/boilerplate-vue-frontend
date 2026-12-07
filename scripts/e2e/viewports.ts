@@ -1,10 +1,10 @@
 /**
  * @module
- * The layout matrix: the device sizes every browser suite lays the app out at.
+ * The layout matrix: the device sizes the design audit lays the app out at.
  *
- * Pure data, no `cy`, no DOM — the Cypress support, `cypress.config.ts`, Vitest and the Node
+ * Pure data, no DOM — Vitest and the Node
  * report tools can all import it. Sizes live here and nowhere else.
- * Reasoning and the band each size stands for: `docs/build/visual-regression.md`.
+ * Reasoning and the band each size stands for: `docs/understand/design-system.md`.
  */
 
 /** One device size the suites lay the app out at. */

@@ -28,17 +28,9 @@ constant in `scripts/audit/design-manual/scripts/manifest.ts`. `<SCOPE>` (module
 
 Read, in order, and build an **exclusion list** from them. Write it at the top of the report.
 
-1. `docs/build/accessibility-testing.md`: what axe, the keyboard suite and the lint plugin gate.
-2. `docs/build/design-lint.md`: off-scale spacing, raw colours, the refused classes, and the
+1. `docs/build/design-lint.md`: off-scale spacing, raw colours, the refused classes, and the
    invasive-CSS scan (`npm run audit:css`, `tests/cross-cutting/css-invasiveness.spec.ts`).
-3. `docs/build/layout-sweep.md`: overflow, clipping, covered controls, 24 px tap targets
-   everywhere and 44 px at phone widths, text modes, 200 % text.
-4. `docs/build/touch-testing.md`: a control only a hover reveals, data only a `title` holds, a
-   tooltip on a non-control, hover-only meaning.
-5. `docs/build/visual-regression.md`: "did it change" baselines. A difference against a baseline
-   is never a design defect by itself.
-6. `docs/build/lighthouse.md`: scores, layout shift, image weight.
-7. `scripts/audit/accessibility-manual/SKILL.md`: its residual table (focus order, error-text
+2. `scripts/audit/accessibility-manual/SKILL.md`: its residual table (focus order, error-text
    usefulness, motion, timing, reflow at 320 px, live regions, language of parts) is **its**
    findings, not yours.
 

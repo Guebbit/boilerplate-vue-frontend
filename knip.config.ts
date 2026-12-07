@@ -16,14 +16,12 @@ const config: KnipConfig = {
         // Each module's manifest is loaded by the registry's glob, never imported by name.
         'src/modules/*/module.ts',
         // Specs and scripts run by their runners, never imported.
-        'tests/**/*.{ts,cy.ts}',
+        'tests/**/*.ts',
         'scripts/**/*.ts',
         // Named by `package.json` scripts and VitePress's own conventional paths, which no plugin reads.
         'vitest.config.mutation.ts',
         'docs/.vitepress/config.mts',
-        'docs/.vitepress/theme/index.ts',
-        // Lighthouse budgets, loaded by the lighthouse runner from `src/modules/*/tests/`.
-        'src/modules/*/tests/lighthouse.ts'
+        'docs/.vitepress/theme/index.ts'
     ],
     // Generated client and contracts: knip reports on what we write, not on what we generate.
     ignore: ['contracts/**', 'src/**/*.generated.ts']

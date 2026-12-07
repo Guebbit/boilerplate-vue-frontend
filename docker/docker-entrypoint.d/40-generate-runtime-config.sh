@@ -10,8 +10,8 @@
 # Every value here already ships to the browser via the compiled bundle today — never a secret.
 set -eu
 
-# The web root every generator writes under. `NGINX_HTML_ROOT` overrides it, so the Lighthouse audit
-# build (`scripts/lighthouse/build.ts`) runs these same scripts into its own folder.
+# The web root every generator writes under. `NGINX_HTML_ROOT` overrides it, so another build can run
+# these same scripts into its own folder.
 HTML_ROOT="${NGINX_HTML_ROOT:-/usr/share/nginx/html}"
 CONFIG_FILE="$HTML_ROOT/config.js"
 

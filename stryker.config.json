@@ -27,7 +27,6 @@
     "ignorePatterns": [
         "reports/**",
         "dist/**",
-        "dist-e2e/**",
         "docs/.vitepress/**",
         ".stryker-tmp*/**",
         ".claude/**"

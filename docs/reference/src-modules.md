@@ -79,7 +79,7 @@ Shapes that exist in exactly one module. Each is a piece of a domain no other do
 | `src/modules/notes/provided.ts` | `notes` only. The typed `InjectionKey` and the provide/inject pair behind it, replacing a magic string that would be spelled in two files. It hands down the note, the move and `busy`, the event being applied. A missing provider fails on the consumer's first read (`inject(…)!`, then the destructuring throws), not with a placeholder. | [State & Routing](../understand/state-and-routing.md) |
 
 ::: tip Where the tests are
-Every module also carries `src/modules/*/tests/` — its own unit, component and e2e files. They are
+Every module also carries `src/modules/*/tests/` — its own unit and component files. They are
 catalogued on [Tests](./tests.md), with the rest of the suite.
 :::
 

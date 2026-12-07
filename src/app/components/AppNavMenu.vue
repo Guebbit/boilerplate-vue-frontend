@@ -54,7 +54,7 @@ defineProps<{
      */
     avatarThumbnailUrl?: string | null;
     /**
-     * Forwarded to the activator button as `data-test`, for e2e targeting.
+     * Forwarded to the activator button as `data-test`, for a browser test to target.
      */
     dataTest?: string;
     /**

@@ -2,8 +2,8 @@
 # does not apply. `tests/cross-cutting/ui-guidelines-register.spec.ts` checks every row against
 # the repo, so a renamed rule or a deleted spec fails there. Read by the audit's Step 0.
 #
-# check:  eslint | vitest | cypress | audit | excluded
-# where:  eslint -> a rule id configured for src/**/*.vue; vitest and cypress -> a file;
+# check:  eslint | vitest | audit | excluded
+# where:  eslint -> a rule id configured for src/**/*.vue; vitest -> a file;
 #         audit -> <audit>:<item> (ui-guidelines items must be in SKILL.md; a sibling audit
 #         must name the item); excluded -> the reason the rule is not applied.
 # card:   the decision that shaped the row: plan, or a card id of .work/features/ui-guidelines.
@@ -11,8 +11,8 @@ rows:
     - id: wig-16
       source: wig:16
       rule: 'Icon-only buttons are named'
-      check: cypress
-      where: 'tests/support/e2e/a11y-sweep.ts'
+      check: excluded
+      where: 'The browser sweep that checked it is not carried here: the empty tier has no browser suite.'
       card: plan
     - id: wig-17
       source: wig:17
@@ -71,14 +71,14 @@ rows:
     - id: wig-24
       source: wig:24
       rule: 'Heading order and skip link'
-      check: cypress
-      where: 'tests/support/e2e/a11y-sweep.ts'
+      check: excluded
+      where: 'The browser sweep that checked it is not carried here: the empty tier has no browser suite.'
       card: plan
     - id: wig-25
       source: wig:25
       rule: 'Anchored scrolls clear the fixed bars'
-      check: cypress
-      where: 'tests/e2e/specs/layout-checks.cy.ts'
+      check: excluded
+      where: 'The browser sweep that checked it is not carried here: the empty tier has no browser suite.'
       card: plan
     - id: wig-26
       source: wig:26
@@ -95,8 +95,8 @@ rows:
     - id: wig-31
       source: wig:31
       rule: 'Focus is visible'
-      check: cypress
-      where: 'tests/e2e/specs/layout-checks.cy.ts'
+      check: excluded
+      where: 'The browser sweep that checked it is not carried here: the empty tier has no browser suite.'
       card: plan
     - id: wig-32a
       source: wig:32
@@ -125,8 +125,8 @@ rows:
     - id: wig-35
       source: wig:35
       rule: 'Sticky UI never covers the focused element'
-      check: cypress
-      where: 'tests/e2e/specs/layout-checks.cy.ts'
+      check: excluded
+      where: 'The browser sweep that checked it is not carried here: the empty tier has no browser suite.'
       card: plan
     - id: wig-39
       source: wig:39
@@ -167,8 +167,8 @@ rows:
     - id: wig-44
       source: wig:44
       rule: 'A checkbox and its label share one hit target'
-      check: cypress
-      where: 'tests/support/e2e/a11y-sweep.ts'
+      check: excluded
+      where: 'The browser sweep that checked it is not carried here: the empty tier has no browser suite.'
       card: plan
     - id: wig-45a
       source: wig:45
@@ -287,8 +287,8 @@ rows:
     - id: wig-73a
       source: wig:73
       rule: 'Long content is handled (overflow, clipping)'
-      check: cypress
-      where: 'tests/support/e2e/a11y-sweep.ts'
+      check: excluded
+      where: 'The browser sweep that checked it is not carried here: the empty tier has no browser suite.'
       card: plan
     - id: wig-73b
       source: wig:73
@@ -299,8 +299,8 @@ rows:
     - id: wig-74
       source: wig:74
       rule: 'min-w-0 on flex children'
-      check: cypress
-      where: 'tests/support/e2e/a11y-sweep.ts'
+      check: excluded
+      where: 'The browser sweep that checked it is not carried here: the empty tier has no browser suite.'
       card: plan
     - id: wig-75
       source: wig:75
@@ -323,8 +323,8 @@ rows:
     - id: wig-80b
       source: wig:80
       rule: 'No unsized image on the built page'
-      check: audit
-      where: 'lighthouse:unsized-images'
+      check: excluded
+      where: 'The Lighthouse audit that checked it is not carried here: the empty tier has no browser suite.'
       card: plan
     - id: wig-81
       source: wig:81
@@ -425,8 +425,8 @@ rows:
     - id: wig-115
       source: wig:115
       rule: 'No unwanted scrollbars'
-      check: cypress
-      where: 'tests/support/e2e/a11y-sweep.ts'
+      check: excluded
+      where: 'The browser sweep that checked it is not carried here: the empty tier has no browser suite.'
       card: plan
     - id: wig-116
       source: wig:116
@@ -617,14 +617,14 @@ rows:
     - id: wcag-2.4.11
       source: wcag:2.4.11
       rule: 'Focus not obscured (minimum)'
-      check: cypress
-      where: 'tests/e2e/specs/layout-checks.cy.ts'
+      check: excluded
+      where: 'The browser sweep that checked it is not carried here: the empty tier has no browser suite.'
       card: plan
     - id: wcag-2.4.7
       source: wcag:2.4.7
       rule: 'Focus visible: an indicator shows'
-      check: cypress
-      where: 'tests/e2e/specs/layout-checks.cy.ts'
+      check: excluded
+      where: 'The browser sweep that checked it is not carried here: the empty tier has no browser suite.'
       card: plan
     - id: copy-terms
       source: content-style
@@ -871,8 +871,8 @@ rows:
     - id: emil-raw-text
       source: emil:break-ui
       rule: 'No NaN, undefined, [object Object] or message key on screen'
-      check: cypress
-      where: 'tests/support/e2e/layout-checks.ts'
+      check: excluded
+      where: 'The browser sweep that checked it is not carried here: the empty tier has no browser suite.'
       card: user-1126
     - id: impeccable-glued-translation
       source: impeccable:clarify
@@ -883,6 +883,6 @@ rows:
     - id: nav-current
       source: impeccable:critique-rubric
       rule: 'Exactly one navigation entry is the current page'
-      check: cypress
-      where: 'tests/e2e/specs/nav-current.cy.ts'
+      check: excluded
+      where: 'The browser sweep that checked it is not carried here: the empty tier has no browser suite.'
       card: user-1126

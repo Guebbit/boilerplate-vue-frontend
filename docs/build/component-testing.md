@@ -102,6 +102,5 @@ Priority is by **risk**, not by file size. In rough order: components that own a
 ## Related pages
 
 - [Unit Testing](./unit-testing.md) — the wider suite these live in
-- [Accessibility Testing](./accessibility-testing.md) — the layer that checks the rendered result is usable
 - [Mutation Testing](./mutation-testing.md) — why `.vue` is not yet in scope, and what would put it there
 - [Testing & Docs](./testing-and-docs.md) — the map

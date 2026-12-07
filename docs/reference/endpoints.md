@@ -59,7 +59,7 @@ flowchart LR
   create, a PUT) it sends everything the form holds. Each emptied field is probed against the
   operation's own schema through `safeParse`, so a field with no clear spelling is left off.
 - **The transport checks.** `orvalMutator` parses every outgoing JSON body against the schema its
-  route maps to. Dev, unit and e2e throw and name the field; production reports to Faro and sends
+  route maps to. Dev and unit throw and name the field; production reports to Faro and sends
   anyway, since the backend answers with a real 422. A multipart body is not checked.
 - **An upload cannot carry a clear.** A multipart part is a string or a file, never `null`, so the
   `*RequestMultipart` types have no `null` in them. A store that uploads and clears in one save goes

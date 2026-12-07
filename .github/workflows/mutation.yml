@@ -116,8 +116,7 @@ jobs:
                   exit 1
 
     mutation-notify:
-        # Only the scheduled run speaks. One issue, updated in place; shares `notify-failure` with
-        # `e2e-live.yml`. Separate from the test job on purpose: this one holds `issues: write`,
+        # Only the scheduled run speaks. One issue, updated in place, through `notify-failure`. Separate from the test job on purpose: this one holds `issues: write`,
         # that one runs `npm ci` and its install scripts.
         #
         # `cancelled` counts: the job's `timeout-minutes` ends it `cancelled`, and a run that never

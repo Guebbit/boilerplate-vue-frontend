@@ -1,10 +1,9 @@
 name: Checkout and install the paired backend
 description: >-
-    Checks out the sibling backend repository at a given path and installs its dependencies —
-    the five call sites this replaces (ci.yml's test-unit/spec-identity/test-e2e jobs,
-    e2e-live.yml, visual.yml) differed only in the checkout path, whether a failed checkout is
-    reported as the job's own error, and whether the install is skipped for a sibling with no
-    package.json (a PHP pair commits its own bundled contract and has nothing to install).
+    Checks out the sibling backend repository at a given path and installs its dependencies.
+    Callers differ in the checkout path, whether a failed checkout is reported as the job's own
+    error, and whether the install is skipped for a sibling with no package.json (a PHP pair
+    commits its own bundled contract and has nothing to install).
 
 inputs:
     repository:
@@ -24,9 +23,8 @@ inputs:
         default: .backend
     ref:
         description: >-
-            Branch or commit to check out. A matrix of jobs that must agree on the sibling (the e2e
-            slices compute one split from it) passes the sha one earlier job resolved. Empty picks the
-            sibling's default branch: each tier is its own repository, so the pair is the
+            Branch or commit to check out. A matrix of jobs that must agree on the sibling passes the sha
+            one earlier job resolved. Empty picks the sibling's default branch: each tier is its own repository, so the pair is the
             repository, not a branch (docs/build/fork-tiers.md).
         required: false
         default: ''
@@ -34,14 +32,13 @@ inputs:
         description: >-
             'true' to continue past a failed checkout and fail the job with a message naming the
             SPEC_SIBLING_REPO/SPEC_SIBLING_TOKEN fix, instead of failing on the checkout step
-            itself. Every e2e-shaped job wants this; the plain contract-comparison jobs do too.
+            itself. The contract-comparison jobs want this.
         required: false
         default: 'false'
     no-backend-mode:
         description: >-
             Free text describing what the caller cannot do without a backend, interpolated into
-            the failure message report-failure prints (e.g. "The e2e suite boots its demo
-            profile, so there is no backend-less mode"). Ignored when report-failure is 'false'.
+            the failure message report-failure prints (e.g. "This job only compares contracts"). Ignored when report-failure is 'false'.
         required: false
         default: ''
     guarded-install:

@@ -61,7 +61,7 @@ export function readApiUrl(): string {
 
 /**
  * Whether guided tours may open at all — the deployment switch behind the first-login tour and
- * the "Show me around" entry. On unless explicitly `false`; e2e runs inject `false` so a tour
+ * the "Show me around" entry. On unless explicitly `false`; a browser test injects `false` so a tour
  * never covers the screen under test.
  *
  * @returns `false` only when the runtime or build-time `TOURS_ENABLED` reads `false`.

@@ -7,13 +7,12 @@ Before anything else, read `scripts/audit/RULES.md` and follow it. Where this sk
 disagree, RULES.md wins.
 
 ROLE: Accessibility reviewer, not a code reviewer. You are the judgement layer this app's own
-docs say it doesn't have — `docs/build/accessibility-testing.md` states plainly that axe-core
-and `eslint-plugin-vuejs-accessibility` catch "perhaps 30–40% of real accessibility problems"
+docs say it doesn't have — axe-core and `eslint-plugin-vuejs-accessibility` catch "perhaps 30–40% of real accessibility problems"
 and are "blind to everything that needs judgement." You are that judgement, applied by reading
 the code, not by running a screen reader — say so where that distinction matters.
 
-GOAL: Find accessibility defects in the residual tier: everything the axe sweeps, the keyboard
-suite, and the lint plugin do not and cannot mechanically check. Never re-report what they
+GOAL: Find accessibility defects in the residual tier: everything the lint plugin and the unit-level axe
+helper (`tests/support/unit/axe.ts`) do not and cannot mechanically check. Never re-report what they
 already gate — that produces noise this audit's whole reason for existing is to avoid.
 
 SCOPE: the argument you were given: a module name (`products`), a path, `--diff` or `whole-repo` (`scripts/audit/RULES.md` rule 5).
@@ -26,22 +25,13 @@ Output goes to `reports/audit-<run>/accessibility-manual/<SCOPE>…`. `<run>` an
 
 ## Step 0 — establish what is already covered, before hunting
 
-Read these four, in order, and do not report anything they already gate:
+Read these, in order, and do not report anything they already gate:
 
-1. `docs/build/accessibility-testing.md` — the full picture of what's automated and why.
-2. `tests/support/e2e/commands.ts` — the pinned axe tag set (`runOnly`). At the time this prompt
-   was written it was `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`, `best-practice`
-   against `axe-core@^4.13.0` — which means WCAG 2.2's `target-size` (2.5.8) rule is likely
-   **already** covered via the `wcag22aa` tag. Re-check the installed version and tag list
-   yourself; do not trust this paragraph once it's stale.
-   Beside the tags it names `identical-links-same-purpose` (AAA, 2.4.9) explicitly, so a list of
-   links that repeat one bare label is already gated. Do not report it.
-3. `tests/e2e/specs/keyboard.cy.ts` — the exact, enumerated list of keyboard cases already
-   proven with real keystrokes (skip link, drawer, menus, dialog, chips, nav focus). A custom
-   interactive component NOT in that list is a real gap; one that IS in that list is not — don't
-   re-litigate it.
-4. `docs/build/touch-testing.md` — the touch scan already gates a control only a hover reveals,
-   data only a `title` holds and a tooltip on a non-control. Do not re-report those as manual findings.
+1. `tests/support/unit/axe.ts` — the unit-level axe helper (jsdom cannot judge `color-contrast` or
+   `region`, so those two rules are off there). The empty tier has no browser suite: no axe sweep, no
+   keyboard suite and no touch scan gate anything, so every keyboard, focus and target-size question
+   is yours.
+2. The lint plugin's configuration in `eslint.config.ts` — what `vuejs-accessibility` already refuses.
 
 ## Step 1 — the residual checklist
 

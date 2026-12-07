@@ -64,7 +64,6 @@ flowchart LR
     GEN --> STORES["Pinia stores"]
     STORES --> VIEWS["Views"]
     VIEWS --> ROUTER["Vue Router<br/>locale-prefixed"]
-    DEMO["Backend demo profile<br/>in-memory, seeded"] -.->|"dev / e2e"| STORES
 
     classDef spec fill:#dcfce7,stroke:#16a34a,color:#111827;
     classDef gen fill:#fef3c7,stroke:#d97706,color:#111827;
@@ -84,10 +83,9 @@ Four ideas carry the whole repository:
    navigation, locales, response schemas — in one typed object.
    `src/modules.ts` lists them. Adding a domain is one folder plus one line; removing it is
    `rm -rf` plus that line.
-3. **The backend is the paired half.** The app is built against it and tested against the real thing:
-   its demo profile is the lightest way to have one.
-4. **The tests are part of the boilerplate.** Unit, component, e2e, accessibility, visual
-   regression, property and mutation testing are all wired and all run.
+3. **The backend is the paired half.** The app is built against it and run against the real thing.
+4. **The tests are part of the boilerplate.** Unit, component, property and mutation testing are wired and run.
+   The empty tier has no browser suite.
 
 ---
 
@@ -119,17 +117,14 @@ The tiers and the folder map live in [`docs/understand/layers.md`](docs/understa
 ## Before you commit
 
 ```bash
-npm run complete    # lint + spec lint + contract identity + format + build + unit + e2e
+npm run complete    # lint + spec lint + contract identity + format + build + unit
 ```
 
 The full gate. The pre-commit hook (also run on a conflict-free merge) fixes lint and formatting on the staged files, then runs a faster subset,
-`check`, `type-check-only` and `test:unit` (no build or Cypress). A lane merges on `npm run complete:light:fix`; run this one on main at the checkpoints; CI is authoritative. It takes **around ten minutes**,
-mostly Cypress — start it and go do something else. `npm run complete:fix` is the same gate with lint and formatting fixed
+`check`, `type-check-only` and `test:unit` (no build). A lane merges on `npm run complete:light:fix`; run this one on main at the checkpoints; CI is authoritative. It takes **a couple of minutes**. `npm run complete:fix` is the same gate with lint and formatting fixed
 rather than reported.
 
-Two suites sit outside it: the live-backend e2e run (`npm run test:e2e:live`), which needs the
-paired API up, and pixel diffing, which answers to the machine that took the snapshots and so runs
-only in its pinned CI image (`visual.yml`).
+Mutation testing sits outside it (`npm run test:mutation`, nightly in CI).
 See [Test timings](./docs/build/testing-and-docs-gates.md#test-timings) for what each layer costs.
 
 ---

@@ -34,11 +34,11 @@ const isSelfContained = (source: string) => /^(?:[a-z][\d+.a-z-]*:|\/\/)/i.test(
  * relative to the API host — `/images/<hash>.png`. Handed to `<img src>` unchanged, the browser
  * resolves it against the page's own origin, which is the FRONTEND: with `VITE_API_URL` pointing
  * at another host (the default: :8080 here, :3000 there) and no dev proxy, every stored image is a
- * 404 that shows as a broken icon and nothing else. The e2e suite could not see it either, because
- * asserting on the `src` attribute asserts the string, never that a byte arrived.
+ * 404 that shows as a broken icon and nothing else. A test that asserts on the `src` attribute cannot see it either: it
+ * asserts the string, never that a byte arrived.
  *
  * The prefix is read off the axios instance rather than from `import.meta.env`, so it follows the
- * client — including the e2e shard runner's `__APP_CONFIG` override, which is a runtime value no
+ * client — including the container's `__APP_CONFIG` override, which is a runtime value no
  * build-time env read can see.
  *
  * @param source - The record's `imageUrl`, or an object URL, or nothing.

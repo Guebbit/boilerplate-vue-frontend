@@ -32,8 +32,6 @@ Read, in order, and build an **exclusion list** from them. Write it at the top o
 2. `docs/build/design-lint.md`: the class lint (arbitrary values, `vh`, `white`/`black`, z-index
    classes, hover-only), `local/theme-token`, and the stylesheet specs.
 3. `tests/cross-cutting/design-tokens.spec.ts`: colour literals, theme names, breakpoints in CSS.
-4. `docs/build/layout-sweep.md`: a fixed size that really overflows is the sweep's finding.
-5. `docs/build/touch-testing.md`: a `title`-only hint on a rendered page is the touch scan's.
 
 Do not trust a number or a list in this prompt once it is stale: re-read the page.
 
@@ -66,7 +64,7 @@ A floor, not a ceiling. Add an item (`+ name — anchor`) if it names its anchor
 | C6   | **Is any declaration dead?** It sets what is already set, or overrides a property the target never sets.                                                                                                                                                                                                     | Vuetify CSS source (`node_modules/vuetify/lib/components/**.css`)                |
 | C7   | **Does a utility fight a Vuetify component where the scanner cannot see it?** `:class` bindings, class maps in scripts, utilities on a component with no matching prop (a `min-h-11` on `v-chip`: the precedent is `useTouchFriendlySize`).                                                                  | precedent / named rule                                                           |
 | C8   | **Does `:deep` reach into a child we own** (fix the child: a prop or a slot class) or into Vuetify (a prop, a slot or `defaults`)?                                                                                                                                                                           | https://vuejs.org/api/sfc-css-features.html                                      |
-| C9   | **Does a tooltip (`v-tooltip`) hold information nothing visible repeats?** The scanner sees native `title` only.                                                                                                                                                                                             | CLAUDE.md § UI and design; `docs/build/touch-testing.md`                         |
+| C9   | **Does a tooltip (`v-tooltip`) hold information nothing visible repeats?** The scanner sees native `title` only.                                                                                                                                                                                             | CLAUDE.md § UI and design                                                        |
 
 ## Step 3 — freeze
 

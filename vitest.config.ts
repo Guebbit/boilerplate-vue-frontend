@@ -3,9 +3,8 @@
  *
  * ── Where each layer runs, so this file is not mistaken for the whole story ──────────────────
  * Vitest owns everything that can run in jsdom: pure functions, stores, composables, and single
- * components mounted with @vue/test-utils. Anything needing a real browser, a service worker or a
- * navigation belongs to Cypress (`cypress.config.ts`), and mutation testing merges its own
- * overrides on top of this file (`vitest.config.mutation.ts`).
+ * components mounted with @vue/test-utils. The tier has no browser suite, and mutation testing
+ * merges its own overrides on top of this file (`vitest.config.mutation.ts`).
  *
  * ── Vitest does NOT type-check ───────────────────────────────────────────────────────────────
  * A spec that fails to compile can still pass here, because the transform strips types without
@@ -98,11 +97,6 @@ export default mergeConfig(
             // `rm -rf src/modules/<name>` takes its tests with it; everything that belongs to no
             // single domain — app, kernel, ui, infrastructure, cross-cutting sweeps — stays
             // central under `tests/unit/` and `tests/cross-cutting/`.
-            //
-            // The e2e suite makes the same split for the same reason, so `src/modules/*/tests/`
-            // holds both kinds. Only the `.spec.ts` half is this project's: the `e2e/` subfolder
-            // is Cypress', claimed by `tsconfig.cypress.json` and excluded by
-            // `tsconfig.vitest.json`. The glob below already draws that line.
             include: [
                 'tests/unit/**/*.spec.ts',
                 'tests/cross-cutting/**/*.spec.ts',

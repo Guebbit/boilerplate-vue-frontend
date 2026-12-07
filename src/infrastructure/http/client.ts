@@ -36,9 +36,7 @@ export const instance = axiosClient.create({
 });
 
 /**
- * Prefix of every relative call; an absolute URL ignores it. The e2e shard runner sets
- * `window.__APP_CONFIG.API_URL` before the app boots (see `tests/support/e2e/commands.ts`'s
- * `visit` overwrite) — each shard owns its own demo backend, and one built bundle cannot bake four
- * URLs. Outside e2e, a running container's own `config.js` wins the same way.
+ * Prefix of every relative call; an absolute URL ignores it. A running container's own `config.js`
+ * (`window.__APP_CONFIG.API_URL`) wins over the build-time value, so one built bundle serves any API.
  */
 instance.defaults.baseURL = readApiUrl();

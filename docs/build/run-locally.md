@@ -81,11 +81,10 @@ always be **host** ports (`http://localhost:3000`), never compose service names.
 This repo owns the **`8080–8099`** block; the paired backend owns **`3000–3099`**. Keeping the two
 disjoint is what lets both stacks be up at once.
 
-| Service                  | Host port | Where it is set                                     |
-| ------------------------ | --------- | --------------------------------------------------- |
-| Vite dev server          | `8080`    | `VITE_APP_PORT` — host and compose alike            |
-| e2e vite server          | `8085`    | `test:e2e*` scripts + `cypress.config.ts` `baseUrl` |
-| Docs (VitePress + Nginx) | `8090`    | `VITE_DOCS_PORT`                                    |
+| Service                  | Host port | Where it is set                          |
+| ------------------------ | --------- | ---------------------------------------- |
+| Vite dev server          | `8080`    | `VITE_APP_PORT` — host and compose alike |
+| Docs (VitePress + Nginx) | `8090`    | `VITE_DOCS_PORT`                         |
 
 New services belong inside `8080–8099`.
 
@@ -107,17 +106,13 @@ port pointing at nothing.
 ## The one command before you commit
 
 ```bash
-npm run complete    # lint + spec lint + contract identity + format check + build + unit + e2e
+npm run complete    # lint + spec lint + contract identity + format check + build + unit
 ```
 
 The pre-commit hook (also run on a conflict-free merge, by `pre-merge-commit`, which refuses when the gate staged fixes: `git commit --no-edit` concludes that merge with them) fixes lint and formatting on the staged files and commits the fixes, then runs a faster subset,
-`check`, `type-check-only` and `test:unit`: every static check, `vue-tsc` and the unit suite, but no build or Cypress.
+`check`, `type-check-only` and `test:unit`: every static check, `vue-tsc` and the unit suite, but no build.
 A lane merges on `npm run complete:light:fix`; the full `complete` runs on main at the checkpoints; CI on push is authoritative. Its mutating twin, `npm run complete:fix`, fixes lint and formatting instead of
 reporting them.
-
-::: warning It is slow — around ten minutes
-Most of that is the two Cypress runs. Start it and do something else; do not sit and watch it.
-:::
 
 The spec-identity check inside it compares the shared contract files against the paired backend. It
 **skips** when that checkout is not on disk, so a half-cloned pair can still commit — set
@@ -127,9 +122,6 @@ is fatal instead, because there it means the workflow is misconfigured.
 Deliberately outside that gate:
 
 ```bash
-npm run test:e2e:live         # the suite against a real backend
-npm run test:e2e:visual       # pixel diffing — meant for the pinned CI image; see visual-regression.md
-
 npm run test:unit             # fast — the jsdom suite alone
 npm run test:mutation         # Stryker; nightly in CI, by hand when you want it
 ```
@@ -174,7 +166,7 @@ flowchart LR
 - **A tier-image registry** (optional): `publish-image` in `ci.yml` pushes the repository's image, where
   `PUBLISH_IMAGE` is `true`, once the repository variables `IMAGE_REGISTRY` and `IMAGE_REGISTRY_USER` and the
   secret `IMAGE_REGISTRY_TOKEN` exist; without `IMAGE_REGISTRY` it is skipped. How it runs: [Releasing](./releasing.md#tier-images).
-- **The paired backend**: `ci.yml` and `visual.yml` check out `Guebbit/boilerplate-node-backend`
+- **The paired backend**: `ci.yml` checks out `Guebbit/boilerplate-node-backend`
   unless the repository variable `SPEC_SIBLING_REPO` names another. A private backend also needs a
   `SPEC_SIBLING_TOKEN` secret that can read it.
 
@@ -188,7 +180,6 @@ for each row, in its "Start a New Project" page.
 | Understand the folder layout             | [Modules](../understand/modules.md), [Layers](../understand/layers.md) |
 | Add or remove a domain                   | [Adding & Removing a Module](./module-lifecycle.md)                    |
 | Change an endpoint or a payload          | [OpenAPI Workflow](./openapi-workflow.md)                              |
-| Know what dev and e2e run against        | [The demo profile](./demo-profile.md)                                  |
 | Understand routes, guards and access     | [Sitemap & Access Control](../understand/sitemap.md)                   |
 | Find out what a dependency is doing here | [Tools Explained](../understand/tools-explained.md)                    |
 | Look up a script                         | [Package Scripts](../reference/package-scripts.md)                     |

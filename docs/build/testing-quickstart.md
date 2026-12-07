@@ -27,10 +27,6 @@ know _which domain_, the third line is the one.
 | `test:unit -- <path>`          | Did I break the module I'm editing?                       | —                 |
 | `test:unit`                    | Did I break a unit anywhere?                              | ✅                |
 | `test:unit:ci` + `test:report` | Which module owns the failure, and where did the time go? | ✅ (prints in CI) |
-| `test:e2e`                     | Does the app work against the real API?                   | ✅                |
-| `test:e2e:serial`              | …just this one spec?                                      | —                 |
-| `test:e2e:live`                | Does the app agree with the **real backend**?             | ✅ (CI job)       |
-| `test:e2e:visual`              | Does it still _look_ right?                               | ❌ by design      |
 | `test:mutation`                | Do the tests **notice** when the source is wrong?         | ❌ nightly        |
 | `complete`                     | All of the gate, in CI's order                            | —                 |
 
@@ -46,14 +42,6 @@ log and the JSON report) in one vitest invocation. Reach for the individual comm
 ```bash
 npm run test:unit -- src/modules/notes
 npm run test:unit -- src/modules/notes/tests/publication.spec.ts
-```
-
-**One e2e spec** — via `E2E_SPEC`, because `start-server-and-test` takes exactly three arguments
-and an appended one lands in the wrong place:
-
-```bash
-E2E_SPEC=src/modules/notes/tests/e2e/note.cy.ts npm run test:e2e:serial
-E2E_SPEC='src/modules/*/tests/e2e/a11y.cy.ts' npm run test:e2e:serial
 ```
 
 **Watch mode** — the runners' own flags, no script needed:
@@ -87,65 +75,20 @@ npx vitest src/modules/notes        # watches one module
 
 It needs a JSON report to read, which `test:unit:ci` produces.
 
-**A failing e2e shard** writes its full Cypress output to `reports/e2e/shard-<n>.log`. Read that
-before anything else; the terminal copy can be truncated, the file cannot.
-
-## The three e2e profiles
-
-| Profile    | Backend                                 | Command           | What it proves                                                              |
-| ---------- | --------------------------------------- | ----------------- | --------------------------------------------------------------------------- |
-| **demo**   | the real API, in-memory (one per shard) | `test:e2e`        | The app works, flows included, against known seeds. Fast                    |
-| **live**   | the real API, fully composed            | `test:e2e:live`   | Everything the demo profile disables: real cache, real broker, real network |
-| **visual** | the real API, in-memory                 | `test:e2e:visual` | The pages still look right. Answers to the machine that recorded them       |
-
-Both functional profiles run the real backend — see [The demo profile](./demo-profile.md) — so there
-is no imitation left to disagree with it.
-
 ## Per-module suites
 
-Three kinds of spec live inside a module, so deleting the module deletes them:
+A module's unit specs live inside it, so deleting the module deletes them:
 
 ```
 src/modules/notes/tests/
   provided.spec.ts           unit — vitest
   publication.spec.ts        unit
   record-targets.spec.ts     unit
-  e2e/note.cy.ts             functional e2e — in the gate
-  e2e/a11y.cy.ts             accessibility sweep — in the gate
-  e2e/note.visual.cy.ts      visual regression — NOT in the gate
-  e2e/__snapshots__/*.png    its baselines
 ```
 
-A module that serves routes **must** have an a11y.cy.ts —
-the a11y-coverage spec fails if it does not. Modules that serve no page
-(a headless module) are exempt, because there is nothing to audit.
-
-Adding a screen to either sweep is a line, not a file:
-
-```ts
-sweepA11y('note', [['list', '/en/notes']], 'editor');
-sweepVisual('note', [['list', '/en/notes', '#notes-list-page']], 'editor');
-```
-
-## Updating a visual baseline
-
-```bash
-npm run test:e2e:visual            # compare; a failure writes a diff to reports/visual-diff/
-npm run test:e2e:visual:update     # re-record, AFTER looking at the diff
-E2E_GREP_TAGS=@visual-phone npm run test:e2e:visual:update   # only the phone images
-```
-
-Baselines are recorded only inside the pinned image, never on a host: see [Visual Regression](./visual-regression.md#re-recording-the-baselines).
-
-Look at the diff image first. Re-recording without looking is the one thing that makes this suite
-worthless — the new baseline goes into the pull request as an image, and that is where it gets
-reviewed.
+The tier has no browser suite, so there is no a11y sweep or visual baseline to add.
 
 ## Related
 
 - [Testing](./testing-and-docs.md) — the layers and why each exists
-- [The demo profile](./demo-profile.md) — the backend dev and e2e run against
-- [Live E2E](./live-e2e.md) — the authoritative profile
-- [Visual Regression](./visual-regression.md)
-- [Accessibility Testing](./accessibility-testing.md)
 - [Mutation Testing](./mutation-testing.md)

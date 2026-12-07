@@ -37,7 +37,7 @@ export interface FocusTooltip {
  *
  * Opening mirrors the `:focus-visible` check Vuetify's own `open-on-focus` makes, but skips the
  * 50 ms "reopen lock" that wiring keeps after the last close: Tab away and Shift+Tab back inside
- * that window (routine under e2e CPU contention) would drop the reopen.
+ * that window (routine under CPU contention) would drop the reopen.
  * https://github.com/vuetifyjs/vuetify/blob/v4.1.5/packages/vuetify/src/components/VOverlay/useActivator.ts
  *
  * Closing is deferred one task, and that delay is the point. While a `blur` event is being

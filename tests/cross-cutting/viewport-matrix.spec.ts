@@ -1,5 +1,5 @@
 /**
- * The device sizes the browser suites lay the app out at come from ONE module,
+ * The device sizes the design audit lays the app out at come from ONE module,
  * `scripts/e2e/viewports.ts`, and every other file asks it by name.
  *
  * A size typed twice drifts: the matrix says 390 wide, a spec says 375, and a layout bug that
@@ -18,9 +18,6 @@ const ROOT = process.cwd();
 
 /** The one module allowed to type a size. */
 const MATRIX_FILE = 'scripts/e2e/viewports.ts';
-
-/** The one file allowed to call `cy.viewport`. */
-const SEAM_FILE = 'tests/support/e2e/apply-viewport.ts';
 
 /** This spec names the patterns it forbids, so it cannot be scanned for them. */
 const THIS_FILE = 'tests/cross-cutting/viewport-matrix.spec.ts';
@@ -44,20 +41,12 @@ const sources = (directory: string): string[] =>
     });
 
 /**
- * Where a browser suite or a report tool could set a size. Unit specs are left out: a size there
- * is fixture data for a function under test, not a device the app is laid out at.
+ * Where a report tool could set a size. Unit specs are left out: a size there is fixture data
+ * for a function under test, not a device the app is laid out at.
  */
-const SCANNED = [
-    ...sources('tests/e2e'),
-    ...sources('tests/support/e2e'),
-    ...sources('tests/support/lighthouse'),
-    ...sources('scripts/e2e'),
-    ...sources('scripts/lighthouse'),
-    ...readdirSync(path.join(ROOT, 'src/modules')).flatMap((name) =>
-        sources(`src/modules/${name}/tests`).filter((file) => file.includes('/e2e/'))
-    ),
-    'cypress.config.ts'
-].filter((file) => ![MATRIX_FILE, THIS_FILE].includes(file));
+const SCANNED = [...sources('scripts/e2e'), ...sources('scripts/audit')].filter(
+    (file) => ![MATRIX_FILE, THIS_FILE].includes(file)
+);
 
 /** The files in {@link SCANNED} whose text matches `pattern`. */
 const filesMatching = (pattern: RegExp): string[] =>
@@ -66,16 +55,12 @@ const filesMatching = (pattern: RegExp): string[] =>
 describe('the viewport matrix', () => {
     it('scans enough files for the checks below not to be vacuous', () => {
         expect(SCANNED.length).toBeGreaterThan(0);
-        expect(SCANNED).toContain('tests/support/e2e/a11y-sweep.ts');
+        expect(SCANNED).toContain('scripts/audit/design-manual/scripts/capture.ts');
     });
 
     it('is the only place a size is typed', () => {
         expect(filesMatching(SIZE_LITERAL)).toEqual([]);
         expect(filesMatching(SIZE_PAIR)).toEqual([]);
-    });
-
-    it('is applied through one seam: cy.viewport( is called nowhere else', () => {
-        expect(filesMatching(/\bcy\.viewport\(/).filter((file) => file !== SEAM_FILE)).toEqual([]);
     });
 
     it('keeps report-only sizes out of the swept matrix', () => {

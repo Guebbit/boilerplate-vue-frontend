@@ -3,23 +3,19 @@
 # generated-types freshness, spec identity, docs references, `vue-tsc`) plus the unit suite.
 # The backend lints the contract; the frontend only verifies its copy is identical.
 #
-# Left out (CI on push runs all of it). A lane merges on `complete:light:fix` plus every Cypress spec it
-# adds or changes, run by file; the full `npm run complete` runs on main at the checkpoints:
+# Left out (CI on push runs all of it). A lane merges on `complete:light:fix`; the full
+# `npm run complete` runs on main at the checkpoints:
 #
-# - the Vite build and Cypress e2e against the demo dataset — most of the full gate's minutes;
+# - the Vite build and the docs build — most of the full gate's minutes;
 #
-# `test:e2e:live` is NOT here, and it is the gate that actually proves behaviour — it needs the
-# paired backend, a Mongo and a Redis, so it runs in CI as a required job instead. A green commit
-# hook is not a claim that this frontend agrees with that backend; the PR is.
+# A green commit hook is not a claim that this frontend agrees with the paired backend; the PR is.
 #
 # The spec-identity check SKIPS rather than fails when the paired backend is not on disk, so a
 # half-cloned pair can still commit. It stays fatal under CI, where a missing sibling means the
 # workflow is misconfigured rather than absent.
 #
-# Deliberately not here, and run by hand for the occasions that want them: `test:mutation`
-# (re-executes the unit suite once per mutant — nightly in CI), and `test:e2e:live`
-# (needs the paired backend up). Pixel diffs answer to the machine that took them,
-# so they run only in the pinned image of `visual.yml`.
+# Deliberately not here, and run by hand for the occasions that want it: `test:mutation`
+# (re-executes the unit suite once per mutant — nightly in CI).
 #
 # Lint and format FIX the STAGED files only, and lint-staged stages the fixes (`.lintstagedrc.json`:
 # `eslint --fix`, then `prettier --write`). Over the whole tree, a peer's unrelated dirty file would

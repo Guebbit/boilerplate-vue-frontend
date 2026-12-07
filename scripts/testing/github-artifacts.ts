@@ -1,7 +1,7 @@
 /**
  * @module
  * Which uploaded artifact a `pull-*` script downloads: the newest unexpired one of a name, from a
- * run on `main`. Shared by the mutation report and the Lighthouse baseline.
+ * run on `main`. Used by the mutation report.
  *
  * Pure: `pull-artifact.ts` does the GitHub calls and the file writes.
  * @see docs/build/mutation-testing.md#the-nightly-holds-no-write-access

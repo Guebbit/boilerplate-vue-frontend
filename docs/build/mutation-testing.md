@@ -112,9 +112,9 @@ The source on disk is never left mutated: Stryker works in a throwaway copy.
 
 Stryker generates the mutants and drives Vitest through `@stryker-mutator/vitest-runner`. `stryker.config.json` holds `coverageAnalysis: "perTest"` (run only the covering tests per mutant) and the `mutate` list. Results land in `reports/mutation/mutation.json`; see [Which file is what](#which-file-is-what).
 
-## Why the e2e suite is not mutated
+## Why only Vitest is mutated
 
-Stryker drives **Vitest only** (`vitest.config.mutation.ts`). The Cypress e2e suite is not part of a mutation run and cannot be: it needs a dev server and a browser, so a single mutant would cost minutes rather than milliseconds.
+Stryker drives **Vitest only** (`vitest.config.mutation.ts`); the tier has no other suite.
 
 That is why `.vue` files are not in `mutate` yet either — see [Scope](#scope-—-what-is-mutated).
 
@@ -160,7 +160,7 @@ git diff mutation-baseline.json
 
 ## A red night tells someone
 
-`mutation-notify` in `mutation.yml` opens one issue, labelled `ci-red:mutation:<branch>`, when the scheduled run fails or is cancelled by its 60-minute timeout, and the next green run closes it ([how](./live-e2e.md#a-red-nightly-tells-someone)). The issue names the run and the failed jobs. `dryRunTimeoutMinutes` is 20 in `stryker.config.json`: Stryker's default of 5 minutes kills the initial test run on a runner before any mutant is tried.
+`mutation-notify` in `mutation.yml` opens one issue, labelled `ci-red:mutation:<branch>`, when the scheduled run fails or is cancelled by its 60-minute timeout, and the next green run closes it. The issue names the run and the failed jobs. `dryRunTimeoutMinutes` is 20 in `stryker.config.json`: Stryker's default of 5 minutes kills the initial test run on a runner before any mutant is tried.
 
 ## Concurrency
 
@@ -245,7 +245,7 @@ After that the rule is: raise `break` when a score **sustains** a higher band; n
 | `scripts/mutation/pull-report.ts`     | `npm run test:mutation:pull` — the newest nightly's report, the baseline recorded from it |
 | `scripts/mutation/overlay.ts`         | A partial run laid over the report on disk, and its page redrawn                          |
 | `scripts/testing/github-artifacts.ts` | Which uploaded artifact that is: the newest unexpired one from a run on `main`            |
-| `scripts/testing/pull-artifact.ts`    | The `gh` calls behind it, shared with the Lighthouse baseline pull                        |
+| `scripts/testing/pull-artifact.ts`    | The `gh` calls behind it                                                                  |
 | `.github/workflows/mutation.yml`      | Nightly schedule + dispatch, read-only; uploads the report                                |
 | `reports/mutation/index.html`         | Human-readable report, drawn from `mutation.json`                                         |
 | `reports/mutation/mutation.json`      | The source: every mutant, per-test results — [which file is what](#which-file-is-what)    |

@@ -50,8 +50,7 @@ is the one flag every dialog binds so it fills the screen below 600 px.
 
 `use-return-focus.ts` hands focus back to the control that opened a dialog once it closes. A dialog
 with no `activator` has nobody for Vuetify to return focus to, so Escape would otherwise drop a
-keyboard user on the page body; every dialog calls it with its open flag, and the
-[FR12 journey](./tests-e2e.md#journeys-—-stories-that-cross-modules) proves it end to end.
+keyboard user on the page body; every dialog calls it with its open flag.
 
 `use-leave-guard.ts` stops a half-typed record form being thrown away: the router's leave hook asks
 through the confirm dialog ("Leave / Stay"), and a tab close or reload gets the browser's own
@@ -66,17 +65,17 @@ ships a `theme-color` pair keyed to the OS preference; this writes the active Vu
 
 ## Organisms
 
-| File                                    | What it is                                                                                                                                                                             | Read next                                                  |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `src/ui/organisms/DataTable.vue`        | The list surface every admin screen uses: columns declared as data, with server sorting (`serverSortKeys`), loading and pagination wired in.                                           | —                                                          |
-| `src/ui/organisms/ItemDetailLayout.vue` | The shared skeleton for entity detail and edit pages. What keeps detail screens looking like one app.                                                                                  | —                                                          |
-| `src/ui/organisms/ItemDetailHero.vue`   | The header band of that skeleton: title, subtitle, actions.                                                                                                                            | [UI Kit](./src-ui.md)                                      |
-| `src/ui/organisms/CardDetail.vue`       | A card presenting one entity's fields; with `title`/`subtitle`/`#title-actions` it opens with the page heading.                                                                        | [UI Kit](./src-ui.md)                                      |
-| `src/ui/organisms/CardInfo.vue`         | A gradient tile keyed to the theme accent, for summary panels; pages mount it through `RecordAsideCard`.                                                                               | [UI Kit](./src-ui.md)                                      |
-| `src/ui/organisms/RecordAsideCard.vue`  | The right-hand summary card of a detail or edit page: an accent tile plus labelled rows the caller supplies.                                                                           | [UI Kit](./src-ui.md)                                      |
-| `src/ui/organisms/CardMaterialStat.vue` | A statistic tile with a coloured top border keyed to the theme accent.                                                                                                                 | —                                                          |
-| `src/ui/organisms/DialogHost.vue`       | Renders the head of the confirmation queue and answers it, with the question's link and note when it has them. Mounted once by the layout; every `confirm()` in the app resolves here. | [Accessibility testing](../build/accessibility-testing.md) |
-| `src/ui/organisms/TranslationTabs.vue`  | The per-locale tab bar shared by the create/edit forms of a translatable record — open tabs, an "add language" picker, per-tab remove and error badges.                                | [UI Kit](./src-ui.md)                                      |
+| File                                    | What it is                                                                                                                                                                             | Read next             |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `src/ui/organisms/DataTable.vue`        | The list surface every admin screen uses: columns declared as data, with server sorting (`serverSortKeys`), loading and pagination wired in.                                           | —                     |
+| `src/ui/organisms/ItemDetailLayout.vue` | The shared skeleton for entity detail and edit pages. What keeps detail screens looking like one app.                                                                                  | —                     |
+| `src/ui/organisms/ItemDetailHero.vue`   | The header band of that skeleton: title, subtitle, actions.                                                                                                                            | [UI Kit](./src-ui.md) |
+| `src/ui/organisms/CardDetail.vue`       | A card presenting one entity's fields; with `title`/`subtitle`/`#title-actions` it opens with the page heading.                                                                        | [UI Kit](./src-ui.md) |
+| `src/ui/organisms/CardInfo.vue`         | A gradient tile keyed to the theme accent, for summary panels; pages mount it through `RecordAsideCard`.                                                                               | [UI Kit](./src-ui.md) |
+| `src/ui/organisms/RecordAsideCard.vue`  | The right-hand summary card of a detail or edit page: an accent tile plus labelled rows the caller supplies.                                                                           | [UI Kit](./src-ui.md) |
+| `src/ui/organisms/CardMaterialStat.vue` | A statistic tile with a coloured top border keyed to the theme accent.                                                                                                                 | —                     |
+| `src/ui/organisms/DialogHost.vue`       | Renders the head of the confirmation queue and answers it, with the question's link and note when it has them. Mounted once by the layout; every `confirm()` in the app resolves here. | —                     |
+| `src/ui/organisms/TranslationTabs.vue`  | The per-locale tab bar shared by the create/edit forms of a translatable record — open tabs, an "add language" picker, per-tab remove and error badges.                                | [UI Kit](./src-ui.md) |
 
 ## The dialog store
 
@@ -84,9 +83,9 @@ The one non-component in this tier, and it earns the place: `globalThis.confirm(
 themeable, queued promise. It knows no domain and imports no Vuetify — the copy arrives already
 translated, so the store holds a queue and the promises and nothing else.
 
-| File               | What it is                                                                                                                                                                                                                                                              | Read next                                                  |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `src/ui/dialog.ts` | The confirmation queue: `confirm(request)` resolves `true` or `false`, questions queue rather than replace, and `DialogHost.vue` above renders them. A request may carry one `link` and a note, opened in a new tab, shown outside the text the dialog is described by. | [Accessibility testing](../build/accessibility-testing.md) |
+| File               | What it is                                                                                                                                                                                                                                                              | Read next |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| `src/ui/dialog.ts` | The confirmation queue: `confirm(request)` resolves `true` or `false`, questions queue rather than replace, and `DialogHost.vue` above renders them. A request may carry one `link` and a note, opened in a new tab, shown outside the text the dialog is described by. | —         |
 
 ## Vuetify
 

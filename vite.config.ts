@@ -27,7 +27,7 @@ export default defineConfig(({ mode }) => ({
         // `loadEnv` reads both `.env` and `process.env`, so this works on the host and in the
         // container, where compose injects VITE_APP_PORT.
         //
-        // A `--port` on the command line still wins — the e2e scripts rely on that to run on 8085.
+        // A `--port` on the command line still wins.
         port: Number(loadEnv(mode, process.cwd(), 'VITE_').VITE_APP_PORT) || 8080,
         // Fail instead of silently hopping to the next free port: a hop would leave the
         // container publishing a port nothing listens on, which is invisible until a
@@ -35,8 +35,7 @@ export default defineConfig(({ mode }) => ({
         strictPort: true,
         // Pre-transform the route entry points at server start instead of on first visit — `vite
         // dev` otherwise compiles a route the first time a browser asks for it, so the first click
-        // pays for a build. Only used by the human-driven dev loop now (`npm run dev`,
-        // `test:e2e:dev`); every headless e2e script builds once and serves with `vite preview`.
+        // pays for a build. Only used by the human-driven dev loop (`npm run dev`).
         //
         // Route views only — warming every file would just move the whole compile into startup.
         warmup: {

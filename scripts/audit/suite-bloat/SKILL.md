@@ -79,7 +79,6 @@ Rules:
   audit, say so at the top of the report and downgrade every verdict to
   "unverified". A guess here deletes real coverage.
 - A rule the contract states is never bloat while this test is its only owner. When a cross-cutting
-  sweep (axe `a11y-coverage`, the layout sweep) pins the same rule on the same view with an equal or
-  stronger assertion, the per-view copy is redundant unless it checks more than the sweep does
-  (`docs/build/accessibility-testing.md`).
+  sweep pins the same rule on the same view with an equal or stronger assertion, the per-view copy
+  is redundant unless it checks more than the sweep does.
 - `reports/` is gitignored. These files are working evidence, not deliverables.

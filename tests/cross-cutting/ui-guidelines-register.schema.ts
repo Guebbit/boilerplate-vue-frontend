@@ -9,7 +9,7 @@
 import { z } from 'zod';
 
 /** How a row is checked. `excluded` is a rule the audit must not flag. */
-export const CHECKS = ['eslint', 'vitest', 'cypress', 'audit', 'excluded'] as const;
+export const CHECKS = ['eslint', 'vitest', 'audit', 'excluded'] as const;
 
 /** One row of the register. */
 export const registerRowSchema = z.strictObject({
@@ -21,7 +21,7 @@ export const registerRowSchema = z.strictObject({
     rule: z.string().min(1),
     check: z.enum(CHECKS),
     /**
-     * `eslint`: a rule id. `vitest` and `cypress`: a repo file. `audit`: `<audit>:<item>`.
+     * `eslint`: a rule id. `vitest`: a repo file. `audit`: `<audit>:<item>`.
      * `excluded`: the reason the rule is not applied.
      */
     where: z.string().min(1),

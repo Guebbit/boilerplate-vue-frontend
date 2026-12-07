@@ -86,8 +86,8 @@ registerAuditFlags(collectModuleAuditFlags(enabledModules));
 registerEventTargets(collectModuleEventTargets(enabledModules));
 
 /**
- * Whether this build carries the pseudo-locale `en-XA`: a development server, or an e2e build
- * (`VITE_I18N_PSEUDO=true`, set by `build:e2e` so the design capture can lay the app out in it).
+ * Whether this build carries the pseudo-locale `en-XA`: a development server, or a build made with
+ * `VITE_I18N_PSEUDO=true` (the design capture lays the app out in it).
  * Constant at build time: a production build folds it to `false`, which drops the dynamic import
  * below, and `pseudo-localization` with it, from the bundle.
  */
@@ -115,10 +115,9 @@ const registerPseudoLocale = (): Promise<void> =>
 
 /**
  * Boots the Vue application: plugin registration, mount,
- * then observability init and readiness signalling.
+ * then observability init.
  *
- * @returns A promise resolving once the app is mounted, the initial navigation
- *  has resolved and `globalThis._appReady` has been set for test runners.
+ * @returns A promise resolving once the app is mounted and the initial navigation has resolved.
  */
 const bootstrapApp = () =>
     Promise.resolve()
@@ -236,13 +235,7 @@ const bootstrapApp = () =>
              */
             useAnalyticsConsentStore().syncTracker();
 
-            return router.isReady().then(() => {
-                /**
-                 * Signal to Cypress (or any test runner) that the app is fully ready: Vue is
-                 * mounted and the initial navigation has resolved.
-                 */
-                (globalThis as typeof globalThis & { _appReady?: boolean })._appReady = true;
-            });
+            return router.isReady().then(() => undefined);
         });
 
 void bootstrapApp().catch((error) => {

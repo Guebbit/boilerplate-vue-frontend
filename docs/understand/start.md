@@ -106,27 +106,26 @@ purpose, so the next author finds what they need there instead of copying it.
 - **Contract first**: the [API section](../build/api-contracts.md) starts from [`openapi.yaml`](../build/openapi-workflow.md). Types, the axios client and Zod schemas are all generated from it — never hand-written.
 - **Stores own data**: views call composables or stores; stores call the generated API. Views stay thin.
 - **Single observability store**: [Grafana Faro and Umami](../operate/observability.md) are wired together in `src/infrastructure/observability/store.ts`; no vendor calls leak into components.
-- **The demo backend**: [the paired repo's demo profile](../build/demo-profile.md) serves dev and e2e — the real API against an in-memory, seeded database.
 - **Promise-oriented style**: prefer promise chaining over large `async`/`await` + `try/catch` blocks.
 - **Boilerplate over product detail**: examples are intentionally generic so the same shape can be reused in other variants.
 
 ## Where each topic lives
 
-| Need                                                | Go to                                                                                                       |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| **Open the code for the first time**                | **[Reading Path](./reading-path.md)**                                                                       |
-| Understand the big blocks and boundaries            | [Architecture](./architecture.md)                                                                           |
-| Read the folder-by-folder explanation               | [Layers](./layers.md)                                                                                       |
-| Understand how domains stay separable               | [Modules](./modules.md)                                                                                     |
-| Actually add or remove a domain                     | [Adding & Removing a Module](../build/module-lifecycle.md)                                                  |
-| Understand the domain-modelling stance              | [Strategic DDD](./strategic-ddd.md)                                                                         |
-| Follow one request end-to-end                       | [Request Flow](./request-flow.md)                                                                           |
-| Know what may show a spinner                        | [Loading State](./loading-state.md)                                                                         |
-| Know why a performance number never fails a build   | [Delivery performance](../build/testing-and-docs-gates.md#delivery-performance-lab-field-and-what-may-gate) |
-| See all routes and access levels at a glance        | [Sitemap & Access Control](./sitemap.md)                                                                    |
-| Know what a finger can and cannot reach             | [Design system](./design-system.md)                                                                         |
-| Know which library owns a style token               | [Design system](./design-system.md#who-owns-which-token)                                                    |
-| Know what makes a design finding a defect           | [Judging a Design](./design-judgement.md)                                                                   |
-| Know which of those attacks this app stops, and how | [Web Attack Defences](./web-attack-defences.md)                                                             |
-| Understand dependency choices                       | [Tool map](./tool-map.md)                                                                                   |
-| Change contract, types, or mocks                    | [API](../build/api-contracts.md)                                                                            |
+| Need                                                | Go to                                                                                         |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| **Open the code for the first time**                | **[Reading Path](./reading-path.md)**                                                         |
+| Understand the big blocks and boundaries            | [Architecture](./architecture.md)                                                             |
+| Read the folder-by-folder explanation               | [Layers](./layers.md)                                                                         |
+| Understand how domains stay separable               | [Modules](./modules.md)                                                                       |
+| Actually add or remove a domain                     | [Adding & Removing a Module](../build/module-lifecycle.md)                                    |
+| Understand the domain-modelling stance              | [Strategic DDD](./strategic-ddd.md)                                                           |
+| Follow one request end-to-end                       | [Request Flow](./request-flow.md)                                                             |
+| Know what may show a spinner                        | [Loading State](./loading-state.md)                                                           |
+| Know why a performance number never fails a build   | [Delivery performance](../build/testing-and-docs-gates.md#delivery-performance-what-may-gate) |
+| See all routes and access levels at a glance        | [Sitemap & Access Control](./sitemap.md)                                                      |
+| Know what a finger can and cannot reach             | [Design system](./design-system.md)                                                           |
+| Know which library owns a style token               | [Design system](./design-system.md#who-owns-which-token)                                      |
+| Know what makes a design finding a defect           | [Judging a Design](./design-judgement.md)                                                     |
+| Know which of those attacks this app stops, and how | [Web Attack Defences](./web-attack-defences.md)                                               |
+| Understand dependency choices                       | [Tool map](./tool-map.md)                                                                     |
+| Change contract, types, or mocks                    | [API](../build/api-contracts.md)                                                              |
