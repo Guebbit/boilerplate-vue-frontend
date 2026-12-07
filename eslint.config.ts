@@ -12,10 +12,12 @@ import pluginVue from 'eslint-plugin-vue';
 import pluginVueA11y from 'eslint-plugin-vuejs-accessibility';
 import pluginVitest from '@vitest/eslint-plugin';
 import pluginStylistic from '@stylistic/eslint-plugin';
+import pluginCypress from 'eslint-plugin-cypress';
 import pluginJsdoc from 'eslint-plugin-jsdoc';
 import comments from '@eslint-community/eslint-plugin-eslint-comments/configs';
 import boundaries from 'eslint-plugin-boundaries';
 import tseslint from 'typescript-eslint';
+import { ALL_SPEC_GLOBS } from './scripts/e2e/cypress-spec-globs';
 import {
     assertAcyclicModuleEdges,
     moduleDependsOn,
@@ -515,7 +517,7 @@ const unicornTuningRules = {
     // included. Vue components are the one exception, and they are PascalCase rather than
     // unchecked (see below).
     //
-    // `.spec.ts` needs no exemption: `multipleFileExtensions`
+    // `.spec.ts` / `.cy.ts` / `.visual.cy.ts` need no exemption: `multipleFileExtensions`
     // defaults on, so only the part before the FIRST dot is checked — `<name>`
     // in `<name>.spec.ts`. A spec is therefore named after the file it covers,
     // spelled identically, which is what makes the pair greppable.
@@ -813,6 +815,10 @@ export default defineConfigWithVueTs(
      */
     globalIgnores([
         'dist',
+        // The e2e bundle `npm run test:e2e` builds and serves; generated output, same as `dist`.
+        'dist-e2e',
+        // The audit build `npm run test:lighthouse` serves; generated output, same as `dist`.
+        'dist-lighthouse',
         // The built docs site and its cache; authored docs are markdown, and the VitePress
         // config is linted through the tool-config block below.
         'docs/.vitepress/dist/**',
@@ -1028,7 +1034,7 @@ export default defineConfigWithVueTs(
     },
     {
         /** `describe`/`it`/hook nesting is the test runner's shape, not logic nesting. */
-        files: ['**/tests/**'],
+        files: [...ALL_SPEC_GLOBS, '**/tests/**'],
         plugins: { local: localPlugin },
         rules: {
             'max-nested-callbacks': 'off',
@@ -1334,11 +1340,11 @@ export default defineConfigWithVueTs(
     },
 
     {
-        // Scripts print deliberately — a build script's output IS its
+        // Scripts and the Cypress config print deliberately — a build script's output IS its
         // interface, and the shard runner reports which backend a run is talking to so a failure
         // can be reproduced. Same policy as `src/infrastructure/utils/logger.ts`: exempt the boundary
         // that owns the output, rather than disabling the rule at each call.
-        files: ['scripts/**/*.ts'],
+        files: ['scripts/**/*.ts', 'cypress.config.ts'],
         rules: {
             'no-console': 'off'
         }
@@ -1397,6 +1403,7 @@ export default defineConfigWithVueTs(
     /**
      * Tests specific eslint config
      * - Unit Tests (Vitest)
+     *  - E2E Tests (Cypress)
      */
     {
         ...pluginVitest.configs.recommended,
@@ -1408,11 +1415,49 @@ export default defineConfigWithVueTs(
             'vitest/padding-around-test-blocks': 'error',
             'vitest/padding-around-describe-blocks': 'error'
         },
+        // The e2e suites and their support files are Cypress's, not Vitest's, so all three
+        // locations leave this block. A module's co-located specs are split the same way:
+        // `src/modules/*/tests/` holds both suites, and only the `.spec.ts` half is Vitest's.
+        ignores: ['tests/e2e/**/*', 'tests/support/e2e/**/*', 'src/modules/*/tests/e2e/**/*'],
         languageOptions: {
             parserOptions: {
                 projectService: false,
                 project: ['./tsconfig.vitest.json']
             }
+        }
+    },
+    {
+        ...pluginCypress.configs.recommended,
+        // Every spec Cypress may run, plus the support files they import. A spec this list does
+        // not reach falls through to the default parser, which has no project claiming it, and
+        // lints as a parse error rather than as Cypress code.
+        files: [...ALL_SPEC_GLOBS, 'tests/support/e2e/**/*.{js,ts,jsx,tsx}'],
+        languageOptions: {
+            parserOptions: {
+                projectService: false,
+                project: ['./tsconfig.cypress.json']
+            }
+        }
+    },
+    {
+        /**
+         * Cypress runs on Mocha, which neither `@vitest/eslint-plugin` (it skips these files) nor
+         * `eslint-plugin-cypress` covers: a committed `it.only` silently drops every other spec in
+         * the file, an `it.skip` hides one. Same intent as Vitest's `no-focused-tests` and
+         * `no-disabled-tests`, spelled as a property ban because Mocha's API is plain properties.
+         */
+        files: [...ALL_SPEC_GLOBS],
+        rules: {
+            'no-restricted-properties': [
+                'error',
+                ...['it', 'describe', 'context'].flatMap((object) =>
+                    ['only', 'skip'].map((property) => ({
+                        object,
+                        property,
+                        message: `${object}.${property} leaves a Cypress spec focused or disabled; remove it before committing.`
+                    }))
+                )
+            ]
         }
     }
 );

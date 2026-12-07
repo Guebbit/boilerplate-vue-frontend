@@ -2,7 +2,7 @@
  * @module
  * The browser-safe arithmetic of the design capture: where to scroll, and what is a fixed band.
  *
- * Why:  the capture runs in the browser bundle and `stitch.ts` needs `pngjs`, which
+ * Why:  `design-capture.ts` runs in the browser bundle and `stitch.ts` needs `pngjs`, which
  *       cannot load there. The numbers both halves share live here, free of any image library.
  * Pure: no Cypress, no DOM, no disk.
  */

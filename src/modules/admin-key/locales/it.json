@@ -3,5 +3,9 @@
         "page-title": "Inserisci la chiave di amministrazione",
         "label-key": "Chiave di amministrazione",
         "button-submit": "Continua"
+    },
+    "navigation": {
+        "label-login": "Login",
+        "label-logout": "Logout"
     }
 }

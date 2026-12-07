@@ -112,11 +112,13 @@ rm -rf src/modules/notes
 npm run build                                     # THE assertion: does type-check and build both pass, or name real coupling
 npm run lint
 npm run test:unit                                 # expect the parity table red, nothing else
+npm run test:e2e                                  # the app shell — what the build cannot see
 ```
 
-A domain's own specs go with the folder, so what stays red is only the cross-cutting suite — and
-that is the point of running it: a sweep that walks an arc passing THROUGH the deleted domain fails,
-and that failure is the honest report that the arc is gone.
+The e2e run is where a deletion could leave debris. A domain's own specs go with the folder,
+so what stays red is only the cross-cutting suite — and that is the point of running it: `journey`
+and its like walk arcs that pass THROUGH the deleted domain, and their failure is
+the honest report that the arc is gone.
 
 Include a module the shell reads on every page and at least one depended-upon domain. Deleting a leaf proves very little.
 
@@ -126,7 +128,7 @@ Nothing in the suite runs the deletion, and that is deliberate — the interesti
 ones a sweep cannot express:
 
 - **A route addressed by name from outside its module.** A string, in a `.vue` file, that resolves
-  at runtime. `hasRoute()` is the discipline; a unit spec is the net. This is the one that
+  at runtime. `hasRoute()` is the discipline; the e2e suite is the net. This is the one that
   actually bit, and no gate but a real deletion has ever found it.
 - **A count calibrated to the current build.** `expect(x.length).toBeGreaterThanOrEqual(7)` is a
   copy of `src/modules.ts` written as an integer, in a file that names no domain and therefore reads

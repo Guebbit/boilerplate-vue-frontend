@@ -13,6 +13,8 @@ description: Open, update or close the one tracking issue of a workflow's red st
 #
 # The calling job needs `issues: write` and `actions: read` (to list the run's jobs), and runs on
 # `!cancelled()` so a manual cancel of the whole run stays quiet.
+#
+# See: docs/build/live-e2e.md#a-red-nightly-tells-someone
 
 inputs:
     results:

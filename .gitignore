@@ -13,6 +13,9 @@ lerna-debug.log*
 !.env-example
 
 # tests
+/tests/e2e/videos/
+/tests/e2e/screenshots/
+/tests/e2e/downloads/
 tests_output/
 
 # mutation testing (stryker sandbox + html report)
@@ -42,6 +45,8 @@ docs/.vitepress/cache
 node_modules
 .DS_Store
 dist
+dist-e2e
+dist-lighthouse
 dist-ssr
 *.local
 *.zip

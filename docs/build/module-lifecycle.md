@@ -56,9 +56,10 @@ each domain here answers. It is prose, kept in step by review.
 %%{init: {'flowchart': {'nodeSpacing': 40, 'rankSpacing': 45}}}%%
 flowchart LR
     A["1 · mkdir src/modules/&lt;name&gt;/<br/>write module.ts + routes.ts"] --> B["2 · one line in<br/>src/modules.ts"]
-    B --> P["3 · write docs/modules/&lt;name&gt;.md<br/>+ pairing row + sidebar line"]
-    P --> C["4 · npm run build<br/>npm run test:unit"]
-    C --> D["✅ routed · navigated · translated<br/>· validated · documented"]
+    B --> S["3 · tests/e2e/a11y.cy.ts<br/>if the module has routes"]
+    S --> P["4 · write docs/modules/&lt;name&gt;.md<br/>+ pairing row + sidebar line"]
+    P --> C["5 · npm run build<br/>npm run test:unit"]
+    C --> D["✅ routed · navigated · translated<br/>· validated · documented · audited"]
     classDef s fill:#dcfce7,stroke:#16a34a,color:#111827;
     classDef d fill:#ede9fe,stroke:#7c3aed,color:#111827;
     class A,B,S,C,D s;
@@ -81,10 +82,23 @@ src/modules/<name>/
     response-schemas.ts         the response schemas for the endpoints it calls
     locales/{en,it}.json       its dictionaries
     tests/*.spec.ts            unit specs — co-located, deleted with the module
+    tests/e2e/*.cy.ts          Cypress specs for THIS domain only — likewise
+    tests/e2e/a11y.cy.ts       MANDATORY once routes.ts exists — see step 4
 ```
 
-Nothing needs rescoping to add a spec: `src/modules/<name>/tests/` is already outside
-`tsconfig.app.json`, and the Vitest `include` and the Stryker `mutate` list already cover it.
+A domain's e2e specs live inside it for the same reason its unit specs do. A spec that walks one
+domain's screens is that domain's; left under `tests/e2e/specs/` it survives the `rm -rf` as an
+orphan addressing routes that no longer exist, and nothing in the build can see that it has. Specs
+that belong to no single domain — the shell, the locale layer, the a11y sweep, the arcs that cross
+four modules — stay central, where a failure after a deletion is correct signal rather than debris.
+A central spec that needs a module says so on a `// requires-module:` line, which is what
+you grep when you delete that module — see [Journeys](../reference/tests-e2e.md#journeys-—-stories-that-cross-modules).
+
+Nothing needs rescoping to add one: `src/modules/<name>/tests/` is already outside
+`tsconfig.app.json`, the Vitest `include` and the Stryker `mutate` list.
+`tsconfig.cypress.json` claims the `e2e/` folder (so the specs get Cypress' ambient types rather
+than the app's), `tsconfig.vitest.json` excludes it, and both `cypress.config.ts` and
+`scripts/e2e/run-shards.ts` discover the two homes by glob rather than by list.
 
 `notes` is the template to copy ([The module template](../understand/modules.md#the-module-template)): it has one of everything, including the `domain/` folder that nothing may import a
 framework into.
@@ -165,7 +179,18 @@ export const enabledModules: AppModule[] = [adminKey, notes /* … */, widgets];
 Keep the array alphabetical. Order only decides the sequence route records are spliced in, which
 vue-router's own ranking makes irrelevant for distinct paths.
 
-### 4 · The page
+### 4 · The a11y sweep
+
+Skip this step only when the module has no `routes.ts` at all (a module reached through another module's page or the app bar,
+or with no screen at all).
+
+Otherwise write the a11y spec: an axe run that visits every `path` the module's `routes.ts`
+declares, at whatever authentication level that route needs. the a11y-coverage spec
+reads both files and fails on any route its sweep does not reach — a routed page with no sweep
+cannot merge, and a sweep that outlives its module's routes cannot either. `tasks` is a short
+reference: one public route, one `auth` route, one file.
+
+### 5 · The page
 
 Write `docs/modules/<name>.md`. Copy the section order from a page of a domain the same size —
 **At a glance**, **Its neighbourhood**, **The story**, **State**, **Screens**, **Wiring**, **Files**,
@@ -204,7 +229,7 @@ A scaffold `events` module, measured:
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | lines, across those 8 files                      | ~196                                                                                                                                                        |
 | existing files needing an edit to accommodate it | **3** — `src/modules.ts` (the import and the array entry), the pairing table in `docs/modules/start.md`, the sidebar config in `docs/.vitepress/config.mts` |
-| documentation written by hand                    | the whole page — every block, per step 4 above                                                                                                              |
+| documentation written by hand                    | the whole page — every block, per step 5 above                                                                                                              |
 | result                                           | type-check, lint and the unit suite green; the view built into its own lazy chunk                                                                           |
 
 ---
@@ -217,3 +242,4 @@ A scaffold `events` module, measured:
 - [Modules](../understand/modules.md) — why the shape is what it is
 - [Layers](../understand/layers.md) — the folder map
 - [Unit testing](./unit-testing.md) — where a spec lives, and why
+- [The demo profile](./demo-profile.md) — why the handlers live under `src/`

@@ -58,15 +58,16 @@ export const shouldValidateRequests = (): boolean => {
 };
 
 /**
- * Whether a mismatch reports (production) rather than rejects (dev, unit).
+ * Whether a mismatch reports (production) rather than rejects (dev, unit, every e2e profile).
  *
  * One added optional field on the backend must not turn into an outage for
  * every deployed frontend before it redeploys — production still catches drift, it just never
  * blocks a call on it. Unknown keys are stripped rather than rejected for the same reason; a
  * missing or mistyped field is still a real defect, so it is still reported, just not thrown.
  *
- * `VITE_CONTRACT_THROW=true` is the opt-in to throwing in a production build (`PROD` is true there, so without
- * the flag it is report-only). Nothing sets it by default, so a build fails open.
+ * `VITE_CONTRACT_THROW=true` is the opt-in to throwing in a production build: the e2e bundle is
+ * one (`PROD` is true), so without the flag it would be report-only too. Only `build:e2e` sets
+ * it, so any other build fails open (report-only) by default.
  */
 export const isReportOnly = (): boolean =>
     import.meta.env.PROD && import.meta.env.VITE_CONTRACT_THROW !== 'true';
@@ -85,7 +86,7 @@ export const isReportOnly = (): boolean =>
  * In {@link isReportOnly} mode, unknown keys are stripped before parsing — an additive backend
  * field is not this deployment's problem — and a remaining mismatch (a field missing or the
  * wrong type) is sent to Faro but never thrown; the caller gets the response exactly as it
- * arrived, same as validation being off. Dev and unit (and a build with `VITE_CONTRACT_THROW`) keep throwing: that is
+ * arrived, same as validation being off. Dev, unit and every e2e profile (`VITE_CONTRACT_THROW`) keep throwing: that is
  * the whole point of catching drift where it happened, before it reaches production.
  *
  * @param config - The request config that produced `data` (used to resolve the schema).
@@ -144,7 +145,8 @@ export const validateResponseAgainstContract = (
     if (reportOnly) return;
 
     /**
-     * Stores swallow the rejection: the console is the one place the field list survives.
+     * Faro is a no-op in e2e and stores swallow the rejection: the console is the one place the
+     * field list survives. The Cypress `[contract]` hook fails the running test on this line.
      */
     logger.error(diagnostic);
 
@@ -180,7 +182,7 @@ const isJsonPayload = (data: unknown): boolean =>
  *
  * | Profile | Behaviour |
  * | --- | --- |
- * | dev, unit (`VITE_CONTRACT_THROW`)      | throws, naming the operation, the field and the rule — it is our bug |
+ * | dev, unit, e2e (`VITE_CONTRACT_THROW`) | throws, naming the operation, the field and the rule — it is our bug |
  * | production | reports to Faro and sends anyway — the backend answers 422 with a real message |
  *
  * @param config - The request config about to be sent.

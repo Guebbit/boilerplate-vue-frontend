@@ -28,7 +28,7 @@ features:
     - title: Layers stay visible
       details: Views, composables, stores, generated API client, and HTTP interceptors each keep a small, clear job.
     - title: Tooling is part of the boilerplate
-      details: Grafana Faro, Umami, Vitest and VitePress are all wired in as examples.
+      details: Grafana Faro, Umami, Vitest, Cypress, and VitePress are all wired in as examples.
     - title: Contract-first workflow
       details: openapi.yaml drives the generated axios client and Zod schemas. asyncapi.yaml drives the realtime types.
 ---
@@ -81,6 +81,7 @@ flowchart TD
 - **Realtime**: [SSE clients](./understand/realtime.md) driven by [`asyncapi.yaml`](./build/asyncapi-workflow.md).
 - **State**: [Pinia stores](./understand/state-and-routing.md) own data; views stay thin.
 - **Observability**: [Grafana Faro + Umami](./operate/observability.md) wired into a single store.
+- **Dev backend**: [the demo profile](./build/demo-profile.md) — the real API, in-memory and seeded, one command.
 - **Contracts**: [`openapi.yaml`](./build/openapi-workflow.md) + [`asyncapi.yaml`](./build/asyncapi-workflow.md).
 - **Shape**: layered code explained in [Understand](./understand/start.md) and the dedicated [Layers](./understand/layers.md) page.
 

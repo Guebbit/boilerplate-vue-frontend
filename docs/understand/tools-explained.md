@@ -39,6 +39,7 @@ flowchart TD
     subgraph TEST["Testing"]
         VITEST["Vitest"]
         VTU["@vue/test-utils"]
+        CY["Cypress"]
         MSW["MSW"]
         AXE["axe-core"]
         FC["fast-check"]
@@ -63,7 +64,7 @@ flowchart TD
     class VITE,TS,TW build;
     class VUE,PINIA,ROUTER,I18N,VUETIFY,AXIOS,ZOD app;
     class ORVAL,MODELINA contract;
-    class VITEST,VTU,MSW,AXE,FC,STRYKER test;
+    class VITEST,VTU,CY,MSW,AXE,FC,STRYKER test;
     class FARO,UMAMI obs;
 ```
 
@@ -144,7 +145,7 @@ this diagram exists to prevent.
 
 **Problem it solves.** Maintaining a typed API client alongside the spec means they inevitably drift. Code generation makes the client an output of the spec.
 
-**In this repo.** `npm run gen:api` regenerates `contracts/rest.generated/index.ts` (axios functions) and `contracts/rest.generated/schemas.zod.ts` (Zod schemas). Configured in `orval.config.ts`. Orval's MSW-stub output is deliberately not enabled: the stubs are stateless, so they could not answer a journey.
+**In this repo.** `npm run gen:api` regenerates `contracts/rest.generated/index.ts` (axios functions) and `contracts/rest.generated/schemas.zod.ts` (Zod schemas). Configured in `orval.config.ts`. Orval's MSW-stub output is deliberately not enabled — see [The demo profile](../build/demo-profile.md).
 
 → [OpenAPI Workflow](../build/openapi-workflow.md)
 
@@ -180,7 +181,9 @@ this diagram exists to prevent.
 
 **Problem it solves.** Some behaviour lives inside axios' interceptor chain — a 401 refreshing and replaying its request — and a stub at the module boundary never exercises it, because there is nothing left to intercept. MSW answers real HTTP, so the real client runs unchanged.
 
-**In this repo.** Used only in the transport-layer unit specs (`msw/node` stands in for a server). Dev runs against the paired backend instead.
+**In this repo.** Used only in the transport-layer unit specs (`msw/node` stands in for a server). Dev and e2e run against the paired backend's demo profile instead — see [The demo profile](../build/demo-profile.md).
+
+→ [The demo profile](../build/demo-profile.md)
 
 ---
 
@@ -245,6 +248,40 @@ this diagram exists to prevent.
 **In this repo.** Unit tests live in `tests/unit/`. `npm run test:unit` runs them. `jsdom` provides the DOM environment.
 
 → [Testing](../build/testing-and-docs.md)
+
+---
+
+### Cypress
+
+**What it is.** Cypress is a browser-based end-to-end testing framework. Tests run inside a real browser, interact with the app as a user would, and make assertions on the rendered UI.
+
+**Problem it solves.** Unit tests cover logic; e2e tests cover the full user journey — navigating, filling forms, checking what's rendered. Cypress catches integration failures that unit tests miss.
+
+**In this repo.** E2E specs live in two places: a domain's own under `src/modules/<name>/tests/e2e/`, the cross-cutting ones under `tests/e2e/specs/`. `npm run test:e2e` builds the bundle, serves it with `vite preview`, boots one demo backend per shard and runs Cypress headlessly. `test:e2e:dev` opens the Cypress UI. The accessibility sweep doubles as the layout sweep: every page it visits is laid out at five device sizes and checked for what overflows, is cut off or is covered ([Layout Sweep](../build/layout-sweep.md)).
+
+→ [Testing](../build/testing-and-docs.md)
+
+### cypress-real-events
+
+**What it is.** A Cypress plugin that sends real input through the Chrome DevTools Protocol: key presses, taps and swipes, instead of events dispatched on an element.
+
+**Problem it solves.** Cypress' own `.type('{tab}')` and `.click()` dispatch events and move nothing the browser does itself: focus traversal is the browser's behaviour, and a touch needs touch events. Real input exercises the real paths.
+
+**In this repo.** `realPress` drives the keyboard specs (`tests/e2e/specs/keyboard.cy.ts`, the FR12 journey). `realTouch` and `realSwipe` drive the touch contract (`tests/e2e/specs/touch.cy.ts`), behind `.tap()` in `tests/support/e2e/touch.ts`. Chromium family only.
+
+→ [Accessibility Testing](../build/accessibility-testing.md) · [Touch Testing](../build/touch-testing.md)
+
+---
+
+### Lighthouse
+
+**What it is.** Google's lab auditor: it loads a page under an emulated phone and a throttled network, and reports performance, best-practice and SEO findings.
+
+**Problem it solves.** Field data (Faro) tells you what users felt after shipping. Lighthouse tells you, before shipping, whether the first load is stable (layout shift, image sizes, console errors) and roughly how fast it is on one reference phone.
+
+**In this repo.** The Node API, not the CLI or `@lhci/cli`, so nothing is uploaded anywhere. Chrome runs with an egress lock and the run fails if the page names an outside host. Structure gates the nightly; timing is only a warning row.
+
+→ [Lighthouse](../build/lighthouse.md)
 
 ---
 

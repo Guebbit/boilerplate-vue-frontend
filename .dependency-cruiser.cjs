@@ -40,7 +40,7 @@ module.exports = {
         doNotFollow: { path: 'node_modules' },
 
         // Anchored to the repo root; generated or built output is not source.
-        exclude: { path: String.raw`^(dist|reports|docs/\.vitepress)/` },
+        exclude: { path: String.raw`^(dist|dist-e2e|reports|docs/\.vitepress)/` },
 
         reporterOptions: { text: { highlightFocused: true } }
     }

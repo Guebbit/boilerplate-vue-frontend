@@ -3,7 +3,7 @@
  * The Node half of `cy.captureDesign()`: stitch the shots into tiles, and keep the manifest rows.
  *
  * Why:  the browser cannot read the screenshots Cypress wrote nor write the tiles. Both are
- *       `cy.task`s registered by a Cypress harness, which the empty tier does not carry.
+ *       `cy.task`s registered in `cypress.config.ts`, called from `design-capture.ts`.
  * Disk: tiles go to `reports/audit/design-manual/capture/<shot-id>/`, rows to `parts/<spec>.jsonl`.
  */
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';

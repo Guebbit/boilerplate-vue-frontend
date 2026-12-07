@@ -16,6 +16,7 @@ flowchart LR
 | You want to                    | Start at                                            |
 | ------------------------------ | --------------------------------------------------- |
 | See the app running            | [Getting Started](./run-locally.md)                 |
+| Run it against a real backend  | [The demo profile](./demo-profile.md)               |
 | Add or remove a domain         | [Adding & removing a module](./module-lifecycle.md) |
 | Change an endpoint or an event | [API](./api-contracts.md)                           |
 | Know which test to write       | [Testing — Quick Start](./testing-quickstart.md)    |
@@ -23,6 +24,7 @@ flowchart LR
 ## Run it
 
 - [Getting Started](./run-locally.md)
+- [The demo profile](./demo-profile.md)
 - [Docker & Podman](./docker-and-podman.md)
 - [Releasing](./releasing.md)
 
@@ -37,6 +39,6 @@ flowchart LR
 
 - [Testing & Docs](./testing-and-docs.md) and [Quick Start](./testing-quickstart.md)
 - [Unit](./unit-testing.md), [component](./component-testing.md) and [property](./property-testing.md) tests
-- [Mutation Testing](./mutation-testing.md)
-- Interface checks: [design lint](./design-lint.md)
+- [Live E2E](./live-e2e.md), [Lighthouse](./lighthouse.md) and [Mutation Testing](./mutation-testing.md)
+- Interface checks: [accessibility](./accessibility-testing.md), [layout](./layout-sweep.md), [touch](./touch-testing.md), [design lint](./design-lint.md), [visual regression](./visual-regression.md)
 - Review with an AI: [AI Auditing](./ai-auditing.md), [Design Review](./design-review.md)

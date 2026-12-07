@@ -75,13 +75,13 @@ Event names come from the `*_CHANNELS` constants, generated into `contracts/asyn
 
 The types above are a compile-time promise; a frame off the wire is only a string. With
 `VITE_VALIDATE_RESPONSES` on — the same switch that makes `orvalMutator` parse every REST
-response, and on in a build made with `VITE_CONTRACT_THROW` — `createSseClient` parses each frame's payload against the
+response, and on in the e2e build — `createSseClient` parses each frame's payload against the
 schema `asyncapi.yaml` declares for its event. The generator emits those schemas as
 `SSE_EVENT_PAYLOAD_SCHEMAS` (JSON Schema, every `$ref` inlined), and Zod's own `fromJSONSchema`
 turns each into a validator on first use — nothing hand-written. A frame that fails is logged
-with the fields that broke and, in dev and unit (`VITE_CONTRACT_THROW`), dropped, never forwarded to the store. A production build forwards it.
+with the fields that broke and, in dev, unit and e2e (`VITE_CONTRACT_THROW`), dropped, never forwarded to the store. A production build forwards it.
 
-**Where the stream is opened:** the runtime `window.__APP_CONFIG.API_URL` (a container's `config.js` sets it), when set, wins
+**Where the stream is opened:** the runtime `window.__APP_CONFIG.API_URL` (the e2e shard runner sets it), when set, wins
 over the build-time `VITE_API_SSE` — the same precedence every REST call already has — so one
 built bundle can stream from whichever shard's backend served the page.
 
@@ -97,8 +97,8 @@ npm run gen:asyncapi
 
 ## Dev strategy
 
-- HTTP goes to the paired backend, like everything else.
-- SSE connects to a real URL (`VITE_API_SSE`) — a running backend is required to test it, or a lightweight fake `EventSource` in unit tests.
+- HTTP goes to the same demo backend as everything else.
+- SSE connects to a real URL (`VITE_API_SSE`) — a running backend is required to test it, or a lightweight fake `EventSource` in unit tests. a realtime spec drives the real stream in the demo profile.
 - Keep realtime logic in stores; keep a streaming view thin.
 
 ## External references

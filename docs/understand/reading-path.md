@@ -17,8 +17,8 @@ here and why each earns its place — read **[Tools Explained](./tools-explained
 the whole stack on one diagram. This page is about the code.
 :::
 
-::: warning Run it against the paired backend while you read
-The backend running from its checkout and `npm run dev` give you the whole app in seconds. Every
+::: warning Run it against the demo backend while you read
+`npm --prefix ../boilerplate-node-backend run demo` and `npm run dev` gives you the whole app in seconds. Every
 file below is easier to read with the app open beside it.
 :::
 
@@ -138,6 +138,7 @@ generated code inherits all of the above without knowing it exists.
 | Know what may show a spinner                  | [Loading State](./loading-state.md)                        |
 | Understand what may import what               | [Layers](./layers.md)                                      |
 | Add or delete a domain                        | [Adding & Removing a Module](../build/module-lifecycle.md) |
+| Work against the demo backend                 | [The demo profile](../build/demo-profile.md)               |
 | Change an endpoint's contract                 | [OpenAPI Workflow](../build/openapi-workflow.md)           |
 | Know which tool does what, and why it is here | [Tools Explained](./tools-explained.md)                    |
 | Know what is planned but unbuilt              | [Roadmap](./roadmap.md)                                    |
@@ -146,13 +147,13 @@ generated code inherits all of the above without knowing it exists.
 
 ## What to skip on a first pass
 
-| Skip                                        | Until                                                                                                      |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `src/ui/**` (molecules, organisms, vuetify) | You are building a screen. Presentational only, no domain knowledge.                                       |
-| `src/i18n/index.ts`                         | You are adding a language. It is the densest file in the repo and explains nothing about the architecture. |
-| `src/infrastructure/observability/store.ts` | You are adding tracking. See [Observability](../operate/observability.md).                                 |
-| `src/modules/notes/**`                      | It demonstrates the shape of a module and anchors the core tests. It stays standalone.                     |
-| `eslint.config.ts`, `stryker.config.json`   | You are changing the gate itself.                                                                          |
+| Skip                                                           | Until                                                                                                      |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `src/ui/**` (molecules, organisms, vuetify)                    | You are building a screen. Presentational only, no domain knowledge.                                       |
+| `src/i18n/index.ts`                                            | You are adding a language. It is the densest file in the repo and explains nothing about the architecture. |
+| `src/infrastructure/observability/store.ts`                    | You are adding tracking. See [Observability](../operate/observability.md).                                 |
+| `src/modules/notes/**`                                         | It demonstrates the shape of a module and anchors the core tests. It stays standalone.                     |
+| `eslint.config.ts`, `stryker.config.json`, `cypress.config.ts` | You are changing the gate itself.                                                                          |
 
 ---
 

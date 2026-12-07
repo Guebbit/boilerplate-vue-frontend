@@ -144,6 +144,7 @@ export default defineConfig({
                     items: [
                         { text: 'Overview', link: '/build/start' },
                         { text: 'Getting Started', link: '/build/run-locally' },
+                        { text: 'The demo profile', link: '/build/demo-profile' },
                         { text: 'Docker & Podman', link: '/build/docker-and-podman' },
                         { text: 'Releasing', link: '/build/releasing' }
                     ]
@@ -181,6 +182,12 @@ export default defineConfig({
                         { text: 'Unit Testing', link: '/build/unit-testing' },
                         { text: 'Component Testing', link: '/build/component-testing' },
                         { text: 'Property Testing', link: '/build/property-testing' },
+                        {
+                            text: 'Live E2E',
+                            link: '/build/live-e2e',
+                            items: [{ text: 'Live E2E recipe', link: '/build/live-e2e-recipe' }]
+                        },
+                        { text: 'Lighthouse', link: '/build/lighthouse' },
                         { text: 'CI across the tier repositories', link: '/build/fork-tiers' },
                         {
                             text: 'Mutation Testing',
@@ -194,8 +201,21 @@ export default defineConfig({
                 {
                     text: 'Check the interface',
                     items: [
+                        { text: 'Accessibility Testing', link: '/build/accessibility-testing' },
+                        { text: 'Layout Sweep', link: '/build/layout-sweep' },
+                        { text: 'Touch Testing', link: '/build/touch-testing' },
                         { text: 'Design Lint', link: '/build/design-lint' },
                         { text: 'Code Comments', link: '/build/code-comments' },
+                        {
+                            text: 'Visual Regression',
+                            link: '/build/visual-regression',
+                            items: [
+                                {
+                                    text: 'Determinism and baselines',
+                                    link: '/build/visual-regression-determinism'
+                                }
+                            ]
+                        },
                         { text: 'AI Auditing', link: '/build/ai-auditing' },
                         { text: 'Design Review', link: '/build/design-review' }
                     ]
@@ -248,6 +268,7 @@ export default defineConfig({
                         { text: 'UI Kit', link: '/reference/src-ui' },
                         { text: 'Scripts & Hooks', link: '/reference/scripts' },
                         { text: 'Tests', link: '/reference/tests' },
+                        { text: 'E2E & Journeys', link: '/reference/tests-e2e' },
                         { text: 'Ops & Assets', link: '/reference/ops' }
                     ]
                 }

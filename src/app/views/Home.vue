@@ -29,7 +29,7 @@ const homeContributions = useSlot('home');
  *
  * `import.meta.env.DEV` alone, on purpose: Vite folds it to `false` at build time, so the bundle
  * carries neither the panel nor its chunk. `HAS_PSEUDO_LOCALE` (`main.ts`) is not used because
- * a build with `VITE_I18N_PSEUDO=true` turns the pseudo-locale on, and that build must not carry the panel.
+ * `build:e2e` turns the pseudo-locale on, and that build must not carry the panel.
  */
 const DevelopmentPanel: Component | undefined = import.meta.env.DEV
     ? defineAsyncComponent<Component>(() => import('@/app/dev/DevelopmentPanel.vue'))

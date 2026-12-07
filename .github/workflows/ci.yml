@@ -5,22 +5,23 @@ name: CI
 # setting, not a file: nothing here enforces it until the repository owner creates it.
 #
 # Deliberately many small jobs rather than one `npm run complete`: they run in parallel, and
-# a red square names the thing that broke (formatting? contract? a unit spec?) without anyone opening a
+# a red square names the thing that broke (formatting? contract? e2e?) without anyone opening a
 # log. The trade is repeated checkout/setup/install boilerplate in each.
 #
 # The jobs fall into five groups:
 #   - style           commitlint, lint, prettier
 #   - contract        check — the spec is a copy of the backend's, and the paired backend still
 #                     agrees with it (the generated code is not committed: `npm ci` rebuilds it)
-#   - correctness     typecheck, build, test-unit
+#   - correctness     typecheck, build, test-unit, test-e2e
 #   - supply chain    audit — report-only: it is not in the `ci` job's `needs:`; the same audit
 #                     also runs weekly in audit.yml, which opens an issue when it goes red
 #   - publishing      publish-image — where `vars.PUBLISH_IMAGE` is `true` (not the empty tier), pushes the
 #                     image once `ci` is green; off until a registry is set, and not in the `ci` job's
 #                     `needs:`
 #
-# The slow suite lives in its own workflow: mutation.yml (nightly only). The tier has no browser
-# suite.
+# The slow and non-hermetic suites live in their own workflows: e2e-live.yml (against a real
+# backend; this file calls it as the `test-e2e-live` job and it also runs nightly) and
+# mutation.yml (nightly only).
 
 on:
     # Run on every PR and on direct pushes to `main`. Each tier is its own repository, so `main` is the
@@ -38,6 +39,12 @@ concurrency:
     # Cancel stale runs for the same branch/PR when newer commits arrive.
     group: ci-${{ github.workflow }}-${{ github.ref }}
     cancel-in-progress: true
+
+env:
+    # `npm ci` runs cypress's own postinstall, which downloads its ~200 MB binary — needed by
+    # `test-e2e` below and nowhere else in this workflow. Set back to unset (which means "install
+    # it") only on that one job.
+    CYPRESS_INSTALL_BINARY: '0'
 
 jobs:
     commitlint:
@@ -388,6 +395,202 @@ jobs:
                   BACKEND_PATH: .spec-sibling
               run: npm run check
 
+    resolve-backend:
+        # One `git ls-remote` for the whole run, so every `test-e2e` slice checks out the SAME
+        # backend commit. Slices start minutes apart (the account runs 20 jobs at a time), and a
+        # backend that moved in between would change the demo backend under some slices only.
+        #
+        # Which commit: the head of the sibling repository's default branch. Each tier is its own repository
+        # and `vars.SPEC_SIBLING_REPO` names its pair, so the tiers pair by repository, not by branch.
+        # The `paired-backend` action applies the same rule when no sha is passed to it.
+        # docs/build/fork-tiers.md
+        runs-on: ubuntu-latest
+        timeout-minutes: 2
+        permissions:
+            contents: read
+        outputs:
+            sha: ${{ steps.resolve.outputs.sha }}
+        steps:
+            - name: Resolve the paired backend's default branch
+              id: resolve
+              env:
+                  REPOSITORY: ${{ vars.SPEC_SIBLING_REPO || 'Guebbit/boilerplate-node-backend' }}
+                  TOKEN: ${{ secrets.SPEC_SIBLING_TOKEN || github.token }}
+              run: |
+                  url="https://x-access-token:${TOKEN}@github.com/${REPOSITORY}.git"
+                  # `ls-remote <url> HEAD` prints `<sha> HEAD`: the remote's default branch.
+                  sha=$(git ls-remote "$url" HEAD | cut -f1 || true)
+                  # An unreachable repo leaves the sha empty, which would silently unpin every
+                  # slice, so it fails here instead.
+                  test -n "$sha" || { echo "::error::could not resolve the sibling's branch"; exit 1; }
+                  echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+
+    detect-specs:
+        # Whether this tree has Cypress specs. One workflow file serves every tier, and a tree with none
+        # has no browser journey to run: the jobs that drive Cypress are SKIPPED there, not failed.
+        # `git ls-files` reads the index, so nothing but the checkout is needed.
+        # docs/build/fork-tiers.md
+        runs-on: ubuntu-latest
+        timeout-minutes: 2
+        permissions:
+            contents: read
+        outputs:
+            cypress: ${{ steps.detect.outputs.cypress }}
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Look for Cypress specs
+              id: detect
+              run: |
+                  if git ls-files -- '*.cy.ts' | grep -q .; then echo "cypress=true" >> "$GITHUB_OUTPUT"; else echo "cypress=false" >> "$GITHUB_OUTPUT"; fi
+
+    test-e2e:
+        # Cypress against the paired backend's DEMO profile: the real API on an in-memory Mongo,
+        # one instance per slice, cache and queue disabled. Fast because nothing persists and
+        # nothing is composed — `test-e2e-live` below is the job that attaches the real datastores,
+        # and when the two disagree it wins. See docs/build/demo-profile.md.
+        #
+        # The sibling checkout is what `scripts/e2e/run-shards.ts` boots, so this job needs it as much
+        # as `check` above does — with its dependencies installed, since the demo profile
+        # runs through tsx.
+        #
+        # One job, the whole suite: the empty tier ships a handful of specs, so the shard runner runs
+        # every shard of its balanced split on this one runner. A tier with more specs splits it
+        # into slices with `E2E_SLICE` (docs/build/live-e2e.md#ci-slices).
+        needs: [resolve-backend, detect-specs]
+        if: needs.detect-specs.outputs.cypress == 'true'
+        runs-on: ubuntu-latest
+        timeout-minutes: 45
+        permissions:
+            contents: read
+        env:
+            # Where the backend checkout lands, and what scripts/pairing/paired-backend-path.ts resolves. Same
+            # name and same value as e2e-live.yml, so the two e2e jobs describe one layout.
+            BACKEND_PATH: .backend
+            # How the shard runner boots each demo backend. There is no default in the code —
+            # unset means "boot nothing" — so the pairing has to be spelled out here as it is in
+            # `.env-example`; this is the Node twin's, the PHP one goes through composer.
+            BACKEND_DEMO_COMMAND: npm --prefix {backend} run demo
+            # This job is the one place in this workflow that needs it — overrides the workflow's
+            # own `CYPRESS_INSTALL_BINARY: '0'` back to unset (which means "install it").
+            CYPRESS_INSTALL_BINARY: ''
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Setup Node
+              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version-file: .nvmrc
+                  cache: npm
+                  cache-dependency-path: package-lock.json
+
+            - name: Cache Cypress binary
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+              with:
+                  path: ~/.cache/Cypress
+                  key: cypress-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+                  restore-keys: |
+                      cypress-${{ runner.os }}-
+
+            - name: Install dependencies
+              run: npm ci
+
+            # The shard runner spawns `npm --prefix .backend run demo`, which is tsx against the
+            # backend's own dependency tree — an uninstalled checkout would fail at require time,
+            # after the 120s readiness poll rather than at the point of the mistake.
+            - name: Checkout and install paired backend
+              uses: ./.github/actions/paired-backend
+              with:
+                  repository: ${{ vars.SPEC_SIBLING_REPO || 'Guebbit/boilerplate-node-backend' }}
+                  token: ${{ secrets.SPEC_SIBLING_TOKEN || github.token }}
+                  path: ${{ env.BACKEND_PATH }}
+                  ref: ${{ needs.resolve-backend.outputs.sha }}
+                  report-failure: 'true'
+                  no-backend-mode: 'The e2e suite boots its demo profile, so there is no backend-less mode'
+                  # Slice backends start together; see the input's own description.
+                  setup-mongod: 'true'
+
+            - name: Run e2e tests
+              run: npm run test:e2e
+
+            - name: Upload failing-shard logs
+              # `run-shards.ts` writes a failed shard's full Cypress output here. Uploaded because
+              # stderr is the one copy that can be lost to a truncated log, and once it is the
+              # failure is undiagnosable. `cancelled()` too: the job's 45-minute budget cancels it, and
+              # a plain `failure()` skips the upload on exactly the run that most needs the logs
+              # (which shard was still running, and on which spec).
+              if: failure() || cancelled()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: e2e-shard-logs
+                  path: reports/e2e/
+                  retention-days: 14
+                  if-no-files-found: ignore
+
+            - name: Upload accessibility reports
+              # Every axe finding the sweeps saw, the advisory ones included — `cy.checkPageA11y()`
+              # gates on serious/critical and writes the rest to `reports/a11y/`. Uploaded on
+              # success as well, because the point is the data a green run still produced.
+              if: always()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: a11y-reports
+                  path: reports/a11y/
+                  retention-days: 14
+                  if-no-files-found: ignore
+
+            - name: Upload Cypress screenshots
+              if: failure()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: cypress-screenshots
+                  path: tests/e2e/screenshots
+                  retention-days: 14
+                  if-no-files-found: ignore
+
+            - name: Upload Cypress videos
+              if: failure()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: cypress-videos
+                  path: tests/e2e/videos
+                  retention-days: 14
+                  if-no-files-found: ignore
+
+    test-e2e-live:
+        # The live smoke gate: the tests tagged `@smoke` against the fully composed stack — a real
+        # backend checkout, Mongo replica set, Redis, RabbitMQ — within a 15-minute budget. Every
+        # journey still runs on every push in `test-e2e` above; what this adds is "the real
+        # infrastructure works". The full live run is `e2e-live.yml`'s nightly.
+        #
+        # Delegated rather than duplicated — `e2e-live.yml` owns the services, the sibling checkout
+        # and the seeding, and is also scheduled nightly on its own. Two copies of that setup would
+        # drift, which is the exact failure mode this whole job exists to close.
+        #
+        # Gated on the cheap checks: a live run composes a real backend, Mongo and Redis, and
+        # nothing spares that cost for a build that a plain `npm run build` already knows is broken.
+        needs:
+            - build
+            - test-unit
+        uses: ./.github/workflows/e2e-live.yml
+        # A ceiling for the called workflow's own job permissions: `e2e-live-notify` asks for
+        # `issues: write` and `actions: read`, and GitHub refuses the whole call if the caller grants less.
+        permissions:
+            contents: read
+            issues: write
+            actions: read
+        with:
+            # Only the `@smoke` tests gate a push; the full live run is the nightly's.
+            grep: '@smoke'
+        # SPEC_SIBLING_TOKEN, for checking out the paired backend.
+        secrets: inherit
+
     ci:
         # Single status check to require in branch protection, so adding/renaming
         # jobs above doesn't require updating the required-checks list every time.
@@ -403,6 +606,10 @@ jobs:
             - typecheck
             - build
             - test-unit
+            - resolve-backend
+            - detect-specs
+            - test-e2e
+            - test-e2e-live
             - check
             # `audit` is deliberately excluded — see its own comment above.
         runs-on: ubuntu-latest

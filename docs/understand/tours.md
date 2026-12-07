@@ -62,8 +62,9 @@ because nothing on the server needs it and it should not travel with every reque
 
 `TOURS_ENABLED` (`VITE_TOURS_ENABLED` at build time, overridable at container start like the other
 [runtime values](../operate/environment.md)) is on unless it reads `false`. Off, no tour opens, the account
-menu entry and the "Show me around" buttons are gone. A browser test would inject it **off** so a first-login tour never
-covers the screen under test.
+menu entry and the "Show me around" buttons are gone. The Cypress `window:before:load` hook injects
+it **off** so a first-login tour never covers the screen under test; a spec that exercises a tour turns it on
+per visit.
 
 ## Tests
 

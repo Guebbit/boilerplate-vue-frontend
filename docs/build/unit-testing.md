@@ -38,7 +38,7 @@ flowchart TB
     class Mutation out;
 ```
 
-Everything below this layer (components, Pinia stores, `src/infrastructure/http`, `src/infrastructure`) is exercised **without** a browser and **without** an API. That is enforced: `tests/support/unit/setup.ts` starts one shared MSW server (`tests/support/unit/msw-server.ts`) with `onUnhandledFrame: 'error'`, so a request no spec mocked is refused and logged as `[MSW] Error: intercepted a request without a matching request handler` instead of reaching whatever listens on `localhost:3000`. `VITE_API_URL` is pinned to `''` in `vitest.config.ts`, so a local `.env` cannot change a result. The refusal is not a test failure on its own: a spec that ignores the failed read still passes, so read the log. A spec that needs a real loopback listener adds `server.use(http.all(/^https:\/\/127\.0\.0\.1:\d+\//, () => passthrough()))` for that origin only (a spec that needs a real listener) — this repo has no layer above it that drives a real browser.
+Everything below this layer (components, Pinia stores, `src/infrastructure/http`, `src/infrastructure`) is exercised **without** a browser and **without** an API. That is enforced: `tests/support/unit/setup.ts` starts one shared MSW server (`tests/support/unit/msw-server.ts`) with `onUnhandledFrame: 'error'`, so a request no spec mocked is refused and logged as `[MSW] Error: intercepted a request without a matching request handler` instead of reaching whatever listens on `localhost:3000`. `VITE_API_URL` is pinned to `''` in `vitest.config.ts`, so a local `.env` cannot change a result. The refusal is not a test failure on its own: a spec that ignores the failed read still passes, so read the log. A spec that needs a real loopback listener adds `server.use(http.all(/^https:\/\/127\.0\.0\.1:\d+\//, () => passthrough()))` for that origin only (see `webhook-tester.spec.ts`) — a real browser talking to a real backend starts one layer up, in [The demo profile](./demo-profile.md).
 
 ## Patterns
 
@@ -88,7 +88,7 @@ beforeEach(() => {
 
 ### Response-validation and mock-transport tests
 
-the response-validation spec unit-tests the load-bearing piece behind every build: `orvalMutator`'s contract check, which parses every response through its OpenAPI-derived Zod schema and rejects a 2xx that violates it.
+the response-validation spec unit-tests the load-bearing piece behind both e2e profiles: `orvalMutator`'s contract check, which parses every response through its OpenAPI-derived Zod schema and rejects a 2xx that violates it.
 
 ### Same-origin by default
 
@@ -110,7 +110,7 @@ Only the `[Vue warn]` prefix counts. Not every `console.warn`: the app's logger 
 
 **Mocks, env, globals and mounts reset on their own.** `mockReset`, `restoreMocks`, `unstubEnvs` and `unstubGlobals` are on in `vitest.config.ts`, so a spec never calls `vi.resetAllMocks()`, `vi.restoreAllMocks()`, `vi.unstubAllEnvs()` or `vi.unstubAllGlobals()` in a hook. They run BEFORE each test, so create a spy or a stub, and give a `vi.fn()` its `mockResolvedValue`/`mockImplementation`, in `beforeEach` (or in the test), never at module scope or in `beforeAll`: it would be undone before the first test. `setup.ts` also calls `enableAutoUnmount(afterEach)`, so every wrapper is unmounted when its test ends; a spec neither tracks its wrappers nor calls `enableAutoUnmount` again (it throws). Unmount by hand only to assert something after the unmount.
 
-**One accessibility helper.** `tests/support/unit/axe.ts` exports `axeViolations(root?, options?)`: axe-core with the two rules jsdom cannot judge (`color-contrast`, `region`) off, returning one `rule: first node html` line per violation. A spec asserts `expect(await axeViolations()).toEqual([])`.
+**One accessibility helper.** `tests/support/unit/axe.ts` exports `axeViolations(root?, options?)`: axe-core with the two rules jsdom cannot judge (`color-contrast`, `region`) off, returning one `rule: first node html` line per violation. A spec asserts `expect(await axeViolations()).toEqual([])`. The real-browser half is the Cypress sweep: see [Accessibility Testing](./accessibility-testing.md).
 
 **Generated payloads and depth knobs.** `tests/support/unit/contract-data.ts` builds a valid body, and one body per broken field, from a generated Zod schema in `contracts/rest.generated/schemas.zod.ts`. `TEST_PROPERTY_RUNS` and `RANDOM_DATA_SEED` (`.env`, or the shell, which wins) set the fast-check depth and the seed: see [Property-Based Testing](./property-testing.md#running-budget).
 
@@ -118,24 +118,25 @@ Only the `[Vue warn]` prefix counts. Not every `console.warn`: the app's logger 
 
 ## File map
 
-| Path                                                                        | Contents                                                                                                                                           |
-| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tests/unit/ui/**`, `tests/unit/app/*.spec.ts`                              | Component mount tests                                                                                                                              |
-| `src/modules/*/tests/**`                                                    | A domain's own specs, co-located so `rm -rf` takes them with it                                                                                    |
-| `tests/unit/infrastructure/http/**`                                         | `orvalMutator`, the refresh flow, response validation, the URL→pathname rule                                                                       |
-| `tests/unit/app/**`, `tests/unit/kernel/**`, `tests/unit/infrastructure/**` | Route guards, router config, session store, formatters/error helpers, the SSE client                                                               |
-| `tests/unit/scripts/**`                                                     | The repo's own tooling — the shared-file identity check, the mutation ratchet, the backend path. Scripts nobody runs by hand until they break      |
-| `tests/cross-cutting/**`                                                    | The architectural invariants. See below — this is a layer, not a folder                                                                            |
-| `tests/support/unit/setup.ts`                                               | Global Vitest setup (runs before every file)                                                                                                       |
-| `tests/support/unit/expect-warning.ts`                                      | The `[Vue warn]` watcher `setup.ts` runs around every test, and `expectWarning` to declare one                                                     |
-| `tests/support/unit/axe.ts`                                                 | `axeViolations`: the one unit accessibility audit                                                                                                  |
-| `tests/support/unit/knobs.ts`                                               | `PROPERTY_RUNS`, from `TEST_PROPERTY_RUNS`                                                                                                         |
-| `tests/support/unit/contract-data.ts`                                       | `validPayload` / `invalidPayloads` over a Zod schema (fork of the backend's generator)                                                             |
-| `tests/support/stub.ts`                                                     | `asStub`, for reading a `vi.fn()` back with its type intact                                                                                        |
-| `tests/support/unit/wire-modules.ts`                                        | Registers the modules' response schemas and dictionaries into `infrastructure`, as `src/main.ts` does. Any spec touching either subsystem needs it |
-| `tests/support/unit/jsdom-quiet-css.environment.ts`                         | Custom environment: plain jsdom with one class of CSS-parser noise filtered — see the file's own comment                                           |
-| `vitest.config.ts`                                                          | Test runner config (environment, setup files)                                                                                                      |
-| `vitest.config.mutation.ts`                                                 | Narrower variant Stryker drives — see [Mutation Testing](./mutation-testing.md)                                                                    |
+| Path                                                                        | Contents                                                                                                                                                              |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/unit/ui/**`, `tests/unit/app/*.spec.ts`                              | Component mount tests                                                                                                                                                 |
+| `src/modules/*/tests/**`                                                    | A domain's own specs, co-located so `rm -rf` takes them with it                                                                                                       |
+| `tests/unit/infrastructure/http/**`                                         | `orvalMutator`, the refresh flow, response validation, the URL→pathname rule                                                                                          |
+| `tests/unit/app/**`, `tests/unit/kernel/**`, `tests/unit/infrastructure/**` | Route guards, router config, session store, formatters/error helpers, the SSE client                                                                                  |
+| `tests/unit/scripts/**`                                                     | The repo's own tooling — the shared-file identity check, the mutation ratchet, the backend path, the Cypress spec globs. Scripts nobody runs by hand until they break |
+| `tests/cross-cutting/**`                                                    | The architectural invariants. See below — this is a layer, not a folder                                                                                               |
+| `tests/support/unit/setup.ts`                                               | Global Vitest setup (runs before every file)                                                                                                                          |
+| `tests/support/unit/expect-warning.ts`                                      | The `[Vue warn]` watcher `setup.ts` runs around every test, and `expectWarning` to declare one                                                                        |
+| `tests/support/unit/axe.ts`                                                 | `axeViolations`: the one unit accessibility audit                                                                                                                     |
+| `tests/support/unit/knobs.ts`                                               | `PROPERTY_RUNS`, from `TEST_PROPERTY_RUNS`                                                                                                                            |
+| `tests/support/unit/contract-data.ts`                                       | `validPayload` / `invalidPayloads` over a Zod schema (fork of the backend's generator)                                                                                |
+| `tests/support/stub.ts`                                                     | `asStub`, for reading a `vi.fn()` back with its type intact                                                                                                           |
+| `tests/support/unit/wire-modules.ts`                                        | Registers the modules' response schemas and dictionaries into `infrastructure`, as `src/main.ts` does. Any spec touching either subsystem needs it                    |
+| `tests/support/unit/jsdom-quiet-css.environment.ts`                         | Custom environment: plain jsdom with one class of CSS-parser noise filtered — see the file's own comment                                                              |
+| `tests/support/e2e/**`                                                      | Cypress's, not Vitest's — the sweeps, the custom commands, the snapshot task                                                                                          |
+| `vitest.config.ts`                                                          | Test runner config (environment, setup files)                                                                                                                         |
+| `vitest.config.mutation.ts`                                                 | Narrower variant Stryker drives — see [Mutation Testing](./mutation-testing.md)                                                                                       |
 
 ## The cross-cutting layer
 
@@ -161,8 +162,8 @@ reads the real imports cannot disagree with them. The same rule lets a spec reac
 They belong to no module and must never name one — see the rule below. A spec here iterates the
 registry; the moment it writes `notes`, deleting that domain breaks a test that is not about it.
 
-One of them (`spec-identity`) answers the same kind of question about the repo's
-tooling rather than its modules, and lives in `tests/unit/scripts/` for that reason.
+Two of them (`cypress-spec-globs`, `spec-identity`) answer the same kind of question about the repo's
+tooling rather than its modules, and live in `tests/unit/scripts/` for that reason.
 
 ## Commands
 
@@ -174,6 +175,8 @@ tooling rather than its modules, and lives in `tests/unit/scripts/` for that rea
 ## Related pages
 
 - [Testing](./testing-and-docs.md) — suite overview
+- [The demo profile](./demo-profile.md) — where the stubs stop and the real API starts
+- [Live E2E](./live-e2e.md) — `VITE_VALIDATE_RESPONSES`, unit-tested here, does its real work there
 - [Mutation Testing](./mutation-testing.md) — mutates this layer's source and checks these tests notice
 
 ## Where a spec lives
@@ -186,7 +189,7 @@ Two homes, and the rule is ownership rather than kind:
 | core, ui, platform                             | `tests/unit/<tier>/`                                  |
 | a script in `scripts/`                         | `tests/unit/scripts/`                                 |
 | every domain at once, or the shape of the repo | `tests/cross-cutting/`                                |
-| nothing — it is shared machinery               | `tests/support/unit/`                                 |
+| nothing — it is shared machinery               | `tests/support/{unit,e2e}/`                           |
 
 **The rule that decides it:**
 
@@ -199,3 +202,6 @@ invented schemas, per-domain facts live with their module, and `tests/cross-cutt
 sweeps every enabled module for invariants without naming one.
 
 `vitest.config.ts` collects the first three; the fourth is never collected, only imported.
+
+E2E stays central in `tests/e2e/` regardless: every spec there is cross-app by construction —
+a journey walks several modules and belongs to none of them.

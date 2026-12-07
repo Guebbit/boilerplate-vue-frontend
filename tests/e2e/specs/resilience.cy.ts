@@ -1,0 +1,63 @@
+// requires-module: none
+/**
+ * The assertions that hold whatever a core page happens to render — the shell-generic half
+ * of what used to be one file. Every other spec asserts exact counts, titles and prices.
+ * Those are the right assertions for a fixed dataset, and they share a blind spot: they only look
+ * at the values they name. A page can render a broken image, log a TypeError on every load, or
+ * push a 300px-wide table off the viewport, and every one of them stays green.
+ *
+ * This file does the opposite on purpose. It names no value. It asserts that every route a
+ * core module serves renders its page and logs nothing unexpected, and that no page scrolls
+ * sideways. `cart`, `orders` and `products` carry the SAME two assertions, plus their own
+ * dataset-shaped cases (empty lists, pagination, a sparse record) — see their own
+ * `src/modules/<name>/tests/e2e/resilience.cy.ts`.
+ *
+ * ## Why this needs no random data
+ *
+ * "Does the app survive unusual data" sounds like it needs randomised data, and does not: a
+ * console spy and `document.body.scrollWidth` answer the question against ANY dataset, and a
+ * generated one would only make a failure unreproducible.
+ */
+
+import { assertRouteIsHealthy } from '../../support/e2e/resilience';
+
+describe('Resilience', () => {
+    beforeEach(() => {
+        /**
+         * Visit first so every case starts from a rendered app; the reset itself is a plain
+         * request to the demo backend and needs no page.
+         */
+        cy.visit('/en');
+        cy.restore();
+    });
+
+    /*
+     * Cypress already fails a test on an uncaught exception in the application, so not suppressing
+     * one covers "nothing threw" for every case below. What these add is the quieter failure: a
+     * caught-and-logged error, and a layout that renders but does not fit.
+     *
+     * The routes are listed rather than discovered from the router. A generated list would cover
+     * `products/:id/edit` and `error/:status/:message` too, which need parameters and a fixture to
+     * be meaningful — this is the reachable-by-clicking set, and it is short enough to read.
+     *
+     */
+    describe('every route renders, quietly, inside the viewport', () => {
+        it('public routes: home, a published note', () => {
+            assertRouteIsHealthy('/en', '#home-page');
+            // Seeded by the backend's demo scenario (`<paired-backend>/scenarios/notes.ts`, `welcome`).
+            assertRouteIsHealthy(
+                '/en/notes/published/65e1a0000000000000000e04',
+                '#note-published-page'
+            );
+        });
+
+        it('guest-only route: the key screen', () => {
+            assertRouteIsHealthy('/en/login', '#admin-key-page');
+        });
+
+        it('authenticated route: notes', () => {
+            cy.loginAs('admin');
+            assertRouteIsHealthy('/en/notes', '#notes-list-page');
+        });
+    });
+});

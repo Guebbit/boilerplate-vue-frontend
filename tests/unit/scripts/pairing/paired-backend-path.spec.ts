@@ -1,9 +1,10 @@
 /**
  * `scripts/pairing/paired-backend-path.ts` — where both halves of the pairing look for the other repo.
  *
- * One resolver serves two callers, `check-spec-identity.ts` (which hashes files under it) and
- * `check-references.ts`. A wrong answer is a false fork report, so what it does with a MISSING
- * value matters more than what it does with a present one.
+ * One resolver serves two callers that fail in different ways: `cypress.config.ts` shells into the
+ * result with `npm --prefix` for `cy.restore()`, and `check-spec-identity.ts` hashes files under
+ * it. A wrong answer is a confusing npm error in the first and a false fork report in the second,
+ * so what it does with a MISSING value matters more than what it does with a present one.
  *
  * The order is the whole contract: the shell, then `.env`, then the sibling default.
  * `.env` is the case worth guarding: `npm run` never loads it, so the resolver reads it itself.
@@ -25,7 +26,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
     DEFAULT_BACKEND_PATH,
-    resolveBackendPath
+    resolveBackendDemoCommand,
+    resolveBackendDemoShardLimit,
+    resolveBackendPath,
+    resolveLiveResetCommand,
+    LIVE_SCENARIO_FILE
 } from '../../../../scripts/pairing/paired-backend-path';
 
 /** The throwaway working directory of the current case. */
@@ -124,5 +129,131 @@ describe('resolveBackendPath', () => {
 
         expect(process.env.PAIRED_PATH_PROBE).toBeUndefined();
         expect(process.env.BACKEND_PATH).toBeUndefined();
+    });
+});
+
+/**
+ * The two commands are the same shape of setting, and exist for the same reason: the PHP backend
+ * exposes its reset and its demo profile through composer, which `npm --prefix` cannot reach.
+ * Neither has a fallback — `.env-example` carries both spellings, and an unset variable means the
+ * step is skipped rather than run against a backend nobody chose. The demo one answers with argv
+ * rather than a string because the backend is spawned without a shell — one would swallow the
+ * signal that stops it.
+ */
+describe('resolveLiveResetCommand', () => {
+    it('answers undefined when LIVE_RESET_COMMAND is unset, so no reset is attempted', () => {
+        vi.stubEnv('LIVE_RESET_COMMAND', undefined);
+
+        expect(resolveLiveResetCommand()).toBeUndefined();
+    });
+
+    it('treats an empty LIVE_RESET_COMMAND as unset', () => {
+        vi.stubEnv('LIVE_RESET_COMMAND', '   ');
+
+        expect(resolveLiveResetCommand()).toBeUndefined();
+    });
+
+    it('substitutes {backend} into the value — the Node pairing `.env-example` ships', () => {
+        vi.stubEnv('LIVE_RESET_COMMAND', 'npm --prefix {backend} run host -- db:seed:reset');
+
+        expect(resolveLiveResetCommand()).toBe(
+            `npm --prefix ${sibling()} run host -- db:seed:reset`
+        );
+    });
+
+    it('substitutes {backend} into the PHP pairing too', () => {
+        vi.stubEnv('LIVE_RESET_COMMAND', 'composer --working-dir={backend} host -- db:seed:reset');
+        vi.stubEnv('BACKEND_PATH', '/srv/checkouts/php-backend');
+
+        expect(resolveLiveResetCommand()).toBe(
+            'composer --working-dir=/srv/checkouts/php-backend host -- db:seed:reset'
+        );
+    });
+
+    /**
+     * The live profile's only way to learn the seeded accounts and subject ids: a live deployment
+     * mounts no `GET /__test/scenario`, so the reset writes the same JSON to a file instead.
+     */
+    it('substitutes {describeTo} with the file the description is read back from', () => {
+        vi.stubEnv('LIVE_RESET_COMMAND', 'reset --describe-to={describeTo}');
+
+        expect(resolveLiveResetCommand()).toBe(`reset --describe-to=${LIVE_SCENARIO_FILE}`);
+    });
+});
+
+describe('resolveBackendDemoCommand', () => {
+    it('answers undefined when BACKEND_DEMO_COMMAND is unset, so nothing is booted', () => {
+        vi.stubEnv('BACKEND_DEMO_COMMAND', undefined);
+
+        expect(resolveBackendDemoCommand()).toBeUndefined();
+    });
+
+    it('treats an empty BACKEND_DEMO_COMMAND as unset', () => {
+        vi.stubEnv('BACKEND_DEMO_COMMAND', '   ');
+
+        expect(resolveBackendDemoCommand()).toBeUndefined();
+    });
+
+    it('substitutes {backend} into the value — the Node pairing `.env-example` ships', () => {
+        vi.stubEnv('BACKEND_DEMO_COMMAND', 'npm --prefix {backend} run demo');
+
+        expect(resolveBackendDemoCommand()).toEqual(['npm', '--prefix', sibling(), 'run', 'demo']);
+    });
+
+    it('substitutes {backend} into the PHP pairing too', () => {
+        vi.stubEnv('BACKEND_DEMO_COMMAND', 'composer --working-dir={backend} demo');
+        vi.stubEnv('BACKEND_PATH', '/srv/checkouts/php-backend');
+
+        expect(resolveBackendDemoCommand()).toEqual([
+            'composer',
+            '--working-dir=/srv/checkouts/php-backend',
+            'demo'
+        ]);
+    });
+
+    it('never answers with an empty argument, which spawn would reject', () => {
+        vi.stubEnv('BACKEND_DEMO_COMMAND', '  npm   --prefix {backend}   run  demo  ');
+
+        expect(resolveBackendDemoCommand()?.every(Boolean)).toBe(true);
+    });
+});
+
+describe('resolveBackendDemoShardLimit', () => {
+    it('answers undefined when BACKEND_DEMO_SHARD_LIMIT is unset, so the pairing is unbounded', () => {
+        vi.stubEnv('BACKEND_DEMO_SHARD_LIMIT', undefined);
+
+        expect(resolveBackendDemoShardLimit()).toBeUndefined();
+    });
+
+    it('treats the empty value `.env-example` ships as unset rather than as zero', () => {
+        vi.stubEnv('BACKEND_DEMO_SHARD_LIMIT', '   ');
+
+        expect(resolveBackendDemoShardLimit()).toBeUndefined();
+    });
+
+    it('reads the provisioned count of a backend that has one — the PHP pairing', () => {
+        vi.stubEnv('BACKEND_DEMO_SHARD_LIMIT', '4');
+
+        expect(resolveBackendDemoShardLimit()).toBe(4);
+    });
+
+    it('treats a non-numeric value as unset, so a typo cannot forbid every shard', () => {
+        vi.stubEnv('BACKEND_DEMO_SHARD_LIMIT', 'four');
+
+        expect(resolveBackendDemoShardLimit()).toBeUndefined();
+    });
+
+    it('treats zero and negatives as unset, for the same reason', () => {
+        vi.stubEnv('BACKEND_DEMO_SHARD_LIMIT', '0');
+        expect(resolveBackendDemoShardLimit()).toBeUndefined();
+
+        vi.stubEnv('BACKEND_DEMO_SHARD_LIMIT', '-2');
+        expect(resolveBackendDemoShardLimit()).toBeUndefined();
+    });
+
+    it('treats a fractional value as unset — half a database is not provisioned', () => {
+        vi.stubEnv('BACKEND_DEMO_SHARD_LIMIT', '2.5');
+
+        expect(resolveBackendDemoShardLimit()).toBeUndefined();
     });
 });

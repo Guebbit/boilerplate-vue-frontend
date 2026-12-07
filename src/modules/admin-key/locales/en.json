@@ -3,5 +3,9 @@
         "page-title": "Enter the admin key",
         "label-key": "Admin key",
         "button-submit": "Continue"
+    },
+    "navigation": {
+        "label-login": "Login",
+        "label-logout": "Logout"
     }
 }

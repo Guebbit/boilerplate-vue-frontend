@@ -1,6 +1,6 @@
 /**
  * The UI-guidelines register (`scripts/audit/ui-guidelines/register.yaml`) cannot rot: every row
- * names a thing that exists. A lint rule that is not configured, a spec file that was
+ * names a thing that exists. A lint rule that is not configured, a spec or Cypress file that was
  * deleted, an audit item nobody wrote, a Vercel line with no row: each fails here.
  *
  * Sources: the plan's two tables (the rules, and what the app excludes), kept as {@link WIG_LINES}
@@ -19,7 +19,7 @@ import { CHECKS, registerSchema, type RegisterRow } from './ui-guidelines-regist
 const ROOT = process.cwd();
 
 /** A `.vue` file under `src/` that every rule of the group applies to. */
-const PROBE_FILE = 'src/modules/notes/views/NoteEdit.vue';
+const PROBE_FILE = 'src/modules/products/views/ProductEdit.vue';
 
 /** The audit this register belongs to. */
 const OWN_AUDIT = 'ui-guidelines';
@@ -29,6 +29,7 @@ const OWN_AUDIT = 'ui-guidelines';
  * a directory that must exist here, or `undefined` when the paired backend holds it.
  */
 const EXTERNAL_AUDITS: Record<string, string | undefined> = {
+    lighthouse: 'scripts/lighthouse',
     'compliance-frontend': undefined
 };
 
@@ -116,8 +117,8 @@ describe('ui-guidelines register: the rows name real things', () => {
         expect(missing).toEqual([]);
     });
 
-    it('names only vitest files that exist', () => {
-        const missing = rowsOf('vitest')
+    it.each(['vitest', 'cypress'] as const)('names only %s files that exist', (check) => {
+        const missing = rowsOf(check)
             .filter((row) => !existsSync(path.join(ROOT, row.where)))
             .map((row) => `${row.id}: ${row.where}`);
 

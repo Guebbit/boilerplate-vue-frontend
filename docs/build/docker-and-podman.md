@@ -103,12 +103,14 @@ LAN.
 via `loadEnv`, so the published port and the listening port cannot drift apart — the compose
 mapping is `${VITE_APP_PORT}:${VITE_APP_PORT}`. `strictPort` is on: a busy port fails loudly
 instead of quietly hopping to the next free one, which in a container would leave the published
-port pointing at nothing. A `--port` on the command line still wins.
+port pointing at nothing. A `--port` on the command line still wins, which is how the e2e scripts
+run on `8085`.
 
 ## Running this container alone
 
 Not usefully: it has no API to call, and there is no mode in which it answers its own requests.
-Point `VITE_API_URL` at a backend — the paired backend's own dev server, run from its checkout.
+Point `VITE_API_URL` at a backend — the lightest one being its
+[demo profile](./demo-profile.md), which needs no containers at all.
 
 That is deliberate: a lone container is loudly broken rather than quietly faked. A frontend that
 silently answered its own requests while the backend you just started sat unreachable would look
@@ -192,4 +194,5 @@ terminates TLS in front of it:
 ## Related pages
 
 - [Package Scripts](../reference/package-scripts.md) — the `compose:*` helpers
+- [Live E2E](./live-e2e.md) — running the real backend against this app's e2e suite
 - [Observability](../operate/observability.md) — what Faro and Umami need from the backend stack

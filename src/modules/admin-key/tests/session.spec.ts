@@ -5,8 +5,11 @@
  * is forgotten.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AxiosError, AxiosHeaders } from 'axios';
 import { http, HttpResponse } from 'msw';
 import { createPinia, setActivePinia } from 'pinia';
+import type { AxiosResponseErrorData } from '@/infrastructure/http/types.ts';
+import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 import { installInterceptors } from '../../../../tests/support/unit/install-interceptors.ts';
 import { server } from '../../../../tests/support/unit/msw-server.ts';
 
@@ -60,6 +63,63 @@ const load = () => {
 };
 
 describe('the admin key as the session', () => {
+    /**
+     * Called directly: through the interceptor chain the step-up flow takes this 401 first and
+     * waits for a prompt; `onUnauthorized` only sees it when that flow has nothing left to do
+     * (the request was already stepped up, or the asker left).
+     */
+    it('keeps the key through a 401 that asks for a step-up', () =>
+        load().then(({ shell, session }) => {
+            session.signInWithKey(KEY);
+            const problem = aProblem(401, [{ code: 'REAUTH_REQUIRED', message: 'Prove it again' }]);
+            const error = new AxiosError<AxiosResponseErrorData>(
+                'refused',
+                'ERR_BAD_REQUEST',
+                undefined,
+                undefined,
+                {
+                    status: 401,
+                    statusText: 'Unauthorized',
+                    data: problem,
+                    headers: {},
+                    config: { headers: new AxiosHeaders() }
+                }
+            );
+
+            return session.adminKeySession.onUnauthorized(error, problem).then(
+                () => {
+                    throw new Error('the step-up refusal was swallowed');
+                },
+                () => {
+                    expect(shell.useSessionStore().isAuth).toBe(true);
+                    expect(sessionStorage.getItem('app:admin-key')).toBe(JSON.stringify(KEY));
+                }
+            );
+        }));
+
+    it('keeps the key through a failure that is not a 401', () => {
+        server.use(
+            http.get(`${API}/boom`, () =>
+                HttpResponse.json(
+                    { errors: [{ code: 'INTERNAL_SERVER_ERROR', message: 'Boom' }] },
+                    { status: 500 }
+                )
+            )
+        );
+        return load().then(({ orvalMutator, shell, session }) => {
+            session.signInWithKey(KEY);
+            return orvalMutator({ url: '/boom', method: 'GET' }).then(
+                () => {
+                    throw new Error('the failure was swallowed');
+                },
+                () => {
+                    expect(shell.useSessionStore().isAuth).toBe(true);
+                    expect(sessionStorage.getItem('app:admin-key')).toBe(JSON.stringify(KEY));
+                }
+            );
+        });
+    });
+
     it('sends the key as the bearer on the next request, and calls no account route', () =>
         load().then(({ orvalMutator, session }) => {
             session.signInWithKey(KEY);

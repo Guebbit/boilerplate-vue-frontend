@@ -7,7 +7,9 @@
  * @see boilerplate-node-backend/docs/modules/admin-key.md
  */
 import { ref } from 'vue';
+import { ERROR_CODES } from '@api/error-codes';
 import { BROWSER_STORAGE_NAME } from '@/infrastructure/browser-storage.ts';
+import { getFirstApiError } from '@/infrastructure/http/envelope.ts';
 import { onResponseReject } from '@/infrastructure/http/interceptors.ts';
 import { useSessionStore, type SessionCredential } from '@/infrastructure/session.ts';
 import { readJson, writeJson } from '@/infrastructure/utils/safe-storage.ts';
@@ -80,8 +82,18 @@ export const adminKeySession: SessionCredential = {
         identify();
         return Promise.resolve();
     },
-    /** A 401 means the server refused this key: forget it, and let the shell send the visitor back to the key screen. */
-    onUnauthorized: (error) => {
+    /**
+     * The shell hands every failed request here, not only a 401. A 401 means the server refused
+     * this key: forget it, and let the shell send the visitor back to the key screen. Any other
+     * failure is the request's own and leaves the key alone, and so is a 401 that asks for a
+     * step-up (`REAUTH_REQUIRED`): the key is fine, the request wanted more proof.
+     */
+    onUnauthorized: (error, body) => {
+        if (
+            error.response?.status !== 401 ||
+            getFirstApiError(body)?.code === ERROR_CODES.REAUTH_REQUIRED
+        )
+            return Promise.resolve(onResponseReject(error));
         dropKey();
         useSessionStore().signalExpired();
         return Promise.resolve(onResponseReject(error));

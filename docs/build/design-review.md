@@ -5,16 +5,12 @@ audience: [developer]
 
 # Design Review
 
-::: warning The capture needs a browser suite
-The capture half of this audit drove Cypress sweeps (`cy.captureDesign()`), and the empty tier has no
-browser suite, so `npm run audit:design:capture` cannot run here. What follows describes the audit
-as the core and shop tiers run it; whether it stays on the empty tier is an open question.
-:::
-
 An AI review that judges whether the design is _right_: is the primary action obvious, is it in
 reach of a thumb, do the same things look the same everywhere, does the dark theme hold up. It is
-the judgement layer above the automated check ([Design Lint](./design-lint.md)), and it never
-re-reports what it already catches. Why a design verdict needs its own method: [Judging a Design](../understand/design-judgement.md).
+the judgement layer above the automated checks ([Design Lint](./design-lint.md), [Layout
+Sweep](./layout-sweep.md), [Touch Testing](./touch-testing.md), [Visual
+Regression](./visual-regression.md), [Lighthouse](./lighthouse.md)), and it never re-reports what
+they already catch. Why a design verdict needs its own method: [Judging a Design](../understand/design-judgement.md).
 
 Nothing here gates CI. It is run on demand, and it reports.
 
@@ -93,7 +89,7 @@ choice, else the OS's: a shot must never record whatever the host prefers.
 
 ## How a page is photographed
 
-`cy.captureDesign()`, per shot:
+`cy.captureDesign()` (`tests/support/e2e/design-capture.ts`), per shot:
 
 1. Freeze transitions, the caret and the activity indicator.
 2. Find what scrolls: the document, or a fullscreen overlay's own scroller (a fullscreen dialog on
@@ -149,7 +145,9 @@ behind the rubric is in [Judging a Design](../understand/design-judgement.md#the
 ### What it reads from the other layers
 
 Step 0 of the skill reads these pages and builds an exclusion list, so nothing they gate is
-reported again: [Design Lint](./design-lint.md). Its machine
+reported again: [Accessibility Testing](./accessibility-testing.md), [Design Lint](./design-lint.md),
+[Layout Sweep](./layout-sweep.md), [Touch Testing](./touch-testing.md),
+[Visual Regression](./visual-regression.md) and [Lighthouse](./lighthouse.md). Their machine
 reports are **leads**, never findings: a lead becomes a finding only with its own tile, source line
 and anchor.
 
@@ -207,6 +205,9 @@ its scope changed since.
 | `scripts/audit/design-manual/scripts/manifest.ts`       | The manifest's types and merge                         |
 | `scripts/audit/design-manual/scripts/plan-batches.ts`   | The batch planner (`plan.ts` is its CLI)               |
 | `scripts/audit/design-manual/scripts/check-report.ts`   | The citation check (`check.ts` is its CLI)             |
+| `tests/support/e2e/design-capture.ts`                   | `cy.captureDesign()`                                   |
+| `tests/support/e2e/a11y-sweep.ts`                       | Capture mode of `sweepA11y`                            |
+| `cypress.config.ts`                                     | `expose.designCapture` and the two capture tasks       |
 
 ## Does it work?
 
@@ -233,5 +234,6 @@ itself over these batches.
 
 - [Judging a Design](../understand/design-judgement.md) — why a design verdict needs anchors, a refuting pass and a citation check
 - [AI Auditing](./ai-auditing.md) — the other audit prompts and the one rule they share
-- [Design Lint](./design-lint.md) — the automated layer this one sits above
+- [Accessibility Testing](./accessibility-testing.md) — the sweeps this capture rides on
+- [Layout Sweep](./layout-sweep.md), [Touch Testing](./touch-testing.md), [Design Lint](./design-lint.md), [Visual Regression](./visual-regression.md), [Lighthouse](./lighthouse.md) — the automated layers this one sits above
 - [Testing & Docs](./testing-and-docs.md) — the map

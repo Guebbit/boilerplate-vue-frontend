@@ -188,7 +188,7 @@ export interface ActionRowShape {
     index: number;
     /** The row's `name`. */
     name: string;
-    /** What the row exercises (an action kind). */
+    /** What the row exercises (`ActionKind` in `action-table.ts`). */
     kind: 'form' | 'dialog' | 'row' | 'read' | 'empty' | 'slow';
 }
 

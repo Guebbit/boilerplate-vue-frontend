@@ -17,7 +17,7 @@ three, so nothing in `.github` names a tier. The backend's `docs/build/fork-tier
 | Push (`ci`, `codeql`, `image-scan`)                  | `main` of the repository pushed.                                                                                           |
 | Pull request                                         | Its own head, paired with the default branch of `vars.SPEC_SIBLING_REPO`.                                                  |
 | `audit`, `codeql`, `image-scan`, `order-random` cron | `main` of the repository the schedule runs in.                                                                             |
-| `mutation` cron                                      | The same.                                                                                                                  |
+| `e2e-live`, `lighthouse`, `visual`, `mutation` cron  | The same. `e2e-live`, `lighthouse` and `visual` are skipped where the tree has no Cypress specs.                           |
 | `publish-image` (`ci`)                               | Push to `main` where `vars.PUBLISH_IMAGE` is `true`: the image is named after the repository, tagged `<sha>` and `latest`. |
 | Dependabot version updates                           | The default branch, from `.github/dependabot.yml`: one set of entries, no `target-branch`.                                 |
 
@@ -41,6 +41,12 @@ and the fallback is dropped in the first change after 1.0.
 `resolve-backend` in `ci.yml` runs `git ls-remote <repository> HEAD` on `vars.SPEC_SIBLING_REPO`: the backend's
 default branch. The `paired-backend` action checks out that same default branch whenever a caller passes no
 `ref`.
+
+## A job that needs Cypress specs
+
+A job cannot test the file tree in its own `if:`. A `detect-specs` job (`git ls-files '*.cy.ts'`) does it once
+and the browser jobs (`test-e2e`, `test-e2e-live`, `visual`, `lighthouse`) read its output, so a tree with no
+Cypress specs shows them as skipped instead of red.
 
 ## Security alerts
 

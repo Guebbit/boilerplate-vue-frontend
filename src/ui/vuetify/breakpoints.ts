@@ -4,7 +4,7 @@
  * a screen "mobile". The one home for display config.
  *
  * The thresholds mirror Tailwind's (`src/styles/main.css`), so `useDisplay()`, `VRow`/`VCol` and
- * `sm:`/`md:`/`lg:` agree. The design audit's layout matrix (`scripts/e2e/viewports.ts`) puts one viewport in
+ * `sm:`/`md:`/`lg:` agree. The layout matrix (`scripts/e2e/viewports.ts`) puts one viewport in
  * each band. Why those sizes: `docs/understand/design-system.md`.
  */
 

@@ -34,6 +34,9 @@ flowchart LR
 
     subgraph Testing["Testing & Docs"]
         Vitest[Vitest\nunit tests]
+        Cypress[Cypress\ne2e tests]
+        Touch[Touch\nCDP emulation]
+        Lighthouse[Lighthouse\nlab performance]
         Realtime[Realtime\nSSE clients]
         VitePress[VitePress\ndocs site]
     end
@@ -45,7 +48,7 @@ flowchart LR
     class Runtime,Security,StateRouting core;
     class Orval,Axios,Zod,Validate api;
     class Faro,Umami obs;
-    class Vitest,Realtime,VitePress test;
+    class Vitest,Cypress,Touch,Lighthouse,Realtime,VitePress test;
 ```
 
 ## Read by intent
@@ -65,7 +68,11 @@ flowchart LR
 | Interface     | **[Guided tours](./tours.md)**                                   | The first-login welcome tour and the page tours: how a module adds steps, the version bump, the switch.                                   |
 | Interface     | **[Cookies and storage](./browser-storage.md)**                  | The one list of every cookie and storage key, and the privacy-page table rendered from it.                                                |
 | Interface     | **[Shared rules](./shared-rules.md)**                            | The rules that are only data: YAML under `shared/rules/`, a schema, and the `as const` file generated from it.                            |
-| Testing       | **[Testing](../build/testing-and-docs.md)**                      | Vitest, @vue/test-utils and VitePress: how the repo tests itself and builds this docs site.                                               |
+| Testing       | **[Testing](../build/testing-and-docs.md)**                      | Vitest, @vue/test-utils, Cypress, and VitePress: how the repo tests itself and builds this docs site.                                     |
 | Testing       | **[Design lint](../build/design-lint.md)**                       | ESLint and Vitest reading the source for design drift: tokens, arbitrary values, dialogs, hover-only cues.                                |
+| Testing       | **[Layout sweep](../build/layout-sweep.md)**                     | The a11y sweep at five device sizes: what overflows, is cut off, is covered, or is too small for a finger.                                |
+| Testing       | **[Touch testing](../build/touch-testing.md)**                   | Cypress as a phone: CDP touch emulation, real taps and swipes, and the scan for what a finger cannot reach.                               |
 | Testing       | **[Design review](../build/design-review.md)**                   | An AI review of the rendered design: screenshots at three sizes in two themes, a checklist, a verifier that tries to refute each finding. |
+| Testing       | **[Lighthouse](../build/lighthouse.md)**                         | The lab half of performance: a phone-profile run over six routes, what gates and what only reports, and why nothing leaves the machine.   |
+| Testing       | **[The demo profile](../build/demo-profile.md)**                 | The paired backend booted self-contained, how dev and the e2e suites reach it, and the `/__test` control surface.                         |
 | API           | **[API](../build/api-contracts.md)**                             | Orval, Spectral, generated client, and contract-first workflow.                                                                           |

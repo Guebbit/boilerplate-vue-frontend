@@ -30,7 +30,8 @@ stays its own `v-dialog` on purpose.
 
 ## Breakpoints, viewport bands and layout invariants
 
-Where the layout changes, and the rules a page has to keep at every width.
+Where the layout changes, and the rules a page has to keep at every width. The sweep that checks
+them is [Layout Sweep](../build/layout-sweep.md).
 
 ### The bands
 
@@ -114,6 +115,8 @@ flowchart TD
     Q -->|"behind a hover reveal"| H["show it under (hover: none)"]
     Q -->|"behind a swipe"| S["add a button"]
 ```
+
+How the e2e suites emulate a finger and scan for the above: [Touch testing](../build/touch-testing.md).
 
 ## Read next
 
