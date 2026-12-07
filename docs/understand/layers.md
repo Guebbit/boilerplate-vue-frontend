@@ -167,10 +167,10 @@ instead of two.
 `AppNavigation.vue` is 466 lines and that is fine — all of it is shell assembly (collecting the
 registry, filtering by `canAccess`, the `hasRoute` guards, the theme toggle, drawer state). A
 container is _allowed_ to know many things. When one gets genuinely unwieldy the release valve is a
-composable beside it — the shape `useAdminObservability` already has — never props and emits.
+composable beside it — the shape a fork's `useAdminObservability` has in core — never props and emits.
 
 `defineEmits` is ordinary here too — a form card's `submit`, a challenge's `solved` — but it also
-carries one thing more specific: a **domain component crossing a module boundary**. `PaymentPanel`
+carries one thing more specific: a **domain component crossing a module boundary**. A fork's `PaymentPanel`
 and `ShipmentPanel` are the case to read for that: the emit _is_ the published language — the panel
 says "a payment happened" and the order page decides what that means, neither side learning the
 other's store.

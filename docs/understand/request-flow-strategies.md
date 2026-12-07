@@ -198,11 +198,11 @@ flowchart TD
   where there is no `watch*` (`NoteEdit.vue`'s uncached read).
 - **Any other background read** ends in `.catch(onAmbientError)`, with
   `const onAmbientError = useAmbientError()` (`src/infrastructure/utils/use-ambient-error.ts`).
-  A read shared by many components (`ensureWishlist`, `ensureStockAlerts`) toasts once inside the
+  A read shared by many components (a fork's `ensureWishlist`, `ensureStockAlerts`) toasts once inside the
   store and never rejects, so a grid of hearts does not toast once per heart.
 - **A callee that cannot reject** (a router navigation, `nextTick`, a `load` that toasts its own
   failure) keeps its `void` and opts out on the line, with the reason:
-  `// eslint-disable-next-line @typescript-eslint/no-floating-promises -- loadShop never rejects`.
+  `// eslint-disable-next-line @typescript-eslint/no-floating-promises -- a fork's loadShop never rejects`.
   The callee's JSDoc says "Never rejects." so the reason can be checked.
 - **A script's** top-level promise ends in `.catch(failScript)` (`scripts/fail-script.ts`).
 

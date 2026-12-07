@@ -28,7 +28,7 @@ flowchart TD
     M --> M1["Boots in seconds, no Docker"]
     M --> M2["Cache/queue run 'disabled' — a supported shape"]
 
-    R --> R1["Full observability stack"]
+    R --> R1["Umami and the docs, behind profiles"]
     R --> R2["Real cache and queue behaviour"]
     R --> R3["Data persists in the container volume"]
 

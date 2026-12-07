@@ -72,9 +72,8 @@ generated route table `contracts/rest.generated/routes.ts`. Auth is not in it: t
 contract, the root `openapi.yaml` and its per-module fragments. This page does not copy either. A
 module's page says which rows it owns.
 
-The live stream is described in [Realtime](../understand/realtime.md) and the observability contract
-(`asyncapi.yaml`); the reads behind the Admin Dashboard are
-rows of the contract (`openapi.yaml`), listed above.
+A live stream is described in [Realtime](../understand/realtime.md) and its contract
+(`asyncapi.yaml`, which declares none on the empty tier); every read is a row of the contract (`openapi.yaml`), listed above.
 
 ## Related pages
 

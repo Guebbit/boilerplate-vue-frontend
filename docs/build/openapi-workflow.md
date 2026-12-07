@@ -145,8 +145,8 @@ the body straight to the mutator and generates no encoding at all.
 | `updateThingWithMultipart(body)` | `multipart/form-data`, encoded by the generated client |
 
 The JSON function keeps the plain operation name, so JSON call sites are unaffected by the split.
-Pick the `WithMultipart` variant only when there is a file to send — see a module store,
-which branches on `imageUpload` and is the reference for this pattern.
+Pick the `WithMultipart` variant only when there is a file to send. The reference is a fork's module store that
+branches on `imageUpload`; on the empty tier the notes cover goes through the multipart-only `replaceNoteCover`.
 
 Do not hand-roll `FormData` in a store. The generated encoder already omits unset optional fields
 (rather than sending the string `"undefined"`) and writes arrays as repeated fields

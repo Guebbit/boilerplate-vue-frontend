@@ -18,7 +18,7 @@ so the page cannot drift from what the browser holds.
 flowchart LR
     Data["cookies.yaml (backend, synced)\n+ browser-storage.yaml"] --> List["browser-storage.ts\nBROWSER_STORAGE_NAME + ITEMS"]
     List --> Code["code that sets or reads\nan item imports its name"]
-    List --> Table["site: BrowserStorageTable\n#cookies on the privacy page"]
+    List --> Table["a fork's site module: BrowserStorageTable\n#cookies on the privacy page"]
     Locales["src/locales/*.json\nbrowser-storage.rows.id.purpose / .lifetime"] --> Table
     Config["Umami / Faro configured?"] --> Table
     Module["a module: its StorageRows"] -->|"privacy-storage slot"| Table

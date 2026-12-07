@@ -31,7 +31,7 @@ Every screen the enabled modules contribute, generated from their route records 
 
 Paths are relative to the localised root. **Access** is the route’s own `meta.access` — the STANDING it requires — and **Permission** is its
 `meta.can`, the `[action, subject]` rule evaluated against the caller's own rules from
-the `abilities` of `GET /account` — a staff screen asks the staff action (`display Note`), which a role holding only
+the session's abilities (`GET /account` on a fork's backend; on the empty tier the admin key stands for every right, `src/modules/admin-key/session.ts`) — a staff screen asks the staff action (`display Note`), which a role holding only
 `read:Note` does not hold. Together they are the only place a screen's requirement is declared; a
 menu entry inherits both rather than restating them. There is no `admin` level: a screen names the
 permission it needs, because "administrator" could never say _of what_.
@@ -136,7 +136,7 @@ Why: a `beforeEnter` runs before the router's `beforeResolve`, so what a guard c
 ## Auth persistence
 
 `tryRestoreAuth` runs in `router.beforeEach` on **every** navigation, not just guarded ones.
-This ensures that public pages (e.g. `ProductsList`) still render the correct staff controls after a hard page reload, without requiring a separate protected route guard.
+This ensures that public pages (e.g. `NotesList`) still render the correct staff controls after a hard page reload, without requiring a separate protected route guard.
 
 ## Related pages
 

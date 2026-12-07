@@ -40,7 +40,7 @@ flowchart TD
     C --> D["4 · src/app/router/index.ts<br/><i>URLs and guards</i>"]
     D --> E["5 · modules/notes/module.ts<br/><i>one module, declared</i>"]
     E --> F["6 · modules/notes/routes.ts<br/><i>this domain's pages</i>"]
-    F --> G["7 · views/ProductsList.vue<br/><i>one page</i>"]
+    F --> G["7 · views/NotesList.vue<br/><i>one page</i>"]
     G --> H["8 · notes/store.ts<br/><i>the state + the calls</i>"]
     H --> I["9 · infrastructure/http/<br/><i>every request, one place</i>"]
 

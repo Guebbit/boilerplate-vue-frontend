@@ -140,7 +140,7 @@ status and a first-publish date into one sentence. Status transitions stay the s
 decide — a second implementation here would be drift, not thoroughness.
 
 ::: tip These values are this project's, not a rule for the next one
-A boilerplate has no core domain. The table above is this shop's answer, and the first thing a real
+A boilerplate has no core domain. The table above is the shop build's answer, and the first thing a real
 project built from this one should do is re-decide it for its own business.
 :::
 
@@ -202,7 +202,7 @@ The modules that offer **state access** are the ones siblings read or ask to cha
 build that is `cart` (asked to refetch by `wishlist`, to refill by `orders`) and `products` (read by
 `cart`, `wishlist`, `inventory` and `stock-alerts` through `useProductLines` and `shelfStateOf`). The
 ones whose siblings use a **component** or a **schema** are answering a narrower question, and are the
-better shape for a caller to reach for first: in the shop `PaymentPanel` renders a payment without its caller learning what a
+better shape for a caller to reach for first: in a fork's shop build `PaymentPanel` renders a payment without its caller learning what a
 provider is. The client's other way to let one module serve another without a barrel is the slot
 (`src/kernel/slots.ts`): the owner names it in its own `module.ts`, the contributor's manifest
 puts a component there, and the owner imports nothing.

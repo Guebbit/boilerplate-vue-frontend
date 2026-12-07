@@ -60,12 +60,11 @@ The file is named after the spec it comes from, which is also what the backend c
 gitignored and rebuilt by `postinstall`.
 
 Import from `@types` — `src/types/index.ts` re-exports the generated file. The shapes the
-contract does not describe (`RealtimeMetricsEntry`, `RealtimeConnectionStatus`) are the
-owning module's own, in its own types file:
+contract does not describe are the owning module's own, in its own types file:
 
 ```ts
-import type { SseEventName, SseEventPayload, MetricsSnapshotEvent } from '@types';
-import { OBSERVABILITY_CHANNELS } from '@types';
+import type { SseEventName, SseEventPayload } from '@types';
+import { REALTIME_SSE_EVENT_NAMES } from '@types';
 ```
 
 **Never edit `asyncapi.generated.ts` by hand** — it is overwritten on every `gen:asyncapi` run.
@@ -119,7 +118,7 @@ gate over its own copy.
 
 ### One alias per payload shape
 
-Several messages share one payload — `observability.metrics.snapshot`, `.updated` and `heartbeat`
+Several messages can share one payload — core's `observability.metrics.snapshot`, `.updated` and `heartbeat`
 all carry `ObservabilityMetricsPayload`. Aliasing each separately produced three names for one
 shape, and no hand-written caller used any of them: real code imports the shared payload type
 directly, the same way `boilerplate-node-backend/src/infrastructure/adapters/mailer.ts` names its
@@ -143,8 +142,8 @@ flowchart LR
     Spec --> Gen[npm run gen:asyncapi]
     Gen --> Types[contracts/asyncapi.generated.ts]
     Types --> Clients[createSseClient]
-    Clients --> Stores[realtimeObservability store]
-    Stores --> View[RealtimePlayground view]
+    Clients --> Stores[a realtime store]
+    Stores --> View[a streaming view]
 ```
 
 The contract changes in the backend, not here. After it arrives (`npm run sync:frontend` over there,
@@ -152,7 +151,7 @@ or a hand copy):
 
 1. `npm install` (or `npm run gen:asyncapi`) — regenerate types; they are gitignored, so there is no diff to commit.
 2. Update realtime clients/stores if channel names or payload shapes changed.
-3. Validate in the `RealtimePlayground` view before broader integration.
+3. Validate in the streaming view that consumes them before broader integration.
 
 ## Naming convention
 

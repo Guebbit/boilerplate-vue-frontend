@@ -55,24 +55,26 @@ regeneration, and the diff will look like the backend broke something.
 
 Gitignored: `postinstall` (`npm run regenerate`) rebuilds all of it on `npm install` and `npm ci`.
 
-| File                                      | What it is                                                                                                                                                                                                                                                    | Read next                                                                                    |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `contracts/rest.generated/index.ts`       | **Generated** by `npm run gen:api`. One typed function per operation, each routed through the shared axios instance rather than calling the network itself.                                                                                                   | [OpenAPI Workflow](../build/openapi-workflow.md) · [Infrastructure](./src-infrastructure.md) |
-| `contracts/rest.generated/schemas.zod.ts` | **Generated.** A Zod schema per contract shape — what `response-schema-map.ts` points every call site at, so a response that does not match the contract is caught here rather than three components later.                                                   | [Infrastructure](./src-infrastructure.md)                                                    |
-| `orval.config.ts`                         | Tells Orval what to generate and how to route it. Its non-obvious job: eight operations accept the same payload as either JSON or multipart — anything with an optional image — and this is where that duality is resolved so a caller does not have to pick. | [Regenerating](../build/openapi-workflow.md)                                                 |
+| File                                      | What it is                                                                                                                                                                                                                                                                                                     | Read next                                                                                    |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `contracts/rest.generated/index.ts`       | **Generated** by `npm run gen:api`. One typed function per operation, each routed through the shared axios instance rather than calling the network itself.                                                                                                                                                    | [OpenAPI Workflow](../build/openapi-workflow.md) · [Infrastructure](./src-infrastructure.md) |
+| `contracts/rest.generated/schemas.zod.ts` | **Generated.** A Zod schema per contract shape — what `response-schema-map.ts` points every call site at, so a response that does not match the contract is caught here rather than three components later.                                                                                                    | [Infrastructure](./src-infrastructure.md)                                                    |
+| `orval.config.ts`                         | Tells Orval what to generate and how to route it. Its non-obvious job: an operation that accepts the same payload as either JSON or multipart (anything with an optional image) is split here, so a caller does not have to pick; the empty tier's contract has none, `replaceNoteCover` being multipart only. | [Regenerating](../build/openapi-workflow.md)                                                 |
 
 ## Operations this app does not call
 
 The contract is the backend's, so it carries operations no screen here has a use for. These are
 generated into `contracts/rest.generated/index.ts` and deliberately unused:
 
-| Operation                 | Why it sits unused                                                                 |
-| ------------------------- | ---------------------------------------------------------------------------------- |
-| `updateUserWithMultipart` | Superseded by the `updateXById*` forms, which take the same payload.               |
-| `getObservabilityEvents`  | Distinct from the `*Overview` / `*AuditLogs` operations the admin screens do call. |
+| Operation                          | Why it sits unused                                               |
+| ---------------------------------- | ---------------------------------------------------------------- |
+| `getLivez`, `getReadyz`            | Probes for an orchestrator or a load balancer, not for a screen. |
+| `getSecurityTxt`                   | The production container writes that file itself, at start.      |
+| `searchNotes`                      | The notes list reads `listNotes`.                                |
+| `replaceNoteById`                  | The edit screen sends `updateNoteById`.                          |
+| `updateNoteByIdWithMergePatchJson` | The same patch as `updateNoteById`, in the other body form.      |
 
-Both look like operations the backend should stop generating rather than ones this app should
-start calling — worth raising cross-repo rather than adopting here.
+They are the backend's operations; no screen here has a use for them.
 
 ## Keeping the pair in step
 
