@@ -14,6 +14,7 @@
  * the mail case needs a mailbox.
  */
 import { byTemplate } from '../../../support/e2e/commands';
+import { mailMentions } from '../../../../scripts/e2e/mail-message';
 import { loginDevice, refreshDevice, totpCodeFor } from '../../../support/e2e/harness';
 import {
     confirmEnrolment,
@@ -200,12 +201,13 @@ describe('AC2 · An authenticator app', () => {
                     cy.get('#home-page').should('exist');
 
                     cy.step('the owner is told, with the count left');
+                    // The body text, not `lines`: an inbox's `lines` holds only the code and the link.
                     cy.emailTo(
                         account.email,
-                        byTemplate('account.two-factor-backup-code-used')
-                    ).then((mail) => {
-                        expect(mail.lines?.join(' ')).to.contain('Backup codes left: 9.');
-                    });
+                        (mail) =>
+                            byTemplate('account.two-factor-backup-code-used')(mail) &&
+                            mailMentions(mail, 'Backup codes left: 9.')
+                    );
                 });
             });
         });

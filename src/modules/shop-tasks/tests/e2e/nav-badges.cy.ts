@@ -75,6 +75,8 @@ describe('Staff nav badges', () => {
     });
 
     it('every summary row opens a list that holds what the row counts', () => {
+        // The digest job runs through a demo-only lever: `cy.runJob` refuses the live profile.
+        cy.skipUnlessDemo();
         cy.loginAs('admin');
         cy.runJob('sweep-staff-digest');
 

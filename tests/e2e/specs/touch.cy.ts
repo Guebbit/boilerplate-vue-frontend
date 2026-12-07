@@ -28,6 +28,16 @@ const mediaMatches = (query: string) =>
     cy.window({ log: false }).then((win) => win.matchMedia(query).matches);
 
 describe('touch', () => {
+    /*
+     * A restore first, as every journey does: the admin menu signs a staff account in, and the
+     * backend remembers the last authenticator step it accepted for it. An earlier spec's process
+     * can have used the step AFTER the clock's, which this process cannot know, so its first code
+     * is refused as a replay until the data is put back.
+     */
+    before(() => {
+        cy.restore();
+    });
+
     describe('on a desktop', () => {
         it('reports a mouse: hover and a fine pointer', () => {
             cy.visit('/en');

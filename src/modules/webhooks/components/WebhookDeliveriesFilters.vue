@@ -300,7 +300,7 @@ const handlePageChange = (page: number) => {
                 <RouterLink
                     v-if="subjectLink(item)"
                     :to="subjectLink(item)!"
-                    class="text-primary underline"
+                    class="text-link underline"
                     data-test="webhook-delivery-subject"
                 >
                     <span data-test="webhook-delivery-event">{{ item.eventType }}</span>
