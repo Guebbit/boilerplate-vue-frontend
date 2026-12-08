@@ -1,6 +1,6 @@
 /**
  * @module
- * The bell's notices, read by a sibling that must not import the notifications module.
+ * The bell's notices, read by a sibling that must not import the module that fills the inbox.
  *
  * The module that fills the inbox keeps each server row in a persistent toolkit message's `meta`, stamped
  * `source: 'inbox'`. This reads that stamp and the row's `code` and `readAt`, nothing more, so a

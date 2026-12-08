@@ -24,6 +24,7 @@ import { storeToRefs } from 'pinia';
 import { Calendar, Clock, FileText, Hash, NotebookPen, User } from 'lucide-vue-next';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useSessionStore } from '@/infrastructure/session.ts';
+import { useHistoryLink } from '@/kernel/history-link.ts';
 import { linkIfRouted } from '@/kernel/route-link.ts';
 import { useNoteStore } from '../store';
 import { provideNote } from '../provided.ts';
@@ -88,6 +89,12 @@ const { currentNote } = storeToRefs(useNoteStore());
 const translationsTo = computed(() =>
     id ? linkIfRouted(router, 'EntityTranslations', { entityType: 'note', id }) : undefined
 );
+
+/**
+ * The audit log filtered on this note; absent when the build has no such screen or the viewer may
+ * not enter it.
+ */
+const historyTo = useHistoryLink(() => id);
 
 /**
  * What a 404 or 403 on the routed record does: the Error page, not a page left on placeholders.
@@ -301,6 +308,9 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                     :to="routerLinkI18n({ name: 'NotePublished', params: { id: currentNote.id } })"
                 >
                     {{ t('note-target-page.button-open-public') }}
+                </v-btn>
+                <v-btn v-if="historyTo" variant="tonal" data-test="note-history" :to="historyTo">
+                    {{ t('generic.button-history') }}
                 </v-btn>
                 <v-btn
                     v-if="currentNote?.actions.delete"
