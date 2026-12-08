@@ -1,13 +1,14 @@
 /**
- * `PrivacyPage` — opens with the missing-text box, then the operator's identity: the controller
- * GDPR Art. 13(1)(a) names.
+ * `PrivacyPage` — opens with the missing-text box and its checklist of what each part still needs
+ * written, then the operator's identity: the controller GDPR Art. 13(1)(a) names.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import type { Ref } from 'vue';
 import PrivacyPage from '../views/PrivacyPage.vue';
 import { publicConfig } from '@/infrastructure/config.ts';
 import { i18n, loadLocale } from '@/i18n';
+import { SLOTS_KEY, type Slots } from '@/kernel/slots.ts';
 import vuetify from '@/ui/vuetify';
 import { configAnswer } from '../../../../tests/support/unit/config-answer.ts';
 
@@ -23,6 +24,10 @@ vi.mock('@/infrastructure/config.ts', async () => {
 beforeEach(() => {
     (publicConfig as Ref<unknown>).value = undefined;
     return loadLocale('en');
+});
+
+afterEach(() => {
+    i18n.global.locale.value = 'en';
 });
 
 describe('PrivacyPage', () => {
@@ -74,6 +79,69 @@ describe('PrivacyPage', () => {
         return flushPromises().then(() => {
             expect(wrapper.find('[data-test="legal-placeholder"]').exists()).toBe(true);
             expect(wrapper.find('[data-test="operator-identity"]').exists()).toBe(false);
+        });
+    });
+});
+
+/**
+ * Mounts the page with what modules contribute to the `privacy-sections` slot.
+ *
+ * @param slots - What modules contribute to the shell's slots.
+ */
+const mountPage = (slots: Slots = {}) => {
+    (publicConfig as Ref<unknown>).value = configAnswer();
+    return mount(PrivacyPage, {
+        global: {
+            plugins: [vuetify, i18n],
+            provide: { [SLOTS_KEY as symbol]: slots },
+            stubs: { StaticPageLinks: true, BrowserStorageTable: true }
+        }
+    });
+};
+
+describe('PrivacyPage checklist', () => {
+    it('lists the three items true on every tier inside the red box, with no module present', () => {
+        const wrapper = mountPage();
+
+        const items = wrapper
+            .get('[data-test="legal-missing"]')
+            .findAll('[data-test="legal-checklist-item"]');
+        expect(items.map((item) => item.text())).toEqual([
+            expect.stringContaining('right to complain to the data-protection authority'),
+            expect.stringContaining('usage statistics the consent banner asks about'),
+            expect.stringContaining('crash reports sent from the browser')
+        ]);
+        for (const item of items) {
+            expect(item.text()).toContain('[Legal text needed] Describe');
+            expect(item.text()).toContain('Lorem ipsum');
+        }
+    });
+
+    it('adds what a module contributes, after the three, and nothing when none does', () => {
+        const wrapper = mountPage({
+            'privacy-sections': [
+                { template: '<li data-test="from-a">a</li>' },
+                { template: '<li data-test="from-b">b</li>' }
+            ]
+        });
+
+        const items = wrapper.get('[data-test="privacy-checklist"]').findAll('li');
+        expect(items).toHaveLength(5);
+        expect(items.slice(3).map((item) => item.attributes('data-test'))).toEqual([
+            'from-a',
+            'from-b'
+        ]);
+        expect(mountPage().findAll('[data-test="privacy-checklist"] li')).toHaveLength(3);
+    });
+
+    it('is written in Italian for an Italian visitor', () => {
+        return loadLocale('it').then(() => {
+            i18n.global.locale.value = 'it';
+            const wrapper = mountPage();
+
+            expect(wrapper.get('[data-test="privacy-checklist"]').text()).toContain(
+                'Testo legale necessario'
+            );
         });
     });
 });

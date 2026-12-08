@@ -144,6 +144,10 @@ export default {
         'privacy-storage': [
             defineAsyncComponent(() => import('./components/AccountStorageRows.vue'))
         ],
+        // What its own data needs written on the privacy page: the account's deletion.
+        'privacy-sections': [
+            defineAsyncComponent(() => import('./components/AccountPrivacyItem.vue'))
+        ],
         'app-banners': [
             defineAsyncComponent(() => import('./components/AppVerificationBanner.vue')),
             defineAsyncComponent(() => import('./components/AppStaffEnrollmentBanner.vue'))
