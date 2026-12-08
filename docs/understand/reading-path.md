@@ -66,9 +66,9 @@ not by importing into them.
 
 ### 2 · `src/modules.ts` — what this build ships
 
-Every domain, one array. Identical in spirit to the backend's file of the same name.
+Re-exports the generated list: every domain, one array. Identical in spirit to the backend's file of the same name.
 
-**Take away:** deleting a domain is `rm -rf` plus removing one line.
+**Take away:** deleting a domain is `rm -rf` plus `npm run regenerate`.
 
 ### 3 · `src/kernel/registry.ts` — what a module _is_
 
@@ -161,7 +161,7 @@ generated code inherits all of the above without knowing it exists.
 
 ## The five rules the code assumes you know
 
-1. **A module is a value.** One typed object per domain, listed in `src/modules.ts`.
+1. **A module is a value.** One typed object per domain, listed in `src/modules.ts` (generated from the folders).
 2. **Six tiers, pointing downward.** `i18n` and `ui` know nothing of the domain; `infrastructure` and `kernel` know no
    domain; `modules/*` know each other only through a sibling's public barrel; `app` assembles.
 3. **The contract is an output.** `@api` and `@types` are generated from `openapi.yaml`. Never edit

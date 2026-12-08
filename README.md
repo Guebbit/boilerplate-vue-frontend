@@ -74,8 +74,8 @@ Four ideas carry the whole repository:
    generate the axios client, the Zod schemas and the realtime types. None of that is hand-written.
 2. **A module is a value, not a convention.** Every domain declares what it needs — routes,
    navigation, locales, response schemas — in one typed object.
-   `src/modules.ts` lists them. Adding a domain is one folder plus one line; removing it is
-   `rm -rf` plus that line.
+   `src/modules.ts` lists them. Adding a domain is one folder plus `npm run regenerate`; removing it is
+   `rm -rf` plus the same.
 3. **The backend is the paired half.** The app is built against it and tested against the real thing:
    its demo profile is the lightest way to have one.
 4. **The tests are part of the boilerplate.** Unit, component, e2e, accessibility, visual

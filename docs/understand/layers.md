@@ -20,7 +20,7 @@ There are two axes, and confusing them is the usual source of "where does this g
 | Tier           | Folder               | Knows                                           | Contents                                                                                                      |
 | -------------- | -------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | App            | `src/app`            | this application                                | router, layouts, guards, app views, the navigation                                                            |
-| Registry       | `src/modules.ts`     | which domains are in this build                 | the one file that names every enabled domain                                                                  |
+| Registry       | `src/modules.ts`     | which domains are in this build                 | generated from the module folders: the one list that names every enabled domain                               |
 | Infrastructure | `src/infrastructure` | nothing about this app                          | `http/`, `observability/`, `utils/`, `locale-overrides.ts`, plus `session.ts` and `create-sse-client.ts`      |
 | Modules        | `src/modules/*`      | one domain each, top to bottom                  | `index.ts` is a module's only public surface                                                                  |
 | Kernel         | `src/kernel`         | that modules exist — never which                | the module registry, slots and the seams siblings reach each other through (`src/kernel/*.ts`)                |
@@ -56,7 +56,7 @@ draws them, and `tests/cross-cutting/module-map.spec.ts` keeps it true.
 `notes` is the odd one: it serves no business at all. It is a small note domain with its own
 screens, store, form, teaching route guard and provide/inject pair: everything that exists to show
 the shape of a module rather than to run a business. A module rather than part of the app shell
-precisely because that makes it deletable in one `rm -rf` plus one line, which is the first thing
+precisely because that makes it deletable in one `rm -rf` plus `npm run regenerate`, which is the first thing
 anyone starting a real project from this repo should do once they have their own domain.
 
 ```mermaid
@@ -76,12 +76,12 @@ covers the registry's validation, not this paragraph — if the two disagree, th
 
 ### Adding a domain
 
-One folder under `src/modules/` with a `module.ts`, plus one line in `src/modules.ts`. Add an
+One folder under `src/modules/` with a `module.ts`, plus `npm run regenerate`. Add an
 `index.ts` exporting everything it offers a sibling; unused exports are allowed on purpose.
 
 ### Removing a domain
 
-`rm -rf src/modules/<name>` and delete its line from `src/modules.ts`. Whatever then fails to
+`rm -rf src/modules/<name>` and run `npm run regenerate`. Whatever then fails to
 compile is a real dependency another module declared on it.
 
 ## Layer stack

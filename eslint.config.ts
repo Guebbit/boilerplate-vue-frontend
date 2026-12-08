@@ -186,6 +186,7 @@ const boundariesFiles = [
     { pattern: 'src/main.ts', category: 'composition-root' },
     { pattern: 'src/App.vue', category: 'composition-root' },
     { pattern: 'src/modules.ts', category: 'registry' },
+    { pattern: 'src/modules.generated.ts', category: 'registry' },
     { pattern: 'src/globals.d.ts', category: 'ambient' },
     { pattern: 'src/vite-env.d.ts', category: 'ambient' },
     { pattern: 'src/modules/*/tests/**/*.ts', category: 'spec' },
@@ -364,7 +365,9 @@ const layerDependencyPolicies = [
         allow: {
             to: [
                 { element: { type: 'kernel' } },
-                { element: { type: 'module', fileInternalPath: 'module.ts' } }
+                { element: { type: 'module', fileInternalPath: 'module.ts' } },
+                // `modules.ts` re-exports the generated list.
+                { file: { categories: ['registry'] } }
             ]
         }
     },

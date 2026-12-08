@@ -1,37 +1,13 @@
 /**
  * @module
- * THE registry: which domains this build serves.
- *
- * Adding a domain is one folder under `src/modules/` plus one line here. Removing one is `rm -rf`
- * plus deleting its line — and if anything else breaks, that break is real coupling worth seeing
- * rather than a chore worth automating away.
+ * THE registry: which domains this build serves. The list itself is generated, so nothing here
+ * names a module: adding a domain is a folder under `src/modules/` plus `npm run regenerate`, and
+ * removing one is `rm -rf` plus the same. If anything else breaks, that break is real coupling
+ * worth seeing rather than a chore worth automating away.
  *
  * Order decides the order route records are spliced into the tree, which vue-router's own ranking
- * makes irrelevant for distinct paths. Keep it alphabetical so diffs stay boring.
+ * makes irrelevant for distinct paths. The generator lists a module after the ones it
+ * `dependsOn`, then alphabetically (`scripts/module-registry.ts`).
  */
 
-import type { AppModule } from '@/kernel/registry';
-import account from '@/modules/account/module';
-import antibot from '@/modules/antibot/module';
-import apiKeys from '@/modules/api-keys/module';
-import locales from '@/modules/locales/module';
-import notes from '@/modules/notes/module';
-import observability from '@/modules/observability/module';
-import site from '@/modules/site/module';
-import users from '@/modules/users/module';
-import webhooks from '@/modules/webhooks/module';
-
-/**
- * Every domain module wired into this build, in the order their routes are spliced in.
- */
-export const enabledModules: AppModule[] = [
-    account,
-    antibot,
-    apiKeys,
-    locales,
-    notes,
-    observability,
-    site,
-    users,
-    webhooks
-];
+export { enabledModules } from './modules.generated';

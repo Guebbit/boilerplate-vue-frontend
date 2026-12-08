@@ -39,7 +39,7 @@ flowchart TD
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `src/main.ts`    | The boot sequence: creates the Vue app, installs Pinia, the router, vue-i18n, Vuetify and the observability plugins, then mounts. The only file that knows the order.                             | [Runtime](../understand/runtime.md) · [Reading Path](../understand/reading-path.md)              |
 | `src/App.vue`    | The root component, and deliberately almost empty: a `<RouterView />` and a docblock. Anything a single module needs lives in that module, so deleting a domain cannot leave state stranded here. | [Modules](../understand/modules.md)                                                              |
-| `src/modules.ts` | The list of domains this build serves: one import and one array entry each. Enabling or disabling a domain is one line here — there is no filesystem discovery.                                   | [Modules](../understand/modules.md) · [Adding & Removing a Module](../build/module-lifecycle.md) |
+| `src/modules.ts` | The list of domains this build serves: re-exported from `src/modules.generated.ts`, which `npm run regenerate` writes from the module folders. Deleting a folder disables the domain.             | [Modules](../understand/modules.md) · [Adding & Removing a Module](../build/module-lifecycle.md) |
 
 ## `src/kernel/`
 

@@ -12,7 +12,7 @@ Part of [Adding & removing a module](./module-lifecycle.md): deleting a module a
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 40, 'rankSpacing': 45}}}%%
 flowchart LR
-    A["1 · rm -rf<br/>src/modules/&lt;name&gt;/"] --> B["2 · delete its line<br/>from src/modules.ts"]
+    A["1 · rm -rf<br/>src/modules/&lt;name&gt;/"] --> B["2 · npm run regenerate<br/>drops it from the registry"]
     B --> P["3 · delete its page<br/>and its two registry entries"]
     P --> C["4 · npm run complete"]
     C --> D["whatever fails is<br/><b>real coupling</b>"]
@@ -24,7 +24,7 @@ flowchart LR
 
 ```bash
 rm -rf src/modules/<name>
-# delete the import and the array entry in src/modules.ts
+npm run regenerate   # the registry (src/modules.generated.ts) drops it
 rm docs/modules/<name>.md
 # and any sub-pages it had, e.g. docs/modules/<name>-<flow>.md
 npm run complete
@@ -97,7 +97,7 @@ cp -al node_modules "$SB"/node_modules            # same filesystem, or copy it
 cd "$SB"
 
 rm -rf src/modules/notes
-# drop the imports + array entries from src/modules.ts
+npm run regenerate   # the registry drops them
 
 npm run build                                     # THE assertion: does type-check and build both pass, or name real coupling
 npm run lint
@@ -121,7 +121,7 @@ ones a sweep cannot express:
   at runtime. `hasRoute()` is the discipline; the e2e suite is the net. This is the one that
   actually bit, and no gate but a real deletion has ever found it.
 - **A count calibrated to the current build.** `expect(x.length).toBeGreaterThanOrEqual(7)` is a
-  copy of `src/modules.ts` written as an integer, in a file that names no domain and therefore reads
+  copy of the module registry written as an integer, in a file that names no domain and therefore reads
   as domain-free. Assert the sweep is consistent with the disk instead, with a floor of `≥ 1`.
 - **A mechanism test using a domain as sample data.** Every such import goes through a legitimate
   public surface, so no import rule can tell it from a correct one. What makes it fragile is the

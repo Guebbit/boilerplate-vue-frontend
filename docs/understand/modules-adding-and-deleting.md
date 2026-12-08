@@ -9,7 +9,7 @@ Part of [Modules](./modules.md): what adding or deleting a whole domain touches.
 
 ## Adding and deleting a domain
 
-One folder and one line, in both directions. The procedure — the manifest fields and the commands —
+One folder, in both directions (`npm run regenerate` rewrites the registry). The procedure — the manifest fields and the commands —
 is [Adding & removing a module](../build/module-lifecycle.md). What belongs here is
 what the exercise taught.
 
@@ -17,16 +17,15 @@ The template to copy is `src/modules/notes` ([The module template](./modules.md#
 form, an edit form (with a cover upload) and one public screen, a store over the generated client,
 the Zod schemas, the response-schema rows, a provide/inject pair and both
 languages. [Its page](../modules/notes.md) says what it does. It has a barrel exporting all of it (unused on purpose); every tier carries it, so copy it first. Copy
-the folder, rename it, and delete the screens you do not need; delete the folder, and its line in
-`src/modules.ts`, once you have your own domain.
+the folder, rename it, and delete the screens you do not need; delete the folder, once you have your own domain.
 
 A new module also declares its `devBlocks` in its `module.ts`, the blocks the development panel on Home
 draws for it; a removed module takes its blocks with it. `tests/unit/app/development-panel.spec.ts` fails on a module with none.
 
 ```mermaid
 flowchart LR
-    Add["add a domain"] --> A1["copy src/modules/notes"] --> A2["one line in src/modules.ts"]
-    Del["delete a domain"] --> D1["remove its folder"] --> D2["remove its line"] --> D3["type-check, build and parity gate name what still points at it"]
+    Add["add a domain"] --> A1["copy src/modules/notes"] --> A2["npm run regenerate"]
+    Del["delete a domain"] --> D1["remove its folder"] --> D2["npm run regenerate"] --> D3["type-check, build and parity gate name what still points at it"]
 ```
 
 Both halves are measured rather than asserted. A scaffold `events` module cost 5 files and 2 lines
@@ -113,8 +112,7 @@ A spec that holds for every build stays; one that needs a module's data says so 
 `// requires-module: <names>` is what you grep to delete it with that module. The
 module-owned factories in `tests/support/unit/fixtures-<module>.ts` follow the same rule.
 
-How it was proven, and how to run it again: delete every module from a scratch copy of both repos (the folders and their lines in
-`src/modules.ts`, backend first, `npm run regenerate` there with `FRONTEND_PATH` on the scratch
+How it was proven, and how to run it again: delete every module from a scratch copy of both repos (the folders, backend first, `npm run regenerate` there with `FRONTEND_PATH` on the scratch
 frontend, then the same in the frontend and its own `npm run regenerate`), and run `vue-tsc --build --force`, `npm run lint`, `npm run test:unit` and
 `npm run build-only` in the frontend scratch. All four exit 0. The scratch needs its own git index
 (`lint` and the docs checks read `git ls-files`), and a comment in the shell may not name a module's

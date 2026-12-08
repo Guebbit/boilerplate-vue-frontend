@@ -8,7 +8,7 @@
  * The route the app shell sends an unauthenticated visitor to.
  *
  * A string naming a route a MODULE declares, so nothing type-checks it: with the account module
- * removed from `src/modules.ts` it resolves to nothing. Callers therefore check
+ * removed from `src/modules/` it resolves to nothing. Callers therefore check
  * `router.hasRoute(SIGN_IN_ROUTE_NAME)` first — see {@link signInLocation}.
  */
 export const SIGN_IN_ROUTE_NAME = 'Login';
