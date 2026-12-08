@@ -33,6 +33,36 @@ import routes from './routes';
  */
 export default {
     name: 'observability',
+    // Development only: Vite folds `import.meta.env.DEV` to false in a build, so no text reaches production.
+    devBlocks: import.meta.env.DEV
+        ? [
+              {
+                  title: 'Health and figures',
+                  docs: 'docs/modules/observability.md',
+                  lines: [
+                      {
+                          text: 'Dependencies, jobs, queues, events waiting or given up, database, memory, and the totals each module adds',
+                          route: 'Admin'
+                      },
+                      { text: 'The live stream', route: 'RealtimePlayground' },
+                      { text: 'Prometheus text, alert rules', serverOnly: true }
+                  ]
+              },
+              {
+                  module: 'audit-logs',
+                  title: 'Who did what',
+                  lines: [
+                      {
+                          text: "The site's trail, filtered by action, person, record, key, dates",
+                          route: 'AuditLog'
+                      },
+                      { text: "The operator's incidents only", route: 'Admin' },
+                      { text: 'When staff opened my data', route: 'Profile', routeOf: 'account' },
+                      { text: 'Kept 180 days, then gone', serverOnly: true }
+                  ]
+              }
+          ]
+        : undefined,
     routes,
     navigation: [
         {

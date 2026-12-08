@@ -81,13 +81,16 @@ const isGuarded = (source: string, name: string): boolean => {
 /**
  * The text a route-name sweep reads. A manifest's `auditTargets` or `eventTargets` map
  * `{ type: 'Name' }` is not a reference to guard, because the reader guards it by construction (the
- * audit link and the bell, each through `linkIfRouted`). Any OTHER mention of the name in the file
- * stays visible.
+ * audit link and the bell, each through `linkIfRouted`). The same goes for a `devBlocks`: the
+ * development panel draws a line only when its route's owner is enabled and `router.hasRoute`
+ * says yes. Any OTHER mention of the name in the file stays visible.
  *
  * @param source - one file's full text.
  */
 const sweptText = (source: string): string =>
-    source.replaceAll(/\b(?:auditTargets|eventTargets):\s*\{[^}]*\}/g, '');
+    source
+        .replaceAll(/\b(?:auditTargets|eventTargets):\s*\{[^}]*\}/g, '')
+        .replaceAll(/\bdevBlocks:\s*import\.meta\.env\.DEV[\s\S]*?:\s*undefined,/g, '');
 
 /**
  * Every SINGLE/DOUBLE-quoted string literal in `source` naming a REAL route, deduplicated.

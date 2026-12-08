@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
  * @module
- * The development panel on the Home page: what this core does, module by module, where to open
- * it, and the local services around it. `Home.vue` loads it only in development, so a production
- * build carries neither this file nor its data.
+ * The development panel on the Home page: what this app does, module by module, where to open
+ * it, and the local services around it. `Home.vue` loads it, and each module declares its `devBlocks`,
+ * only in development, so a production build carries neither this file nor its data.
  *
  * Reads, never asks: the registry, the router, the session and the public config the app already
  * holds. A link follows the menu's rule (`router.hasRoute` and `canAccess`), so a refused line
@@ -16,22 +16,21 @@ import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { Star } from 'lucide-vue-next';
 import AppNavPinnedButton from '@/app/components/AppNavPinnedButton.vue';
-import { CORE_BLOCKS } from '@/app/dev/core-functions.ts';
-import type { CoreBlock, CoreLine } from '@/app/dev/core-functions.ts';
+import { CORE_BLOCK } from '@/app/dev/core-functions.ts';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { publicConfig } from '@/infrastructure/config.ts';
 import { readUmamiConfig } from '@/infrastructure/observability/config.ts';
 import { readApiUrl } from '@/infrastructure/runtime-config.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
+import type { AppDevelopmentLine } from '@/kernel/registry.ts';
 import { canAccess } from '@/kernel/route-access.ts';
 import { enabledModules } from '@/modules';
 
 /**
- * Every visible text of the panel. English, technician-facing, no locale key: the panel is a
- * development aid and never reaches a visitor.
+ * Every visible text of the panel. English, technician-facing, no locale key.
  */
 const TEXT = {
-    heading: 'What this core does (development only)',
+    heading: 'What this app does',
     intro: 'Each link shows to who may open it.',
     serverOnly: 'server only, proven by tests',
     signedOut: 'only when signed out',
@@ -78,15 +77,15 @@ interface ShownLine {
 /**
  * Decides how one line is drawn, or that it is not drawn at all.
  *
- * @param block - the block the line belongs to; its `shownWith ?? module` owns a route with no `routeOf`
+ * @param owner - the module whose block the line belongs to; it owns a route with no `routeOf`
  * @param line - the line as the data wrote it
  * @returns The line to draw, or `undefined` when its route belongs to a module this build does
  *  not enable (the line would describe a screen that is not there).
  */
-const showLine = (block: CoreBlock, line: CoreLine): ShownLine | undefined => {
+const showLine = (owner: string, line: AppDevelopmentLine): ShownLine | undefined => {
     if (line.serverOnly) return { text: line.text, note: TEXT.serverOnly };
     if (!line.route) return { text: line.text };
-    if (!enabledNames.has(line.routeOf ?? block.shownWith ?? block.module)) return undefined;
+    if (!enabledNames.has(line.routeOf ?? owner)) return undefined;
     if (!router.hasRoute(line.route)) return undefined;
 
     const { meta } = router.resolve(routerLinkI18n({ name: line.route }));
@@ -97,15 +96,20 @@ const showLine = (block: CoreBlock, line: CoreLine): ShownLine | undefined => {
 };
 
 /**
- * The blocks this build shows, each with the lines the visitor can be told about.
+ * The blocks this build shows: each enabled module's own, then the kernel's, each with the lines
+ * the visitor can be told about.
  */
 const blocks = computed(() =>
-    CORE_BLOCKS.filter((block) => enabledNames.has(block.shownWith ?? block.module)).map(
-        (block) => ({
-            ...block,
-            lines: block.lines.flatMap((line) => showLine(block, line) ?? [])
-        })
-    )
+    [
+        ...enabledModules.flatMap(({ name, devBlocks }) =>
+            (devBlocks ?? []).map((block) => ({ owner: name, block }))
+        ),
+        { owner: 'core', block: CORE_BLOCK }
+    ].map(({ owner, block }) => ({
+        ...block,
+        module: block.module ?? owner,
+        lines: block.lines.flatMap((line) => showLine(owner, line) ?? [])
+    }))
 );
 
 /**
@@ -149,7 +153,7 @@ const services = computed((): ServiceRow[] => {
         {
             key: 'mail',
             label: 'Mail',
-            text: 'Every mail this core sends lands here when the API runs with the `integrations` compose profile',
+            text: 'Every mail this app sends lands here when the API runs with the `integrations` compose profile',
             links: [{ label: 'http://localhost:8025', href: 'http://localhost:8025' }]
         },
         {

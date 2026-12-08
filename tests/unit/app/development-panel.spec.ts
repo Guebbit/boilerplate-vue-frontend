@@ -10,7 +10,7 @@ import type { VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { http, HttpResponse } from 'msw';
 import DevelopmentPanel from '@/app/dev/DevelopmentPanel.vue';
-import { CORE_BLOCKS } from '@/app/dev/core-functions.ts';
+import { CORE_BLOCK } from '@/app/dev/core-functions.ts';
 import router from '@/app/router';
 import { i18n } from '@/i18n';
 import { loadConfig, resetConfig } from '@/infrastructure/config.ts';
@@ -42,7 +42,15 @@ vi.mock('@/modules', async (importActual) => {
 const realModules = [...holder.modules];
 
 /** The blocks that exist without a module folder of their own. */
-const EXTRA_BLOCKS = ['access', 'audit-logs', 'core'];
+const EXTRA_BLOCKS = ['core'];
+
+/** The cards a build draws, in order: each enabled module's own, then the kernel's. */
+const expectedCards = (modules: AppModule[]) => [
+    ...modules.flatMap(({ name, devBlocks }) =>
+        (devBlocks ?? []).map(({ module }) => module ?? name)
+    ),
+    ...EXTRA_BLOCKS
+];
 
 /** A signed-in person, whatever the rules say they may do. */
 const VIEWER = { id: 'u1', email: 'a@b.c', role: 'customer' };
@@ -113,31 +121,56 @@ afterEach(() => {
 });
 
 describe('the blocks', () => {
-    it('has a block for every enabled module, and for the ones with no folder here', () => {
-        const names = new Set(CORE_BLOCKS.map(({ module }) => module));
-
+    it('has a block for every enabled module, and for the kernel', () => {
         expect(realModules.length).toBeGreaterThan(0);
         expect(
-            [...realModules.map(({ name }) => name), ...EXTRA_BLOCKS].filter(
-                (name) => !names.has(name)
-            )
+            realModules.filter(({ devBlocks }) => !devBlocks?.length).map(({ name }) => name)
         ).toEqual([]);
-        expect(blockModules(mountPanel())).toEqual(
-            expect.arrayContaining([...realModules.map(({ name }) => name), ...EXTRA_BLOCKS])
-        );
+        expect(blockModules(mountPanel())).toEqual(expectedCards(realModules));
     });
 
     it('names a route that exists for every line whose owner is enabled', () => {
         const enabled = new Set(['core', ...realModules.map(({ name }) => name)]);
-        const owned = CORE_BLOCKS.flatMap((block) =>
+        const owned = [
+            ...realModules.flatMap(({ name, devBlocks }) =>
+                (devBlocks ?? []).map((block) => ({ owner: name, block }))
+            ),
+            { owner: 'core', block: CORE_BLOCK }
+        ].flatMap(({ owner, block }) =>
             block.lines.flatMap(({ route, routeOf }) =>
-                route && enabled.has(routeOf ?? block.shownWith ?? block.module) ? [route] : []
+                route && enabled.has(routeOf ?? owner) ? [route] : []
             )
         );
 
         // Canary: "nothing missing" must mean the lines were read, not that none qualified.
         expect(owned.length).toBeGreaterThan(0);
         expect(owned.filter((route) => !router.hasRoute(route))).toEqual([]);
+    });
+
+    it("draws a module's own block only while that module is enabled", () => {
+        const sample: AppModule = {
+            name: 'sample',
+            routes: [],
+            devBlocks: [
+                { title: 'A sample block', lines: [{ text: 'It does a thing' }] },
+                {
+                    module: 'sample-extra',
+                    title: 'A second card',
+                    lines: [{ text: 'It does more' }]
+                }
+            ]
+        };
+
+        holder.modules = [...realModules, sample];
+        const withIt = mountPanel();
+        expect(blockModules(withIt)).toEqual(expect.arrayContaining(['sample', 'sample-extra']));
+        expect(withIt.text()).toContain('It does a thing');
+        withIt.unmount();
+
+        holder.modules = realModules;
+        expect(blockModules(mountPanel())).not.toEqual(
+            expect.arrayContaining(['sample', 'sample-extra'])
+        );
     });
 
     it("leaves a module's block and every link to its routes out when it is removed", () => {

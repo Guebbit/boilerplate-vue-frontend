@@ -30,6 +30,31 @@ import routes from './routes';
  */
 export default {
     name: 'locales',
+    // Development only: Vite folds `import.meta.env.DEV` to false in a build, so no text reaches production.
+    devBlocks: import.meta.env.DEV
+        ? [
+              {
+                  title: 'Languages',
+                  docs: 'docs/modules/locales.md',
+                  lines: [
+                      {
+                          text: 'Languages: add, edit, switch on or off, delete',
+                          route: 'LocalesList'
+                      },
+                      {
+                          text: 'Every text of the API and of this app, editable',
+                          route: 'LocalesDictionary'
+                      },
+                      {
+                          text: "Translate a record: from a note's page",
+                          route: 'NotesList',
+                          routeOf: 'notes'
+                      },
+                      { text: "Drafts are staff's until switched on", serverOnly: true }
+                  ]
+              }
+          ]
+        : undefined,
     loadingKeys: ['locales'],
     routes,
     /*

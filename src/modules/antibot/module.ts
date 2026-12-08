@@ -15,6 +15,24 @@ import type { AppModule } from '@/kernel/registry';
  */
 export default {
     name: 'antibot',
+    // Development only: Vite folds `import.meta.env.DEV` to false in a build, so no text reaches production.
+    devBlocks: import.meta.env.DEV
+        ? [
+              {
+                  title: 'Human check',
+                  docs: 'docs/modules/antibot.md',
+                  lines: [
+                      {
+                          text: 'The challenge on sign-up, reset and repeated bad sign-ins, when a provider is set',
+                          route: 'Signup',
+                          routeOf: 'account'
+                      },
+                      { text: 'Email policy and budgets: the rows below' },
+                      { text: 'The check itself', serverOnly: true }
+                  ]
+              }
+          ]
+        : undefined,
     routes: [],
     slots: {
         'human-check': [defineAsyncComponent(() => import('./components/HumanCheck.vue'))],

@@ -24,6 +24,21 @@ import routes from './routes';
  */
 export default {
     name: 'users',
+    // Development only: Vite folds `import.meta.env.DEV` to false in a build, so no text reaches production.
+    devBlocks: import.meta.env.DEV
+        ? [
+              {
+                  title: 'Accounts, by staff',
+                  docs: 'docs/modules/users.md',
+                  lines: [
+                      { text: 'Search, filter, sort; delete, restore, erase', route: 'UsersList' },
+                      { text: 'Create, with a set-up mail', route: 'UserCreate' },
+                      { text: 'One account: state, picture, role, history', route: 'UsersList' },
+                      { text: 'Erasure across modules, phone encryption', serverOnly: true }
+                  ]
+              }
+          ]
+        : undefined,
     loadingKeys: ['users'],
     routes,
     // The staff page of an account, for the audit log and the bell. An erased account has no page.
