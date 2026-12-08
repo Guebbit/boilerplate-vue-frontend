@@ -48,6 +48,22 @@ export default {
     routes,
     // The page of a note record, for the bell and the audit log.
     eventTargets: { note: 'NoteTarget' },
+    // Development only: Vite folds `import.meta.env.DEV` to false in a build, so no text reaches production.
+    devBlock: import.meta.env.DEV
+        ? {
+              title: 'The module to copy',
+              docs: 'docs/modules/notes.md',
+              lines: [
+                  { text: 'List, search, sort', route: 'NotesList' },
+                  { text: 'Write a draft, with a cover', route: 'NoteCreate' },
+                  {
+                      text: "Publish, archive, unarchive; translations, public page, history: on a note's page",
+                      route: 'NotesList'
+                  },
+                  { text: 'Erased and exported with its owner', serverOnly: true }
+              ]
+          }
+        : undefined,
     auditTargets: { note: 'NoteTarget' },
     navigation: [
         {

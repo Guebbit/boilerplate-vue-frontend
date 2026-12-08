@@ -179,6 +179,35 @@ export interface AppTourStep {
 }
 
 /**
+ * One thing a module does, as the Home page's development panel lists it.
+ */
+export interface AppDevelopmentLine {
+    /** What it does, in a sentence. */
+    text: string;
+    /** The route that shows it, by name. Absent when the line has no screen of its own. */
+    route?: string;
+    /**
+     * The module that owns `route`, when it is not the block's own module (a notes screen listed
+     * under the kernel's block). A line whose owner is not enabled is not drawn.
+     */
+    routeOf?: string;
+    /** True when only the server does it, and tests prove it: there is nothing to open. */
+    serverOnly?: true;
+}
+
+/**
+ * What one module gives, under its own heading in the development panel.
+ */
+export interface AppDevelopmentBlock {
+    /** The block's heading. */
+    title: string;
+    /** The module's docs page, shown as text. Absent when none exists on this frontend. */
+    docs?: string;
+    /** What the module does, in order. */
+    lines: readonly AppDevelopmentLine[];
+}
+
+/**
  * Everything a module declares about itself.
  *
  * Keep this interface small. A field that only one module ever fills does not belong here — that
@@ -230,6 +259,13 @@ export interface AppModule {
      * (`user.erased`). A family no enabled module declares links nowhere.
      */
     eventTargets?: Record<string, string | false>;
+
+    /**
+     * What this domain gives, as the block the development panel on Home draws for it: each line
+     * says what it does and, when a screen shows it, which route. Declared here so the panel's own
+     * text is the same on every tier, and a removed module takes its block with it.
+     */
+    devBlock?: AppDevelopmentBlock;
 
     /**
      * Guided-tour steps this domain contributes, for screens it owns. Optional: most modules have

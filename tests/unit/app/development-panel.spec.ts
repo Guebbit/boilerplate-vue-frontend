@@ -9,7 +9,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import DevelopmentPanel from '@/app/dev/DevelopmentPanel.vue';
-import { CORE_BLOCKS } from '@/app/dev/core-functions.ts';
+import { CORE_BLOCK } from '@/app/dev/core-functions.ts';
 import router from '@/app/router';
 import { i18n } from '@/i18n';
 import type { AppModule } from '@/kernel/registry';
@@ -94,31 +94,46 @@ afterEach(() => {
 });
 
 describe('the blocks', () => {
-    it('has a block for every enabled module, and for the ones with no folder here', () => {
-        const names = new Set(CORE_BLOCKS.map(({ module }) => module));
-
+    it('has a block for every enabled module, and for the kernel', () => {
         expect(realModules.length).toBeGreaterThan(0);
-        expect(
-            [...realModules.map(({ name }) => name), ...EXTRA_BLOCKS].filter(
-                (name) => !names.has(name)
-            )
-        ).toEqual([]);
-        expect(blockModules(mountPanel())).toEqual(
-            expect.arrayContaining([...realModules.map(({ name }) => name), ...EXTRA_BLOCKS])
-        );
+        expect(realModules.filter(({ devBlock }) => !devBlock).map(({ name }) => name)).toEqual([]);
+        expect(blockModules(mountPanel())).toEqual([
+            ...realModules.map(({ name }) => name),
+            ...EXTRA_BLOCKS
+        ]);
     });
 
     it('names a route that exists for every line whose owner is enabled', () => {
         const enabled = new Set(['core', ...realModules.map(({ name }) => name)]);
-        const owned = CORE_BLOCKS.flatMap((block) =>
-            block.lines.flatMap(({ route, routeOf }) =>
-                route && enabled.has(routeOf ?? block.shownWith ?? block.module) ? [route] : []
+        const owned = [
+            ...realModules.map(({ name, devBlock }) => ({ owner: name, block: devBlock })),
+            { owner: 'core', block: CORE_BLOCK }
+        ].flatMap(({ owner, block }) =>
+            (block?.lines ?? []).flatMap(({ route, routeOf }) =>
+                route && enabled.has(routeOf ?? owner) ? [route] : []
             )
         );
 
         // Canary: "nothing missing" must mean the lines were read, not that none qualified.
         expect(owned.length).toBeGreaterThan(0);
         expect(owned.filter((route) => !router.hasRoute(route))).toEqual([]);
+    });
+
+    it("draws a module's own block only while that module is enabled", () => {
+        const sample: AppModule = {
+            name: 'sample',
+            routes: [],
+            devBlock: { title: 'A sample block', lines: [{ text: 'It does a thing' }] }
+        };
+
+        holder.modules = [...realModules, sample];
+        const withIt = mountPanel();
+        expect(blockModules(withIt)).toContain('sample');
+        expect(withIt.text()).toContain('It does a thing');
+        withIt.unmount();
+
+        holder.modules = realModules;
+        expect(blockModules(mountPanel())).not.toContain('sample');
     });
 
     it("leaves a module's block and every link to its routes out when it is removed", () => {
