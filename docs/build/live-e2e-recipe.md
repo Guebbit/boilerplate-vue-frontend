@@ -83,7 +83,7 @@ export E2E_RABBITMQ_MANAGEMENT_URL=http://guest:guest@127.0.0.1:15672   # `e2e:l
 export NODE_FRONTEND_URL=http://localhost:8085
 export NODE_WEBHOOK_DEMO_SINK_URL=https://127.0.0.1:3070   # the TLS door; the literal IP: the SSRF guard's DNS lookup skips /etc/hosts
 
-# The operator's legal identity, printed on the Terms, Legal and Privacy pages. Boot refuses without it.
+# The operator's legal identity, printed on the Terms, Legal and Privacy pages. A module that sells refuses to boot without it.
 export NODE_LEGAL_NAME='Example S.r.l.' NODE_LEGAL_STREET='Via Roma 1' NODE_LEGAL_CITY=Milano \
        NODE_LEGAL_ZIP=20100 NODE_SUPPORT_EMAIL=support@example.com NODE_LEGAL_PHONE='+39 02 1234567'
 # Its country.

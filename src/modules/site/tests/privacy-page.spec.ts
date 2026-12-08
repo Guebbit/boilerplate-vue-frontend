@@ -60,4 +60,20 @@ describe('PrivacyPage', () => {
             expect(wrapper.find('[data-test="privacy-scope"]').exists()).toBe(false);
         });
     });
+
+    it('keeps the missing-text box and shows no operator block when none is set', () => {
+        // `configAnswer` fills a missing operator with its default, so the spread removes it.
+        (publicConfig as Ref<unknown>).value = { ...configAnswer(), operator: undefined };
+        const wrapper = mount(PrivacyPage, {
+            global: {
+                plugins: [vuetify, i18n],
+                stubs: { StaticPageLinks: true, BrowserStorageTable: true }
+            }
+        });
+
+        return flushPromises().then(() => {
+            expect(wrapper.find('[data-test="legal-placeholder"]').exists()).toBe(true);
+            expect(wrapper.find('[data-test="operator-identity"]').exists()).toBe(false);
+        });
+    });
 });

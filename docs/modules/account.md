@@ -52,7 +52,7 @@ sign-out); the language write is
 `StaticTerms` route) and its sign-up checkbox share the Terms version; the idle prompt
 (`components/IdleSessionDialog.vue`) and its `idle-session` words; and the session and OAuth rows of the privacy
 page's cookie table (`components/AccountStorageRows.vue`, filling [`site`](./site.md)'s `privacy-storage` slot). The
-terms page shows who runs the site by rendering the `operator-identity` slot, which [`site`](./site.md) fills.
+terms page shows who runs the site by rendering the `operator-identity` slot, which [`site`](./site.md) declares and fills.
 
 **One domain, one store per lifecycle.** They split by lifecycle, not by screen: `account-auth` establishes and
 ends a session (over `credential`, the token and its clocks), `account-profile` owns the editable record once one exists, and `account-sessions`,

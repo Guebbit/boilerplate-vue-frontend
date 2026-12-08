@@ -6,9 +6,9 @@ audience: [developer]
 # site
 
 ::: tip At a glance
-**Owns** — who runs the site: the operator line in the footer, the privacy page (with its cookies and storage table) and the legal notice, and the operator block shown on the terms page.
+**Owns** — who runs the site: the operator line in the footer, the privacy page (with its cookies and storage table) and the legal notice, and the operator block shown on a terms page.
 **Depends on** — nothing.
-**Breaks if you change** — the three slots it fills or owns: `app-footer` (the shell's, in `src/kernel/slots.ts`), `operator-identity` ([`account`](./account.md)'s, in its `module.ts`) and `privacy-storage` (its own, in `module.ts`).
+**Breaks if you change** — the three slots it fills or owns: `app-footer` (the shell's, in `src/kernel/slots.ts`), `operator-identity` (its own, in `module.ts`) and `privacy-storage` (its own, in `module.ts`).
 :::
 
 | Fact          | This module                                        |
@@ -23,23 +23,28 @@ the site leaves in their browser. Both are facts about the deployment, not about
 comes from `GET /config` (`operator`), the paired backend's `site` module, and the list of cookies from
 the shared inventory (`infrastructure/browser-storage.ts`). This module is the frontend half.
 
+The operator is optional. Until the backend sets `NODE_LEGAL_*`, `GET /config` has no `operator`: the
+footer has no line, the operator block draws nothing, and the legal notice opens with the red
+missing-text box, which says what the operator must supply. A module that sells refuses to start
+without it, so a shop never runs in that state.
+
 - **The footer line** (`components/FooterOperator.vue`): "© legal name · VAT number". It is
   contributed to the shell's `app-footer` slot, so the shell never reads the operator.
 - **The operator block** (`components/OperatorIdentityBlock.vue`): the full identity (address, email,
-  trade register…). The privacy page and the legal notice render it; [`account`](./account.md)'s terms
-  page renders the `operator-identity` slot, and this module fills it.
+  trade register…). The privacy page and the legal notice render it; a sign-in module's terms page
+  renders the `operator-identity` slot, and this module fills it.
 - **The privacy page and the legal notice** (`views/PrivacyPage.vue`, `views/LegalPage.vue`, routes
-  `StaticPrivacy` and `StaticLegal`, URLs unchanged). The terms page is `account`'s, because that module
-  owns the Terms version the sign-up box asks a visitor to accept.
+  `StaticPrivacy` and `StaticLegal`, URLs unchanged). A terms page belongs to the sign-in module,
+  because that module owns the Terms version the sign-up box asks a visitor to accept.
 - **The cookies and storage table** (`components/BrowserStorageTable.vue`) lists what the shell itself
   sets, then renders what each module contributes to the `privacy-storage` slot, one `<tbody>` each.
   [Cookies and storage](../understand/browser-storage.md) says who lists which row.
 
-Nothing here imports a sibling: a build without `account` loses the terms page and the session rows, a
-build without `cart` loses the cart rows, and this module neither knows nor needs to. A page that
-links to the privacy notice from another module (the contact form, the sign-up box, the cart's order
-terms) asks the router first (`linkIfRouted`), so a build without `site` shows the title as plain text,
-or drops the sentence.
+Nothing here imports a sibling: a build without a sign-in module loses the terms page and the session
+rows, a build without `cart` loses the cart rows, and this module neither knows nor needs to. A page
+that links to the privacy notice from another module (the contact form, the sign-up box, the cart's
+order terms) asks the router first (`linkIfRouted`), so a build without `site` shows the title as
+plain text, or drops the sentence.
 
 ## State
 
@@ -57,9 +62,7 @@ None of its own: it reads `operator` from `GET /config` (`src/infrastructure/con
 
 #### Slots
 
-Contributes `app-footer` and `operator-identity`. Owns `privacy-storage`.
-
-Fills `account`'s `operator-identity` slot.
+Contributes `app-footer`. Owns `operator-identity`, which it also fills, and `privacy-storage`.
 
 ## Files
 
@@ -75,5 +78,4 @@ npm run test:unit -- site
 ## Related pages
 
 - [Cookies and storage](../understand/browser-storage.md)
-- [account](./account.md)
-- [antibot](./antibot.md)
+- [Modules overview](./start.md) — the whole context map

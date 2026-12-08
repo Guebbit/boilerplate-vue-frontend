@@ -28,7 +28,7 @@ wireModulesIntoCore();
  * Makes `GET /config` read as this answer. `publicConfig` is a plain ref under the mock above, and
  * the real one is a readonly view of the same shape; the single cast bridges that.
  */
-const answerConfig = (answer: ReturnType<typeof configAnswer> | undefined): void => {
+const answerConfig = (answer: object | undefined): void => {
     (publicConfig as Ref<unknown>).value = answer;
 };
 
@@ -62,6 +62,16 @@ describe('OperatorIdentityBlock', () => {
         const wrapper = mount(OperatorIdentityBlock, { global: { plugins: [vuetify, i18n] } });
 
         expect(wrapper.find('[data-test="operator-identity"]').exists()).toBe(false);
+    });
+
+    it('renders nothing when the config has no operator', () => {
+        // `configAnswer` fills a missing operator with its default, so the spread removes it.
+        answerConfig({ ...configAnswer(), operator: undefined });
+        const wrapper = mount(OperatorIdentityBlock, { global: { plugins: [vuetify, i18n] } });
+
+        return flushPromises().then(() => {
+            expect(wrapper.find('[data-test="operator-identity"]').exists()).toBe(false);
+        });
     });
 
     it('shows the name, address and email of the operator', async () => {
