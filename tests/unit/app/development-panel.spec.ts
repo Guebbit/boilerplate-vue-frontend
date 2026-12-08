@@ -168,9 +168,9 @@ describe('the blocks', () => {
         withIt.unmount();
 
         holder.modules = realModules;
-        expect(blockModules(mountPanel())).not.toEqual(
-            expect.arrayContaining(['sample', 'sample-extra'])
-        );
+        const without = blockModules(mountPanel());
+        expect(without).not.toContain('sample');
+        expect(without).not.toContain('sample-extra');
     });
 
     it("leaves a module's block and every link to its routes out when it is removed", () => {
