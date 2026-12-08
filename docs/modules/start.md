@@ -42,11 +42,12 @@ flowchart LR
     subgraph GENERIC["generic"]
         direction TB
         adminKey["admin-key"]
+        site["site"]
     end
     demo["notes"]
 
     classDef generic fill:#ccfbf1,stroke:#0f766e,color:#111827;
-    class adminKey generic;
+    class adminKey,site generic;
     style GENERIC fill:#f8fdfc,stroke:#cbd5e1
 ```
 
@@ -92,7 +93,7 @@ Every diagram under `/modules/` uses this and only this.
 One row per domain: its subdomain and its tier. Everything countable about a module is read off
 the code, not kept here.
 
-The rows are the empty tier's two modules: `notes` (screens, store, publication rule) and `admin-key` (the key screen and the credential).
+The rows are the empty tier's three modules: `notes` (screens, store, publication rule), `admin-key` (the key screen and the credential) and `site` (who runs the site: the footer line, the privacy page and the legal notice).
 
 **Tier** is a second, independent axis from Subdomain: `core` ships with every deployment,
 `shop` is the removable pet-supply demo domain, which the core tiers do not carry. `notes` is `core`, and also the
@@ -109,9 +110,10 @@ every tier carries it. Every module declares its tier (a `tier:` tag in `tags`) 
 | ----------------------------- | --------- | ------- |
 | [`admin-key`](./admin-key.md) | `generic` | `empty` |
 | [`notes`](./notes.md)         | —         | `core`  |
+| [`site`](./site.md)           | `generic` | `core`  |
 
 Screens, stores and calls are not counted here: they are the generated [sitemap](../understand/sitemap.md) and each module's `module.ts`. Who depends on whom is [the whole map](#the-whole-map), checked against every `module.yaml`.
 
 ## The two repositories
 
-Every module here has a backend module of the same name: `admin-key` and `notes`.
+Every module here has a backend module of the same name: `admin-key`, `notes` and `site`.

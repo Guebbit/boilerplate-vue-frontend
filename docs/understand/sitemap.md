@@ -24,8 +24,10 @@ Every screen the enabled modules contribute, generated from their route records 
 | [`notes`](../modules/notes.md)         | `notes/published/:id` | `NotePublished` | `public` | —             | `views/NotePublished.vue` |
 | [`notes`](../modules/notes.md)         | `notes/:id`           | `NoteTarget`    | `auth`   | `read Note`   | `views/NoteTarget.vue`    |
 | [`notes`](../modules/notes.md)         | `notes/:id/edit`      | `NoteEdit`      | `auth`   | `update Note` | `views/NoteEdit.vue`      |
+| [`site`](../modules/site.md)           | `privacy`             | `StaticPrivacy` | `public` | —             | `views/PrivacyPage.vue`   |
+| [`site`](../modules/site.md)           | `legal`               | `StaticLegal`   | `public` | —             | `views/LegalPage.vue`     |
 
-6 screens across 2 modules.
+8 screens across 3 modules.
 
 <!-- sitemap:end -->
 

@@ -10,14 +10,14 @@ Run `npm run docs:dev`, or read `docs/`.
 
 ## This repository: the empty tier
 
-This is `boilerplate-vue-frontend`, the empty tier: the shell, one example module to copy (`notes`) and
-`admin-key`, one field that takes the shared key the backend signs in with. There are no accounts, no
+This is `boilerplate-vue-frontend`, the empty tier: the shell, one example module to copy (`notes`),
+`admin-key`, one field that takes the shared key the backend signs in with, and `site`, who runs the site (the footer line, the privacy page and the legal notice). There are no accounts, no
 admin screens, no storefront.
 
 Two other repositories hold more:
 
 - `boilerplate-vue-frontend-core`: this tier plus `account`, `antibot`, `api-keys`, `locales`,
-  `observability`, `site`, `users` and `webhooks`.
+  `observability`, `users` and `webhooks`.
 - `poc-shop-frontend`: core plus the shop screens.
 
 ---

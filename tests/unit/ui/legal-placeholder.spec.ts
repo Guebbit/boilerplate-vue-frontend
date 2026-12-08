@@ -1,5 +1,5 @@
 /**
- * `LegalPlaceholder` — the unfinished-text marker on Terms and Privacy: a loud red box that says
+ * `LegalPlaceholder` — the unfinished-text marker on Terms, Privacy and the Legal notice: a loud red box that says
  * the legal text is missing and describes it, then Latin filler.
  */
 import { describe, expect, it } from 'vitest';
@@ -14,7 +14,7 @@ import vuetify from '@/ui/vuetify';
  * @param page - which page the box stands on
  * @param locale - the visitor's language
  */
-const mountPlaceholder = (page: 'terms' | 'privacy', locale = 'en') =>
+const mountPlaceholder = (page: 'terms' | 'privacy' | 'legal', locale = 'en') =>
     mount(LegalPlaceholder, {
         props: { page },
         global: {
@@ -49,7 +49,7 @@ const contrast = (a: string, b: string): number => {
 };
 
 describe('LegalPlaceholder', () => {
-    it.each(['terms', 'privacy'] as const)(
+    it.each(['terms', 'privacy', 'legal'] as const)(
         'titles the %s box in English and describes the missing text',
         (page) => {
             const box = mountPlaceholder(page).get('[data-test="legal-missing"]');
@@ -71,6 +71,7 @@ describe('LegalPlaceholder', () => {
         expect(privacy.findAll('[lang="la"] p')).toHaveLength(9);
         expect(terms.get('[lang="la"]').text()).not.toBe(privacy.get('[lang="la"]').text());
         expect(terms.get('[lang="la"] p').text()).toMatch(/^Lorem ipsum/);
+        expect(mountPlaceholder('legal').findAll('[lang="la"] p')).toHaveLength(1);
     });
 
     it('describes the text in Italian for an Italian visitor, and in English for any other language', () => {

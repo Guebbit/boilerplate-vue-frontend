@@ -172,8 +172,9 @@ env:
     NODE_AUTH_RATE_LIMIT_ADDRESS_MAX: '1000'
     NODE_SIGNUP_RATE_LIMIT_MAX: '1000'
     NODE_RESET_RATE_LIMIT_MAX: '1000'
-    # The operator's legal identity, the shop's clock and its VAT pair: boot refuses without them
-    # (the seed step, the running backend and every `cy.restore()` reseed all boot the app). The
+    # The operator's legal identity, the shop's clock and its VAT pair: a module that sells refuses
+    # to boot without them (the seed step, the running backend and every `cy.restore()` reseed all
+    # boot the app), and the footer and the Legal page show the operator once it is set. The
     # demo profile's own values (scenarios/run-server.ts REQUIRED_DEFAULTS in the backend),
     # throwaway like everything above.
     NODE_LEGAL_COUNTRY: IT

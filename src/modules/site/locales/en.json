@@ -1,0 +1,15 @@
+{
+    "footer": {
+        "operator": "© {legalName} · VAT {vatNumber}",
+        "operator-no-vat": "© {legalName}"
+    },
+    "operator-identity": {
+        "legal-name": "Operator",
+        "address": "Address",
+        "email": "Email",
+        "phone": "Phone",
+        "vat-number": "VAT number",
+        "trade-register": "Trade register",
+        "registration-number": "Registration number"
+    }
+}

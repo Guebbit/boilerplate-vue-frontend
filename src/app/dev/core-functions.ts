@@ -9,6 +9,7 @@
  *
  * @see docs/understand/modules-adding-and-deleting.md
  */
+import { staticPageRouteName } from '@/infrastructure/static-pages.ts';
 import type { AppDevelopmentBlock } from '@/kernel/registry.ts';
 
 /**
@@ -28,6 +29,11 @@ export const CORE_BLOCK: AppDevelopmentBlock = {
             serverOnly: true
         },
         { text: 'Config, liveness, readiness: the links below' },
+        {
+            text: "Usage statistics and crash reports only after a yes; 'Privacy choices' in the footer changes it",
+            route: staticPageRouteName('privacy'),
+            routeOf: 'site'
+        },
         {
             text: 'Upload limits, request budgets, idempotent retries, cache, security headers',
             serverOnly: true

@@ -2,10 +2,12 @@
  * @module
  * Module manifest for `admin-key`: the empty tier's only sign-in, one shared key typed into one
  * field. It declares the `session` credential, so a build with an account module cannot also
- * ship this one (the registry refuses a second).
+ * ship this one (the registry refuses a second). Its one storage key is listed on `site`'s privacy
+ * page, through the `privacy-storage` slot.
  *
  * @see boilerplate-node-backend/docs/modules/admin-key.md
  */
+import { defineAsyncComponent } from 'vue';
 import { dictionary } from '@/kernel/registry';
 import type { AppModule } from '@/kernel/registry';
 import routes from './routes';
@@ -42,5 +44,10 @@ export default {
     locales: {
         en: () => import('./locales/en.json').then(dictionary),
         it: () => import('./locales/it.json').then(dictionary)
+    },
+    slots: {
+        'privacy-storage': [
+            defineAsyncComponent(() => import('./components/AdminKeyStorageRows.vue'))
+        ]
     }
 } satisfies AppModule;

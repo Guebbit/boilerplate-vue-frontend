@@ -16,8 +16,8 @@ If you pair it with the Node backend, that repository has its own `INSTALL.md`.
 - [ ] Name, logo, favicons and the web manifest still say "Guebbit": [Branding](docs/operate/environment.md#branding)
 - [ ] The licence holder, and the AGPL section 13 source offer (the app has no place to show the link): [License](README.md#license)
 - [ ] `robots.txt` and indexing: off by default; `VITE_ROBOTS_INDEX`, and `VITE_SITEMAP_URL` with a shop backend: [Robots](docs/operate/environment.md#robots-and-indexing)
-- [ ] Replace `<LegalPlaceholder>` (the red LEGAL TEXT MISSING box and the Latin text) in `src/modules/account/views/TermsPage.vue` and `src/modules/site/views/PrivacyPage.vue` with your lawyer's text, in every language you serve, written in the template (not in locale keys: the admin dictionary can change those at runtime). Bump the backend's `NODE_TERMS_VERSION` in the same deploy. The cookies-and-storage table is generated: add only what it cannot know (a third party you added)
-- [ ] The operator's name, address, VAT number and trade register come from the backend's `NODE_LEGAL_*` variables (set once there). They show in the footer, on Terms, on Privacy and on the Legal notice page
+- [ ] Replace `<LegalPlaceholder>` (the red LEGAL TEXT MISSING box and the Latin text) in `src/modules/site/views/PrivacyPage.vue`, and in the Terms page of the sign-in module you add, with your lawyer's text, in every language you serve, written in the template (not in locale keys: the admin dictionary can change those at runtime). Bump the Terms version your sign-in module keeps in the same deploy. The cookies-and-storage table is generated: add only what it cannot know (a third party you added)
+- [ ] The operator's name, address, VAT number and trade register come from the backend's `NODE_LEGAL_*` variables (set once there; the backend boots without them). They show in the footer, on Terms, on Privacy and on the Legal notice page; until they are set there is no footer line and the Legal page opens with the red LEGAL TEXT MISSING box
 
 ## Features, each off until you act
 

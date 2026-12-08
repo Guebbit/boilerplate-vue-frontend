@@ -13,8 +13,9 @@
 import type { AppModule } from '@/kernel/registry';
 import adminKey from '@/modules/admin-key/module';
 import notes from '@/modules/notes/module';
+import site from '@/modules/site/module';
 
 /**
  * Every domain module wired into this build, in the order their routes are spliced in.
  */
-export const enabledModules: AppModule[] = [adminKey, notes];
+export const enabledModules: AppModule[] = [adminKey, notes, site];
