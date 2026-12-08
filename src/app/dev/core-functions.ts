@@ -2,7 +2,7 @@
  * @module
  * What the kernel and infrastructure do, as data for the development panel (`DevelopmentPanel.vue`).
  *
- * The panel draws one block per enabled module, each declared by the module itself (`devBlock` in
+ * The panel draws one block per enabled module, each declared by the module itself (`devBlocks` in
  * its `module.ts`), and this one last: the part that belongs to no module, the same on every tier.
  * Each line says what is given and, when a screen shows it, which route. The text is English on
  * purpose: the panel carries no locale key.

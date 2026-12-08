@@ -199,6 +199,11 @@ export interface AppDevelopmentLine {
  * What one module gives, under its own heading in the development panel.
  */
 export interface AppDevelopmentBlock {
+    /**
+     * The backend module the card describes, shown as its subtitle and its `data-module`, when
+     * the card is not the declaring module's own (a backend module with no folder here).
+     */
+    module?: string;
     /** The block's heading. */
     title: string;
     /** The module's docs page, shown as text. Absent when none exists on this frontend. */
@@ -261,11 +266,12 @@ export interface AppModule {
     eventTargets?: Record<string, string | false>;
 
     /**
-     * What this domain gives, as the block the development panel on Home draws for it: each line
-     * says what it does and, when a screen shows it, which route. Declared here so the panel's own
-     * text is the same on every tier, and a removed module takes its block with it.
+     * What this domain gives, as the blocks the development panel on Home draws for it: each line
+     * says what it does and, when a screen shows it, which route. Usually one block; several when
+     * the domain fronts backend modules with no folder here. Declared here so the panel's own
+     * text is the same on every tier, and a removed module takes its blocks with it.
      */
-    devBlock?: AppDevelopmentBlock;
+    devBlocks?: readonly AppDevelopmentBlock[];
 
     /**
      * Guided-tour steps this domain contributes, for screens it owns. Optional: most modules have

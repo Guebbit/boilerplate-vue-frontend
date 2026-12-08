@@ -21,15 +21,23 @@ export default {
     session: adminKeySession,
     routes,
     // Development only: Vite folds `import.meta.env.DEV` to false in a build, so no text reaches production.
-    devBlock: import.meta.env.DEV
-        ? {
-              title: 'The shared admin key',
-              docs: 'docs/modules/admin-key.md',
-              lines: [
-                  { text: 'Enter the key: the only way to sign in on this tier', route: 'Login' },
-                  { text: 'No key set, no sign-in: guarded routes answer 401', serverOnly: true }
-              ]
-          }
+    devBlocks: import.meta.env.DEV
+        ? [
+              {
+                  title: 'The shared admin key',
+                  docs: 'docs/modules/admin-key.md',
+                  lines: [
+                      {
+                          text: 'Enter the key: the only way to sign in on this tier',
+                          route: 'Login'
+                      },
+                      {
+                          text: 'No key set, no sign-in: guarded routes answer 401',
+                          serverOnly: true
+                      }
+                  ]
+              }
+          ]
         : undefined,
     locales: {
         en: () => import('./locales/en.json').then(dictionary),

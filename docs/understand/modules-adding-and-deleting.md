@@ -20,8 +20,8 @@ languages. [Its page](../modules/notes.md) says what it does. It has a barrel ex
 the folder, rename it, and delete the screens you do not need; delete the folder, and its line in
 `src/modules.ts`, once you have your own domain.
 
-A new module also declares a `devBlock` in its `module.ts`, the block the development panel on Home
-draws for it; a removed module takes its block with it. `tests/unit/app/development-panel.spec.ts` fails on a module with none.
+A new module also declares its `devBlocks` in its `module.ts`, the blocks the development panel on Home
+draws for it; a removed module takes its blocks with it. `tests/unit/app/development-panel.spec.ts` fails on a module with none.
 
 ```mermaid
 flowchart LR

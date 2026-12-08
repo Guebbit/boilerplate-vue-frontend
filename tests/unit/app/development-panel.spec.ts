@@ -39,6 +39,14 @@ const realModules = [...holder.modules];
 /** The blocks that exist without a module folder of their own. */
 const EXTRA_BLOCKS = ['core'];
 
+/** The cards a build draws, in order: each enabled module's own, then the kernel's. */
+const expectedCards = (modules: AppModule[]) => [
+    ...modules.flatMap(({ name, devBlocks }) =>
+        (devBlocks ?? []).map(({ module }) => module ?? name)
+    ),
+    ...EXTRA_BLOCKS
+];
+
 /** The pinia the case runs on, so a sign-in made before the mount is the panel's too. */
 let pinia: ReturnType<typeof createPinia>;
 
@@ -96,20 +104,21 @@ afterEach(() => {
 describe('the blocks', () => {
     it('has a block for every enabled module, and for the kernel', () => {
         expect(realModules.length).toBeGreaterThan(0);
-        expect(realModules.filter(({ devBlock }) => !devBlock).map(({ name }) => name)).toEqual([]);
-        expect(blockModules(mountPanel())).toEqual([
-            ...realModules.map(({ name }) => name),
-            ...EXTRA_BLOCKS
-        ]);
+        expect(
+            realModules.filter(({ devBlocks }) => !devBlocks?.length).map(({ name }) => name)
+        ).toEqual([]);
+        expect(blockModules(mountPanel())).toEqual(expectedCards(realModules));
     });
 
     it('names a route that exists for every line whose owner is enabled', () => {
         const enabled = new Set(['core', ...realModules.map(({ name }) => name)]);
         const owned = [
-            ...realModules.map(({ name, devBlock }) => ({ owner: name, block: devBlock })),
+            ...realModules.flatMap(({ name, devBlocks }) =>
+                (devBlocks ?? []).map((block) => ({ owner: name, block }))
+            ),
             { owner: 'core', block: CORE_BLOCK }
         ].flatMap(({ owner, block }) =>
-            (block?.lines ?? []).flatMap(({ route, routeOf }) =>
+            block.lines.flatMap(({ route, routeOf }) =>
                 route && enabled.has(routeOf ?? owner) ? [route] : []
             )
         );
@@ -123,17 +132,26 @@ describe('the blocks', () => {
         const sample: AppModule = {
             name: 'sample',
             routes: [],
-            devBlock: { title: 'A sample block', lines: [{ text: 'It does a thing' }] }
+            devBlocks: [
+                { title: 'A sample block', lines: [{ text: 'It does a thing' }] },
+                {
+                    module: 'sample-extra',
+                    title: 'A second card',
+                    lines: [{ text: 'It does more' }]
+                }
+            ]
         };
 
         holder.modules = [...realModules, sample];
         const withIt = mountPanel();
-        expect(blockModules(withIt)).toContain('sample');
+        expect(blockModules(withIt)).toEqual(expect.arrayContaining(['sample', 'sample-extra']));
         expect(withIt.text()).toContain('It does a thing');
         withIt.unmount();
 
         holder.modules = realModules;
-        expect(blockModules(mountPanel())).not.toContain('sample');
+        const without = blockModules(mountPanel());
+        expect(without).not.toContain('sample');
+        expect(without).not.toContain('sample-extra');
     });
 
     it("leaves a module's block and every link to its routes out when it is removed", () => {

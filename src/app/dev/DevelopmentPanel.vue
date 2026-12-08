@@ -2,7 +2,7 @@
 /**
  * @module
  * The development panel on the Home page: what this app does, module by module, where to open
- * it, and the local services around it. `Home.vue` loads it, and each module declares its `devBlock`,
+ * it, and the local services around it. `Home.vue` loads it, and each module declares its `devBlocks`,
  * only in development, so a production build carries neither this file nor its data.
  *
  * Reads, never asks: the registry, the router and the session the app already
@@ -99,14 +99,14 @@ const showLine = (owner: string, line: AppDevelopmentLine): ShownLine | undefine
  */
 const blocks = computed(() =>
     [
-        ...enabledModules.flatMap(({ name, devBlock }) =>
-            devBlock ? [{ module: name, block: devBlock }] : []
+        ...enabledModules.flatMap(({ name, devBlocks }) =>
+            (devBlocks ?? []).map((block) => ({ owner: name, block }))
         ),
-        { module: 'core', block: CORE_BLOCK }
-    ].map(({ module, block }) => ({
+        { owner: 'core', block: CORE_BLOCK }
+    ].map(({ owner, block }) => ({
         ...block,
-        module,
-        lines: block.lines.flatMap((line) => showLine(module, line) ?? [])
+        module: block.module ?? owner,
+        lines: block.lines.flatMap((line) => showLine(owner, line) ?? [])
     }))
 );
 
