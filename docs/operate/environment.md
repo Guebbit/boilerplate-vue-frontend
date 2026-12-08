@@ -95,8 +95,8 @@ for `docker run -e`.
 
 `VITE_SECURITY_*` is a third case: `docker/docker-entrypoint.d/41-generate-security-txt.sh` reads
 them from the container at start, but it writes a file for nginx, not `config.js`
-(see [`security.txt`](#security-txt)). `VITE_ROBOTS_INDEX` is a fourth, the same way
-(see [Robots and indexing](#robots-and-indexing)).
+(see [`security.txt`](#security-txt)). `VITE_ROBOTS_INDEX` is a fourth, the same way, and `VITE_SITEMAP_URL` is read
+with it (see [Robots and indexing](#robots-and-indexing)).
 
 ## Application
 
@@ -192,16 +192,17 @@ see its "Reporting a vulnerability" section.
 The production container decides at start whether the site may appear in search, from
 `VITE_ROBOTS_INDEX` (default `false`), through `docker/docker-entrypoint.d/42-generate-robots.sh`.
 
-| `VITE_ROBOTS_INDEX` | `X-Robots-Tag` on every response | `/robots.txt`                                              |
-| ------------------- | -------------------------------- | ---------------------------------------------------------- |
-| unset or `false`    | `noindex, nofollow`              | `User-agent: *` / `Allow: /`                               |
-| `true`              | none                             | the same, plus `Sitemap: <VITE_API_URL>/sitemap/index.xml` |
+| `VITE_ROBOTS_INDEX` | `X-Robots-Tag` on every response | `/robots.txt`                                               |
+| ------------------- | -------------------------------- | ----------------------------------------------------------- |
+| unset or `false`    | `noindex, nofollow`              | `User-agent: *` / `Allow: /`                                |
+| `true`              | none                             | the same, plus `Sitemap: <VITE_SITEMAP_URL>` when it is set |
 
 - **Off allows crawling on purpose.** `Disallow: /` would stop a crawler from reading the
   `noindex`, and a URL it cannot fetch can still be listed from links elsewhere. A `noindex` the
   crawler can read is the documented way to keep a whole site out of Google.
-- **The sitemap is on the API host.** A `Sitemap:` line may name another host (sitemaps.org,
-  "cross submits"); the backend builds it from the catalogue, see its `sitemap` module.
+- **A sitemap exists only where the backend has one.** Only a backend with its `sitemap` module
+  (the shop tier) serves one; set `VITE_SITEMAP_URL` there. A `Sitemap:` line may name another
+  host (sitemaps.org, "cross submits").
 - **Private pages carry `noindex` in the page**, not in robots.txt: the router adds
   `<meta name="robots" content="noindex">` to every route with a `meta.access` and to the error
   page, and removes it on a public route. The route table is the one list.

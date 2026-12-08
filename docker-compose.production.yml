@@ -56,6 +56,7 @@ services:
             VITE_SECURITY_POLICY_URL: '${VITE_SECURITY_POLICY_URL:-}'
             # Search indexing — off unless this is `true`; see docs/operate/environment.md.
             VITE_ROBOTS_INDEX: '${VITE_ROBOTS_INDEX:-}'
+            VITE_SITEMAP_URL: '${VITE_SITEMAP_URL:-}'
 
         restart: unless-stopped
 

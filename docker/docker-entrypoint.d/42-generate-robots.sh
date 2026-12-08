@@ -6,8 +6,9 @@
 # nofollow`, and robots.txt ALLOWS crawling. Not `Disallow: /` — a crawler that may not fetch a
 # page never sees its noindex, and the URL can still be listed from links elsewhere. noindex that
 # the crawler can read is Google's documented way to keep a whole site out.
-# ON (VITE_ROBOTS_INDEX=true): no header, and robots.txt names the API's sitemap. The sitemap is on
-# the API host; sitemaps.org allows a `Sitemap:` line to point at another host.
+# ON (VITE_ROBOTS_INDEX=true): no header, and robots.txt names `VITE_SITEMAP_URL` when it is set.
+# Only a backend with its `sitemap` module serves one; sitemaps.org allows a `Sitemap:` line on
+# another host.
 # https://developers.google.com/search/docs/crawling-indexing/block-indexing
 #
 # Design: docs/operate/environment.md#robots-and-indexing
@@ -25,7 +26,7 @@ clean() {
 }
 
 INDEX="$(clean "${VITE_ROBOTS_INDEX:-}" | tr '[:upper:]' '[:lower:]')"
-API_URL="$(clean "${VITE_API_URL:-}")"
+SITEMAP_URL="$(clean "${VITE_SITEMAP_URL:-}")"
 
 mkdir -p "$HTML_ROOT" "$CONF_DIR"
 
@@ -42,9 +43,8 @@ case "$INDEX" in
         {
             printf 'User-agent: *\n'
             printf 'Allow: /\n'
-            if [ -n "$API_URL" ]; then
-                # No trailing slash, so the line is `.../sitemap/index.xml` whichever way it was set.
-                printf '\nSitemap: %s/sitemap/index.xml\n' "${API_URL%/}"
+            if [ -n "$SITEMAP_URL" ]; then
+                printf '\nSitemap: %s\n' "$SITEMAP_URL"
             fi
         } > "$ROBOTS_FILE"
         echo "$0: indexing ON, wrote $ROBOTS_FILE"
