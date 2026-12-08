@@ -154,9 +154,9 @@ export default defineConfig(({ mode }) => ({
         // https://vite.dev/guide/migration#build-options
         // https://rolldown.rs/in-depth/manual-code-splitting
         rolldownOptions: {
-            // A component imported only through a barrel (`@/modules/products` re-exports
-            // ProductCard) is dropped with its stylesheet unless it is used, as Rollup did. Rolldown
-            // otherwise keeps a bare `import "./ProductCard.js"` in the importing chunk, which
+            // A component imported only through a barrel (`@/modules/notes` re-exports
+            // NoteStatusActions) is dropped with its stylesheet unless it is used, as Rollup did. Rolldown
+            // otherwise keeps a bare `import "./NoteStatusActions.js"` in the importing chunk, which
             // pulls that chunk and its CSS into every first paint.
             // https://rolldown.rs/reference/InputOptions.treeshake#modulesideeffects
             treeshake: {

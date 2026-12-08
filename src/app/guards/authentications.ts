@@ -24,13 +24,13 @@ import type { RouteLocationNormalized } from 'vue-router';
  *   business on them and is sent home.
  * - `auth` — any authenticated visitor.
  * - `open` — anyone: a guest, or a signed-in visitor. `meta.can` is then asked of the signed-in
- *   only, so a screen that serves guests (the cart) can still turn away an account whose role
+ *   only, so a screen that serves guests can still turn away an account whose role
  *   has no use for it.
  *
  * Anything narrower is not a LEVEL. A screen that needs a permission declares the rule it needs
  * in `meta.can`, and the rule is evaluated against the server's own published rules — there is no
  * ladder of roles here, because the model behind it is not a ladder: a translator is not a lesser
- * admin, and a warehouse operator is not a greater customer.
+ * admin, and a moderator is not a greater user.
  */
 export type RouteAccess = 'guest' | 'auth' | 'open';
 

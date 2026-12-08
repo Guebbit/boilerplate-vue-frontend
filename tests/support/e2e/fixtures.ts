@@ -196,9 +196,9 @@ declare global {
              * One authenticated API call as a seeded account, made from Node, yielding the
              * envelope's `data` (null for a body-less answer).
              *
-             * For arranging STATE before the page is opened: emptying a cart, unsaving a wishlist
-             * line. Going through the API keeps the browser's own session and refresh cookie
-             * untouched, and makes the starting state exact rather than assumed.
+             * For arranging STATE before the page is opened. Going through the API keeps the
+             * browser's own session untouched, and makes the starting state exact rather than
+             * assumed.
              *
              * @param role - whose credentials the call is made with
              * @param method - the HTTP verb
@@ -237,9 +237,9 @@ declare global {
             /**
              * Creates a `note` as admin, server-side, and yields it as the API serialised it.
              * The `note` module is the one translatable subject every tier ships, so a spec
-             * that needs "an entity with a translations screen" makes one rather than finding a
-             * product the core cut does not have. `GET /notes` lists only the caller's own
-             * rows, so a seeded row is not something to look up.
+             * that needs "an entity with a translations screen" makes one rather than finding one.
+             * `GET /notes` lists only the caller's own rows, so a seeded row is not something to
+             * look up.
              *
              * @param overrides - fields to send instead of, or beside, the defaults
              */

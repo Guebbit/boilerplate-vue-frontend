@@ -512,7 +512,7 @@ export const useLocalesStore = defineStore('locales', () => {
     /**
      * Merges one or more locales of one entity's translations — an object upserts a locale, `null`
      * deletes it, an absent key leaves it untouched: the same three-way table the editor's own
-     * `PATCH /products/{id}` door uses.
+     * `PATCH /notes/{id}` door uses.
      *
      * @param entityType - Which `translatables` registry entry, e.g. `product`.
      * @param entityId - The entity's own id.

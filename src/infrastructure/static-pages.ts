@@ -17,7 +17,7 @@ export const STATIC_PAGES = STATIC_PAGE_NAMES;
 export type StaticPageName = (typeof STATIC_PAGES)[number];
 
 /**
- * The router name for a static page — `about` becomes `StaticAbout`, etc.
+ * The router name for a static page — `terms` becomes `StaticTerms`, etc.
  *
  * @param page - Which static page.
  * @returns The route name declared in the router.

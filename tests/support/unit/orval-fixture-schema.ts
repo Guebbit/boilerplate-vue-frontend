@@ -73,7 +73,7 @@ export const contractResponse = (schema: ZodType, data?: unknown): unknown => {
  * {@link contractResponse}, typed as the generated client's answer it stands in for, so a spec
  * can hand it straight to a mocked client function.
  *
- * @typeParam TBody - the generated client's answer type, e.g. `Answer<typeof getCart>`
+ * @typeParam TBody - the generated client's answer type, e.g. `Answer<typeof getAccount>`
  * @param schema - the operation's response schema
  * @param data - the body a store reads
  * @returns the body, once proven against `schema`

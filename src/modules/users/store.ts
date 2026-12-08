@@ -57,8 +57,7 @@ type UsersFilters = Omit<SearchUsersRequest, 'page' | 'pageSize' | 'id' | 'sort'
  * `updateUser`'s payload — the merging `PATCH` body plus the optional replacement image. The
  * JSON write body, not the generated multipart request type: that one has no `imageUrl` field at
  * all (a multipart write cannot clear the image today), and this store needs the field to strip a
- * `null` from the optimistic patch below. See `products/store.ts`'s `UpdateProductData` for the
- * same shape.
+ * `null` from the optimistic patch below.
  */
 type UpdateUserData = UpdateUserByIdRequest & { imageUpload?: Blob };
 

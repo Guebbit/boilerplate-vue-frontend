@@ -177,7 +177,7 @@ export interface SessionViewer {
      */
     email: string;
     /**
-     * The staff role they hold inside the tenant, by name — `manager`, `warehouse`, `support`,
+     * The staff role they hold on this site, by name — `manager`, `warehouse`, `support`,
      * `admin`, or one a deployment added. Absent for a plain customer: `customer` and
      * `unverified` are computed by the server from `verified`, never stored.
      *

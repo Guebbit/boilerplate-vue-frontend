@@ -401,7 +401,7 @@ export const dictionary = ({
 }): TranslationDictionaries => value;
 
 /**
- * Strip a leading/trailing slash, so `'products'` and `'/products/'` compare equal.
+ * Strip a leading/trailing slash, so `'notes'` and `'/notes/'` compare equal.
  *
  * @param path - one route record's own `path`, not yet joined to its ancestors'.
  */

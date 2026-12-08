@@ -383,7 +383,7 @@ const toggleTheme = () => {
                 </v-btn>
 
                 <!--
-                    Pinned entries — the cart — right beside the account menu, on every width:
+                    Pinned entries right beside the account menu, on every width:
                     the glyph, its count, and the total the module hands over as `detail`.
                 -->
                 <AppNavPinnedButton

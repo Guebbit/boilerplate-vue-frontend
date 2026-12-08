@@ -33,8 +33,8 @@
  * file size. Size is actively misleading here: a spec whose cases are all `cy.skipUnlessLive()`
  * costs a fraction of a second under the demo profile whatever its line count.
  *
- * Wall-clock cannot go below the longest single spec, so the floor is `uploads.cy.ts` at ~86s no
- * matter how many shards are used.
+ * Wall-clock cannot go below the longest single spec, so that is the floor no matter how many
+ * shards are used.
  *
  * ── ONE SLICE PER RUNNER (CI) ────────────────────────────────────────────────────────────────────
  * A CI runner has 4 vCPUs, so the whole suite on one runner starves its own shards and overruns

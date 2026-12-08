@@ -414,7 +414,7 @@ watch(
 
         <!--
             Minimal footer, so every page has a `contentinfo` landmark to jump to. The links are
-            the same five prose pages the About page cross-links (those this build routes), plus what modules contribute under them; nothing else belongs here.
+            the prose pages listed in `static-pages.yaml` (those this build routes), plus what modules contribute under them; nothing else belongs here.
         -->
         <v-footer
             tag="footer"

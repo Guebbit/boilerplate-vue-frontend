@@ -9,6 +9,8 @@ docs/.vitepress/cache
 # the backend and hash-compared by the spec-identity check, so a formatter must not touch it. The
 # generated code (`contracts/rest.generated/`, `*.generated.ts`) is gitignored, which Prettier skips on its own.
 contracts/authorization-keys.generated.yaml
+# Copied byte for byte from the backend's generator output, which writes its own layout.
+contracts/frontend-links.yaml
 
 # nginx configuration — prettier has no parser for it and errors out rather than skipping
 docker/*.conf
