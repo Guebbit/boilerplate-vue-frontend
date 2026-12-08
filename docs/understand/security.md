@@ -54,12 +54,13 @@ Also on a change of person: a question still open (`useDialogStore().declineAll`
 
 A route declares its requirement once, on its own record; `enforceRouteAccess` runs globally in `router.beforeEach` and applies `canAccess` (`src/kernel/route-access.ts`) to it. One predicate covers every case, and `AppNavigation` calls the same one to decide whether to show a link, so a visible link can never bounce you.
 
-| Field                         | Effect                                                      |
-| ----------------------------- | ----------------------------------------------------------- |
-| `meta.access` absent          | No standing required.                                       |
-| `meta.access: 'auth'`         | Must be signed in. Redirects to sign-in on failure.         |
-| `meta.access: 'guest'`        | Must NOT be signed in. The sign-in screen itself.           |
-| `meta.can: [action, subject]` | Must hold that rule. Answered from the session's abilities. |
+| Field                         | Effect                                                                        |
+| ----------------------------- | ----------------------------------------------------------------------------- |
+| `meta.access` absent          | No standing required.                                                         |
+| `meta.access: 'auth'`         | Must be signed in. Redirects to sign-in on failure.                           |
+| `meta.access: 'guest'`        | Must NOT be signed in. The sign-in screen itself.                             |
+| `meta.access: 'open'`         | Anyone: a guest passes, and a signed-in visitor still has to hold `meta.can`. |
+| `meta.can: [action, subject]` | Must hold that rule. Answered from the session's abilities.                   |
 
 The client's copy has no authority: it decides what to RENDER, never what is allowed. Every request is re-evaluated server-side.
 
