@@ -1,6 +1,7 @@
 ---
 type: concept
 audience: [developer]
+group: generic
 ---
 
 # antibot
@@ -19,7 +20,7 @@ audience: [developer]
 ## The story
 
 The backend's antibot rung is off by default and an operator can turn it on
-([Security](../understand/security.md#the-human-challenge-widget-rung-3)). Once on, some forms must
+([Security](#the-human-challenge-widget-rung-3)). Once on, some forms must
 send an `antibot-challenge-token` header. This module is the widget that gets the token.
 
 When the provider is Cloudflare Turnstile, Cloudflare becomes a third party on those forms, which the
@@ -87,7 +88,46 @@ npm run test:unit -- antibot
 npm run regenerate
 ```
 
+## The human-challenge widget (rung 3)
+
+The backend's antibot rung is off by default (`NODE_ANTIBOT_PROVIDER=none`) but an operator can
+turn it on. Once on, `POST /account/signup`, `POST /account/password/reset` and `POST /tasks`
+always require an `antibot-challenge-token` header; `POST /account/login` and
+`POST /payments/:id/confirm` only require it after a prior failure.
+
+`src/modules/antibot/components/HumanCheck.vue` is the one provider-neutral component every gated form
+renders. The `antibot` module contributes it to the `human-check` slot, and each form renders what the
+slot holds (`useSlot('human-check')`) and listens for its `solved` event, so a form never imports the
+widget:
+
+```mermaid
+flowchart TD
+    A[HumanCheck mounts] --> B[GET /config]
+    B -->|provider: none| C[Renders nothing]
+    B -->|provider: altcha| D[altcha-widget web component]
+    B -->|provider: turnstile| E[Cloudflare vendor script + render]
+    D --> F[Solved token emitted as the solved event]
+    E --> F
+    F --> G["Hosting form: withAntibotToken(token, options)"]
+    G --> H[antibot-challenge-token header on submit]
+```
+
+| Concern                                       | File                                                                                                 |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| The widget itself                             | `src/modules/antibot/components/HumanCheck.vue`                                                      |
+| Header attach + 403 detection                 | `src/infrastructure/http/antibot.ts`                                                                 |
+| Always-guarded forms (signup, reset, contact) | Render the `human-check` slot unconditionally                                                        |
+| Conditionally-guarded forms (login, payment)  | Render the slot only after `ANTIBOT_VERIFICATION_FAILED`, then let the visitor retry the same submit |
+
+**Why `altcha` is the one npm dependency.** It is the official web component for the backend's
+self-hosted `altcha` provider — same project family as the backend's `altcha-lib` — MIT-licensed,
+actively maintained, and typed. Its `Challenge`/`ChallengeParameters` types match the backend's
+`AntibotChallenge` contract schema field-for-field, so `HumanCheck.vue` fetches a challenge through
+the generated client (`src/modules/antibot/challenge.ts`) and hands it straight to the widget's `.configure()`, no translation layer.
+**Turnstile gets no wrapper**: it is one vendor `<script>` tag and one `window.turnstile.render()`
+call, not worth a dependency — see `docs/reference/package-dependencies.md`.
+
 ## Related pages
 
-- [Security](../understand/security.md#the-human-challenge-widget-rung-3)
+- [Security](#the-human-challenge-widget-rung-3)
 - [account](./account.md)

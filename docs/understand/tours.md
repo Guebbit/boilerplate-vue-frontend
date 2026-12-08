@@ -53,8 +53,8 @@ remembered interface choice and listed on the privacy page like every other item
 change, so a browser asks again rather than remembering forever. It is a storage key, not a cookie,
 because nothing on the server needs it and it should not travel with every request.
 
-- It is **per browser**: a new browser or device shows the tour again. Storing it on the account
-  was the alternative; it would need a field on `PATCH /account`, and is not built.
+- It is **per browser**: a new browser or device shows the tour again. Storing it on a server-side
+  account was the alternative; it needs a signed-in person, and not every build has one.
 - It is recorded **when the tour opens**, not when it closes, so a reload mid-tour does not bring
   it straight back.
 - **Bump `version` in `TOURS`** to show a changed tour once more to everyone.

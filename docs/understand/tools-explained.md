@@ -157,7 +157,7 @@ this diagram exists to prevent.
 
 **Problem it solves.** `fetch` requires manual error checking, JSON parsing, and has no interceptor system. Axios makes it easy to attach auth headers on every request and intercept errors globally.
 
-**In this repo.** A single axios instance lives in `src/infrastructure/http/client.ts`; `install.ts` registers its interceptors and `src/main.ts` calls it at boot. Request interceptors attach the Bearer token; response interceptors shape errors into `AxiosResponseErrorData`, renew an expired token and replay the request once on a `401`, and park a `REAUTH_REQUIRED` for the step-up prompt. Nothing redirects: what a failure looks like is the call site's decision.
+**In this repo.** A single axios instance lives in `src/infrastructure/http/client.ts`; `install.ts` registers its interceptors and `src/main.ts` calls it at boot. Request interceptors attach the Bearer token; response interceptors shape errors into `AxiosResponseErrorData`, hand a `401` to the session credential's `onUnauthorized` (what follows is the credential module's choice), and park a `REAUTH_REQUIRED` for the step-up prompt. Nothing redirects: what a failure looks like is the call site's decision.
 
 → [Runtime](./runtime.md)
 
@@ -205,7 +205,7 @@ this diagram exists to prevent.
 
 **What it is.** Umami is a self-hosted, open-source, privacy-friendly product analytics platform. It captures pageviews and custom events and lets you analyse funnels and retention.
 
-**Problem it solves.** Infrastructure metrics tell you the app is healthy but not whether users are completing signups or dropping off at checkout. Umami answers product questions from a user perspective.
+**Problem it solves.** Infrastructure metrics tell you the app is healthy but not whether users are finishing what they started. Umami answers product questions from a user perspective.
 
 **In this repo.** The tracker script is injected when `VITE_UMAMI_WEBSITE_ID` is set and the visitor has accepted the consent banner, and that is all this app asks of it: pageviews are automatic, a search is sent from the browser after consent, and every other custom event is emitted by the backend into the same website. Disabled (no-op) when the id is absent.
 

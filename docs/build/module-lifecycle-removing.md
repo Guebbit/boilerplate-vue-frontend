@@ -30,8 +30,7 @@ rm docs/modules/<name>.md
 npm run complete
 ```
 
-Then drop its row from the pairing table in `docs/modules/start.md`, and its sidebar entries from
-`docs/.vitepress/config.mts`. The pages and the sidebar are yours to check, since nothing generates them.
+Then drop its node from the whole map in `docs/modules/start.md`. The sidebar follows the deleted page by itself.
 
 Deleting a module a sibling still imports fails `npm run build` at the unresolved `@/modules/<name>`
 specifier, with the importing file and line named — not a blank page on whichever navigation first
@@ -58,15 +57,8 @@ flowchart TD
 ### A route name is a string — the one gate nothing else catches
 
 This is the failure class worth remembering, because **neither the compiler, `vue-tsc`, nor lint can
-see it.** Two places in the app shell address a module's route by name:
-
-| File                                   | Names                       |
-| -------------------------------------- | --------------------------- |
-| `src/app/components/AppNavigation.vue` | `Signup`, the sign-in route |
-| `src/app/router/navigation.ts`         | the sign-in route           |
-
-Each rendered a control that navigated nowhere once its module was deleted — and a 401 with no
-sign-in route aborted the navigation and stranded the visitor on a blank screen. All of them now ask
+see it.** The app shell addresses a module's route by name (the sign-in route, from `AppNavigation.vue` and `src/app/router/navigation.ts`). A control that names a deleted module's route navigates nowhere, and a 401 with no
+sign-in route aborts the navigation and strands the visitor on a blank screen. So the shell asks
 `router.hasRoute()` first.
 
 **If you add a reference to a route by name from outside the module that declares it, guard it with
@@ -75,32 +67,19 @@ sign-in route aborted the navigation and stranded the visitor on a blank screen.
 ### The contract is not ours alone
 
 `openapi.yaml` is shared **byte-identically** with the paired backend. Deleting a domain here does
-not delete it from the contract, so `response-schema-map.spec.ts` reports the orphaned operations:
+not delete it from the contract, so the response-schema-map spec reports the orphaned operations:
 
 ```
-expected [ 'GET /products', …(25) ] to deeply equal []
+expected [ 'GET /notes', … ] to deeply equal []
 ```
 
 **That is the parity gate working, and a green suite would mean it had stopped checking.** Trimming
 the contract is a two-repo change driven from the backend, which owns the fragments the document is
 assembled from — not a frontend chore.
 
-### What it actually cost
+### What it costs here
 
-Deleting `products`, `cart`, `orders` **and `account`** together — four folders, five lines, and
-`account` is the hard one because the app shell shows who is signed in:
-
-|                    |                                                                                                                                                                                                          |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/` type-checks | **no** — 12 errors: 4 in the shell (`AppVerificationBanner.vue`, `ReauthDialog.vue` importing `account`'s stores directly), the rest in `inventory` (reaches `products`) and `wishlist` (reaches `cart`) |
-| production build   | **fails** — `vite build` cannot resolve a static import of the deleted `products` module, on top of the type errors above                                                                                |
-| app-shell breakage | **none** — no menu entry, no sign-in button, no dead link                                                                                                                                                |
-| unit specs failing | the openapi parity table, `response-schema-map.spec.ts`                                                                                                                                                  |
-
-None of this is fixable inside this repo alone: the type errors and the failed build are real
-coupling the deletion makes visible — `inventory` and `wishlist` import `products`/`cart` directly
-rather than through an event, unlike the pairs this page elsewhere holds up as the pattern to
-copy — and the shared contract is a gate that isn't this repo's to satisfy alone.
+A module that imports no sibling, such as `notes`, leaves the shell intact when deleted. The contract is the one gate that fails, as above. A module that has siblings records its measurement in that module's page.
 
 ---
 
@@ -117,7 +96,7 @@ rsync -a --exclude node_modules --exclude .git ./ "$SB"/
 cp -al node_modules "$SB"/node_modules            # same filesystem, or copy it
 cd "$SB"
 
-rm -rf src/modules/{products,cart,orders,account}
+rm -rf src/modules/notes
 # drop the imports + array entries from src/modules.ts
 
 npm run build                                     # THE assertion: does type-check and build both pass, or name real coupling
@@ -131,9 +110,7 @@ so what stays red is only the cross-cutting suite — and that is the point of r
 and its like walk arcs that pass THROUGH the deleted domain, and their failure is
 the honest report that the arc is gone.
 
-Include `account` and at least one depended-upon domain. Deleting a leaf proves very little; the set
-above is interesting because `cart → orders`, `cart → products` are declared edges and `account` is
-the one the shell reads on every page.
+Include a module the shell reads on every page and at least one depended-upon domain. Deleting a leaf proves very little.
 
 ### Why this is a procedure and not a test
 

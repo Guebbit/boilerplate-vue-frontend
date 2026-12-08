@@ -5,6 +5,10 @@ audience: [developer]
 
 # Live E2E (FE ↔ real backend)
 
+::: tip Module names in examples
+This page describes the Cypress apparatus. An example that names a module (`products`, `account`) shows the pattern: use a module your build has, `notes` on every build.
+:::
+
 The demo profile ([The demo profile](./demo-profile.md)) runs the same API this one does, minus the infrastructure: in-memory Mongo, cache and queue disabled. What it cannot prove is full-stack behaviour — a real Redis, a real broker, a session cookie crossing a real network — and that gap is closed by running the same Cypress specs against the fully-composed backend instead.
 
 **This is the full-stack profile.** Both profiles run the real application; this one runs it with everything attached. This page documents it: when CI runs it, how to run it by hand, and what guards it.
@@ -82,7 +86,7 @@ A backend with a human-challenge provider asks every signup and login to solve i
 - **Live, nightly:** the matrix gets an `antibot` entry. Its backend boots with the same four variables (the other entries keep the job's `NODE_AUTH_RATE_LIMIT_MAX`), and `print-live-shard.ts antibot` prints its specs. A unit test holds the workflow's values equal to the constant.
 - **By hand, live:** the recipe below with `NODE_ANTIBOT_PROVIDER=altcha NODE_ANTIBOT_ALTCHA_SECRET=e2e-not-a-secret-altcha-key NODE_ANTIBOT_ALTCHA_COST=1000 NODE_AUTH_RATE_LIMIT_MAX=6` exported in step 2, then `E2E_SPEC="$(npx tsx scripts/e2e/print-live-shard.ts antibot)" npm run test:e2e:live`.
 
-`tests/e2e/specs/harness.antibot.cy.ts` proves the provider really is on, so a mis-wired run cannot pass by testing the provider-off branch.
+A build with no antibot spec has nothing to run in its `antibot` shard; a module that routes sign-up adds one such spec and the shard follows.
 
 ## The action table
 
@@ -100,10 +104,6 @@ flowchart LR
 ```
 
 `declaredStatuses` is a Node task in `cypress.config.ts` reading the synced root `openapi.yaml`.
-
-## The role sweep
-
-`sweepRoles(label, cases)` (`tests/support/e2e/role-sweep.ts`) signs each persona in once, with `cy.loginAsFast` (one `POST /account/login` and the `isAuth` hint, no form), and walks a module's pages. Each module's `roles.cy.ts` holds its case list. What a persona may open is derived from its own the `abilities` of `GET /account`, evaluated like `session.can` (both scopes), never typed. An allowed page must render, keep its path and call no door that answers 401 or 403; a refused one turns the visitor back. A case with no `can` asks no rule, so every persona, the shopper included, must load it. The jwt leg only: the doors a page calls do not depend on how the session is kept.
 
 ## A backend with a boot-time knob
 
@@ -172,7 +172,7 @@ flowchart TB
 
 ## `BACKEND_PATH`
 
-`cy.restore()` runs `LIVE_RESET_COMMAND`: two `curl`s against the backend's `e2e:live` entry, `POST /__test/restore` (a replay of the shop it built at boot) then `GET /__test/scenario` into `{describeTo}` (under the demo profile it POSTs `/__test/restore` itself — see `tests/support/e2e/commands.ts`). The file holds the accounts and subject ids that `tests/support/e2e/scenario.ts` reads back. The antibot entry's backend is plain `e2e:serve`, so its command is still `host -- scenario:apply:reset -- {scenario} --describe-to={describeTo}`. Without `LIVE_RESET_COMMAND` there is no reset and no description, and a spec asking for either says so. Either profile's restore also empties the browser's HTTP cache (Chromium's `Network.clearBrowserCache`), because the backend's `setCache` reads — `GET /products/categories` among them — are served with `Cache-Control: max-age` and would otherwise be replayed from the previous spec's data. The command's `{scenario}` placeholder is where `cy.restore('name')` puts the scenario name (empty for a plain `cy.restore()`, so the backend's default `shop`). Naming a scenario against a command with no placeholder throws, rather than quietly reseeding `shop`. Which checkout that is comes from `scripts/pairing/paired-backend-path.ts`, which `cypress.config.ts` reads:
+`cy.restore()` runs `LIVE_RESET_COMMAND`: two `curl`s against the backend's `e2e:live` entry, `POST /__test/restore` (a replay of the default scenario it built at boot) then `GET /__test/scenario` into `{describeTo}` (under the demo profile it POSTs `/__test/restore` itself — see `tests/support/e2e/commands.ts`). The file holds the accounts and subject ids that `tests/support/e2e/scenario.ts` reads back. The antibot entry's backend is plain `e2e:serve`, so its command is still `host -- scenario:apply:reset -- {scenario} --describe-to={describeTo}`. Without `LIVE_RESET_COMMAND` there is no reset and no description, and a spec asking for either says so. Either profile's restore also empties the browser's HTTP cache (Chromium's `Network.clearBrowserCache`), because the backend's `setCache` reads — `GET /products/categories` among them — are served with `Cache-Control: max-age` and would otherwise be replayed from the previous spec's data. The command's `{scenario}` placeholder is where `cy.restore('name')` puts the scenario name (empty for a plain `cy.restore()`, so the backend's default `shop`). Naming a scenario against a command with no placeholder throws, rather than quietly reseeding `shop`. Which checkout that is comes from `scripts/pairing/paired-backend-path.ts`, which `cypress.config.ts` reads:
 
 ```sh
 # default: a sibling checkout
@@ -202,7 +202,7 @@ The check lives there, not here: the slowest harness available, in the repo that
 
 ## Live session refresh
 
-`src/modules/account/tests/e2e/auth.cy.ts` has one live-only case: it forces a single `401` on an otherwise-valid authenticated request and asserts the session survives. It runs here rather than in the demo suite for history's sake more than necessity — both profiles now cross `:8085 → :3000` over a real network — and stays live-only so the case also covers the fully-composed stack.
+a module's auth spec has one live-only case: it forces a single `401` on an otherwise-valid authenticated request and asserts the session survives. It runs here rather than in the demo suite for history's sake more than necessity — both profiles now cross `:8085 → :3000` over a real network — and stays live-only so the case also covers the fully-composed stack.
 
 ## File map
 
@@ -211,13 +211,11 @@ The check lives there, not here: the slowest harness available, in the repo that
 | `scripts/pairing/paired-backend-path.ts`         | `resolveBackendPath()`, read by `cypress.config.ts`                 |
 | `src/infrastructure/http/index.ts`               | `orvalMutator`, `VITE_VALIDATE_RESPONSES` gate                      |
 | `src/infrastructure/http/response-schema-map.ts` | Route → Zod schema table `orvalMutator` validates against           |
-| `src/modules/account/tests/e2e/auth.cy.ts`       | Live session-refresh case (alongside the demo-profile auth specs)   |
 | `tests/support/e2e/commands.ts`                  | `cy.restore()`'s live branch, `cy.skipUnlessLive()`, `cy.emailTo()` |
 | `scripts/e2e/mail-message.ts`                    | A Mailpit message read back into the outbox's shape                 |
 | `scripts/e2e/mail-filters.ts`                    | `byTemplate` and `inLocale`, the matchers `cy.emailTo()` takes      |
 | `scripts/e2e/declared-statuses.ts`               | The statuses the contract declares for one operation                |
 | `scripts/e2e/webhook-tester.ts`                  | A `webhook-tester` session, read in the demo sink's shape           |
-| `scripts/e2e/webhook-tls.ts`, `scripts/e2e/tls/` | The demo webhook sink's test CA and leaf (backend-owned copies)     |
 | `tests/support/e2e/scenario.ts`                  | the accounts and subject ids, from the route or the described file  |
 | `cypress.config.ts`                              | `env.backendPath`, `env.liveProfile`, `env.apiUrl`                  |
 
@@ -225,6 +223,6 @@ The check lives there, not here: the slowest harness available, in the repo that
 
 - [The recipe](./live-e2e-recipe.md)
 - [Testing](./testing-and-docs.md) — suite overview
-- [Unit Testing](./unit-testing.md) — `http-validate-responses.spec.ts` unit-tests the gate this page's response validation relies on
+- [Unit Testing](./unit-testing.md) — the response-validation spec unit-tests the gate this page's response validation relies on
 - [The demo profile](./demo-profile.md) — the fast profile this one complements
 - [OpenAPI Workflow](./openapi-workflow.md)

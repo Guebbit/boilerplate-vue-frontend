@@ -8,58 +8,42 @@ audience: [developer]
 How the app receives server-pushed events, and where the mechanism ends and a module begins.
 
 ::: tip Mechanism here, domain on its module page
-The SSE client, its reconnection behaviour and the generated event types are here. What the
-`observability` **module** is — the realtime playground screen, its store, and why the transport
-is not part of it — is on [its module page](../modules/observability.md).
+The SSE client, its reconnection behaviour and the generated event types are here. A screen that
+uses the transport belongs to its own module.
 :::
 
-The boilerplate exposes one realtime transport — Server-Sent Events — driven by contracts in `asyncapi.yaml` and demonstrated in the `RealtimePlayground` view (`/:locale/playground/realtime`).
+The boilerplate exposes one realtime transport — Server-Sent Events — driven by contracts in `asyncapi.yaml`.
 
 `asyncapi.yaml` here is the SHARED half of the backend's async contract:
 `boilerplate-node-backend/asyncapi.public.yaml`, copied over verbatim. The backend's own document also declares RabbitMQ worker queues, and those
 never reach this repo — a browser cannot open a broker connection, so their payload types would be a
 contract this app carries and cannot honour. See [AsyncAPI Workflow](../build/asyncapi-workflow.md).
 
-Requires a signed-in user who can `read` `ObservabilitySnapshot` — anyone else is redirected Home by the route's
-`meta.access: 'auth'` and `meta.can`, not by a check inside the component. See [Sitemap & Access Control](./sitemap.md). The gate exists
-because the stream itself (`GET /observability/events`) needs the platform-scope `read:ObservabilitySnapshot` rule on the
-API side too — see
-[Admin Dashboard](../operate/admin-dashboard.md).
-
 ## Transport at a glance
 
-| Transport | URL env var                      | Direction            | Use case                              |
-| --------- | -------------------------------- | -------------------- | ------------------------------------- |
-| **SSE**   | `VITE_API_SSE`                   | server → client only | Live metrics / observability stream   |
-| **SSE**   | none: derived from the REST base | server → client only | The signed-in visitor's notifications |
+| Transport | URL env var    | Direction            | Use case                                  |
+| --------- | -------------- | -------------------- | ----------------------------------------- |
+| **SSE**   | `VITE_API_SSE` | server → client only | Only where the contract declares a stream |
 
 SSE is the only realtime transport: nothing on the FE needs to push over a persistent
 connection, so everything client → server goes through the REST API instead.
 
-The contract has one constant per stream (`NOTIFICATIONS_CHANNELS`, `OBSERVABILITY_CHANNELS`, ... in
-`contracts/asyncapi.generated.ts`), and the union of all event names is `SseEventName`. Each consumer subscribes to its
+The contract has one constant per stream (in `contracts/asyncapi.generated.ts`; empty when the contract declares no stream), and the union of all event names is `SseEventName`. Each consumer subscribes to its
 own endpoint's events with `Object.values(<STREAM>_CHANNELS)`, which also narrows the payload types
-its handler sees. The notifications stream is documented in
-`notifications`.
+its handler sees. A stream's own page belongs to the module that opens it.
 
 ## Where the code lives
 
-| Concern                         | File                                                      |
-| ------------------------------- | --------------------------------------------------------- |
-| SSE client factory              | `src/infrastructure/create-sse-client.ts`                 |
-| SSE event names per stream      | `contracts/asyncapi.generated.ts` (`*_CHANNELS`)          |
-| SSE composable                  | `src/modules/observability/use-realtime-observability.ts` |
-| Observability SSE store + state | `src/modules/observability/store.ts`                      |
-| Generated realtime types        | `contracts/asyncapi.generated.ts` (DO NOT edit)           |
-| Module-level type helpers       | `src/modules/observability/types.ts`                      |
-| Route                           | `src/modules/observability/views/RealtimePlayground.vue`  |
-| Route definition                | `src/modules/observability/routes.ts`                     |
+| Concern                    | File                                             |
+| -------------------------- | ------------------------------------------------ |
+| SSE event names per stream | `contracts/asyncapi.generated.ts` (`*_CHANNELS`) |
+| Generated realtime types   | `contracts/asyncapi.generated.ts` (DO NOT edit)  |
 
 ## SSE client lifecycle
 
 ```mermaid
 sequenceDiagram
-    participant S as Store\n(realtimeObservability)
+    participant S as Store\n(a module's)
     participant C as createSseClient
     participant E as EventSource
     S->>C: connect(url)
@@ -68,7 +52,7 @@ sequenceDiagram
     C-->>S: connected = true
     loop server pushes
         E-->>C: onmessage (event)
-        C-->>S: update metrics snapshot
+        C-->>S: hand the frame to the store
     end
     opt browser closed the source for good (401, 429, 503 on reconnect)
         E-->>C: error, readyState CLOSED
@@ -82,19 +66,9 @@ sequenceDiagram
 
 The browser reconnects a dropped stream by itself, but never one the server refused: a `401`, `429` or `503` on reconnect closes the source for good. `createSseClient` then opens a new source after a growing wait (1s, 2s, 4s, 8s, 16s, then 30s), and a successful open resets the wait. `close()` cancels any pending reopen, so a closed client never comes back.
 
-## Observability event contract
+## Event contract
 
-Event names come from the `*_CHANNELS` constants, generated into `contracts/asyncapi.generated.ts` — never hardcode the strings. `createSseClient` registers one listener per name so the browser dispatches each event type individually, and `SseEventPayload<TEventName>` narrows the payload to the matching contract type.
-
-**Server → Client**
-
-| Event                            | Payload                       | When                              |
-| -------------------------------- | ----------------------------- | --------------------------------- |
-| `observability.metrics.snapshot` | `ObservabilityMetricsPayload` | Initial snapshot, sent on connect |
-| `observability.metrics.updated`  | `ObservabilityMetricsPayload` | Periodic metrics update           |
-| `observability.heartbeat`        | `ObservabilityMetricsPayload` | Keep-alive heartbeat              |
-
-All three carry the same payload shape (timestamp, uptime, memory, HTTP counters, `realtime.sseClients`); the store keeps them apart so the feed can label each kind.
+Event names come from the `*_CHANNELS` constants, generated into `contracts/asyncapi.generated.ts` — never hardcode the strings. `createSseClient` registers one listener per name so the browser dispatches each frame by its own name. A build whose contract declares no stream has no event to list here; a module that opens one lists its events on its own page.
 
 ### Frames are checked against the contract
 
@@ -123,8 +97,8 @@ npm run gen:asyncapi
 ## Dev strategy
 
 - HTTP goes to the same demo backend as everything else.
-- SSE connects to a real URL (`VITE_API_SSE`) — a running backend is required to test it, or a lightweight fake `EventSource` in unit tests. `src/modules/observability/tests/e2e/realtime.cy.ts` drives the real stream in the demo profile.
-- Keep realtime logic in stores; keep the `RealtimePlayground` view thin.
+- SSE connects to a real URL (`VITE_API_SSE`) — a running backend is required to test it, or a lightweight fake `EventSource` in unit tests. a realtime spec drives the real stream in the demo profile.
+- Keep realtime logic in stores; keep a streaming view thin.
 
 ## External references
 

@@ -1,4 +1,70 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitepress';
+
+/**
+ * A module page's place in the sidebar, read from its frontmatter.
+ * `group` is the sidebar section, `parent` nests a page under another module's page.
+ */
+interface ModulePage {
+    name: string;
+    title: string;
+    group: string;
+    parent?: string;
+}
+
+/**
+ * The module pages found in `docs/modules`, so a page arrives and leaves with its module and
+ * this file is the same on every tier. `start` and `site` are overview pages, not modules.
+ */
+const modulesDirectory = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'modules');
+
+const modulePages: ModulePage[] = readdirSync(modulesDirectory)
+    .filter((file) => file.endsWith('.md'))
+    .map((file) => file.slice(0, -3))
+    .filter((name) => !['start', 'site'].includes(name))
+    .map((name) => {
+        const text = readFileSync(path.join(modulesDirectory, `${name}.md`), 'utf8');
+        return {
+            name,
+            title: /^# (.+)$/m.exec(text)?.[1] ?? name,
+            group: /^group: (.+)$/m.exec(text)?.[1] ?? 'generic',
+            parent: /^parent: (.+)$/m.exec(text)?.[1]
+        };
+    })
+    .toSorted((a, b) => a.name.localeCompare(b.name));
+
+/**
+ * One sidebar item for a module page, with the pages that name it as `parent` nested below.
+ */
+const moduleItem = (page: ModulePage) => {
+    const children = modulePages.filter((child) => child.parent === page.name);
+    return {
+        text: page.name,
+        link: `/modules/${page.name}`,
+        ...(children.length > 0 && {
+            items: children.map((child) => ({
+                text: child.title,
+                link: `/modules/${child.name}`
+            }))
+        })
+    };
+};
+
+/**
+ * Sidebar sections of the module pages, in the fixed order core, supporting, generic;
+ * a section with no page on this tier is left out.
+ */
+const moduleGroups = ['core', 'supporting', 'generic']
+    .map((group) => ({
+        text: group,
+        collapsed: false,
+        items: modulePages
+            .filter((page) => page.group === group && !page.parent)
+            .map((page) => moduleItem(page))
+    }))
+    .filter((group) => group.items.length > 0);
 
 /**
  * Aliases that point Mermaid's CommonJS-only helpers at their ESM builds, so `docs:dev` can
@@ -226,41 +292,7 @@ export default defineConfig({
                     text: 'Overview',
                     items: [{ text: 'The whole map', link: '/modules/start' }]
                 },
-                {
-                    text: 'supporting',
-                    collapsed: false,
-                    items: [{ text: 'webhooks', link: '/modules/webhooks' }]
-                },
-                {
-                    text: 'generic',
-                    collapsed: false,
-                    items: [
-                        { text: 'account', link: '/modules/account' },
-                        { text: 'api-keys', link: '/modules/api-keys' },
-                        { text: 'notes', link: '/modules/notes' },
-                        {
-                            text: 'locales',
-                            link: '/modules/locales',
-                            items: [
-                                {
-                                    text: 'Runtime overrides',
-                                    link: '/modules/locales-overrides'
-                                }
-                            ]
-                        },
-                        {
-                            text: 'observability',
-                            link: '/modules/observability',
-                            items: [
-                                {
-                                    text: 'The dashboard',
-                                    link: '/modules/observability-dashboard'
-                                }
-                            ]
-                        },
-                        { text: 'users', link: '/modules/users' }
-                    ]
-                }
+                ...moduleGroups
             ],
             '/operate/': [
                 {
@@ -269,7 +301,11 @@ export default defineConfig({
                         { text: 'Overview', link: '/operate/start' },
                         { text: 'Environment Variables', link: '/operate/environment' },
                         { text: 'Observability', link: '/operate/observability' },
-                        { text: 'Admin Dashboard', link: '/operate/admin-dashboard' },
+                        ...(existsSync(
+                            path.join(modulesDirectory, '..', 'operate', 'admin-dashboard.md')
+                        )
+                            ? [{ text: 'Admin Dashboard', link: '/operate/admin-dashboard' }]
+                            : []),
                         { text: 'Umami', link: '/operate/umami' }
                     ]
                 }

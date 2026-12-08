@@ -76,7 +76,7 @@ The receiver sees the visitor's IP address: it is the operator's own Alloy, not 
 included) and lets its transport send. `setFaroConsent(false)` pauses the transport, which drops what is
 reported from then on; a later grant unpauses it. Nothing is removed on a withdrawal, because the SDK's
 `instrumentations.remove` only takes out the last instrumentation added. It is called next to every
-`setUmamiConsent` (the consent store's `syncTracker`, and the profile store once the account's own answer
+`setUmamiConsent` (the consent store's `syncTracker`, and, on a tier with a sign-in module, its profile store once an account's own answer
 arrives). It is idempotent, and a withdrawal that lands while Faro is still loading wins: the transport is
 paused the moment Faro exists.
 
@@ -141,8 +141,7 @@ Two things cover the rest of the ground:
 extension cannot block it, a closing tab cannot lose it and a console cannot forge it. Reading one
 Umami dashboard, the rule tells you which side produced a row without anyone maintaining a list:
 **a pageview or a name listed in [`umami.md`](./umami.md#browser-events) is the browser's; every other row is the backend's.**
-Signups, logins, logouts, every cart and wishlist mutation, checkout outcomes, orders and payments
-are all emitted there.
+A note published is emitted there.
 
 The backend's names live beside the controllers that fire them, in its
 `src/modules/<name>/analytics.ts` — deliberately not restated here. A list in this repo is a copy of
@@ -186,4 +185,3 @@ obs.captureException(error);
 
 - [Umami](./umami.md)
 - [Request Flow](../understand/request-flow.md)
-- [Observability dashboard](../modules/observability-dashboard.md#the-five-reads) — the reads the privacy page's table is built from.

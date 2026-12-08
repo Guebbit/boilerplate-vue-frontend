@@ -1,6 +1,7 @@
 ---
 type: concept
 audience: [developer]
+group: generic
 ---
 
 # observability
@@ -147,6 +148,18 @@ error rather than an empty panel.
 The playground route needs `['read', 'ObservabilitySnapshot']` — a PLATFORM key, so a tenant's own
 unrestricted role cannot reach it and a platform operator can. A live metrics feed is an
 operator's tool, and the route's `meta.can` is the only place that is declared.
+
+## Terms
+
+The words this module uses, as it means them.
+
+| Term          | What it means here                                                                                    |
+| ------------- | ----------------------------------------------------------------------------------------------------- |
+| **KPI**       | One headline number on the console. Read from the observability endpoints, never computed here.       |
+| **Audit log** | The server’s record of who did what. This module renders it and owns none of it.                      |
+| **Health**    | Whether the API can serve. A liveness answer, not a correctness one.                                  |
+| **Stream**    | The live SSE feed of observability metrics. Opened by this module, transported by `infrastructure`.   |
+| **Frame**     | One message off the stream, shown as a metric grid or as raw JSON, so the shape is visible on demand. |
 
 ## State
 

@@ -1,6 +1,7 @@
 ---
 type: concept
 audience: [developer]
+group: generic
 ---
 
 # users
@@ -79,6 +80,16 @@ Edit has a "Remove picture" button, shown when the account has a picture and the
 then sends `imageUrl: null` through the same `PATCH` door the owner's own removal uses; a refusal shows in place.
 
 The purchase hold is not here: `orders` owns the held accounts page, its dialog and its badge.
+
+## Terms
+
+The words this module uses, as it means them.
+
+| Term            | What it means here                                                                                                            |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| **User**        | The person record, staff-facing. The same row `account` edits from the inside.                                                |
+| **Role**        | The named bundle of keys this person holds, e.g. `manager`. A name the API owns; what it ALLOWS is the rules, never the name. |
+| **Field rules** | The Zod schemas every user-shaped form validates against. This module’s one export, and the reason `account` depends on it.   |
 
 ## State
 

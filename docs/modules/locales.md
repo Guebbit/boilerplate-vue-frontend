@@ -1,6 +1,7 @@
 ---
 type: concept
 audience: [developer]
+group: generic
 ---
 
 # locales
@@ -105,6 +106,17 @@ Residuals, stated:
 - Text waiting when another person signs in is dropped, with no toast: nothing is said to them.
 - Not asked: a key typed in "add key", an added row with no cell filled, an app switch, and another
   language reached by URL on the same screen (a route update).
+
+## Terms
+
+The words this module uses, as it means them.
+
+| Term         | What it means here                                                                                                                                                         |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Language** | A tag registered in the dynamic tier. Its existence means entries can be translated into it — never that the API can answer in it, which needs a deployed file.            |
+| **Entry**    | One translated string, identified by (language, scope, key). Flat and dotted; the nested tree is built by the server.                                                      |
+| **Scope**    | Which of the two dictionaries a row overrides. `app` is this frontend’s words, `api` is the backend’s. Separate keyspaces — the same key in both is two unrelated strings. |
+| **Revision** | A language’s version counter, bumped by every write. What a client caches against.                                                                                         |
 
 ## State
 

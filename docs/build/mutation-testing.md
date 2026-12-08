@@ -180,7 +180,7 @@ What is mutated is the `mutate` list in `stryker.config.json`: `src/i18n`, `src/
 
 Everything else stays in scope, including code no test currently reaches. That is what made the telemetry surface a single legible finding rather than diffuse neglect: it once carried **187 of the 233 no-coverage mutants** — `infrastructure/observability/store.ts` alone accounting for 123, with `useRealtimeObservability` (37) and `useAdminObservability` (27) behind it — and the gap between the run's total and covered scores was the finding, not a rounding error.
 
-All three now have suites (`tests/unit/infrastructure/observability.spec.ts`, and one beside each composable), so those numbers are historical; read the next full run's instead. `initFaro` stays uncovered on purpose — it dynamically imports two Grafana SDKs and hands them a real browser, so a test would either load both into jsdom or mock them until it asserted only the shape of the mock.
+The store now has a suite (`tests/unit/infrastructure/observability.spec.ts`, and one beside each composable a module owns), so those numbers are historical; read the next full run's instead. `initFaro` stays uncovered on purpose — it dynamically imports two Grafana SDKs and hands them a real browser, so a test would either load both into jsdom or mock them until it asserted only the shape of the mock.
 
 **Read the two scores together.** Far apart means "write tests that reach the code"; close together means "sharpen the tests that already run it".
 
@@ -223,7 +223,7 @@ A regression **cannot be laundered**: running with `--update` on a regressed fil
 
 **Do not re-record a lower floor.** The only honest reasons for a floor to fall are that the code was deleted or the scope changed, and then the commit should say which. Re-recording anything else is how the ratchet becomes decoration — and the ratchet is the only instrument here that catches a single file getting worse, because `break` pools everything into an average.
 
-A worked example of it doing its job: four files regressed while the mutation run was broken and nobody was measuring (two module stores, `account/stores/profile.ts` and `app/router/index.ts`). The ratchet kept the old floors, recorded the newly-seen files, and exited 1 rather than absorbing the drop. Tests were then written against the specific survivors, and all four now sit **above** their original floors.
+A worked example of it doing its job: four files regressed while the mutation run was broken and nobody was measuring (two module stores, a module store and `app/router/index.ts`). The ratchet kept the old floors, recorded the newly-seen files, and exited 1 rather than absorbing the drop. Tests were then written against the specific survivors, and all four now sit **above** their original floors.
 
 A one-point tolerance absorbs the timeout/survivor race (whether a hanging mutant is recorded as a timeout or a survivor depends on machine load), not genuine weakening.
 

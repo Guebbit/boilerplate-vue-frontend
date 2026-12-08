@@ -1,6 +1,7 @@
 ---
 type: concept
 audience: [developer]
+group: generic
 ---
 
 # api-keys
@@ -72,6 +73,16 @@ Nothing outside `src/modules/api-keys/` references it — no store, no schema, n
 the shared `SecretRevealModal`, which webhooks also uses and keeps regardless. `rm -rf` the folder
 and its line in `src/modules.ts`; the backend module is unaffected.
 :::
+
+## Terms
+
+The words this module uses, as it means them.
+
+| Term        | What it means here                                                                                    |
+| ----------- | ----------------------------------------------------------------------------------------------------- |
+| **API key** | A machine credential a caller uses in place of a session. Its fields are fixed when it is minted.     |
+| **Mint**    | Creating a key. The plaintext secret comes back once, in the reveal dialog, and is never stored here. |
+| **Revoke**  | Ending a key. The list is where it happens; there is no edit page.                                    |
 
 ## State
 

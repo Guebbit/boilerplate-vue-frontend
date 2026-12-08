@@ -5,36 +5,32 @@ audience: [developer]
 
 # End-to-end tests and journeys
 
+::: tip Module names in examples
+This page describes the Cypress apparatus. An example that names a module (`products`, `account`) shows the pattern: use a module your build has, `notes` on every build.
+:::
+
 The `tests/e2e/` half of [Tests](./tests.md): a real browser against a real backend.
 
 ## The suite
 
-| File                                    | What it guarantees                                                                                                                                                                                                                              | Read next                                                  |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `tests/e2e/specs/locale.cy.ts`          | Switching language re-enters the route and the copy follows.                                                                                                                                                                                    | [Live E2E](../build/live-e2e.md)                           |
-| `tests/e2e/specs/consent.cy.ts`         | The analytics banner: no Umami tag before a yes, none after Decline, and the footer's "Privacy choices" link reopens it to withdraw.                                                                                                            | [Umami](../operate/umami.md#consent)                       |
-| `tests/e2e/specs/uploads.cy.ts`         | The multipart image path, including a file the API must refuse.                                                                                                                                                                                 | [Security](../understand/security.md)                      |
-| `tests/e2e/specs/resilience.cy.ts`      | What the app does when the API is slow, unreachable, or answers an error.                                                                                                                                                                       | [Observability](../operate/observability.md)               |
-| `tests/e2e/specs/touch.cy.ts`           | The shell's touch contract: a phone reports a finger and the next test a mouse, the drawer opens by tap and by swipe, menus open with no tooltip over their first entry, and the scan catches what a finger cannot reach.                       | [Touch Testing](../build/touch-testing.md)                 |
-| `tests/e2e/specs/layout-checks.cy.ts`   | The layout checks proving themselves on planted fixtures: a wide element, cut text, a covered and an unreachable control, a small field, a wide drawer, text spacing; and the look-alikes they must leave alone.                                | [Layout Sweep](../build/layout-sweep.md)                   |
-| `tests/e2e/specs/a11y.cy.ts`            | The accessibility sweep over every reachable route.                                                                                                                                                                                             | [Accessibility Testing](../build/accessibility-testing.md) |
-| `tests/e2e/specs/harness.cy.ts`         | The journey harness: the demo clock, the backend's session mode matching `E2E_SESSION_MODE`, the persona and staff accounts, a second device, the webhook sink, the job lever and the browser helpers each do what a journey leans on them for. | [Journeys](#journeys-—-stories-that-cross-modules)         |
-| `tests/e2e/specs/harness.antibot.cy.ts` | The antibot run's backend really has the altcha provider on and serves its challenge.                                                                                                                                                           | [Live E2E](../build/live-e2e.md#the-antibot-run)           |
+| File                                  | What it guarantees                                                                                                                                                                                                        | Read next                                                  |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `tests/e2e/specs/locale.cy.ts`        | Switching language re-enters the route and the copy follows.                                                                                                                                                              | [Live E2E](../build/live-e2e.md)                           |
+| `tests/e2e/specs/consent.cy.ts`       | The analytics banner: no Umami tag before a yes, none after Decline, and the footer's "Privacy choices" link reopens it to withdraw.                                                                                      | [Umami](../operate/umami.md#consent)                       |
+| `tests/e2e/specs/resilience.cy.ts`    | What the app does when the API is slow, unreachable, or answers an error.                                                                                                                                                 | [Observability](../operate/observability.md)               |
+| `tests/e2e/specs/touch.cy.ts`         | The shell's touch contract: a phone reports a finger and the next test a mouse, the drawer opens by tap and by swipe, menus open with no tooltip over their first entry, and the scan catches what a finger cannot reach. | [Touch Testing](../build/touch-testing.md)                 |
+| `tests/e2e/specs/layout-checks.cy.ts` | The layout checks proving themselves on planted fixtures: a wide element, cut text, a covered and an unreachable control, a small field, a wide drawer, text spacing; and the look-alikes they must leave alone.          | [Layout Sweep](../build/layout-sweep.md)                   |
+| `tests/e2e/specs/a11y.cy.ts`          | The accessibility sweep over every reachable route.                                                                                                                                                                       | [Accessibility Testing](../build/accessibility-testing.md) |
+| `tests/e2e/specs/harness.cy.ts`       | The journey harness: the demo clock, the job lever and the browser helpers each do what a journey leans on them for.                                                                                                      | [Journeys](#journeys-—-stories-that-cross-modules)         |
 
 | Pattern                | What it is                                                                        | Read next                             |
 | ---------------------- | --------------------------------------------------------------------------------- | ------------------------------------- |
 | `tests/e2e/fixtures/*` | Files the browser suites upload, including one that is deliberately not an image. | [Security](../understand/security.md) |
 
-**Role sweeps.** A module's `roles.cy.ts` walks its pages once per staff persona through
-`sweepRoles` (`tests/support/e2e/role-sweep.ts`): an allowed page renders and calls no door that
-answers 401 or 403, a refused one turns the visitor back, and the menu link and the `session.can`-gated
-buttons follow. What a persona may open is derived from its own the `abilities` of `GET /account`, never
-typed into a case. How it works: [Live E2E](../build/live-e2e.md#the-role-sweep).
-
 ### Journeys — stories that cross modules
 
 A story that walks **one** module lives in that module's `tests/e2e/`. A story that crosses
-several lives in `tests/e2e/specs/journeys/<id>-<slug>.cy.ts` — the existing glob already matches.
+several lives in a journey spec under `tests/e2e/specs/` — the existing glob already matches.
 
 ```mermaid
 flowchart LR
@@ -136,24 +132,29 @@ flowchart LR
   key as the bearer and no cookie, from Node. `requestAsGuest` is the same with no credential.
   `loginDeviceWith(email, password)` is `loginDevice` for an account a journey made itself.
 - **`cy.emailTo(address, matches?)`** keeps looking until an email passes `matches` — a sign-up's
-  verify mail, then the order's, go to one address. `mailMentions(email, needle)` asks one question
+  verify mail, then another, go to one address. `mailMentions(email, needle)` asks one question
   of both profiles: an inbox gives a body and its links, the outbox gives `key: value` lines.
-  No mail carries an invoice: the PDF is issued on payment and fetched from the order page.
 - **`cy.grantClipboard()`** lets the page read the clipboard (over the DevTools protocol, so a
   Chromium-family browser); **`cy.stubWindowOpen()`** stubs `window.open` as `@windowOpen`. Call
   either after `cy.visit()`.
 - **The antibot run.** A spec named `<name>.antibot.cy.ts` runs against a backend with the
   human-challenge provider on, in its own shard — see [Live E2E](../build/live-e2e.md#the-antibot-run). `solveHumanCheck()`
-  (in `steps.ts`) ticks the widget and waits for its proof-of-work; the form's own button is pressed
-  after it.
+  (a step a tier that routes sign-up keeps beside its antibot specs) ticks the widget and waits for
+  its proof-of-work; the form's own button is pressed after it.
 - **The consent build.** A build with Umami configured (`VITE_UMAMI_WEBSITE_ID`) asks every first-time
   visitor for analytics consent; the global hook answers "denied" for every spec so the banner never
   shifts a page. A journey about consent clears the cookie and skips itself when no banner shows
   (`VI4`, `AC12`, like `consent.cy.ts`), so on a build without Umami it is a no-op.
 
-Every journey is a spec in `tests/e2e/specs/journeys/`: its file name is the story, its `@module` header tells it, and the `@smoke` tag puts it in the push tier ([Live E2E — Tiers](../build/live-e2e.md#tiers)).
+Every journey is a spec under `tests/e2e/specs/`: its file name is the story, its `@module` header tells it, and the `@smoke` tag puts it in the push tier ([Live E2E — Tiers](../build/live-e2e.md#tiers)).
 
 ## Read next
 
 - [Tests](./tests.md) — the other suites and the harness
 - [Live E2E](../build/live-e2e.md) — running them against a live stack
+
+## The role sweep
+
+`sweepRoles(label, cases)` (`tests/support/e2e/role-sweep.ts`) signs each persona in once, with `cy.loginAsFast` (one `POST /account/login` and the `isAuth` hint, no form), and walks a module's pages. Each module's `roles.cy.ts` holds its case list. What a persona may open is derived from its own the `abilities` of `GET /account`, evaluated like `session.can` (both scopes), never typed. An allowed page must render, keep its path and call no door that answers 401 or 403; a refused one turns the visitor back. A case with no `can` asks no rule, so every persona, the shopper included, must load it. The jwt leg only: the doors a page calls do not depend on how the session is kept.
+
+On a tier with several roles; the walk lives in `tests/support/e2e/role-sweep.ts`.

@@ -18,12 +18,10 @@ so the page cannot drift from what the browser holds.
 flowchart LR
     Data["cookies.yaml (backend, synced)\n+ browser-storage.yaml"] --> List["browser-storage.ts\nBROWSER_STORAGE_NAME + ITEMS"]
     List --> Code["code that sets or reads\nan item imports its name"]
-    List --> Table["site: BrowserStorageTable\n#cookies on the privacy page"]
+    List --> Table["a fork's site module: BrowserStorageTable\n#cookies on the privacy page"]
     Locales["src/locales/*.json\nbrowser-storage.rows.id.purpose / .lifetime"] --> Table
     Config["Umami / Faro configured?"] --> Table
-    Account["account: AccountStorageRows"] -->|"privacy-storage slot"| Table
-    Cart["cart: CartStorageRows"] -->|"privacy-storage slot"| Table
-    Antibot["antibot: TurnstileStorageNote\nGET /config, turnstile"] -->|"privacy-storage slot"| Table
+    Module["a module: its StorageRows"] -->|"privacy-storage slot"| Table
 ```
 
 ## One row
@@ -43,15 +41,13 @@ without both keys in both languages fails `tests/unit/infrastructure/browser-sto
 
 ## Who lists which row
 
-The table is `site`'s (`components/BrowserStorageTable.vue`), and it lists only what the shell itself
+The table is the shell's, and it lists only what the shell itself
 sets: the theme, the consent choice, the tour record, the stale-deploy reload guard and the two tracker
 switches. Every other row belongs to the module whose code sets it and arrives as a `<tbody>` through
 the `privacy-storage` slot, drawn with the shared `ui/molecules/BrowserStorageRow.vue`:
 
-| Module    | Rows                                                                                               |
-| --------- | -------------------------------------------------------------------------------------------------- |
-| `account` | `session`, `isAuth`, `rememberMe`, `device` and the seven `oauth*` keys (`AccountStorageRows.vue`) |
-| `antibot` | the Cloudflare note, only for Turnstile (`TurnstileStorageNote.vue`)                               |
+| Module | Rows |
+| ------ | ---- |
 
 A build without a module lists none of its rows, because its code is not there to set them. The
 order is by group (sign-in, choices, cart, consent); inside a group the backend's cookies, the shell's rows,
@@ -69,20 +65,13 @@ The inventory is data, not prose:
 
 ## Rules that follow from the list
 
-- **`isAuth` is the backend's.** It sets the cookie beside the session cookie with the same
-  lifetime; the frontend only reads it (to decide whether a restore is worth trying) and clears it
-  on sign-out.
-- **The guest cart expires.** It is stored as `{ savedAt, lines }` and dropped when read after thirty
-  days without a change.
 - **The tour record is a storage key**, not a cookie: nothing on the server needs it, and it should
   not travel with every request.
-- **"Remember me (uses a cookie)"**: the checkbox is the visitor's own request for the persistent
-  session, which is why the cookie it sets is exempt from consent (WP29 Opinion 04/2012).
 - **A new cookie or key means a new row.** A frontend one goes in the `browser-storage.yaml` of the module that sets it (the shell's in
   `shared/rules/browser-storage.yaml`), with its `group` and its two translated cells; a backend one arrives
   through the sync as a `sign-in` row. No scan finds a forgotten frontend item, so
   the review does.
-- **Cloudflare** is named under the table (by `antibot`) when the human check is Turnstile, because it is the one
+- **Cloudflare** is named under the table (by an anti-bot module) when the human check is Turnstile, because it is the one
   third party a visitor meets that the list cannot hold: its script runs on the site's page.
 
 See the paired backend's data-protection page for the legal reading of each row.

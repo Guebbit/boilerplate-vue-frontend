@@ -43,10 +43,9 @@ holds only the pure rules — the part you can test without mounting a component
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 35, 'rankSpacing': 40}}}%%
 flowchart TD
-    D["🛒 <b>cart</b> — the domain<br/><i>everything about carts</i>"]
+    D["📝 <b>notes</b> — the domain<br/><i>everything about notes</i>"]
     D --> V["<b>views/ · routes.ts</b><br/>what the visitor sees"]
     D --> S["<b>store.ts</b><br/>the data and the calls"]
-    D --> MK["<b>mocks/</b><br/>the fake backend"]
     D --> DM["<b>domain/</b> — the rules folder<br/><i>just the rules · no Vue · no store</i>"]
 
     classDef dom fill:#dbeafe,stroke:#2563eb,color:#111827;
@@ -54,7 +53,7 @@ flowchart TD
     classDef normal fill:#f1f5f9,stroke:#64748b,color:#111827;
     class D dom;
     class DM pure;
-    class V,S,MK normal;
+    class V,S normal;
 ```
 
 On a frontend that folder is **thin by design** — prices, totals and eligibility are decided by the
@@ -64,7 +63,7 @@ The word shows up in four senses across this documentation. They are related, bu
 
 | When you read…                | It means                                         | Example                           |
 | ----------------------------- | ------------------------------------------------ | --------------------------------- |
-| "a domain", "modular domains" | one business area = one folder in `src/modules/` | `notes`, `webhooks`               |
+| "a domain", "modular domains" | one business area = one folder in `src/modules/` | `notes`                           |
 | "the `domain/` folder"        | the pure-rules layer _inside_ one of those       | `notes/domain/publication.ts`     |
 | "a domain store"              | the Pinia store owning that area's data          | `notes/store.ts`                  |
 | "the domain" (in DDD)         | the business itself, as a thing to be modelled   | [Domain layer](./domain-layer.md) |
@@ -79,13 +78,13 @@ one name instead of learning your folder layout — which is why lint can enforc
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 35, 'rankSpacing': 45}}}%%
 flowchart LR
-    SIB["📦 <b>orders</b><br/><i>a sibling domain</i>"]
+    SIB["📦 <b>a sibling</b><br/><i>a sibling domain</i>"]
     B["<b>index.ts</b><br/>the barrel<br/><i>no logic — just re-exports</i>"]
     S["store.ts"]
     V["views/"]
     D["domain/"]
 
-    SIB ==>|"import { useCartStore }<br/>from '@/modules/cart'"| B
+    SIB ==>|"import { useNoteStore }<br/>from '@/modules/notes'"| B
     B -.-> S
     B -.-> V
     B -.-> D

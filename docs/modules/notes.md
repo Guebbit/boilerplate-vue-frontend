@@ -1,6 +1,7 @@
 ---
 type: concept
 audience: [developer]
+group: generic
 ---
 
 # notes
@@ -10,7 +11,7 @@ A signed-in user's own notes: list, write, publish, archive. Also the module to 
 ::: tip At a glance
 **Owns** — the note screens, the store over the generated client, and the publication rules that decide which lifecycle door a note shows.
 **Depends on** — no sibling. The backend's `notes` module owns the rules; this one only asks the server what the caller may do (`Note.actions`).
-**Breaks if you change** — the `NoteTarget` route name, which the notification bell and the webhook delivery log open through `eventTargets` and the audit log through `auditTargets`.
+**Breaks if you change** — the `NoteTarget` route name, which a notification bell, webhook delivery log or audit log would open through `eventTargets` and `auditTargets`.
 :::
 
 | Fact          | This module                                                                |
@@ -31,6 +32,15 @@ A note moves through draft, published and archived. The server owns the graph: e
 screens show exactly those buttons. A press made while a move runs is dropped, and the pressed button
 shows it is busy while the others wait, so a double press moves the note once. The one public screen,
 `NotePublished`, reads a published note without a session. A note's page also opens its translations, its public page (published notes only) and its history, each shown only when the build has that screen and the viewer may use it. A read whose id changed or whose page went before it answered fills nothing and opens no Error page.
+
+## Terms
+
+The words this module uses, as it means them.
+
+| Term      | What it means here                                                                      |
+| --------- | --------------------------------------------------------------------------------------- |
+| **Note**  | A small note with an owner and a draft, published, archived life. Written to be copied. |
+| **Cover** | The optional image a note carries, uploaded through its own route.                      |
 
 ## State
 

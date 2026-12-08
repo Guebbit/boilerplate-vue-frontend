@@ -10,9 +10,8 @@ From a fresh clone to a running app: two repos, three commands, no Docker.
 Linux, macOS or WSL — several npm scripts run a POSIX shell script directly, so plain Windows
 (cmd.exe or PowerShell without WSL) is not a supported shell here.
 
-The app talks to the paired backend. The lightest way to have one is its **demo profile** — the
-real API booted against an in-memory, seeded database — so the catalogue, the cart and the order
-history all work with nothing installed beyond Node.
+The app talks to the paired backend. The lightest way to have one is its dev server: the real API
+on a local MongoDB, signed in as the backend allows, so the notes work with nothing installed beyond Node and MongoDB.
 
 ## Which mode am I in?
 
@@ -23,14 +22,13 @@ is pointed at the wrong backend".
 %%{init: {'flowchart': {'nodeSpacing': 50, 'rankSpacing': 55}}}%%
 flowchart TD
     Q{"What answers VITE_API_URL?"}
-    Q -->|npm run demo| M["Demo backend<br/>in-memory Mongo, seeded"]
+    Q -->|"npm run dev in the backend"| M["Dev backend<br/>local Mongo"]
     Q -->|compose stack| R["Full backend<br/>real Mongo, Redis, broker"]
 
     M --> M1["Boots in seconds, no Docker"]
-    M --> M2["Data resets when the process does"]
-    M --> M3["Cache/queue run 'disabled' — a supported shape"]
+    M --> M2["Cache/queue run 'disabled' — a supported shape"]
 
-    R --> R1["Full observability stack"]
+    R --> R1["Umami and the docs, behind profiles"]
     R --> R2["Real cache and queue behaviour"]
     R --> R3["Data persists in the container volume"]
 
@@ -38,11 +36,11 @@ flowchart TD
     classDef demo fill:#dcfce7,stroke:#16a34a,color:#111827;
     classDef live fill:#dbeafe,stroke:#2563eb,color:#111827;
     class Q q;
-    class M,M1,M2,M3 demo;
+    class M,M1,M2 demo;
     class R,R1,R2,R3 live;
 ```
 
-## First run — with the demo backend
+## First run — with the dev backend
 
 > Requires **[Node.js 24+](https://nodejs.org/)** (the repo and CI run 26, see `.nvmrc`) and `npm`, and the paired
 > `boilerplate-node-backend` checkout beside this one.
@@ -50,13 +48,12 @@ flowchart TD
 ```bash
 npm ci                                             # install the lockfile; postinstall generates contracts/
 cp .env-example .env                               # create the local env file
-npm --prefix ../boilerplate-node-backend run demo  # the real API, in-memory, seeded — :3000
+npm --prefix ../boilerplate-node-backend run dev  # the real API — :3000; on a tier that has `admin-key`, set `NODE_ADMIN_KEY=$(openssl rand -hex 32)` first and note the key
 npm run dev                                        # Vite dev server on :8080
 ```
 
-Open `http://localhost:8080`. You get the app shell
-and a working login (`customer@example.com` / `Demo-User1!`), served by the real API against a
-database that lives and dies with the demo process.
+Open `http://localhost:8080`. You get the app shell and the key screen: paste the key, and you are in,
+served by the real API.
 
 ::: tip `cp .env-example .env` is not optional
 It is required for the container path too. The compose file bind-mounts the repo at `/app`, so
@@ -99,13 +96,13 @@ port pointing at nothing.
 
 ## Check it worked
 
-| What you should see                                                | Where                                     |
-| ------------------------------------------------------------------ | ----------------------------------------- |
-| The app shell                                                      | `http://localhost:8080`                   |
-| The notes, signed in as an author persona (`editor`, `manager`, …) | `/en/notes`                               |
-| The locale prefix in the URL                                       | `/en` — routing is locale-first           |
-| A language switch that persists                                    | top bar; the choice survives a reload     |
-| Docs (this site)                                                   | `npm run docs:dev`, or `:8090` in compose |
+| What you should see               | Where                                     |
+| --------------------------------- | ----------------------------------------- |
+| The app shell                     | `http://localhost:8080`                   |
+| The notes, once the key is pasted | `/en/notes`                               |
+| The locale prefix in the URL      | `/en` — routing is locale-first           |
+| A language switch that persists   | top bar; the choice survives a reload     |
+| Docs (this site)                  | `npm run docs:dev`, or `:8090` in compose |
 
 ## The one command before you commit
 

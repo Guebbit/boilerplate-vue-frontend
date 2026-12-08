@@ -1,6 +1,7 @@
 ---
 type: concept
 audience: [developer]
+group: supporting
 ---
 
 # webhooks
@@ -101,6 +102,18 @@ and its line in `src/modules.ts`; `src/ui/organisms/SecretRevealModal.vue` stays
 it too). The backend module is unaffected, since this client never wrote to it beyond what any
 HTTP client could.
 :::
+
+## Terms
+
+The words this module uses, as it means them.
+
+| Term             | What it means here                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------ |
+| **Subscription** | Who gets notified of what: an endpoint plus the events it wants.                           |
+| **Secret ring**  | The signing secrets of a subscription. Rotating one returns the plaintext once.            |
+| **Delivery**     | One attempt to send an event to a subscription's endpoint. The delivery log can replay it. |
+
+---
 
 ## State
 

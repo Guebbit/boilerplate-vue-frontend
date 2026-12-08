@@ -1,6 +1,7 @@
 ---
 type: concept
 audience: [developer]
+group: generic
 ---
 
 # account
@@ -103,6 +104,60 @@ one nobody worded shows as the contract spells it. The server re-checks every ac
 
 A third card, "who opened my data", fills the same slot from [`observability`](./observability.md#the-story):
 this module does not know it exists.
+
+## Analytics consent when signed in
+
+| Case                          | What happens                                                                                                                          |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Signed in, profile loaded     | The account's own `analyticsConsent` rules, over the guest cookie; the banner stays hidden while the account holds an answer          |
+| Signed in, banner or link     | Its buttons write the account (`PATCH /account`), never the guest cookie                                                              |
+| Footer "Privacy choices" link | Reopens the banner for any visitor, so withdrawing is as easy as agreeing (GDPR Art. 7(3)); signed in, its answer goes to the account |
+
+The page that owns the banner and the cookie is [Umami](../operate/umami.md).
+
+Backend pairing: this module reads `users` for the account of record; the backend keeps that a separate domain.
+
+## Two session modes
+
+The backend keeps people signed in one of two ways, chosen per deployment by `NODE_SESSION_MODE`. The SPA has no switch of its own: the `account` module's credential store (`useCredentialStore().loadSessionMode()`) reads `GET /config` once per tab and every code path adapts. The shell knows none of this: it asks the one `session` credential the module declares (`AppModule.session`), and with no such module the app is a guest everywhere. `src/infrastructure/config.ts` makes that one request and shares it with the OAuth buttons and the human check, which read their own members of the same answer. `GET /shop` is the `shop` module's own call, so the core reads nothing the removable shop owns.
+
+| Mode            | What the SPA holds                                     | On a `401`                                       | After a reload                                                       |
+| --------------- | ------------------------------------------------------ | ------------------------------------------------ | -------------------------------------------------------------------- |
+| `jwt` (default) | an access token in memory, a rotating refresh cookie   | `POST /account/refresh`, then replay the request | `isAuth` hint cookie, then a refresh, then `GET /account`            |
+| `cookie`        | nothing readable: one `__Host-session` HttpOnly cookie | the session is over; no refresh (it is a 404)    | `isAuth` hint cookie, then `GET /account` (a `401` ends the session) |
+
+Both modes get the same `isAuth` hint cookie from the backend (it sets it beside the session cookie, with the same lifetime) and write the same `rememberMe` marker, and both use `__Host-session` as the credential cookie. The core store's `hasSession` answers "is a session held" in either mode, by asking the credential; `isAuth` adds "and the viewer is known". Login-shaped responses (login, 2FA, step-up, password change) all go through the credential store's `adoptSession()`, so no caller asks which mode is on. The sessions list shows when each sign-in began and, in `cookie` mode, a device label such as "Firefox on Linux".
+
+```mermaid
+flowchart TD
+    Boot[App boot] --> Cfg["GET /config"]
+    Cfg --> Mode{mode}
+    Mode -- jwt --> J["token in memory\nrefresh cookie rotates"]
+    Mode -- cookie --> C["HttpOnly cookie only\nno token, no refresh"]
+    J --> J401{"401?"}
+    J401 -- yes --> Refresh["POST /account/refresh\nthen replay once"]
+    C --> C401{"401?"}
+    C401 -- yes --> End["session ends\nthe route guard decides"]
+
+    classDef step fill:#dbeafe,stroke:#2563eb,color:#111827;
+    classDef decision fill:#fef3c7,stroke:#d97706,color:#111827;
+    classDef error fill:#fee2e2,stroke:#dc2626,color:#111827;
+    class Boot,Cfg,J,C,Refresh step;
+    class Mode,J401,C401 decision;
+    class End error;
+```
+
+The rest of this page describes the `jwt` flow in detail; `cookie` mode drops the token and the refresh step. `jwt` suits a client that cannot rely on cookies; `cookie` keeps the token away from JavaScript entirely.
+
+## Terms
+
+The words this module uses, as it means them.
+
+| Term                 | What it means here                                                                                                                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Profile**          | The visitor’s own editable record. The same row `users` administers, seen from the inside.                                                                                                                                |
+| **Session**          | Whether someone is signed in. Who it is (`viewer`, `isAuth`) is `infrastructure/session`'s — the router guards read it before any domain code runs; what proves it (the token or cookie) is `account`'s credential store. |
+| **Account deletion** | A two-step exit: a request, then a confirm. Never one click.                                                                                                                                                              |
 
 ## State
 
@@ -242,7 +297,7 @@ The backend gates its most dangerous routes behind **freshness**, not just authe
 token that was issued too long ago answers `401 REAUTH_REQUIRED`. That is a 401 the refresh flow
 must not touch — the refresh cookie is perfectly valid, so refreshing succeeds, the request
 replays, and answers `REAUTH_REQUIRED` again with nothing left to try. (In `cookie` mode there is no
-refresh at all: a plain 401 ends the session. See [Security](../understand/security.md#two-session-modes).)
+refresh at all: a plain 401 ends the session. See [Security](#two-session-modes).)
 
 So the step-up interceptor is layered _outside_ the refresh one and reads the error **code** before
 the refresh branch can ever run.

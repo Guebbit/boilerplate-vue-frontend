@@ -9,11 +9,11 @@ Part of [Layers](./layers.md): the decisions that no source file states for itse
 
 ## Decisions the source files do not argue
 
-### The session store is not the account module, and neither holds the credential for the shell
+### The session store is not the sign-in module, and neither holds the credential for the shell
 
 The router guards read `isAuth` and the caller's own rules before any domain code runs, so those
 are the bottom of the stack. The _user record_ — the editable `User`, its email, its avatar, the
-endpoints that change it — is domain knowledge and lives in `src/modules/account`.
+endpoints that change it — is domain knowledge and lives in a module that owns accounts.
 
 One store for both would give `infrastructure` a `User` entity and make the app shell reach into a
 domain to render a name. So the core session store (`infrastructure/session.ts`) holds a
@@ -28,18 +28,11 @@ and whether their address is verified_. It does not know what a `User` is, and d
 module does not break it.
 
 What PROVES the session — the token or cookie, the refresh, the idle clock, sign-out — is not in
-that store either. It is the `account` module's credential store (`stores/credential.ts`), which the
+that store either. It is the sign-in module's credential store, which the
 module hands to the shell as the one `session` credential (`AppModule.session`): the interceptors,
 the step-up and the route guard ask it through `sessionCredential()`. A build with
 no such module has no credential and is a guest everywhere. The core store only asks it
 `hasSession()`.
-
-Which `/account` calls belong to the credential store: the ones it needs to restore, remember or end
-the session **itself** — `GET /account` (who am I), `/account/refresh`, `/account/logout`,
-`/account/logout/all`, the touch, and the language preference write (`locale-preference.ts`, the
-credential's `persistLocale`). Everything else under `/account` — signup, the password resets,
-the deletion flow, editing your own record, the device-session list — is an operation _on_ an
-account rather than _on_ the session, and belongs to the module's other stores.
 
 ### Each repository owns its own dictionary
 

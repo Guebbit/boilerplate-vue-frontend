@@ -71,8 +71,7 @@ npx vitest src/modules/notes        # watches one module
 [test-report] 1094 tests in 72 suites — 1094 passed, 0 failed (8.6s of suite time)
 
   module           suites  tests  failed     time
-  account               4     47       0     0.2s
-  products              4     34       0     0.1s
+  notes                 4     34       0     0.1s
   (infrastructure)     30    771       0     6.1s
 
   slowest suites
@@ -116,8 +115,8 @@ src/modules/notes/tests/
   e2e/__snapshots__/*.png    its baselines
 ```
 
-A module that serves routes **must** have an `e2e/a11y.cy.ts` —
-`tests/cross-cutting/a11y-coverage.spec.ts` fails if it does not. Modules that serve no page
+A module that serves routes **must** have an a11y.cy.ts —
+the a11y-coverage spec fails if it does not. Modules that serve no page
 (a headless module) are exempt, because there is nothing to audit.
 
 Adding a screen to either sweep is a line, not a file:

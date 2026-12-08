@@ -1,6 +1,8 @@
 ---
 type: concept
 audience: [developer]
+group: generic
+parent: observability
 ---
 
 # The dashboard

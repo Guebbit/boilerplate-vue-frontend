@@ -36,6 +36,8 @@ client-side rules of a domain — the reasoning behind the rules lives in the
 
 ## The whole map
 
+One node per module on disk; `module-map.spec.ts` fails on a missing one, so each tier draws its own.
+
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 80}}}%%
 flowchart LR
@@ -98,12 +100,8 @@ Every diagram under `/modules/` uses this and only this.
 
 ## Every module
 
-One row per domain: its subdomain and its tier. Everything countable about a module is read off
-the code, not kept here.
-
-One row is worth noticing before you read any page: `delivery` has **no screens
-at all** — its published surface is a component another module mounts. `payments`
-has one, the staff page; paying itself is a component too.
+Every module has a page here, and the sidebar lists them from the folder. Everything countable about a module is read off
+the code, not kept here. `notes` (screens, store, publication rule) is on every tier; `site` (who runs the site: the footer line, the privacy page and the legal notice) too.
 
 **Tier** is a second, independent axis from Subdomain: `core` ships with every deployment,
 `shop` is the removable pet-supply demo domain, which the core tiers do not carry. `notes` is `core`, and also the
@@ -112,51 +110,23 @@ module to copy when a new domain starts: [its page](./notes.md) says what it is,
 every tier carries it. Every module declares its tier (a `tier:` tag in `tags`) and its `dependsOn` in its own `module.yaml`, the same field names the paired backend uses; `scripts/module-manifest.ts` reads them, and
 `eslint.config.ts` refuses a `core` module importing a `shop` one.
 
-`module.yaml` carries its labels in `tags:`. Exactly one is the tier (`tier:core`, `tier:shop` or `tier:empty`); `module-manifest.ts` reads it and refuses a module where it is missing or doubled. Any other tag is a free-form lowercase word for people.
+`module.yaml` carries its labels in `tags:`. Exactly one is the tier; `module-manifest.ts` reads it and refuses a module where it is missing or doubled. Any other tag is a free-form lowercase word for people.
 
 `notes` is unclassified: it is the template a new domain is copied from, not a subdomain.
 
-| Module                                                                                 | Subdomain    | Group     |
-| -------------------------------------------------------------------------------------- | ------------ | --------- |
-| [`account`](./account.md)                                                              | `generic`    | `core`    |
-| `addresses`                                                                            | `supporting` | `shop`    |
-| [`antibot`](./antibot.md)                                                              | `generic`    | `core`    |
-| [`api-keys`](./api-keys.md)                                                            | `generic`    | `core`    |
-| `cart`                                                                                 | `core`       | `shop`    |
-| `delivery`                                                                             | `supporting` | `shop`    |
-| [`example`](../understand/modules-adding-and-deleting.md#adding-and-deleting-a-domain) | —            | `example` |
-| `tasks`                                                                                | `generic`    | `shop`    |
-| `inventory`                                                                            | `supporting` | `shop`    |
-| [`locales`](./locales.md)                                                              | `generic`    | `core`    |
-| `notifications`                                                                        | `supporting` | `shop`    |
-| [`observability`](./observability.md)                                                  | `generic`    | `core`    |
-| `orders`                                                                               | `core`       | `shop`    |
-| `payments`                                                                             | `supporting` | `shop`    |
-| `products`                                                                             | `core`       | `shop`    |
-| `returns`                                                                              | `supporting` | `shop`    |
-| `shop`                                                                                 | `supporting` | `shop`    |
-| `shop-tasks`                                                                           | `supporting` | `shop`    |
-| [`site`](./site.md)                                                                    | `generic`    | `core`    |
-| `stats`                                                                                | `supporting` | `shop`    |
-| `stock-alerts`                                                                         | `supporting` | `shop`    |
-| [`users`](./users.md)                                                                  | `generic`    | `core`    |
-| [`webhooks`](./webhooks.md)                                                            | `generic`    | `core`    |
-| `wishlist`                                                                             | `supporting` | `shop`    |
+| Module                                | Subdomain | Group  |
+| ------------------------------------- | --------- | ------ |
+| [`account`](./account.md)             | `generic` | `core` |
+| [`antibot`](./antibot.md)             | `generic` | `core` |
+| [`api-keys`](./api-keys.md)           | `generic` | `core` |
+| [`locales`](./locales.md)             | `generic` | `core` |
+| [`observability`](./observability.md) | `generic` | `core` |
+| [`site`](./site.md)                   | `generic` | `core` |
+| [`users`](./users.md)                 | `generic` | `core` |
+| [`webhooks`](./webhooks.md)           | `generic` | `core` |
 
 Screens, stores and calls are not counted here: they are the generated [sitemap](../understand/sitemap.md) and each module's `module.ts`. Who depends on whom is [the whole map](#the-whole-map), checked against every `module.yaml`.
 
 ## The two repositories
 
-Most domains exist on both sides under the same name. **The two that do not are the
-interesting ones**, and until this table the asymmetry was written down nowhere in either repository:
-[`account`](./account.md) folds the account of record into one module, and
-[`observability`](./observability.md) renders three backend domains over one console and playground.
-
-Keeping the table below in step with the backend is a review job, not a checked one.
-
-| This repository                       | boilerplate-node-backend       | Note                                                                                                                                                                         |
-| ------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`account`](./account.md)             | `account` + `users`            | It reads `users` for the account of record — the backend keeps that a separate domain.                                                                                       |
-| [`observability`](./observability.md) | `observability` + `audit-logs` | One set of screens over two backend domains: `observability` serves health, the metrics overview and the SSE stream, and `audit-logs` owns the trail behind the audit table. |
-
-Every other module here has a backend module of the same name.
+Most modules have a backend module of the same name; one that doesn't says so in its own page.

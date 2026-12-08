@@ -44,15 +44,12 @@ and every other custom event arrives at the same Umami website from the other si
 Umami waits for the visitor, the same private-by-default rule as the backend's
 `NODE_ANALYTICS_REQUIRE_CONSENT`.
 
-| Moment                        | What happens                                                                                                                          |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Boot, no answer yet           | No tag injected; `localStorage['umami.disabled']` set; the banner shows                                                               |
-| Guest accepts                 | `analyticsConsent` cookie = `granted`, tag injected, opt-out lifted                                                                   |
-| Guest declines / withdraws    | Cookie = `denied`, `umami.disabled` set, the tag (if loaded) goes silent; every request then carries `Analytics-Consent: false`       |
-| Signed in, profile loaded     | The account's own `analyticsConsent` rules, over the guest cookie; the banner stays hidden while the account holds an answer          |
-| Signed in, banner or link     | Its buttons write the account (`PATCH /account`), never the guest cookie                                                              |
-| Logout / account deletion     | the guest cookie's answer applies again                                                                                               |
-| Footer "Privacy choices" link | Reopens the banner for any visitor, so withdrawing is as easy as agreeing (GDPR Art. 7(3)); signed in, its answer goes to the account |
+| Moment                        | What happens                                                                                                                    |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Boot, no answer yet           | No tag injected; `localStorage['umami.disabled']` set; the banner shows                                                         |
+| Guest accepts                 | `analyticsConsent` cookie = `granted`, tag injected, opt-out lifted                                                             |
+| Guest declines / withdraws    | Cookie = `denied`, `umami.disabled` set, the tag (if loaded) goes silent; every request then carries `Analytics-Consent: false` |
+| Footer "Privacy choices" link | Reopens the banner for any visitor, so withdrawing is as easy as agreeing (GDPR Art. 7(3))                                      |
 
 The banner and the link show whenever Umami (`VITE_UMAMI_WEBSITE_ID`) or Faro (`VITE_FARO_URL`) is
 configured; there is no separate flag. Faro follows the same answer
@@ -60,7 +57,7 @@ configured; there is no separate flag. Faro follows the same answer
 with their own legal basis. That also makes the banner's promise untrue, so change its copy too.
 
 The tag sends the page URL, the referrer without its query and fragment (under the browser's default referrer policy), screen size and language, and no account id: the
-browser never calls `identify`. The backend writes into the same Umami website and sends no account
+browser never calls `identify`, and a build without accounts has none to identify. The backend writes into the same Umami website and sends no account
 id either, so a signed-in visitor is not identifiable through Umami. A deployer who picks PostHog
 instead gets the account id as its `distinct_id` from the backend, and must add that to the banner
 copy. This repo does not claim CNIL's audience-measurement exemption for the shipped Umami (it was ruled
@@ -71,13 +68,13 @@ so consent is the basis, not an exemption.
 
 One rule: **browsing is sent by this app, business facts by the backend.**
 
-The backend emits every business fact — a cart change, a completed checkout, an order, a logout —
+The backend emits every business fact — a note published, say —
 from the request that performed it, where the data is authoritative and where an extension cannot
 block it, a closing tab cannot lose it and a console cannot forge it.
 
 Browsing is the exception, because the response cache (Redis, and the browser's own for searches)
-answers most reads without reaching the backend, so it would under-count. A product page opened
-is the tag's own pageview of `/<lang>/products/<id>`. A search made is sent by the page straight to
+answers most reads without reaching the backend, so it would under-count. A note page opened
+is the tag's own pageview of `/<lang>/notes/<id>`. A search made is sent by the page straight to
 Umami (`trackBrowsing` on the consent store), and only after the visitor accepts: nothing is
 queued from before that.
 

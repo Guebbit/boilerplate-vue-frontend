@@ -5,6 +5,10 @@ audience: [developer]
 
 # Lighthouse
 
+::: tip Module names in examples
+This page describes the Cypress apparatus. An example that names a module (`products`, `account`) shows the pattern: use a module your build has, `notes` on every build.
+:::
+
 A local [Lighthouse](https://github.com/GoogleChrome/lighthouse) run over six representative routes, two of them signed in, under a phone profile. It is the **lab** half of performance. The **field** half is already there: Faro reports real users' Web Vitals to your own collector (consent-gated). Lab and field answer different questions, and neither replaces the other.
 
 No external service is involved. Every path that could phone home is listed in [No byte leaves the machine](#no-byte-leaves-the-machine), with how it is switched off.

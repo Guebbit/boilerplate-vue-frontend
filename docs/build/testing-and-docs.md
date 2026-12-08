@@ -106,8 +106,7 @@ Every layer above answers "did it break". None of them answers **which module ow
 [test-report] 1094 tests in 72 suites — 1094 passed, 0 failed (8.6s of suite time)
 
   module           suites  tests  failed     time
-  account               4     47       0     0.2s
-  products              4     34       0     0.1s
+  notes                 4     34       0     0.1s
   (infrastructure)     30    771       0     6.1s
 
   slowest suites / slowest tests / failures named by module
@@ -123,15 +122,14 @@ A test that fails and then passes on Cypress' one retry is **flaky, not green**,
 
 ## Where test data comes from
 
-Three things in the backend can hand you an entity, and each answers a question the others cannot. This repo holds a copy of none of them.
+The backend seeds four notes for its demo profile (`boilerplate-node-backend/scenarios/notes.ts`), so a screen opens on something; a test that asserts a rule builds the notes it needs. Two more sources live in the backend, and this repo holds a copy of neither:
 
-| Source                                                     | Repo | What it is for                                                                                                                                                                                                                                                                                                                                                       |
-| ---------------------------------------------------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `boilerplate-node-backend/scenarios/*.ts`                  | BE   | **The demo dataset.** The seeded records, one file per module that owns them — ids, emails, roles, titles, prices, who has what in their cart and their orders. The one dataset a human sees when they open either app, and the file you edit to change what the demo data IS. Seeded by the backend's own models and hooks, and read from here only through the API |
-| `boilerplate-node-backend/src/modules/<name>/factories.ts` | BE   | **Arbitrary throwaway entities** — "give me _a_ product, I do not care which, and let me override one field". The opposite need to a fixed demo dataset. This repo has no equivalent yet; see the note below                                                                                                                                                         |
-| `boilerplate-node-backend/tests/support/contract-data.ts`  | BE   | **Payloads derived from the zod schemas**, valid and — uniquely — invalid, each violating exactly one declared constraint. The only source that can produce something the API is supposed to _reject_                                                                                                                                                                |
+| Source                                                     | Repo | What it is for                                                                                                                                                                                        |
+| ---------------------------------------------------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `boilerplate-node-backend/src/modules/<name>/factories.ts` | BE   | **Arbitrary throwaway entities**: "give me _a_ note, I do not care which, and let me override one field". This repo has no equivalent yet; see the note below                                         |
+| `boilerplate-node-backend/tests/support/contract-data.ts`  | BE   | **Payloads derived from the zod schemas**, valid and — uniquely — invalid, each violating exactly one declared constraint. The only source that can produce something the API is supposed to _reject_ |
 
-Reading it as a shape: **one** dataset, authored once and seeded by the backend's own code, plus **two** generators that exist because "the demo data" and "some data" and "deliberately illegal data" are three different questions.
+Reading it as a shape: **two** generators that exist because "some data" and "deliberately illegal data" are different questions.
 
 There is no mapper on either side, and that is the property worth protecting. Two mappers over one shared file of facts drift silently: one invents `active: true` to mirror a default nobody checked, another carries no `locale`. Reading the seeded rows back through the API removes that class of bug: the only mapper is the API's.
 
@@ -147,7 +145,7 @@ flowchart TB
 
     subgraph two["Two generators, two questions"]
         direction TB
-        Factories["BE src/modules/*/factories.ts<br/><i>give me A product</i>"]
+        Factories["BE src/modules/*/factories.ts<br/><i>give me A note</i>"]
         ContractData["BE tests/support/contract-data.ts<br/><i>give me an ILLEGAL one</i>"]
     end
 
@@ -161,11 +159,10 @@ flowchart TB
 
 ### The three questions, and why none absorbs another
 
-- **"Give me _the_ demo data."** → `boilerplate-node-backend/scenarios/`, changed in the file of the backend module that owns the records. Every restore reseeds it — `POST /__test/restore` under the demo profile and under the live one, except the antibot shard, which still runs `scenario:apply:reset`. Fixed, shared, and the one a human sees on screen. `cy.loginAs('user')` types these credentials into a real form, so it cannot be randomised or generated. A shape the demo data cannot currently produce is a record to ADD, not a generator to introduce.
-- **"Give me _a_ product, I do not care which."** → the backend's `src/modules/<name>/factories.ts`. The opposite need: fresh, isolated, overridable per test, and never the demo data — the backend's test files would interfere with each other if they shared rows.
+- **"Give me _a_ note, I do not care which."** → the backend's `src/modules/<name>/factories.ts`. The opposite need: fresh, isolated, overridable per test, and never the demo data — the backend's test files would interfere with each other if they shared rows.
 - **"Give me one the API must _reject_."** → `boilerplate-node-backend/tests/support/contract-data.ts`. Derived from the zod schemas so each payload violates exactly one declared constraint. Nothing else can produce something deliberately illegal, which is the difference between a contract test and a fixture.
 
-Merging any two would mean one of those questions stops being asked. The merge that _was_ worth doing — the demo dataset, which would otherwise be written out by hand on both sides — is the one already done.
+Merging any two would mean one of those questions stops being asked.
 
 **The one gap:** this repo has no counterpart to the backend's per-module `src/modules/<name>/factories.ts`, so "give me a note" is hand-rolled wherever it is needed — `src/modules/notes/tests/store.spec.ts` carries its own `NOTE` literal. Worth folding into a shared builder when more call sites copy it.
 
@@ -183,7 +180,7 @@ Worth being explicit, because the boundary has bitten this project before.
 | A test that asserts nothing                                                                                     | [Mutation Testing](./mutation-testing.md)                                                                                                               |
 | Wrong response **shape** from the API                                                                           | response validation — `orvalMutator` parses every response against the generated Zod schema in every profile but Vitest — see [Live E2E](./live-e2e.md) |
 | Generated client out of step with `openapi.yaml`                                                                | cannot happen: it is gitignored and `postinstall` rebuilds it on every install                                                                          |
-| App breaks on unusual but valid data (a record with every optional field at its default, an unusual role split) | add the record to the backend's demo dataset — [The demo profile](./demo-profile.md)                                                                    |
+| App breaks on unusual but valid data (a record with every optional field at its default, an unusual role split) | a unit spec with the generated Zod schema's own example                                                                                                 |
 | The demo dataset disagreeing with what the real backend answers, or a live contract violation                   | [Live E2E](./live-e2e.md) — the `test-e2e-live` smoke gate and the nightly full run, plus response validation                                           |
 
 Both e2e profiles run the real backend, so "does this frontend agree with that backend" is answered by construction rather than by a reviewer checking a handler against a service. What the two profiles split between them is infrastructure: the demo profile answers fast with the cache and queue disabled, the live profile answers on every PR with everything attached. See [The demo profile](./demo-profile.md) and [Live E2E](./live-e2e.md).
@@ -231,9 +228,9 @@ flowchart LR
 - Target **behavior**, not implementation — prefer component contracts (props/emits/slots) over snapshots.
 - Use **generated Zod schemas** from `@api/schemas` for mock response validation in unit tests.
 - By default, e2e tests run against per-shard demo backends — the real API, in-memory. `npm run test:e2e:live` runs the same specs against the fully-composed stack — see [Live E2E](./live-e2e.md).
-- Specs start **logged out**: `cy.restore()` puts the shard's own demo backend back (demo profile) or re-seeds the real database (live profile). Call `cy.loginAs('admin')` when a spec needs elevated visibility — that account holds the shop's `admin` role and the installation's `operator` role, so it reaches both the shop screens and the observability dashboard.
+- Specs start **logged out**: `cy.restore()` puts the shard's own demo backend back (demo profile) or re-seeds the real database (live profile). Call `cy.loginAs('admin')` when a spec needs elevated visibility — that account holds the backend's elevated roles, so it reaches every staff screen the build has.
 - Specs move through the chrome by **path, never by label**: `cy.navigateTo('/en/notes')` for the bar, `cy.navigateViaMenu('account' | 'admin', path)` for an entry folded into a menu, `cy.logout()` to end the session. A label is translated copy; the `href` is what the entry is in every locale.
-- **An assertion on a count is an assertion about a role.** Non-admins see 4 of the 6 seeded products (one is soft-deleted, one inactive). If you change an expected count, confirm you are still describing what the backend would return.
+- **An assertion on a count is an assertion about a role.** A non-admin sees fewer notes than an admin (drafts and archived ones are staff-only). If you change an expected count, confirm you are still describing what the backend would return.
 
 ## Documentation rule of thumb
 

@@ -57,7 +57,7 @@ each domain here answers. It is prose, kept in step by review.
 flowchart LR
     A["1 · mkdir src/modules/&lt;name&gt;/<br/>write module.ts + routes.ts"] --> B["2 · one line in<br/>src/modules.ts"]
     B --> S["3 · tests/e2e/a11y.cy.ts<br/>if the module has routes"]
-    S --> P["4 · write docs/modules/&lt;name&gt;.md<br/>+ pairing row + sidebar line"]
+    S --> P["4 · write docs/modules/&lt;name&gt;.md<br/>+ <code>group:</code> frontmatter + map node"]
     P --> C["5 · npm run build<br/>npm run test:unit"]
     C --> D["✅ routed · navigated · translated<br/>· validated · documented · audited"]
     classDef s fill:#dcfce7,stroke:#16a34a,color:#111827;
@@ -100,8 +100,7 @@ Nothing needs rescoping to add one: `src/modules/<name>/tests/` is already outsi
 than the app's), `tsconfig.vitest.json` excludes it, and both `cypress.config.ts` and
 `scripts/e2e/run-shards.ts` discover the two homes by glob rather than by list.
 
-`notes` is the template to copy ([The module template](../understand/modules.md#the-module-template)); `cart`
-is the next read — it has one of everything, including the `domain/` folder that nothing may import a
+`notes` is the template to copy ([The module template](../understand/modules.md#the-module-template)): it has one of everything, including the `domain/` folder that nothing may import a
 framework into.
 
 ### 2 · The manifest
@@ -119,8 +118,8 @@ import { widgetsResponseSchemas } from './response-schemas';
 /**
  * Widgets: a supporting subdomain, specific to this business but not a differentiator.
  *
- * Reaches into `products` — a `conformist` read of `useProductLines` as it is, to name the
- * product a widget belongs to.
+ * Reaches into `notes` — a `conformist` read of its store as it is, to name the
+ * note a widget belongs to.
  */
 export default {
     name: 'widgets',
@@ -174,7 +173,7 @@ you still remember why you drew the boundary.
 // src/modules.ts
 import widgets from '@/modules/widgets/module';
 
-export const enabledModules: AppModule[] = [account, apiKeys, cart /* … */, widgets];
+export const enabledModules: AppModule[] = [adminKey, notes /* … */, widgets];
 ```
 
 Keep the array alphabetical. Order only decides the sequence route records are spliced in, which
@@ -182,15 +181,14 @@ vue-router's own ranking makes irrelevant for distinct paths.
 
 ### 4 · The a11y sweep
 
-Skip this step only when the module has no `routes.ts` at all (`delivery`, `notifications` and
-`shop-tasks` are the examples — each is reached through another module's page or the app bar,
-or has no screen at all).
+Skip this step only when the module has no `routes.ts` at all (a module reached through another module's page or the app bar,
+or with no screen at all).
 
-Otherwise write `tests/e2e/a11y.cy.ts`: an axe run that visits every `path` the module's `routes.ts`
-declares, at whatever authentication level that route needs. `tests/cross-cutting/a11y-coverage.spec.ts`
+Otherwise write the a11y spec: an axe run that visits every `path` the module's `routes.ts`
+declares, at whatever authentication level that route needs. the a11y-coverage spec
 reads both files and fails on any route its sweep does not reach — a routed page with no sweep
-cannot merge, and a sweep that outlives its module's routes cannot either. `tasks` is a short
-reference: one public route, one `auth` route, one file.
+cannot merge, and a sweep that outlives its module's routes cannot either. `notes`, for example, is a short
+reference: its routes are one public, one `auth`, in one file.
 
 ### 5 · The page
 
@@ -203,8 +201,7 @@ from the code. The two sections worth the most care are the ones only you can wr
 - the **At a glance** box — what it owns, what it depends on, what breaks if you change it
 - **The story** — why the domain exists, the decisions that are not obvious from the code, the traps
 
-Then add a row to the pairing table in `docs/modules/start.md`, and the page to the `/modules/`
-sidebar in `docs/.vitepress/config.mts`.
+Then set the page's `group:` (and `parent:`) frontmatter, which places it in the `/modules/` sidebar, and add its node to the whole map in `docs/modules/start.md`.
 
 ### 6 · Check
 
@@ -227,13 +224,12 @@ wiring silently measures an app with no domain vocabulary and no contract valida
 
 A scaffold `events` module, measured:
 
-|                                                  |                                                                                                                                                             |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| files added                                      | 8 — `module.ts`, `routes.ts`, one view, `locales/{en,it}.json`, `tests/routes.spec.ts`, `tests/e2e/a11y.cy.ts`, its `docs/modules/` page                    |
-| lines, across those 8 files                      | ~196                                                                                                                                                        |
-| existing files needing an edit to accommodate it | **3** — `src/modules.ts` (the import and the array entry), the pairing table in `docs/modules/start.md`, the sidebar config in `docs/.vitepress/config.mts` |
-| documentation written by hand                    | the whole page — every block, per step 5 above                                                                                                              |
-| result                                           | type-check, lint and the unit suite green; the view built into its own lazy chunk                                                                           |
+|                                                  |                                                                                                                 |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| lines, across those 8 files                      | ~196                                                                                                            |
+| existing files needing an edit to accommodate it | **2** — `src/modules.ts` (the import and the array entry), its node in the whole map in `docs/modules/start.md` |
+| documentation written by hand                    | the whole page — every block, per step 5 above                                                                  |
+| result                                           | type-check, lint and the unit suite green; the view built into its own lazy chunk                               |
 
 ---
 

@@ -62,8 +62,8 @@ A domain store is tested by stubbing where the network starts, not by hitting on
 
 ```ts
 vi.mock('@api', () => ({
-    getCart: vi.fn(() => Promise.resolve(CART)),
-    addCartItem: vi.fn(() => Promise.resolve(CART))
+    getNoteById: vi.fn(() => Promise.resolve(NOTE)),
+    publishNote: vi.fn(() => Promise.resolve(NOTE))
 }));
 ```
 
@@ -71,7 +71,7 @@ vi.mock('@api', () => ({
 
 ### The exception — a real HTTP server for the transport specs
 
-`src/modules/account/tests/session-refresh.spec.ts` (and, on the same approach, `step-up.spec.ts` and the two `http-validate-*.spec.ts`) is deliberately **not** stubbed at the module boundary. The 401 → refresh → replay flow lives entirely inside axios's interceptor chain (registered by `src/infrastructure/http/install.ts`, which each of these specs calls through `tests/support/unit/install-interceptors.ts`), so a hand-rolled stub would never actually exercise it — there'd be nothing to intercept. It registers handlers on the shared `msw/node` server and asserts on the request sequence. Any spec mocks an API read the same way, and the handlers are dropped after each test:
+a module's session spec (and, on the same approach, the two `http-validate-*.spec.ts`) is deliberately **not** stubbed at the module boundary. The 401 handling (the sign-in module's session answers it) lives entirely inside axios's interceptor chain (registered by `src/infrastructure/http/install.ts`, which each of these specs calls through `tests/support/unit/install-interceptors.ts`), so a hand-rolled stub would never actually exercise it — there'd be nothing to intercept. It registers handlers on the shared `msw/node` server and asserts on the request sequence. Any spec mocks an API read the same way, and the handlers are dropped after each test:
 
 ```ts
 import { http, HttpResponse } from 'msw';
@@ -79,8 +79,7 @@ import { server } from '../../../support/unit/msw-server.ts';
 
 beforeEach(() => {
     server.use(
-        http.get(`${API}/account/refresh`, () => HttpResponse.json({ token: 'fresh-token' })),
-        http.get(`${API}/orders`, ({ request }) => /* 401 unless Authorization matches */ )
+        http.get(`${API}/notes`, ({ request }) => /* 401 unless Authorization matches */ )
     );
 });
 ```
@@ -89,11 +88,11 @@ beforeEach(() => {
 
 ### Response-validation and mock-transport tests
 
-`tests/unit/infrastructure/http/http-validate-responses.spec.ts` unit-tests the load-bearing piece behind both e2e profiles: `orvalMutator`'s contract check, which parses every response through its OpenAPI-derived Zod schema and rejects a 2xx that violates it.
+the response-validation spec unit-tests the load-bearing piece behind both e2e profiles: `orvalMutator`'s contract check, which parses every response through its OpenAPI-derived Zod schema and rejects a 2xx that violates it.
 
 ### Same-origin by default
 
-Every unit spec runs with the page at the API's own origin (`http://api.test/`, set in `vitest.config.ts`), because jsdom's `XMLHttpRequest` enforces CORS and a mocked MSW answer carries no CORS headers. A spec therefore cannot exercise a cross-origin call; only `session-refresh.spec.ts` does, by echoing the CORS headers itself.
+Every unit spec runs with the page at the API's own origin (`http://api.test/`, set in `vitest.config.ts`), because jsdom's `XMLHttpRequest` enforces CORS and a mocked MSW answer carries no CORS headers. A spec therefore cannot exercise a cross-origin call; only the session spec does, by echoing the CORS headers itself.
 
 ## What the harness enforces for every spec
 
@@ -155,14 +154,13 @@ reads the real imports cannot disagree with them. The same rule lets a spec reac
 | Spec                            | Refuses                                                                                                                       |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `registry.spec.ts`              | A module whose manifest breaks an invariant every enabled module must satisfy                                                 |
-| `a11y-coverage.spec.ts`         | A routed module with no accessibility sweep — or a sweep outliving its routes                                                 |
 | `form-idiom.spec.ts`            | A form reaching the toolkit directly, leaving a page form with nothing to focus, or a record-editing page with no leave guard |
 | `schemas-i18n.spec.ts`          | A Zod message that stops following the active locale                                                                          |
 | `mutate-scope.spec.ts`          | A Stryker `mutate` pattern that matches no file                                                                               |
 | `mutation-safe-imports.spec.ts` | An import specifier a mutant could rewrite into something that still runs                                                     |
 
 They belong to no module and must never name one — see the rule below. A spec here iterates the
-registry; the moment it writes `products`, deleting that domain breaks a test that is not about it.
+registry; the moment it writes `notes`, deleting that domain breaks a test that is not about it.
 
 Two of them (`cypress-spec-globs`, `spec-identity`) answer the same kind of question about the repo's
 tooling rather than its modules, and live in `tests/unit/scripts/` for that reason.
@@ -197,7 +195,7 @@ Two homes, and the rule is ownership rather than kind:
 
 > A spec outside a module may **iterate** the registry. It may never **name** a domain.
 
-A platform spec asserting `navigation.label-products-list` is the same coupling the manifest
+A platform spec asserting `navigation.label-notes-list` is the same coupling the manifest
 removed from `src/`, just moved into `tests/` — deleting a domain then breaks a test that is not
 about that domain at all. So mechanism tests use invented domains (`public-domain`, `/widgets`) and
 invented schemas, per-domain facts live with their module, and `tests/cross-cutting/registry.spec.ts`

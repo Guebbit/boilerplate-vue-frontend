@@ -35,8 +35,8 @@ flowchart TD
 
 Two consequences worth carrying into every call. A rejection is always a problem, so
 `absentIs` and `rethrowUnlessAbsent` can read `status` off it to tell "nothing there" (a 404 on a
-payment read) from a real failure. And `errors[]` is where a machine-readable `code` lives —
-`REAUTH_REQUIRED`, `PAYMENT_DECLINED` — which is what the step-up interceptor and the checkout
+note read) from a real failure. And `errors[]` is where a machine-readable `code` lives —
+`REAUTH_REQUIRED`, `NOTE_NOT_PUBLISHABLE` — which is what the step-up interceptor and a call site's
 error classifier match on, rather than on a status alone.
 
 ## What a write sends: the form-to-wire boundary
@@ -72,9 +72,8 @@ generated route table `contracts/rest.generated/routes.ts`. Auth is not in it: t
 contract, the root `openapi.yaml` and its per-module fragments. This page does not copy either. A
 module's page says which rows it owns.
 
-The live stream is described in [Realtime](../understand/realtime.md) and the observability contract
-(`asyncapi.yaml`); the reads behind the Admin Dashboard are
-rows of the contract (`openapi.yaml`), listed above.
+A live stream is described in [Realtime](../understand/realtime.md) and its contract
+(`asyncapi.yaml`, which declares none until a module adds a stream); every read is a row of the contract (`openapi.yaml`), listed above.
 
 ## Related pages
 

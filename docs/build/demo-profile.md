@@ -5,6 +5,10 @@ audience: [developer]
 
 # The demo profile
 
+::: tip Module names in examples
+This page describes the Cypress apparatus. An example that names a module (`products`, `account`) shows the pattern: use a module your build has, `notes` on every build.
+:::
+
 Run the app against a real, seeded, disposable backend with one command.
 
 ::: tip Mechanism here, domain on its module page
@@ -35,7 +39,7 @@ What each concern maps to:
 | Concern                                        | Where it lives                                                                                              |
 | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | Seeded, deterministic data                     | The backend's own `scenarios/` dataset, seeded at boot and on every restore                                 |
-| Restore between e2e specs                      | `POST /__test/restore` — empties the in-memory database and reseeds the `shop` scenario, in-process         |
+| Restore between e2e specs                      | `POST /__test/restore` — empties the in-memory database and reseeds the default scenario, in-process        |
 | Reading "sent" emails (reset tokens)           | `GET /__test/emails` — in demo mode the mailer records to an outbox instead of SMTP                         |
 | Contract conformance of responses              | `orvalMutator` parses every response through its OpenAPI-derived Zod schema (see [Live E2E](./live-e2e.md)) |
 | Full-stack behaviour (real Redis, real broker) | The **live profile**, unchanged: `npm run test:e2e:live` and the required `test-e2e-live` CI job            |
@@ -52,12 +56,11 @@ What each concern maps to:
 
 Four more doors, for the journeys (see [Tests — Journeys](../reference/tests-e2e.md#journeys-—-stories-that-cross-modules)):
 
-| Need                    | How                                                                                                                                                                                                                                                                    |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Run a background job    | `POST /__test/jobs/reap-orders` (the backend's job lever), after `cy.travel(ms)` moved the clock                                                                                                                                                                       |
-| See a webhook arrive    | The Cypress process hosts a receiver over TLS (the backend's test certificate, `scripts/e2e/tls/`); each demo backend boots with `NODE_WEBHOOK_DEMO_SINK_URL` pointing at its `https://` address and trusts the certificate itself, so a replayed delivery lands there |
-| Sign a provider webhook | The backend's demo secret is known, so a `cy.task` signs `POST /payments/webhook` itself                                                                                                                                                                               |
-| Test the challenge      | A shard booted with the altcha provider on — see [Live E2E — the antibot run](./live-e2e.md#the-antibot-run)                                                                                                                                                           |
+| Need                    | How                                                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Run a background job    | `POST /__test/jobs/reap-orders` (the backend's job lever), after `cy.travel(ms)` moved the clock             |
+| Sign a provider webhook | The backend's demo secret is known, so a `cy.task` signs `POST /payments/webhook` itself                     |
+| Test the challenge      | A shard booted with the altcha provider on — see [Live E2E — the antibot run](./live-e2e.md#the-antibot-run) |
 
 ## Working without any backend
 

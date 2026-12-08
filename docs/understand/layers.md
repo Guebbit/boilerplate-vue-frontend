@@ -17,15 +17,14 @@ There are two axes, and confusing them is the usual source of "where does this g
 
 ## Tiers
 
-| Tier           | Folder               | Knows                                           | Contents                                                                                                      |
-| -------------- | -------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| App            | `src/app`            | this application                                | router, layouts, guards, app views, the navigation                                                            |
-| Registry       | `src/modules.ts`     | which domains are in this build                 | the one file that names every enabled domain                                                                  |
-| Modules        | `src/modules/*`      | one domain each, top to bottom                  | `index.ts` is a module's only public surface                                                                  |
-| Kernel         | `src/kernel`         | that modules exist — never which                | the module registry, slots and the seams siblings reach each other through (`src/kernel/*.ts`)                |
-| UI             | `src/ui`             | the design system, no domain                    | Vuetify theme tokens + icon set, the components built on them, and the confirmation-dialog store              |
-| Infrastructure | `src/infrastructure` | nothing about this app                          | `http/`, `observability/`, `utils/`, `locale-overrides.ts`, plus `session.ts` and `create-sse-client.ts`      |
-| i18n           | `src/i18n`           | nothing about this app, not even infrastructure | the vue-i18n instance, locale load/activate/merge, locale-aware router links — extractable as its own package |
+| Tier     | Folder           | Knows                                           | Contents                                                                                                      |
+| -------- | ---------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| App      | `src/app`        | this application                                | router, layouts, guards, app views, the navigation                                                            |
+| Registry | `src/modules.ts` | which domains are in this build                 | the one file that names every enabled domain                                                                  |
+| Modules  | `src/modules/*`  | one domain each, top to bottom                  | `index.ts` is a module's only public surface                                                                  |
+| Kernel   | `src/kernel`     | that modules exist — never which                | the module registry, slots and the seams siblings reach each other through (`src/kernel/*.ts`)                |
+| UI       | `src/ui`         | the design system, no domain                    | Vuetify theme tokens + icon set, the components built on them, and the confirmation-dialog store              |
+| i18n     | `src/i18n`       | nothing about this app, not even infrastructure | the vue-i18n instance, locale load/activate/merge, locale-aware router links — extractable as its own package |
 
 Dependencies point one way — `i18n → infrastructure → {ui, kernel} → modules → app` (`kernel` never imports `ui`) — and
 `eslint.config.ts`'s `eslint-plugin-boundaries` config enforces it: every file under `src/` is
@@ -46,9 +45,8 @@ Two modules that each need the other are not a dependency pair: either they are 
 of them is holding state that belongs to the other. A cycle anywhere in the `dependsOn` graph fails every
 `npm run lint` — a top-level check in `eslint.config.ts`, `scripts/module-manifest.ts`'s
 `assertAcyclicModuleEdges` — so this is a rule for review at the moment a new edge is proposed, not
-only after the fact. `cart` and `products` once needed each other; the product page's buttons
-now reach it as contributions to a slot instead of imports, so every edge points one way. The
-slot's name is declared by its owner, `products`, in its own `module.ts`; the kernel
+only after the fact. Two modules that needed each other reach one another as contributions to a slot instead of imports, so every edge points one way. A
+slot's name is declared by its owner, in its own `module.ts`; the kernel
 (`src/kernel/slots.ts`) names only the shell's slots and `profile-sections`.
 
 The modules in this build are the folders under `src/modules/`; [the module map](../modules/start.md#the-whole-map)
@@ -56,48 +54,22 @@ draws them, and `tests/cross-cutting/module-map.spec.ts` keeps it true.
 
 `notes` is the odd one: it serves no business at all. It is a small note domain with its own
 screens, store, form, teaching route guard and provide/inject pair: everything that exists to show
-the shape of a module rather than to run a shop. A module rather than part of the app shell
+the shape of a module rather than to run a business. A module rather than part of the app shell
 precisely because that makes it deletable in one `rm -rf` plus one line, which is the first thing
 anyone starting a real project from this repo should do once they have their own domain.
 
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 40, 'rankSpacing': 50}}}%%
 flowchart LR
-    orders --> cart
-    orders --> delivery
-    orders --> payments
-    orders --> returns
-    cart --> account
-    cart --> delivery
-    cart --> payments
-    cart --> products
-    wishlist --> products
-    wishlist --> cart
-    inventory --> products
-    inventory --> delivery
-    stock-alerts --> products
-    account --> users
-
-    api-keys:::leaf
     notes:::leaf
-    locales:::leaf
-    notifications:::leaf
-    observability:::leaf
-    shop-tasks:::leaf
-    stats:::leaf
-    tasks:::leaf
-    webhooks:::leaf
 
     classDef leaf fill:#f1f5f9,stroke:#94a3b8,color:#111827;
 ```
 
-Read an arrow as "imports from, through the target's barrel". `orders → payments` because
-checkout settles a payment; `wishlist → products` because the saved lines are joined to their product records;
-`cart → account` because the signed-in cart picks a delivery address.
-Nothing points back, which is what keeps the graph a DAG.
+Read an arrow as "imports from, through the target's barrel". In this notes-only example `notes` imports no sibling. Nothing points back, which is what keeps the graph a DAG.
 
 ::: tip This list goes stale
-It is a snapshot of `src/modules.ts`, and that file is the only authority. `npm run test:unit`
+The graph is a notes-only example; the module map (`src/modules.ts`) is the only authority. `npm run test:unit`
 covers the registry's validation, not this paragraph — if the two disagree, the code is right.
 :::
 
@@ -136,23 +108,22 @@ flowchart TD
 
 ## Quick map
 
-| Layer                  | Folder(s)                                                                                                                                                              | Main job                                                                                                                                                                                                                                                                                                                    |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Views                  | `src/app/views/`, `src/modules/*/views/`                                                                                                                               | template rendering, user events, layout                                                                                                                                                                                                                                                                                     |
-| Module composables     | `src/modules/*/composables/`                                                                                                                                           | domain-scoped logic, form handling                                                                                                                                                                                                                                                                                          |
-| Infrastructure helpers | `src/infrastructure/utils/`                                                                                                                                            | cross-domain helpers: formatters, errors, uploads, images, logger                                                                                                                                                                                                                                                           |
-| i18n runtime           | `src/i18n/`, `src/infrastructure/locale-overrides.ts`                                                                                                                  | the vue-i18n instance and locale loading (`index.ts`), the locale-prefixed router locations (`router-link.ts`) — extractable, no imports into the rest of the app; the language manifest and the API-stored overrides (`locale-overrides.ts`) stay behind, since they call the generated `@api` client                      |
-| Stores                 | `src/infrastructure/session.ts`, `src/modules/account/stores/credential.ts`, `src/infrastructure/observability/store.ts`, `src/ui/dialog.ts`, `src/modules/*/store.ts` | global reactive state, API orchestration                                                                                                                                                                                                                                                                                    |
-| Generated client       | `contracts/rest.generated/index.ts`, `contracts/rest.generated/schemas.zod.ts`                                                                                         | typed axios functions + Zod schemas (DO NOT edit)                                                                                                                                                                                                                                                                           |
-| HTTP layer             | `src/infrastructure/http/`                                                                                                                                             | axios instance (`client.ts`), interceptors and error shaping (`interceptors.ts`), the step-up (`step-up.ts`; the 401 replay is the account credential's `onUnauthorized`), contract validation (`validate.ts`), problem-details readers (`envelope.ts`), the orval mutator and the barrel (`index.ts`), response-schema map |
-| Design system          | `src/ui/vuetify/`                                                                                                                                                      | theme tokens, component defaults, lucide icon set                                                                                                                                                                                                                                                                           |
-| Shared components      | `src/ui/molecules/`, `src/ui/organisms/`                                                                                                                               | domain-agnostic components, placed here by consumer count                                                                                                                                                                                                                                                                   |
-| Layouts                | `src/app/layouts/`                                                                                                                                                     | page shell components                                                                                                                                                                                                                                                                                                       |
-| App shell components   | `src/app/components/`                                                                                                                                                  | navigation and the language switcher — they know this app's domains and locales, not a design system                                                                                                                                                                                                                        |
-| Router                 | `src/app/router/`, `src/app/guards/`, `src/modules/*/routes.ts`, `src/modules.ts`                                                                                      | navigation, locale prefix, guards                                                                                                                                                                                                                                                                                           |
-| Locales                | `src/locales/` (shared), `src/modules/*/locales/` (per domain)                                                                                                         | vue-i18n message files, deep-merged per locale at boot                                                                                                                                                                                                                                                                      |
-| Styles                 | `src/styles/`                                                                                                                                                          | global CSS (layer order, fonts)                                                                                                                                                                                                                                                                                             |
-| Types                  | `src/types/`                                                                                                                                                           | shared TS types, re-exports from `@api`                                                                                                                                                                                                                                                                                     |
+| Layer                  | Folder(s)                                                                         | Main job                                                                                                                                                                                                                                                                                                                    |
+| ---------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Views                  | `src/app/views/`, `src/modules/*/views/`                                          | template rendering, user events, layout                                                                                                                                                                                                                                                                                     |
+| Module composables     | `src/modules/*/composables/`                                                      | domain-scoped logic, form handling                                                                                                                                                                                                                                                                                          |
+| Infrastructure helpers | `src/infrastructure/utils/`                                                       | cross-domain helpers: formatters, errors, uploads, images, logger                                                                                                                                                                                                                                                           |
+| i18n runtime           | `src/i18n/`, `src/infrastructure/locale-overrides.ts`                             | the vue-i18n instance and locale loading (`index.ts`), the locale-prefixed router locations (`router-link.ts`) — extractable, no imports into the rest of the app; the language manifest and the API-stored overrides (`locale-overrides.ts`) stay behind, since they call the generated `@api` client                      |
+| Generated client       | `contracts/rest.generated/index.ts`, `contracts/rest.generated/schemas.zod.ts`    | typed axios functions + Zod schemas (DO NOT edit)                                                                                                                                                                                                                                                                           |
+| HTTP layer             | `src/infrastructure/http/`                                                        | axios instance (`client.ts`), interceptors and error shaping (`interceptors.ts`), the step-up (`step-up.ts`; the 401 replay is the account credential's `onUnauthorized`), contract validation (`validate.ts`), problem-details readers (`envelope.ts`), the orval mutator and the barrel (`index.ts`), response-schema map |
+| Design system          | `src/ui/vuetify/`                                                                 | theme tokens, component defaults, lucide icon set                                                                                                                                                                                                                                                                           |
+| Shared components      | `src/ui/molecules/`, `src/ui/organisms/`                                          | domain-agnostic components, placed here by consumer count                                                                                                                                                                                                                                                                   |
+| Layouts                | `src/app/layouts/`                                                                | page shell components                                                                                                                                                                                                                                                                                                       |
+| App shell components   | `src/app/components/`                                                             | navigation and the language switcher — they know this app's domains and locales, not a design system                                                                                                                                                                                                                        |
+| Router                 | `src/app/router/`, `src/app/guards/`, `src/modules/*/routes.ts`, `src/modules.ts` | navigation, locale prefix, guards                                                                                                                                                                                                                                                                                           |
+| Locales                | `src/locales/` (shared), `src/modules/*/locales/` (per domain)                    | vue-i18n message files, deep-merged per locale at boot                                                                                                                                                                                                                                                                      |
+| Styles                 | `src/styles/`                                                                     | global CSS (layer order, fonts)                                                                                                                                                                                                                                                                                             |
+| Types                  | `src/types/`                                                                      | shared TS types, re-exports from `@api`                                                                                                                                                                                                                                                                                     |
 
 ## Where a component's logic goes
 
@@ -177,7 +148,7 @@ Reading them as one is the usual source of confusion.
 
 The payoff is not tidiness. A call sitting one step out is testable without mounting anything,
 reusable by a second component, and mockable in one place — `persistLocalePreference` in
-`modules/account/locale-preference.ts` is the reference case, five unit tests and no component in sight.
+a locale-preference file is the reference case, five unit tests and no component in sight.
 
 ### The corollary that trips people up
 
@@ -194,10 +165,10 @@ instead of two.
 `AppNavigation.vue` is 466 lines and that is fine — all of it is shell assembly (collecting the
 registry, filtering by `canAccess`, the `hasRoute` guards, the theme toggle, drawer state). A
 container is _allowed_ to know many things. When one gets genuinely unwieldy the release valve is a
-composable beside it — the shape `useAdminObservability` already has — never props and emits.
+composable beside it — the shape a fork's `useAdminObservability` has in core — never props and emits.
 
 `defineEmits` is ordinary here too — a form card's `submit`, a challenge's `solved` — but it also
-carries one thing more specific: a **domain component crossing a module boundary**. `PaymentPanel`
+carries one thing more specific: a **domain component crossing a module boundary**. A fork's `PaymentPanel`
 and `ShipmentPanel` are the case to read for that: the emit _is_ the published language — the panel
 says "a payment happened" and the order page decides what that means, neither side learning the
 other's store.
@@ -210,7 +181,7 @@ A call to the generated client has two homes, and one question picks between the
 > deduplicated, or be invalidated by a write.
 
 - **Yes: the module's `store.ts`**, through the toolkit and WITH a `key`. A write to a cached
-  resource lives there too. `fetchTranslationLocales` in the products store is the case to read.
+  resource lives there too. a store's own translation reads are the case to read.
 - **No: a composable.** The state belongs to one mounted instance: a debounced search, an
   advisory check, a preview, a panel mounted twice. Calling `@api` directly is legal here
   (Composable → Client in the diagram above, for one-shot calls only).

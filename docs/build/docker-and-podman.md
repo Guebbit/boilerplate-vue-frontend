@@ -68,7 +68,7 @@ inside the backend's own network.
 
 To run the pair, start the **backend** stack first (it owns the API, Alloy and Umami this app points at),
 then this one. What has to line up on the backend's side: its CORS allowlist must include this app's origin, its
-cookies must be sent with `withCredentials: true` (the session mode is the backend's `jwt` or `cookie` setting; see [Security](../understand/security.md)), and its host ports stay in `3000–3099`.
+cookies must be sent with `withCredentials: true` (the session mode of a cookie sign-in; a bearer credential needs none, see [Security](../understand/security.md)), and its host ports stay in `3000–3099`.
 
 Keeping the two host-port blocks disjoint (`8080–8099` here, `3000–3099` there) is what lets both
 be up at once — the full map lives in

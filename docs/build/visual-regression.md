@@ -61,18 +61,7 @@ Screens that are genuinely looked at beat a crowd that is rubber-stamped. The ru
 
 The same argument settles what has **no** photograph: reflow at 320 px (WCAG 1.4.10) and landscape overflow are invariants, and an assertion that nothing scrolls sideways beats a picture of it — those are the [layout sweep's](./layout-sweep.md) job. A phone photograph exists only where a layout family changes shape on a phone, and the table below is the list: the pull-request review keeps it, not a coverage spec.
 
-| Screen                                                                        | Owner           | Viewports      | Layout family it stands for            |
-| ----------------------------------------------------------------------------- | --------------- | -------------- | -------------------------------------- |
-| `login`                                                                       | `account`       | desktop, phone | centred narrow form at full width      |
-| `login, 2FA challenge`                                                        | `account`       | desktop        | second step                            |
-| `profile, 2FA panel off`, `profile, 2FA backup codes`                         | `account`       | desktop        | settings card, modal over a page       |
-| `list`, `detail`, `published`                                                 | `notes`         | desktop        | list and detail of the template module |
-| `users-list`                                                                  | `users`         | desktop        | admin data table                       |
-| `locales-list`, `locales-dictionary`, `locale-entries`, `entity-translations` | `locales`       | desktop        | admin tables, wide matrix, tabbed form |
-| `admin-dashboard`                                                             | `observability` | desktop        | KPI tiles, dense numbers               |
-| `realtime-playground`                                                         | `observability` | desktop        | live-updating panels                   |
-
-That is 15 images, 14 desktop and 1 phone.
+`notes` holds three baselines (the list, the detail and the published view, in `src/modules/notes/tests/e2e/__snapshots__/`); each module keeps its own next to its spec.
 
 ## Phone, tablet and dark baselines
 
@@ -106,13 +95,13 @@ flowchart TB
 Beside the spec that takes them:
 
 ```
-src/modules/account/tests/e2e/
-  account.visual.cy.ts
-  __snapshots__/login.desktop.png
-  __snapshots__/login.phone.png
+src/modules/<module>/tests/e2e/
+  <module>.visual.cy.ts
+  __snapshots__/<screen>.desktop.png
+  __snapshots__/<screen>.phone.png
 ```
 
-`cy.compareSnapshot()` resolves the directory from `Cypress.spec.relative`, so nothing is configured per module — a new module's baseline, once recorded by update mode, lands in the right place by existing. **The point is deletion**: `rm -rf src/modules/products` takes its photographs with it, where a central folder would be left holding a picture of a screen the app no longer serves and nothing would ever notice.
+`cy.compareSnapshot()` resolves the directory from `Cypress.spec.relative`, so nothing is configured per module — a new module's baseline, once recorded by update mode, lands in the right place by existing. **The point is deletion**: `rm -rf src/modules/notes` takes its photographs with it, where a central folder would be left holding a picture of a screen the app no longer serves and nothing would ever notice.
 
 Diffs go the other way, to `reports/visual-diff/` — one gitignored folder, because a diff is throwaway output of a failed run and CI uploads it from one place.
 
@@ -191,7 +180,7 @@ any other Cypress run using those ports.
 From a worktree the backend sits at no fixed relative path, so `BACKEND_PATH` names the committed backend checkout explicitly. The engine is rootless podman (`podman` for `docker`), and `rm -f` can take over a minute to tear down: prove the ports are free before the next run.
 
 ```bash
-IMAGE=cypress/included:15.21.2@sha256:ed569d6dd485deec4aed62269687c166c34d0fb78153d90b694d9b044a1a9450   # the digest pinned in visual.yml
+IMAGE=cypress/included:15.21.1@sha256:8d874a8e5457459c7b8f185f797e46c299f7d0584c9fbda0b0ca23b3e85be749   # the digest pinned in visual.yml
 docker run -d --name visual \
   -v "$PWD:/src/frontend:ro" -v "$BACKEND_PATH:/src/backend:ro" \
   --entrypoint sleep "$IMAGE" infinity
@@ -230,7 +219,7 @@ what the backend's CORS list expects.
 ### What varies between two runs of an unchanged app
 
 A screen that shows a value minted per run — an id created at boot, a date relative to today, a
-freshly random backup code, a live counter or a clock — cannot be compared as it stands. `sweepVisual`'s `redact` option
+freshly random code, a live counter or a clock — cannot be compared as it stands. `sweepVisual`'s `redact` option
 replaces those elements' text with one fixed placeholder before the photograph. Replaced, not
 hidden: a hidden table cell still sizes its column by the text inside it.
 

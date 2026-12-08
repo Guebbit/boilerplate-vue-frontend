@@ -5,6 +5,10 @@ audience: [developer]
 
 # Live E2E: the recipe
 
+::: tip Module names in examples
+This page describes the Cypress apparatus. An example that names a module (`products`, `account`) shows the pattern: use a module your build has, `notes` on every build.
+:::
+
 Part of [Live E2E](./live-e2e.md): the exact commands that bring the backend stack up for a live run.
 
 ## The recipe
@@ -95,7 +99,7 @@ export NODE_LEGAL_COUNTRY=IT
 export NODE_MAIL_TRANSPORT=smtp NODE_SMTP_HOST=127.0.0.1 NODE_SMTP_PORT=1025 \
        NODE_SMTP_REQUIRE_TLS=false NODE_SMTP_USER=e2e NODE_SMTP_PASS=e2e NODE_SMTP_SENDER='E2E <noreply@example.com>'
 
-# Volume budgets (see below). The `e2e:live` entry raises the rest while it builds the shop, except the budgets a live spec reads for real.
+# Volume budgets (see below). The `e2e:live` entry raises the rest while it builds the default scenario, except the budgets a live spec reads for real.
 export NODE_RATE_LIMIT_MAX=100000 NODE_AUTH_RATE_LIMIT_MAX=1000 NODE_AUTH_RATE_LIMIT_ADDRESS_MAX=1000 \
        NODE_SIGNUP_RATE_LIMIT_MAX=1000 NODE_RESET_RATE_LIMIT_MAX=1000
 
@@ -104,7 +108,7 @@ export NODE_RATE_LIMIT_MAX=100000 NODE_AUTH_RATE_LIMIT_MAX=1000 NODE_AUTH_RATE_L
 export NODE_RATE_LIMIT_REDIS_URL=redis://127.0.0.1:6379
 
 npm run host -- db:sync -- --prune  # migrate
-npm run host -- e2e:live            # the backend, marked as an e2e run; builds the shop, then listens (needs the workers below to drain its jobs)
+npm run host -- e2e:live            # the backend, marked as an e2e run; builds the default scenario, then listens (needs the workers below to drain its jobs)
 npm run host -- e2e:worker      # in a second terminal: takes the jobs the backend publishes to RabbitMQ (own port 3010)
 npm run host -- e2e:worker:heavy # a third: the heavy role (image digest, data export), own port 3011
 ```
@@ -131,7 +135,7 @@ Run `npm run check` alongside it when the pair has moved — a forked contract m
 
 ### Raise the volume budgets, or the suite fails halfway through
 
-The backend ships `NODE_RATE_LIMIT_MAX=100` per minute per IP — sized for a person browsing. This suite is not a person: 85 specs drive real page loads, real logins and real uploads from one address, and `uploads.cy.ts` alone clears 100 requests a minute on its own. Past the budget the API answers **429**, the app bounces to `/login`, and the failure reads as "login is broken" rather than "we ran out of allowance". That is a genuinely expensive hour of debugging, because every assertion downstream fails for a reason unrelated to what it was testing.
+The backend ships `NODE_RATE_LIMIT_MAX=100` per minute per IP — sized for a person browsing. This suite is not a person: 85 specs drive real page loads, real logins and real uploads from one address, and a single spec alone can clear 100 requests a minute. Past the budget the API answers **429**, the app bounces to `/login`, and the failure reads as "login is broken" rather than "we ran out of allowance". That is a genuinely expensive hour of debugging, because every assertion downstream fails for a reason unrelated to what it was testing.
 
 The recipe raises exactly the volume buckets: the global one (`100000` — `1000` a minute still gave 429s on login), the credential pair (per account named, per address calling), signup and password reset. They are separate buckets, so raising only the first just moves which of them the suite trips over. Only FAILED credential attempts spend the credential budgets, which is why a suite that signs in correctly on every spec still gets through. Payments, invoicing and returns stay at their defaults. Do not raise any of these in a deployed environment — the small credential budget is what makes password guessing expensive, and the buckets are deliberately decoupled so that widening one never widens the other (see `boilerplate-node-backend/src/infrastructure/http/middlewares/rate-limit.ts`).
 
@@ -139,12 +143,11 @@ The variables go in front of `compose:restart` when the backend runs in its cont
 
 The counters reset on every restore only when they live in Redis (`NODE_RATE_LIMIT_REDIS_URL`, step 2). Without it they sit in the backend process's memory, where the restore clears them only for the `e2e:live` entry; the antibot entry's command reseed cannot reach them at all. CI sets the URL job-wide.
 
-This covers the BROWSER's traffic. The `e2e:live` backend builds the shop inside its own process, so it also raises every other budget while it does, except the ones a live spec reads for real (`LIVE_SPEC_BUDGETS`, with the specs that need each, in `boilerplate-node-backend/scenarios/rate-limits.ts`). The antibot entry's backend is `e2e:serve`, and its seed runs in a process that counts in its own memory, so it neither spends a real visitor's allowance nor inherits what one already spent.
+This covers the BROWSER's traffic. The `e2e:live` backend builds the default scenario inside its own process, so it also raises every other budget while it does, except the ones a live spec reads for real (`LIVE_SPEC_BUDGETS`, with the specs that need each, in the backend's live rate-limit exclusions). The antibot entry's backend is `e2e:serve`, and its seed runs in a process that counts in its own memory, so it neither spends a real visitor's allowance nor inherits what one already spent.
 
 ### Why `test:e2e:live` runs on Chromium, not Cypress' default Electron
 
-`uploads.cy.ts`'s upload-and-wait-for-the-server-image cases (`Product edit`, `Product create`,
-`User create`, `Signup`, `Live backend`) crash the bundled Electron browser outright on at least one
+An upload-and-wait-for-the-server-image case crashes the bundled Electron browser outright on at least one
 Linux host — a deterministic `trap invalid opcode` in the Electron binary itself (confirmed by
 running the spec alone, repeatedly, at the identical offset every time), not a timeout, a memory
 leak, or anything in this app's own code. Real Chromium runs the same interaction without crashing.
