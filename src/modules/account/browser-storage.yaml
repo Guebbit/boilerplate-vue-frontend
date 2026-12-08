@@ -1,0 +1,9 @@
+# What this module leaves in a visitor's browser. Joined with the shell's rows by `npm run regenerate`;
+# the format is described in `shared/rules/browser-storage.yaml`.
+items:
+    rememberMe:
+        name: rememberMe
+        setter: frontend
+        kind: cookie
+        necessity: necessary
+        group: sign-in

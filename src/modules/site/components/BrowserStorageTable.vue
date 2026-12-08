@@ -17,8 +17,9 @@ export default {
  * replaces the placeholder above it. The purpose and lifetime cells are translation keys, which
  * admins can override at runtime like any other text.
  *
- * Owns the shell's own rows. Every other row belongs to the module that sets it, and arrives as a
- * `<tbody>` through the `privacy-storage` slot, so a build without that module lists nothing of it.
+ * Owns the shell's own rows (`shared/rules/browser-storage.yaml`). Every other row belongs to the
+ * module that sets it, and arrives as a `<tbody>` through the `privacy-storage` slot, so a build
+ * without that module lists nothing of it.
  */
 import { useI18n } from 'vue-i18n';
 import { browserStorageFor, type BrowserStorageItem } from '@/infrastructure/browser-storage.ts';
@@ -34,26 +35,13 @@ import { vFocusableScroll } from '@/ui/directives/focusable-scroll';
 const { t } = useI18n();
 
 /**
- * The ids the shell itself sets: theme, consent, tours, the stale-deploy reload guard and the two
- * tracker switches.
- */
-const SHELL_ITEMS: ReadonlySet<BrowserStorageItem['id']> = new Set([
-    'themePreference',
-    'analyticsConsent',
-    'toursSeen',
-    'staleDeployReloaded',
-    'umamiDisabled',
-    'faroNavigation'
-]);
-
-/**
  * The shell's items this deployment can hold: an item tied to analytics or crash reports is left
  * out when the site configured neither, so the page never lists a cookie the site cannot set.
  */
 const items: BrowserStorageItem[] = browserStorageFor({
     analytics: isAnalyticsConsentEnabled(),
     faro: readFaroConfig() !== undefined
-}).filter((item) => SHELL_ITEMS.has(item.id));
+}).filter((item) => item.owner === 'shell');
 
 /**
  * The rows the other modules contribute, one `<tbody>` each.

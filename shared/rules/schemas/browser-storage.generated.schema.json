@@ -2,14 +2,6 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
-        "order": {
-            "minItems": 1,
-            "type": "array",
-            "items": {
-                "type": "string",
-                "pattern": "^[a-z][\\dA-Za-z]*$"
-            }
-        },
         "items": {
             "type": "object",
             "propertyNames": {
@@ -35,16 +27,20 @@
                         "type": "string",
                         "enum": ["necessary", "consent"]
                     },
+                    "group": {
+                        "type": "string",
+                        "enum": ["sign-in", "choices", "cart", "consent"]
+                    },
                     "when": {
                         "type": "string",
                         "enum": ["analytics", "faro"]
                     }
                 },
-                "required": ["name", "setter", "kind", "necessity"],
+                "required": ["name", "setter", "kind", "necessity", "group"],
                 "additionalProperties": false
             }
         }
     },
-    "required": ["order", "items"],
+    "required": ["items"],
     "additionalProperties": false
 }

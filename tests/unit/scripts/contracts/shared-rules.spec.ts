@@ -3,7 +3,7 @@
  * `shared/rules/` obeys its schema, and the browser-storage merge refuses each way the backend's
  * cookie list and the frontend's display order can disagree.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { buildBrowserStorage } from '../../../../scripts/contracts/shared-rules/browser-storage';
@@ -23,12 +23,11 @@ describe('the registry', () => {
         expect(() => load(rule.source, rule.schema)).not.toThrow();
     });
 
-    it('lists the four rules, so an emptied registry cannot pass', () => {
+    it('lists the three rules, so an emptied registry cannot pass', () => {
         expect(Object.keys(SHARED_RULES).toSorted()).toEqual([
             'browser-storage',
             'copy-terms',
-            'static-pages',
-            'tours'
+            'static-pages'
         ]);
     });
 
@@ -68,70 +67,130 @@ const cookie = (name: string) => ({
     necessity: 'necessary' as const
 });
 
-/** One frontend row. */
-const stored = (name: string) => ({
+/** One frontend row, in a group. */
+const stored = (name: string, group: 'sign-in' | 'choices' | 'cart' | 'consent' = 'choices') => ({
     name,
     setter: 'frontend' as const,
     kind: 'localStorage' as const,
-    necessity: 'necessary' as const
+    necessity: 'necessary' as const,
+    group
 });
 
 describe('buildBrowserStorage', () => {
     const synced = { cookies: { session: cookie('__Host-session') } };
-    const own = { order: ['session', 'cart'], items: { cart: stored('cart') } };
+    // `sign-in` and `choices` each hold a shell row AND a module row, so the order inside a group is exercised.
+    const shell = {
+        items: {
+            theme: stored('theme'),
+            shellKey: stored('shellKey', 'sign-in'),
+            consent: stored('consent', 'consent')
+        }
+    };
+    const modules = {
+        cart: {
+            items: { guestCart: stored('guestCart', 'cart'), cartHint: stored('cartHint') }
+        },
+        'admin-key': { items: { adminKey: stored('app:admin-key', 'sign-in') } }
+    };
 
-    it('merges both sources in the declared order', () => {
-        const { items, names } = buildBrowserStorage(own, synced);
+    it('lists the groups in order, and inside one the backend, then the shell, then each module', () => {
+        const { items, names } = buildBrowserStorage(shell, modules, synced);
 
-        expect(items.map(({ id }) => id)).toEqual(['session', 'cart']);
-        expect(names).toEqual({ session: '__Host-session', cart: 'cart' });
+        expect(items.map(({ id }) => id)).toEqual([
+            'session',
+            'shellKey',
+            'adminKey',
+            'theme',
+            'cartHint',
+            'guestCart',
+            'consent'
+        ]);
+        expect(names).toMatchObject({ session: '__Host-session', guestCart: 'guestCart' });
     });
 
-    it('fails when the backend adds a cookie the order has no place for', () => {
+    it('names who lists each row', () => {
+        const { items } = buildBrowserStorage(shell, modules, synced);
+
+        expect(items.map(({ id, owner }) => [id, owner])).toEqual([
+            ['session', 'backend'],
+            ['shellKey', 'shell'],
+            ['adminKey', 'admin-key'],
+            ['theme', 'shell'],
+            ['cartHint', 'cart'],
+            ['guestCart', 'cart'],
+            ['consent', 'shell']
+        ]);
+    });
+
+    it("drops a module's rows with the module", () => {
+        const { items } = buildBrowserStorage(shell, { cart: modules.cart }, synced);
+
+        expect(items.map(({ id }) => id)).not.toContain('adminKey');
+        expect(items.map(({ id }) => id)).toContain('guestCart');
+    });
+
+    it('places a cookie the backend adds without being told where', () => {
         const grown = { cookies: { ...synced.cookies, extra: cookie('extra') } };
 
-        expect(() => buildBrowserStorage(own, grown)).toThrow(/no place for extra/);
-    });
-
-    it('fails when the order lists an id nothing defines', () => {
-        expect(() =>
-            buildBrowserStorage({ ...own, order: [...own.order, 'ghost'] }, synced)
-        ).toThrow(/ghost, which has no row/);
-    });
-
-    it('fails when the order lists an id twice', () => {
-        expect(() =>
-            buildBrowserStorage({ ...own, order: [...own.order, 'cart'] }, synced)
-        ).toThrow(/cart twice/);
+        expect(buildBrowserStorage(shell, modules, grown).items.map(({ id }) => id)).toContain(
+            'extra'
+        );
     });
 
     it('fails when an own row reuses a backend id', () => {
-        const clash = { ...own, items: { ...own.items, session: stored('other') } };
+        const clash = { items: { session: stored('other') } };
 
-        expect(() => buildBrowserStorage(clash, synced)).toThrow(
+        expect(() => buildBrowserStorage(clash, modules, synced)).toThrow(
             /session is also a backend cookie/
         );
     });
 
-    it('fails when two rows share a stored name', () => {
-        const twin = { ...own, items: { cart: stored('__Host-session') } };
+    it('fails when a module redeclares a shell row, naming both', () => {
+        expect(() =>
+            buildBrowserStorage(shell, { cart: { items: { theme: stored('other') } } }, synced)
+        ).toThrow(/theme is declared by both shell and cart/);
+    });
 
-        expect(() => buildBrowserStorage(twin, synced)).toThrow(/share a stored name/);
+    it('fails when two rows share a stored name', () => {
+        const twin = { items: { cart: stored('__Host-session') } };
+
+        expect(() => buildBrowserStorage(twin, {}, synced)).toThrow(/share a stored name/);
+    });
+
+    it('is refused by the schema for a group it does not know, or a row with none', () => {
+        const row = stored('x');
+
+        expect(
+            browserStorageSchema.safeParse({ items: { x: { ...row, group: 'misc' } } }).success
+        ).toBe(false);
+        expect(
+            browserStorageSchema.safeParse({ items: { x: { ...row, group: undefined } } }).success
+        ).toBe(false);
     });
 });
 
 describe('the real inventory', () => {
     const backend = load('contracts/cookies.yaml', syncedCookiesSchema);
-    const frontend = load('shared/rules/browser-storage.yaml', browserStorageSchema);
+    const shell = load('shared/rules/browser-storage.yaml', browserStorageSchema);
+    // Every module of this tier that declares rows, read the way the generator reads them.
+    const declared = Object.fromEntries(
+        readdirSync('src/modules')
+            .filter((module) => existsSync(`src/modules/${module}/browser-storage.yaml`))
+            .map((module) => [
+                module,
+                load(`src/modules/${module}/browser-storage.yaml`, browserStorageSchema)
+            ])
+    );
 
-    it('places every backend cookie, and there is at least one', () => {
+    it('builds without a refusal, with every backend cookie and every module row in it', () => {
         const ids = Object.keys(backend.cookies);
+        const built = buildBrowserStorage(shell, declared, backend);
+        const moduleIds = Object.values(declared).flatMap(({ items }) => Object.keys(items));
 
         expect(ids.length).toBeGreaterThan(0);
-        expect(frontend.order).toEqual(expect.arrayContaining(ids));
-    });
-
-    it('builds without a refusal', () => {
-        expect(() => buildBrowserStorage(frontend, backend)).not.toThrow();
+        expect(moduleIds.length).toBeGreaterThan(0);
+        expect(built.items.map(({ id }) => id)).toEqual(
+            expect.arrayContaining([...ids, ...moduleIds])
+        );
     });
 });

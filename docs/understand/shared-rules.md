@@ -37,22 +37,28 @@ flowchart LR
 | ----------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------- |
 | `shared/rules/browser-storage.yaml` | `src/infrastructure/browser-storage.generated.ts` | `browser-storage.ts` (names and items)                                           |
 | `shared/rules/static-pages.yaml`    | `src/infrastructure/static-pages.generated.ts`    | `static-pages.ts`                                                                |
-| `shared/rules/tours.yaml`           | `src/app/tours/tours.generated.ts`                | `app/tours/catalogue.ts`                                                         |
 | `shared/rules/copy-terms.yaml`      | `tests/support/copy-terms.generated.ts`           | `tests/cross-cutting/copy-style.spec.ts` (the words the copy avoids, per locale) |
 
 Not data on purpose: the route table (73 routes; the router would have to be rebuilt from data plus
 a component map) and the theme palette. Both wait for a second frontend that needs them.
 
-## Browser storage: two sources, one order
+## Browser storage: three sources, grouped
 
-The inventory merges two files. The backend's cookies arrive as `contracts/cookies.yaml`
-(`sync:frontend` copies it; never edit it here). This repo's own items and the display order are in
-`shared/rules/browser-storage.yaml`.
+The inventory merges three sources. The backend's cookies arrive as `contracts/cookies.yaml`
+(`sync:frontend` copies it; never edit it here). The shell's own items are in
+`shared/rules/browser-storage.yaml`. Each module declares the items it sets in its own
+`src/modules/<module>/browser-storage.yaml`, in the same format, and the generator reads every one
+that exists: a build without the module has none of its rows.
 
-`order` lists **every** id. The build fails when the backend adds a cookie the order has no place
-for, when an id is listed twice or has no row, when an own row reuses a backend id, or when two rows
-share a stored name. Purpose and lifetime texts are not in either file: they are translation keys
-under `browser-storage.rows.<id>`.
+There is no central order list. A row names a `group`: `sign-in`, `choices`, `cart` or `consent`,
+listed in that order. Inside a group the backend's cookies come first (they are all `sign-in`),
+then the shell's rows, then each module's by folder name, each in file order. Every row carries
+its `owner` (`backend`, `shell` or the module folder), and a module's privacy-table component lists
+the rows whose owner is itself, so no component keeps a list of ids.
+
+The build fails when an id is declared by two sources, when an own row reuses a backend id, or when
+two rows share a stored name. Purpose and lifetime texts are not in any file: they are translation
+keys under `browser-storage.rows.<id>`.
 
 The synced file is read through a loose schema (`syncedCookiesSchema`): the backend owns the rest of
 each row. It accepts only `necessity: necessary` and `setter: backend`, because the frontend's table

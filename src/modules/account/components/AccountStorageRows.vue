@@ -21,26 +21,12 @@ import { useCredentialStore } from '../stores/credential.ts';
 const { t } = useI18n();
 
 /**
- * The ids this module sets.
+ * The account's rows: its own `browser-storage.yaml` and every cookie the backend sets, which
+ * are the session and sign-in cookies.
  */
-const ACCOUNT_ITEMS: ReadonlySet<BrowserStorageItem['id']> = new Set([
-    'session',
-    'isAuth',
-    'rememberMe',
-    'device',
-    'oauthState',
-    'oauthVerifier',
-    'oauthContinue',
-    'oauthLocale',
-    'oauthLink',
-    'oauthMfaChallenge',
-    'oauthDeletionChallenge'
-]);
-
-/**
- * The account's rows, in the order the shared inventory lists them.
- */
-const items = BROWSER_STORAGE_ITEMS.filter((item) => ACCOUNT_ITEMS.has(item.id));
+const items = BROWSER_STORAGE_ITEMS.filter(
+    (item) => item.owner === 'account' || item.owner === 'backend'
+);
 
 /**
  * The deployment's stated session lifetimes, which come from its public config.

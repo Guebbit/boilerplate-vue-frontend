@@ -179,6 +179,24 @@ export interface AppTourStep {
 }
 
 /**
+ * What a module says about a tour it owns: the shell's catalogue (`app/tours/catalogue.ts`) reads
+ * it to decide whether the tour has been seen and whether it opens by itself.
+ * @see docs/understand/tours.md
+ */
+export interface AppTourDefinition {
+    /**
+     * Bumping it shows the tour once more to everyone: the seen record is keyed by it.
+     */
+    version: number;
+
+    /**
+     * Opens by itself after the first sign-in on a browser. Only the shell's `welcome` does; page
+     * tours open from their "?" button or `?tour=` and never on their own.
+     */
+    auto?: boolean;
+}
+
+/**
  * One thing a module does, as the Home page's development panel lists it.
  */
 export interface AppDevelopmentLine {
@@ -278,6 +296,12 @@ export interface AppModule {
      * none.
      */
     tours?: AppTourStep[];
+
+    /**
+     * The tours this domain owns, by id: their version and whether they open by themselves. A tour
+     * the module has steps for but does not own (the shell's `welcome`) is not listed.
+     */
+    tourDefinitions?: Record<string, AppTourDefinition>;
 
     /**
      * Components this domain contributes to slots another module owns. The owner declares the slot's name:
@@ -478,6 +502,17 @@ const mergeDeclared = <TValue>(
  */
 export const collectModuleAuditTargets = (appModules: AppModule[]): Record<string, string> =>
     mergeDeclared(appModules, (appModule) => appModule.auditTargets, 'Audit target type');
+
+/**
+ * Merge every enabled module's tour definitions, by tour id.
+ *
+ * @param appModules - the enabled module list
+ * @throws {Error} when two modules declare the same tour: one would silently shadow the other.
+ */
+export const collectModuleTourDefinitions = (
+    appModules: AppModule[]
+): Record<string, AppTourDefinition> =>
+    mergeDeclared(appModules, (appModule) => appModule.tourDefinitions, 'Tour');
 
 /**
  * Collect every enabled module's audit flags, in module order.

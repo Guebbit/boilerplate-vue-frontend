@@ -57,8 +57,8 @@ describe('trackedTargets', () => {
 
 describe('allowed', () => {
     it('accepts a generated file whichever tail of its path is spelled', () => {
-        expect(allowed('tours.generated.ts')).toBe(true);
-        expect(allowed('src/app/tours/tours.generated.ts')).toBe(true);
+        expect(allowed('static-pages.generated.ts')).toBe(true);
+        expect(allowed('src/infrastructure/static-pages.generated.ts')).toBe(true);
     });
 
     it('accepts a directory on the way to an allowlisted prefix', () => {
