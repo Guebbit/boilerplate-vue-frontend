@@ -10,7 +10,13 @@ import { defineComponent, h } from 'vue';
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { axeViolations } from '../../support/unit/axe.ts';
-import { isKnownTour, stepsOfTour, TOURS, visibleSteps } from '@/app/tours/catalogue.ts';
+import {
+    catalogueOf,
+    isKnownTour,
+    stepsOfTour,
+    TOURS,
+    visibleSteps
+} from '@/app/tours/catalogue.ts';
 import { isAnchorVisible, useTour } from '@/app/tours/use-tour.ts';
 import { collectModuleTours } from '@/kernel/registry';
 import type { AppTourStep } from '@/kernel/registry';
@@ -68,6 +74,19 @@ describe('visibleSteps', () => {
             'nav-main',
             'user-menu'
         ]);
+    });
+});
+
+describe('catalogueOf', () => {
+    it("adds the shell's welcome tour to the modules' own", () => {
+        expect(catalogueOf({ checkout: { version: 2 } })).toEqual({
+            checkout: { version: 2 },
+            welcome: { version: 1, auto: true }
+        });
+    });
+
+    it('refuses a module that declares the welcome tour', () => {
+        expect(() => catalogueOf({ welcome: { version: 9 } })).toThrow(/belongs to the shell/);
     });
 });
 

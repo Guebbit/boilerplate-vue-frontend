@@ -63,6 +63,11 @@ export interface BrowserStorageItem {
      */
     necessity: BrowserStorageNecessity;
     /**
+     * Who lists it on the privacy page: `backend` for a cookie the backend sets, `shell` for the
+     * app's own, or the folder of the module that declares it in its `browser-storage.yaml`.
+     */
+    owner: string;
+    /**
      * When it exists at all; absent for an item every visitor can have.
      */
     when?: BrowserStorageCondition;
@@ -82,8 +87,9 @@ export const SIX_MONTHS_DAYS = 183;
 
 /**
  * The full inventory, in the order the privacy page shows it: what keeps a visitor signed in,
- * then their choices, then what exists only after consent. Built from
- * the backend's synced cookie list and `shared/rules/browser-storage.yaml`.
+ * then their choices, then what a cart remembers, then what exists only after consent. Built from
+ * the backend's synced cookie list, `shared/rules/browser-storage.yaml` and each module's own
+ * `browser-storage.yaml`.
  */
 export const BROWSER_STORAGE_ITEMS: readonly BrowserStorageItem[] = BROWSER_STORAGE_DATA.map(
     (row) => ({ ...row, party: 'first' })

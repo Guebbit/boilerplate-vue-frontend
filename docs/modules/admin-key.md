@@ -13,11 +13,11 @@ One field that takes the shared admin key. The empty tier's only way to sign in.
 **Breaks if you change** — the route name `Login`: the shell sends an unauthenticated visitor there.
 :::
 
-| Fact          | This module                      |
-| ------------- | -------------------------------- |
-| **Subdomain** | `generic`                        |
-| **Tier**      | `empty`                          |
-| **Storage**   | `sessionStorage` `app:admin-key` |
+| Fact          | This module                                                                           |
+| ------------- | ------------------------------------------------------------------------------------- |
+| **Subdomain** | `generic`                                                                             |
+| **Tier**      | `empty`                                                                               |
+| **Storage**   | `sessionStorage` `app:admin-key`, declared in the module's own `browser-storage.yaml` |
 
 ## What it does
 

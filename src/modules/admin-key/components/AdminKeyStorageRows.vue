@@ -9,9 +9,9 @@ import { BROWSER_STORAGE_ITEMS } from '@/infrastructure/browser-storage.ts';
 import BrowserStorageRow from '@/ui/molecules/BrowserStorageRow.vue';
 
 /**
- * The inventory's row for the admin key, the only id this module sets.
+ * The rows this module declares in its own `browser-storage.yaml`.
  */
-const items = BROWSER_STORAGE_ITEMS.filter((item) => item.id === 'adminKey');
+const items = BROWSER_STORAGE_ITEMS.filter((item) => item.owner === 'admin-key');
 </script>
 
 <template>

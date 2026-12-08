@@ -85,7 +85,7 @@ export const ALLOWED: { prefix: string; reason: string }[] = [
 
 /**
  * Gitignored outputs a citation may end in, whichever tail of the path it spells: a page writes
- * `tours.generated.ts` as often as `src/app/tours/tours.generated.ts`, so a prefix cannot name
+ * `static-pages.generated.ts` as often as `src/infrastructure/static-pages.generated.ts`, so a prefix cannot name
  * them. Absent from a clean checkout until the generators run.
  */
 const GENERATED_SUFFIXES: readonly string[] = ['.generated.ts'];

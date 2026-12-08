@@ -1,75 +1,52 @@
-# What the frontend itself leaves in a visitor's browser, plus the display order of the whole
-# inventory (the privacy page's table). The backend's cookies are NOT repeated here: they come from
-# `contracts/cookies.yaml`, which `sync:frontend` copies from the backend. Purpose and lifetime
-# texts are not data: they are translation keys under `browser-storage.rows.<id>`.
+# What the shell itself leaves in a visitor's browser. The backend's cookies are NOT repeated here:
+# they come from `contracts/cookies.yaml`, which `sync:frontend` copies from the backend. A module
+# declares what it sets in its own `src/modules/<module>/browser-storage.yaml` (same format); the
+# build joins the three. Purpose and lifetime texts are not data: they are translation keys under
+# `browser-storage.rows.<id>`.
 #
-# `order` lists every id, backend ones included: what keeps a visitor signed in, then their choices,
-# then what exists only after consent. The build fails when a backend
-# row is missing from it, or an id is listed twice or has no row.
+# `group`: where the privacy page's table lists the row, one of `sign-in`, `choices`, `cart`,
+# `consent` (that order). Inside a group the backend's cookies come first, then this file, then each
+# module by name. The build fails when an id is declared twice or two rows share a stored name.
 #
 # `when`: the row exists only where that feature is configured (`analytics`: a consent banner
 # exists; `faro`: a Faro receiver is configured). Absent: always.
-order:
-    - session
-    - isAuth
-    - rememberMe
-    - device
-    - oauthState
-    - oauthVerifier
-    - oauthContinue
-    - oauthLocale
-    - oauthLink
-    - oauthMfaChallenge
-    - oauthDeletionChallenge
-    - themePreference
-    - analyticsConsent
-    - toursSeen
-    - staleDeployReloaded
-    - adminKey
-    - umamiDisabled
-    - faroNavigation
-
 items:
-    rememberMe:
-        name: rememberMe
-        setter: frontend
-        kind: cookie
-        necessity: necessary
     themePreference:
         name: themePreference
         setter: frontend
         kind: cookie
         necessity: necessary
+        group: choices
     analyticsConsent:
         name: analyticsConsent
         setter: frontend
         kind: cookie
         necessity: necessary
+        group: choices
         when: analytics
     toursSeen:
         name: toursSeen
         setter: frontend
         kind: localStorage
         necessity: necessary
+        group: choices
     staleDeployReloaded:
         name: 'app:stale-deploy-reloaded'
         setter: frontend
         kind: sessionStorage
         necessity: necessary
-    adminKey:
-        name: 'app:admin-key'
-        setter: frontend
-        kind: sessionStorage
-        necessity: necessary
+        group: choices
     umamiDisabled:
         name: umami.disabled
         setter: library
         kind: localStorage
         necessity: necessary
+        group: consent
         when: analytics
     faroNavigation:
         name: com.grafana.faro.lastNavigationId
         setter: library
         kind: sessionStorage
         necessity: consent
+        group: consent
         when: faro

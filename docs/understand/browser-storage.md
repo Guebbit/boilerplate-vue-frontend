@@ -7,8 +7,8 @@ audience: [developer]
 
 Everything the app leaves in a visitor's browser is listed once, in
 `src/infrastructure/browser-storage.ts`. The list is data: the backend's cookies come from the
-synced `contracts/cookies.yaml`, the frontend's own items and the display order from
-`shared/rules/browser-storage.yaml` ([Shared rules](./shared-rules.md)). The privacy page (`#cookies`)
+synced `contracts/cookies.yaml`, the shell's own items from `shared/rules/browser-storage.yaml` and
+each module's from its own `browser-storage.yaml` ([Shared rules](./shared-rules.md)). The privacy page (`#cookies`)
 renders that list as a table, and the code that sets each item takes its name from the same list,
 so the page cannot drift from what the browser holds.
 
@@ -50,15 +50,17 @@ the `privacy-storage` slot, drawn with the shared `ui/molecules/BrowserStorageRo
 | ------ | ---- |
 
 A build without a module lists none of its rows, because its code is not there to set them. The
-order is the shell's rows, then each module's in module order. the browser-storage-owners spec
+order is by group (sign-in, choices, cart, consent); inside a group the backend's cookies, the shell's rows,
+then each module's by name. A module's component lists the rows whose `owner` is that module, so no list of
+ids is kept by hand. The browser-storage-owners spec
 mounts the table with every enabled module and fails on a key nobody lists or one listed twice.
 
 ## What is in it
 
 The inventory is data, not prose:
 
-- This app's own cookies and storage keys: `shared/rules/browser-storage.yaml`
-  (the privacy page's table is built from it).
+- This app's own cookies and storage keys: `shared/rules/browser-storage.yaml` for the shell, and
+  `src/modules/<module>/browser-storage.yaml` for what a module sets (the privacy page's table is built from them).
 - The backend's cookies: `contracts/cookies.yaml`, copied from the backend, which generates a table of them in its own docs.
 
 ## Rules that follow from the list
@@ -67,9 +69,9 @@ The inventory is data, not prose:
   browser never sends it by itself.
 - **The tour record is a storage key**, not a cookie: nothing on the server needs it, and it should
   not travel with every request.
-- **A new cookie or key means a new row.** A frontend one goes in `shared/rules/browser-storage.yaml`
-  (the row and its place in `order`) with its two translated cells; a backend one arrives through
-  the sync and the build fails until `order` places it. No scan finds a forgotten frontend item, so
+- **A new cookie or key means a new row.** A frontend one goes in the `browser-storage.yaml` of the module that sets it (the shell's in
+  `shared/rules/browser-storage.yaml`), with its `group` and its two translated cells; a backend one arrives
+  through the sync as a `sign-in` row. No scan finds a forgotten frontend item, so
   the review does.
 - **Cloudflare** is named under the table (by an anti-bot module) when the human check is Turnstile, because it is the one
   third party a visitor meets that the list cannot hold: its script runs on the site's page.

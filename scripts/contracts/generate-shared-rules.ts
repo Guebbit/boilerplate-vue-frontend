@@ -12,7 +12,7 @@
  *
  * @see docs/understand/shared-rules.md
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { format, resolveConfig } from 'prettier';
@@ -22,7 +22,7 @@ import { writeOrCheck } from './generated-file';
 import { failScript } from '../fail-script';
 import { renderGenerated } from './shared-rules/render';
 import { SHARED_RULES } from './shared-rules/rules';
-import type { LoadRules, SharedRule } from './shared-rules/rules';
+import type { LoadRules, ModulesWith, SharedRule } from './shared-rules/rules';
 
 /** The repo root. `import.meta.url` rather than `__dirname`: this script runs as ESM. */
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -42,13 +42,26 @@ const readRules: LoadRules = (relative, schema) =>
     schema.parse(parse(readFileSync(path.join(ROOT, relative), 'utf8')));
 
 /**
+ * The module folders under `src/modules` that carry a file.
+ *
+ * @param file - what the module must carry, relative to its folder
+ * @returns the module names, alphabetically
+ */
+const modulesWith: ModulesWith = (file) =>
+    readdirSync(path.join(ROOT, 'src', 'modules'), { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
+        .filter((name) => existsSync(path.join(ROOT, 'src', 'modules', name, file)))
+        .toSorted();
+
+/**
  * The document a rule's constants are cut from: its YAML, or what the rule derives from several.
  *
  * @param rule - its registry entry
  * @returns the validated data
  */
 const documentOf = (rule: SharedRule): unknown =>
-    rule.derive ? rule.derive(readRules) : readRules(rule.source, rule.schema);
+    rule.derive ? rule.derive(readRules, modulesWith) : readRules(rule.source, rule.schema);
 
 /**
  * Formats like the Prettier CLI would, so `prettier:check` accepts the file untouched.

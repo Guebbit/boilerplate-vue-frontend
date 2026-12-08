@@ -8,7 +8,7 @@
  * @see docs/understand/shared-rules.md
  */
 import { z } from 'zod';
-import { buildBrowserStorage } from './browser-storage';
+import { buildBrowserStorage, STORAGE_GROUPS } from './browser-storage';
 import type { GenerateSpec } from './generate-spec';
 
 /** A map key that is also an identifier: camelCase, because it doubles as a translation key. */
@@ -17,10 +17,12 @@ const camelId = z.string().regex(/^[a-z][\dA-Za-z]*$/);
 /** Where a stored item lives in the browser. */
 const storageKind = z.enum(['cookie', 'localStorage', 'sessionStorage']);
 
-/** Shape of `shared/rules/browser-storage.yaml`: the display order and the frontend's own rows. */
+/**
+ * Shape of `shared/rules/browser-storage.yaml` and of each module's own `browser-storage.yaml`: the
+ * rows the frontend (or a library it loads) writes. The shared file keeps the shell's rows; a module
+ * declares the rows it sets.
+ */
 export const browserStorageSchema = z.strictObject({
-    /** Every id of the inventory, backend cookies included, in the order the privacy page shows. */
-    order: z.array(camelId).min(1),
     /** The rows the frontend or a library it loads writes, by id. */
     items: z.record(
         camelId,
@@ -33,6 +35,8 @@ export const browserStorageSchema = z.strictObject({
             kind: storageKind,
             /** `necessary` is the ePrivacy Art. 5(3) exemption; `consent` exists only after consent. */
             necessity: z.enum(['necessary', 'consent']),
+            /** The privacy table's group the row is listed under, within it in file order. */
+            group: z.enum(STORAGE_GROUPS),
             /** The feature that has to be configured for the row to exist; absent means always. */
             when: z.enum(['analytics', 'faro']).optional()
         })
@@ -75,22 +79,6 @@ export const staticPagesSchema = z.strictObject({
         })
 });
 
-/** Shape of `shared/rules/tours.yaml`. */
-export const toursSchema = z.strictObject({
-    /** Tours by id. */
-    tours: z
-        .record(
-            z.string().regex(/^[a-z][\da-z-]*$/),
-            z.strictObject({
-                /** Bumping it shows the tour once more to everyone. */
-                version: z.int().positive(),
-                /** Opens by itself after the first sign-in. */
-                auto: z.boolean().optional()
-            })
-        )
-        .refine((tours) => Object.keys(tours).length > 0, { message: 'no tour is listed' })
-});
-
 /** A word as copy writes it: lower case, single spaces, no punctuation. */
 const copyWord = z.string().regex(/^[a-z]+(?: [a-z]+)*$/);
 
@@ -111,6 +99,9 @@ export const copyTermsSchema = z.strictObject({
 /** Reads and validates one YAML file by repo-relative path. */
 export type LoadRules = <T extends z.ZodType>(relative: string, schema: T) => z.infer<T>;
 
+/** The module folders that carry a given file, alphabetically. */
+export type ModulesWith = (file: string) => string[];
+
 /** One rules file: where it is, how it is checked, what it writes. */
 export interface SharedRule {
     /** Repo-relative path of the frontend-owned YAML. */
@@ -121,7 +112,7 @@ export interface SharedRule {
      * Cuts the generated constants' document from more than the YAML: it reads the backend files
      * `sync:frontend` copies in. Absent when the YAML stands alone.
      */
-    derive?: (load: LoadRules) => unknown;
+    derive?: (load: LoadRules, modulesWith: ModulesWith) => unknown;
     /** Every repo-relative file the generated file is built from, named in its header. */
     inputs: readonly string[];
     /** What the generated file writes. */
@@ -133,10 +124,20 @@ export const SHARED_RULES = {
     'browser-storage': {
         source: 'shared/rules/browser-storage.yaml',
         schema: browserStorageSchema,
-        inputs: ['shared/rules/browser-storage.yaml', 'contracts/cookies.yaml'],
-        derive: (load) =>
+        inputs: [
+            'shared/rules/browser-storage.yaml',
+            'src/modules/<module>/browser-storage.yaml',
+            'contracts/cookies.yaml'
+        ],
+        derive: (load, modulesWith) =>
             buildBrowserStorage(
                 load('shared/rules/browser-storage.yaml', browserStorageSchema),
+                Object.fromEntries(
+                    modulesWith('browser-storage.yaml').map((module) => [
+                        module,
+                        load(`src/modules/${module}/browser-storage.yaml`, browserStorageSchema)
+                    ])
+                ),
                 load('contracts/cookies.yaml', syncedCookiesSchema)
             ),
         generate: {
@@ -187,22 +188,6 @@ export const SHARED_RULES = {
                     field: 'terms',
                     description:
                         'The words the interface copy avoids, by locale, each with the word it uses instead.'
-                }
-            ]
-        }
-    },
-    tours: {
-        source: 'shared/rules/tours.yaml',
-        inputs: ['shared/rules/tours.yaml'],
-        schema: toursSchema,
-        generate: {
-            out: 'src/app/tours/tours.generated.ts',
-            exports: [
-                {
-                    exportName: 'TOUR_DATA',
-                    shape: 'verbatim',
-                    field: 'tours',
-                    description: 'Every tour this build can run, by id, with its version.'
                 }
             ]
         }

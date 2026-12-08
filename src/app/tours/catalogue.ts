@@ -5,10 +5,9 @@
  * both and drops what cannot be shown. Pure functions only — `use-tour.ts` is what talks to the
  * DOM and to driver.js. See `docs/understand/tours.md`.
  */
-import { collectModuleTours } from '@/kernel/registry';
-import type { AppTourStep } from '@/kernel/registry';
+import { collectModuleTourDefinitions, collectModuleTours } from '@/kernel/registry';
+import type { AppTourDefinition, AppTourStep } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
-import { TOUR_DATA } from './tours.generated';
 
 /**
  * Id of the tour that opens by itself after a first sign-in and from the account menu.
@@ -16,26 +15,29 @@ import { TOUR_DATA } from './tours.generated';
 export const WELCOME_TOUR_ID = 'welcome';
 
 /**
- * What the shell knows about one tour.
+ * Every tour this build can run, by id: the shell's `welcome` and the tours the modules declare.
+ *
+ * @param moduleTours - the enabled modules' `tourDefinitions`, merged
+ * @returns the modules' tours plus the shell's own, `welcome`, which opens by itself
+ * @throws {Error} when a module declares `welcome`: the shell owns it, and a module's version would shadow its own.
  */
-export interface TourDefinition {
-    /**
-     * Bumping it shows the tour once more to everyone: the seen record is keyed by it.
-     */
-    version: number;
-
-    /**
-     * Opens by itself after the first sign-in on a browser. Only `welcome` does; page tours open
-     * from their "?" button or `?tour=` and never on their own.
-     */
-    auto?: boolean;
-}
+export const catalogueOf = (
+    moduleTours: Record<string, AppTourDefinition>
+): Record<string, AppTourDefinition> => {
+    if (WELCOME_TOUR_ID in moduleTours)
+        throw new Error(
+            `Tour "${WELCOME_TOUR_ID}" belongs to the shell; a module cannot declare it.`
+        );
+    return { ...moduleTours, [WELCOME_TOUR_ID]: { version: 1, auto: true } };
+};
 
 /**
- * Every tour this build can run, by id (`shared/rules/tours.yaml`). A `?tour=` value outside
- * this table is ignored.
+ * Every tour this build can run (see {@link catalogueOf}). A `?tour=` value outside this table is
+ * ignored.
  */
-export const TOURS: Record<string, TourDefinition> = TOUR_DATA;
+export const TOURS: Record<string, AppTourDefinition> = catalogueOf(
+    collectModuleTourDefinitions(enabledModules)
+);
 
 /**
  * Whether `tourId` is in {@link TOURS}. An unknown `?tour=` value is ignored silently.
