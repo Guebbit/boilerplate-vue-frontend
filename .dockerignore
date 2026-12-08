@@ -17,6 +17,7 @@ contracts/permission-vocabulary.generated.ts
 contracts/rest.generated
 src/infrastructure/static-pages.generated.ts
 src/infrastructure/browser-storage.generated.ts
+src/modules.generated.ts
 
 # IDE
 .idea

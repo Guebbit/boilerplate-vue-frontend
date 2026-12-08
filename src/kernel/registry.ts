@@ -4,7 +4,7 @@
  *
  * A module is a value, not a convention: everything it needs the application to do *for* it is
  * declared in one typed object, so "what does this domain touch" is answerable by reading one file
- * rather than grepping ten. `src/modules.ts` lists the enabled modules; this file is what turns
+ * rather than grepping ten. `src/modules.ts` lists the enabled modules (generated from the folders); this file is what turns
  * that list into a running application.
  *
  * Mirrors the backend registry on the idea and on the field names — `name`, `routes` — while staying

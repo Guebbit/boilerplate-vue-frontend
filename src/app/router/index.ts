@@ -30,8 +30,8 @@ import { brandName } from '@/app/utils/branding.ts';
 
 /*
  * Every domain route in the app arrives through this one call, and this file names no domain at
- * all — which is the whole point of the registry. Enabling or dropping a domain is `src/modules.ts`
- * and its folder; nothing here changes.
+ * all — which is the whole point of the registry. Enabling or dropping a domain is its folder
+ * and `npm run regenerate`; nothing here changes.
  *
  * A module reaching a sibling it has no coupling rule for is checked by `eslint.config.ts`'s
  * generated `moduleCouplingRules`, so a misconfigured coupling fails on `npm run lint` rather than

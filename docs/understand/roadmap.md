@@ -46,8 +46,8 @@ how the extraction itself happens is not written down anywhere durable yet.
 
 Everything that exists only to teach the framework lives in one module, `src/modules/notes`: a
 small note domain (list, detail, create, edit and a public read) whose store, form and
-provide/inject pair are the shape to copy. Deleting it is `rm -rf src/modules/notes` plus its line
-in `src/modules.ts`, and nothing else in the app refers to it.
+provide/inject pair are the shape to copy. Deleting it is `rm -rf src/modules/notes` plus
+`npm run regenerate`, and nothing else in the app refers to it.
 
 | File                                   | What it teaches                                  |
 | -------------------------------------- | ------------------------------------------------ |

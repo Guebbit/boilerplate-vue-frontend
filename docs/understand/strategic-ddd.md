@@ -44,7 +44,7 @@ shows up: `eslint.config.ts`'s generated coupling rule, checked on every `npm ru
 
 ## 1. Bounded context — the folder
 
-One module is one context. `rm -rf src/modules/notes` plus one line in `src/modules.ts` deletes
+One module is one context. `rm -rf src/modules/notes` plus `npm run regenerate` deletes
 the domain, and anything that breaks is real coupling worth seeing. Covered in
 [Modules](./modules.md).
 

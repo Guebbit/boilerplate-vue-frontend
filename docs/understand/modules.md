@@ -10,7 +10,7 @@ delete one. [Layers](./layers.md) is the folder map; this is the reasoning behin
 
 ## The goal, stated as a test
 
-> Deleting a domain is `rm -rf` of one folder plus removing one line from a registry, and
+> Deleting a domain is `rm -rf` of one folder plus `npm run regenerate`, and
 > `complete` stays green.
 
 The driving scenario is a boilerplate that gets carved up: a fork may start as an ecommerce demo; tomorrow an
@@ -187,8 +187,8 @@ map". See [Strategic DDD](./strategic-ddd.md) for why that reads better than a t
 and `dependsOn`.
 
 Each optional field replaces a shared file that would otherwise enumerate domains — the navigation list,
-the response-schema table, the locale bundle. That is most of the point: `src/modules.ts` is the
-only place that HAS to. The corner loading indicator follows the same rule: a module opts its
+the response-schema table, the locale bundle. That is most of the point: the generated
+`src/modules.generated.ts` is the only place that HAS to. The corner loading indicator follows the same rule: a module opts its
 stores in with `loadingKeys` (their `resourceKey` prefixes), and `LayoutDefault.vue` collects them.
 A module that omits the field is invisible to the indicator, which is the right default for one
 whose requests are background noise. `slots` lets a module contribute components to a place another

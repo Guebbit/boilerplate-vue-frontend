@@ -64,9 +64,9 @@ flowchart TD
 
 Every page is a table. Three columns, and the third is the point:
 
-| File             | What it is                                                                                                                                                      | Read next                           |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `src/modules.ts` | The list of domains this build serves: one import and one array entry each. Enabling or disabling a domain is one line here — there is no filesystem discovery. | [Modules](../understand/modules.md) |
+| File             | What it is                                                                                                                                                                            | Read next                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `src/modules.ts` | The list of domains this build serves: re-exported from `src/modules.generated.ts`, which `npm run regenerate` writes from the module folders. Deleting a folder disables the domain. | [Modules](../understand/modules.md) |
 
 - **What it is** — one or two sentences, present tense, saying what the file _is_ and what breaks
   without it. If an entry needs three sentences, the concept belongs in a linked page and the
