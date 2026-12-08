@@ -54,7 +54,10 @@ afterEach(() => {
 
 describe('42-generate-robots.sh', () => {
     it('keeps the site out by default: noindex everywhere, crawling allowed, no sitemap named', () => {
-        run({ VITE_API_URL: 'https://api.example.test' });
+        run({
+            VITE_API_URL: 'https://api.example.test',
+            VITE_SITEMAP_URL: 'https://api.example.test/sitemap/index.xml'
+        });
 
         expect(robotsMap()).toContain('default "noindex, nofollow";');
         expect(robotsTxt()).toBe('User-agent: *\nAllow: /\n');
@@ -67,9 +70,12 @@ describe('42-generate-robots.sh', () => {
     });
 
     it.each(['true', 'TRUE', '1', 'yes', 'on'])(
-        'lets the site be indexed for %j: no header, and the API sitemap named',
+        'lets the site be indexed for %j: no header, and the sitemap named',
         (value) => {
-            run({ VITE_ROBOTS_INDEX: value, VITE_API_URL: 'https://api.example.test' });
+            run({
+                VITE_ROBOTS_INDEX: value,
+                VITE_SITEMAP_URL: 'https://api.example.test/sitemap/index.xml'
+            });
 
             expect(robotsMap()).toContain('default "";');
             expect(robotsTxt()).toBe(
@@ -78,14 +84,17 @@ describe('42-generate-robots.sh', () => {
         }
     );
 
-    it('writes one slash between the API address and the sitemap path', () => {
-        run({ VITE_ROBOTS_INDEX: 'true', VITE_API_URL: 'https://api.example.test/' });
+    it('writes VITE_SITEMAP_URL as given', () => {
+        run({
+            VITE_ROBOTS_INDEX: 'true',
+            VITE_SITEMAP_URL: 'https://example.test/sitemaps/all.xml'
+        });
 
-        expect(robotsTxt()).toContain('Sitemap: https://api.example.test/sitemap/index.xml\n');
+        expect(robotsTxt()).toContain('Sitemap: https://example.test/sitemaps/all.xml\n');
     });
 
-    it('names no sitemap when indexing is on but the API address is unknown', () => {
-        run({ VITE_ROBOTS_INDEX: 'true' });
+    it('names no sitemap when indexing is on but VITE_SITEMAP_URL is unset, even with an API address', () => {
+        run({ VITE_ROBOTS_INDEX: 'true', VITE_API_URL: 'https://api.example.test' });
 
         expect(robotsTxt()).toBe('User-agent: *\nAllow: /\n');
     });
@@ -97,10 +106,10 @@ describe('42-generate-robots.sh', () => {
         expect(robotsMap()).toContain('default "noindex, nofollow";');
     });
 
-    it('cannot be made to inject a robots.txt rule through a newline in the API address', () => {
+    it('cannot be made to inject a robots.txt rule through a newline in the sitemap address', () => {
         run({
             VITE_ROBOTS_INDEX: 'true',
-            VITE_API_URL: 'https://api.example.test\nDisallow: /'
+            VITE_SITEMAP_URL: 'https://api.example.test/sitemap/index.xml\nDisallow: /'
         });
 
         expect(robotsTxt()).not.toMatch(/^Disallow/m);

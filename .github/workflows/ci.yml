@@ -217,6 +217,7 @@ jobs:
                     --tmpfs /tmp:mode=1777,size=16m,noexec,nosuid \
                     -e VITE_API_URL=http://localhost:3000 \
                     -e VITE_ROBOTS_INDEX=true \
+                    -e VITE_SITEMAP_URL=http://localhost:3000/sitemap/index.xml \
                     boilerplate-frontend:ci
                   sleep 2
 

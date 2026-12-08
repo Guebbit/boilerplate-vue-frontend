@@ -28,7 +28,7 @@ export const auditEnvironment = (sinkPort: number): Record<string, string> => ({
     VITE_FARO_URL: sinkCollectUrl(sinkPort),
     VITE_UMAMI_SRC: sinkScriptUrl(sinkPort),
     VITE_UMAMI_WEBSITE_ID: DEMO_UMAMI_WEBSITE_ID,
-    // Read by the sitemap lane's robots script once it exists; a variable no script reads is harmless.
+    // Both read by `docker/docker-entrypoint.d/42-generate-robots.sh`.
     VITE_ROBOTS_INDEX: 'true',
     VITE_SITEMAP_URL: `${AUDIT_API_URL}/sitemap/index.xml`
 });
