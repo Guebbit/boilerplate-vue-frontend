@@ -131,8 +131,7 @@ Naming convention: schema name + property name, PascalCase. Example: `HealthPing
 ### Multipart operations generate two functions
 
 An operation that accepts the same payload as either JSON or `multipart/form-data` is the case this
-section is about. The empty tier has none: its one multipart operation, `replaceNoteCover`, takes only
-multipart, so it generates one function. Orval only emits
+section is about. An operation that takes only multipart (the notes `replaceNoteCover`) generates one function. Orval only emits
 `FormData` encoding for operations with a **single** request content type; given two, it passes
 the body straight to the mutator and generates no encoding at all.
 
@@ -145,8 +144,7 @@ the body straight to the mutator and generates no encoding at all.
 | `updateThingWithMultipart(body)` | `multipart/form-data`, encoded by the generated client |
 
 The JSON function keeps the plain operation name, so JSON call sites are unaffected by the split.
-Pick the `WithMultipart` variant only when there is a file to send. The reference is a fork's module store that
-branches on `imageUpload`; on the empty tier the notes cover goes through the multipart-only `replaceNoteCover`.
+Pick the `WithMultipart` variant only when there is a file to send. A multipart-only operation such as the notes `replaceNoteCover` has no variant to pick.
 
 Do not hand-roll `FormData` in a store. The generated encoder already omits unset optional fields
 (rather than sending the string `"undefined"`) and writes arrays as repeated fields

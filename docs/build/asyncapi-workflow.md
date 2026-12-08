@@ -14,11 +14,8 @@ Keep REST and async contracts separate:
 - REST: `openapi.yaml`
 - Async/event-driven: `asyncapi.yaml`
 
-Current scope of `asyncapi.yaml`:
-
-The empty tier declares **no channel**: `asyncapi.yaml` carries its `info` and nothing else, and the generated
-`contracts/asyncapi.generated.ts` has an empty list of event names. A fork that adds a module with a stream adds
-its channels, and a row here per family (an SSE stream, or a webhook).
+Each module with a stream or webhook declares its channels in its own fragment. With none, `asyncapi.yaml` holds only `info` and the generated
+`contracts/asyncapi.generated.ts` has an empty list of event names.
 
 SSE channels are streams this app opens. Webhook channels bind to `subscriberEndpoint`: outbound HTTPS deliveries from the backend to a subscriber URL, which a browser never receives, so only their contract is shared. The backend's RabbitMQ worker queues are not here — see below.
 
@@ -43,7 +40,7 @@ backend broke something.
 
 ## Servers declared
 
-None on the empty tier. A fork's streams declare theirs: `sseLocal` (`http`, `VITE_API_SSE`) for a stream this app opens, `subscriberEndpoint` (`https`) for outbound webhook deliveries.
+None until a module declares a stream. A stream declares: `sseLocal` (`http`, `VITE_API_SSE`) for a stream this app opens, `subscriberEndpoint` (`https`) for outbound webhook deliveries.
 
 A server travels with the channels bound to it. The AMQP broker is declared beside the queues in the backend's own contract and never reaches this file.
 
@@ -118,8 +115,7 @@ gate over its own copy.
 
 ### One alias per payload shape
 
-Several messages can share one payload — core's `observability.metrics.snapshot`, `.updated` and `heartbeat`
-all carry `ObservabilityMetricsPayload`. Aliasing each separately produced three names for one
+Several messages can share one payload (for example three event names that all carry one metrics payload). Aliasing each separately produced three names for one
 shape, and no hand-written caller used any of them: real code imports the shared payload type
 directly, the same way `boilerplate-node-backend/src/infrastructure/adapters/mailer.ts` names its
 own `EmailJob` rather than a generated
@@ -156,8 +152,7 @@ or a hand copy):
 ## Naming convention
 
 Channels use dot-separated topic-style naming (e.g. `note.published`). The generator
-derives the FE types from them: each stream's channels become one `<STREAM>_CHANNELS` constant (a fork's `NOTIFICATIONS_CHANNELS`,
-...), and together they feed `SseEventName` and `SseEventPayloadMap` — the
+derives the FE types from them: each stream's channels become one `<STREAM>_CHANNELS` constant (for example `NOTIFICATIONS_CHANNELS`), and together they feed `SseEventName` and `SseEventPayloadMap` — the
 single source of truth for SSE event names, never hardcode strings.
 
 ## How this complements OpenAPI

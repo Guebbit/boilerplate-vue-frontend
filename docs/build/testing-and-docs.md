@@ -106,7 +106,6 @@ Every layer above answers "did it break". None of them answers **which module ow
 [test-report] 1094 tests in 72 suites — 1094 passed, 0 failed (8.6s of suite time)
 
   module           suites  tests  failed     time
-  admin-key             4     47       0     0.2s
   notes                 4     34       0     0.1s
   (infrastructure)     30    771       0     6.1s
 
@@ -123,7 +122,7 @@ A test that fails and then passes on Cypress' one retry is **flaky, not green**,
 
 ## Where test data comes from
 
-The backend's empty tier seeds four notes for its demo profile (`boilerplate-node-backend/scenarios/notes.ts`), so a screen opens on something; a test that asserts a rule builds the notes it needs. Two more sources live in the backend, and this repo holds a copy of neither:
+The backend seeds four notes for its demo profile (`boilerplate-node-backend/scenarios/notes.ts`), so a screen opens on something; a test that asserts a rule builds the notes it needs. Two more sources live in the backend, and this repo holds a copy of neither:
 
 | Source                                                     | Repo | What it is for                                                                                                                                                                                        |
 | ---------------------------------------------------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -229,7 +228,7 @@ flowchart LR
 - Target **behavior**, not implementation — prefer component contracts (props/emits/slots) over snapshots.
 - Use **generated Zod schemas** from `@api/schemas` for mock response validation in unit tests.
 - By default, e2e tests run against per-shard demo backends — the real API, in-memory. `npm run test:e2e:live` runs the same specs against the fully-composed stack — see [Live E2E](./live-e2e.md).
-- Specs start **logged out**: `cy.restore()` puts the shard's own demo backend back (demo profile) or re-seeds the real database (live profile). Call `cy.loginAs('admin')` when a spec needs elevated visibility — that account holds the shop's `admin` role and the installation's `operator` role, so it reaches both the shop screens and the observability dashboard.
+- Specs start **logged out**: `cy.restore()` puts the shard's own demo backend back (demo profile) or re-seeds the real database (live profile). Call `cy.loginAs('admin')` when a spec needs elevated visibility — that account holds the backend's elevated roles, so it reaches every staff screen the build has.
 - Specs move through the chrome by **path, never by label**: `cy.navigateTo('/en/notes')` for the bar, `cy.navigateViaMenu('account' | 'admin', path)` for an entry folded into a menu, `cy.logout()` to end the session. A label is translated copy; the `href` is what the entry is in every locale.
 - **An assertion on a count is an assertion about a role.** A non-admin sees fewer notes than an admin (drafts and archived ones are staff-only). If you change an expected count, confirm you are still describing what the backend would return.
 

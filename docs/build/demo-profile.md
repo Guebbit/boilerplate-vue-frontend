@@ -39,7 +39,7 @@ What each concern maps to:
 | Concern                                        | Where it lives                                                                                              |
 | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | Seeded, deterministic data                     | The backend's own `scenarios/` dataset, seeded at boot and on every restore                                 |
-| Restore between e2e specs                      | `POST /__test/restore` — empties the in-memory database and reseeds the `shop` scenario, in-process         |
+| Restore between e2e specs                      | `POST /__test/restore` — empties the in-memory database and reseeds the default scenario, in-process        |
 | Reading "sent" emails (reset tokens)           | `GET /__test/emails` — in demo mode the mailer records to an outbox instead of SMTP                         |
 | Contract conformance of responses              | `orvalMutator` parses every response through its OpenAPI-derived Zod schema (see [Live E2E](./live-e2e.md)) |
 | Full-stack behaviour (real Redis, real broker) | The **live profile**, unchanged: `npm run test:e2e:live` and the required `test-e2e-live` CI job            |

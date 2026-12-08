@@ -46,7 +46,7 @@ release is found without a new release. There is no `latest` before the first re
 
 ## Tier images
 
-A repository whose `vars.PUBLISH_IMAGE` is `true` (core and the shop, not the empty tier) also publishes an
+A repository whose `vars.PUBLISH_IMAGE` is `true` (a tier that publishes an image) also publishes an
 image on every green push to `main`, by a path that has nothing to do with a release: the `publish-image` job
 in `ci.yml`. It pushes `<repository name>:<sha>` and the moving `<repository name>:latest`, with no git tag and
 no GitHub Release. `release.yml` and the

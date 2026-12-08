@@ -135,7 +135,7 @@ There is no central spec listing every route. A central list would survive a **d
 
 The readable list was not discarded, it was **upgraded into an assertion**. the a11y-coverage spec fails when a module declaring routes has no sweep, and fails the other way too when a sweep outlives the routes it audited. A list that is checked beats a list that is merely readable, because nothing obliges a reader to read it.
 
-Modules serving no page — `delivery`, `payments`, reached through the cart and the order flow — are exempt, and that exemption is the rule rather than a hole in it: there is nothing for axe to visit.
+Modules serving no page (for example `payments`, on a tier that has it) — are exempt, and that exemption is the rule rather than a hole in it: there is nothing for axe to visit.
 
 ### The guard is route-aware
 

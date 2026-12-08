@@ -73,7 +73,7 @@ contract, the root `openapi.yaml` and its per-module fragments. This page does n
 module's page says which rows it owns.
 
 A live stream is described in [Realtime](../understand/realtime.md) and its contract
-(`asyncapi.yaml`, which declares none on the empty tier); every read is a row of the contract (`openapi.yaml`), listed above.
+(`asyncapi.yaml`, which declares none until a module adds a stream); every read is a row of the contract (`openapi.yaml`), listed above.
 
 ## Related pages
 

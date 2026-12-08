@@ -11,7 +11,7 @@ Linux, macOS or WSL — several npm scripts run a POSIX shell script directly, s
 (cmd.exe or PowerShell without WSL) is not a supported shell here.
 
 The app talks to the paired backend. The lightest way to have one is its dev server: the real API
-on a local MongoDB, signed in with the admin key, so the notes work with nothing installed beyond Node and MongoDB.
+on a local MongoDB, signed in as the backend allows, so the notes work with nothing installed beyond Node and MongoDB.
 
 ## Which mode am I in?
 
@@ -22,7 +22,7 @@ is pointed at the wrong backend".
 %%{init: {'flowchart': {'nodeSpacing': 50, 'rankSpacing': 55}}}%%
 flowchart TD
     Q{"What answers VITE_API_URL?"}
-    Q -->|"npm run dev in the backend"| M["Dev backend<br/>local Mongo, the admin key"]
+    Q -->|"npm run dev in the backend"| M["Dev backend<br/>local Mongo"]
     Q -->|compose stack| R["Full backend<br/>real Mongo, Redis, broker"]
 
     M --> M1["Boots in seconds, no Docker"]
@@ -48,7 +48,7 @@ flowchart TD
 ```bash
 npm ci                                             # install the lockfile; postinstall generates contracts/
 cp .env-example .env                               # create the local env file
-NODE_ADMIN_KEY=$(openssl rand -hex 32) npm --prefix ../boilerplate-node-backend run dev  # the real API — :3000; note the key
+npm --prefix ../boilerplate-node-backend run dev  # the real API — :3000; on a tier that has `admin-key`, set `NODE_ADMIN_KEY=$(openssl rand -hex 32)` first and note the key
 npm run dev                                        # Vite dev server on :8080
 ```
 

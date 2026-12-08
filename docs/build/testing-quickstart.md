@@ -71,7 +71,6 @@ npx vitest src/modules/notes        # watches one module
 [test-report] 1094 tests in 72 suites — 1094 passed, 0 failed (8.6s of suite time)
 
   module           suites  tests  failed     time
-  admin-key             1      5       0     0.1s
   notes                 4     34       0     0.1s
   (infrastructure)     30    771       0     6.1s
 

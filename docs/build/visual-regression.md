@@ -61,7 +61,7 @@ Screens that are genuinely looked at beat a crowd that is rubber-stamped. The ru
 
 The same argument settles what has **no** photograph: reflow at 320 px (WCAG 1.4.10) and landscape overflow are invariants, and an assertion that nothing scrolls sideways beats a picture of it — those are the [layout sweep's](./layout-sweep.md) job. A phone photograph exists only where a layout family changes shape on a phone, and the table below is the list: the pull-request review keeps it, not a coverage spec.
 
-The empty tier holds three baselines, all `notes`' (the list, the detail and the published view, in `src/modules/notes/tests/e2e/__snapshots__/`); `admin-key`'s key screen has no visual spec.
+`notes` holds three baselines (the list, the detail and the published view, in `src/modules/notes/tests/e2e/__snapshots__/`); each module keeps its own next to its spec.
 
 ## Phone, tablet and dark baselines
 

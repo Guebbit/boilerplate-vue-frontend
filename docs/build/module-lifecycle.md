@@ -187,8 +187,8 @@ or with no screen at all).
 Otherwise write the a11y spec: an axe run that visits every `path` the module's `routes.ts`
 declares, at whatever authentication level that route needs. the a11y-coverage spec
 reads both files and fails on any route its sweep does not reach — a routed page with no sweep
-cannot merge, and a sweep that outlives its module's routes cannot either. `tasks` is a short
-reference: one public route, one `auth` route, one file.
+cannot merge, and a sweep that outlives its module's routes cannot either. `notes`, for example, is a short
+reference: its routes are one public, one `auth`, in one file.
 
 ### 5 · The page
 
