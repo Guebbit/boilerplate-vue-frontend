@@ -54,7 +54,7 @@ change, so a browser asks again rather than remembering forever. It is a storage
 because nothing on the server needs it and it should not travel with every request.
 
 - It is **per browser**: a new browser or device shows the tour again. Storing it on a server-side
-  account was the alternative; the empty tier has none.
+  account was the alternative; it needs a signed-in person, and not every build has one.
 - It is recorded **when the tour opens**, not when it closes, so a reload mid-tour does not bring
   it straight back.
 - **Bump `version` in `TOURS`** to show a changed tour once more to everyone.

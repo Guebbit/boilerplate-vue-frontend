@@ -5,8 +5,8 @@ audience: [developer]
 
 # Layout Sweep
 
-::: warning Examples come from the core and shop tiers
-This page describes the Cypress apparatus. The empty tier runs it against the notes module and the admin key: its backend seeds no accounts, products, carts or orders, so an example below that names one describes the core and shop tiers.
+::: tip Module names in examples
+This page describes the Cypress apparatus. An example that names a module (`products`, `account`) shows the pattern: use a module your build has, `notes` on every build.
 :::
 
 Does every page fit, and stay usable, at every width? The layout sweep lays each page the

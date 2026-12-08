@@ -62,16 +62,14 @@ anyone starting a real project from this repo should do once they have their own
 %%{init: {'flowchart': {'nodeSpacing': 40, 'rankSpacing': 50}}}%%
 flowchart LR
     notes:::leaf
-    admin-key:::leaf
 
     classDef leaf fill:#f1f5f9,stroke:#94a3b8,color:#111827;
 ```
 
-Read an arrow as "imports from, through the target's barrel". The empty tier has none: `notes` and
-`admin-key` import no sibling. Nothing points back, which is what keeps the graph a DAG.
+Read an arrow as "imports from, through the target's barrel". In this notes-only example `notes` imports no sibling. Nothing points back, which is what keeps the graph a DAG.
 
 ::: tip This list goes stale
-It is a snapshot of `src/modules.ts`, and that file is the only authority. `npm run test:unit`
+The graph is a notes-only example; the module map (`src/modules.ts`) is the only authority. `npm run test:unit`
 covers the registry's validation, not this paragraph — if the two disagree, the code is right.
 :::
 

@@ -9,7 +9,7 @@ How the app receives server-pushed events, and where the mechanism ends and a mo
 
 ::: tip Mechanism here, domain on its module page
 The SSE client, its reconnection behaviour and the generated event types are here. A screen that
-uses the transport belongs to its own module; the empty tier has none.
+uses the transport belongs to its own module.
 :::
 
 The boilerplate exposes one realtime transport — Server-Sent Events — driven by contracts in `asyncapi.yaml`.
@@ -21,15 +21,14 @@ contract this app carries and cannot honour. See [AsyncAPI Workflow](../build/as
 
 ## Transport at a glance
 
-| Transport | URL env var    | Direction            | Use case                                                |
-| --------- | -------------- | -------------------- | ------------------------------------------------------- |
-| **SSE**   | `VITE_API_SSE` | server → client only | None on the empty tier: the contract declares no stream |
+| Transport | URL env var    | Direction            | Use case                                  |
+| --------- | -------------- | -------------------- | ----------------------------------------- |
+| **SSE**   | `VITE_API_SSE` | server → client only | Only where the contract declares a stream |
 
 SSE is the only realtime transport: nothing on the FE needs to push over a persistent
 connection, so everything client → server goes through the REST API instead.
 
-The contract has one constant per stream (a fork's `NOTIFICATIONS_CHANNELS`, say, in
-`contracts/asyncapi.generated.ts`; the empty tier's list of event names is empty), and the union of all event names is `SseEventName`. Each consumer subscribes to its
+The contract has one constant per stream (in `contracts/asyncapi.generated.ts`; empty when the contract declares no stream), and the union of all event names is `SseEventName`. Each consumer subscribes to its
 own endpoint's events with `Object.values(<STREAM>_CHANNELS)`, which also narrows the payload types
 its handler sees. A stream's own page belongs to the module that opens it.
 
@@ -69,7 +68,7 @@ The browser reconnects a dropped stream by itself, but never one the server refu
 
 ## Event contract
 
-Event names come from the `*_CHANNELS` constants, generated into `contracts/asyncapi.generated.ts` — never hardcode the strings. `createSseClient` registers one listener per name so the browser dispatches each frame by its own name. The empty tier declares no stream, so there is no event to list here: a module that opens one lists its events on its own page.
+Event names come from the `*_CHANNELS` constants, generated into `contracts/asyncapi.generated.ts` — never hardcode the strings. `createSseClient` registers one listener per name so the browser dispatches each frame by its own name. A build whose contract declares no stream has no event to list here; a module that opens one lists its events on its own page.
 
 ### Frames are checked against the contract
 

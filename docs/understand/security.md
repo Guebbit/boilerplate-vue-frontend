@@ -5,15 +5,15 @@ audience: [developer]
 
 # Security
 
-This page describes security from the **frontend perspective**: how the SPA stores and sends the admin key, and how route guards enforce access control.
+This page describes security from the **frontend perspective**: how the SPA stores and sends its session credential, and how route guards enforce access control.
 
-The backend compares the key and decides every rule; none of that is visible here, and this page covers only what the SPA sees.
+The backend checks the credential and decides every rule; none of that is visible here, and this page covers only what the SPA sees.
 
-## Sign-in: the admin key
+## Sign-in: the session credential
 
-The empty tier has one way in. The visitor pastes the backend's `NODE_ADMIN_KEY` on the key screen; the app keeps it in `sessionStorage` (gone when the tab closes) and sends it as `Authorization: Bearer <key>` on every request. The key is never put in a query string or a `VITE_` variable, and there is no cookie, refresh, sign-out or idle clock.
+The sign-in module owns the way in and hands the shell one credential (`src/infrastructure/session.ts`). The shell attaches it to every request as `Authorization: Bearer <credential>` and never puts it in a query string or a `VITE_` variable.
 
-A `401` means the server refused the key: the app forgets it and sends the visitor back to the key screen. See `src/modules/admin-key/session.ts`.
+What a `401` means is the sign-in module's choice, through the credential's `onUnauthorized`: refresh and replay the request, end the session, or reject. Where the credential is kept, how a visitor obtains it and what a refusal does are on the sign-in module's own page.
 
 ## When the person changes {#when-the-person-changes}
 
@@ -54,23 +54,22 @@ Also on a change of person: a question still open (`useDialogStore().declineAll`
 
 A route declares its requirement once, on its own record; `enforceRouteAccess` runs globally in `router.beforeEach` and applies `canAccess` (`src/kernel/route-access.ts`) to it. One predicate covers every case, and `AppNavigation` calls the same one to decide whether to show a link, so a visible link can never bounce you.
 
-| Field                         | Effect                                                                            |
-| ----------------------------- | --------------------------------------------------------------------------------- |
-| `meta.access` absent          | No standing required.                                                             |
-| `meta.access: 'auth'`         | Must hold a key. Redirects to the key screen on failure.                          |
-| `meta.access: 'guest'`        | Must NOT hold a key. The key screen itself.                                       |
-| `meta.can: [action, subject]` | Must hold that rule. The key holder is the full admin, so every rule answers yes. |
+| Field                         | Effect                                                      |
+| ----------------------------- | ----------------------------------------------------------- |
+| `meta.access` absent          | No standing required.                                       |
+| `meta.access: 'auth'`         | Must be signed in. Redirects to sign-in on failure.         |
+| `meta.access: 'guest'`        | Must NOT be signed in. The sign-in screen itself.           |
+| `meta.can: [action, subject]` | Must hold that rule. Answered from the session's abilities. |
 
 The client's copy has no authority: it decides what to RENDER, never what is allowed. Every request is re-evaluated server-side.
 
 ## Interceptor error handling
 
-A `401` ends the session (see above). A `403` is shown as a "forbidden" message, never as a server error. A `5xx` is reported through `captureException()` and shown where the call site chose to show it (a toast or an in-place alert).
+A `401` goes to the credential's `onUnauthorized` (see above). A `403` is shown as a "forbidden" message, never as a server error. A `5xx` is reported through `captureException()` and shown where the call site chose to show it (a toast or an in-place alert).
 
 ## Security properties provided
 
-- **Bearer transport**: the key is not auto-attached by the browser; every protected request explicitly includes it.
-- **Tab-scoped storage**: the key lives in `sessionStorage`, so it is gone when the tab closes.
+- **Bearer transport**: the credential is not auto-attached by the browser; every protected request explicitly includes it.
 - **No PII in the trackers**: the browser never identifies the visitor to Faro or Umami (`setUser` and `identify` are never called).
 
 ## External references

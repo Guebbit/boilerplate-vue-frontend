@@ -5,8 +5,8 @@ audience: [developer]
 
 # Live E2E: the recipe
 
-::: warning Examples come from the core and shop tiers
-This page describes the Cypress apparatus. The empty tier runs it against the notes module and the admin key: its backend seeds no accounts, products, carts or orders, so an example below that names one describes the core and shop tiers.
+::: tip Module names in examples
+This page describes the Cypress apparatus. An example that names a module (`products`, `account`) shows the pattern: use a module your build has, `notes` on every build.
 :::
 
 Part of [Live E2E](./live-e2e.md): the exact commands that bring the backend stack up for a live run.

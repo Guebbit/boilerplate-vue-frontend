@@ -115,11 +115,11 @@ the store or component each entry describes. The glossary sits beside the meanin
 DDD's own advice is the part most often skipped: tactical patterns belong in the **core** domain,
 and everything else should use the simplest thing that works.
 
-| Subdomain    | Meaning                                                         | Here                                                                |
-| ------------ | --------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `core`       | the reason the product exists — worth client-side rules         | none here; a fork's `products`, `cart`, `orders`                    |
-| `supporting` | specific to this business, not a differentiator — keep it plain | none here; a fork's `delivery`, `inventory`, `payments`, `wishlist` |
-| `generic`    | a solved problem, interchangeable with something bought         | `admin-key`, `notes`                                                |
+| Subdomain    | Meaning                                                         | Here                                                          |
+| ------------ | --------------------------------------------------------------- | ------------------------------------------------------------- |
+| `core`       | the reason the product exists — worth client-side rules         | a build's own `products`, `cart`, `orders`                    |
+| `supporting` | specific to this business, not a differentiator — keep it plain | a build's own `delivery`, `inventory`, `payments`, `wishlist` |
+| `generic`    | a solved problem, interchangeable with something bought         | `notes`                                                       |
 
 `notes` is not classified: it is the template a new domain is copied from. Its `domain/` holds
 one reading rule, `publicationOf`, the smallest case of a client rule that reads an answer and

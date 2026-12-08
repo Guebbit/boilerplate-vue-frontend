@@ -5,8 +5,8 @@ audience: [developer]
 
 # Accessibility Testing
 
-::: warning Examples come from the core and shop tiers
-This page describes the Cypress apparatus. The empty tier runs it against the notes module and the admin key: its backend seeds no accounts, products, carts or orders, so an example below that names one describes the core and shop tiers.
+::: tip Module names in examples
+This page describes the Cypress apparatus. An example that names a module (`products`, `account`) shows the pattern: use a module your build has, `notes` on every build.
 :::
 
 Automated accessibility checks over the routes a user actually reaches. `axe` is injected into the running page and run against the DOM as it currently stands — and, for the states a visitor has to act to reach, against the page after that action. A second, smaller suite presses real keys, and a lint plugin reads every template before any of it runs.

@@ -28,7 +28,7 @@ and whether their address is verified_. It does not know what a `User` is, and d
 module does not break it.
 
 What PROVES the session — the token or cookie, the refresh, the idle clock, sign-out — is not in
-that store either. It is the sign-in module's credential store (`admin-key`'s), which the
+that store either. It is the sign-in module's credential store, which the
 module hands to the shell as the one `session` credential (`AppModule.session`): the interceptors,
 the step-up and the route guard ask it through `sessionCredential()`. A build with
 no such module has no credential and is a guest everywhere. The core store only asks it

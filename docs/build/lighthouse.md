@@ -5,8 +5,8 @@ audience: [developer]
 
 # Lighthouse
 
-::: warning Examples come from the core and shop tiers
-This page describes the Cypress apparatus. The empty tier runs it against the notes module and the admin key: its backend seeds no accounts, products, carts or orders, so an example below that names one describes the core and shop tiers.
+::: tip Module names in examples
+This page describes the Cypress apparatus. An example that names a module (`products`, `account`) shows the pattern: use a module your build has, `notes` on every build.
 :::
 
 A local [Lighthouse](https://github.com/GoogleChrome/lighthouse) run over six representative routes, two of them signed in, under a phone profile. It is the **lab** half of performance. The **field** half is already there: Faro reports real users' Web Vitals to your own collector (consent-gated). Lab and field answer different questions, and neither replaces the other.

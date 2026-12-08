@@ -180,7 +180,7 @@ What is mutated is the `mutate` list in `stryker.config.json`: `src/i18n`, `src/
 
 Everything else stays in scope, including code no test currently reaches. That is what made the telemetry surface a single legible finding rather than diffuse neglect: it once carried **187 of the 233 no-coverage mutants** — `infrastructure/observability/store.ts` alone accounting for 123, with `useRealtimeObservability` (37) and `useAdminObservability` (27) behind it — and the gap between the run's total and covered scores was the finding, not a rounding error.
 
-The store now has a suite (`tests/unit/infrastructure/observability.spec.ts`; the two composables are core's, with theirs beside them), so those numbers are historical; read the next full run's instead. `initFaro` stays uncovered on purpose — it dynamically imports two Grafana SDKs and hands them a real browser, so a test would either load both into jsdom or mock them until it asserted only the shape of the mock.
+The store now has a suite (`tests/unit/infrastructure/observability.spec.ts`, and one beside each composable a module owns), so those numbers are historical; read the next full run's instead. `initFaro` stays uncovered on purpose — it dynamically imports two Grafana SDKs and hands them a real browser, so a test would either load both into jsdom or mock them until it asserted only the shape of the mock.
 
 **Read the two scores together.** Far apart means "write tests that reach the code"; close together means "sharpen the tests that already run it".
 

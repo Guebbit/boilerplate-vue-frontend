@@ -18,7 +18,7 @@ the array-parameters spec builds a real generated call and reads the URL.
 
 ### Auth-first routing
 
-Route guards run on every navigation. A guard that refuses a guest redirects to Login with `?continue=` preserved so the user lands back after login. A `401` on an API call is not a redirect: the interceptor hands it to the session credential's `onUnauthorized` (the sign-in module's own handler: `admin-key` forgets its key), and nothing is renewed or replayed. With no module declaring a credential there is nothing to do and the `401` is simply the answer.
+Route guards run on every navigation. A guard that refuses a guest redirects to Login with `?continue=` preserved so the user lands back after login. A `401` on an API call is not a redirect: the interceptor hands it to the session credential's `onUnauthorized` (the sign-in module's own handler: it may refresh and replay, end the session, or reject). With no module declaring a credential there is nothing to do and the `401` is simply the answer.
 
 ### Interceptors own error shape
 

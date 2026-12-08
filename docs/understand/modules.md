@@ -15,7 +15,7 @@ delete one. [Layers](./layers.md) is the folder map; this is the reasoning behin
 
 The driving scenario is a boilerplate that gets carved up: a fork may start as an ecommerce demo; tomorrow an
 event portal that keeps users, replaces products with events and drops the cart; later a marketing
-site that keeps almost none of it. The empty tier is the end of that road: `notes` and `admin-key`. **"Which slices are in this build" has to be a configuration
+site that keeps almost none of it. The end of that road is a build with only `notes`. **"Which slices are in this build" has to be a configuration
 question, not a surgery question.**
 
 ## The tiers

@@ -63,7 +63,7 @@ The word shows up in four senses across this documentation. They are related, bu
 
 | When you read…                | It means                                         | Example                           |
 | ----------------------------- | ------------------------------------------------ | --------------------------------- |
-| "a domain", "modular domains" | one business area = one folder in `src/modules/` | `notes`, `admin-key`              |
+| "a domain", "modular domains" | one business area = one folder in `src/modules/` | `notes`                           |
 | "the `domain/` folder"        | the pure-rules layer _inside_ one of those       | `notes/domain/publication.ts`     |
 | "a domain store"              | the Pinia store owning that area's data          | `notes/store.ts`                  |
 | "the domain" (in DDD)         | the business itself, as a thing to be modelled   | [Domain layer](./domain-layer.md) |

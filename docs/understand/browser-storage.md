@@ -65,8 +65,6 @@ The inventory is data, not prose:
 
 ## Rules that follow from the list
 
-- **The admin key is a storage key**, not a cookie: it lives in `sessionStorage` for the tab, and the
-  browser never sends it by itself.
 - **The tour record is a storage key**, not a cookie: nothing on the server needs it, and it should
   not travel with every request.
 - **A new cookie or key means a new row.** A frontend one goes in the `browser-storage.yaml` of the module that sets it (the shell's in

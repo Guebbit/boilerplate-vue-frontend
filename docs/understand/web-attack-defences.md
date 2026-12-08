@@ -72,9 +72,7 @@ Silence is not one of the three.
 Families: authentication, client-side.
 
 The sign-in is described in [Security](./security.md). The one fact
-worth repeating here, because most of the client-side rows below trace back to it: the admin key lives in
-`sessionStorage` (gone when the tab closes) and is attached explicitly per request; it is never in a cookie, never
-in `localStorage`, never in a URL. The browser sends no credential automatically: there is no cookie.
+worth repeating here, because most of the client-side rows below trace back to it: the shell sets no cookie, and attaches the credential explicitly per request, never in a URL. A sign-in module's own cookies are on its own page.
 
 | Attack | Control | Where |
 | ------ | ------- | ----- |
@@ -119,8 +117,7 @@ Families: client-side, infrastructure.
 Families: authentication, plus the redirect and autocomplete rows from
 client-side and disclosure.
 
-The empty tier has no cookie and no OAuth callback, so there is no row here: a fork's sign-in module
-adds its own.
+The shell sets no cookie and has no OAuth callback, so there is no row here: a sign-in module's cookies are on its own page.
 
 ## Information disclosure — what ships in the bundle
 
@@ -214,12 +211,12 @@ lives.
 | Row                                 | This repo's half                                                                     | Backend's half                                                                    |
 | ----------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
 | CSRF                                | Bearer-token transport, attached explicitly per request                              | no ambient cookie authenticates a mutation; the refresh cookie only mints a token |
-| Login CSRF on the OAuth callback    | no surface: the empty tier has no OAuth sign-in                                      | no surface: the same                                                              |
+| Login CSRF on the OAuth callback    | no surface: the shared code has no OAuth sign-in                                     | no surface: the same                                                              |
 | Clickjacking                        | `X-Frame-Options` on this app's own nginx responses                                  | `helmet()` on the API's JSON responses                                            |
 | Content-Security-Policy             | not set — depends on choices only the reverse proxy can make                         | `helmet()`'s default CSP on its own JSON responses — governs no script            |
 | Permissive CORS                     | `withCredentials: true` on every call, which is what makes an allowlist load-bearing | the explicit origin allowlist itself                                              |
 | Missing security headers            | `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` on the static site | the same three (plus more `helmet()` defaults) on the API                         |
-| Cookie flag omissions               | no surface: the app sets no cookie                                                   | no surface: the API sets none, the admin key rides in `Authorization`             |
+| Cookie flag omissions               | no surface: the shell sets no cookie                                                 | no surface: the API sets none, the credential rides in `Authorization`            |
 | Spam via forms                      | the honeypot field's markup                                                          | deciding what a filled honeypot means, and answering 201 either way               |
 | Unsafe consumption of upstream APIs | validates every inbound response against the shared OpenAPI contract                 | validates every inbound request body against the same contract                    |
 

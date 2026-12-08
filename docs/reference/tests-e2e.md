@@ -5,8 +5,8 @@ audience: [developer]
 
 # End-to-end tests and journeys
 
-::: warning Examples come from the core and shop tiers
-This page describes the Cypress apparatus. The empty tier runs it against the notes module and the admin key: its backend seeds no accounts, products, carts or orders, so an example below that names one describes the core and shop tiers.
+::: tip Module names in examples
+This page describes the Cypress apparatus. An example that names a module (`products`, `account`) shows the pattern: use a module your build has, `notes` on every build.
 :::
 
 The `tests/e2e/` half of [Tests](./tests.md): a real browser against a real backend.
