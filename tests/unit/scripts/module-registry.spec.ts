@@ -7,11 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {
-    moduleRegistryFor,
-    orderModules,
-    renderModuleRegistry
-} from '../../../scripts/module-registry';
+import { moduleRegistryFor, renderModuleRegistry } from '../../../scripts/module-registry';
 
 /** The scratch `src/modules` root, fresh per case. */
 let root: string;
@@ -36,41 +32,6 @@ beforeEach(() => {
 
 afterEach(() => {
     rmSync(root, { recursive: true, force: true });
-});
-
-describe('orderModules', () => {
-    it('lists independent modules alphabetically', () => {
-        expect(
-            orderModules([
-                { name: 'site', dependsOn: [] },
-                { name: 'notes', dependsOn: [] }
-            ])
-        ).toEqual(['notes', 'site']);
-    });
-
-    it('puts a dependency before its dependents, whatever the alphabet says', () => {
-        expect(
-            orderModules([
-                { name: 'alpha', dependsOn: ['zulu'] },
-                { name: 'zulu', dependsOn: [] },
-                { name: 'beta', dependsOn: [] }
-            ])
-        ).toEqual(['beta', 'zulu', 'alpha']);
-    });
-
-    it('ignores a dependency with no folder here, as a backend-only module has none', () => {
-        expect(orderModules([{ name: 'notes', dependsOn: ['payments'] }])).toEqual(['notes']);
-    });
-
-    it('refuses a cycle, naming the modules in it', () => {
-        expect(() =>
-            orderModules([
-                { name: 'a', dependsOn: ['b'] },
-                { name: 'b', dependsOn: ['a'] },
-                { name: 'c', dependsOn: [] }
-            ])
-        ).toThrow('dependsOn cycle between modules: a, b');
-    });
 });
 
 describe('renderModuleRegistry', () => {
@@ -100,19 +61,11 @@ describe('moduleRegistryFor', () => {
         expect(moduleRegistryFor(root)).not.toContain('helpers');
     });
 
-    it('orders by the dependsOn of each module.yaml', () => {
-        addModule('alpha', { dependsOn: ['zulu'] });
-        addModule('zulu');
+    it('lists the modules alphabetically, whatever their dependsOn say', () => {
+        addModule('site', { dependsOn: ['api-keys'] });
+        addModule('api-keys', { dependsOn: ['notes'] });
+        addModule('notes');
 
-        const text = moduleRegistryFor(root);
-
-        expect(text.indexOf('    zulu')).toBeLessThan(text.indexOf('    alpha'));
-    });
-
-    it('refuses a dependsOn cycle', () => {
-        addModule('a', { dependsOn: ['b'] });
-        addModule('b', { dependsOn: ['a'] });
-
-        expect(() => moduleRegistryFor(root)).toThrow('a, b');
+        expect(moduleRegistryFor(root)).toContain('[\n    apiKeys,\n    notes,\n    site\n]');
     });
 });

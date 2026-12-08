@@ -18,23 +18,6 @@ Every screen the enabled modules contribute, generated from their route records 
 
 | Module                                         | Path                                   | Route name                | Access   | Permission                   | View                                |
 | ---------------------------------------------- | -------------------------------------- | ------------------------- | -------- | ---------------------------- | ----------------------------------- |
-| [`api-keys`](../modules/api-keys.md)           | `api-keys`                             | `ApiKeysList`             | `auth`   | `read ApiKey`                | `views/ApiKeysList.vue`             |
-| [`api-keys`](../modules/api-keys.md)           | `api-keys/create`                      | `ApiKeyCreate`            | `auth`   | `create ApiKey`              | `views/ApiKeyCreate.vue`            |
-| [`locales`](../modules/locales.md)             | `locales`                              | `LocalesList`             | `auth`   | `update Locale`              | `views/LocalesList.vue`             |
-| [`locales`](../modules/locales.md)             | `locales/dictionary`                   | `LocalesDictionary`       | `auth`   | `update Locale`              | `views/LocalesDictionary.vue`       |
-| [`locales`](../modules/locales.md)             | `locales/:tag`                         | `LocaleEntries`           | `auth`   | `update Locale`              | `views/LocaleEntries.vue`           |
-| [`locales`](../modules/locales.md)             | `locales/translations/:entityType/:id` | `EntityTranslations`      | `auth`   | `read Translation`           | `views/EntityTranslations.vue`      |
-| [`notes`](../modules/notes.md)                 | `notes`                                | `NotesList`               | `auth`   | `read Note`                  | `views/NotesList.vue`               |
-| [`notes`](../modules/notes.md)                 | `notes/create`                         | `NoteCreate`              | `auth`   | `create Note`                | `views/NoteCreate.vue`              |
-| [`notes`](../modules/notes.md)                 | `notes/published/:id`                  | `NotePublished`           | `public` | —                            | `views/NotePublished.vue`           |
-| [`notes`](../modules/notes.md)                 | `notes/:id`                            | `NoteTarget`              | `auth`   | `read Note`                  | `views/NoteTarget.vue`              |
-| [`notes`](../modules/notes.md)                 | `notes/:id/edit`                       | `NoteEdit`                | `auth`   | `update Note`                | `views/NoteEdit.vue`                |
-| [`site`](../modules/site.md)                   | `privacy`                              | `StaticPrivacy`           | `public` | —                            | `views/PrivacyPage.vue`             |
-| [`site`](../modules/site.md)                   | `legal`                                | `StaticLegal`             | `public` | —                            | `views/LegalPage.vue`               |
-| [`users`](../modules/users.md)                 | `users`                                | `UsersList`               | `auth`   | `read User`                  | `views/UsersList.vue`               |
-| [`users`](../modules/users.md)                 | `users/create`                         | `UserCreate`              | `auth`   | `create User`                | `views/UserCreate.vue`              |
-| [`users`](../modules/users.md)                 | `users/:id`                            | `UserTarget`              | `auth`   | `read User`                  | `views/UserTarget.vue`              |
-| [`users`](../modules/users.md)                 | `users/:id/edit`                       | `UserEdit`                | `auth`   | `update User`                | `views/UserEdit.vue`                |
 | [`account`](../modules/account.md)             | `login`                                | `Login`                   | `guest`  | —                            | `views/Login.vue`                   |
 | [`account`](../modules/account.md)             | `signup`                               | `Signup`                  | `guest`  | —                            | `views/Signup.vue`                  |
 | [`account`](../modules/account.md)             | `login/2fa`                            | `TwoFactorChallenge`      | `guest`  | —                            | `views/TwoFactorChallenge.vue`      |
@@ -51,9 +34,26 @@ Every screen the enabled modules contribute, generated from their route records 
 | [`account`](../modules/account.md)             | `profile`                              | `Profile`                 | `auth`   | —                            | `views/Profile.vue`                 |
 | [`account`](../modules/account.md)             | `terms`                                | `StaticTerms`             | `public` | —                            | `views/TermsPage.vue`               |
 | [`account`](../modules/account.md)             | `logout`                               | `Logout`                  | `public` | —                            | `—`                                 |
+| [`api-keys`](../modules/api-keys.md)           | `api-keys`                             | `ApiKeysList`             | `auth`   | `read ApiKey`                | `views/ApiKeysList.vue`             |
+| [`api-keys`](../modules/api-keys.md)           | `api-keys/create`                      | `ApiKeyCreate`            | `auth`   | `create ApiKey`              | `views/ApiKeyCreate.vue`            |
+| [`locales`](../modules/locales.md)             | `locales`                              | `LocalesList`             | `auth`   | `update Locale`              | `views/LocalesList.vue`             |
+| [`locales`](../modules/locales.md)             | `locales/dictionary`                   | `LocalesDictionary`       | `auth`   | `update Locale`              | `views/LocalesDictionary.vue`       |
+| [`locales`](../modules/locales.md)             | `locales/:tag`                         | `LocaleEntries`           | `auth`   | `update Locale`              | `views/LocaleEntries.vue`           |
+| [`locales`](../modules/locales.md)             | `locales/translations/:entityType/:id` | `EntityTranslations`      | `auth`   | `read Translation`           | `views/EntityTranslations.vue`      |
+| [`notes`](../modules/notes.md)                 | `notes`                                | `NotesList`               | `auth`   | `read Note`                  | `views/NotesList.vue`               |
+| [`notes`](../modules/notes.md)                 | `notes/create`                         | `NoteCreate`              | `auth`   | `create Note`                | `views/NoteCreate.vue`              |
+| [`notes`](../modules/notes.md)                 | `notes/published/:id`                  | `NotePublished`           | `public` | —                            | `views/NotePublished.vue`           |
+| [`notes`](../modules/notes.md)                 | `notes/:id`                            | `NoteTarget`              | `auth`   | `read Note`                  | `views/NoteTarget.vue`              |
+| [`notes`](../modules/notes.md)                 | `notes/:id/edit`                       | `NoteEdit`                | `auth`   | `update Note`                | `views/NoteEdit.vue`                |
 | [`observability`](../modules/observability.md) | `admin`                                | `Admin`                   | `auth`   | `read ObservabilitySnapshot` | `views/Admin.vue`                   |
 | [`observability`](../modules/observability.md) | `audit`                                | `AuditLog`                | `auth`   | `read AuditLog`              | `views/AuditLog.vue`                |
 | [`observability`](../modules/observability.md) | `playground/realtime`                  | `RealtimePlayground`      | `auth`   | `read ObservabilitySnapshot` | `views/RealtimePlayground.vue`      |
+| [`site`](../modules/site.md)                   | `privacy`                              | `StaticPrivacy`           | `public` | —                            | `views/PrivacyPage.vue`             |
+| [`site`](../modules/site.md)                   | `legal`                                | `StaticLegal`             | `public` | —                            | `views/LegalPage.vue`               |
+| [`users`](../modules/users.md)                 | `users`                                | `UsersList`               | `auth`   | `read User`                  | `views/UsersList.vue`               |
+| [`users`](../modules/users.md)                 | `users/create`                         | `UserCreate`              | `auth`   | `create User`                | `views/UserCreate.vue`              |
+| [`users`](../modules/users.md)                 | `users/:id`                            | `UserTarget`              | `auth`   | `read User`                  | `views/UserTarget.vue`              |
+| [`users`](../modules/users.md)                 | `users/:id/edit`                       | `UserEdit`                | `auth`   | `update User`                | `views/UserEdit.vue`                |
 | [`webhooks`](../modules/webhooks.md)           | `webhooks/subscriptions`               | `WebhooksList`            | `auth`   | `read WebhookSubscription`   | `views/WebhooksList.vue`            |
 | [`webhooks`](../modules/webhooks.md)           | `webhooks/subscriptions/create`        | `WebhookCreate`           | `auth`   | `create WebhookSubscription` | `views/WebhookCreate.vue`           |
 | [`webhooks`](../modules/webhooks.md)           | `webhooks/subscriptions/:id`           | `WebhookTarget`           | `auth`   | `read WebhookSubscription`   | `views/WebhookTarget.vue`           |
