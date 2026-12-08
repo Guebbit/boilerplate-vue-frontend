@@ -33,7 +33,9 @@ afterEach(() => {
 describe('PrivacyPage', () => {
     it('shows who the controller is once the config has loaded', () => {
         // `publicConfig` is a plain ref under the mock above; the single cast bridges the readonly type.
-        (publicConfig as Ref<unknown>).value = configAnswer();
+        (publicConfig as Ref<unknown>).value = configAnswer({
+            operator: { ...configAnswer().operator, legalName: 'Example S.r.l.' }
+        });
         const wrapper = mount(PrivacyPage, {
             global: {
                 plugins: [vuetify, i18n],
