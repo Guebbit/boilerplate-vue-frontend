@@ -57,7 +57,7 @@ configured; there is no separate flag. Faro follows the same answer
 with their own legal basis. That also makes the banner's promise untrue, so change its copy too.
 
 The tag sends the page URL, the referrer without its query and fragment (under the browser's default referrer policy), screen size and language, and no account id: the
-browser never calls `identify`, and the empty tier has no account to identify. The backend writes into the same Umami website and sends no account
+browser never calls `identify`, and a build without accounts has none to identify. The backend writes into the same Umami website and sends no account
 id either, so a signed-in visitor is not identifiable through Umami. A deployer who picks PostHog
 instead gets the account id as its `distinct_id` from the backend, and must add that to the banner
 copy. This repo does not claim CNIL's audience-measurement exemption for the shipped Umami (it was ruled

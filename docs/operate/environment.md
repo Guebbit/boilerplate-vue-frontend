@@ -173,7 +173,7 @@ nothing. See [Observability](./observability.md).
 
 In production the receiver is the backend's opt-in `faro` profile: set `VITE_FARO_URL` on the
 container (it reaches the app as the runtime `FARO_URL`) to its `/collect` URL after
-[adding it](https://github.com/Guebbit/boilerplate-node-backend/blob/main/docs/operate/add-monitoring-from-core.md).
+[adding it](https://github.com/Guebbit/boilerplate-node-backend/blob/main/docs/operate/first-deploy-monitoring.md#browser-telemetry).
 
 ## `security.txt`
 
@@ -197,7 +197,7 @@ The production container decides at start whether the site may appear in search,
   `noindex`, and a URL it cannot fetch can still be listed from links elsewhere. A `noindex` the
   crawler can read is the documented way to keep a whole site out of Google.
 - **A sitemap exists only where the backend has one.** Only a backend with its `sitemap` module
-  (the shop tier) serves one; set `VITE_SITEMAP_URL` there. A `Sitemap:` line may name another
+  serves one; set `VITE_SITEMAP_URL` there. A `Sitemap:` line may name another
   host (sitemaps.org, "cross submits").
 - **Private pages carry `noindex` in the page**, not in robots.txt: the router adds
   `<meta name="robots" content="noindex">` to every route with a `meta.access` and to the error

@@ -132,9 +132,8 @@ flowchart LR
   key as the bearer and no cookie, from Node. `requestAsGuest` is the same with no credential.
   `loginDeviceWith(email, password)` is `loginDevice` for an account a journey made itself.
 - **`cy.emailTo(address, matches?)`** keeps looking until an email passes `matches` — a sign-up's
-  verify mail, then the order's, go to one address. `mailMentions(email, needle)` asks one question
+  verify mail, then another, go to one address. `mailMentions(email, needle)` asks one question
   of both profiles: an inbox gives a body and its links, the outbox gives `key: value` lines.
-  No mail carries an invoice: the PDF is issued on payment and fetched from the order page.
 - **`cy.grantClipboard()`** lets the page read the clipboard (over the DevTools protocol, so a
   Chromium-family browser); **`cy.stubWindowOpen()`** stubs `window.open` as `@windowOpen`. Call
   either after `cy.visit()`.

@@ -30,8 +30,7 @@ rm docs/modules/<name>.md
 npm run complete
 ```
 
-Then drop its row from the pairing table in `docs/modules/start.md`, and its sidebar entries from
-`docs/.vitepress/config.mts`. The pages and the sidebar are yours to check, since nothing generates them.
+Then drop its node from the whole map in `docs/modules/start.md`. The sidebar follows the deleted page by itself.
 
 Deleting a module a sibling still imports fails `npm run build` at the unresolved `@/modules/<name>`
 specifier, with the importing file and line named — not a blank page on whichever navigation first

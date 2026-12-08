@@ -11,7 +11,7 @@ A signed-in user's own notes: list, write, publish, archive. Also the module to 
 ::: tip At a glance
 **Owns** — the note screens, the store over the generated client, and the publication rules that decide which lifecycle door a note shows.
 **Depends on** — no sibling. The backend's `notes` module owns the rules; this one only asks the server what the caller may do (`Note.actions`).
-**Breaks if you change** — the `NoteTarget` route name, which a fork's notification bell, webhook delivery log or audit log would open through `eventTargets` and `auditTargets`.
+**Breaks if you change** — the `NoteTarget` route name, which a notification bell, webhook delivery log or audit log would open through `eventTargets` and `auditTargets`.
 :::
 
 | Fact          | This module                                                                |
