@@ -22,6 +22,23 @@ import routes from './routes';
  */
 export default {
     name: 'stock-alerts',
+    // Development only: Vite folds `import.meta.env.DEV` to false in a build, so no text reaches production.
+    devBlocks: import.meta.env.DEV
+        ? [
+              {
+                  title: 'Notify me',
+                  docs: 'docs/modules/stock-alerts.md',
+                  lines: [
+                      {
+                          text: 'The Notify me button where a product cannot be ordered',
+                          route: 'ProductsList',
+                          routeOf: 'products'
+                      },
+                      { text: 'My open requests', route: 'StockAlerts' }
+                  ]
+              }
+          ]
+        : undefined,
     loadingKeys: ['stock-alerts'],
     routes,
     // A stock alert is the shopper's: a parked one opens the account's page.

@@ -26,6 +26,31 @@ import routes from './routes';
  */
 export default {
     name: 'payments',
+    // Development only: Vite folds `import.meta.env.DEV` to false in a build, so no text reaches production.
+    devBlocks: import.meta.env.DEV
+        ? [
+              {
+                  title: 'Payments',
+                  docs: 'docs/modules/payments.md',
+                  lines: [
+                      {
+                          text: 'The staff payments page: four tabs and a drawer',
+                          route: 'PaymentsList'
+                      },
+                      {
+                          text: 'An order shows its payment, takes an offline one and refunds',
+                          route: 'OrdersList',
+                          routeOf: 'orders'
+                      },
+                      {
+                          text: 'The checkout offers the payment methods',
+                          route: 'Cart',
+                          routeOf: 'cart'
+                      }
+                  ]
+              }
+          ]
+        : undefined,
     loadingKeys: ['payments'],
     routes,
     navigation: [

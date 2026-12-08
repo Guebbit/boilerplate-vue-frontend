@@ -59,6 +59,24 @@ declare module '@/kernel/slots' {
  */
 export default {
     name: 'products',
+    // Development only: Vite folds `import.meta.env.DEV` to false in a build, so no text reaches production.
+    devBlocks: import.meta.env.DEV
+        ? [
+              {
+                  title: 'Catalogue',
+                  docs: 'docs/modules/products.md',
+                  lines: [
+                      {
+                          text: 'The list: a grid for shoppers, a table for staff; a product opens from it',
+                          route: 'ProductsList'
+                      },
+                      { text: 'Create a product', route: 'ProductCreate' },
+                      { text: 'Edit a product: from its page', route: 'ProductsList' },
+                      { text: 'The cart, wishlist and notify-me buttons sit on the product page' }
+                  ]
+              }
+          ]
+        : undefined,
     loadingKeys: ['products'],
     routes,
     // The staff page of a product, for the audit log and the bell. A deleted product has no page.

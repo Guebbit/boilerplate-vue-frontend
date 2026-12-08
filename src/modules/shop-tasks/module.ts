@@ -24,6 +24,19 @@ import { shopNotices } from './notices';
  */
 export default {
     name: 'shop-tasks',
+    // Development only: Vite folds `import.meta.env.DEV` to false in a build, so no text reaches production.
+    devBlocks: import.meta.env.DEV
+        ? [
+              {
+                  title: "The shop's staff work",
+                  docs: 'docs/modules/shop-tasks.md',
+                  lines: [
+                      { text: "The words and links of the shop's notification codes" },
+                      { text: 'The counts on the staff navigation badges' }
+                  ]
+              }
+          ]
+        : undefined,
     routes: [],
     notices: shopNotices,
     // The staff pages a task linked to an order or a return opens, named like the notices' links.

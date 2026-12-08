@@ -13,6 +13,7 @@ import { useCredentialStore } from './stores/credential';
 import { onUnauthorized } from './session-refresh';
 import { persistLocalePreference } from './locale-preference';
 import routes from './routes';
+import { staticPageRouteName } from '@/infrastructure/static-pages.ts';
 
 /**
  * The slot this module's Terms page owns. Its name lives here, not in the kernel, so deleting this
@@ -77,6 +78,59 @@ const session: SessionCredential = {
  */
 export default {
     name: 'account',
+    // Development only: Vite folds `import.meta.env.DEV` to false in a build, so no text reaches production.
+    devBlocks: import.meta.env.DEV
+        ? [
+              {
+                  title: 'Sign up, sign in, two-factor, OAuth, sessions, data export, deletion',
+                  docs: 'docs/modules/account.md',
+                  lines: [
+                      { text: 'Sign up, with the address verified by mail', route: 'Signup' },
+                      {
+                          text: 'Sign in; second step; restore an account in its grace',
+                          route: 'Login'
+                      },
+                      {
+                          text: 'Reset a password by mail; a breached one is refused',
+                          route: 'PasswordResetRequest'
+                      },
+                      {
+                          text: 'Profile: details, picture, email change and undo, password, two-factor, devices, connected providers, about, permissions',
+                          route: 'Profile'
+                      },
+                      { text: 'Ask for my data, download it', route: 'AccountExportDownload' },
+                      {
+                          text: 'Terms, the version accepted at sign-up',
+                          route: staticPageRouteName('terms')
+                      },
+                      {
+                          text: 'Erase inactive or deleted accounts, forget old emails: scheduled jobs',
+                          route: 'Admin',
+                          routeOf: 'observability'
+                      },
+                      { text: 'Mails and request budgets', serverOnly: true }
+                  ]
+              },
+              {
+                  module: 'access',
+                  title: 'Roles and permissions',
+                  lines: [
+                      { text: 'What I may do', route: 'Profile' },
+                      {
+                          text: 'Give or take a role, block or unblock',
+                          route: 'UsersList',
+                          routeOf: 'users'
+                      },
+                      {
+                          text: 'Two worlds: the site and the installation; the operator sees only the second',
+                          route: 'Admin',
+                          routeOf: 'observability'
+                      },
+                      { text: 'Who holds a permission; which roles exist', serverOnly: true }
+                  ]
+              }
+          ]
+        : undefined,
     loadingKeys: ['account'],
     session,
     /**

@@ -24,6 +24,23 @@ import { useTaskBadge } from './composables/use-task-badge';
  */
 export default {
     name: 'tasks',
+    // Development only: Vite folds `import.meta.env.DEV` to false in a build, so no text reaches production.
+    devBlocks: import.meta.env.DEV
+        ? [
+              {
+                  title: 'Contact and staff tasks',
+                  docs: 'docs/modules/tasks.md',
+                  lines: [
+                      { text: 'The public contact form', route: 'Contact' },
+                      {
+                          text: 'The staff inbox of tasks; one task opens from it',
+                          route: 'TaskInbox'
+                      },
+                      { text: 'A link to the helpdesk, when the deployment runs one' }
+                  ]
+              }
+          ]
+        : undefined,
     loadingKeys: ['tasks'],
     // The staff page a task linked to an account opens; `shop-tasks` declares the shop's records.
     recordRoutes: { user: 'UserTarget' },

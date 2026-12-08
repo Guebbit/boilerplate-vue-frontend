@@ -22,6 +22,27 @@ import type { AppModule } from '@/kernel/registry';
  */
 export default {
     name: 'addresses',
+    // Development only: Vite folds `import.meta.env.DEV` to false in a build, so no text reaches production.
+    devBlocks: import.meta.env.DEV
+        ? [
+              {
+                  title: 'Address book',
+                  docs: 'docs/modules/addresses.md',
+                  lines: [
+                      {
+                          text: 'Saved addresses, edited on the profile page',
+                          route: 'Profile',
+                          routeOf: 'account'
+                      },
+                      {
+                          text: 'The picker the checkout uses to choose where an order goes',
+                          route: 'Cart',
+                          routeOf: 'cart'
+                      }
+                  ]
+              }
+          ]
+        : undefined,
     loadingKeys: ['addresses'],
     routes: [],
     responseSchemas: () => import('./response-schemas').then((m) => m.addressesResponseSchemas),

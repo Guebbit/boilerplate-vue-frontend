@@ -20,6 +20,21 @@ import ShopLanding from './components/ShopLanding.vue';
  */
 export default {
     name: 'shop',
+    // Development only: Vite folds `import.meta.env.DEV` to false in a build, so no text reaches production.
+    devBlocks: import.meta.env.DEV
+        ? [
+              {
+                  title: 'Shop settings',
+                  docs: 'docs/modules/shop.md',
+                  lines: [
+                      {
+                          text: 'Currency, decimal places, ship-to countries, backorder promise and time zone, read once from the API'
+                      },
+                      { text: 'The storefront landing on the Home page', route: 'Home' }
+                  ]
+              }
+          ]
+        : undefined,
     routes: [],
     responseSchemas: () => import('./response-schemas').then((m) => m.shopResponseSchemas),
     locales: {

@@ -52,6 +52,23 @@ declare module '@/kernel/slots' {
  */
 export default {
     name: 'cart',
+    // Development only: Vite folds `import.meta.env.DEV` to false in a build, so no text reaches production.
+    devBlocks: import.meta.env.DEV
+        ? [
+              {
+                  title: 'Cart and checkout',
+                  docs: 'docs/modules/cart.md',
+                  lines: [
+                      { text: 'The cart: lines, quantities, totals', route: 'Cart' },
+                      { text: 'A guest keeps a cart before signing in', route: 'Cart' },
+                      {
+                          text: 'Checkout: address, shipping and payment, then the order',
+                          route: 'Cart'
+                      }
+                  ]
+              }
+          ]
+        : undefined,
     loadingKeys: ['cart'],
     routes,
     navigation: [

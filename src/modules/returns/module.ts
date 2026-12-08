@@ -23,6 +23,30 @@ import routes from './routes';
  */
 export default {
     name: 'returns',
+    // Development only: Vite folds `import.meta.env.DEV` to false in a build, so no text reaches production.
+    devBlocks: import.meta.env.DEV
+        ? [
+              {
+                  title: 'Returns',
+                  docs: 'docs/modules/returns.md',
+                  lines: [
+                      {
+                          text: 'My returns: faulty or wrong goods, part-orders',
+                          route: 'ReturnsList'
+                      },
+                      {
+                          text: 'The staff queue: approve and receive',
+                          route: 'SalesReturns'
+                      },
+                      {
+                          text: 'The EU "withdraw from contract here" button, and cancelling what has not shipped, on an order',
+                          route: 'OrdersList',
+                          routeOf: 'orders'
+                      }
+                  ]
+              }
+          ]
+        : undefined,
     loadingKeys: ['returns'],
     routes,
     navigation: [

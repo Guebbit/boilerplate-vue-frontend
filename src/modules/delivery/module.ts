@@ -22,6 +22,32 @@ import type { AppModule } from '@/kernel/registry';
  */
 export default {
     name: 'delivery',
+    // Development only: Vite folds `import.meta.env.DEV` to false in a build, so no text reaches production.
+    devBlocks: import.meta.env.DEV
+        ? [
+              {
+                  title: 'Shipping',
+                  docs: 'docs/modules/delivery.md',
+                  lines: [
+                      {
+                          text: 'Choose a shipping method at checkout',
+                          route: 'Cart',
+                          routeOf: 'cart'
+                      },
+                      {
+                          text: 'An order lists its fulfillment orders and shipments',
+                          route: 'OrdersList',
+                          routeOf: 'orders'
+                      },
+                      {
+                          text: 'The fulfillment tab of the staff preorder board',
+                          route: 'PreordersBoard',
+                          routeOf: 'inventory'
+                      }
+                  ]
+              }
+          ]
+        : undefined,
     loadingKeys: ['delivery'],
     routes: [],
     responseSchemas: () => import('./response-schemas').then((m) => m.deliveryResponseSchemas),

@@ -25,6 +25,25 @@ import { useHeldAccountsBadge } from './composables/use-held-accounts-badge';
  */
 export default {
     name: 'orders',
+    // Development only: Vite folds `import.meta.env.DEV` to false in a build, so no text reaches production.
+    devBlocks: import.meta.env.DEV
+        ? [
+              {
+                  title: 'Orders',
+                  docs: 'docs/modules/orders.md',
+                  lines: [
+                      {
+                          text: 'My orders; one order, its detail and its payment',
+                          route: 'OrdersList'
+                      },
+                      { text: 'Every order, for staff', route: 'SalesOrders' },
+                      { text: 'Create an order for a customer', route: 'OrderCreate' },
+                      { text: "Change an order's status: from its page", route: 'SalesOrders' },
+                      { text: 'Accounts held from buying: review them', route: 'HeldAccounts' }
+                  ]
+              }
+          ]
+        : undefined,
     loadingKeys: ['orders'],
     routes,
     // The staff page of an order, for the audit log and the bell: an audit row about one, and the

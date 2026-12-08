@@ -24,6 +24,25 @@ import routes from './routes';
  */
 export default {
     name: 'stats',
+    // Development only: Vite folds `import.meta.env.DEV` to false in a build, so no text reaches production.
+    devBlocks: import.meta.env.DEV
+        ? [
+              {
+                  title: 'Sales figures',
+                  docs: 'docs/modules/stats.md',
+                  lines: [
+                      {
+                          text: 'The dashboard: cards, charts and tables, each as a table and as CSV',
+                          route: 'StatsDashboard'
+                      },
+                      {
+                          text: "One product's sales page: from the dashboard",
+                          route: 'StatsDashboard'
+                      }
+                  ]
+              }
+          ]
+        : undefined,
     loadingKeys: ['stats'],
     routes,
     navigation: [

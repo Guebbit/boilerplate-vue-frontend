@@ -27,6 +27,30 @@ import routes from './routes';
  */
 export default {
     name: 'inventory',
+    // Development only: Vite folds `import.meta.env.DEV` to false in a build, so no text reaches production.
+    devBlocks: import.meta.env.DEV
+        ? [
+              {
+                  title: 'Stock',
+                  docs: 'docs/modules/inventory.md',
+                  lines: [
+                      {
+                          text: 'The stock board and the ledger behind it',
+                          route: 'InventoryLedger'
+                      },
+                      {
+                          text: 'The preorder limit, and the staff preorder board',
+                          route: 'PreordersBoard'
+                      },
+                      {
+                          text: 'A recorded movement changes the availability the product pages show',
+                          route: 'ProductsList',
+                          routeOf: 'products'
+                      }
+                  ]
+              }
+          ]
+        : undefined,
     loadingKeys: ['inventory'],
     routes,
     navigation: [

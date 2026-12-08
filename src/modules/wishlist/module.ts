@@ -23,6 +23,19 @@ import routes from './routes';
  */
 export default {
     name: 'wishlist',
+    // Development only: Vite folds `import.meta.env.DEV` to false in a build, so no text reaches production.
+    devBlocks: import.meta.env.DEV
+        ? [
+              {
+                  title: 'Saved products',
+                  docs: 'docs/modules/wishlist.md',
+                  lines: [
+                      { text: 'My saved products', route: 'Wishlist' },
+                      { text: 'Move one to the cart', route: 'Wishlist' }
+                  ]
+              }
+          ]
+        : undefined,
     loadingKeys: ['wishlist'],
     routes,
     navigation: [

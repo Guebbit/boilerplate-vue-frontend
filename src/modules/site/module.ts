@@ -6,6 +6,7 @@ import { defineAsyncComponent } from 'vue';
 import { dictionary } from '@/kernel/registry';
 import type { AppModule } from '@/kernel/registry';
 import routes from './routes';
+import { staticPageRouteName } from '@/infrastructure/static-pages.ts';
 
 /**
  * The slot this module's cookies-and-storage table owns. Its name lives here, not in the kernel, so
@@ -38,6 +39,29 @@ declare module '@/kernel/slots' {
  */
 export default {
     name: 'site',
+    // Development only: Vite folds `import.meta.env.DEV` to false in a build, so no text reaches production.
+    devBlocks: import.meta.env.DEV
+        ? [
+              {
+                  title: 'Who runs this',
+                  docs: 'docs/modules/site.md',
+                  lines: [
+                      {
+                          text: "Operator's identity, in the footer and on the Legal page",
+                          route: staticPageRouteName('legal')
+                      },
+                      { text: 'Privacy and cookies', route: staticPageRouteName('privacy') },
+                      {
+                          text: 'Privacy, Terms and the legal page open with a red box that says which text the operator must write'
+                      },
+                      {
+                          text: 'The API refuses to start without a name and an address',
+                          serverOnly: true
+                      }
+                  ]
+              }
+          ]
+        : undefined,
     routes,
     locales: {
         en: () => import('./locales/en.json').then(dictionary),

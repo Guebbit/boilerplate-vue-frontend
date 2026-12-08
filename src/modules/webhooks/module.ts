@@ -26,6 +26,31 @@ import { useAutoDisabledBadge } from './composables/use-auto-disabled-badge';
  */
 export default {
     name: 'webhooks',
+    // Development only: Vite folds `import.meta.env.DEV` to false in a build, so no text reaches production.
+    devBlocks: import.meta.env.DEV
+        ? [
+              {
+                  title: 'Tell other systems',
+                  docs: 'docs/modules/webhooks.md',
+                  lines: [
+                      { text: 'Subscriptions, on or off, sorted', route: 'WebhooksList' },
+                      {
+                          text: 'Create one; its secret is shown once, rotated, dropped',
+                          route: 'WebhookCreate'
+                      },
+                      {
+                          text: 'Every delivery, its event id, replay, and it opens the record its event is about',
+                          route: 'WebhookDeliveries'
+                      },
+                      {
+                          text: 'Signed, retried for hours; switched off after five deliveries in a row gave up, the first at least three days ago',
+                          serverOnly: true
+                      },
+                      { text: 'Addresses inside the network are refused', serverOnly: true }
+                  ]
+              }
+          ]
+        : undefined,
     loadingKeys: ['webhooks'],
     routes,
     // The page of a webhook subscription, for the audit log.

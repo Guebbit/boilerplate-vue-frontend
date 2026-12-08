@@ -25,6 +25,20 @@ import { coreNotices } from './notices';
  */
 export default {
     name: 'notifications',
+    // Development only: Vite folds `import.meta.env.DEV` to false in a build, so no text reaches production.
+    devBlocks: import.meta.env.DEV
+        ? [
+              {
+                  title: 'Inbox',
+                  docs: 'docs/modules/notifications.md',
+                  lines: [
+                      { text: 'The bell in the app bar, and its panel' },
+                      { text: 'Kept current by a live stream' },
+                      { text: 'Every other module words and links its own notification codes' }
+                  ]
+              }
+          ]
+        : undefined,
     routes: [],
     notices: coreNotices,
     responseSchemas: () => import('./response-schemas').then((m) => m.notificationsResponseSchemas),

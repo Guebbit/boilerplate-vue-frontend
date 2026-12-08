@@ -44,6 +44,29 @@ declare module '@/infrastructure/utils/logger.ts' {
  */
 export default {
     name: 'notes',
+    // Development only: Vite folds `import.meta.env.DEV` to false in a build, so no text reaches production.
+    devBlocks: import.meta.env.DEV
+        ? [
+              {
+                  title: 'The module to copy',
+                  docs: 'docs/modules/notes.md',
+                  lines: [
+                      { text: 'List, search, sort', route: 'NotesList' },
+                      { text: 'Write a draft, with a cover', route: 'NoteCreate' },
+                      {
+                          text: "Publish, archive, unarchive; translations, public page, history: on a note's page",
+                          route: 'NotesList'
+                      },
+                      {
+                          text: 'Publishing is an event webhooks send',
+                          route: 'WebhookDeliveries',
+                          routeOf: 'webhooks'
+                      },
+                      { text: 'Erased and exported with its owner', serverOnly: true }
+                  ]
+              }
+          ]
+        : undefined,
     loadingKeys: ['note'],
     routes,
     // The page of a note record, for the bell and the audit log.

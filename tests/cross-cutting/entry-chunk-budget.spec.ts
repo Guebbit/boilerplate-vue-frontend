@@ -36,6 +36,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { enabledModules } from '@/modules';
 
 /**
  * Raw bytes the first paint's JavaScript must stay under: the entry script plus every
@@ -134,5 +135,41 @@ describe('entry chunk budget', () => {
          * the lazy load itself — so this checks the HTML shell, not the entry chunk's text.
          */
         expect(html).not.toContain(schemaChunk);
+    });
+
+    it('carries no development panel, in a chunk of its own or inside another', () => {
+        const panelSource = path.join(ROOT, 'src', 'app', 'dev', 'DevelopmentPanel.vue');
+        const assets = path.join(buildOutputDirectory, 'assets');
+
+        // Canary: the markers below must be ones the panel really has, or a rename passes on nothing.
+        expect(readFileSync(panelSource, 'utf8')).toContain('dev-panel');
+
+        const files = readdirSync(assets);
+        expect(files.length).toBeGreaterThan(0);
+        expect(files.filter((file) => file.startsWith('DevelopmentPanel-'))).toEqual([]);
+        expect(
+            files.filter((file) =>
+                readFileSync(path.join(assets, file), 'utf8').includes('dev-panel')
+            )
+        ).toEqual([]);
+    });
+
+    it("carries no module's development block text", () => {
+        const assets = path.join(buildOutputDirectory, 'assets');
+
+        // Canary: the vitest run is a development one, so every module's block is declared here;
+        // a list that came out empty would pass on nothing. The first line's text, not the title:
+        // a title can be a common word ('Languages') that the app's own dictionaries also hold.
+        const texts = enabledModules.flatMap(({ devBlocks }) =>
+            (devBlocks ?? []).flatMap(({ lines }) => lines.slice(0, 1).map(({ text }) => text))
+        );
+        expect(texts.length).toBeGreaterThan(0);
+
+        // Scripts only: a source map carries the original source text, folded or not.
+        const built = readdirSync(assets)
+            .filter((file) => file.endsWith('.js'))
+            .map((file) => readFileSync(path.join(assets, file), 'utf8'));
+        expect(built.length).toBeGreaterThan(0);
+        expect(texts.filter((line) => built.some((code) => code.includes(line)))).toEqual([]);
     });
 });

@@ -20,6 +20,9 @@ languages. [Its page](../modules/notes.md) says what it does. It has a barrel ex
 the folder, rename it, and delete the screens you do not need; delete the folder, and its line in
 `src/modules.ts`, once you have your own domain.
 
+A new module also declares its `devBlocks` in its `module.ts`, the blocks the development panel on Home
+draws for it; a removed module takes its blocks with it. `tests/unit/app/development-panel.spec.ts` fails on a module with none.
+
 ```mermaid
 flowchart LR
     Add["add a domain"] --> A1["copy src/modules/notes"] --> A2["one line in src/modules.ts"]
@@ -97,12 +100,12 @@ The shell is meant to run with `enabledModules: []`. `tests/unit/app/app-without
 mounts `App` on the real router, pinia, i18n and Vuetify with the registry mocked empty, and holds
 what a strip must leave:
 
-| Renders                                                                 | Does not                                                              |
-| ----------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `/en` as an empty `#home-page` (nothing contributes to the `home` slot) | A sign-in, sign-up or sign-out entry in the navigation                |
-| The footer links, without the operator line                             | The operator line: it is `site`'s, through the `app-footer` slot      |
-| An unknown path as the Error page (404)                                 | Any request to `/account*`, `/locales*`, `/antibot*` or `/analytics*` |
-| The language switcher, over the bundled languages                       | The backend's extra languages: `locales` is what asks for them        |
+| Renders                                                                                                      | Does not                                                              |
+| ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| `/en` as an empty `#home-page` (nothing contributes to the `home` slot; a development server adds the panel) | A sign-in, sign-up or sign-out entry in the navigation                |
+| The footer links, without the operator line                                                                  | The operator line: it is `site`'s, through the `app-footer` slot      |
+| An unknown path as the Error page (404)                                                                      | Any request to `/account*`, `/locales*`, `/antibot*` or `/analytics*` |
+| The language switcher, over the bundled languages                                                            | The backend's extra languages: `locales` is what asks for them        |
 
 The spec carries no `requires-module` header on purpose: it must survive every strip.
 

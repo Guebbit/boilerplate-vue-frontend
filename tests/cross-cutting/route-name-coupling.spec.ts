@@ -95,21 +95,22 @@ const declaresNotices = (source: string): boolean =>
     );
 
 /**
- * The text a route-name sweep reads. Two declarations are not references to guard, because the
+ * The text a route-name sweep reads. Three declarations are not references to guard, because the
  * reader guards them by construction:
  * - In a file that declares notices, `route: 'Name'` (`AppNotice.target`, the inbox store's
  *   `targetOf`, the bell, then `useNotificationLink` through `linkIfRouted`).
  * - A manifest's `recordRoutes`, `auditTargets` or `eventTargets` map `{ type: 'Name' }` (the task
  *   page, the audit link and the bell, each through `linkIfRouted`).
+ * - A manifest's `devBlocks`: the development panel draws a line only when its route's owner is
+ *   enabled and `router.hasRoute` says yes.
  * Any OTHER mention of the name in the file stays visible.
  *
  * @param source - one file's full text.
  */
 const sweptText = (source: string): string =>
-    (declaresNotices(source)
-        ? source.replaceAll(/\broute:\s*["']\w+["']/g, '')
-        : source
-    ).replaceAll(/\b(?:recordRoutes|auditTargets|eventTargets):\s*\{[^}]*\}/g, '');
+    (declaresNotices(source) ? source.replaceAll(/\broute:\s*["']\w+["']/g, '') : source)
+        .replaceAll(/\b(?:recordRoutes|auditTargets|eventTargets):\s*\{[^}]*\}/g, '')
+        .replaceAll(/\bdevBlocks:\s*import\.meta\.env\.DEV[\s\S]*?:\s*undefined,/g, '');
 
 /**
  * Every SINGLE/DOUBLE-quoted string literal in `source` naming a REAL route, deduplicated.

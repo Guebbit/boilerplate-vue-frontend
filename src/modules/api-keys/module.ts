@@ -22,6 +22,27 @@ import routes from './routes';
  */
 export default {
     name: 'api-keys',
+    // Development only: Vite folds `import.meta.env.DEV` to false in a build, so no text reaches production.
+    devBlocks: import.meta.env.DEV
+        ? [
+              {
+                  title: 'Programs',
+                  docs: 'docs/modules/api-keys.md',
+                  lines: [
+                      { text: 'Keys, their state, revoke', route: 'ApiKeysList' },
+                      {
+                          text: 'A revoke says what it leaves running and links to what the key did',
+                          route: 'ApiKeysList'
+                      },
+                      { text: 'Mint one, with a curl line to try it', route: 'ApiKeyCreate' },
+                      {
+                          text: 'A key never exceeds its maker, ends on log-out everywhere, reset or a removed authenticator; two mails',
+                          serverOnly: true
+                      }
+                  ]
+              }
+          ]
+        : undefined,
     loadingKeys: ['api-keys'],
     routes,
     navigation: [
