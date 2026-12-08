@@ -8,7 +8,7 @@ audience: [developer]
 ::: tip At a glance
 **Owns** — who runs the site: the operator line in the footer, the privacy page (with its cookies and storage table) and the legal notice, and the operator block shown on a terms page.
 **Depends on** — nothing.
-**Breaks if you change** — the three slots it fills or owns: `app-footer` (the shell's, in `src/kernel/slots.ts`), `operator-identity` (its own, in `module.ts`) and `privacy-storage` (its own, in `module.ts`).
+**Breaks if you change** — the four slots it fills or owns: `app-footer` (the shell's, in `src/kernel/slots.ts`), `operator-identity`, `privacy-storage` and `privacy-sections` (its own, in `module.ts`).
 :::
 
 | Fact          | This module                                        |
@@ -36,6 +36,13 @@ without it, so a shop never runs in that state.
 - **The privacy page and the legal notice** (`views/PrivacyPage.vue`, `views/LegalPage.vue`, routes
   `StaticPrivacy` and `StaticLegal`, URLs unchanged). A terms page belongs to the sign-in module,
   because that module owns the Terms version the sign-up box asks a visitor to accept.
+- **The privacy checklist** (`components/PrivacyChecklist.vue`) is the list inside the page's red box:
+  what the operator must still write. It starts with three items true on every tier (the right to
+  complain to the data-protection authority, the usage statistics the consent banner asks about, the
+  crash reports sent from the browser), then renders what each module contributes to the
+  `privacy-sections` slot: a module that processes its own data adds one `<li>` (a
+  `LegalChecklistItem`) naming it, so a build without that module lists nothing of it. Each item is a
+  "[Legal text needed] Describe …" line and Latin filler; none states a law or a legal basis.
 - **The cookies and storage table** (`components/BrowserStorageTable.vue`) lists what the shell itself
   sets, then renders what each module contributes to the `privacy-storage` slot, one `<tbody>` each.
   [Cookies and storage](../understand/browser-storage.md) says who lists which row.
@@ -62,7 +69,7 @@ None of its own: it reads `operator` from `GET /config` (`src/infrastructure/con
 
 #### Slots
 
-Contributes `app-footer`. Owns `operator-identity`, which it also fills, and `privacy-storage`.
+Contributes `app-footer`. Owns `operator-identity`, which it also fills, `privacy-storage` and `privacy-sections`.
 
 ## Files
 

@@ -9,8 +9,8 @@ import routes from './routes';
 import { staticPageRouteName } from '@/infrastructure/static-pages.ts';
 
 /**
- * The slot this module's cookies-and-storage table owns. Its name lives here, not in the kernel, so
- * deleting this folder takes it with it.
+ * The slots this module owns: the cookies-and-storage table, the privacy checklist and the operator
+ * block. Their names live here, not in the kernel, so deleting this folder takes them with it.
  */
 declare module '@/kernel/slots' {
     /**
@@ -23,6 +23,11 @@ declare module '@/kernel/slots' {
          * the rows of the cookies and storage keys its own module leaves behind.
          */
         'privacy-storage': true;
+        /**
+         * The red box's checklist on the privacy page; receives nothing. A contribution is one or
+         * more `<li>` (a `LegalChecklistItem` each) naming the text its own module's data needs.
+         */
+        'privacy-sections': true;
         /**
          * The page that says who runs the site (the Terms page of a sign-in module); receives
          * nothing. `site` fills it with the operator block.
