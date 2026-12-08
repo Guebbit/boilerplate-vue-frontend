@@ -44,7 +44,9 @@ describe('LegalPage', () => {
     });
 
     it('shows the operator block and no box when the operator is set', async () => {
-        const wrapper = await mountPage(configAnswer());
+        const wrapper = await mountPage(
+            configAnswer({ operator: { ...configAnswer().operator, legalName: 'Example S.r.l.' } })
+        );
 
         expect(wrapper.get('[data-test="operator-identity"]').text()).toContain('Example S.r.l.');
         expect(wrapper.find('[data-test="legal-placeholder"]').exists()).toBe(false);
