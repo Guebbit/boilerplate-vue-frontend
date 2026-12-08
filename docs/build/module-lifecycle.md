@@ -178,9 +178,8 @@ import widgets from '@/modules/widgets/module';
 export const enabledModules: AppModule[] = [adminKey, notes /* … */, widgets];
 ```
 
-The order is a dependency before its dependents (`dependsOn` in `module.yaml`), ties alphabetical. It only
-decides the sequence route records are spliced in, which vue-router's own ranking makes irrelevant for
-distinct paths. A `dependsOn` cycle stops the generator and names the modules.
+The list is alphabetical. Its order only decides the sequence route records are spliced in, which
+vue-router's own ranking makes irrelevant for distinct paths.
 
 ### 4 · The a11y sweep
 
