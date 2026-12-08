@@ -23,12 +23,17 @@ declare module '@/kernel/slots' {
          * the rows of the cookies and storage keys its own module leaves behind.
          */
         'privacy-storage': true;
+        /**
+         * The page that says who runs the site (the Terms page of a sign-in module); receives
+         * nothing. `site` fills it with the operator block.
+         */
+        'operator-identity': true;
     }
 }
 
 /**
  * The operator's identity (`GET /config`, `operator`) and the pages that need it: the privacy page,
- * the legal notice, the footer line and the block on `account`'s terms page.
+ * the legal notice, the footer line and the block on a sign-in module's Terms page.
  *
  * Every contribution is lazy, so none joins the eager entry chunk. It reaches no sibling: the terms
  * page and the storage rows of other modules arrive through slots.
@@ -55,7 +60,7 @@ export default {
                           text: 'Privacy, Terms and the legal page open with a red box that says which text the operator must write'
                       },
                       {
-                          text: 'The API refuses to start without a name and an address',
+                          text: 'Optional on this module: until the backend sets NODE_LEGAL_*, no footer line and the Legal page opens with the red box; a module that sells refuses to start without it',
                           serverOnly: true
                       }
                   ]

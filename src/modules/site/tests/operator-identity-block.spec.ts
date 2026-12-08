@@ -28,13 +28,13 @@ wireModulesIntoCore();
  * Makes `GET /config` read as this answer. `publicConfig` is a plain ref under the mock above, and
  * the real one is a readonly view of the same shape; the single cast bridges that.
  */
-const answerConfig = (answer: ReturnType<typeof configAnswer> | undefined): void => {
+const answerConfig = (answer: object | undefined): void => {
     (publicConfig as Ref<unknown>).value = answer;
 };
 
 /** The required fields of an operator, nothing optional. */
 const REQUIRED = {
-    legalName: 'Guebbit Demo Shop Srl',
+    legalName: 'Example S.r.l.',
     street: 'Via Roma 1',
     city: 'Milano',
     zip: '20100',
@@ -64,12 +64,22 @@ describe('OperatorIdentityBlock', () => {
         expect(wrapper.find('[data-test="operator-identity"]').exists()).toBe(false);
     });
 
+    it('renders nothing when the config has no operator', () => {
+        // `configAnswer` fills a missing operator with its default, so the spread removes it.
+        answerConfig({ ...configAnswer(), operator: undefined });
+        const wrapper = mount(OperatorIdentityBlock, { global: { plugins: [vuetify, i18n] } });
+
+        return flushPromises().then(() => {
+            expect(wrapper.find('[data-test="operator-identity"]').exists()).toBe(false);
+        });
+    });
+
     it('shows the name, address and email of the operator', async () => {
         operatorAnswers({});
 
         const text = await renderedText();
 
-        expect(text).toContain('Guebbit Demo Shop Srl');
+        expect(text).toContain('Example S.r.l.');
         expect(text).toContain('Via Roma 1, 20100 Milano, Italy');
         expect(text).toContain('shop@example.com');
     });

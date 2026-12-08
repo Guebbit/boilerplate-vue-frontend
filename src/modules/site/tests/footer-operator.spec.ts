@@ -27,13 +27,13 @@ vi.mock('@/infrastructure/config.ts', async () => {
  * Makes `GET /config` read as this answer. `publicConfig` is a plain ref under the mock above, and
  * the real one is a readonly view of the same shape; the single cast bridges that.
  */
-const answerConfig = (answer: ReturnType<typeof configAnswer> | undefined): void => {
+const answerConfig = (answer: object | undefined): void => {
     (publicConfig as Ref<unknown>).value = answer;
 };
 
 /** The identity the footer line prints. */
 const OPERATOR = {
-    legalName: 'Guebbit Demo Shop Srl',
+    legalName: 'Example S.r.l.',
     street: 'Via Roma 1',
     city: 'Milano',
     zip: '20100',
@@ -60,6 +60,16 @@ describe('FooterOperator', () => {
         expect(wrapper.find('[data-test="footer-operator"]').exists()).toBe(false);
     });
 
+    it('draws nothing when the config has no operator', () => {
+        // `configAnswer` fills a missing operator with its default, so the spread removes it.
+        answerConfig({ ...configAnswer(), operator: undefined });
+        const wrapper = mount(FooterOperator, { global: { plugins: [vuetify, i18n] } });
+
+        return flushPromises().then(() => {
+            expect(wrapper.find('[data-test="footer-operator"]').exists()).toBe(false);
+        });
+    });
+
     it('draws the line when its own request for the config is what answers', () => {
         vi.mocked(loadConfig).mockImplementationOnce(() => {
             answerConfig(configAnswer({ operator: OPERATOR }));
@@ -75,14 +85,12 @@ describe('FooterOperator', () => {
     it('prints the legal name and the VAT number', () =>
         mountWithOperator({ ...OPERATOR, vatNumber: 'IT12345678901' }).then((wrapper) => {
             expect(wrapper.get('[data-test="footer-operator"]').text()).toBe(
-                '© Guebbit Demo Shop Srl · VAT IT12345678901'
+                '© Example S.r.l. · VAT IT12345678901'
             );
         }));
 
     it('prints the name alone for an operator with no VAT number', () =>
         mountWithOperator(OPERATOR).then((wrapper) => {
-            expect(wrapper.get('[data-test="footer-operator"]').text()).toBe(
-                '© Guebbit Demo Shop Srl'
-            );
+            expect(wrapper.get('[data-test="footer-operator"]').text()).toBe('© Example S.r.l.');
         }));
 });
