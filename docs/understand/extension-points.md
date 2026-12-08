@@ -5,7 +5,7 @@ audience: [developer, architect]
 
 # Extension points
 
-The places a module plugs something in that no core page uses today, on purpose. Each one is read
+The places a module can plug something in. Each one is read
 by the kernel or the shell, has a test, and is there so a fork's module finds the door instead of
 copying logic around it.
 
@@ -18,8 +18,7 @@ copying logic around it.
 | Slot `app-bar`                                  | `AppModule.slots`                                                       | `AppNavigation.vue`: a component beside the account menu                                     | `tests/unit/app/app-navigation.spec.ts`               |
 | `trackBrowsing`                                 | `useAnalyticsConsentStore` (`src/infrastructure/analytics-consent.ts`)  | The store itself: sends one browsing event to Umami, only after a yes                        | `tests/unit/infrastructure/analytics-consent.spec.ts` |
 
-No core page uses a row's point today, on purpose: the template stays small, and the point is
-documented here instead of being exercised by a page that has no need of it.
+A build uses a point only where one of its modules needs it, and may use none; the table names the door so a module does not rebuild it.
 
 ## Read next
 

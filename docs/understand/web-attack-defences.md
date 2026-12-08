@@ -117,7 +117,7 @@ Families: client-side, infrastructure.
 Families: authentication, plus the redirect and autocomplete rows from
 client-side and disclosure.
 
-The shell sets no cookie and has no OAuth callback, so there is no row here: a sign-in module's cookies are on its own page.
+The shell sets no cookie of its own, so a sign-in module's cookie, redirect-target and OAuth rows are on that module's page.
 
 ## Information disclosure — what ships in the bundle
 
@@ -211,7 +211,7 @@ lives.
 | Row                                 | This repo's half                                                                     | Backend's half                                                                    |
 | ----------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
 | CSRF                                | Bearer-token transport, attached explicitly per request                              | no ambient cookie authenticates a mutation; the refresh cookie only mints a token |
-| Login CSRF on the OAuth callback    | no surface: the shared code has no OAuth sign-in                                     | no surface: the same                                                              |
+| Login CSRF on the OAuth callback    | a sign-in module's: see its page                                                     | no surface: the same                                                              |
 | Clickjacking                        | `X-Frame-Options` on this app's own nginx responses                                  | `helmet()` on the API's JSON responses                                            |
 | Content-Security-Policy             | not set — depends on choices only the reverse proxy can make                         | `helmet()`'s default CSP on its own JSON responses — governs no script            |
 | Permissive CORS                     | `withCredentials: true` on every call, which is what makes an allowlist load-bearing | the explicit origin allowlist itself                                              |
