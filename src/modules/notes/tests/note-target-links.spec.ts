@@ -1,20 +1,19 @@
 /**
  * @module
  * `NoteTarget`'s translations, public-page and history buttons: each follows the viewer's
- * ability, the note's status and whether the build has the screen.
+ * ability or access rule, the note's status and whether the build has the screen.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router';
+import type { RouteRecordRaw } from 'vue-router';
 import NoteTarget from '../views/NoteTarget.vue';
 import notesRoutes from '../routes.ts';
 import { useNoteStore } from '../store';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { useSessionStore } from '@/infrastructure/session.ts';
-import { collectModuleRoutes } from '@/kernel/registry';
-import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 import type { Note } from '@types';
@@ -22,12 +21,25 @@ import type { Note } from '@types';
 wireModulesIntoCore();
 
 /**
+ * The two screens the note page links out to, stubbed: they belong to other modules, which a tier
+ * may not have, so the link tests bring their own and pass on every tier.
+ */
+const screenRoutes: RouteRecordRaw[] = [
+    {
+        path: 'locales/translations/:entityType/:id',
+        name: 'EntityTranslations',
+        component: RouterView
+    },
+    { path: 'audit', name: 'AuditLog', meta: { access: 'auth' }, component: RouterView }
+];
+
+/**
  * A router over the given routes.
  *
  * @param routes - The route records under `/:locale`.
  * @returns The router.
  */
-const routerOf = (routes: ReturnType<typeof collectModuleRoutes>) =>
+const routerOf = (routes: RouteRecordRaw[]) =>
     createRouter({
         history: createMemoryHistory(),
         routes: [{ path: '/:locale', component: RouterView, children: routes }]
@@ -54,9 +66,9 @@ const noteWith = (status: Note['status']): Note => ({
 const open = (options: {
     status?: Note['status'];
     can?: [string, string][];
-    routes?: ReturnType<typeof collectModuleRoutes>;
+    routes?: RouteRecordRaw[];
 }) => {
-    const router = routerOf(options.routes ?? collectModuleRoutes(enabledModules));
+    const router = routerOf(options.routes ?? [...notesRoutes, ...screenRoutes]);
     const session = useSessionStore();
     signInForTest();
     session.viewer = { id: 'u-1', email: 'u@example.com', role: 'editor' };
@@ -110,24 +122,16 @@ describe('the note page buttons', () => {
         );
     });
 
-    it('links to the audit log of the note for a caller who may read it', async () => {
-        const wrapper = await open({ can: [['read', 'AuditLog']] });
+    it('links to the audit log of the note when the build routes it', async () => {
+        const wrapper = await open({});
         expect(wrapper.get('[data-test=note-history]').attributes('href')).toBe(
             '/en/audit?target=ex-1'
         );
     });
 
-    it('has no history link without read:AuditLog', async () => {
-        const wrapper = await open({});
-        expect(wrapper.find('[data-test=note-history]').exists()).toBe(false);
-    });
-
     it('shows neither link in a build that has only the notes routes', async () => {
         const wrapper = await open({
-            can: [
-                ['read', 'Translation'],
-                ['read', 'AuditLog']
-            ],
+            can: [['read', 'Translation']],
             routes: notesRoutes
         });
         expect(wrapper.find('[data-test=note-translations]').exists()).toBe(false);

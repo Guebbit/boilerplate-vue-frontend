@@ -24,6 +24,7 @@ import { storeToRefs } from 'pinia';
 import { Calendar, Clock, FileText, Hash, NotebookPen, User } from 'lucide-vue-next';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useSessionStore } from '@/infrastructure/session.ts';
+import { useHistoryLink } from '@/kernel/history-link.ts';
 import { linkIfRouted } from '@/kernel/route-link.ts';
 import { useNoteStore } from '../store';
 import { provideNote } from '../provided.ts';
@@ -56,7 +57,7 @@ const { t } = useI18n();
 const router = useRouter();
 
 /**
- * The session, for the abilities that gate the translations and history buttons.
+ * The session, for the ability that gates the translations button.
  */
 const session = useSessionStore();
 
@@ -90,11 +91,10 @@ const translationsTo = computed(() =>
 );
 
 /**
- * The audit log filtered on this note; absent when the build has no such screen.
+ * The audit log filtered on this note; absent when the build has no such screen or the viewer may
+ * not enter it.
  */
-const historyTo = computed(() =>
-    id ? linkIfRouted(router, 'AuditLog', undefined, { target: id }) : undefined
-);
+const historyTo = useHistoryLink(() => id);
 
 /**
  * What a 404 or 403 on the routed record does: the Error page, not a page left on placeholders.
@@ -309,12 +309,7 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                 >
                     {{ t('note-target-page.button-open-public') }}
                 </v-btn>
-                <v-btn
-                    v-if="historyTo && session.can('read', 'AuditLog')"
-                    variant="tonal"
-                    data-test="note-history"
-                    :to="routerLinkI18n(historyTo)"
-                >
+                <v-btn v-if="historyTo" variant="tonal" data-test="note-history" :to="historyTo">
                     {{ t('generic.button-history') }}
                 </v-btn>
                 <v-btn
