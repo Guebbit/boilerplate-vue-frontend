@@ -17,8 +17,8 @@ export default {
  * It carries no legal wording on purpose: a base that is no product must not ship words someone
  * could mistake for their own.
  *
- * The default slot adds to the box, after the notice: the privacy page lists there what each part
- * of the app still needs written.
+ * The default slot adds to the box, after the notice: the privacy and Terms pages list there what
+ * each part of the app still needs written.
  *
  * Constants, not locale keys: the admin dictionary can change a key at runtime, and legal text
  * ships with the template and its `NODE_TERMS_VERSION`. The operator replaces this component in

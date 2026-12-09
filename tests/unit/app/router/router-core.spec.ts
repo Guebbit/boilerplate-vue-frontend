@@ -558,3 +558,30 @@ describe('router navigation tracing', () => {
             });
     });
 });
+
+/**
+ * The router's `scrollBehavior`, called as vue-router does on a navigation to `/en/terms` + `hash`.
+ *
+ * @param hash - The fragment, with its `#`.
+ */
+const scrollTo = (hash: string) =>
+    loadRouter().then((router) => {
+        // `scrollBehavior` reads only the path and the hash; the resolved `name` may be null for a path no route holds.
+        const to = { ...router.resolve({ path: '/en/terms', hash }), name: undefined };
+        const from = router.currentRoute.value;
+        // The router sets `scrollBehavior` itself (`app/router/index.ts`), so it is there.
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- see above; the deprecation is the router's own, noted in index.ts
+        return router.options.scrollBehavior!(to, from, null);
+    });
+
+describe('scrolling to a fragment', () => {
+    it('lands on an element a lazy component adds after the route', () => {
+        const result = scrollTo('#lazy-item');
+        const item = document.createElement('li');
+        item.id = 'lazy-item';
+        // The router resolves first; the element shows up on a later tick, like a lazy chunk.
+        setTimeout(() => document.body.append(item), 20);
+
+        return expect(result).resolves.toMatchObject({ el: '#lazy-item' });
+    });
+});

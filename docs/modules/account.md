@@ -14,7 +14,8 @@ password reset, scheduled deletion and its restore.
 `infrastructure/http/step-up.ts` parks a `REAUTH_REQUIRED` 401 and waits for
 `src/modules/account/components/ReauthDialog.vue`, which calls the reauth store's `reauth()`. Every flow behind the
 backend's freshness gate — email change, account delete, session revoke, 2FA
-management — is answered through that one prompt.
+management — is answered through that one prompt. The `terms-sections` slot is this module's too: every module that sells fills
+it with `<li>` items, and the cart links to two of their ids (`terms-withdrawal`, `terms-delivery`), so rename neither.
 :::
 
 | Fact          | This module                                                                                                                                                                    |
@@ -53,7 +54,7 @@ sign-out); the language write is
 `StaticTerms` route) and its sign-up checkbox share the Terms version; the idle prompt
 (`components/IdleSessionDialog.vue`) and its `idle-session` words; and the session and OAuth rows of the privacy
 page's cookie table (`components/AccountStorageRows.vue`, filling [`site`](./site.md)'s `privacy-storage` slot), plus its item in the privacy page's red box (`components/AccountPrivacyItem.vue`, the `privacy-sections` slot): what the operator must write about an account's deletion. The
-terms page shows who runs the site by rendering the `operator-identity` slot, which [`site`](./site.md) declares and fills. It owns the `terms-sections` slot: the list in the terms page's red box, where each module that sells adds the terms of sale it needs written (one `<li>`, a `LegalChecklistItem`). With no contribution the page shows the box alone, as on a build without a shop.
+terms page shows who runs the site by rendering the `operator-identity` slot, which [`site`](./site.md) declares and fills. It owns the `terms-sections` slot: the list in the terms page's red box, where each module that sells adds the terms of sale it needs written (`<li>` items: a `LegalChecklistItem` each, or a larger item with nested content). With no contribution the page shows the box alone, as on a build without a shop.
 
 **One domain, one store per lifecycle.** They split by lifecycle, not by screen: `account-auth` establishes and
 ends a session (over `credential`, the token and its clocks), `account-profile` owns the editable record once one exists, and `account-sessions`,

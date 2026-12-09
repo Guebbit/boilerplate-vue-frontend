@@ -16,6 +16,9 @@ import { SLOTS_KEY } from '@/kernel/slots';
 import { enabledModules } from '@/modules';
 import vuetify from '@/ui/vuetify';
 import { configAnswer } from '../support/unit/config-answer.ts';
+import { wireModulesIntoCore } from '../support/unit/wire-modules.ts';
+
+wireModulesIntoCore();
 
 vi.mock('@/infrastructure/config.ts', async () => {
     const { ref } = await import('vue');
@@ -32,7 +35,7 @@ vi.mock('@/infrastructure/config.ts', async () => {
  */
 const OWNERS: Record<string, string[]> = {
     payments: ['the prices and payment'],
-    delivery: ['the delivery of the order'],
+    delivery: ['the delivery'],
     inventory: ['the preorder limit'],
     shop: ['the backorder promise', 'Accessibility statement'],
     returns: ['the right of withdrawal', 'the 2-year legal guarantee'],
@@ -72,6 +75,9 @@ describe('the Terms page checklist', () => {
             for (const phrase of phrases)
                 expect(saying(phrase)).toBe(present.includes(name) ? 1 : 0);
         }
+        // The cart links to these two sections by hash: the ids ride on the owners' items.
+        expect(wrapper.find('#terms-withdrawal').exists()).toBe(present.includes('returns'));
+        expect(wrapper.find('#terms-delivery').exists()).toBe(present.includes('delivery'));
         // Without any owner there is no list at all.
         expect(wrapper.find('[data-test="terms-checklist"]').exists()).toBe(present.length > 0);
     });

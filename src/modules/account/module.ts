@@ -26,7 +26,8 @@ declare module '@/kernel/slots' {
     interface SlotNames {
         /**
          * The checklist in the red box on the Terms page; receives nothing. A contribution is one or
-         * more `<li>` (a `LegalChecklistItem` each) naming the terms its own module's sales need.
+         * more `<li>`, each a `LegalChecklistItem` naming the terms its own module's sales need, or
+         * a larger item with nested content.
          */
         'terms-sections': true;
     }

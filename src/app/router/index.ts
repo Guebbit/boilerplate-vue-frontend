@@ -15,6 +15,7 @@ import { getDefaultLocale, translate } from '@/i18n';
 import { oauthCallbackLocation } from '@/app/router/oauth-callback.ts';
 import { signInLocation } from '@/app/router/navigation.ts';
 import { announceRouteChange, requestMainFocus, consumeMainFocus } from '@/app/router/announcer.ts';
+import { waitForAnchor } from '@/app/router/anchor.ts';
 import {
     registerStaleDeployRecovery,
     recoverFromStaleDeploy,
@@ -121,13 +122,18 @@ const router = createRouter({
      * @param to - Route being entered.
      * @param from - Route being left.
      * @param savedPosition - Where the visitor was, on a history navigation; `null` otherwise.
-     * @returns The scroll target, or `false` to leave the viewport alone.
+     * @returns The scroll target, or `false` to leave the viewport alone; a promise of either when
+     *  the anchor's element is not in the page yet.
      */
     // eslint-disable-next-line @typescript-eslint/no-deprecated -- vue-router 5.4 deprecates `scrollBehavior` for the experimental ScrollRestoration; follow-up: move to vue-router's ScrollRestoration API
     scrollBehavior: (to, from, savedPosition) => {
         const behavior = prefersReducedMotion() ? 'auto' : 'smooth';
         if (savedPosition) return { ...savedPosition, behavior };
-        if (isAnchorHash(to.hash)) return { el: to.hash, behavior };
+        // A promise is allowed: the target may be a lazy component that renders after the route does.
+        if (isAnchorHash(to.hash))
+            return waitForAnchor(to.hash).then((found) =>
+                found ? { el: to.hash, behavior } : false
+            );
         if (to.path === from.path) return false;
         return { top: 0, behavior };
     },
