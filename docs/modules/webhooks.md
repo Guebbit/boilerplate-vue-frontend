@@ -103,6 +103,13 @@ it too). The backend module is unaffected, since this client never wrote to it b
 HTTP client could.
 :::
 
+## Seeing a delivery arrive in the demo profile
+
+The Cypress process hosts a receiver over TLS (the backend's test certificate, `scripts/e2e/tls/`).
+Each demo backend boots with `NODE_WEBHOOK_DEMO_SINK_URL` pointing at its `https://` address and
+trusts the certificate itself, so a replayed delivery lands there. The other half of the harness is in
+[The demo profile](../build/demo-profile.md) and [Live E2E](../build/live-e2e.md).
+
 ## Terms
 
 The words this module uses, as it means them.

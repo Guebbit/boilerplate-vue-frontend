@@ -149,6 +149,42 @@ The playground route needs `['read', 'ObservabilitySnapshot']` — a PLATFORM ke
 unrestricted role cannot reach it and a platform operator can. A live metrics feed is an
 operator's tool, and the route's `meta.can` is the only place that is declared.
 
+## Realtime transport and events
+
+The SSE client and the generated event types are [Realtime (SSE)](../understand/realtime.md). What this module adds:
+
+- It demonstrates the stream in the `RealtimePlayground` view (`/:locale/playground/realtime`), through the `useObservabilityRealtimeStore` store.
+- The types the contract does not describe (`RealtimeMetricsEntry`, `RealtimeConnectionStatus`) are its own, in `src/modules/observability/types.ts`; the channels are `OBSERVABILITY_CHANNELS`.
+- Requires a signed-in user who can `read` `ObservabilitySnapshot` — anyone else is redirected Home by the route's `meta.access: 'auth'` and `meta.can`. The stream itself (`GET /observability/events`) needs the platform-scope `read:ObservabilitySnapshot` rule on the API side too.
+
+### Event contract
+
+Event names come from the `*_CHANNELS` constants, generated into `contracts/asyncapi.generated.ts` — never hardcode the strings. `createSseClient` registers one listener per name so the browser dispatches each event type individually, and `SseEventPayload<TEventName>` narrows the payload to the matching contract type.
+
+**Server → Client**
+
+| Event                            | Payload                       | When                              |
+| -------------------------------- | ----------------------------- | --------------------------------- |
+| `observability.metrics.snapshot` | `ObservabilityMetricsPayload` | Initial snapshot, sent on connect |
+| `observability.metrics.updated`  | `ObservabilityMetricsPayload` | Periodic metrics update           |
+| `observability.heartbeat`        | `ObservabilityMetricsPayload` | Keep-alive heartbeat              |
+
+All three carry the same payload shape (timestamp, uptime, memory, HTTP counters, `realtime.sseClients`); the store keeps them apart so the feed can label each kind.
+
+### Frames are checked against the contract
+
+The types above are a compile-time promise; a frame off the wire is only a string. With
+`VITE_VALIDATE_RESPONSES` on — the same switch that makes `orvalMutator` parse every REST
+response, and on in the e2e build — `createSseClient` parses each frame's payload against the
+schema `asyncapi.yaml` declares for its event. The generator emits those schemas as
+`SSE_EVENT_PAYLOAD_SCHEMAS` (JSON Schema, every `$ref` inlined), and Zod's own `fromJSONSchema`
+turns each into a validator on first use — nothing hand-written. A frame that fails is logged
+with the fields that broke and, in dev, unit and e2e (`VITE_CONTRACT_THROW`), dropped, never forwarded to the store. A production build forwards it.
+
+**Where the stream is opened:** the runtime `window.__APP_CONFIG.API_URL` (the e2e shard runner sets it), when set, wins
+over the build-time `VITE_API_SSE` — the same precedence every REST call already has — so one
+built bundle can stream from whichever shard's backend served the page.
+
 ## Terms
 
 The words this module uses, as it means them.

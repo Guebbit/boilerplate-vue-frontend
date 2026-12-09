@@ -14,8 +14,15 @@ Keep REST and async contracts separate:
 - REST: `openapi.yaml`
 - Async/event-driven: `asyncapi.yaml`
 
-Each module with a stream or webhook declares its channels in its own fragment. With none, `asyncapi.yaml` holds only `info` and the generated
-`contracts/asyncapi.generated.ts` has an empty list of event names.
+Current scope of `asyncapi.yaml`:
+
+| Family        | Transport | Channels                                                   |
+| ------------- | --------- | ---------------------------------------------------------- |
+| observability | SSE       | `observability.metrics.snapshot`, `.updated`, `.heartbeat` |
+| users         | webhook   | `user.erased`, `user.updated`                              |
+| notes         | webhook   | `note.published`                                           |
+
+Each module with a stream or webhook declares its channels in its own fragment.
 
 SSE channels are streams this app opens. Webhook channels bind to `subscriberEndpoint`: outbound HTTPS deliveries from the backend to a subscriber URL, which a browser never receives, so only their contract is shared. The backend's RabbitMQ worker queues are not here — see below.
 
@@ -40,7 +47,10 @@ backend broke something.
 
 ## Servers declared
 
-None until a module declares a stream. A stream declares: `sseLocal` (`http`, `VITE_API_SSE`) for a stream this app opens, `subscriberEndpoint` (`https`) for outbound webhook deliveries.
+| Name                 | Protocol | Purpose                                             | Env var        |
+| -------------------- | -------- | --------------------------------------------------- | -------------- |
+| `sseLocal`           | `http`   | SSE observability stream                            | `VITE_API_SSE` |
+| `subscriberEndpoint` | `https`  | outbound webhook deliveries, a URL per subscription | none           |
 
 A server travels with the channels bound to it. The AMQP broker is declared beside the queues in the backend's own contract and never reaches this file.
 

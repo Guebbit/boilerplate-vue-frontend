@@ -107,6 +107,14 @@ Residuals, stated:
 - Not asked: a key typed in "add key", an added row with no cell filled, an app switch, and another
   language reached by URL on the same screen (a route update).
 
+## The three form dialogs
+
+`EntryFormDialog.vue`, `EntriesImportDialog.vue` and `LanguageFormDialog.vue` are the worked example of a
+blocking error hosted in a child: each exposes a named `error` slot right above its own button row,
+and the parent fills it with its own `InlineErrorAlert`. `LanguageFormDialog.vue` is shared by
+`LocalesList.vue` and `LocalesDictionary.vue`, so each caller fills the slot with its own state and the
+dialog stays ignorant of both. The rule itself is in [Request flow](../understand/request-flow-strategies.md).
+
 ## Terms
 
 The words this module uses, as it means them.

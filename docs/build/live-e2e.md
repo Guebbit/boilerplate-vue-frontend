@@ -86,7 +86,7 @@ A backend with a human-challenge provider asks every signup and login to solve i
 - **Live, nightly:** the matrix gets an `antibot` entry. Its backend boots with the same four variables (the other entries keep the job's `NODE_AUTH_RATE_LIMIT_MAX`), and `print-live-shard.ts antibot` prints its specs. A unit test holds the workflow's values equal to the constant.
 - **By hand, live:** the recipe below with `NODE_ANTIBOT_PROVIDER=altcha NODE_ANTIBOT_ALTCHA_SECRET=e2e-not-a-secret-altcha-key NODE_ANTIBOT_ALTCHA_COST=1000 NODE_AUTH_RATE_LIMIT_MAX=6` exported in step 2, then `E2E_SPEC="$(npx tsx scripts/e2e/print-live-shard.ts antibot)" npm run test:e2e:live`.
 
-A build with no antibot spec has nothing to run in its `antibot` shard; a module that routes sign-up adds one such spec and the shard follows.
+A build with no antibot spec has nothing to run in its `antibot` shard; a module that routes sign-up adds one such spec and the shard follows. `tests/e2e/specs/harness.antibot.cy.ts` proves the provider really is on, so a mis-wired run cannot pass by testing the provider-off branch.
 
 ## The action table
 
@@ -202,7 +202,7 @@ The check lives there, not here: the slowest harness available, in the repo that
 
 ## Live session refresh
 
-a module's auth spec has one live-only case: it forces a single `401` on an otherwise-valid authenticated request and asserts the session survives. It runs here rather than in the demo suite for history's sake more than necessity — both profiles now cross `:8085 → :3000` over a real network — and stays live-only so the case also covers the fully-composed stack.
+`src/modules/account/tests/e2e/auth.cy.ts` has one live-only case: it forces a single `401` on an otherwise-valid authenticated request and asserts the session survives. It runs here rather than in the demo suite for history's sake more than necessity — both profiles now cross `:8085 → :3000` over a real network — and stays live-only so the case also covers the fully-composed stack.
 
 ## File map
 
@@ -215,6 +215,7 @@ a module's auth spec has one live-only case: it forces a single `401` on an othe
 | `scripts/e2e/mail-message.ts`                    | A Mailpit message read back into the outbox's shape                 |
 | `scripts/e2e/mail-filters.ts`                    | `byTemplate` and `inLocale`, the matchers `cy.emailTo()` takes      |
 | `scripts/e2e/declared-statuses.ts`               | The statuses the contract declares for one operation                |
+| `src/modules/account/tests/e2e/auth.cy.ts`       | Live session-refresh case (alongside the demo-profile auth specs)   |
 | `scripts/e2e/webhook-tester.ts`                  | A `webhook-tester` session, read in the demo sink's shape           |
 | `tests/support/e2e/scenario.ts`                  | the accounts and subject ids, from the route or the described file  |
 | `cypress.config.ts`                              | `env.backendPath`, `env.liveProfile`, `env.apiUrl`                  |

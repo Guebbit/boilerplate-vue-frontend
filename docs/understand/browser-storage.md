@@ -46,8 +46,10 @@ sets: the theme, the consent choice, the tour record, the stale-deploy reload gu
 switches. Every other row belongs to the module whose code sets it and arrives as a `<tbody>` through
 the `privacy-storage` slot, drawn with the shared `ui/molecules/BrowserStorageRow.vue`:
 
-| Module | Rows |
-| ------ | ---- |
+| Module    | Rows                                                                                               |
+| --------- | -------------------------------------------------------------------------------------------------- |
+| `account` | `session`, `isAuth`, `rememberMe`, `device` and the seven `oauth*` keys (`AccountStorageRows.vue`) |
+| `antibot` | the Cloudflare note, only for Turnstile (`TurnstileStorageNote.vue`)                               |
 
 A build without a module lists none of its rows, because its code is not there to set them. The
 order is by group (sign-in, choices, cart, consent); inside a group the backend's cookies, the shell's rows,
