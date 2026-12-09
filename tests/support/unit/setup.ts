@@ -59,8 +59,11 @@ globalThis.matchMedia ??= (query: string) =>
     });
 
 // Pointer capture — used by v-number-input hold-to-repeat buttons
-HTMLElement.prototype.setPointerCapture ??= () => {};
-HTMLElement.prototype.releasePointerCapture ??= () => {};
+// Guarded: a spec under `@vitest-environment node` has no HTMLElement.
+if (typeof HTMLElement !== 'undefined') {
+    HTMLElement.prototype.setPointerCapture ??= () => {};
+    HTMLElement.prototype.releasePointerCapture ??= () => {};
+}
 
 // visualViewport — used by v-overlay positioning
 Object.defineProperty(globalThis, 'visualViewport', {
