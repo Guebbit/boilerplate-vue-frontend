@@ -37,6 +37,14 @@ plus the last form below). Empty means `whole-repo`.
 - **`whole-repo`** runs G and C over `src/`, and F over these six journeys: `op1`, `cu3`,
   `ac3`, `n1`, `op13`, `cu1`.
 
+## What exists on this tier
+
+The journeys, aliases and modules named here come from the shop tier. Before the run,
+`ls tests/e2e/specs/journeys` (it may not exist) and `ls src/modules`, and put both lists at the top of
+the report with each journey or alias this skill names that is **absent** here. A `flow:` scope or an
+alias with no journey file stops with "not on this tier". `whole-repo` runs F only over the journeys
+that exist, and says which it skipped; with none, F is skipped and the report says so.
+
 ## Naming the scope
 
 Output goes to `reports/audit-<run>/ui-guidelines/<SCOPE>…`. `<run>` and `<SCOPE>` are defined in

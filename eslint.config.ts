@@ -589,7 +589,11 @@ const vueSfcConventionRules = {
     // makes that true rather than a claim nothing enforces. A future use gets a line disable next
     // to whatever sanitiser justifies it.
     'vue/no-v-html': 'error',
-    'vue/block-order': ['error', { order: ['script', 'template', 'style'] }]
+    'vue/block-order': ['error', { order: ['script', 'template', 'style'] }],
+    // A `ref().value` or a prop read once in the root of `setup` is a snapshot: the later change never
+    // reaches the code that copied it. These two catch the copy where the audits cannot see it.
+    'vue/no-ref-object-reactivity-loss': 'error',
+    'vue/no-setup-props-reactivity-loss': 'error'
 };
 
 /**

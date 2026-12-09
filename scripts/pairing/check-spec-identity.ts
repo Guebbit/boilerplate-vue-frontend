@@ -29,6 +29,7 @@
  * one place where "no sibling" could hide a real fork is the one place it stays fatal.
  */
 import { existsSync } from 'node:fs';
+import { compareAuditTwin, formatAuditTwinProblems } from './audit-twin';
 import { DEFAULT_BACKEND_PATH, resolveBackendPath } from './paired-backend-path';
 import {
     compareSharedFiles,
@@ -71,6 +72,14 @@ if (problems) {
     process.exit(1);
 }
 
+/** The audit twin files (RULES.md, check-clean.ts), compared in the same run. */
+const twinProblems = formatAuditTwinProblems(compareAuditTwin(siblingRoot), siblingRoot);
+
+if (twinProblems) {
+    console.error(`\n[spec-identity] ${twinProblems}\n`);
+    process.exit(1);
+}
+
 console.log(
-    `[spec-identity] ${SHARED_FILES.length} shared files identical to ${siblingRoot} (as ${THIS_REPO}).`
+    `[spec-identity] ${SHARED_FILES.length} shared files and the audit twin files identical to ${siblingRoot} (as ${THIS_REPO}).`
 );

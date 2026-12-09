@@ -15,7 +15,7 @@ edits code, tests or documentation.
 
 SCOPE: the argument you were given: a module name (`orders`), a path, `--diff` or `whole-repo`
 (`scripts/audit/RULES.md` rule 5). Empty means `whole-repo`. Source files only (`src/**`,
-`scripts/**`): test files are `/audit-test-honesty`'s.
+`scripts/**`, `cypress.config.ts`): test files are `/audit-test-honesty`'s.
 
 This audit asks one thing only: **when this call fails, does someone find out, with the cause?**
 "Someone" is the caller, the visitor or the person reading Faro. Not "is the happy path right", not "is the
@@ -61,18 +61,19 @@ Names come from the CWE list (https://cwe.mitre.org) and the lint rules that alr
 When a rule exists, name it in the row: the fix can be "turn on this rule", and the next one is
 caught for free.
 
-| #   | Shape                     | What it looks like                                                                                                                                                                                                                                       | A linter can catch it                                                                                                                   | CWE  |
-| --- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| 1   | **Empty catch**           | `catch {}`, `catch (error) {}`, `.catch(() => {})`, `.catch(() => undefined)` in a store action or a composable                                                                                                                                          | ESLint `no-empty` (blocks only, not a `.catch` callback)                                                                                | 1069 |
-| 2   | **Log and go on**         | the catch logs (`logger.error`, `console.error`), then the code goes on as if it worked: shows "saved", routes on, renders on missing data                                                                                                               | none                                                                                                                                    | 390  |
-| 3   | **Masking fallback**      | `.catch(() => [])`, `?? []` or `?? null` after a call that can fail, a `catch` that returns `null`: the screen cannot tell "empty" from "broken"                                                                                                         | none                                                                                                                                    | 755  |
-| 4   | **Catch-all**             | a `catch` around more than the one call that can fail, with no check of what was caught, so an unrelated bug reads as the expected failure                                                                                                               | none in TS: a `catch` has no type                                                                                                       | 396  |
-| 5   | **Lost cause**            | a new error thrown in a catch without the old one: `throw new Error(error.message)`. The stack and the type are gone                                                                                                                                     | ESLint `preserve-caught-error`                                                                                                          | —    |
-| 6   | **Generic rethrow**       | the catch throws a generic `Error('failed')` in place of the typed one the caller branches on; or throws a non-error (`throw 'x'`, `reject('x')`)                                                                                                        | `@typescript-eslint/only-throw-error`, `@typescript-eslint/prefer-promise-reject-errors`                                                | 397  |
-| 7   | **Floating promise**      | a promise neither awaited, returned nor caught; `forEach(async …)`; an async callback where a void one is expected (`addEventListener`, `setTimeout`, a third-party callback); `return promise` inside `try` with no `await`, so the catch never sees it | `@typescript-eslint/no-floating-promises`, `@typescript-eslint/no-misused-promises`, `@typescript-eslint/return-await` (`in-try-catch`) | —    |
-| 8   | **Ignored result**        | an error signalled by value and never read: a TanStack Query `error` or `isError` the template never reads (only `data`), an axios `validateStatus` that accepts every status, `fetch` with no `response.ok` check, a `{ ok: false }` verdict dropped    | none                                                                                                                                    | 252  |
-| 9   | **Suppressed error**      | `onErrorCaptured` returning `false` with no report, an `app.config.errorHandler` or `router.onError` that drops the error; an `eslint-disable` on one of the rules above with no description                                                             | `@eslint-community/eslint-comments/require-description` (the disable only)                                                              | 755  |
-| 10  | **Overridden in finally** | `return`, `throw` or `break` inside `finally`: it replaces the error in flight                                                                                                                                                                           | ESLint `no-unsafe-finally`                                                                                                              | 584  |
+| #   | Shape                     | What it looks like                                                                                                                                                                                                                                                                                                       | A linter can catch it                                                                                                                   | CWE  |
+| --- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 1   | **Empty catch**           | `catch {}`, `catch (error) {}`, `.catch(() => {})`, `.catch(() => undefined)` in a store action or a composable                                                                                                                                                                                                          | ESLint `no-empty` (blocks only, not a `.catch` callback)                                                                                | 1069 |
+| 2   | **Log and go on**         | the catch logs (`logger.error`, `console.error`), then the code goes on as if it worked: shows "saved", routes on, renders on missing data                                                                                                                                                                               | none                                                                                                                                    | 390  |
+| 3   | **Masking fallback**      | `.catch(() => [])`, `?? []` or `?? null` after a call that can fail, a `catch` that returns `null`: the screen cannot tell "empty" from "broken"                                                                                                                                                                         | none                                                                                                                                    | 755  |
+| 4   | **Catch-all**             | a `catch` around more than the one call that can fail, with no check of what was caught, so an unrelated bug reads as the expected failure                                                                                                                                                                               | none in TS: a `catch` has no type                                                                                                       | 396  |
+| 5   | **Lost cause**            | a new error thrown in a catch without the old one: `throw new Error(error.message)`. The stack and the type are gone                                                                                                                                                                                                     | ESLint `preserve-caught-error`                                                                                                          | —    |
+| 6   | **Generic rethrow**       | the catch throws a generic `Error('failed')` in place of the typed one the caller branches on; or throws a non-error (`throw 'x'`, `reject('x')`)                                                                                                                                                                        | `@typescript-eslint/only-throw-error`, `@typescript-eslint/prefer-promise-reject-errors`                                                | 397  |
+| 7   | **Floating promise**      | a promise neither awaited, returned nor caught; `forEach(async …)`; an async callback where a void one is expected (`addEventListener`, `setTimeout`, a third-party callback); `return promise` inside `try` with no `await`, so the catch never sees it                                                                 | `@typescript-eslint/no-floating-promises`, `@typescript-eslint/no-misused-promises`, `@typescript-eslint/return-await` (`in-try-catch`) | —    |
+| 8   | **Ignored result**        | an error signalled by value and never read: the `error` ref of a toolkit store's `watch*` result (`useStructureRestApi`, `useStructureCrudApi`) that the template never reads (only `data`), an axios `validateStatus` that accepts every status, `fetch` with no `response.ok` check, a `{ ok: false }` verdict dropped | none                                                                                                                                    | 252  |
+| 9   | **Suppressed error**      | `onErrorCaptured` returning `false` with no report, an `app.config.errorHandler` or `router.onError` that drops the error; an `eslint-disable` on one of the rules above with no description                                                                                                                             | `@eslint-community/eslint-comments/require-description` (the disable only)                                                              | 755  |
+| 10  | **Overridden in finally** | `return`, `throw` or `break` inside `finally`: it replaces the error in flight                                                                                                                                                                                                                                           | ESLint `no-unsafe-finally`                                                                                                              | 584  |
+| 11  | **Leak**                  | a listener, timer, observer or subscription started in a component or composable and never stopped on unmount (`addEventListener`, `setInterval`, `setTimeout`, `ResizeObserver`, `IntersectionObserver`, `MutationObserver`, `EventSource`, `watch` outside setup): its failures run with no owner and no screen        | none                                                                                                                                    | 772  |
 
 `no-useless-catch` (a catch that only rethrows) is noise, not silence: route it to
 `/audit-code-shape`.
@@ -102,7 +103,7 @@ Each of these is a KEEP with its reason code: a count, never a row.
   an `async` `@click` handler is not a floating promise. Letting it go is right; the finding is the
   place that stops it.
 - `fire-and-forget`: a promise marked on purpose (`void p` with a `.catch` that reports), or a
-  query whose failure TanStack Query owns (its retries, its `error` state rendered by the screen).
+  toolkit store `watch*` whose `error` the screen renders (the store keeps the previous data and sets `error`).
 - `gated`: `eslint.config.ts` already enforces that shape's rule, at error level, on this path.
   Spot-check one.
 - `ignored-with-reason`: an `eslint-disable` whose description says what it contains (the
@@ -134,10 +135,12 @@ rg -n "\?\? (\[\]|null|undefined|\{\})" <paths>
 rg -n "void [a-zA-Z_]" <paths>
 rg -n "logger\.(error|warn)|console\.(error|warn)" <paths>
 rg -n "eslint-disable.*(no-floating-promises|no-misused-promises|no-empty|preserve-caught-error)" <paths>
+rg -nP "\btry\s*\{" src scripts cypress.config.ts tests/support   # every try, tests' helpers and the Cypress config included
+rg -n "addEventListener|setInterval|setTimeout|ResizeObserver|IntersectionObserver|MutationObserver|new EventSource" <paths>   # shape 11: then look for its removal
 ```
 
-Write each search and its hit count in the report: a reader must be able to repeat it. Shapes 2, 3
-and 8 need reading: a log line or a default value looks like any other line. Read every catch and
+Write each search and its hit count in the report: a reader must be able to repeat it. Shapes 2, 3, 8
+and 11 need reading: a log line or a default value looks like any other line. Read every catch and
 every fallback in a money, auth, data-write or outbound slice in full. Sample the rest and say so.
 
 ### 3 — trace each candidate
@@ -155,6 +158,15 @@ Read the caller one level up: a caller that checks the fallback clears it. A log
 when the code after it is also right on the failed path: a console line, then "saved" shown, is
 still a finding. Library behaviour (does this client reject on a 5xx?) is read at the
 `package-lock.json` version, else the row is `not traced` (RULES.md rule 8).
+
+#### Shape 11, the leak
+
+Judge it by the pair, not by the start: a hit is a finding only when the stop is missing on a path the
+component can take. The stop is `removeEventListener`, `clearInterval`, `clearTimeout`, `.disconnect()`,
+`.close()`, an `AbortController.abort()`, or the owner doing it for you (`onScopeDispose`,
+`onBeforeUnmount`, a VueUse `useEventListener`). A `setTimeout` that fires once and touches nothing
+the component owns is `cleanup`. The row's three traced lines are: where it starts, the stop (or its
+absence), and what the callback does if it fires after unmount.
 
 ### 4 — verdicts and severity
 
@@ -180,7 +192,7 @@ A row whose fix touches money, auth, deletion or a contract says `must-ask: <cla
 | Code                                                                                                         | Verdict                                                      |
 | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
 | `const products = await api.listProducts().catch(() => [])`                                                  | MASKED, shape 3: an outage shows "no products"               |
-| `const { data } = useQuery(…)` and a template that reads only `data`                                         | SILENT, shape 8: a failed query renders as empty             |
+| `const { data } = watchNotes()` and a template that reads only `data`                                        | SILENT, shape 8: a failed read renders as empty              |
 | `onErrorCaptured(() => false)`                                                                               | SILENT, shape 9: the child's error never reaches Faro        |
 | `window.addEventListener('online', async () => { await sync() })`                                            | SILENT, shape 7: `no-misused-promises`                       |
 | `catch (error) { throw new Error('save failed') }`                                                           | DEGRADED, shape 5: pass `{ cause: error }`                   |

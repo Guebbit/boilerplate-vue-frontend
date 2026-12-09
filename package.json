@@ -25,6 +25,7 @@
         "audit:duplicates": "jscpd",
         "audit:test-candidates": "eslint --no-config-lookup -c scripts/audit/test-honesty/eslint.candidates.config.ts -f json",
         "audit:check-clean": "tsx scripts/audit/run-check-clean.ts",
+        "audit:tier-parity": "tsx scripts/audit/tier-parity/run-tier-parity.ts",
         "prettier:check": "prettier --check .",
         "prettier:fix": "prettier . --write",
         "test": "npm run test:unit && npm run test:e2e",
