@@ -30,7 +30,7 @@ The `tests/e2e/` half of [Tests](./tests.md): a real browser against a real back
 ### Journeys — stories that cross modules
 
 A story that walks **one** module lives in that module's `tests/e2e/`. A story that crosses
-several lives in a journey spec under `tests/e2e/specs/` — the existing glob already matches.
+several lives in `tests/e2e/specs/journeys/<id>-<slug>.cy.ts` — the existing glob already matches.
 
 ```mermaid
 flowchart LR

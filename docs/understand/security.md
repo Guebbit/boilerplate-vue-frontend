@@ -66,7 +66,7 @@ The client's copy has no authority: it decides what to RENDER, never what is all
 
 ## Interceptor error handling
 
-A `401` goes to the credential's `onUnauthorized` (see above). A `403` is shown as a "forbidden" message, never as a server error. A `5xx` is reported through `captureException()` and shown where the call site chose to show it (a toast or an in-place alert).
+A `401` goes to the credential's `onUnauthorized` (see above). A `403` is shown as a "forbidden" message, never as a server error. After a `403` the interceptor re-reads `GET /account` (single flight, sent passive) and the store bumps `abilitiesSignal`, so a role taken away shows without a reload. A `5xx` is reported through `captureException()` and shown where the call site chose to show it (a toast or an in-place alert).
 
 ## Security properties provided
 
