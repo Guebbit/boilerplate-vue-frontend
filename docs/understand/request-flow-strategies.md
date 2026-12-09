@@ -14,7 +14,7 @@ Part of [Request Flow](./request-flow.md): the strategies that apply to every ca
 The shared axios instance repeats an array parameter (`?id=a&id=b`, `paramsSerializer.indexes: null`
 in `client.ts`), which is what the contract declares (`style: form, explode: true`) and all the
 backend reads. axios' own default is `?id[]=a&id[]=b`, refused as an unknown field `id[]` (a `422`).
-the array-parameters spec builds a real generated call and reads the URL.
+`tests/unit/infrastructure/http/array-parameters.spec.ts` builds a real generated call and reads the URL.
 
 ### Auth-first routing
 

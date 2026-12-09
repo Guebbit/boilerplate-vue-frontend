@@ -133,7 +133,7 @@ If an exclusion ever becomes necessary again, exclude the ELEMENT and never the 
 
 There is no central spec listing every route. A central list would survive a **deleted module** badly: `rm -rf src/modules/notes` would leave it naming `/en/notes` and `/en/notes/create`, and the a11y suite would fail on routes the app no longer serves. Routes belong to modules, so their accessibility coverage does too.
 
-The readable list was not discarded, it was **upgraded into an assertion**. the a11y-coverage spec fails when a module declaring routes has no sweep, and fails the other way too when a sweep outlives the routes it audited. A list that is checked beats a list that is merely readable, because nothing obliges a reader to read it.
+The readable list was not discarded, it was **upgraded into an assertion**. `tests/cross-cutting/a11y-coverage.spec.ts` fails when a module declaring routes has no sweep, and fails the other way too when a sweep outlives the routes it audited. A list that is checked beats a list that is merely readable, because nothing obliges a reader to read it.
 
 Modules serving no page (for example `payments`, on a tier that has it) — are exempt, and that exemption is the rule rather than a hole in it: there is nothing for axe to visit.
 
