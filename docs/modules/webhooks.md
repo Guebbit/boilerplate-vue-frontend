@@ -110,6 +110,10 @@ Each demo backend boots with `NODE_WEBHOOK_DEMO_SINK_URL` pointing at its `https
 trusts the certificate itself, so a replayed delivery lands there. The other half of the harness is in
 [The demo profile](../build/demo-profile.md) and [Live E2E](../build/live-e2e.md).
 
+## Re-reading after a secret is removed
+
+Removing a ring secret (`removeSecret` in `store.ts`) answers no new tag, so the store reads the subscription back with a plain `GET` and the next edit goes out checked ([Request flow](../understand/request-flow-strategies.md)).
+
 ## Terms
 
 The words this module uses, as it means them.

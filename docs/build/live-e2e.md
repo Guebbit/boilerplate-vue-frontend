@@ -105,6 +105,10 @@ flowchart LR
 
 `declaredStatuses` is a Node task in `cypress.config.ts` reading the synced root `openapi.yaml`.
 
+## The role sweep
+
+`sweepRoles(label, cases)` (`tests/support/e2e/role-sweep.ts`) signs each persona in once, with `cy.loginAsFast` (one `POST /account/login` and the `isAuth` hint, no form), and walks a module's pages. Each module's `roles.cy.ts` holds its case list. What a persona may open is derived from the `abilities` of its own `GET /account`, evaluated like `session.can` (both scopes), never typed. An allowed page must render, keep its path and call no door that answers 401 or 403; a refused one turns the visitor back. A case with no `can` asks no rule, so every persona must load it. The jwt leg only: the doors a page calls do not depend on how the session is kept.
+
 ## A backend with a boot-time knob
 
 A spec that needs the backend booted differently gets its own backend, as the antibot run does: name the spec `<name>.antibot.cy.ts`-style, keep it out of the functional glob, and boot one more shard (`scripts/e2e/run-shards.ts`, the antibot entry). There is no mechanism beyond that. Idle goes through `cy.travelEverywhere`, and an oversize upload through a stubbed 413, so neither needs a knob.

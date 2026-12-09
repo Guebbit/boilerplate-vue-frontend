@@ -146,7 +146,7 @@ to see it":
   used for its own load error, repurposed here for a write.
 - **Blocking, hosted in a child** — the failure and the `useBlockingError()` instance still belong
   to the parent (it owns the store call), but the control the visitor is looking at is a dialog
-  component the parent doesn't render the markup of. a form dialog hosted by a page is the worked
+  component the parent doesn't render the markup of. A form dialog hosted by a page is the worked
   example: each exposes a named `error` slot right above its own button row, and the parent fills
   it with its own `InlineErrorAlert` — the same instantiation any other shape uses, just placed
   inside a `<template #error>` rather than directly in the parent's template. The dialog never
@@ -162,8 +162,8 @@ to see it":
   a lie there, so the list says so: an error state with a Retry where it has room for one, or, for a list that is only a table, its empty text
   (`generic.load-failed`).
 
-- **The record itself is not there** — a detail page (`NoteTarget.vue`, a target view,
-  a target view) whose id the API answers 404 or 403. There is no view left to keep working, so
+- **The record itself is not there** — a detail page (`NoteTarget.vue`, a target view)
+  whose id the API answers 404 or 403. There is no view left to keep working, so
   `useMissingRecord()` (`src/infrastructure/utils/use-missing-record.ts`) replaces the route with
   the shell's Error page, carrying the status; any other failure still toasts. The API answers 404
   for a record the caller may not see, so the visitor learns no more than "not found".
