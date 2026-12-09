@@ -53,6 +53,25 @@ Neighbouring audits own a question. Note the finding in one line and route it:
 Never propose a check, a test, a marker or a generator. The house rule is a judgement the reader can
 still disagree with, and a hand-kept fix is the whole point.
 
+## What exists on this tier
+
+The boilerplate ships in tiers (`empty`, `core`, `shop`) and the examples below name modules only the
+shop has (`orders`, `cart`, `payments`). Before the run, `ls src/modules`, and put the list at the top of
+the report with each module the skill names that is **absent** here. A row about an absent module is
+`not traced`, never a finding. A scope that names one stops with "not on this tier".
+
+### The parity of the shared files
+
+Words are one half of "a shared file reads the same on each tier". The other half is a script:
+`npm run audit:tier-parity` compares the files outside `src/modules/` across the tier branches
+(`hand/fork-empty`, `core`, `main`), minus what `scripts/audit/tier-parity/tier-parity.yaml` allows
+with a reason. It needs those three branches in this checkout; a missing one stops it, and the report
+says `not run` and why.
+
+Paste its output as a _Tier parity_ section of the report. Every unexplained difference is a
+candidate for the judging step. A stale allow-list entry is a finding too. The script reports, it never
+edits a branch.
+
 ## The drift classes
 
 | class                           | drift when                                                                                                                                                                                        | fine when                                                                                                                                                                                                                | sev                                       |

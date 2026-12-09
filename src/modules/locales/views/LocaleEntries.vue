@@ -228,6 +228,7 @@ const { sync: syncUrl } = useListUrlState({
  * The tag rides INSIDE the filters so the search cache keys on it — see the store. Immediate,
  * because the first search must not fire before the tag is in place.
  */
+// eslint-disable-next-line vue/no-ref-object-reactivity-loss -- a seed: the watch on `tag` below keeps it current
 filters.value.tag = tag.value;
 
 /**

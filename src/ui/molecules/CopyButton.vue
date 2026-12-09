@@ -30,6 +30,7 @@ const { text, label, failureKey } = defineProps<{
 /**
  * Copies a text and toasts the outcome.
  */
+// eslint-disable-next-line vue/no-setup-props-reactivity-loss -- `failureKey` is a fixed toast key per call site: read once, nothing to update
 const copy = useCopyToClipboard(failureKey);
 
 /**

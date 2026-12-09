@@ -61,6 +61,7 @@ const auditFlags = declaredAuditFlags();
  * Rows, pagination totals and load/error state for {@link props.endpoint} — fetched by this
  * component itself rather than handed down, which is what lets every caller reuse it as-is.
  */
+// eslint-disable-next-line vue/no-setup-props-reactivity-loss -- `endpoint` picks the trail once: a tab reads one trail for its whole life
 const { entries, total, pages, loading, error, fetchPage } = useAuditTrail(props.endpoint);
 
 /**
@@ -76,6 +77,7 @@ type AuditCriteria = Omit<AdminAuditFilters, 'page' | 'pageSize'>;
 /**
  * Live audit filter form state.
  */
+// eslint-disable-next-line vue/no-setup-props-reactivity-loss -- read once on purpose: it seeds a form that owns its state afterwards
 const filters = ref<AuditCriteria>({
     target: props.endpoint === 'tenant' ? props.target : undefined
 });
@@ -128,10 +130,13 @@ const toKeyName = (value?: string) => {
 };
 
 // A link that carries a whole key starts on its name only.
+// eslint-disable-next-line vue/no-ref-object-reactivity-loss -- read once on purpose: it seeds a form that owns its state afterwards
 filters.value.credential = toKeyName(filters.value.credential);
 
 // A link without a `target` still starts a record's own history on that record.
+// eslint-disable-next-line vue/no-ref-object-reactivity-loss -- read once on purpose: it seeds a form that owns its state afterwards
 if (filters.value.target === undefined && props.endpoint === 'tenant' && props.target)
+    // eslint-disable-next-line vue/no-setup-props-reactivity-loss -- read once on purpose: it seeds a form that owns its state afterwards
     filters.value.target = props.target;
 
 /**

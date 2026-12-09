@@ -15,6 +15,13 @@ with ZERO coverage — not weak coverage, no coverage.
 SCOPE: the argument you were given: a module name (`orders`), a path, `--diff` or `whole-repo` (`scripts/audit/RULES.md` rule 5).
 Empty means `whole-repo`.
 
+## What exists on this tier
+
+The boilerplate ships in tiers (`empty`, `core`, `shop`) and the examples below name modules only the
+shop has (`orders`, `cart`, `payments`). Before the run, `ls src/modules`, and put the list at the top of
+the report with each module the skill names that is **absent** here. A row about an absent module is
+`not traced`, never a finding. A scope that names one stops with "not on this tier".
+
 ## Naming the scope
 
 Report path and file names: RULES.md rules 4 and 5. A `whole-repo` run: see the next section.

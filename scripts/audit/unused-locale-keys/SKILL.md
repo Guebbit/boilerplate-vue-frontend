@@ -24,6 +24,6 @@ The scan is a net, not an evaluator. Before calling a key dead, grep for it:
 
 ## Report
 
-Write `reports/audit-<run>/unused-locale-keys/<date>.md` (gitignored): one line per confirmed-dead key
+Write `reports/audit-<run>/unused-locale-keys/whole-repo.md` (gitignored; the scope is always the whole app, RULES.md rule 4): one line per confirmed-dead key
 with `file:line`, and one per false positive with the reason. A finding without a `file:line` is
 not a finding. Never delete a key yourself.

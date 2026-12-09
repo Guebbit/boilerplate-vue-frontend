@@ -50,6 +50,8 @@ flowchart LR
 | `scripts/audit/ddd-drift/SKILL.md`            | Where do the strategic-DDD claims (module labels, barrels, who decides a rule) and the code disagree, beyond what the module lint and the specs see? Mirrors `../boilerplate-node-backend/scripts/audit/ddd-drift/SKILL.md`; F2 (FE) and C1 (BE) are one rule seen from each side.                                                                            | `reports/audit-<run>/ddd-drift/`            |
 | `scripts/audit/code-shape/SKILL.md`           | Which code does not earn its place: shallow functions, pass-throughs, lazy files, speculative generality, large classes, repeated switches, dead code (`knip`) and copy-paste (`jscpd`)? Counters run first (`npm run audit:shallow`, `audit:unused`, `audit:duplicates`); `.vue` callers are counted.                                                        | `reports/audit-<run>/code-shape/`           |
 | `scripts/audit/silent-failures/SKILL.md`      | Which errors are swallowed or hidden — an empty catch, a log and go on, a fallback that looks like success, a query error the screen never shows, a floating promise? Each shape names the lint rule that could catch it.                                                                                                                                     | `reports/audit-<run>/silent-failures/`      |
+| `scripts/audit/comments/SKILL.md`             | Which comments are missing, in the wrong form, wrong, bloated or unlinked, judged against [Code comments](./code-comments.md)? A copy of the backend's, with the Vue file rules added.                                                                                                                                                                        | `reports/audit-<run>/comments/`             |
+| `scripts/audit/cast-honesty/SKILL.md`         | Which `as X`, `!` and `@ts-expect-error` claim a type instead of narrowing a value, in code and in tests (`asStub<Order>({ id })` included)? The rules are `CLAUDE.md` § TypeScript, which no tool checks.                                                                                                                                                    | `reports/audit-<run>/cast-honesty/`         |
 
 Every prompt takes the scope [`RULES.md` rule 5](https://github.com/Guebbit/boilerplate-vue-frontend/blob/main/scripts/audit/RULES.md) names: a module, a path, `--diff` or `whole-repo`, and an empty
 argument means `whole-repo`. `design-manual` adds `shell` (the app-level sweep) as a scope; `ui-guidelines` adds `flow:<journey id>` (`flow:cu1`, or the alias `cart`, `checkout` or `account`); a
@@ -65,12 +67,14 @@ The two repos do **not** hold one set. `accessibility-manual`,
 `boilerplate-node-backend/scripts/audit/rate-limit-keys/SKILL.md` reason about a mounted Express request
 path and have no counterpart here.
 
-`code-shape` is a port of the backend's, made Vue-aware (its shallow counter reads each SFC's script) with two extra shapes. Only `spec-drift`, `spec-gaps`, `suite-bloat` and `test-honesty` exist on both sides, because what
+`code-shape` is a port of the backend's, made Vue-aware (its shallow counter reads each SFC's script) with two extra shapes. Only `spec-drift`, `spec-gaps`, `suite-bloat`, `test-honesty`, `comments` and `cast-honesty` exist on both sides, because what
 they ask — does the test agree with the spec, is anything uncovered, is anything redundant, can the
 test fail at all — is about specs and suites rather than about a runtime. `silent-failures` is one
-file copied from the backend, changed only in its examples (Vue, TanStack Query, axios).
+file copied from the backend, changed only in its examples (Vue, the toolkit stores, axios).
 
-Nothing keeps even those four in step, and nothing should try. None is in `SHARED_FILES`, whose
+Nothing keeps even those six in step, and nothing should try. (The rules every audit shares, `RULES.md`,
+and the tripwire, `check-clean.ts`, are the exception: `npm run check` compares them with the backend's, minus
+the lines marked `per-repo`.) None is in `SHARED_FILES`, whose
 rule is that a shared file must be owned by one side and regenerated. Improve one where you find
 it; carry the improvement across when it applies, and expect the two to drift in between. Reading
 an audit prompt as a spec for its sibling is the mistake to avoid — it is a prompt, and the copy in
@@ -101,7 +105,14 @@ This page is per-repo in the same way. It names this repo's own tools and its ow
 
 ### The tripwire
 
-An audit is read-only. `npm run audit:check-clean` snapshots both repos (HEAD, refs, the stash list, `git status --ignored`, the index hashes) before the run and diffs them after, ignoring the run's own report folder. It reports a write after the fact; it does not stop one. A peer session in the same worktree shows up as a change, and the reader judges.
+An audit is read-only. `npm run audit:check-clean` snapshots both repos (HEAD, refs, the stash list, `git status --ignored`, the index hashes) before the run and diffs them after, ignoring the run's own report folder. It also hashes the content of what git cannot show changing: the gitignored generated outputs (`contracts/rest.generated/`, `*.generated.ts`), the report roots, `.work/`, every untracked file and every tracked file already edited, so a regenerate or a second edit shows. It reports a write after the fact; it does not stop one. A peer session in the same worktree shows up as a change, and the reader judges.
+
+### Tier parity
+
+`npm run audit:tier-parity` is a script, not a prompt: it lists the files outside `src/modules/` that differ
+between the tier branches (`hand/fork-empty`, `core`, `main`), minus the differences
+`scripts/audit/tier-parity/tier-parity.yaml` allows with a reason. It reports and exits 0. The `ddd-drift`
+audit runs it and cites the output.
 
 ### The reports are disposable
 

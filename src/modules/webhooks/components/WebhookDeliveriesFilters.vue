@@ -81,6 +81,7 @@ const emit = defineEmits<{
  * `initialFilters` so a deep link (e.g. "view deliveries for this subscription", from the
  * subscription detail page) renders with the right filter already applied.
  */
+// eslint-disable-next-line vue/no-setup-props-reactivity-loss -- read once on purpose: it seeds a form that owns its state afterwards
 const filters = reactive<WebhookDeliveryFilters>({
     subscriptionId: props.initialFilters?.subscriptionId,
     status: props.initialFilters?.status,

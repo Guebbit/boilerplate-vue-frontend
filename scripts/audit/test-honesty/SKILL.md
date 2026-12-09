@@ -60,20 +60,21 @@ Names come from Meszaros' _xUnit Test Patterns_, James Carr's TDD anti-pattern c
 test-smell catalogue at https://testsmells.org. Use them in the report, so a finding links to
 literature instead of to taste.
 
-| Shape                        | What it looks like                                                                                                                                       |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Coverage padding**         | mounts or calls the code, asserts nothing that depends on it: `wrapper.exists()`, `toBeDefined()`, `toBeTruthy()` on a wrapper, only `not.toThrow()`     |
-| **Snapshot dump**            | `toMatchSnapshot()` over a whole `wrapper.html()` — it pins every class name and checks no behaviour; nobody reads the diff when it changes              |
-| **The Mockery**              | the subject itself is mocked — the store, the composable or the component under test — or the only assertion is that a mock returned what it was told    |
-| **The Secret Catcher**       | `try`/`catch` or `if` around the `expect`, so the failing path skips the assertion; a missing `expect.assertions(n)`                                     |
-| **The Free Ride**            | an assertion before the DOM settled — no `await flushPromises()` / `await nextTick()` — or a floating promise, so it checks the state before the change  |
-| **The Liar**                 | the title promises X, the body checks Y: "shows the error" that asserts only that the button exists                                                      |
-| **Success Against All Odds** | an input that cannot discriminate: a sort on sorted data, a filter everything passes, a price on whole numbers, a guard test run with every role granted |
-| **The Inspector**            | asserts `wrapper.vm.<internal>` or a private ref instead of what the user sees — green after the visible behaviour breaks                                |
-| **Loose oracle**             | `expect.anything()` everywhere, `toMatchObject({})`, `toBeGreaterThanOrEqual(0)` on a count, `toContain('')`, a regex that matches anything              |
-| **Testing the platform**     | asserts what Vue, Vuetify, Pinia, the router, Zod or TypeScript already guarantee, not what this repo decided                                            |
-| **Bent to fit**              | git history shows the expected value edited to match the code, with no spec or docs change in that commit                                                |
-| **Dull**                     | a title that names nothing (`renders`, `works`, `handles it`) — the reader cannot tell what would break it                                               |
+| Shape                        | What it looks like                                                                                                                                                                                                                       |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Coverage padding**         | mounts or calls the code, asserts nothing that depends on it: `wrapper.exists()`, `toBeDefined()`, `toBeTruthy()` on a wrapper, only `not.toThrow()`                                                                                     |
+| **Snapshot dump**            | `toMatchSnapshot()` over a whole `wrapper.html()` — it pins every class name and checks no behaviour; nobody reads the diff when it changes                                                                                              |
+| **The Mockery**              | the subject itself is mocked — the store, the composable or the component under test — or the only assertion is that a mock returned what it was told                                                                                    |
+| **The Secret Catcher**       | `try`/`catch` or `if` around the `expect`, so the failing path skips the assertion; a missing `expect.assertions(n)`                                                                                                                     |
+| **The Free Ride**            | an assertion before the DOM settled — no `await flushPromises()` / `await nextTick()` — or a floating promise, so it checks the state before the change                                                                                  |
+| **The Liar**                 | the title promises X, the body checks Y: "shows the error" that asserts only that the button exists                                                                                                                                      |
+| **Success Against All Odds** | an input that cannot discriminate: a sort on sorted data, a filter everything passes, a price on whole numbers, a guard test run with every role granted                                                                                 |
+| **The Inspector**            | asserts `wrapper.vm.<internal>` or a private ref instead of what the user sees — green after the visible behaviour breaks                                                                                                                |
+| **Loose oracle**             | `expect.anything()` everywhere, `toMatchObject({})`, `toBeGreaterThanOrEqual(0)` on a count, `toContain('')`, a regex that matches anything                                                                                              |
+| **Testing the platform**     | asserts what Vue, Vuetify, Pinia, the router, Zod or TypeScript already guarantee, not what this repo decided                                                                                                                            |
+| **Bent to fit**              | git history shows the expected value edited to match the code, with no spec or docs change in that commit                                                                                                                                |
+| **Half fixture**             | a hand-built API answer typed as a whole contract object — `asStub<Order>({ id: 'order-1' })`, `{ id } as Order` — instead of coming from a factory that fills every required field: the contract gains a field and the test stays green |
+| **Dull**                     | a title that names nothing (`renders`, `works`, `handles it`) — the reader cannot tell what would break it                                                                                                                               |
 
 **Learning and boundary tests are not Testing the platform** (Martin, _Clean Code_ ch. 8;
 Beck, _TDD by Example_, "Learning Test"). A test whose subject is the library itself is not a
@@ -88,6 +89,11 @@ Example: a spec pinning Zod's `fromJSONSchema` behaviour that `create-sse-client
 test that mounts this repo's own component or calls this repo's own wrapper is judged as this
 repo's code. `not.toThrow()` / `toBeDefined()` on a call the library promises never fails is still
 Coverage padding. A repo setting that no test pins goes to `/audit-spec-gaps`.
+
+**Half fixture** is judged by the type, not the spelling. `T` a framework type (`AxiosError`, a route) is the
+sanctioned stand-in (`tests/support/stub.ts`). `T` one of this app's own contract objects, built from a partial
+literal, is the finding; the fix names the factory that fills every required field, or says none exists.
+The cast itself is `/audit-cast-honesty`'s to list; this audit owns the fixture rule.
 
 "Dull" alone is never CONFIRMED by the oracle below. It is a naming finding, and it is cheap to fix.
 
@@ -105,6 +111,7 @@ rg -n "toMatchSnapshot|toMatchInlineSnapshot|\.html\(\)" <paths>   # Snapshot du
 rg -n "wrapper\.vm\." <paths>                          # The Inspector
 rg -n "eslint-disable.*vitest/" <paths>                # the gate's described disables are candidates
 rg -n "vi\.(mock|spyOn)\(" <paths>                      # then ask: is the mocked thing the subject?
+rg -nP "asStub<(?!Axios|Route|Event|Window|MediaQuery|HTML|Element)\w+>\(\{|\bas (Order|Note|User)\b" <paths>   # Half fixture: then ask what T is, and which factory fills it
 ```
 
 The script replaces the weak-matcher, `if|try|catch` and `rg -c` cuts: the lint gate

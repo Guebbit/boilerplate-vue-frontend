@@ -42,8 +42,7 @@ titles look similar. Use the evidence, in this order:
 ### 2 — find the passengers
 
 Within each group, identify tests whose removal would not lower the mutation
-score or branch coverage. A test that kills no mutant no other test kills, and
-covers no line no other test covers, is a passenger.
+score. A test that kills no mutant no other test kills is a passenger.
 
 Distinguish two kinds and say which:
 
@@ -58,8 +57,8 @@ for two component tests whose only subject is a `.vue` script: no mutant can tel
 
 ### 3 — rank by CI cost
 
-Order by what removal actually saves: DB and container setup first, then heavy
-mocks and IO, then pure-function tests last. A slow duplicate is worth ten fast
+Order by what removal actually saves: a Cypress run first, then mounted-component
+specs and heavy mocks, then pure-function tests last. A slow duplicate is worth ten fast
 ones.
 
 ## Output
@@ -73,8 +72,8 @@ they represent.
 
 Rules:
 
-- Never call a test redundant on title similarity alone — cite the mutation or
-  coverage evidence for every row.
+- Never call a test redundant on title similarity alone — cite the mutation
+  evidence for every row.
 - If `reports/mutation/mutation.json` is missing or older than the code under
   audit, say so at the top of the report and downgrade every verdict to
   "unverified". A guess here deletes real coverage.
