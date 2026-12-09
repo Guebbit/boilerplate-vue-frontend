@@ -14,8 +14,9 @@ export default {
  * Dedicated terms-of-service page, its own component rather than a shared paragraph renderer: real
  * legal copy needs its own structure (headings, lists, numbered clauses). Opens with the red
  * LEGAL TEXT MISSING box the operator replaces before going live (this repository ships no legal
- * wording), then the operator's identity when a module supplies it (the `operator-identity` slot)
- * and the version of the Terms in force.
+ * wording), listing in it what each module that sells still needs written (the `terms-sections`
+ * slot, empty on a build without one), then the operator's identity when a module supplies it (the
+ * `operator-identity` slot) and the version of the Terms in force.
  */
 import { useI18n } from 'vue-i18n';
 import { publicConfig } from '@/infrastructure/config.ts';
@@ -29,6 +30,11 @@ import StaticPageLinks from '@/ui/molecules/StaticPageLinks.vue';
 const { t } = useI18n();
 
 /**
+ * What the modules add to the box's list, one or more list items each.
+ */
+const contributions = useSlot('terms-sections');
+
+/**
  * What modules contribute where the page says who runs the site (`site`'s operator block).
  */
 const operatorIdentity = useSlot('operator-identity');
@@ -37,7 +43,15 @@ const operatorIdentity = useSlot('operator-identity');
 <template>
     <div id="static-page-terms">
         <v-card class="narrow-column max-w-2xl p-8">
-            <LegalPlaceholder page="terms" />
+            <LegalPlaceholder page="terms">
+                <ul
+                    v-if="contributions.length > 0"
+                    class="mt-2 list-disc pl-6"
+                    data-test="terms-checklist"
+                >
+                    <component :is="items" v-for="(items, index) in contributions" :key="index" />
+                </ul>
+            </LegalPlaceholder>
 
             <component :is="block" v-for="(block, index) in operatorIdentity" :key="index" />
 

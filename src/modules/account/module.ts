@@ -16,6 +16,23 @@ import routes from './routes';
 import { staticPageRouteName } from '@/infrastructure/static-pages.ts';
 
 /**
+ * The slot this module owns: the Terms page's list of what the operator must still write.
+ */
+declare module '@/kernel/slots' {
+    /**
+     * The name belongs to the module being augmented, not to this one: declaration merging only
+     * works against the exact interface it declares.
+     */
+    interface SlotNames {
+        /**
+         * The checklist in the red box on the Terms page; receives nothing. A contribution is one or
+         * more `<li>` (a `LegalChecklistItem` each) naming the terms its own module's sales need.
+         */
+        'terms-sections': true;
+    }
+}
+
+/**
  * How this module proves a session to the shell. Each member reads the credential store inside the
  * call, never at module scope: the manifest is read before Pinia is installed.
  */
