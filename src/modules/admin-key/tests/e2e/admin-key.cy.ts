@@ -2,8 +2,9 @@
  * @module
  * Cypress end-to-end spec driving the real app: the one sign-in this tier has. The key the
  * backend published is typed into the key screen and opens the signed-in shell; a key the backend
- * does not know is dropped at the first request and the visitor is sent back to the screen.
+ * does not know is refused on the key screen itself, and nothing is kept.
  */
+import { adminKeyFor } from '../../../../../tests/support/e2e/scenario';
 
 describe('Admin key', () => {
     beforeEach(() => {
@@ -26,20 +27,30 @@ describe('Admin key', () => {
         cy.get('#notes-list-page').should('exist');
     });
 
-    it('turns a wrong key back to the key screen at the first request', () => {
+    it('refuses a wrong key on the key screen, and keeps nothing', () => {
         cy.visit('/en/login');
         cy.get('[data-test=admin-key-input] input').type('not-the-key');
         cy.get('form').submit();
 
-        cy.visit('/en/notes');
+        cy.get('[data-test=admin-key-error]').should('contain.text', 'That key is not right');
+        cy.get('[data-test=admin-key-input] input').should('have.value', 'not-the-key');
+        cy.get('[data-test=admin-key-input] input').should('be.focused');
         cy.get('#admin-key-page').should('exist');
         cy.get('[data-test=user-menu]').should('not.exist');
+        cy.window().then((win) =>
+            expect(win.sessionStorage.getItem('app:admin-key')).to.equal(null)
+        );
     });
 
-    it('keeps a guest away from the notes it protects', () => {
+    it('keeps a guest away from the notes it protects, and returns them there after the key', () => {
         cy.visit('/en/notes');
 
         cy.url().should('include', '/login');
+        cy.get('[data-test=admin-key-input] input').type(adminKeyFor('admin'), { log: false });
+        cy.get('form').submit();
+
+        cy.url().should('include', '/en/notes');
+        cy.get('#notes-list-page').should('exist');
     });
 
     it('forgets the key once the tab drops it', () => {

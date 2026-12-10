@@ -160,4 +160,23 @@ describe('the admin key as the session', () => {
             );
         });
     });
+
+    it('does not call a refusal of a typed key an expired session', () => {
+        accepts = false;
+        return load().then(({ orvalMutator, shell }) => {
+            const expired = shell.useSessionStore().expiredSignal;
+            return orvalMutator({
+                url: '/admin-key',
+                method: 'GET',
+                headers: { Authorization: `Bearer ${KEY}` }
+            }).then(
+                () => {
+                    throw new Error('the refused key was accepted');
+                },
+                () => {
+                    expect(shell.useSessionStore().expiredSignal).toBe(expired);
+                }
+            );
+        });
+    });
 });

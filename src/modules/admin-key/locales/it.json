@@ -2,7 +2,8 @@
     "admin-key-page": {
         "page-title": "Inserisci la chiave di amministrazione",
         "label-key": "Chiave di amministrazione",
-        "button-submit": "Continua"
+        "button-submit": "Continua",
+        "error-wrong-key": "Questa chiave non è corretta. Controllala e riprova."
     },
     "navigation": {
         "label-login": "Login",

@@ -24,7 +24,7 @@ export const SIGN_UP_ROUTE_NAME = 'Signup';
 /**
  * Builds a location pointing at an auth route, remembering where the user was headed so they can
  * be sent back after authenticating. Login and sign-up both use it, so the two carry the same
- * `?continue=`; the landing side (`usePostLoginRedirect`) is where the same-origin check lives.
+ * `?continue=`; the landing side checks it with `isSameOriginPath` (`src/infrastructure/utils/same-origin-path.ts`).
  *
  * @param name - Which auth route to point at.
  * @param path - Full path the user was trying to reach, usually `route.fullPath`; `undefined`
@@ -55,12 +55,12 @@ const authContinueTo = (name: string, path: string | undefined, locale?: string)
  * Where an app-bar "Log in" / "Sign up" link should send the visitor back to afterwards.
  *
  * On Home there is nothing to return to, and carrying it would override the saved-locale landing
- * in `usePostLoginRedirect`: a bare auth link lands in the account's own language.
+ * of a sign-in module that has one: a bare auth link lands in the account's own language.
  *
  * On any other page that is not itself an auth page, that is the page. ON an auth page it is that page's
  * own `?continue=` (or nothing): the other auth page is a sibling, and returning to it would land
  * an authenticated visitor on a guests-only route. Not validated here: the landing side
- * (`usePostLoginRedirect`) accepts a same-origin relative path only, whatever the link carried.
+ * (`isSameOriginPath`) accepts a same-origin relative path only, whatever the link carried.
  *
  * @param route - The current route.
  * @returns A path to remember, or `undefined` when there is none.

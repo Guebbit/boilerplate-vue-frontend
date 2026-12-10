@@ -62,6 +62,9 @@ servers:
 tags:
   - name: System
     description: Public system endpoints (ping, liveness).
+  - name: AdminKey
+    x-family: Core
+    description: The empty tier's only sign-in, one shared key sent as a bearer token. The route answers whether the server accepts the key it is given.
   - name: Notes
     x-family: Core
     description: The note module - the small, complete domain to copy when starting a new one, and the anchor of the core tests. It stays standalone, so it depends on no module and no module depends on it.
@@ -289,6 +292,44 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /admin-key:
+    get:
+      x-cache: no-store
+      tags:
+        - AdminKey
+      summary: Check the admin key
+      description: Answers 204 when the bearer token is the deployment's admin key, and 401 for any other token, or none. It reads and changes nothing.
+      operationId: checkAdminKey
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      responses:
+        "204":
+          description: The key is accepted.
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+            ETag:
+              $ref: "#/components/headers/EntityTag"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: admin-key
   /notes:
     x-versioned:
       - post
@@ -2130,4 +2171,5 @@ x-tagGroups:
   - name: Core
     tags:
       - System
+      - AdminKey
       - Notes

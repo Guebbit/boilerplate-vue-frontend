@@ -5,7 +5,7 @@
  * ship this one (the registry refuses a second). Its one storage key is listed on `site`'s privacy
  * page, through the `privacy-storage` slot.
  *
- * @see boilerplate-node-backend/docs/modules/admin-key.md
+ * @see docs/modules/admin-key.md#what-it-does
  */
 import { defineAsyncComponent } from 'vue';
 import { dictionary } from '@/kernel/registry';
@@ -22,6 +22,7 @@ export default {
     name: 'admin-key',
     session: adminKeySession,
     routes,
+    responseSchemas: () => import('./response-schemas').then((m) => m.adminKeyResponseSchemas),
     // Development only: Vite folds `import.meta.env.DEV` to false in a build, so no text reaches production.
     devBlocks: import.meta.env.DEV
         ? [
