@@ -9,6 +9,7 @@
         "retry": "Riprova",
         "page-size": "Dimensione pagina",
         "loading-state": "Caricamento...",
+        "required-note": "* obbligatorio",
         "details": "Dettagli",
         "enabled": "Attivo",
         "disabled": "Disattivato",
@@ -133,7 +134,6 @@
             "lifetime": "Durata",
             "necessity": "Consenso"
         },
-        "turnstile": "Il controllo anti-bot su alcuni moduli è Cloudflare Turnstile, una terza parte: carica uno script da Cloudflare e Cloudflare vede la tua visita a quel modulo. Cloudflare usa inoltre ciò che vede per migliorare il rilevamento dei bot, secondo la propria informativa sulla privacy.",
         "kind": {
             "cookie": "Cookie",
             "localStorage": "Archiviazione locale",

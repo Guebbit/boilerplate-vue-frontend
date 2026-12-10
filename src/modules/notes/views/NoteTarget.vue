@@ -21,7 +21,7 @@ import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
-import { Calendar, Clock, FileText, Hash, NotebookPen, User } from 'lucide-vue-next';
+import { Calendar, Clock, FileText, ImageIcon, NotebookPen, User } from 'lucide-vue-next';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { useHistoryLink } from '@/kernel/history-link.ts';
@@ -42,7 +42,7 @@ import RecordAsideCard from '@/ui/organisms/RecordAsideCard.vue';
 import type { DetailFieldRow } from '@/ui/types.ts';
 import ItemDetailHero from '@/ui/organisms/ItemDetailHero.vue';
 import CardMaterialStat from '@/ui/organisms/CardMaterialStat.vue';
-import { formatDateTime, formatText } from '@/infrastructure/utils/formatters.ts';
+import { formatDateTime } from '@/infrastructure/utils/formatters.ts';
 import { publicationOf } from '../domain';
 import { useNoteTransition } from '../composables/use-note-transition.ts';
 
@@ -201,11 +201,7 @@ const asideFields = computed<DetailFieldRow[]>(() => [
     <div id="note-target">
         <ItemDetailLayout accent="secondary">
             <template #hero>
-                <ItemDetailHero
-                    :title="heroTitle"
-                    :description="formatText(currentNote?.userId)"
-                    :eyebrow="id"
-                >
+                <ItemDetailHero :title="heroTitle" description="" :eyebrow="id">
                     <template #icon><NotebookPen :size="32" /></template>
                 </ItemDetailHero>
             </template>
@@ -232,14 +228,9 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                         :icon="User"
                     />
                     <ItemDetailField
-                        :label="t('note-target-page.label-id')"
-                        :value="currentNote.id"
-                        :icon="Hash"
-                    />
-                    <ItemDetailField
                         v-if="currentNote.imageUrl"
                         :label="t('note-target-page.label-cover')"
-                        :icon="FileText"
+                        :icon="ImageIcon"
                         full-width
                     >
                         <LazyImage
@@ -276,7 +267,7 @@ const asideFields = computed<DetailFieldRow[]>(() => [
             <template #aside>
                 <RecordAsideCard
                     :title="heroTitle"
-                    :description="formatText(currentNote?.userId)"
+                    description=""
                     accent="secondary"
                     :fields="asideFields"
                 >

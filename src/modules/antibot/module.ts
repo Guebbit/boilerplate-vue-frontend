@@ -5,6 +5,7 @@
  * privacy page's storage table.
  */
 import { defineAsyncComponent } from 'vue';
+import { dictionary } from '@/kernel/registry';
 import type { AppModule } from '@/kernel/registry';
 
 /**
@@ -40,5 +41,9 @@ export default {
         'privacy-storage': [
             defineAsyncComponent(() => import('./components/TurnstileStorageNote.vue'))
         ]
+    },
+    locales: {
+        en: () => import('./locales/en.json').then(dictionary),
+        it: () => import('./locales/it.json').then(dictionary)
     }
 } satisfies AppModule;

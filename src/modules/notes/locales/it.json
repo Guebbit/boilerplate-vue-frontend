@@ -50,7 +50,6 @@
     },
     "note-target-page": {
         "page-title": "Nota",
-        "label-id": "ID",
         "label-body": "Testo",
         "label-owner": "Proprietario",
         "label-status": "Stato",

@@ -1,0 +1,5 @@
+{
+    "browser-storage": {
+        "turnstile": "The human check on some forms is Cloudflare Turnstile, a third party: it loads a script from Cloudflare and Cloudflare sees your visit to that form. Cloudflare also uses what it sees to improve its bot detection, under its own privacy policy."
+    }
+}
