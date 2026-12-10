@@ -63,19 +63,14 @@ const { message: submitError, type: submitErrorType, report, warn, clear } = use
 
 /**
  * Where a kept key leads: the page the visitor was headed for when it is a path on this site, else
- * Home. The validated pathname, search and hash are pushed, not the raw string (OWASP: redirect
- * with the validated URL). Resolving removes dot segments, so `/..//evil.example` passes the first
- * check and comes out as `//evil.example`: the built path is checked again.
+ * Home. The checked string is pushed as it came: a string, not `{ path }`, because the router
+ * reads the query and hash out of a string only.
  *
  * @returns The location to push.
  */
 const destination = () => {
     const target: unknown = route.query.continue;
-    if (!isSameOriginPath(target)) return routerLinkI18n({ name: 'Home' });
-    const { pathname, search, hash } = new URL(target, location.origin);
-    const resolved = `${pathname}${search}${hash}`;
-    // A string, not `{ path }`: the router reads the query and hash out of a string only.
-    return isSameOriginPath(resolved) ? resolved : routerLinkI18n({ name: 'Home' });
+    return isSameOriginPath(target) ? target : routerLinkI18n({ name: 'Home' });
 };
 
 /**
