@@ -34,3 +34,6 @@ allowed:
     - between: [core, shop]
       path: README.md
       reason: describes the tier's own modules
+    - between: [core, shop]
+      path: DESIGN.md
+      reason: the shop's example of a plain style; only the shop has it

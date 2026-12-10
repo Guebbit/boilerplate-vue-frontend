@@ -14,9 +14,8 @@
  *
  * Markdown is NOT checked here. A comment naming a root-level plan doc is still wrong, for the
  * reason CLAUDE.md gives — such a doc is written for one change and deleted when it lands — but
- * `.gitignore` now keeps those out of the repo entirely, which is the guard that actually holds:
- * a pattern matching every way a doc can be named would refuse prose, and one matching a filename
- * missed a bare `OFFLINE_PAYMENTS_3` anyway.
+ * no check holds it: a pattern matching every way a doc can be named would refuse prose, and one
+ * matching a filename missed a bare `OFFLINE_PAYMENTS_3` anyway.
  *
  * Deliberately not type-aware: comments are not in the AST, so this walks the token stream.
  */
