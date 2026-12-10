@@ -55,8 +55,7 @@ editor reads the same rules a developer does.
   The same holds for `docs/`: a page states why the design is what it is, in the present tense
   ("there is no X, because…"), never how it got there.
 - Never reference an untracked `.md` file, by link or by name. Stable targets: `docs/*` and the
-  tracked root `CLAUDE.md`, `README.md`, `SECURITY.md`, `INSTALL.md`. Nothing enforces this
-  beyond `.gitignore`.
+  tracked root `CLAUDE.md`, `README.md`, `SECURITY.md`, `INSTALL.md`, `ARCHITECTURE.md`, `CONTRIBUTING.md`. Nothing enforces this.
 
 Comments are **not** a replacement for the documentation. They are code-centric: they explain the
 code in front of you, and give a quick overview of what the docs already say in full. The
