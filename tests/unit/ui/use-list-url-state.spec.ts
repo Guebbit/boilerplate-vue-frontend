@@ -239,6 +239,13 @@ describe('useListSearch', () => {
  * Never called.
  */
 const refusedAtCompileTime = () => {
+    // A field typed `never` (no value declared in this build) still takes the closed set of values a build may add.
+    useListUrlState({
+        filters: ref<{ flag?: never }>({}),
+        page: ref(1),
+        params: { flag: ['a', 'b'] }
+    });
+
     // @ts-expect-error -- `q` is required, so "clear the filters" (`{}`) would not be a `{ q: string }`
     useListSearch({ filters: ref<{ q: string }>({ q: '' }), page: ref(1), search: vi.fn() });
 
@@ -251,7 +258,7 @@ const refusedAtCompileTime = () => {
 };
 
 describe('what the list composables refuse at compile time', () => {
-    it('refuses a filter type with a required field, and a kind that disagrees with its field', () => {
+    it('accepts a never-typed field, and refuses a required field or a kind that disagrees', () => {
         expect(refusedAtCompileTime).toBeTypeOf('function');
     });
 });
