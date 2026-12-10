@@ -50,7 +50,6 @@
     },
     "note-target-page": {
         "page-title": "Note",
-        "label-id": "ID",
         "label-body": "Body",
         "label-owner": "Owner",
         "label-status": "Status",

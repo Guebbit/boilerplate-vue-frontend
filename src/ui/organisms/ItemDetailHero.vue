@@ -84,7 +84,7 @@ const { hasImage } = defineProps<{
             >
                 {{ eyebrow }}
             </p>
-            <h2 class="text-2xl/tight font-bold">{{ title }}</h2>
+            <h2 class="text-2xl/tight font-bold wrap-anywhere">{{ title }}</h2>
             <p class="mt-2 leading-relaxed opacity-75">{{ description }}</p>
         </div>
     </CardDetail>

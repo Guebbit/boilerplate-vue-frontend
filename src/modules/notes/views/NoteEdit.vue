@@ -21,7 +21,7 @@ import { fieldErrorProps } from '@/ui/vuetify/field-error.ts';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
-import { Calendar, Clock, Hash, NotebookPen, Pencil } from 'lucide-vue-next';
+import { Calendar, Clock, NotebookPen, Pencil } from 'lucide-vue-next';
 import { useNotificationsStore, useStructureFormValidation } from '@guebbit/vue-toolkit';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { useLeaveGuard } from '@/ui/composables/use-leave-guard.ts';
@@ -39,7 +39,7 @@ import type { DetailFieldRow } from '@/ui/types.ts';
 import ItemDetailHero from '@/ui/organisms/ItemDetailHero.vue';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import FormImageUpload from '@/ui/molecules/FormImageUpload.vue';
-import { formatDateTime, formatText } from '@/infrastructure/utils/formatters.ts';
+import { formatDateTime } from '@/infrastructure/utils/formatters.ts';
 import { toRequestBody } from '@/infrastructure/utils/forms.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { useMissingRecord } from '@/infrastructure/utils/use-missing-record.ts';
@@ -227,10 +227,9 @@ const onMissingRecord = useMissingRecord();
 watchNote(() => id, { onError: onMissingRecord });
 
 /**
- * The rows of the aside summary card: identity and timestamps, formatted for display.
+ * The timestamps of the aside summary card, formatted for display.
  */
 const asideFields = computed<DetailFieldRow[]>(() => [
-    { label: t('note-target-page.label-id'), value: id, icon: Hash },
     {
         label: t('note-target-page.label-created-at'),
         value: formatDateTime(currentNote.value?.createdAt),
@@ -248,11 +247,7 @@ const asideFields = computed<DetailFieldRow[]>(() => [
     <div id="note-edit-page">
         <ItemDetailLayout accent="secondary">
             <template #hero>
-                <ItemDetailHero
-                    :title="heroTitle"
-                    :description="formatText(currentNote?.userId)"
-                    :eyebrow="id"
-                >
+                <ItemDetailHero :title="heroTitle" description="" :eyebrow="id">
                     <template #icon><Pencil :size="32" /></template>
                 </ItemDetailHero>
             </template>
@@ -277,20 +272,33 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                         :disabled="loading || !mayEdit"
                         class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0"
                     >
+                        <p class="text-sm opacity-80" data-test="required-note">
+                            {{ t('generic.required-note') }}
+                        </p>
                         <v-text-field
                             v-model="form.title"
                             type="text"
                             data-test="note-title"
-                            :label="t('note-edit-page.label-title')"
+                            required
                             v-bind="fieldErrorProps(showFormErrors ? formErrors.title : [])"
-                        />
+                        >
+                            <template #label>
+                                {{ t('note-edit-page.label-title') }}
+                                <span aria-hidden="true">*</span>
+                            </template>
+                        </v-text-field>
                         <v-textarea
                             v-model="form.body"
                             data-test="note-body"
-                            :label="t('note-edit-page.label-body')"
+                            required
                             v-bind="fieldErrorProps(showFormErrors ? formErrors.body : [])"
                             rows="6"
-                        />
+                        >
+                            <template #label>
+                                {{ t('note-edit-page.label-body') }}
+                                <span aria-hidden="true">*</span>
+                            </template>
+                        </v-textarea>
                         <FormImageUpload
                             v-model="form.imageUpload"
                             :current-image-url="currentNote?.imageUrl"
@@ -336,7 +344,7 @@ const asideFields = computed<DetailFieldRow[]>(() => [
             <template #aside>
                 <RecordAsideCard
                     :title="heroTitle"
-                    :description="formatText(currentNote?.userId)"
+                    description=""
                     accent="secondary"
                     :fields="asideFields"
                 >

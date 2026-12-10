@@ -135,9 +135,13 @@ const submitForm = () => {
                 name="admin-key"
                 autocomplete="off"
                 required
-                :label="t('admin-key-page.label-key')"
                 data-test="admin-key-input"
-            />
+            >
+                <template #label>
+                    {{ t('admin-key-page.label-key') }}
+                    <span aria-hidden="true">*</span>
+                </template>
+            </v-text-field>
             <template #after-submit>
                 <InlineErrorAlert
                     :message="submitError"

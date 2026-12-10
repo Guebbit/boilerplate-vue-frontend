@@ -9,6 +9,7 @@
         "retry": "Try again",
         "page-size": "Page size",
         "loading-state": "Loading...",
+        "required-note": "* required",
         "details": "Details",
         "enabled": "Enabled",
         "disabled": "Disabled",
@@ -133,7 +134,6 @@
             "lifetime": "Lifetime",
             "necessity": "Consent"
         },
-        "turnstile": "The human check on some forms is Cloudflare Turnstile, a third party: it loads a script from Cloudflare and Cloudflare sees your visit to that form. Cloudflare also uses what it sees to improve its bot detection, under its own privacy policy.",
         "kind": {
             "cookie": "Cookie",
             "localStorage": "Local storage",

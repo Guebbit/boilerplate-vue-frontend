@@ -57,7 +57,7 @@ const accentClass = computed(() => ACCENT_CLASSES[props.accent ?? 'primary']);
             </slot>
         </div>
         <div>
-            <h3 class="mb-1 text-lg font-semibold">{{ title }}</h3>
+            <h3 class="mb-1 text-lg font-semibold wrap-anywhere">{{ title }}</h3>
             <p class="opacity-80">{{ description }}</p>
         </div>
     </v-card>

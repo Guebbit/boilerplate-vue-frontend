@@ -136,22 +136,35 @@ const submitForm = () => {
             :loading="isSubmitting"
             @submit="submitForm"
         >
+            <p class="mb-2 text-sm opacity-80" data-test="required-note">
+                {{ t('generic.required-note') }}
+            </p>
             <v-text-field
                 v-model="form.title"
                 type="text"
                 data-test="note-title"
-                :label="t('note-create-page.label-title')"
+                required
                 v-bind="fieldErrorProps(showErrors ? formErrors.title : [])"
                 class="mb-2"
-            />
+            >
+                <template #label>
+                    {{ t('note-create-page.label-title') }}
+                    <span aria-hidden="true">*</span>
+                </template>
+            </v-text-field>
             <v-textarea
                 v-model="form.body"
                 data-test="note-body"
-                :label="t('note-create-page.label-body')"
+                required
                 v-bind="fieldErrorProps(showErrors ? formErrors.body : [])"
                 rows="6"
                 class="mb-2"
-            />
+            >
+                <template #label>
+                    {{ t('note-create-page.label-body') }}
+                    <span aria-hidden="true">*</span>
+                </template>
+            </v-textarea>
 
             <InlineErrorAlert :message="submitError" data-test="note-create-error" />
         </FormCard>
