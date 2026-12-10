@@ -106,7 +106,8 @@ describe('Faro before consent', () => {
     it('is not loaded at all while consent is unknown or denied', async () => {
         const store = useObservabilityStore();
         store.setFaroConsent(false);
-        await Promise.resolve();
+        // Waits for the real imports Faro boots through; `flushPromises` waits one macrotask, which may fall short.
+        await vi.dynamicImportSettled();
 
         expect(initializeFaro).not.toHaveBeenCalled();
         expect(store.faroReady).toBe(false);
@@ -204,7 +205,8 @@ describe('setFaroConsent', () => {
         vi.stubEnv('VITE_FARO_URL', '');
 
         expect(() => useObservabilityStore().setFaroConsent(true)).not.toThrow();
-        await Promise.resolve();
+        // The real dynamic imports, as above, not one microtask.
+        await vi.dynamicImportSettled();
 
         expect(initializeFaro).not.toHaveBeenCalled();
         expect(fakeFaro.unpause).not.toHaveBeenCalled();
@@ -318,7 +320,8 @@ describe('stripSensitiveUrlParts', () => {
     });
 
     it('tolerates a value URL cannot parse rather than throwing', () => {
-        expect(() => stripSensitiveUrlParts('not a url??token=1')).not.toThrow();
+        // An unclosed IPv6 bracket makes `new URL` throw, so this reaches the fallback that cuts at `?`.
+        expect(stripSensitiveUrlParts('http://[::1?token=1')).toBe('http://[::1');
     });
 });
 

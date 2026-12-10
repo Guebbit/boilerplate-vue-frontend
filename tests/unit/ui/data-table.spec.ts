@@ -8,7 +8,7 @@
  * it, is wrong — and that a selectable row is reachable by keyboard — `@click:row` is mouse-only,
  * and the products/orders/users pages select through it.
  */
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { nextRenderTick } from '../../support/unit/mounted-vm';
 import DataTable from '@/ui/organisms/DataTable.vue';
@@ -95,15 +95,29 @@ describe('DataTable — the headers', () => {
         expect(heads[1].attributes('tabindex')).toBeUndefined();
     });
 
-    it('shows Vuetify’s own localised text when the caller overrides neither', () => {
-        const text = mountTable({ loading: true }).text();
+    describe('with no rows', () => {
+        afterEach(() => {
+            vuetify.locale.current.value = 'en';
+        });
 
-        /**
-         * Not asserting the exact English string, which would just restate Vuetify's own copy —
-         * the point is that SOMETHING renders, rather than this component's own hard-coded
-         * English default that used to out-rank it regardless of locale.
-         */
-        expect(text.trim().length).toBeGreaterThan(0);
+        it('shows Vuetify’s own loading text while loading, when the caller overrides nothing', () => {
+            // Vuetify draws the loading row only when there are no rows.
+            const text = mountTable({ items: [], loading: true }).text();
+
+            // Asked of Vuetify's own translator, so the test never restates its copy. The old hard-coded default is gone.
+            expect(text).toContain(vuetify.locale.t('$vuetify.dataIterator.loadingText'));
+            expect(text).not.toContain('Loading...');
+        });
+
+        it('shows Vuetify’s own no-data text in the current locale, not a hard-coded English one', () => {
+            // Italian, because the old default "No data available" equals Vuetify's English text.
+            vuetify.locale.current.value = 'it';
+
+            const text = mountTable({ items: [] }).text();
+
+            expect(text).toContain(vuetify.locale.t('$vuetify.noDataText'));
+            expect(text).not.toContain('No data available');
+        });
     });
 });
 

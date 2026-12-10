@@ -18,7 +18,7 @@ describe('isKnownErrorMessage', () => {
         expect(isKnownErrorMessage(message)).toBe(expected);
     });
 
-    it('is not itself a match for the generic key’s own namespace by accident', () => {
+    it('accepts the generic key itself, so Error.vue translates it', () => {
         /**
          * A sanity check on the fixture above: the generic key must pass, since Error.vue
          * translates it the same way as any other known key.

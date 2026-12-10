@@ -363,7 +363,9 @@ describe('resolveResponseSchema', () => {
          * `^\/$` — if the `$` were dropped, `/` would match everything and every response in the
          * app would be validated against the health schema.
          */
-        expect(resolveResponseSchema('GET', '/widgets')).not.toBe(schemas.ListLocalesResponse);
+        expect(resolveResponseSchema('GET', `/widgets/${ID}/detail`)).not.toBe(
+            schemas.GetHealthResponse
+        );
     });
 
     it('returns undefined for a route absent from the table', () => {

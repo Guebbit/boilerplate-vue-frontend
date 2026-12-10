@@ -12,6 +12,8 @@ Tests live in two places, and the split is by scope. A test about **one module**
 module. A test about **the system** — infrastructure, the kernel, the app shell, or a rule that
 holds across every module — lives in `tests/`.
 
+A tier tests every extension point it builds, with a stand-in, even when nothing on that tier plugs into it.
+
 ---
 
 ## The four suites, and what runs them
