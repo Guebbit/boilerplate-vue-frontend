@@ -220,19 +220,20 @@ to delete once you have your own. Every non-test file opens with the same header
 `Delete it if:`, an optional `Instead see:` and a closing `See:` — and a spec holds them to it.
 Its backend twin, `../boilerplate-node-backend/src/modules/notes`, shows the same patterns. [Its page](../modules/notes.md) says what it does.
 
-| Pattern                                            | Show / point | Where                                                  |
-| -------------------------------------------------- | ------------ | ------------------------------------------------------ |
-| Manifest, routes, loading keys, locales            | show         | `module.ts`, `routes.ts`, `locales/`                   |
-| Store over the generated client                    | show         | `store.ts`                                             |
-| Server-decided controls (`actions`)                | show         | list rows, detail, `components/NoteStatusActions.vue`  |
-| An action door, its 409 and a dropped double press | show         | `composables/use-note-transition.ts`                   |
-| A stale edit (412, "reload latest")                | show         | `views/NoteEdit.vue`                                   |
-| An idempotent create                               | show         | `store.ts` (`useIdempotencyKey`, `sendKeyed`)          |
-| A reading rule in `domain/`                        | show         | `domain/publication.ts`                                |
-| Upload with progress                               | show         | `views/NoteEdit.vue`                                   |
-| Typed provide/inject                               | show         | `provided.ts`                                          |
-| A barrel                                           | point        | `notes/index.ts`                                       |
-| Step-up, antibot, realtime                         | point        | `infrastructure/http/step-up.ts`, `infrastructure/sse` |
+| Pattern                                            | Show / point | Where                                                                                                                          |
+| -------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| Manifest, routes, loading keys, locales            | show         | `module.ts`, `routes.ts`, `locales/`                                                                                           |
+| Store over the generated client                    | show         | `store.ts`                                                                                                                     |
+| Server-decided controls (`actions`)                | show         | list rows, detail, `components/NoteStatusActions.vue`                                                                          |
+| An action door, its 409 and a dropped double press | show         | `composables/use-note-transition.ts`                                                                                           |
+| A stale edit (412, "reload latest")                | show         | `views/NoteEdit.vue`                                                                                                           |
+| An idempotent create                               | show         | `store.ts` (`useIdempotencyKey`, `sendKeyed`)                                                                                  |
+| A reading rule in `domain/`                        | show         | `domain/publication.ts`                                                                                                        |
+| Upload with progress                               | show         | `views/NoteEdit.vue`                                                                                                           |
+| Typed provide/inject                               | show         | `provided.ts`                                                                                                                  |
+| A barrel                                           | point        | `notes/index.ts`                                                                                                               |
+| A module's own prose pages                         | point        | `<module>/static-pages.yaml`, described in [shared rules](shared-rules.md#static-pages-the-shell-s-list-plus-module-fragments) |
+| Step-up, antibot, realtime                         | point        | `infrastructure/http/step-up.ts`, `infrastructure/sse`                                                                         |
 
 ```mermaid
 flowchart LR
