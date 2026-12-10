@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
  * @module
- * The cross-links at the bottom of every prose page (terms/privacy/legal): the other two
- * pages of `STATIC_PAGES`, which the footer also links. One component, so the
- * three pages cannot drift on which siblings they link. A page whose module this build does not
+ * The cross-links at the bottom of every prose page (terms/privacy/legal): the other pages of
+ * `STATIC_PAGES`, which the footer also links. One component, so the
+ * pages cannot drift on which siblings they link. A page whose module this build does not
  * ship is left out, not linked to a route that does not exist.
  */
 import { computed } from 'vue';

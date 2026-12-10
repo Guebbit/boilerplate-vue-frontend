@@ -95,7 +95,7 @@ Every diagram under `/modules/` uses this and only this.
 Every module has a page here, and the sidebar lists them from the folder. Everything countable about a module is read off
 the code, not kept here. `notes` (screens, store, publication rule) is on every tier; `site` (who runs the site: the footer line, the privacy page and the legal notice) too.
 
-**Tier** is a second, independent axis from Subdomain: `core` ships with every deployment,
+**Tier** is a second, independent axis from Subdomain: `empty` holds the stand-ins a higher tier replaces, `core` ships with every deployment,
 `shop` is the removable pet-supply demo domain, which the core tiers do not carry. `notes` is `core`, and also the
 module to copy when a new domain starts: [its page](./notes.md) says what it is, the story is
 [Adding & deleting a domain](../understand/modules-adding-and-deleting.md#adding-and-deleting-a-domain), and
@@ -106,10 +106,11 @@ every tier carries it. Every module declares its tier (a `tier:` tag in `tags`) 
 
 `notes` is unclassified: it is the template a new domain is copied from, not a subdomain.
 
-| Module                | Subdomain | Group  |
-| --------------------- | --------- | ------ |
-| [`notes`](./notes.md) | —         | `core` |
-| [`site`](./site.md)   | `generic` | `core` |
+| Module                        | Subdomain | Group   |
+| ----------------------------- | --------- | ------- |
+| [`admin-key`](./admin-key.md) | `generic` | `empty` |
+| [`notes`](./notes.md)         | —         | `core`  |
+| [`site`](./site.md)           | `generic` | `core`  |
 
 Screens, stores and calls are not counted here: they are the generated [sitemap](../understand/sitemap.md) and each module's `module.ts`. Who depends on whom is [the whole map](#the-whole-map), checked against every `module.yaml`.
 

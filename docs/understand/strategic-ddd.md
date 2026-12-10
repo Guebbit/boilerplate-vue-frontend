@@ -119,7 +119,7 @@ and everything else should use the simplest thing that works.
 | ------------ | --------------------------------------------------------------- | ------------------------------------------------------------- |
 | `core`       | the reason the product exists — worth client-side rules         | a build's own `products`, `cart`, `orders`                    |
 | `supporting` | specific to this business, not a differentiator — keep it plain | a build's own `delivery`, `inventory`, `payments`, `wishlist` |
-| `generic`    | a solved problem, interchangeable with something bought         | `notes`                                                       |
+| `generic`    | a solved problem, interchangeable with something bought         | `site`                                                        |
 
 `notes` is not classified: it is the template a new domain is copied from. Its `domain/` holds
 one reading rule, `publicationOf`, the smallest case of a client rule that reads an answer and
