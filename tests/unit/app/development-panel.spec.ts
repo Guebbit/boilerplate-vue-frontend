@@ -213,6 +213,8 @@ describe('a line with a detail', () => {
     });
 
     it('draws no detail for a line that has none', () => {
+        holder.modules = [];
+
         expect(mountPanel().find('[data-test=dev-detail]').exists()).toBe(false);
     });
 });

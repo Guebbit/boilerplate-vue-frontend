@@ -53,16 +53,19 @@ describe('the inventory', () => {
         ['Italian', 'it', it_]
     ])('carries a purpose and a lifetime in %s for every row', (_language, code, shared) => {
         for (const { id, owner } of BROWSER_STORAGE_ITEMS) {
-            // The shell's rows are in the shared dictionary; a module's row is in its own locale file.
-            // `owner` is `backend`, `shell` or a module folder. The cast names the part of a locale
-            // file this reads; the expectations below fail when a row is missing from it.
-            const dictionary: Dictionary =
-                owner === 'backend' || owner === 'shell'
-                    ? shared
-                    : (JSON.parse(
-                          readFileSync(`src/modules/${owner}/locales/${code}.json`, 'utf8')
-                      ) as Dictionary);
-            const row = dictionary['browser-storage']?.rows?.[id];
+            // A row is in the shared dictionary, or in its owning module's locale file. `owner` is
+            // `backend`, `shell` or a module folder. The cast names the part of a locale file this
+            // reads; the expectations below fail when a row is in neither.
+            const rowOf = (dictionary: Dictionary) => dictionary['browser-storage']?.rows?.[id];
+            const row =
+                rowOf(shared) ??
+                (owner === 'backend' || owner === 'shell'
+                    ? undefined
+                    : rowOf(
+                          JSON.parse(
+                              readFileSync(`src/modules/${owner}/locales/${code}.json`, 'utf8')
+                          ) as Dictionary
+                      ));
 
             expect(row?.purpose, `${id} purpose`).toBeTruthy();
             expect(row?.lifetime, `${id} lifetime`).toBeTruthy();
