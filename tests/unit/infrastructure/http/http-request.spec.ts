@@ -51,8 +51,8 @@ vi.mock('pinia', async (importOriginal) => ({
 const signIn = (token: string) => {
     hasSession.value = true;
     registered.value = {
-        authorize: (config) => {
-            if (token) config.headers.Authorization = `Bearer ${token}`;
+        authorize: (headers) => {
+            if (token) headers.Authorization = `Bearer ${token}`;
         },
         hasSession: () => true,
         restore: () => Promise.resolve(),

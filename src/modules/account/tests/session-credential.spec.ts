@@ -4,7 +4,7 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
-import { AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
+import { AxiosHeaders } from 'axios';
 import accountModule from '../module.ts';
 import { useCredentialStore } from '../stores/credential.ts';
 
@@ -12,11 +12,11 @@ import { useCredentialStore } from '../stores/credential.ts';
 const credential = accountModule.session;
 
 /**
- * An outgoing request config with no headers set.
+ * The headers of an outgoing request, none set.
  *
- * @returns A config whose `headers` the credential may write to.
+ * @returns Headers the credential may write to.
  */
-const outgoing = (): InternalAxiosRequestConfig => ({ headers: new AxiosHeaders() });
+const outgoing = () => new AxiosHeaders();
 
 beforeEach(() => {
     setActivePinia(createPinia());
@@ -25,22 +25,22 @@ beforeEach(() => {
 describe('the account session credential', () => {
     it('puts the bearer token on a request', () => {
         useCredentialStore().setAccessToken('tok-123');
-        const config = outgoing();
+        const headers = outgoing();
 
-        credential.authorize(config);
+        credential.authorize(headers);
 
-        expect(config.headers.Authorization).toBe('Bearer tok-123');
+        expect(headers.Authorization).toBe('Bearer tok-123');
     });
 
     it('in cookie mode, adds no bearer: the browser carries the session cookie', () => {
         useCredentialStore().mode = 'cookie';
         useCredentialStore().startCookieSession();
-        const config = outgoing();
+        const headers = outgoing();
 
-        credential.authorize(config);
+        credential.authorize(headers);
 
         expect(credential.hasSession()).toBe(true);
-        expect(config.headers.has('Authorization')).toBe(false);
+        expect(headers.has('Authorization')).toBe(false);
     });
 
     it('holds a session only once a token or a cookie session was granted', () => {

@@ -70,6 +70,8 @@
     --tracking-label: 0.08em;
 
     --grid-template-columns-term: auto minmax(0, 1fr);
+    --grid-template-columns-summary: 1fr auto;
+    --grid-template-columns-aside: minmax(0, 1fr) 280px;
     --grid-template-columns-detail: minmax(0, 2fr) minmax(280px, 1fr);
     --grid-template-columns-tiles: repeat(auto-fit, minmax(180px, 1fr));
 

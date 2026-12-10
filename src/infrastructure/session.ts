@@ -15,7 +15,7 @@ import { defineStore } from 'pinia';
 import type { ActionOn, PermissionAction, PermissionSubject } from '@api/permission-vocabulary';
 import { createMongoAbility, type MongoAbility, type RawRuleOf } from '@casl/ability';
 import { unpackRules, type PackRule } from '@casl/ability/extra';
-import type { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import type { AxiosError } from 'axios';
 import type {
     AxiosResponseErrorBody,
     AxiosResponseErrorData
@@ -29,12 +29,12 @@ import type {
  */
 export interface SessionCredential {
     /**
-     * Puts the credential on an outgoing API request (the bearer header). Called by the request
-     * interceptor for every request.
+     * Puts the credential on the headers of an outgoing request (the bearer header). Called by the
+     * request interceptor for every request.
      *
-     * @param config - the outgoing request config, edited in place
+     * @param headers - the request headers, edited in place
      */
-    authorize(config: InternalAxiosRequestConfig): void;
+    authorize(headers: Record<string, string>): void;
     /**
      * Whether a session is held, in whichever way the deployment keeps one (a token or a cookie).
      */

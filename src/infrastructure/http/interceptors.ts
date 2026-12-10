@@ -106,7 +106,7 @@ export const onRequest = (
     // `??=`: a replay keeps the first sender.
     config._askedBy ??= useSessionStore().viewer?.id;
     // No credential module: no header, a guest everywhere.
-    sessionCredential()?.authorize(config);
+    sessionCredential()?.authorize(config.headers);
     config.headers['Accept-Language'] = getCurrentLocale();
     /**
      * The server counts any request not marked passive as the person acting; this tab keeps its
