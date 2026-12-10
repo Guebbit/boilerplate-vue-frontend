@@ -86,9 +86,9 @@ describe.each(moduleCases)('module %s', (_name, appModule) => {
  * the module that adds it; `permission-subject` takes one key per permission subject, from the
  * module that owns the subject; `consultation` one per kind of record staff open, from the module
  * that declares that staff read; `browser-storage` one row text per item the privacy table lists,
- * from the module whose browser storage it is. That is exactly why the merge has to be deep. They
- * are checked one level lower instead: co-owning the namespace is fine, claiming the same entry
- * inside it is not.
+ * from the module whose browser storage it is, and the notes a module adds beside them. That is
+ * exactly why the merge has to be deep. They are checked one level lower instead: co-owning the
+ * namespace is fine, claiming the same entry inside it is not.
  */
 const CO_OWNED_NAMESPACES = [
     'navigation',
@@ -136,6 +136,24 @@ const clashesIn = (entries: { owner: string; keys: string[] }[]): Record<string,
     );
 };
 
+/**
+ * The entries one dictionary claims inside a co-owned namespace. `browser-storage` is shared one
+ * level further: its notes sit beside `rows`, and `rows` itself takes one entry per storage item
+ * from the module that owns the item, so those are counted as `rows.<item>`.
+ */
+const entriesOf = (dictionary: TranslationDictionaries, namespace: string): string[] => {
+    const own = (dictionary[namespace] as TranslationDictionaries | undefined) ?? {};
+    if (namespace !== 'browser-storage') return Object.keys(own);
+
+    const { rows, ...notes } = own;
+    return [
+        ...Object.keys(notes),
+        ...Object.keys((rows as TranslationDictionaries | undefined) ?? {}).map(
+            (item) => `rows.${item}`
+        )
+    ];
+};
+
 describe.each(localeCodes)('locale dictionaries — %s', (locale) => {
     it('gives every top-level namespace exactly one owner', () =>
         dictionariesFor(locale).then((loaded) => {
@@ -162,14 +180,7 @@ describe.each(localeCodes)('locale dictionaries — %s', (locale) => {
                 const clashes = clashesIn(
                     loaded.map(({ owner, dictionary }) => ({
                         owner,
-                        // `browser-storage` shares its fixed parts (`kind`, `columns`...) and co-owns
-                        // only `rows`, one entry per storage item: the clash is checked there.
-                        keys: Object.keys(
-                            (namespace === 'browser-storage'
-                                ? (dictionary[namespace] as TranslationDictionaries | undefined)
-                                      ?.rows
-                                : dictionary[namespace]) ?? {}
-                        )
+                        keys: entriesOf(dictionary, namespace)
                     }))
                 );
 
