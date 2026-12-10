@@ -53,3 +53,15 @@ Cypress specs shows them as skipped instead of red.
 Each repository's default branch is the only branch its Dependabot alerts and updates read, so they cover
 exactly what that repository ships. The weekly `audit.yml` runs `npm audit --omit=dev --audit-level=moderate`
 there and opens its tracking issue when one fails (the next green run closes it).
+
+## Writing for every tier {#writing-for-every-tier}
+
+A file outside `src/modules/` reads the same on every tier, in prose and in comments. The backend's
+documentation-style page has the twin of this section, under the same heading. This repository has no checker for them and no generated module list, so they
+are kept by review:
+
+1. **Mechanism text.** Say how the thing works, and take the example from a module every tier has (`notes`, `site`).
+2. **A fact that holds only where a module is.** Write "on a tier that has the `m` module", once per module named on the line.
+3. **A list of this tier's modules.** Link [Every module](../modules/start.md#every-module) and its map, which
+   `tests/cross-cutting/module-map.spec.ts` checks against the disk. Never write the names or a count by hand.
+4. **A table a tier fills on its own** (the module table in `docs/modules/start.md`) may differ per tier. A passage true on one tier only stays that tier's own text, in its own table.

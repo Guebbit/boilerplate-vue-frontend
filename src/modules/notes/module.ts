@@ -6,7 +6,7 @@
  * Here: a small domain to copy, with no backend rules of its own to guard.
  * It SHOULD stay standalone: it depends on no sibling module, and no module depends on it. It is
  * the copy-me template and the anchor of the core tests, so its shape SHOULD NOT change lightly.
- * Instead see: `cart` for a barrel, `wishlist` for a slot contribution.
+ * Instead see: `site` for a barrel and a slot contribution.
  * @see docs/understand/modules.md#the-module-template
  */
 import { NotebookPen } from 'lucide-vue-next';

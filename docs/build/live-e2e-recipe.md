@@ -13,8 +13,8 @@ Part of [Live E2E](./live-e2e.md): the exact commands that bring the backend sta
 
 ## The recipe
 
-One recipe, for CI and for a person. The backend needs five things around it, and a live run is
-one lane at a time: every run binds the same ports (27017, 6379, 5672, 1025/8025, 3070, 3071, 3000).
+One recipe, for CI and for a person. The backend needs a few services around it, and a live run is
+one lane at a time: every run binds the same ports (27017, 6379, 5672, 1025/8025, 3000, and, on a tier that has the `webhooks` module, 3070 and 3071).
 
 ```mermaid
 flowchart LR
@@ -23,7 +23,7 @@ flowchart LR
     Api --> Redis["Redis :6379"]
     Api --> Rabbit["RabbitMQ :5672"]
     Api --> Mail["Mailpit :1025 / :8025"]
-    Api --> Hook["TLS door :3070 → webhook-tester :3071"]
+    Api --> Hook["TLS door :3070 → webhook-tester :3071<br/>(a tier with the webhooks module)"]
     Cy -.->|"cy.emailTo()"| Mail
     Cy -.->|"reads deliveries"| Hook
 ```
@@ -53,13 +53,13 @@ docker run -d --name e2e-mailpit -p 1025:1025 -p 8025:8025 \
   -e MP_SMTP_AUTH_ACCEPT_ANY=true -e MP_SMTP_AUTH_ALLOW_INSECURE=true \
   "$(image compose.override.yaml 'docker\.io/axllent/mailpit')"
 
-# Webhooks land here; the specs read it to check the delivery and its signature.
+# On a tier that has the `webhooks` module: webhooks land here; the specs read it to check the delivery and its signature.
 # Plain HTTP on 3071, and never used directly: a webhook URL must be https, so 3070 is the TLS door below.
 docker run -d --name e2e-webhooks -p 3071:8080 \
   -e AUTO_CREATE_SESSIONS=true -e STORAGE_DRIVER=memory \
   "$(image compose.override.yaml 'ghcr\.io/tarampampam/webhook-tester')"
 
-# The TLS door: Caddy serving the backend's committed demo leaf (a test CA the backend's development doubles
+# Also on a tier that has the `webhooks` module (the Caddyfile and the certificates below ship with it): the TLS door, Caddy serving the backend's committed demo leaf (a test CA the backend's development doubles
 # trust while NODE_WEBHOOK_DEMO_SINK_URL is set) on 3070, forwarding to the tester. Run it
 # from the frontend repo, with the backend checked out at $BACKEND (its Caddyfile and certificates).
 docker run -d --name e2e-webhooks-tls --network host \
@@ -84,8 +84,10 @@ export NODE_PSEUDONYM_KEY=any-throwaway-value
 export NODE_RABBITMQ_HOST=127.0.0.1    # `host` sets the database and Redis, not the broker
 export NODE_RABBITMQ_URL=amqp://guest:guest@127.0.0.1:5672   # the backend's .env may carry `amqp://queue:5672`, which shadows HOST/PORT: no broker, no webhook sends, no error
 export E2E_RABBITMQ_MANAGEMENT_URL=http://guest:guest@127.0.0.1:15672   # `e2e:live` reads the jobs a worker holds from the management API; unset, it refuses to boot
+export NODE_HOST=127.0.0.1
 export NODE_FRONTEND_URL=http://localhost:8085
-export NODE_WEBHOOK_DEMO_SINK_URL=https://127.0.0.1:3070   # the TLS door; the literal IP: the SSRF guard's DNS lookup skips /etc/hosts
+export NODE_ADMIN_KEY=$(openssl rand -hex 32)   # on a build with the admin-key module: the one shared key; the harness reads it back from the backend
+export NODE_WEBHOOK_DEMO_SINK_URL=https://127.0.0.1:3070   # on a tier that has the `webhooks` module: the TLS door; the literal IP: the SSRF guard's DNS lookup skips /etc/hosts
 
 # The operator's legal identity, printed on the Terms, Legal and Privacy pages. A module that sells refuses to boot without it.
 export NODE_LEGAL_NAME='Example S.r.l.' NODE_LEGAL_STREET='Via Roma 1' NODE_LEGAL_CITY=Milano \
@@ -135,7 +137,7 @@ Run `npm run check` alongside it when the pair has moved — a forked contract m
 
 ### Raise the volume budgets, or the suite fails halfway through
 
-The backend ships `NODE_RATE_LIMIT_MAX=100` per minute per IP — sized for a person browsing. This suite is not a person: 85 specs drive real page loads, real logins and real uploads from one address, and a single spec alone can clear 100 requests a minute. Past the budget the API answers **429**, the app bounces to `/login`, and the failure reads as "login is broken" rather than "we ran out of allowance". That is a genuinely expensive hour of debugging, because every assertion downstream fails for a reason unrelated to what it was testing.
+The backend ships `NODE_RATE_LIMIT_MAX=100` per minute per IP — sized for a person browsing. This suite is not a person: its specs drive real page loads, real logins and real uploads from one address, and a single spec alone can clear 100 requests a minute. Past the budget the API answers **429**, the app bounces to `/login`, and the failure reads as "login is broken" rather than "we ran out of allowance". That is a genuinely expensive hour of debugging, because every assertion downstream fails for a reason unrelated to what it was testing.
 
 The recipe raises exactly the volume buckets: the global one (`100000` — `1000` a minute still gave 429s on login), the credential pair (per account named, per address calling), signup and password reset. They are separate buckets, so raising only the first just moves which of them the suite trips over. Only FAILED credential attempts spend the credential budgets, which is why a suite that signs in correctly on every spec still gets through. Payments, invoicing and returns stay at their defaults. Do not raise any of these in a deployed environment — the small credential budget is what makes password guessing expensive, and the buckets are deliberately decoupled so that widening one never widens the other (see `boilerplate-node-backend/src/infrastructure/http/middlewares/rate-limit.ts`).
 

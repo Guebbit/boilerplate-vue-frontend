@@ -16,14 +16,14 @@ interface ModulePage {
 
 /**
  * The module pages found in `docs/modules`, so a page arrives and leaves with its module and
- * this file is the same on every tier. `start` and `site` are overview pages, not modules.
+ * this file is the same on every tier. `start` is an overview page, not a module.
  */
 const modulesDirectory = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'modules');
 
 const modulePages: ModulePage[] = readdirSync(modulesDirectory)
     .filter((file) => file.endsWith('.md'))
     .map((file) => file.slice(0, -3))
-    .filter((name) => !['start', 'site'].includes(name))
+    .filter((name) => name !== 'start')
     .map((name) => {
         const text = readFileSync(path.join(modulesDirectory, `${name}.md`), 'utf8');
         return {
