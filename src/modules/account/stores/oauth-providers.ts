@@ -56,7 +56,8 @@ export const providerLabel = (provider: string): string =>
  * @param provider - Registry key, e.g. `'google'`.
  * @param options - Both optional, both saved by the backend for the round trip:
  *  `continueTo` is a same-origin path to send the browser back to once login completes (the OAuth
- *  equivalent of the password-login flow's own `?continue=`, `isSameOriginPath`); `locale` is the
+ *  equivalent of the password-login flow's own `?continue=`, checked by
+ *  `isSameOriginPath` in `infrastructure/utils/same-origin-path.ts`); `locale` is the
  *  language the visitor is reading, so a login with nowhere to return to still comes back in it.
  * @returns The backend's start-login URL for that provider.
  */

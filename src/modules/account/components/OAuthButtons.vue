@@ -16,7 +16,7 @@ import {
     oauthStartUrl,
     providerLabel
 } from '../stores/oauth-providers.ts';
-import { isSameOriginPath } from '../composables/use-post-login-redirect.ts';
+import { isSameOriginPath } from '@/infrastructure/utils/same-origin-path.ts';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { localizedLinkIfRouted } from '@/kernel/route-link.ts';
 
