@@ -54,6 +54,18 @@ Each repository's default branch is the only branch its Dependabot alerts and up
 exactly what that repository ships. The weekly `audit.yml` runs `npm audit --omit=dev --audit-level=moderate`
 there and opens its tracking issue when one fails (the next green run closes it).
 
+## Shared code kept with no reader on this tier {#shared-code-kept}
+
+A tier deletes shared code that nothing on it reads. These stay on purpose, so a fork that builds on the tier
+finds them.
+
+| Kept                                                                                     | Where                                      | Why                                                                                   |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
+| Retry answers: `isRetryableFailure`, `isGatewayFailure`, `isOutcomeUnknown`, `instance?` | `src/infrastructure/utils/errors.ts`       | The client half of the backend's do-not-retry door; each has a test                   |
+| `formatUtcDate`                                                                          | `src/infrastructure/utils/formatters.ts`   | The long-month twin of `formatDay`, for a date the server fixed as a UTC calendar day |
+| `removeByPrefix`                                                                         | `src/infrastructure/utils/safe-storage.ts` | Clears stored keys behind the blocked-storage guard, which a module may not copy      |
+| The `summary` and `aside` layout tokens                                                  | `src/styles/main.css`                      | Tailwind v4 tokens have one home, the `@theme` block, so a module cannot hold its own |
+
 ## Writing for every tier {#writing-for-every-tier}
 
 A file outside `src/modules/` reads the same on every tier, in prose and in comments. The backend's

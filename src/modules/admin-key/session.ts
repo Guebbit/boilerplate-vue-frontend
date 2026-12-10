@@ -84,8 +84,8 @@ const dropKey = (): void => {
  */
 export const adminKeySession: SessionCredential = {
     /** Puts the key on the outgoing request, when one is held. */
-    authorize: (config) => {
-        if (adminKey.value) config.headers.Authorization = `Bearer ${adminKey.value}`;
+    authorize: (headers) => {
+        if (adminKey.value) headers.Authorization = `Bearer ${adminKey.value}`;
     },
     /** A session exists exactly when a key is held. */
     hasSession: () => adminKey.value !== undefined,
