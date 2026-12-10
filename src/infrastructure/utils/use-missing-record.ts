@@ -3,7 +3,7 @@
  * What a record page does when the API says the record is not there, or not for this caller.
  * A 404 or 403 sends the visitor to the shell's Error page — the one "not found" / "forbidden"
  * state the app has — instead of leaving a detail page on its loading placeholders for good.
- * Any other failure stays an ambient toast, as before.
+ * Any other failure stays an ambient toast.
  */
 import { useRouter } from 'vue-router';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';

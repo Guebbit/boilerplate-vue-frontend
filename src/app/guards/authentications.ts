@@ -13,7 +13,7 @@ import {
 } from '@/infrastructure/session';
 import { canAccess } from '@/kernel/route-access';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
-import { signInLocation } from '@/app/router/navigation';
+import { readLocaleParameter, signInLocation } from '@/app/router/navigation';
 import { translate } from '@/i18n';
 import type { RouteLocationNormalized } from 'vue-router';
 
@@ -138,7 +138,7 @@ export const enforceRouteAccess = (
     const visitor = { isAuth: isAuth.value, can: session.can };
     if (canAccess(to.meta, visitor)) return;
 
-    const locale = to.params.locale as string;
+    const locale = readLocaleParameter(to);
     const { addMessage } = useNotificationsStore();
 
     // An authenticated visitor on a guests-only page: already where they wanted to be.

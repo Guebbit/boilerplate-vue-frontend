@@ -4,6 +4,8 @@
  * The route names are plain strings, not typed route names, because the account module that
  * owns them may not be part of a given build — callers check `router.hasRoute` first.
  */
+import type { RouteLocationNormalized } from 'vue-router';
+
 /**
  * The route the app shell sends an unauthenticated visitor to.
  *
@@ -116,3 +118,16 @@ export const signInLocation = (
     router.hasRoute(SIGN_IN_ROUTE_NAME)
         ? loginContinueTo(path, locale)
         : { name: 'Home', params: locale ? { locale } : undefined };
+
+/**
+ * A route's `:locale` param, or `undefined` when it has none.
+ *
+ * `params` values are `string | string[]`, so a repeated param would otherwise flow into a URL
+ * as a comma-joined string.
+ *
+ * @param route - Any route; only its `params` are read.
+ */
+export const readLocaleParameter = ({
+    params
+}: Pick<RouteLocationNormalized, 'params'>): string | undefined =>
+    typeof params.locale === 'string' ? params.locale : undefined;

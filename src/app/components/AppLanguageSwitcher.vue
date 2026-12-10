@@ -39,12 +39,9 @@ const listElement = ref<ComponentPublicInstance | null>(null);
  */
 const focusFirstItemOnOpen = () => {
     if (!menuOpen.value) return;
-    /**
-     * `$el` is typed loosely on a component instance; this ref only ever points at the `v-list`
-     * below, which always renders a real element.
-     */
-    const content = listElement.value?.$el as HTMLElement | undefined;
-    if (!content || content.contains(document.activeElement)) return;
+    // `$el` is typed loosely on a component instance, so check it is an element before using it.
+    const content: unknown = listElement.value?.$el;
+    if (!(content instanceof HTMLElement) || content.contains(document.activeElement)) return;
     content.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
 };
 </script>

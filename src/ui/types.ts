@@ -69,3 +69,11 @@ export interface DetailFieldRow {
      */
     test?: string;
 }
+
+/**
+ * `T` when every field of it is optional, otherwise `never`.
+ *
+ * A list page's filter type must pass, so that "no filters" (`{}`) really is a `T`: reset and
+ * URL hydration build exactly that. A filter type with a required field makes the call refuse to compile.
+ */
+export type AllOptional<T> = Partial<T> extends T ? T : never;

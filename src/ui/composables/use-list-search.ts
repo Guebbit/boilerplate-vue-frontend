@@ -4,13 +4,17 @@
  * them. Five list pages carried the same four lines each; this is the one copy.
  */
 import type { Ref } from 'vue';
+import type { AllOptional } from '@/ui/types.ts';
 
 /**
  * What a list page hands over.
  */
 export interface ListSearchOptions<TFilters extends object> {
-    /** The store's live filters. */
-    filters: Ref<TFilters>;
+    /**
+     * The store's live filters. Every field must be optional ({@link AllOptional}): reset writes
+     * `{}`, which is then a valid `TFilters`.
+     */
+    filters: Ref<TFilters> & Ref<AllOptional<TFilters>>;
     /** The store's current page, 1-based. */
     page: Ref<number>;
     /**
@@ -49,9 +53,9 @@ export const useListSearch = <TFilters extends object>(
         return options.search();
     },
     handleReset: () => {
-        // `TFilters` is a search-filter shape: every field optional, so `{}` is a `TFilters`.
-        const cleared = {};
-        options.filters.value = cleared as TFilters;
+        // `AllOptional` on the option makes `{}` a valid `TFilters`; re-typed as `Partial` so the write is checked.
+        const filters: Ref<Partial<TFilters>> = options.filters;
+        filters.value = {};
         options.page.value = 1;
         options.onApplied?.();
         return options.search(true);

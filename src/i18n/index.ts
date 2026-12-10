@@ -142,6 +142,24 @@ export const registerLocaleContributors = (
 };
 
 /**
+ * Where a bundled dictionary that failed to load is reported. Unset until the composition root
+ * wires it, and silent until then: this tier may import nothing outside itself, so it cannot reach
+ * the app's logger.
+ */
+let localeLoadErrorHandler: ((locale: string, error: unknown) => void) | undefined;
+
+/**
+ * Install the one callback that hears about a bundled dictionary failing to load.
+ *
+ * Replaces rather than appends. Called from `src/main.ts`, which owns the logger.
+ *
+ * @param handler - receives the locale whose file failed and the rejection
+ */
+export const onLocaleLoadError = (handler: (locale: string, error: unknown) => void): void => {
+    localeLoadErrorHandler = handler;
+};
+
+/**
  * The app-wide vue-i18n instance every locale function below binds itself to.
  */
 export const i18n = createI18n({
@@ -204,7 +222,10 @@ export function _loadLocale(i18n: I18n, locale: string): Promise<unknown> {
                         _changeLanguage(i18n, locale)
                     )
                 )
-                .catch(() => _changeLanguage(i18n, getDefaultLocale()))
+                .catch((error: unknown) => {
+                    localeLoadErrorHandler?.(locale, error);
+                    return _changeLanguage(i18n, getDefaultLocale());
+                })
         );
 
     return _changeLanguage(i18n, getDefaultLocale());
@@ -237,7 +258,8 @@ export const mergeDictionaries = (
  * whole app to Spanish to find out what `cart.title` says there is not an option.
  *
  * Resolves with an empty dictionary for a language this build does not ship: that is the normal
- * state of a language added through the admin, not an error.
+ * state of a language added through the admin, not an error. A file this build DOES ship and that
+ * fails to load is reported through {@link onLocaleLoadError}, then also resolves empty.
  *
  * @param locale - Locale code, e.g. `it`.
  * @returns A promise resolving with the merged bundled dictionary. Never rejects.
@@ -248,7 +270,10 @@ export function loadBundledDictionary(locale: string): Promise<TranslationDictio
         // Stryker disable next-line StringLiteral: see `_loadLocale` for why this literal is exempt.
         import(/* webpackChunkName: "locale-[request]" */ `@/locales/${locale}.json`)
             .then((file: { default: TranslationDictionaries }) => file.default)
-            .catch((): TranslationDictionaries => ({})),
+            .catch((error: unknown): TranslationDictionaries => {
+                if (bundledLocales.includes(locale)) localeLoadErrorHandler?.(locale, error);
+                return {};
+            }),
         Promise.all((moduleLocaleLoaders[locale] ?? []).map((load) => load()))
     ]).then(([shared, moduleDictionaries]) => {
         let merged = structuredClone(shared);
@@ -340,7 +365,13 @@ export function updateLocale(locale: string, messages: TranslationDictionaries) 
 export function _ensureFallbackLoaded(i18n: I18n, locale: string): Promise<unknown> {
     const fallback = (i18n.global.fallbackLocale as WritableComputedRef<string | undefined>).value;
 
-    if (!fallback || fallback === locale || loadedLanguages.includes(fallback))
+    // A fallback this build ships no file for is a configuration choice, not an error.
+    if (
+        !fallback ||
+        fallback === locale ||
+        loadedLanguages.includes(fallback) ||
+        !bundledLocales.includes(fallback)
+    )
         return Promise.resolve();
 
     return (
@@ -354,8 +385,9 @@ export function _ensureFallbackLoaded(i18n: I18n, locale: string): Promise<unkno
             .then((file: { default: TranslationDictionaries }) =>
                 _updateLocale(i18n, fallback, file.default)
             )
-            // A fallback with no local dictionary is a configuration choice, not an error.
-            .catch(() => undefined)
+            .catch((error: unknown) => {
+                localeLoadErrorHandler?.(fallback, error);
+            })
     );
 }
 

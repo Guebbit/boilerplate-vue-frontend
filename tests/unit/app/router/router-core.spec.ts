@@ -584,4 +584,17 @@ describe('scrolling to a fragment', () => {
 
         return expect(result).resolves.toMatchObject({ el: '#lazy-item' });
     });
+
+    /**
+     * jsdom has no layout, so the page's `scroll-padding-top` reads as empty here and the offset
+     * is its fallback; the offset itself is proven in a real browser (the e2e anchor-offset spec).
+     */
+    it('offsets the anchor by the page scroll padding, `0` when it has none', () => {
+        const result = scrollTo('#offset-item');
+        const item = document.createElement('li');
+        item.id = 'offset-item';
+        document.body.append(item);
+
+        return expect(result).resolves.toMatchObject({ el: '#offset-item', top: 0 });
+    });
 });
