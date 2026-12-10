@@ -68,7 +68,7 @@ export const syncedCookiesSchema = z.strictObject({
 /** Parsed `contracts/cookies.yaml`, the slice this repo reads. */
 export type SyncedCookies = z.infer<typeof syncedCookiesSchema>;
 
-/** Shape of `shared/rules/static-pages.yaml`. */
+/** Shape of `shared/rules/static-pages.yaml` and of each module's own `static-pages.yaml`. */
 export const staticPagesSchema = z.strictObject({
     /** The prose pages, in link order. */
     pages: z
@@ -78,6 +78,30 @@ export const staticPagesSchema = z.strictObject({
             message: 'a page is listed twice'
         })
 });
+
+/**
+ * The prose pages of the shell plus those each module declares in its own `static-pages.yaml`
+ * (same shape as the shared file), in link order: the shell's, then the modules' by folder name.
+ *
+ * @param load - reads one YAML by repo-relative path
+ * @param modulesWith - the module folders that carry the fragment
+ * @returns the merged page list, in the shape of the shared file
+ * @throws {Error} when a page is declared twice, whichever sources declare it
+ */
+export const buildStaticPages = (
+    load: LoadRules,
+    modulesWith: ModulesWith
+): z.infer<typeof staticPagesSchema> => {
+    const pages = [
+        ...load('shared/rules/static-pages.yaml', staticPagesSchema).pages,
+        ...modulesWith('static-pages.yaml').flatMap(
+            (module) => load(`src/modules/${module}/static-pages.yaml`, staticPagesSchema).pages
+        )
+    ];
+    const twice = pages.find((page, at) => pages.indexOf(page) !== at);
+    if (twice) throw new Error(`static-pages: ${twice} is declared twice`);
+    return { pages };
+};
 
 /** A word as copy writes it: lower case, single spaces, no punctuation. */
 const copyWord = z.string().regex(/^[a-z]+(?: [a-z]+)*$/);
@@ -161,8 +185,9 @@ export const SHARED_RULES = {
     },
     'static-pages': {
         source: 'shared/rules/static-pages.yaml',
-        inputs: ['shared/rules/static-pages.yaml'],
+        inputs: ['shared/rules/static-pages.yaml', 'src/modules/<module>/static-pages.yaml'],
         schema: staticPagesSchema,
+        derive: buildStaticPages,
         generate: {
             out: 'src/infrastructure/static-pages.generated.ts',
             exports: [

@@ -10,6 +10,7 @@ import { buildBrowserStorage } from '../../../../scripts/contracts/shared-rules/
 import {
     SHARED_RULES,
     browserStorageSchema,
+    buildStaticPages,
     copyTermsSchema,
     syncedCookiesSchema
 } from '../../../../scripts/contracts/shared-rules/rules';
@@ -56,6 +57,87 @@ describe('the copy-terms schema', () => {
         expect(copyTermsSchema.safeParse({ terms: { en: { 'log in': 'sign in' } } }).success).toBe(
             true
         );
+    });
+});
+
+/** A fake file system: the parsed YAML by repo-relative path, read through the real schema. */
+const reading =
+    (files: Record<string, unknown>): LoadRules =>
+    (relative, schema) =>
+        schema.parse(files[relative]);
+
+/** The shell's own list, as the fake file system holds it. */
+const shared = { 'shared/rules/static-pages.yaml': { pages: ['terms', 'privacy'] } };
+
+/** The fake file system with one module's fragment added to the shell's list. */
+const withFragment = (fragment: unknown): LoadRules =>
+    reading({ ...shared, 'src/modules/alpha/static-pages.yaml': fragment });
+
+describe('buildStaticPages', () => {
+    it("lists the shell's pages, then each module's by the order modulesWith gives", () => {
+        const load = reading({
+            ...shared,
+            'src/modules/alpha/static-pages.yaml': { pages: ['about'] },
+            'src/modules/beta/static-pages.yaml': { pages: ['faq', 'help'] }
+        });
+
+        expect(buildStaticPages(load, () => ['alpha', 'beta'])).toEqual({
+            pages: ['terms', 'privacy', 'about', 'faq', 'help']
+        });
+    });
+
+    it('is how the registry builds the static-pages rule', () => {
+        const load = reading({
+            ...shared,
+            'src/modules/alpha/static-pages.yaml': { pages: ['about'] }
+        });
+
+        expect(SHARED_RULES['static-pages'].derive(load, () => ['alpha'])).toEqual({
+            pages: ['terms', 'privacy', 'about']
+        });
+    });
+
+    it('is the shared file alone when no module carries a fragment', () => {
+        expect(buildStaticPages(reading(shared), () => [])).toEqual(
+            shared['shared/rules/static-pages.yaml']
+        );
+    });
+
+    it('asks only for the fragment file name', () => {
+        const asked: string[] = [];
+
+        buildStaticPages(reading(shared), (file) => {
+            asked.push(file);
+            return [];
+        });
+
+        expect(asked).toEqual(['static-pages.yaml']);
+    });
+
+    it('refuses a page the shell and a module both declare, and one two modules declare', () => {
+        const both = withFragment({ pages: ['terms'] });
+        const twoModules = reading({
+            ...shared,
+            'src/modules/alpha/static-pages.yaml': { pages: ['about'] },
+            'src/modules/beta/static-pages.yaml': { pages: ['about'] }
+        });
+
+        expect(() => buildStaticPages(both, () => ['alpha'])).toThrow(
+            'static-pages: terms is declared twice'
+        );
+        expect(() => buildStaticPages(twoModules, () => ['alpha', 'beta'])).toThrow(
+            'static-pages: about is declared twice'
+        );
+    });
+
+    it('refuses a fragment that is not the shared shape', () => {
+        expect(() => buildStaticPages(withFragment({ pages: [] }), () => ['alpha'])).toThrow();
+        expect(() =>
+            buildStaticPages(withFragment({ pages: ['About'] }), () => ['alpha'])
+        ).toThrow();
+        expect(() =>
+            buildStaticPages(withFragment({ pages: ['faq'], extra: 1 }), () => ['alpha'])
+        ).toThrow();
     });
 });
 
