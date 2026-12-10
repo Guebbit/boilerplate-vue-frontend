@@ -15,6 +15,7 @@ import path from 'node:path';
 import { siteCases, SITE_EXCEPTIONS } from '../../tests/lighthouse/site';
 import type { LighthouseCase } from '../../tests/support/lighthouse/case';
 import type { ScenarioDescription } from '../../tests/support/scenario-description';
+import { backendOrigin } from '../e2e/ports';
 import { startAnalyticsSink } from './analytics-sink';
 import { LIGHTHOUSE_BASELINE_PATH, PROPOSED_BASELINE_PATH, readBaseline } from './baseline';
 import { launchAuditBrowser, type AuditBrowser } from './chrome';
@@ -31,9 +32,6 @@ try {
 
 /** The folder the reports go to (gitignored). */
 const REPORT_DIR = 'reports/lighthouse';
-
-/** The demo backend every single-process e2e script boots. */
-const API_URL = 'http://localhost:3100';
 
 /** `LIGHTHOUSE_RUNS`, default 3. */
 const runs = Number(process.env.LIGHTHOUSE_RUNS ?? '3');
@@ -65,12 +63,15 @@ const readdirSyncSafe = (directory: string): string[] => {
 
 /** What the demo backend seeded; exit 2 if it does not answer. */
 const readScenario = (): Promise<ScenarioDescription> =>
-    fetch(`${API_URL}/__test/scenario`)
+    fetch(`${backendOrigin()}/__test/scenario`)
         .then((response) => response.json() as Promise<ScenarioDescription>)
         .catch((error: unknown) => {
-            throw new Error(`the demo backend at ${API_URL} did not answer: ${String(error)}`, {
-                cause: error
-            });
+            throw new Error(
+                `the demo backend at ${backendOrigin()} did not answer: ${String(error)}`,
+                {
+                    cause: error
+                }
+            );
         });
 
 /** Writes one case's JSON runs and the HTML of the run nearest the median. */

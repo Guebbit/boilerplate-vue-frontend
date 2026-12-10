@@ -46,7 +46,7 @@ What each concern maps to:
 
 ## How the e2e suite uses it
 
-`npm run test:e2e` builds the bundle once, then boots **one demo backend per shard** (ports `3101+`) so the four Cypress processes cannot see each other's writes. Each shard's Cypress carries `CYPRESS_apiUrl`, and the overwritten `cy.visit` injects it into the page as `window.__APP_CONFIG.API_URL`, the runtime override the axios client reads before falling back to the baked `VITE_API_URL` (`src/infrastructure/http/client.ts`).
+`npm run test:e2e` builds the bundle once, then boots **one demo backend per shard** (ports `E2E_SHARD_BACKEND_PORT_BASE` plus N, `3101+` by default; [e2e ports](run-locally.md#e2e-ports)) so the four Cypress processes cannot see each other's writes. Each shard's Cypress carries `CYPRESS_apiUrl`, and the overwritten `cy.visit` injects it into the page as `window.__APP_CONFIG.API_URL`, the runtime override the axios client reads before falling back to the baked `VITE_API_URL` (`src/infrastructure/http/client.ts`).
 
 `E2E_SESSION_MODE=cookie npm run test:e2e` boots every shard's backend with `NODE_SESSION_MODE=cookie` (the default is `jwt`) and tells the journeys the same, so the whole suite also runs against the cookie session; CI runs both.
 

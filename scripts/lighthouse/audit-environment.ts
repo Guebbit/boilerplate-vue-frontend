@@ -5,13 +5,11 @@
  */
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
+import { backendOrigin } from '../e2e/ports';
 import { sinkCollectUrl, sinkScriptUrl } from './analytics-sink';
 
 /** The audit build's output folder (gitignored). */
 export const AUDIT_BUILD_DIR = 'dist-lighthouse';
-
-/** The backend the audit build talks to: the demo backend every single-process e2e script boots. */
-export const AUDIT_API_URL = 'http://localhost:3100';
 
 /** The fixed demo Umami website id (`.env-example`), so the tracker has an id to work with. */
 const DEMO_UMAMI_WEBSITE_ID = '00000000-0000-4000-8000-000000000001';
@@ -23,14 +21,14 @@ const DEMO_UMAMI_WEBSITE_ID = '00000000-0000-4000-8000-000000000001';
  * @param sinkPort - the analytics sink's port
  */
 export const auditEnvironment = (sinkPort: number): Record<string, string> => ({
-    VITE_API_URL: AUDIT_API_URL,
+    VITE_API_URL: backendOrigin(),
     VITE_TOURS_ENABLED: 'false',
     VITE_FARO_URL: sinkCollectUrl(sinkPort),
     VITE_UMAMI_SRC: sinkScriptUrl(sinkPort),
     VITE_UMAMI_WEBSITE_ID: DEMO_UMAMI_WEBSITE_ID,
     // Both read by `docker/docker-entrypoint.d/42-generate-robots.sh`.
     VITE_ROBOTS_INDEX: 'true',
-    VITE_SITEMAP_URL: `${AUDIT_API_URL}/sitemap/index.xml`
+    VITE_SITEMAP_URL: `${backendOrigin()}/sitemap/index.xml`
 });
 
 /**

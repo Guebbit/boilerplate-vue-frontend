@@ -10,8 +10,6 @@ import { request as httpsRequest } from 'node:https';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
     DEMO_WEBHOOK_SECRET,
-    SHARD_SINK_PORT_BASE,
-    SINGLE_PROCESS_SINK_PORT,
     sinkUrlForPort,
     startWebhookSink,
     verifiesStandardWebhook,
@@ -81,11 +79,7 @@ describe('verifiesStandardWebhook', () => {
     });
 });
 
-describe('the ports', () => {
-    it('keeps the single-process port clear of the shard range', () => {
-        expect(SINGLE_PROCESS_SINK_PORT).toBeLessThan(SHARD_SINK_PORT_BASE);
-    });
-
+describe('the sink URL', () => {
     it('names the loopback literal, never a hostname', () => {
         expect(sinkUrlForPort(3201)).toBe('https://127.0.0.1:3201');
     });

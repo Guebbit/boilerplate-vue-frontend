@@ -9,7 +9,7 @@
  *
  * The thief is `refreshDevice`: a Node request carrying only the copied `__Host-session` value.
  * The grace window (`NODE_TOKEN_ROTATION_GRACE_MS`, 10 s) passes by moving the demo backend's clock, or by
- * really waiting on the live profile — the cross-origin `:8085` to `:3000` cookie is what that
+ * really waiting on the live profile — the cross-origin app-to-backend (`E2E_APP_PORT` to `E2E_LIVE_BACKEND_PORT`) cookie is what that
  * profile adds.
  */
 import { refreshDevice, skipUnlessSessionMode, type Device } from '../../../support/e2e/harness';

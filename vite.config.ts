@@ -27,7 +27,7 @@ export default defineConfig(({ mode }) => ({
         // `loadEnv` reads both `.env` and `process.env`, so this works on the host and in the
         // container, where compose injects VITE_APP_PORT.
         //
-        // A `--port` on the command line still wins — the e2e scripts rely on that to run on 8085.
+        // A `--port` on the command line still wins — the e2e scripts rely on that to run on `E2E_APP_PORT`.
         port: Number(loadEnv(mode, process.cwd(), 'VITE_').VITE_APP_PORT) || 8080,
         // Fail instead of silently hopping to the next free port: a hop would leave the
         // container publishing a port nothing listens on, which is invisible until a

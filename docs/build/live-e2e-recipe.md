@@ -15,6 +15,7 @@ Part of [Live E2E](./live-e2e.md): the exact commands that bring the backend sta
 
 One recipe, for CI and for a person. The backend needs a few services around it, and a live run is
 one lane at a time: every run binds the same ports (27017, 6379, 5672, 1025/8025, 3000, and, on a tier that has the `webhooks` module, 3070 and 3071).
+Three are settings: `E2E_LIVE_BACKEND_PORT` (3000, which must match the backend's `NODE_PORT`) and the backend compose's own `UMAMI_PORT` (3080) and `MAILPIT_UI_PORT` (8025). The commands below spell them as `${VAR:-default}`, the workflow reads them as repository variables, and [e2e ports](./run-locally.md#e2e-ports) lists the first with the local ports.
 
 ```mermaid
 flowchart LR
@@ -49,7 +50,7 @@ docker run -d --name e2e-redis -p 6379:6379 "$(image compose.yaml 'docker\.io/li
 docker run -d --name e2e-rabbit -p 5672:5672 -p 15672:15672 "$(image compose.override.yaml 'docker\.io/library/rabbitmq')"
 
 # Mail: an SMTP catcher with an HTTP API. cy.emailTo() reads it; cy.restore() empties it.
-docker run -d --name e2e-mailpit -p 1025:1025 -p 8025:8025 \
+docker run -d --name e2e-mailpit -p 1025:1025 -p ${MAILPIT_UI_PORT:-8025}:8025 \
   -e MP_SMTP_AUTH_ACCEPT_ANY=true -e MP_SMTP_AUTH_ALLOW_INSECURE=true \
   "$(image compose.override.yaml 'docker\.io/axllent/mailpit')"
 
@@ -85,7 +86,8 @@ export NODE_RABBITMQ_HOST=127.0.0.1    # `host` sets the database and Redis, not
 export NODE_RABBITMQ_URL=amqp://guest:guest@127.0.0.1:5672   # the backend's .env may carry `amqp://queue:5672`, which shadows HOST/PORT: no broker, no webhook sends, no error
 export E2E_RABBITMQ_MANAGEMENT_URL=http://guest:guest@127.0.0.1:15672   # `e2e:live` reads the jobs a worker holds from the management API; unset, it refuses to boot
 export NODE_HOST=127.0.0.1
-export NODE_FRONTEND_URL=http://localhost:8085
+# `e2e:live` listens on the backend's NODE_PORT (3000 unless its .env says otherwise); E2E_LIVE_BACKEND_PORT and VITE_API_URL must name the same one
+export NODE_FRONTEND_URL=http://localhost:${E2E_APP_PORT:-8085}   # the preview: E2E_APP_PORT (run-locally.md#e2e-ports)
 export NODE_ADMIN_KEY=$(openssl rand -hex 32)   # on a build with the admin-key module: the one shared key; the harness reads it back from the backend
 export NODE_WEBHOOK_DEMO_SINK_URL=https://127.0.0.1:3070   # on a tier that has the `webhooks` module: the TLS door; the literal IP: the SSRF guard's DNS lookup skips /etc/hosts
 
@@ -124,7 +126,7 @@ The backend only PUBLISHES jobs. With RabbitMQ configured (it is, here) nothing 
 ```sh
 cd boilerplate-vue-frontend
 export NODE_RATE_LIMIT_REDIS_URL=redis://127.0.0.1:6379   # the same value as the backend's: the reseed clears the counters there
-MAILPIT_URL=http://localhost:8025 npm run test:e2e:live
+MAILPIT_URL=http://localhost:${MAILPIT_UI_PORT:-8025} npm run test:e2e:live
 ```
 
 The run refuses to start when `NODE_RATE_LIMIT_REDIS_URL` is missing from this shell (`scripts/e2e/live-rate-limit-guard.ts`, called from `cypress.config.ts`). The reseed does warn, but `cy.exec` hides its output, so without the guard the symptom would be a 429 hours later.
@@ -171,7 +173,7 @@ That failure is quiet in the worst way. An analytics spec asserts that ONE track
 
 ```sh
 export NODE_ANALYTICS_PROVIDER=umami \
-       NODE_UMAMI_INGEST_HOST=http://localhost:3080 NODE_UMAMI_HOST=http://localhost:3080 \
+       NODE_UMAMI_INGEST_HOST=http://localhost:${UMAMI_PORT:-3080} NODE_UMAMI_HOST=http://localhost:${UMAMI_PORT:-3080} \
        NODE_UMAMI_WEBSITE_ID=00000000-0000-4000-8000-000000000001
 ```
 

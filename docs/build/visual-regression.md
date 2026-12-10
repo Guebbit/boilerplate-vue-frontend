@@ -188,8 +188,8 @@ flowchart LR
 
 To record locally instead (say, to look before pushing), take the one e2e lock (`flock /tmp/claude-e2e.lock`; the engine here is rootless podman) and copy both checkouts into a container of
 the same image; never mount them read-write, because the image's Node would rebuild the host's
-`node_modules`. Leave the container on its own network (no `--network host`): the preview (8085)
-and the demo backend (3100) both live inside it, and a host-network container would collide with
+`node_modules`. Leave the container on its own network (no `--network host`): the preview (`E2E_APP_PORT`, 8085)
+and the demo backend (`E2E_BACKEND_PORT`, 3100) both live inside it, and a host-network container would collide with
 any other Cypress run using those ports.
 
 From a worktree the backend sits at no fixed relative path, so `BACKEND_PATH` names the committed backend checkout explicitly. The engine is rootless podman (`podman` for `docker`), and `rm -f` can take over a minute to tear down: prove the ports are free before the next run.
@@ -228,8 +228,8 @@ nothing (`http://127.0.0.1:1/script.js`), so the footer shows "Privacy choices" 
 `test:e2e:visual` starts `vite preview --host 127.0.0.1`. Without it the preview binds
 `localhost`, which inside the container resolves to `::1` only, so a client that asks for
 `127.0.0.1` never gets an answer. Bound to `127.0.0.1`, `localhost` still works from Node and
-Chrome, which try both address families; the app's own origin (`http://localhost:8085`) stays
-what the backend's CORS list expects.
+Chrome, which try both address families; the app's own origin (`http://localhost:8085` by default) stays
+what the backend's CORS list expects: the launcher hands it over.
 
 ### What varies between two runs of an unchanged app
 

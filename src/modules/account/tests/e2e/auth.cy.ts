@@ -228,7 +228,7 @@ describe('Authentication', () => {
 
     /**
      * Live profile only: this is the composed stack's cookie path, `withCredentials: true`
-     * (src/infrastructure/http/index.ts) sending the refresh cookie from :8085 to :3000 with the
+     * (src/infrastructure/http/index.ts) sending the refresh cookie from the app (E2E_APP_PORT) to the backend (E2E_LIVE_BACKEND_PORT) with the
      * real session store behind it. A forced 401 is used instead of reaching into Pinia to clear the
      * in-memory access token: it drives the exact same interceptor path
      * (onUnauthorized -> POST /account/refresh -> retry) through a real network

@@ -173,12 +173,12 @@ The report repeats this list at the top, so a clean report is not read as "the d
 
 ## Running it
 
-| Command                                   | What it does                                                                                                                   |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `/audit-design-manual <scope>`            | The whole review: capture if stale, plan, review, verify, check. Scope: a module, `shell`, a path, `--diff`                    |
-| `npm run audit:design:capture -- <scope>` | The capture alone. A live e2e (build, demo backend on :3100, preview on :8085); empty scope is the whole app, about 45 minutes |
-| `npm run audit:design:plan -- <scope>`    | Splits the last capture into batches                                                                                           |
-| `npm run audit:design:check -- <scope>`   | Checks every tile and `file:line` a report cites                                                                               |
+| Command                                   | What it does                                                                                                                                         |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/audit-design-manual <scope>`            | The whole review: capture if stale, plan, review, verify, check. Scope: a module, `shell`, a path, `--diff`                                          |
+| `npm run audit:design:capture -- <scope>` | The capture alone. A live e2e (build, demo backend on `E2E_BACKEND_PORT`, preview on `E2E_APP_PORT`); empty scope is the whole app, about 45 minutes |
+| `npm run audit:design:plan -- <scope>`    | Splits the last capture into batches                                                                                                                 |
+| `npm run audit:design:check -- <scope>`   | Checks every tile and `file:line` a report cites                                                                                                     |
 
 A capture is a live e2e: it takes the e2e lock (`flock /tmp/claude-e2e.lock`) and never runs beside
 the mutation run or a gate. Each run replaces the last whole: its manifest (`reports/audit/design-manual/capture/manifest.json`) records the scope,

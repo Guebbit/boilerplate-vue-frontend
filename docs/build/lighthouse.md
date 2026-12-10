@@ -80,7 +80,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    Chrome["Chrome under test"] -->|"localhost / 127.0.0.1"| Local["preview :8085 · API :3100 · sink :3190"]
+    Chrome["Chrome under test"] -->|"localhost / 127.0.0.1"| Local["preview :8085 · API :3100 · sink :3190<br/>(the defaults)"]
     Chrome -.->|"any other host"| DNS["host-resolver-rules<br/>~NOTFOUND"]
     Chrome -.->|"IP literal / anything else"| Proxy["proxy 127.0.0.1:9<br/>connection refused"]
     Runner["Node runner"] -->|"network-requests audit"| Check{"only loopback?"}
@@ -107,7 +107,7 @@ A case is `{ name, route, persona?, prepare?, seo?, exceptions? }` (`tests/suppo
 
 ```mermaid
 flowchart TB
-    Build["vite build → dist-lighthouse<br/>+ docker-entrypoint.d/*-generate-*.sh<br/>(config.js · security.txt · robots.txt)"] --> Serve["vite preview :8085<br/>demo backend :3100 · analytics sink :3190"]
+    Build["vite build → dist-lighthouse<br/>+ docker-entrypoint.d/*-generate-*.sh<br/>(config.js · security.txt · robots.txt)"] --> Serve["vite preview :8085<br/>demo backend :3100 · analytics sink :3190<br/>(the defaults)"]
     Serve --> Launch["chrome-launcher<br/>DEFAULT_FLAGS + egress lock"]
     Launch --> Cases["glob src/modules/*/tests/lighthouse.ts<br/>+ tests/lighthouse/site.ts"]
     Cases --> Persona{"persona?"}
@@ -148,7 +148,7 @@ Knobs are environment variables (the npm script hands its arguments to `start-se
 
 Exit codes: 0 fine, 1 a hard finding, 2 no backend / no reports / the sink port taken.
 
-It needs ports 3100, 8085 and 3190 free, and it must not run beside Cypress or Stryker, or another gate: Lighthouse's own variability notes say concurrent runs spoil each other. On this machine take the lock: `flock /tmp/claude-e2e.lock npm run test:lighthouse`. It is not part of `complete` or the pre-commit gate: it needs Chrome and an idle machine.
+It needs ports 3100, 8085 and 3190 free (the defaults of `E2E_BACKEND_PORT`, `E2E_APP_PORT` and `E2E_ANALYTICS_SINK_PORT`: [e2e ports](run-locally.md#e2e-ports)), and it must not run beside Cypress or Stryker, or another gate: Lighthouse's own variability notes say concurrent runs spoil each other. On this machine take the lock: `flock /tmp/claude-e2e.lock npm run test:lighthouse`. It is not part of `complete` or the pre-commit gate: it needs Chrome and an idle machine.
 
 The nightly (`.github/workflows/lighthouse.yml`, 04:15 UTC) runs in the same pinned image as the visual-regression nightly. A unit test refuses a digest bump in one workflow that leaves the other behind.
 

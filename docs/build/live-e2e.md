@@ -157,7 +157,7 @@ What carries the weight for the infrastructure the demo profile lacks:
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 50, 'rankSpacing': 65}}}%%
 flowchart TB
-    Boot["Mongo replica set, Redis, RabbitMQ,\nMailpit, webhook-tester + TLS proxy\nnpm run host -- db:sync -- --prune\nnpm run host -- e2e:live\nnpm run host -- e2e:worker\nnpm run host -- e2e:worker:heavy\n(backend repo)"] --> Vite["vite build --outDir dist-e2e\nVITE_VALIDATE_RESPONSES=true\nvite preview :8085"]
+    Boot["Mongo replica set, Redis, RabbitMQ,\nMailpit, webhook-tester + TLS proxy\nnpm run host -- db:sync -- --prune\nnpm run host -- e2e:live\nnpm run host -- e2e:worker\nnpm run host -- e2e:worker:heavy\n(backend repo)"] --> Vite["vite build --outDir dist-e2e\nVITE_VALIDATE_RESPONSES=true\nvite preview :8085 (E2E_APP_PORT)"]
     Vite --> Cypress["cypress run --e2e\nCYPRESS_liveProfile=true"]
     Cypress --> Real["real HTTP\n:8085 → :3000"]
     Real --> Backend[("live backend\nreal seeded MongoDB")]

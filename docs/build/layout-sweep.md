@@ -207,7 +207,7 @@ its 75 minutes, move `tablet`, `phone-landscape` and the text modes to the night
 ## Commands
 
 ```bash
-# One or more specs, serial, on its own backend (port 3100), jwt mode
+# One or more specs, serial, on its own backend (`E2E_BACKEND_PORT`, 3100), jwt mode
 E2E_SPEC='tests/e2e/specs/a11y.cy.ts,src/modules/*/tests/e2e/a11y.cy.ts' npm run test:e2e:serial
 
 # The checks proving themselves on planted fixtures
