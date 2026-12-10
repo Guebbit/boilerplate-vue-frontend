@@ -13,9 +13,8 @@ import { provideNote } from '../provided';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
-import type { Note } from '@types';
 import type { NoteEvent } from '../store';
-import { asStub } from '../../../../tests/support/stub.ts';
+import { aNote } from '../../../../tests/support/unit/fixtures-notes.ts';
 
 wireModulesIntoCore();
 
@@ -36,7 +35,7 @@ const mountUnder = (
             provideNote({
                 note: ref(
                     open
-                        ? asStub<Note>({
+                        ? aNote({
                               id: 'a',
                               status: 'draft',
                               actions: {

@@ -142,7 +142,7 @@ beforeEach(() => {
     responses = {
         'GET /account': accountView(USER),
         'PATCH /account': USER,
-        'POST /account/email-change': USER,
+        'POST /account/email-change': accountView(USER),
         'DELETE /account/email-change': undefined,
         'POST /account/email-change/resend': { resendAfter: 60 }
     };

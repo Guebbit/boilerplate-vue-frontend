@@ -41,6 +41,18 @@ const API_KEY = {
     actions: { revoke: true }
 };
 
+/** What a mint answers: the key's own fields plus the secret, without the list row's `status` and `actions`. */
+const MINTED = {
+    id: API_KEY.id,
+    name: API_KEY.name,
+    publicPrefix: API_KEY.publicPrefix,
+    permissions: API_KEY.permissions,
+    expiresAt: API_KEY.expiresAt,
+    createdAt: API_KEY.createdAt,
+    updatedAt: API_KEY.updatedAt,
+    secret: 'sk_a1b2c3d4_default'
+};
+
 vi.mock('@/infrastructure/http', () => ({
     /**
      * Only ever hit by POST (mint, which requires `secret`) and DELETE (revoke, bodyless) in this
@@ -51,9 +63,7 @@ vi.mock('@/infrastructure/http', () => ({
             parseOrvalFixture(
                 config.method,
                 config.url,
-                config.method?.toUpperCase() === 'DELETE'
-                    ? undefined
-                    : { ...API_KEY, secret: 'sk_a1b2c3d4_default' }
+                config.method?.toUpperCase() === 'DELETE' ? undefined : MINTED
             )
         )
     )
@@ -121,7 +131,7 @@ describe('useApiKeysStore', () => {
                 }));
 
         it('returns the plaintext secret to the caller', () => {
-            respondOnceWith({ ...API_KEY, secret: 'sk_a1b2c3d4_abc123' });
+            respondOnceWith({ ...MINTED, secret: 'sk_a1b2c3d4_abc123' });
 
             return useApiKeysStore()
                 .mintCredential({
@@ -135,7 +145,7 @@ describe('useApiKeysStore', () => {
         });
 
         it('never parks the plaintext secret in store state', () => {
-            respondOnceWith({ ...API_KEY, secret: 'sk_a1b2c3d4_abc123' });
+            respondOnceWith({ ...MINTED, secret: 'sk_a1b2c3d4_abc123' });
 
             return useApiKeysStore()
                 .mintCredential({
@@ -151,7 +161,7 @@ describe('useApiKeysStore', () => {
         });
 
         it('still caches the credential itself, secret aside', () => {
-            respondOnceWith({ ...API_KEY, secret: 'sk_a1b2c3d4_abc123' });
+            respondOnceWith({ ...MINTED, secret: 'sk_a1b2c3d4_abc123' });
 
             return useApiKeysStore()
                 .mintCredential({

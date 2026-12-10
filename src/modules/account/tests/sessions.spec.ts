@@ -30,6 +30,18 @@ vi.mock('@/infrastructure/http', () => ({
 }));
 
 /**
+ * One session as the list answers it: the current device, with the dates the contract requires.
+ *
+ * @param id - the session's id
+ */
+const aSession = (id: string) => ({
+    id,
+    current: true,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    expiration: '2026-02-01T00:00:00.000Z'
+});
+
+/**
  * Every request URL handed to the transport, in order.
  */
 const requestedUrls = () =>
@@ -39,7 +51,7 @@ beforeEach(() => {
     setActivePinia(createPinia());
     vi.clearAllMocks();
     responses = {
-        'GET /account/sessions': { sessions: [{ id: 's1', current: true }] },
+        'GET /account/sessions': { sessions: [aSession('s1')] },
         'DELETE /account/sessions/s1': undefined
     };
 });
@@ -79,7 +91,7 @@ const person = (id: string) => asStub<SessionViewer>({ id, email: `${id}@x.y` })
 
 /** The list answer carrying one session of this id. */
 const listOf = (id: string) =>
-    parseOrvalFixture('GET', '/account/sessions', { sessions: [{ id, current: true }] });
+    parseOrvalFixture('GET', '/account/sessions', { sessions: [aSession(id)] });
 
 describe('the sessions of the person who left', () => {
     it("forgets the previous person's sessions when they leave, and keeps them on a refresh", () => {

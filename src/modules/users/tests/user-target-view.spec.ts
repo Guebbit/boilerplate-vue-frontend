@@ -53,8 +53,8 @@ const router = createRouter({
 
 /**
  * Queues GET responses in order, one per call — the initial load, then whatever a mutating action
- * force-refetches afterwards. Any other method the test does not set up its own answer for
- * resolves with no body.
+ * force-refetches afterwards. Any other method answers with the first user, as the contract says
+ * every user door does, except a DELETE, which has no body.
  *
  * @param users - One `User` fixture per expected GET, in call order.
  */
@@ -66,8 +66,7 @@ const queueGetResponses = (...users: ReturnType<typeof aUser>[]) => {
             call += 1;
             return Promise.resolve(parseOrvalFixture(config.method, config.url, user));
         }
-        // A role door answers with the user, which the store caches.
-        const answer = config.url?.endsWith('-role') ? users[0] : undefined;
+        const answer = config.method === 'DELETE' ? undefined : users[0];
         return Promise.resolve(parseOrvalFixture(config.method, config.url, answer));
     });
 };

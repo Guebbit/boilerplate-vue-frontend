@@ -1,27 +1,34 @@
 /**
  * @module
- * Runs a hand-typed `orvalMutator` mock fixture through the SAME schema lookup production uses
- * (`resolveResponseSchema`), so a spec's canned response is proven to match the real contract
- * instead of only satisfying whatever shape the test author typed by hand.
+ * Runs a hand-typed `orvalMutator` mock fixture through the schema the generated contract gives
+ * its route, so a spec's canned response is proven to match the real contract instead of only
+ * satisfying whatever shape the test author typed by hand.
  *
  * A spec that mocks `orvalMutator` directly bypasses `orvalMutator`'s own validation entirely — a
  * fixture that drifts from the generated contract can pass a test forever with nothing to catch
  * it. Parsing the fixture through this before it resolves closes that gap without touching the
  * mock's dispatch logic.
  *
+ * The lookup does not go through the app's `resolveResponseSchema`: that table is filled only when
+ * the app validates responses, which a unit run leaves off on purpose, so it would find nothing
+ * and pass every fixture.
+ *
  * Fork of BE `<paired-backend>/tests/support/body-of.ts` (a response read through the schema the contract gives
  * it), not kept in step.
  */
+import { expect } from 'vitest';
 import type { ZodType } from 'zod';
-import { resolveResponseSchema } from '@/infrastructure/http/response-schema-map';
+import { ROUTES } from '@api/routes';
+import * as schemas from '@api/schemas';
+import { toPathname } from '@/infrastructure/http/url.ts';
 
 /**
  * Validates a mocked `orvalMutator` response against its real contract schema before a test's
  * mock resolves it.
  *
- * Mirrors `resolveResponseSchema`'s own "not fatal, just unmapped" rule: a route absent from the
- * table passes `data` through unchanged rather than failing the fixture for a maintenance gap
- * that says nothing about whether the response itself is right.
+ * The route is found in the generated `ROUTES` table, the same rows the app's own response check
+ * is built from, with no flag in between. A route with no row throws: in a test it means a wrong
+ * URL, not a maintenance gap.
  *
  * Uses `safeParse` and always returns the ORIGINAL `data`, never Zod's parsed result — mirroring
  * `validateResponseAgainstContract` (`src/infrastructure/http/validate.ts`), which validates a
@@ -31,21 +38,38 @@ import { resolveResponseSchema } from '@/infrastructure/http/response-schema-map
  * real backend response that omits it — not with a value defaulted in by this helper and by
  * nothing the app itself does.
  *
+ * A mismatch is also recorded with `expect.soft`, which fails the running test even when the code
+ * under test catches the error this then throws.
+ *
  * @param method - the mocked request's HTTP method, as read off the intercepted config
  * @param url - the mocked request's URL, as read off the intercepted config
  * @param data - the fixture a spec wants the mock to resolve with
  * @returns `data`, unchanged, once it has been proven against its contract schema
- * @throws {import('zod').ZodError} When `data` does not match the resolved schema
+ * @throws {Error} When no route in the contract matches `method` and `url`
+ * @throws {import('zod').ZodError} When `data` does not match the route's response schema
  */
 export const parseOrvalFixture = (
     method: string | undefined,
     url: string | undefined,
     data: unknown
 ): unknown => {
-    const schema = resolveResponseSchema(method, url);
-    if (!schema) return data;
+    const upperMethod = (method ?? 'GET').toUpperCase();
+    const pathname = toPathname(url);
+    const route = ROUTES.find((row) => row.method === upperMethod && row.pattern.test(pathname));
+    if (!route) throw new Error(`parseOrvalFixture: no route in ROUTES for ${method} ${url}`);
 
+    // `route.schemaName` is a generated key of `@api/schemas`: the namespace read as an index
+    // (every export is at least `unknown`), then the one lookup narrowed to the schema every
+    // `<Operation>Response` export is. The same two narrowings `response-schema-map.ts` makes.
+    const schema = (schemas as Record<string, unknown>)[route.schemaName] as ZodType;
     const result = schema.safeParse(data);
+    const detail = result.success
+        ? ''
+        : `${method?.toUpperCase()} ${url} fixture does not match the contract:\n${result.error.message}`;
+    // https://vitest.dev/api/expect.html#soft — records the failure and goes on, so the test fails
+    // even when the code under test swallows the throw below.
+    // eslint-disable-next-line vitest/valid-expect -- vitest's `expect(value, message)` takes the failure text as a second argument
+    expect.soft(result.success, detail).toBe(true);
     if (!result.success) throw result.error;
     return data;
 };

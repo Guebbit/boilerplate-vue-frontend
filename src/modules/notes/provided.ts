@@ -42,9 +42,14 @@ export const provideNote = (provided: ProvidedNote): void => {
 };
 
 /**
- * Injects the pair. Its one caller only ever renders under a `provideNote()` ancestor, so a
- * missing one is a wiring mistake that fails on the same page load regardless.
+ * Injects the pair.
  *
  * @returns The provided pair.
+ * @throws {Error} When no `provideNote()` ancestor exists, which is a wiring mistake.
  */
-export const useProvidedNote = (): ProvidedNote => inject(providedNoteKey)!;
+export const useProvidedNote = (): ProvidedNote => {
+    const provided = inject(providedNoteKey);
+
+    if (!provided) throw new Error('useProvidedNote() needs a provideNote() ancestor');
+    return provided;
+};

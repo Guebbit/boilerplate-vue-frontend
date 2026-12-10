@@ -73,7 +73,8 @@ const USER_WITH_CONTACT = aUser({
 let loadedUser = LOADED_USER;
 
 /**
- * Answers every GET with {@link LOADED_USER} and every other call with no body.
+ * Answers every call with {@link loadedUser}, as the contract says every user door does, except a
+ * DELETE, which has no body.
  */
 const mockTransport = () => {
     vi.mocked(orvalMutator).mockImplementation((config: { url?: string; method?: string }) =>
@@ -81,8 +82,7 @@ const mockTransport = () => {
             parseOrvalFixture(
                 config.method,
                 config.url,
-                // A role door answers with the user, as every GET does.
-                config.method === 'GET' || config.url?.endsWith('-role') ? loadedUser : undefined
+                config.method === 'DELETE' ? undefined : loadedUser
             )
         )
     );

@@ -23,6 +23,7 @@ import { useUsersStore } from '@/modules/users';
 import { aUser } from '../../support/unit/fixtures-users.ts';
 import { aProblem } from '../../support/unit/fixtures.ts';
 import { signInForTest, signOutForTest } from '../../support/unit/fake-session.ts';
+import { aNote } from '../../support/unit/fixtures-notes.ts';
 import { parseOrvalFixture } from '../../support/unit/orval-fixture-schema.ts';
 import { asStub } from '../../support/stub.ts';
 import { wireModulesIntoCore } from '../../support/unit/wire-modules.ts';
@@ -31,16 +32,14 @@ wireModulesIntoCore();
 
 vi.mock('@/infrastructure/http', () => ({ orvalMutator: vi.fn() }));
 
-/** One note, shaped as the API answers it. */
-const noteOf = (viewer: string) => ({
-    id: viewer.repeat(24),
-    title: `${viewer} row`,
-    body: 'A body',
-    status: 'draft',
-    userId: viewer.repeat(24),
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z'
-});
+/**
+ * One note, shaped as the API answers it. The id is the viewer's first letter repeated, as long as
+ * a real one and within the contract's 64-character limit even for `guest`.
+ */
+const noteOf = (viewer: string) => {
+    const id = viewer.slice(0, 1).repeat(24);
+    return aNote({ id, title: `${viewer} row`, userId: id, updatedAt: '2026-01-01T00:00:00.000Z' });
+};
 
 /** What each watched list is read through, and what its rows are called. */
 const LISTS = [

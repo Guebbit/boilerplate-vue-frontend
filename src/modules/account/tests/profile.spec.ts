@@ -49,6 +49,21 @@ const EXPORT = {
 const USER = { id: 'u1', username: 'ada', email: 'ada@example.com', role: 'customer' };
 
 /**
+ * The document inside the export file: the user's own data, every part empty but the profile.
+ */
+const EXPORT_DOCUMENT = contractBody(schemas.DownloadAccountExportResponse, {
+    exportedAt: '2026-09-07T00:00:00.000Z',
+    profile: USER,
+    auditLog: [],
+    consultations: { windowDays: 30, entries: [] },
+    sessions: [],
+    signInMethods: { providers: [], twoFactor: [] },
+    apiKeys: [],
+    roles: [],
+    notes: []
+});
+
+/**
  * Responses per endpoint, rebuilt for each test so one case cannot leak into the next.
  *
  * Keyed by `METHOD /path` and consulted by the mock below. A test that needs a different answer
@@ -66,9 +81,13 @@ let held: Record<string, Promise<undefined>>;
 vi.mock('@/infrastructure/http', () => ({
     orvalMutator: vi.fn((config: { url: string; method: string }) => {
         const key = `${config.method?.toUpperCase()} ${config.url}`;
-        return (held[key] ?? Promise.resolve()).then(() =>
-            parseOrvalFixture(config.method, config.url, responses[key])
-        );
+        return (held[key] ?? Promise.resolve()).then(() => {
+            const answer = responses[key];
+            // A `File` is the transport's form of a download: its document is proven where it is built.
+            return answer instanceof File
+                ? answer
+                : parseOrvalFixture(config.method, config.url, answer);
+        });
     })
 }));
 
@@ -100,7 +119,7 @@ beforeEach(() => {
         // A fresh access token for this session.
         'POST /account/password': { token: 'rotated-jwt' },
         'POST /account/email-verification/confirm': undefined,
-        'POST /account/email-change': { ...USER, pendingEmail: 'new@example.com' },
+        'POST /account/email-change': accountView({ ...USER, pendingEmail: 'new@example.com' }),
         'POST /account/email-change/confirm': undefined,
         'POST /account/email-change/undo': undefined,
         // The request answers `202` with the export and its status; the data comes later, by link.
@@ -111,7 +130,7 @@ beforeEach(() => {
          * by the server's `Content-Disposition`. The document inside is the user's own data.
          */
         'GET /account/export/file': new File(
-            [JSON.stringify({ exportedAt: '2026-09-07T00:00:00.000Z', profile: USER })],
+            [JSON.stringify(EXPORT_DOCUMENT)],
             'account-export-2026-09-07.json',
             { type: 'application/json' }
         )
