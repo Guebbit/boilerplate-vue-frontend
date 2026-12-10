@@ -85,6 +85,14 @@ beforeEach(() => {
 });
 
 describe('NoteCreate', () => {
+    it('marks the title and the body required on the input, and says what the star means', () => {
+        const { wrapper } = mountPage();
+
+        expect(wrapper.get('[data-test=note-title] input').attributes('required')).toBeDefined();
+        expect(wrapper.get('[data-test=note-body] textarea').attributes('required')).toBeDefined();
+        expect(wrapper.get('[data-test=required-note]').text()).toBe('* required');
+    });
+
     it('refuses an empty title, and sends nothing', () => {
         const { wrapper, create } = mountPage();
 

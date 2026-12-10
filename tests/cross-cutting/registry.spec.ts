@@ -85,7 +85,8 @@ describe.each(moduleCases)('module %s', (_name, appModule) => {
  * per flag, from the module that raises it; `figure` takes one key per overview total, nested under
  * the module that adds it; `permission-subject` takes one key per permission subject, from the
  * module that owns the subject; `consultation` one per kind of record staff open, from the module
- * that declares that staff read. That is exactly why the merge has to be deep. They
+ * that declares that staff read; `browser-storage` takes the privacy-page storage notes, one
+ * per module that sets a cookie or key (antibot's Turnstile note). That is exactly why the merge has to be deep. They
  * are checked one level lower instead: co-owning the namespace is fine, claiming the same entry
  * inside it is not.
  */
@@ -97,7 +98,8 @@ const CO_OWNED_NAMESPACES = [
     'audit-flag',
     'figure',
     'permission-subject',
-    'consultation'
+    'consultation',
+    'browser-storage'
 ] as const;
 
 /** Locale codes any enabled module ships, deduplicated. */

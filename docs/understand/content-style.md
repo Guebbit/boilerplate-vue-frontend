@@ -38,6 +38,16 @@ A placeholder is an example, never the only label (GOV.UK discourages placeholde
 one contains `…`, which the spec checks; a loading label ends with it, or contains it when the text
 takes an argument (`Uploading… {percent}%`).
 
+## Required fields
+
+A form marks what must be filled in, in code and on screen:
+
+- The input carries `required`, so a screen reader announces it.
+- The label gets a visible `*` with `aria-hidden="true"`, through Vuetify's `#label` slot.
+- One line above the fields, `generic.required-note` ("* required"), explains the `*`.
+
+(WCAG 3.3.2, techniques G131 with H90; the explanation sits at the start of the form, G184.)
+
 ## Further reading
 
 - [GOV.UK style guide](https://www.gov.uk/guidance/style-guide/a-to-z-of-gov-uk-style)

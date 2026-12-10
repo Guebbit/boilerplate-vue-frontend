@@ -37,8 +37,8 @@ describe('RecordAsideCard', () => {
     it('renders one field per row, in order, with the label text', () => {
         const wrapper = mountCard(ROWS);
 
-        const articles = wrapper.findAll('article');
-        expect(articles.map((article) => article.text())).toEqual([
+        const fields = wrapper.findAll('aside > .grid-cols-term:not(.v-card)');
+        expect(fields.map((field) => field.text())).toEqual([
             expect.stringContaining('Created'),
             expect.stringContaining('Id'),
             expect.stringContaining('Updated')
@@ -65,6 +65,6 @@ describe('RecordAsideCard', () => {
     });
 
     it('renders only the card when there are no rows', () => {
-        expect(mountCard([]).findAll('article')).toHaveLength(0);
+        expect(mountCard([]).findAll('aside > .grid-cols-term:not(.v-card)')).toHaveLength(0);
     });
 });

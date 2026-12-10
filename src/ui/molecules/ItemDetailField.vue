@@ -47,7 +47,7 @@ const displayValue = computed(() => {
 </script>
 
 <template>
-    <article
+    <div
         class="grid grid-cols-term items-start gap-3.5 rounded-2xl border border-on-surface/10 bg-on-surface/3 p-4"
         :class="props.fullWidth && 'col-span-full'"
     >
@@ -63,5 +63,5 @@ const displayValue = computed(() => {
                 <slot>{{ displayValue }}</slot>
             </div>
         </div>
-    </article>
+    </div>
 </template>
