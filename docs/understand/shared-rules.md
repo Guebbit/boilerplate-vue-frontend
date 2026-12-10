@@ -33,11 +33,11 @@ flowchart LR
 
 ## Today
 
-| YAML                                | Generated file                                    | Read by                                                                          |
-| ----------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `shared/rules/browser-storage.yaml` | `src/infrastructure/browser-storage.generated.ts` | `browser-storage.ts` (names and items)                                           |
-| `shared/rules/static-pages.yaml`    | `src/infrastructure/static-pages.generated.ts`    | `static-pages.ts`                                                                |
-| `shared/rules/copy-terms.yaml`      | `tests/support/copy-terms.generated.ts`           | `tests/cross-cutting/copy-style.spec.ts` (the words the copy avoids, per locale) |
+| YAML                                                                 | Generated file                                    | Read by                                                                          |
+| -------------------------------------------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `shared/rules/browser-storage.yaml`                                  | `src/infrastructure/browser-storage.generated.ts` | `browser-storage.ts` (names and items)                                           |
+| `shared/rules/static-pages.yaml` + each module's `static-pages.yaml` | `src/infrastructure/static-pages.generated.ts`    | `static-pages.ts`                                                                |
+| `shared/rules/copy-terms.yaml`                                       | `tests/support/copy-terms.generated.ts`           | `tests/cross-cutting/copy-style.spec.ts` (the words the copy avoids, per locale) |
 
 Not data on purpose: the route table (73 routes; the router would have to be rebuilt from data plus
 a component map) and the theme palette. Both wait for a second frontend that needs them.
@@ -64,6 +64,16 @@ The synced file is read through a loose schema (`syncedCookiesSchema`): the back
 each row. It accepts only `necessity: necessary` and `setter: backend`, because the frontend's table
 has no word for anything else; a backend row that says otherwise fails the build instead of showing
 a wrong cell.
+
+## Static pages: the shell's list plus module fragments
+
+The prose pages are the shell's `shared/rules/static-pages.yaml` plus any
+`src/modules/<module>/static-pages.yaml`, in the same format (`pages:`), read the way the module
+browser-storage files are. The list is the shell's pages, then each module's by folder name, so a
+build without the module lacks its pages and the generated `STATIC_PAGE_NAMES` stays a literal
+tuple (`StaticPageName` keeps its literal type). A page listed twice, by the shell and a module or by
+two modules, fails the build. A listed page still needs its route and its view's text in the
+module's own `routes.ts` and locales: the list names the page, the module supplies it.
 
 ## Adding a rule
 
