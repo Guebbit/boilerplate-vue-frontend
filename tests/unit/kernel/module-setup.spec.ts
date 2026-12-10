@@ -1,6 +1,5 @@
 /**
- * `runModuleSetups` — what `main.ts` calls after mount: each enabled module's boot work runs once,
- * and a module that is not enabled is never called.
+ * `runModuleSetups` — what `main.ts` calls after mount: each listed module's boot work runs once.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { runModuleSetups } from '@/kernel/registry';
@@ -19,19 +18,14 @@ const moduleWith = (name: string, setup?: () => void): AppModule => ({
 });
 
 describe('runModuleSetups', () => {
-    it('runs the setup of every enabled module exactly once, and never a disabled one', () => {
-        const enabledA = vi.fn();
-        const enabledB = vi.fn();
-        const disabled = vi.fn();
-        const enabled = [moduleWith('a', enabledA), moduleWith('b', enabledB)];
-        // Built but left out of the list: the shape of a module folder that was deleted.
-        moduleWith('c', disabled);
+    it('runs the setup of every module in the list, once each', () => {
+        const setupA = vi.fn();
+        const setupB = vi.fn();
 
-        runModuleSetups(enabled);
+        runModuleSetups([moduleWith('a', setupA), moduleWith('b', setupB)]);
 
-        expect(enabledA).toHaveBeenCalledTimes(1);
-        expect(enabledB).toHaveBeenCalledTimes(1);
-        expect(disabled).not.toHaveBeenCalled();
+        expect(setupA).toHaveBeenCalledTimes(1);
+        expect(setupB).toHaveBeenCalledTimes(1);
     });
 
     it('skips a module that has no boot work', () => {

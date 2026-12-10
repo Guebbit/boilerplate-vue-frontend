@@ -30,6 +30,9 @@ const SERVER_FAILURE = { status: 503 };
 /** The API's own "the first attempt is still running" refusal. */
 const IN_FLIGHT = { status: 409, errors: [{ code: 'IDEMPOTENCY_IN_FLIGHT' }] };
 
+/** The API's other 409: the first attempt ended without a known outcome, and the contract says to send a NEW key. */
+const OUTCOME_UNKNOWN = { status: 409, errors: [{ code: 'IDEMPOTENCY_OUTCOME_UNKNOWN' }] };
+
 /** A definitive 4xx refusal — "email taken", a decline, a validation error. */
 const CLIENT_FAILURE = { status: 422 };
 
@@ -74,6 +77,15 @@ describe('useIdempotencyKey', () => {
         const firstKey = keyOf(keeper.withKey());
 
         keeper.settle(SERVER_FAILURE);
+
+        expect(keyOf(keeper.withKey())).not.toBe(firstKey);
+    });
+
+    it('mints a FRESH key after a 409 that is not IN_FLIGHT, since the API would replay its answer for the old one', () => {
+        const keeper = useIdempotencyKey();
+        const firstKey = keyOf(keeper.withKey());
+
+        keeper.settle(OUTCOME_UNKNOWN);
 
         expect(keyOf(keeper.withKey())).not.toBe(firstKey);
     });
