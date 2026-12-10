@@ -19,7 +19,7 @@
  *
  * ── WHY THIS IS SAFE HERE, AND NOT SAFE FOR THE LIVE PROFILE ─────────────────────────────────────
  * Each shard gets its OWN demo backend (the paired repo's `npm run demo`: the real API against an
- * in-memory Mongo, seeded, booted below on ports 3101+). `cy.restore()` reseeds only that
+ * in-memory Mongo, seeded, booted below on `E2E_SHARD_BACKEND_PORT_BASE` + N). `cy.restore()` reseeds only that
  * shard's database, so shards cannot see each other. The built bundle is shared; each shard's
  * Cypress carries `CYPRESS_apiUrl`, which `cy.visit` injects into the page as the runtime
  * `__E2E_API_URL` override (see `src/infrastructure/http/client.ts`).
@@ -53,7 +53,8 @@ import {
 import { createDemoScratchDirectory, removeDemoScratchDirectory } from '../demo/scratch-directory';
 import { ANTIBOT_SPEC_GLOBS, FUNCTIONAL_SPEC_GLOBS } from './cypress-spec-globs';
 import { ANTIBOT_BACKEND_ENV } from './antibot-backend';
-import { SHARD_SINK_PORT_BASE, sinkUrlForPort } from './webhook-sink';
+import { appOriginEnvironment, shardBackendPortBase, shardSinkPortBase } from './ports';
+import { sinkUrlForPort } from './webhook-sink';
 import { weighSpecs, balanceShards } from './shard-balancer';
 import { printFlakyReport, resetFlakyReport } from './flaky-report';
 import { resolveSpecSeconds } from './spec-durations';
@@ -246,7 +247,10 @@ const SHARD_STAGGER_MS = 4000;
 const LOG_DIR = path.join(REPO_ROOT, 'reports', 'e2e');
 
 /** First port of the per-shard demo backends: shard N listens on DEMO_PORT_BASE + N. */
-const DEMO_PORT_BASE = 3101;
+const DEMO_PORT_BASE = shardBackendPortBase();
+
+/** First port of the per-shard webhook sinks: shard N hosts on SINK_PORT_BASE + N. */
+const SINK_PORT_BASE = shardSinkPortBase();
 
 /**
  * What one shard's backend needs beyond the shared environment.
@@ -259,7 +263,7 @@ const DEMO_PORT_BASE = 3101;
  * @param antibot - whether this is the antibot shard
  */
 const backendEnvironmentFor = (index: number, antibot: boolean): Record<string, string> => ({
-    NODE_WEBHOOK_DEMO_SINK_URL: sinkUrlForPort(SHARD_SINK_PORT_BASE + index),
+    NODE_WEBHOOK_DEMO_SINK_URL: sinkUrlForPort(SINK_PORT_BASE + index),
     /**
      * The specs read the same name (`cypress.config.ts`'s `sessionMode`), so backend and journeys
      * always agree on how people stay signed in. Unset runs the backend's default, `jwt`.
@@ -351,11 +355,12 @@ const bootDemoBackends = async (count: number, antibotIndex: number): Promise<()
                 ...backendEnvironmentFor(index, index === antibotIndex),
                 TMPDIR: scratchDirectory,
                 /**
-                 * All shards serve the SAME built bundle on :8085 (the preview server this file's
-                 * own module doc names) — every shard's OAuth callback and emailed link must
-                 * redirect there too, not at the Node twin's `.env` default of :8080.
+                 * All shards serve the SAME built bundle on `E2E_APP_PORT` (the preview server this
+                 * file's own module doc names) — every shard's OAuth callback and emailed link must
+                 * redirect there too, not at the Node twin's `.env` default of :8080, and its CORS
+                 * answers for that origin alone.
                  */
-                NODE_FRONTEND_URL: 'http://localhost:8085'
+                ...appOriginEnvironment()
             }
         });
         let output = '';
@@ -466,7 +471,7 @@ const runShard = (files: string[], index: number) =>
                      */
                     E2E_SHARDED: 'true',
                     // Where this process hosts the webhook sink its backend was told about.
-                    E2E_WEBHOOK_SINK_PORT: String(SHARD_SINK_PORT_BASE + index)
+                    E2E_WEBHOOK_SINK_PORT: String(SINK_PORT_BASE + index)
                 }
             })
                 .then(({ code, signal, hung, output }) => {

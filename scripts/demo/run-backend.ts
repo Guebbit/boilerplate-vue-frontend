@@ -10,7 +10,7 @@
  * demo profile through the same runner, and with the variable unset this boots nothing at all.
  * See `resolveBackendDemoCommand`.
  *
- * Pinned to {@link SINGLE_PROCESS_DEMO_PORT}, never whatever `NODE_PORT` happened to be
+ * Pinned to `E2E_BACKEND_PORT` (`ports.ts`), never whatever `NODE_PORT` happened to be
  * set to. `start-server-and-test`'s readiness probe is a bare `GET` — it cannot tell "the demo
  * backend I just spawned" from "someone's `npm run host -- start` already sitting on :3000", and
  * the wrong one answering first makes the whole suite run against a live, unseeded backend
@@ -21,18 +21,8 @@ import { spawn } from 'node:child_process';
 import { resolveBackendDemoCommand } from '../pairing/paired-backend-path';
 import { createDemoScratchDirectory, removeDemoScratchDirectory } from './scratch-directory';
 import { ANTIBOT_BACKEND_ENV, wantsAntibotBackend } from '../e2e/antibot-backend';
-import { SINGLE_PROCESS_SINK_PORT, sinkUrlForPort } from '../e2e/webhook-sink';
-
-/**
- * The port every single-process e2e npm script (serial, visual, dev, spec — everything that is
- * NOT `run-shards.ts`'s sharded demo pool) boots its throwaway demo backend on.
- *
- * Deliberately not :3000, which is this pairing's conventional dev-backend port and the one most
- * likely to already have something listening on it, and deliberately below `run-shards.ts`'s
- * `DEMO_PORT_BASE` (3101+) so the two schemes can never collide even if both happened to run at
- * once.
- */
-export const SINGLE_PROCESS_DEMO_PORT = 3100;
+import { appOriginEnvironment, backendPort, webhookSinkPort } from '../e2e/ports';
+import { sinkUrlForPort } from '../e2e/webhook-sink';
 
 /*
  * `.env` into `process.env` before the command is resolved — Node's own loader, as
@@ -62,20 +52,20 @@ const boot = (argv: readonly string[]) => {
             ...process.env,
             TMPDIR: scratchDirectory,
             /**
-             * Every e2e npm script serves the built/dev FE on :8085 (cypress.config.ts's
+             * Every e2e npm script serves the built/dev FE on `E2E_APP_PORT` (cypress.config.ts's
              * baseUrl), never the backend's own `.env` default of :8080 — without this the OAuth
              * callback and any emailed link redirect the browser at a port nothing is listening
-             * on here.
+             * on here. The same origin is the only one its CORS answers for.
              */
-            NODE_FRONTEND_URL: 'http://localhost:8085',
+            ...appOriginEnvironment(),
             /**
              * This repo's own port, not whatever NODE_PORT happened to inherit from the
-             * shell or `.env` — see SINGLE_PROCESS_DEMO_PORT's docstring. NODE_PORT: the Node
+             * shell or `.env` — see the module docstring. NODE_PORT: the Node
              * twin's own `demo` script. SERVER_PORT: Laravel's `artisan serve`, the same pairing
              * `run-shards.ts` already forwards both of for the sharded case.
              */
-            NODE_PORT: String(SINGLE_PROCESS_DEMO_PORT),
-            SERVER_PORT: String(SINGLE_PROCESS_DEMO_PORT),
+            NODE_PORT: String(backendPort()),
+            SERVER_PORT: String(backendPort()),
             /**
              * Marks this as a throwaway demo instance, same as `run-shards.ts`'s per-shard
              * backends set it — kept symmetric with that file rather than read by anything here.
@@ -85,7 +75,7 @@ const boot = (argv: readonly string[]) => {
              * The webhook receiver Cypress hosts beside this backend (`webhook-sink.ts`): the
              * seeded subscription points at it, and the SSRF guard exempts exactly its host.
              */
-            NODE_WEBHOOK_DEMO_SINK_URL: sinkUrlForPort(SINGLE_PROCESS_SINK_PORT),
+            NODE_WEBHOOK_DEMO_SINK_URL: sinkUrlForPort(webhookSinkPort()),
             // `npm run backend:demo -- --antibot`: the human-challenge provider on (`antibot-backend.ts`).
             ...(wantsAntibotBackend(process.argv.slice(2)) ? ANTIBOT_BACKEND_ENV : {})
         }
@@ -121,7 +111,7 @@ else {
      */
     console.log(
         `[backend:demo] BACKEND_DEMO_COMMAND is unset — booting nothing; expecting a backend ` +
-            `already on :${SINGLE_PROCESS_DEMO_PORT}`
+            `already on :${String(backendPort())}`
     );
     setInterval(() => undefined, 60_000);
 }

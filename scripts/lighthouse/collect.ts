@@ -10,9 +10,8 @@
 import lighthouse, { type Result } from 'lighthouse';
 import type { Page } from 'puppeteer-core';
 import type { LighthouseCase } from '../../tests/support/lighthouse/case';
-import { AUDIT_APP_ORIGIN } from '../../tests/support/lighthouse/case';
 import { loginTotpCodeFor } from '../e2e/totp';
-import { AUDIT_API_URL } from './audit-environment';
+import { appOrigin, backendOrigin } from '../e2e/ports';
 import type { ScenarioDescription } from '../../tests/support/scenario-description';
 import type { AuditBrowser } from './chrome';
 import type { Report } from './evaluate';
@@ -43,7 +42,7 @@ const answerChallenge = (page: Page, totpSecret: string): Promise<void> =>
      */
     page
         .waitForSelector('#two-factor-challenge-page')
-        .then(() => loginTotpCodeFor(totpSecret, AUDIT_API_URL))
+        .then(() => loginTotpCodeFor(totpSecret, backendOrigin()))
         .then((code) => page.type('[data-test=two-factor-challenge-code] input', code))
         .then(() => page.click('[data-test=two-factor-challenge-submit]'));
 
@@ -59,7 +58,7 @@ const signIn = (
     credentials: { email: string; password: string; totpSecret?: string }
 ): Promise<void> =>
     page
-        .goto(`${AUDIT_APP_ORIGIN}/en/login`)
+        .goto(`${appOrigin()}/en/login`)
         .then(() => page.waitForSelector('[type=email]'))
         .then(() => page.type('[type=email]', credentials.email))
         .then(() => page.type('[type=password]', credentials.password))
@@ -158,14 +157,12 @@ const measureCase = (
     if (audit.persona && !account)
         throw new Error(`${audit.name}: the backend seeded no "${audit.persona}" account`);
     return (account ? signIn(page, account) : Promise.resolve())
-        .then(() =>
-            audit.prepare?.(page, { origin: AUDIT_APP_ORIGIN, subjects: scenario.subjects })
-        )
+        .then(() => audit.prepare?.(page, { origin: appOrigin(), subjects: scenario.subjects }))
         .then(() =>
             sequentially(runs, () =>
                 measureOnce(
                     page,
-                    `${AUDIT_APP_ORIGIN}${resolveRoute(audit.route, scenario.subjects)}`,
+                    `${appOrigin()}${resolveRoute(audit.route, scenario.subjects)}`,
                     browser.port
                 )
             )

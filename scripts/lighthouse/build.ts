@@ -14,10 +14,17 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ANALYTICS_SINK_PORT } from './analytics-sink';
+import { analyticsSinkPort } from '../e2e/ports';
 import { AUDIT_BUILD_DIR, auditEnvironment, generatorScripts } from './audit-environment';
 
-const environment = { ...process.env, ...auditEnvironment(ANALYTICS_SINK_PORT) };
+// `.env` into `process.env` first: the ports below come from it. A missing file is fine (CI passes env).
+try {
+    process.loadEnvFile();
+} catch {
+    /* no .env in this checkout */
+}
+
+const environment = { ...process.env, ...auditEnvironment(analyticsSinkPort()) };
 
 /**
  * The local vite binary, as `entry-chunk-budget.spec.ts` calls it.

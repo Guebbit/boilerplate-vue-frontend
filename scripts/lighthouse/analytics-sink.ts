@@ -9,13 +9,9 @@
  * `docs/build/lighthouse.md`.
  */
 import { createServer, type Server } from 'node:http';
+import { analyticsSinkPort } from '../e2e/ports';
 
 /**
- * The sink's port. Clear of the demo backend (:3100), the sharded pool (:3101+), the webhook sink
- * (:3200+), the app (:8085), Faro's Alloy (:12347) and Umami (:3080).
- */
-export const ANALYTICS_SINK_PORT = 3190;
-
 /**
  * Where Faro should post, for the audit build's `VITE_FARO_URL`.
  *
@@ -36,7 +32,7 @@ export const sinkScriptUrl = (port: number): string => `http://127.0.0.1:${Strin
  * @param port - the port to listen on
  * @returns the running server; reject with the listen error (`EADDRINUSE` when the port is taken)
  */
-export const startAnalyticsSink = (port: number = ANALYTICS_SINK_PORT): Promise<Server> =>
+export const startAnalyticsSink = (port: number = analyticsSinkPort()): Promise<Server> =>
     new Promise((resolve, reject) => {
         const server = createServer((request, response) => {
             /**

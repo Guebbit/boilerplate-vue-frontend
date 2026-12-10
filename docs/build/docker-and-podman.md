@@ -104,7 +104,7 @@ via `loadEnv`, so the published port and the listening port cannot drift apart â
 mapping is `${VITE_APP_PORT}:${VITE_APP_PORT}`. `strictPort` is on: a busy port fails loudly
 instead of quietly hopping to the next free one, which in a container would leave the published
 port pointing at nothing. A `--port` on the command line still wins, which is how the e2e scripts
-run on `8085`.
+run on `E2E_APP_PORT` (`8085`).
 
 ## Running this container alone
 

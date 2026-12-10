@@ -9,12 +9,9 @@
 import type { Page } from 'puppeteer-core';
 import type { E2ERole } from '../scenario-description';
 
-/** The origin the audit build is served on (`vite preview`, the same port every e2e script uses). */
-export const AUDIT_APP_ORIGIN = 'http://localhost:8085';
-
 /** What a case's `prepare` is given. */
 export interface PrepareContext {
-    /** The app origin, {@link AUDIT_APP_ORIGIN}. */
+    /** The app origin, `appOrigin()` of `scripts/e2e/ports.ts`: where the audit build is served. */
     origin: string;
     /** Guarantee name → row id, from the backend's `/__test/scenario`. */
     subjects: Readonly<Record<string, string>>;

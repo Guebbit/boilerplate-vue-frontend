@@ -52,11 +52,11 @@ import { forgetLoginCodes, loginTotpCodeFor, totpCode } from './scripts/e2e/totp
 import { declaredStatuses } from './scripts/e2e/declared-statuses';
 import { assertLiveRateLimitStore } from './scripts/e2e/live-rate-limit-guard';
 import {
-    SINGLE_PROCESS_SINK_PORT,
     startWebhookSink,
     verifiesStandardWebhook,
     type WebhookSink
 } from './scripts/e2e/webhook-sink';
+import { appOrigin, liveBackendPort, webhookSinkPort } from './scripts/e2e/ports';
 import { readWebhookTester } from './scripts/e2e/webhook-tester';
 
 /*
@@ -86,9 +86,7 @@ let webhookSink: Promise<WebhookSink> | undefined;
  * (`E2E_WEBHOOK_SINK_PORT`, set per shard by `scripts/e2e/run-shards.ts`).
  */
 const hostedWebhookSink = (): Promise<WebhookSink> => {
-    webhookSink ??= startWebhookSink(
-        Number(process.env.E2E_WEBHOOK_SINK_PORT ?? SINGLE_PROCESS_SINK_PORT)
-    );
+    webhookSink ??= startWebhookSink(webhookSinkPort());
     return webhookSink;
 };
 
@@ -401,8 +399,8 @@ export default defineConfig({
         // one preview server and four demo backends, so the first assertion on a spec can be
         // queued behind three other browsers — and 4s is not enough under that contention.
         defaultCommandTimeout: 15_000,
-        // 8085 sits in this repo's 8080-8099 host-port block.
-        baseUrl: 'http://localhost:8085',
+        // `E2E_APP_PORT` (default 8085, in this repo's 8080-8099 host-port block).
+        baseUrl: appOrigin(),
         /*
          * A real browser's user-agent, because Umami DISCARDS bot traffic and every browser
          * Cypress drives announces itself as one — Electron by default, `HeadlessChrome` under
@@ -421,7 +419,7 @@ export default defineConfig({
         allowCypressEnv: false,
         env: {
             // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the env type declares the variable required, but a bare checkout has no .env to satisfy it
-            apiUrl: viteEnvironment.VITE_API_URL ?? 'http://localhost:3000',
+            apiUrl: viteEnvironment.VITE_API_URL ?? `http://localhost:${String(liveBackendPort())}`,
             // Which profile the specs are running against. Defaults to the demo profile (a
             // per-shard in-memory backend); `test:e2e:live` overrides it with
             // CYPRESS_liveProfile=true. Cypress maps any CYPRESS_* variable onto Cypress.env(),

@@ -83,11 +83,11 @@ always be **host** ports (`http://localhost:3000`), never compose service names.
 This repo owns the **`8080–8099`** block; the paired backend owns **`3000–3099`**. Keeping the two
 disjoint is what lets both stacks be up at once.
 
-| Service                  | Host port | Where it is set                                     |
-| ------------------------ | --------- | --------------------------------------------------- |
-| Vite dev server          | `8080`    | `VITE_APP_PORT` — host and compose alike            |
-| e2e vite server          | `8085`    | `test:e2e*` scripts + `cypress.config.ts` `baseUrl` |
-| Docs (VitePress + Nginx) | `8090`    | `VITE_DOCS_PORT`                                    |
+| Service                  | Host port | Where it is set                             |
+| ------------------------ | --------- | ------------------------------------------- |
+| Vite dev server          | `8080`    | `VITE_APP_PORT` — host and compose alike    |
+| e2e vite server          | `8085`    | `E2E_APP_PORT`, see [e2e ports](#e2e-ports) |
+| Docs (VitePress + Nginx) | `8090`    | `VITE_DOCS_PORT`                            |
 
 New services belong inside `8080–8099`.
 
@@ -95,6 +95,27 @@ New services belong inside `8080–8099`.
 publish always agree — moving the port is a one-line change. `strictPort` is on: a busy port fails
 instead of quietly hopping to the next free one, which in a container would leave the published
 port pointing at nothing.
+
+## e2e ports
+
+Every port a local e2e run listens on has its own variable in `.env-example` (under "e2e ports"),
+and its number there is the default. Set one in `.env` only when that port is taken on your machine.
+`.env` is read by the launchers (`scripts/e2e/with-ports.ts`, `run-shards.ts`, `run-backend.ts`,
+the Lighthouse scripts) and by `cypress.config.ts`; the shell wins over the file.
+
+| Variable                      | Default | What listens                                                                        |
+| ----------------------------- | ------- | ----------------------------------------------------------------------------------- |
+| `E2E_APP_PORT`                | `8085`  | `vite preview` (or `vite dev`), and Cypress' `baseUrl`                              |
+| `E2E_BACKEND_PORT`            | `3100`  | the demo backend of a single-process run (serial, antibot, visual, dev, Lighthouse) |
+| `E2E_SHARD_BACKEND_PORT_BASE` | `3101`  | the sharded run's demo backends: shard N on the base plus N                         |
+| `E2E_WEBHOOK_SINK_PORT`       | `3200`  | the webhook sink one Cypress process hosts (a sharded run sets it per shard)        |
+| `E2E_SHARD_SINK_PORT_BASE`    | `3201`  | the sharded run's webhook sinks: shard N on the base plus N                         |
+| `E2E_ANALYTICS_SINK_PORT`     | `3190`  | the Lighthouse audit's analytics sink                                               |
+
+The launchers hand the backend the app's origin as `NODE_FRONTEND_URL` and `NODE_CORS_ORIGIN`, so
+moving `E2E_APP_PORT` needs nothing on the backend side. The backend's own e2e media rig reads `E2E_APP_PORT` from its `.env`: set the same number there.
+The ranges are not guarded against each other: choose numbers that do not collide.
+The live e2e has one more, `E2E_LIVE_BACKEND_PORT` (`3000`), which must match the backend's `NODE_PORT`; its Umami (`3080`) and Mailpit (`8025`) ports are the backend compose's own `UMAMI_PORT` and `MAILPIT_UI_PORT` ([live recipe](./live-e2e-recipe.md)).
 
 ## Check it worked
 

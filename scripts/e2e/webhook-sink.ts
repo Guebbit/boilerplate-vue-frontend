@@ -23,12 +23,6 @@ import type { AddressInfo } from 'node:net';
 import { DEMO_WEBHOOK_SECRET } from './webhook-demo-secret';
 import { WEBHOOK_SINK_TLS } from './webhook-tls';
 
-/** The port a single-process demo run (`npm run test:e2e:serial` and friends) hosts the sink on. */
-export const SINGLE_PROCESS_SINK_PORT = 3200;
-
-/** First sink port of the sharded run: shard N hosts on this plus N, beside its backend on 3101+N. */
-export const SHARD_SINK_PORT_BASE = 3201;
-
 /**
  * The backend's `NODE_WEBHOOK_DEMO_SINK_URL` for a sink on `port`.
  *
