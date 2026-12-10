@@ -12,7 +12,8 @@ import { mount } from '@vue/test-utils';
 import { provideNote, providedNoteKey, useProvidedNote } from '../provided';
 import type { ProvidedNote } from '../provided';
 import type { Note } from '@types';
-import { asStub } from '../../../../tests/support/stub.ts';
+import { aNote } from '../../../../tests/support/unit/fixtures-notes.ts';
+import { expectWarning } from '../../../../tests/support/unit/expect-warning.ts';
 
 /**
  * What the last mount's descendant captured, written by the child as it sets up. Module-level
@@ -50,8 +51,8 @@ const mountPair = (provided: ProvidedNote) => {
     return mount(Parent);
 };
 
-/** A minimal note for the ref to hold. */
-const AN_NOTE = asStub<Note>({ id: 'a', title: 'Hello' });
+/** A note for the ref to hold. */
+const AN_NOTE = aNote({ id: 'a', title: 'Hello' });
 
 describe('provideNote', () => {
     it('hands the descendant the same ref and the same mutation', () => {
@@ -84,6 +85,15 @@ describe('provideNote', () => {
         await childContext?.changeStatus('publish');
 
         expect(changeStatus).toHaveBeenCalledWith('publish');
+    });
+});
+
+describe('useProvidedNote', () => {
+    it('throws when no provideNote() ancestor exists, rather than handing back undefined', () => {
+        // Vue warns that the injection is missing, before the throw.
+        expectWarning('injection "Symbol(note:provided)" not found');
+
+        expect(() => mount(Child)).toThrow('useProvidedNote() needs a provideNote() ancestor');
     });
 });
 
