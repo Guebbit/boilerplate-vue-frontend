@@ -21,6 +21,7 @@ the folder, rename it, and delete the screens you do not need; delete the folder
 
 A new module also declares its `devBlocks` in its `module.ts`, the blocks the development panel on Home
 draws for it; a removed module takes its blocks with it. `tests/unit/app/development-panel.spec.ts` fails on a module with none.
+A line that shows a live fact (the session mode, the human check) gives a `detail` accessor, read each time the panel draws, so it follows the public config once that loads; the kernel never names a module's setting.
 
 ```mermaid
 flowchart LR

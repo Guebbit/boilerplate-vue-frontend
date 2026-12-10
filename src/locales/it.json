@@ -213,10 +213,6 @@
                 "purpose": "Evita che la pagina si ricarichi da sola più di una volta dopo la messa online di una nuova versione.",
                 "lifetime": "Finché non chiudi la scheda"
             },
-            "adminKey": {
-                "purpose": "Tiene la chiave di amministrazione inserita, perché ogni richiesta possa portarla.",
-                "lifetime": "Finché non chiudi la scheda"
-            },
             "umamiDisabled": {
                 "purpose": "L'interruttore «non inviare» del tracker di analisi, impostato quando rifiuti o ritiri il consenso.",
                 "lifetime": "Finché non accetti di nuovo"

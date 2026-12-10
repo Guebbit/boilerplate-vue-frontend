@@ -213,10 +213,6 @@
                 "purpose": "Stops the page from reloading itself more than once after a new version went online.",
                 "lifetime": "Until you close the tab"
             },
-            "adminKey": {
-                "purpose": "Keeps the admin key you typed, so every request can carry it.",
-                "lifetime": "Until you close the tab"
-            },
             "umamiDisabled": {
                 "purpose": "The analytics tracker’s own “do not send” switch, set when you decline or withdraw.",
                 "lifetime": "Until you accept again"

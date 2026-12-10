@@ -8,5 +8,13 @@
     "navigation": {
         "label-login": "Login",
         "label-logout": "Logout"
+    },
+    "browser-storage": {
+        "rows": {
+            "adminKey": {
+                "purpose": "Keeps the admin key you typed, so every request can carry it.",
+                "lifetime": "Until you close the tab"
+            }
+        }
     }
 }

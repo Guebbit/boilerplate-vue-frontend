@@ -14,6 +14,11 @@ import {
 import en from '@/locales/en.json';
 import it_ from '@/locales/it.json';
 
+/** The part of a locale file the privacy table's rows live in. */
+interface Dictionary {
+    'browser-storage'?: { rows?: Record<string, { purpose?: string; lifetime?: string }> };
+}
+
 describe('the inventory', () => {
     it('has one row for every named item, and no name twice', () => {
         const ids = BROWSER_STORAGE_ITEMS.map(({ id }) => id).toSorted();
@@ -44,14 +49,23 @@ describe('the inventory', () => {
     });
 
     it.each([
-        ['English', en],
-        ['Italian', it_]
-    ])('carries a purpose and a lifetime in %s for every row', (_language, dictionary) => {
-        for (const { id } of BROWSER_STORAGE_ITEMS) {
-            const row = dictionary['browser-storage'].rows[id];
+        ['English', 'en', en],
+        ['Italian', 'it', it_]
+    ])('carries a purpose and a lifetime in %s for every row', (_language, code, shared) => {
+        for (const { id, owner } of BROWSER_STORAGE_ITEMS) {
+            // The shell's rows are in the shared dictionary; a module's row is in its own locale file.
+            // `owner` is `backend`, `shell` or a module folder. The cast names the part of a locale
+            // file this reads; the expectations below fail when a row is missing from it.
+            const dictionary: Dictionary =
+                owner === 'backend' || owner === 'shell'
+                    ? shared
+                    : (JSON.parse(
+                          readFileSync(`src/modules/${owner}/locales/${code}.json`, 'utf8')
+                      ) as Dictionary);
+            const row = dictionary['browser-storage']?.rows?.[id];
 
-            expect(row.purpose, `${id} purpose`).toBeTruthy();
-            expect(row.lifetime, `${id} lifetime`).toBeTruthy();
+            expect(row?.purpose, `${id} purpose`).toBeTruthy();
+            expect(row?.lifetime, `${id} lifetime`).toBeTruthy();
         }
     });
 });

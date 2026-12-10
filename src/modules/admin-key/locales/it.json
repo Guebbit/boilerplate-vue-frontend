@@ -8,5 +8,13 @@
     "navigation": {
         "label-login": "Login",
         "label-logout": "Logout"
+    },
+    "browser-storage": {
+        "rows": {
+            "adminKey": {
+                "purpose": "Tiene la chiave di amministrazione inserita, perché ogni richiesta possa portarla.",
+                "lifetime": "Finché non chiudi la scheda"
+            }
+        }
     }
 }

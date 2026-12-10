@@ -8,13 +8,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
+import { http, HttpResponse } from 'msw';
 import DevelopmentPanel from '@/app/dev/DevelopmentPanel.vue';
 import { CORE_BLOCK } from '@/app/dev/core-functions.ts';
 import router from '@/app/router';
 import { i18n } from '@/i18n';
+import { loadConfig, publicConfig, resetConfig } from '@/infrastructure/config.ts';
 import type { AppModule } from '@/kernel/registry';
 import vuetify from '@/ui/vuetify';
 import { server } from '../../support/unit/msw-server';
+import { configAnswer } from '../../support/unit/config-answer';
 
 /**
  * The registry the panel reads: the real one, replaceable per case. The panel reads it when it
@@ -97,6 +100,7 @@ beforeEach(() => {
 
 afterEach(() => {
     server.events.removeListener('request:start', recordRequest);
+    resetConfig();
     wrapper?.unmount();
     wrapper = undefined;
 });
@@ -173,6 +177,43 @@ describe('the blocks', () => {
 
         expect(blockModules(panel)).toEqual(['core']);
         expect(panel.findAll('[data-test=dev-service]').length).toBeGreaterThan(0);
+    });
+});
+
+describe('a line with a detail', () => {
+    /** A module whose one line shows the support address, as the public config tells it. */
+    const configured: AppModule = {
+        name: 'configured',
+        routes: [],
+        devBlocks: [
+            {
+                title: 'A configured block',
+                lines: [
+                    {
+                        text: 'Questions go to',
+                        detail: () => publicConfig.value?.supportEmail ?? 'not known yet'
+                    }
+                ]
+            }
+        ]
+    };
+
+    it('follows the public config once it loads, with no request of its own', async () => {
+        holder.modules = [...realModules, configured];
+        const panel = mountPanel();
+        const line = () => panel.get('[data-module=configured] [data-test=dev-detail]');
+        expect(line().text()).toBe('not known yet');
+
+        server.use(http.get('*/config', () => HttpResponse.json(configAnswer())));
+        await loadConfig();
+        await flushPromises();
+
+        expect(line().text()).toBe('support@example.com');
+        expect(requested).toEqual(['/config']);
+    });
+
+    it('draws no detail for a line that has none', () => {
+        expect(mountPanel().find('[data-test=dev-detail]').exists()).toBe(false);
     });
 });
 

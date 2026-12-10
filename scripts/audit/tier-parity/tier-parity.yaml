@@ -37,3 +37,103 @@ allowed:
     - between: [core, shop]
       path: DESIGN.md
       reason: the shop's example of a plain style; only the shop has it
+
+    # 1. Deploy and services follow the tier's modules.
+    - between: [empty, core]
+      path: .env-example
+      reason: lists the variables and the services of the modules the tier has
+    - between: [empty, core]
+      path: INSTALL.md
+      reason: lists the variables and the services of the modules the tier has
+    - between: [core, shop]
+      path: .env-example
+      reason: lists the variables and the services of the modules the tier has
+    - between: [core, shop]
+      path: INSTALL.md
+      reason: lists the variables and the services of the modules the tier has
+    - between: [core, shop]
+      path: docker-compose.production.yml
+      reason: the deploy files serve the pages and the origins the tier has
+    - between: [core, shop]
+      path: docker/docker-entrypoint.d/40-generate-runtime-config.sh
+      reason: the deploy files serve the pages and the origins the tier has
+    - between: [core, shop]
+      path: docker/nginx.conf
+      reason: the deploy files serve the pages and the origins the tier has
+    - between: [core, shop]
+      path: index.html
+      reason: the deploy files serve the pages and the origins the tier has
+
+    # 3. Generated, or assembled from the modules the tier has.
+    - between: [empty, core]
+      path: openapi.yaml
+      reason: synced from the paired backend of the same tier, so it holds that tier's modules
+    - between: [empty, core]
+      path: asyncapi.yaml
+      reason: synced from the paired backend of the same tier, so it holds that tier's modules
+    - between: [empty, core]
+      path: contracts/authorization-keys.generated.yaml
+      reason: synced from the paired backend of the same tier, so it holds that tier's modules
+    - between: [empty, core]
+      path: contracts/cookies.yaml
+      reason: synced from the paired backend of the same tier, so it holds that tier's modules
+    - between: [empty, core]
+      path: contracts/frontend-links.yaml
+      reason: synced from the paired backend of the same tier, so it holds that tier's modules
+    - between: [core, shop]
+      path: openapi.yaml
+      reason: synced from the paired backend of the same tier, so it holds that tier's modules
+    - between: [core, shop]
+      path: asyncapi.yaml
+      reason: synced from the paired backend of the same tier, so it holds that tier's modules
+    - between: [core, shop]
+      path: contracts/authorization-keys.generated.yaml
+      reason: synced from the paired backend of the same tier, so it holds that tier's modules
+    - between: [core, shop]
+      path: contracts/frontend-links.yaml
+      reason: synced from the paired backend of the same tier, so it holds that tier's modules
+    - between: [empty, core]
+      path: eslint-suppressions.json
+      reason: a measured or generated table with one entry per file of the tier's modules
+    - between: [empty, core]
+      path: scripts/e2e/spec-seconds.json
+      reason: a measured or generated table with one entry per file of the tier's modules
+    - between: [core, shop]
+      path: eslint-suppressions.json
+      reason: a measured or generated table with one entry per file of the tier's modules
+    - between: [core, shop]
+      path: scripts/e2e/spec-seconds.json
+      reason: a measured or generated table with one entry per file of the tier's modules
+    - between: [core, shop]
+      path: mutation-baseline.json
+      reason: a measured or generated table with one entry per file of the tier's modules
+
+    # 4. A shared register with one row per check (a fragment candidate, C127 pattern).
+    - between: [core, shop]
+      path: scripts/audit/ui-guidelines/register.yaml
+      reason: one row per check, and the shop's rows point at the shop modules' tests
+
+    # 5. Shared files only a later tier has: nothing on the lower tier reads them.
+    - between: [core, shop]
+      path: scripts/e2e/cents.ts
+      reason: a new file only the shop's modules read; core has no reader for it
+    - between: [core, shop]
+      path: scripts/e2e/payment-webhook.ts
+      reason: a new file only the shop's modules read; core has no reader for it
+    - between: [core, shop]
+      path: src/infrastructure/http/keepalive.ts
+      reason: a new file only the shop's modules read; core has no reader for it
+    - between: [core, shop]
+      path: src/infrastructure/utils/country-codes.ts
+      reason: a new file only the shop's modules read; core has no reader for it
+    - between: [core, shop]
+      path: src/kernel/order-link.ts
+      reason: a new file only the shop's modules read; core has no reader for it
+    - between: [core, shop]
+      path: src/kernel/work-counts.ts
+      reason: a new file only the shop's modules read; core has no reader for it
+
+    # 6. Decided per tier.
+    - between: [core, shop]
+      path: CLAUDE.md
+      reason: the shop states its own maintenance line (C124 D, C136.1); core states that a fork owns its divergence

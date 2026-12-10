@@ -199,9 +199,10 @@ env:
     E2E_PAYMENT_WEBHOOK_SECRET: ci-not-a-secret-payment-webhook
 
 jobs:
-    # Whether this tree has Cypress specs. One workflow file serves every tier, and a tree with none has no
-    # browser journey to run: the jobs that drive Cypress are SKIPPED there, not failed. `git ls-files` reads
-    # the index, so nothing but the checkout is needed. docs/build/fork-tiers.md
+    # Whether this tree has Cypress specs, which session modes it can run and whether it has antibot specs.
+    # One workflow file serves every tier, and a tree with none has no browser journey to run: the jobs that
+    # drive Cypress are SKIPPED there, not failed. `git ls-files` reads the index, so nothing but the checkout
+    # is needed. docs/build/fork-tiers.md
     detect-specs:
         runs-on: ubuntu-latest
         timeout-minutes: 2
@@ -209,6 +210,8 @@ jobs:
             contents: read
         outputs:
             cypress: ${{ steps.detect.outputs.cypress }}
+            modes: ${{ steps.detect.outputs.modes }}
+            antibot: ${{ steps.detect.outputs.antibot }}
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -219,11 +222,15 @@ jobs:
               id: detect
               run: |
                   if git ls-files -- '*.cy.ts' | grep -q .; then echo "cypress=true" >> "$GITHUB_OUTPUT"; else echo "cypress=false" >> "$GITHUB_OUTPUT"; fi
+                  # `account` is what makes the cookie session exist: without it jwt is the only mode.
+                  if git ls-files -- src/modules/account | grep -q .; then echo 'modes="jwt","cookie"' >> "$GITHUB_OUTPUT"; else echo 'modes="jwt"' >> "$GITHUB_OUTPUT"; fi
+                  if git ls-files -- '*.antibot.cy.ts' | grep -q .; then echo "antibot=true" >> "$GITHUB_OUTPUT"; else echo "antibot=false" >> "$GITHUB_OUTPUT"; fi
 
     # Decides the tier: a tag expression means the per-push smoke run (one job, short budget);
     # none means the nightly (a matrix, longer budget per job). Kept in one place so the matrix
     # and the timeout cannot disagree about which tier this is.
     plan:
+        needs: [detect-specs]
         runs-on: ubuntu-latest
         timeout-minutes: 2
         permissions:
@@ -294,20 +301,31 @@ jobs:
                   # Through env, never interpolated into the script: it is caller-supplied text.
                   GREP: ${{ inputs.grep }}
                   # The nightly's slice count. The full live run is ~85-115 min sequential and a
-                  # slice also pays the per-spec reset, so 8 slices fit the 150 min timeout below;
-                  # raise it as journeys are added.
+                  # slice also pays the per-spec reset, so 8 slices fit the 150 min timeout below (with
+                  # two modes and the antibot entry that is 17 jobs, the limit is 20); raise it as
+                  # journeys are added.
                   LIVE_SHARDS: '8'
                   # A call or a dispatch names one mode and runs it alone. The schedule names none,
-                  # so the nightly runs every slice in `jwt`: the empty tier has no other mode.
+                  # so the nightly runs every slice in every mode this tree has: each mode is a
+                  # different backend, and `detect-specs` reads which modes exist.
                   SESSION_MODE: ${{ inputs.session-mode }}
+                  MODES: ${{ needs.detect-specs.outputs.modes }}
+                  ANTIBOT: ${{ needs.detect-specs.outputs.antibot }}
               run: |
-                  if [ -n "$SESSION_MODE" ]; then modes="\"$SESSION_MODE\""; else modes='"jwt"'; fi
+                  if [ -n "$SESSION_MODE" ]; then modes="\"$SESSION_MODE\""; else modes="$MODES"; fi
                   if [ -n "$GREP" ]; then
                       echo "matrix={\"shard\":[1],\"total\":[1],\"session-mode\":[$modes]}" >> "$GITHUB_OUTPUT"
                       echo 'timeout=15' >> "$GITHUB_OUTPUT"
                   else
                       shards=$(seq -s, 1 "$LIVE_SHARDS")
-                      echo "matrix={\"shard\":[$shards],\"total\":[$LIVE_SHARDS],\"session-mode\":[$modes]}" >> "$GITHUB_OUTPUT"
+                      # The antibot entry is the one that still runs `e2e:serve` and reseeds by command: its login budget of 6 would stop the in-process build.
+                      # The `include` entry is not a slice: `print-live-shard.ts` reads `antibot` as
+                      # "the antibot specs", and the backend step below boots with the provider on
+                      # for it. It is about the challenge, not the session, so it runs in jwt only,
+                      # and only where a `*.antibot.cy.ts` exists.
+                      include=''
+                      if [ "$ANTIBOT" = true ]; then include=",\"include\":[{\"shard\":\"antibot\",\"total\":$LIVE_SHARDS,\"session-mode\":\"jwt\"}]"; fi
+                      echo "matrix={\"shard\":[$shards],\"total\":[$LIVE_SHARDS],\"session-mode\":[$modes]$include}" >> "$GITHUB_OUTPUT"
                       echo 'timeout=150' >> "$GITHUB_OUTPUT"
                   fi
 
