@@ -67,7 +67,7 @@ describe('supportedLanguages', () => {
      * before its dictionary is anywhere near the bundle. `mergeRemoteLocales` pushes onto this
      * array at boot, and every module that imported the binding sees the addition.
      */
-    it('accepts a locale with no local dictionary being added at runtime', () => {
+    it('keeps the supported list mutable, so a language can be offered at runtime', () => {
         vi.resetModules();
         return import('@/i18n').then((reloaded) => {
             reloaded.supportedLanguages.push('es');
@@ -679,5 +679,89 @@ describe('mergeDictionaries', () => {
 
         expect(base).toEqual({ navigation: { home: 'Home' } });
         expect(overrides).toEqual({ navigation: { home: 'Inicio' } });
+    });
+});
+
+/**
+ * `src/i18n` imports nothing from the app, so it cannot log. It reports a bundled dictionary that
+ * failed to load through the one callback the composition root installs (`main.ts` → `logger.warn`).
+ */
+describe('onLocaleLoadError', () => {
+    /** What the handler under test heard: the locale, then the rejection. */
+    const heard = vi.fn<(locale: string, error: unknown) => void>();
+
+    /**
+     * A fresh copy of the module whose `it.json` throws on import, as a corrupt or missing chunk
+     * would, with the handler installed on that copy.
+     *
+     * @returns A promise of the fresh module.
+     */
+    const withBrokenItalian = () => {
+        vi.resetModules();
+        vi.doMock('@/locales/it.json', () => {
+            throw new Error('chunk failed');
+        });
+        return import('@/i18n').then((reloaded) => {
+            reloaded.onLocaleLoadError(heard);
+            return reloaded;
+        });
+    };
+
+    beforeEach(() => {
+        heard.mockReset();
+    });
+
+    afterEach(() => {
+        vi.doUnmock('@/locales/it.json');
+        vi.resetModules();
+    });
+
+    it('hears about a bundled file that fails while a locale loads, and still falls back', () =>
+        withBrokenItalian().then((reloaded) => {
+            const instance = freshInstance();
+            reloaded.loadedLanguages.length = 0;
+            return reloaded._loadLocale(instance, 'it').then(() => {
+                expect(heard).toHaveBeenCalledExactlyOnceWith('it', expect.any(Error));
+                expect(instance.global.locale.value).toBe(reloaded.getDefaultLocale());
+            });
+        }));
+
+    it('hears about a bundled file that fails inside loadBundledDictionary, and answers empty', () =>
+        withBrokenItalian().then((reloaded) =>
+            reloaded.loadBundledDictionary('it').then((dictionary) => {
+                expect(heard).toHaveBeenCalledWith('it', expect.any(Error));
+                // The module slices still merge; the shared file is what failed.
+                expect(dictionary).toEqual({});
+            })
+        ));
+
+    it('hears about a bundled fallback that fails to load', () =>
+        withBrokenItalian().then((reloaded) => {
+            const instance = createI18n({ legacy: false, locale: 'en', fallbackLocale: 'it' });
+            reloaded.loadedLanguages.length = 0;
+            return reloaded._ensureFallbackLoaded(instance, 'en').then(() => {
+                expect(heard).toHaveBeenCalledWith('it', expect.any(Error));
+            });
+        }));
+
+    /**
+     * An admin-added language has no file here by design: its overrides are the whole dictionary.
+     * Nothing is wrong, so nothing is reported.
+     */
+    it('stays silent for a language this build ships no file for', () => {
+        vi.resetModules();
+        return import('@/i18n').then((reloaded) => {
+            reloaded.onLocaleLoadError(heard);
+            reloaded.supportedLanguages.push('kl');
+            const instance = createI18n({ legacy: false, locale: 'en', fallbackLocale: 'kl' });
+            reloaded.loadedLanguages.length = 0;
+            return Promise.all([
+                reloaded.loadBundledDictionary('kl'),
+                reloaded._ensureFallbackLoaded(instance, 'en')
+            ]).then(([dictionary]) => {
+                expect(dictionary).toEqual({});
+                expect(heard).not.toHaveBeenCalled();
+            });
+        });
     });
 });

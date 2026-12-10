@@ -13,6 +13,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     loginContinueTo,
+    readLocaleParameter,
     returnPathOf,
     SIGN_IN_ROUTE_NAME,
     signInLocation,
@@ -161,5 +162,19 @@ describe('signInLocation', () => {
             name: 'Home',
             params: undefined
         });
+    });
+});
+
+describe('readLocaleParameter', () => {
+    it('reads the :locale segment', () => {
+        expect(readLocaleParameter({ params: { locale: 'it' } })).toBe('it');
+    });
+
+    it('is undefined on a route with no locale', () => {
+        expect(readLocaleParameter({ params: {} })).toBeUndefined();
+    });
+
+    it('is undefined for a repeated param, which would otherwise join into one string', () => {
+        expect(readLocaleParameter({ params: { locale: ['en', 'it'] } })).toBeUndefined();
     });
 });

@@ -8,11 +8,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useFocusTooltip } from '@/app/components/use-focus-tooltip.ts';
 import { asStub } from '../../support/stub.ts';
 
-/** A `focus` event whose target reports the given `:focus-visible` state. */
-const focusEvent = (focusVisible: boolean) =>
-    asStub<FocusEvent>({
-        target: { matches: (selector: string) => selector === ':focus-visible' && focusVisible }
-    });
+/** A `focus` event on a real element that reports the given `:focus-visible` state. */
+const focusEvent = (focusVisible: boolean) => {
+    const target = document.createElement('button');
+    vi.spyOn(target, 'matches').mockImplementation(
+        (selector) => selector === ':focus-visible' && focusVisible
+    );
+    return asStub<FocusEvent>({ target });
+};
 
 describe('useFocusTooltip', () => {
     beforeEach(() => {
@@ -31,6 +34,15 @@ describe('useFocusTooltip', () => {
 
         openTooltipOnRealFocus(focusEvent(true));
         expect(tooltipOpen.value).toBe(true);
+    });
+
+    it('stays shut when the focus target is not an element', () => {
+        const { tooltipOpen, openTooltipOnRealFocus } = useFocusTooltip();
+
+        // A focus event can name `window` or `document`, which have no `matches`.
+        openTooltipOnRealFocus(asStub<FocusEvent>({ target: document }));
+
+        expect(tooltipOpen.value).toBe(false);
     });
 
     it('closes after the blur has finished, not during it', () => {

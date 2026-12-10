@@ -38,7 +38,7 @@ import { registerSessionCredential, useSessionStore } from '@/infrastructure/ses
 import { loadResponseSchemas } from '@/infrastructure/http/response-schema-map.ts';
 import { shouldValidateResponses } from '@/infrastructure/http/validate.ts';
 import { installHttpInterceptors } from '@/infrastructure/http/install.ts';
-import { registerLocaleContributors } from '@/i18n';
+import { onLocaleLoadError, registerLocaleContributors } from '@/i18n';
 import {
     collectModuleLocaleOverrides,
     collectModuleLocales,
@@ -70,6 +70,9 @@ import { enabledModules } from '@/modules.ts';
  * mount below.
  */
 registerLocaleContributors(collectModuleLocales(enabledModules));
+onLocaleLoadError((locale, error) => {
+    logger.warn(`[locales] the bundled dictionary for ${locale} failed to load`, error);
+});
 // The runtime-override reads, declared by the module that owns them; none means bundled languages only.
 registerLocaleOverrides(collectModuleLocaleOverrides(enabledModules));
 // How a session is proved: declared by the module that owns the sign-in; none means a guest-only app.
@@ -247,4 +250,19 @@ const bootstrapApp = () =>
 
 void bootstrapApp().catch((error) => {
     logger.error('[Bootstrap] Fatal error during application initialization:', error);
+    /**
+     * Boot failed before the app mounted, so the splash from `index.html` is still on screen and
+     * would spin for good. Swap it for a way out. English only, like the `<noscript>` text: no
+     * dictionary is guaranteed to have loaded. DOM APIs, never `innerHTML`.
+     */
+    const splash = document.querySelector('.app-splash');
+    if (!splash) return;
+    const reload = document.createElement('a');
+    reload.href = location.href;
+    reload.textContent = 'Reload the page';
+    const message = document.createElement('p');
+    message.className = 'app-boot-failure';
+    message.setAttribute('role', 'alert');
+    message.append('The app could not start. ', reload);
+    splash.replaceWith(message);
 });

@@ -13,7 +13,7 @@ import { localeChoice } from '@/app/guards/locale-choice';
 import { tryRestoreAuth, enforceRouteAccess } from '@/app/guards/authentications.ts';
 import { getDefaultLocale, translate } from '@/i18n';
 import { oauthCallbackLocation } from '@/app/router/oauth-callback.ts';
-import { signInLocation } from '@/app/router/navigation.ts';
+import { readLocaleParameter, signInLocation } from '@/app/router/navigation.ts';
 import { announceRouteChange, requestMainFocus, consumeMainFocus } from '@/app/router/announcer.ts';
 import { waitForAnchor } from '@/app/router/anchor.ts';
 import {
@@ -103,6 +103,17 @@ const localeLessRedirects = [
 }));
 
 /**
+ * How far below the top of the viewport an anchor lands: the page's `scroll-padding-top`
+ * (`main.css`), which is the app bar's height. Vue Router's `el` scroll ignores it, so a hash
+ * link would otherwise slide its target under the bar.
+ * https://router.vuejs.org/guide/advanced/scroll-behavior.html#scrolling-to-anchors
+ *
+ * @returns The padding in px, `0` when none is set.
+ */
+const anchorOffset = (): number =>
+    Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+
+/**
  * The application's router: locale-prefixed routes, module-contributed routes merged in via
  * the kernel registry, plus the top-level 404/redirect shells the shell owns itself.
  */
@@ -119,6 +130,8 @@ const router = createRouter({
      * jumping to the top on every filter change would throw the visitor off the control they just
      * used. Smooth only when the OS has not asked for reduced motion (WCAG 2.3.3).
      *
+     * An anchor lands below the app bar, by the page's `scroll-padding-top`.
+     *
      * @param to - Route being entered.
      * @param from - Route being left.
      * @param savedPosition - Where the visitor was, on a history navigation; `null` otherwise.
@@ -132,7 +145,7 @@ const router = createRouter({
         // A promise is allowed: the target may be a lazy component that renders after the route does.
         if (isAnchorHash(to.hash))
             return waitForAnchor(to.hash).then((found) =>
-                found ? { el: to.hash, behavior } : false
+                found ? { el: to.hash, top: anchorOffset(), behavior } : false
             );
         if (to.path === from.path) return false;
         return { top: 0, behavior };
@@ -186,7 +199,7 @@ const router = createRouter({
                             redirect: (to) => ({
                                 name: 'Error',
                                 params: {
-                                    locale: to.params.locale as string,
+                                    locale: readLocaleParameter(to) ?? getDefaultLocale(),
                                     status: 404,
                                     message: 'error-page.not-found'
                                 }
@@ -212,13 +225,10 @@ const router = createRouter({
 });
 
 /**
- * Read a route's `:locale` param, or undefined when it has none.
- *
- * `params` values are `string | string[]`, so a repeated param would otherwise flow into a URL
- * as a comma-joined string.
+ * Vite: registered once, at module load, so it is armed before the very first lazy route import
+ * can fail. See `stale-deploy.ts` for why the actual reload happens in `onError` below instead.
  */
-const readLocaleParameter = ({ params }: RouteLocationNormalized): string | undefined =>
-    typeof params.locale === 'string' ? params.locale : undefined;
+registerStaleDeployRecovery(globalThis);
 
 /**
  * Global navigation error handler: reports the failure and redirects somewhere meaningful instead
@@ -231,12 +241,6 @@ const readLocaleParameter = ({ params }: RouteLocationNormalized): string | unde
  *  left — which sent people back where they already were after logging in.
  * @returns The `router.push` promise for the chosen redirect.
  */
-/**
- * Vite: registered once, at module load, so it is armed before the very first lazy route import
- * can fail. See `stale-deploy.ts` for why the actual reload happens in `onError` below instead.
- */
-registerStaleDeployRecovery(globalThis);
-
 router.onError((error: Error, to: RouteLocationNormalized) => {
     /**
      * Report unhandled router errors to Grafana Faro (if initialised) so they

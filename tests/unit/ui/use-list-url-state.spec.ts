@@ -232,3 +232,26 @@ describe('useListSearch', () => {
             expect(search).toHaveBeenCalledWith(true);
         }));
 });
+
+/**
+ * The filter and `params` types are checked by the compiler, so what they refuse is proven by the
+ * `@ts-expect-error` lines below: the file fails to type-check if one stops being an error.
+ * Never called.
+ */
+const refusedAtCompileTime = () => {
+    // @ts-expect-error -- `q` is required, so "clear the filters" (`{}`) would not be a `{ q: string }`
+    useListSearch({ filters: ref<{ q: string }>({ q: '' }), page: ref(1), search: vi.fn() });
+
+    useListUrlState({
+        filters: ref<TestFilters>({}),
+        page: ref(1),
+        // @ts-expect-error -- `minPrice` is a number, so it cannot travel as a boolean
+        params: { minPrice: 'boolean' }
+    });
+};
+
+describe('what the list composables refuse at compile time', () => {
+    it('refuses a filter type with a required field, and a kind that disagrees with its field', () => {
+        expect(refusedAtCompileTime).toBeTypeOf('function');
+    });
+});

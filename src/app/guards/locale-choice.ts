@@ -8,6 +8,7 @@
  * cleanup step of its own.
  */
 import {
+    bundledLocales,
     getDefaultLocale,
     getCurrentLocale,
     supportedLanguages,
@@ -17,6 +18,8 @@ import {
     type TranslationDictionaries
 } from '@/i18n';
 import { withLocaleOverrides } from '@/infrastructure/locale-overrides.ts';
+import { readLocaleParameter } from '@/app/router/navigation.ts';
+import { logger } from '@/infrastructure/utils/logger.ts';
 import type { RouteLocationNormalized, RouteLocationRaw } from 'vue-router';
 
 /**
@@ -58,9 +61,17 @@ export const fetchLanguageApi = (locale: string): Promise<[string, TranslationDi
             .then((module: { default: unknown }) => module.default as TranslationDictionaries)
             /**
              * A language this build bundles no file for has nothing to import: an empty base is
-             * the correct result, not an error. Its overrides become the whole dictionary.
+             * the correct result, not an error, and its overrides become the whole dictionary. A
+             * file it DOES bundle that fails to load is a fault: warn, then the same empty base.
              */
-            .catch((): TranslationDictionaries => ({}))
+            .catch((error: unknown): TranslationDictionaries => {
+                if (bundledLocales.includes(locale))
+                    logger.warn(
+                        `[locales] the bundled dictionary for ${locale} failed to load`,
+                        error
+                    );
+                return {};
+            })
             .then((ownMessages) => withLocaleOverrides(locale, ownMessages))
             .then((messages): [string, TranslationDictionaries] => [locale, messages])
     );
@@ -127,7 +138,7 @@ const activateIfLatest = (locale: string): Promise<unknown> =>
  * @param locale - the locale the address should carry
  */
 const redirectTo = (to: RouteLocationNormalized, locale: string): RouteLocationRaw => ({
-    name: to.name as string,
+    name: to.name,
     params: { ...to.params, locale },
     query: to.query
 });
@@ -146,7 +157,8 @@ const redirectTo = (to: RouteLocationNormalized, locale: string): RouteLocationR
  */
 export const localeChoice = (to: RouteLocationNormalized): Promise<true | RouteLocationRaw> => {
     // Locale segment coming from the URL (may be undefined on locale-less routes)
-    const requested = to.params.locale as string;
+    const requested = readLocaleParameter(to);
+    if (requested === undefined) return Promise.resolve(redirectTo(to, getDefaultLocale()));
 
     /**
      * A supported tag in another casing (`/pt-br/`) is the same language at the wrong address:

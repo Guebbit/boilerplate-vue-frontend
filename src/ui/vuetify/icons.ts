@@ -5,7 +5,6 @@
  * function Vuetify calls to turn an alias (or a caller-supplied component) into a vnode.
  */
 import { h } from 'vue';
-import type { Component } from 'vue';
 import type { IconAliases, IconProps, IconSet } from 'vuetify';
 import {
     ArrowBigUp,
@@ -122,15 +121,18 @@ export const lucideAliases: IconAliases = {
  */
 export const lucideIconSet: IconSet = {
     /**
-     * Renders a single icon.
+     * Renders a single icon, sized to match Vuetify's default icon-font metrics (`size`,
+     * `strokeWidth`) so lucide icons sit at the same visual weight as the rest of the UI.
      *
      * @param props - Vuetify icon props; `props.icon` holds the lucide component
      *  resolved from {@link lucideAliases} or passed straight by the caller.
      * @returns The icon vnode, sized relative to the surrounding text.
+     * @throws {TypeError} when `props.icon` is not a component (a stray string or array).
      */
-    /**
-     * size/strokeWidth: match Vuetify's default icon-font metrics so lucide icons sit at the
-     * same visual weight as the rest of the UI.
-     */
-    component: (props: IconProps) => h(props.icon as Component, { size: '1.25em', strokeWidth: 2 })
+    component: (props: IconProps) => {
+        // `IconValue` is also a string or an array; lucide icons are functional components.
+        if (typeof props.icon !== 'function')
+            throw new TypeError('lucide set got a non-component icon');
+        return h(props.icon, { size: '1.25em', strokeWidth: 2 });
+    }
 };

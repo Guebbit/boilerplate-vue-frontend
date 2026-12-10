@@ -13,7 +13,11 @@
 
 import * as zod from 'zod';
 import { SSE_EVENT_PAYLOAD_SCHEMAS, type SseEventName, type SseEventPayload } from '@types';
-import { isReportOnly, shouldValidateResponses } from '@/infrastructure/http/validate.ts';
+import {
+    formatContractIssues,
+    isReportOnly,
+    shouldValidateResponses
+} from '@/infrastructure/http/validate.ts';
 import { CONTRACT_MISMATCH_TEXT } from '@/infrastructure/http/contract-mismatch-text.ts';
 import { logger } from '@/infrastructure/utils/logger.ts';
 import { parseJsonSafe } from '@/infrastructure/utils/safe-storage.ts';
@@ -99,9 +103,7 @@ const passesContract = (eventName: SseEventName, payload: unknown): boolean => {
     const result = payloadSchemaFor(eventName).safeParse(payload);
     if (result.success) return true;
 
-    const issues = result.error.issues
-        .map((issue) => `  - ${issue.path.join('.') || '(root)'}: ${issue.message}`)
-        .join('\n');
+    const issues = formatContractIssues(result.error.issues);
     // Read as plain text: a build whose contract declares no SSE event has `never` for the name, which a template refuses.
     const name: string = eventName;
     logger.error(
