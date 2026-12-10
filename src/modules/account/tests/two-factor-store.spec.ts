@@ -278,20 +278,20 @@ describe('the enrollment machine', () => {
     });
 
     it('a remove and a disable resolve when the refresh fails, the write having worked', () => {
-        responses['POST /account/2fa/methods/email/remove'] = undefined;
-        responses['POST /account/2fa/disable'] = undefined;
+        responses['POST /account/2fa/methods/email/remove'] = {};
+        responses['POST /account/2fa/disable'] = {};
         responses['GET /account/2fa'] = {
             __reject: aProblem(500, [{ code: 'INTERNAL_SERVER_ERROR', message: 'Down.' }])
         };
         const store = useAccountTwoFactorStore();
         return expect(
             store.removeMethod('email', '123456').then(() => store.disableAll('123456'))
-        ).resolves.toBeUndefined();
+        ).resolves.toEqual({});
     });
 
     it('removeMethod and disableAll each refetch status afterward', () => {
-        responses['POST /account/2fa/methods/email/remove'] = undefined;
-        responses['POST /account/2fa/disable'] = undefined;
+        responses['POST /account/2fa/methods/email/remove'] = {};
+        responses['POST /account/2fa/disable'] = {};
         const store = useAccountTwoFactorStore();
         return store
             .removeMethod('email', '123456')
@@ -334,10 +334,13 @@ describe('a write that changes the user record reads the profile again', () => {
             method: 'email',
             delivers: false
         };
-        responses['POST /account/2fa/methods/email/confirm'] = { method: 'email' };
-        responses['POST /account/2fa/methods/email/remove'] = undefined;
-        responses['POST /account/2fa/disable'] = undefined;
-        responses['POST /account/2fa/backup-codes'] = { codes: [] };
+        responses['POST /account/2fa/methods/email/confirm'] = {
+            method: 'email',
+            backupCodesRemaining: 0
+        };
+        responses['POST /account/2fa/methods/email/remove'] = {};
+        responses['POST /account/2fa/disable'] = {};
+        responses['POST /account/2fa/backup-codes'] = { backupCodes: [], backupCodesRemaining: 0 };
 
         return write(useAccountTwoFactorStore()).then(() => {
             const urls = vi
@@ -361,7 +364,7 @@ describe('every write reaches the API each time', () => {
             resendAfter: 30,
             expiresAt: '2026-01-01T00:10:00.000Z'
         };
-        responses['POST /account/2fa/methods/email/remove'] = undefined;
+        responses['POST /account/2fa/methods/email/remove'] = {};
         responses['POST /account/2fa/backup-codes'] = {
             backupCodes: ['aaa-111'],
             backupCodesRemaining: 10
@@ -390,7 +393,7 @@ describe('every write reaches the API each time', () => {
             backupCodes: [],
             backupCodesRemaining: 10
         };
-        responses['POST /account/2fa/disable'] = undefined;
+        responses['POST /account/2fa/disable'] = {};
         const store = useAccountTwoFactorStore();
         return store
             .confirmMethod('email', '111111')
@@ -741,7 +744,7 @@ describe('per-action loading flags', () => {
     });
 
     it('all three code-proved mutations answer the one prompt flag', () => {
-        responses['POST /account/2fa/methods/email/remove'] = undefined;
+        responses['POST /account/2fa/methods/email/remove'] = {};
         responses['POST /account/2fa/backup-codes'] = {
             backupCodes: ['ccc-333'],
             backupCodesRemaining: 10

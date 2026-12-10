@@ -31,27 +31,6 @@ const ENTRY = {
     value: 'Buscar'
 };
 
-/** What the mocked transport answers, by `METHOD /url`. */
-const responses: Record<string, unknown> = {
-    'GET /locales/es/entries': {
-        items: [ENTRY],
-        meta: { totalItems: 1, totalPages: 1 }
-    },
-    'DELETE /locales/es/apps/demo-fe/entries/locale-entry-1': undefined
-};
-
-vi.mock('@/infrastructure/http', () => ({
-    orvalMutator: vi.fn((config: { url: string; method: string }) =>
-        Promise.resolve(
-            parseOrvalFixture(
-                config.method,
-                config.url,
-                responses[`${config.method.toUpperCase()} ${config.url}`]
-            )
-        )
-    )
-}));
-
 /** A language to delete: the single `removeLanguage` call, whatever its on/off state. */
 const SPANISH: Language = {
     tag: 'es',
@@ -66,6 +45,29 @@ const SPANISH: Language = {
     revision: 1,
     actions: { update: true, activate: true, deactivate: false, delete: true }
 };
+
+/** What the mocked transport answers, by `METHOD /url`. */
+const responses: Record<string, unknown> = {
+    'GET /locales/es/entries': {
+        items: [ENTRY],
+        meta: { totalItems: 1, totalPages: 1 }
+    },
+    'GET /locales/es': SPANISH,
+    'GET /locales/es/messages': { locale: 'es', revision: 1, messages: {} },
+    'DELETE /locales/es/apps/demo-fe/entries/locale-entry-1': undefined
+};
+
+vi.mock('@/infrastructure/http', () => ({
+    orvalMutator: vi.fn((config: { url: string; method: string }) =>
+        Promise.resolve(
+            parseOrvalFixture(
+                config.method,
+                config.url,
+                responses[`${config.method.toUpperCase()} ${config.url}`]
+            )
+        )
+    )
+}));
 
 /** The real route tree, so the links in the views resolve. */
 const router = createRouter({

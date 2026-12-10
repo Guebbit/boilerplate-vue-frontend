@@ -14,12 +14,12 @@ import { i18n, loadLocale } from '@/i18n';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import type { Note } from '@types';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
-import { asStub } from '../../../../tests/support/stub.ts';
+import { aNote } from '../../../../tests/support/unit/fixtures-notes.ts';
 
 wireModulesIntoCore();
 
 /** A note the store answers with. */
-const MOVED = asStub<Note>({ id: 'ex-1', status: 'published' });
+const MOVED = aNote({ status: 'published' });
 
 /** What the composable gave back to the host that is mounted right now. */
 const hosted: { current?: ReturnType<typeof useNoteTransition> } = {};

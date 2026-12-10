@@ -21,21 +21,17 @@ import {
 } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 
 import * as schemas from '@api/schemas';
-import { asStub } from '../../../../tests/support/stub.ts';
+import { aNote } from '../../../../tests/support/unit/fixtures-notes.ts';
 import { keyedWriteCases } from '../../../../tests/support/unit/keyed-write-cases.ts';
 
 wireModulesIntoCore();
 
 /** A note record, the shape the mocked API returns. */
-const NOTE = {
+const NOTE = aNote({
     id: 'a'.repeat(24),
-    title: 'A title',
-    body: 'A body',
-    status: 'draft',
     userId: 'b'.repeat(24),
-    createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z'
-};
+});
 
 /**
  * The default answer of the transport: one note, validated against its contract, or an empty
@@ -66,7 +62,7 @@ defaultAnswer.current = (config) =>
 const lastRequest = () => {
     const call = vi.mocked(orvalMutator).mock.calls.at(-1);
     if (!call) throw new Error('orvalMutator was never called');
-    return call[0] as { url: string; method: string; data?: unknown; params?: unknown };
+    return call[0] as { url: string; method: string; data?: unknown; params?: { sort?: unknown } };
 };
 
 /**
@@ -145,7 +141,7 @@ describe('useNoteStore', () => {
                 .watchNotesSearch()
                 .search()
                 .then(() => {
-                    expect(lastRequest().params).not.toHaveProperty('sort', ['price']);
+                    expect(lastRequest().params?.sort).toBeUndefined();
                 });
         });
     });
@@ -206,7 +202,7 @@ describe('useNoteStore', () => {
     describe('transitionNote', () => {
         it('posts to the event’s own door and replaces the cached record with the answer', () => {
             const store = useNoteStore();
-            store.addNoteRecord(asStub<never>({ ...NOTE }));
+            store.addNoteRecord({ ...NOTE });
             vi.mocked(orvalMutator).mockImplementationOnce(
                 (config: { url?: string; method?: string }) =>
                     Promise.resolve(
@@ -238,7 +234,7 @@ describe('useNoteStore', () => {
     describe('updateNote', () => {
         it('merges with a PATCH, never a PUT, so an omitted field stays as it is', () => {
             const store = useNoteStore();
-            store.addNoteRecord(asStub<never>({ ...NOTE }));
+            store.addNoteRecord({ ...NOTE });
 
             return store.updateNote(NOTE.id, { title: 'Renamed' }).then(() => {
                 expect(lastRequest()).toMatchObject({
@@ -279,7 +275,7 @@ describe('useNoteStore', () => {
 
         it('replaces the cached note with the one the server answers with', () => {
             const store = useNoteStore();
-            store.addNoteRecord(asStub<never>({ ...NOTE }));
+            store.addNoteRecord({ ...NOTE });
             vi.mocked(orvalMutator).mockImplementationOnce(
                 (config: { url?: string; method?: string }) =>
                     Promise.resolve(

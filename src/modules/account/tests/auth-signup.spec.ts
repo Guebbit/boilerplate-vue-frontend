@@ -19,6 +19,7 @@ import {
     parseOrvalFixture
 } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 
+import { anAccount } from '../../../../tests/support/unit/fixtures-account.ts';
 import { accountView } from '../../../../tests/support/unit/account-view.ts';
 import { configAnswer } from '../../../../tests/support/unit/config-answer.ts';
 import { keyedWriteCases } from '../../../../tests/support/unit/keyed-write-cases.ts';
@@ -27,17 +28,23 @@ import * as schemas from '@api/schemas';
 
 wireModulesIntoCore();
 
+/**
+ * What each door answers, by the contract: the sign-up and the avatar PATCH answer the record,
+ * `GET /account` the record with its rules and idle clock, a refresh a token with the rules.
+ *
+ * @param config - the request the mocked transport got
+ */
+const answerOf = (config: { url: string; method: string }) => {
+    const record = anAccount({ id: 'u1', username: 'ada', email: 'ada@example.com' });
+    if (config.url === '/config') return configAnswer();
+    if (config.url === '/account/refresh')
+        return { token: 'a-token', abilities: accountView(record).abilities };
+    return config.method === 'GET' && config.url === '/account' ? accountView(record) : record;
+};
+
 vi.mock('@/infrastructure/http', () => ({
     orvalMutator: vi.fn((config: { url: string; method: string }) =>
-        Promise.resolve(
-            parseOrvalFixture(
-                config.method,
-                config.url,
-                config.url === '/config'
-                    ? configAnswer()
-                    : accountView({ id: 'u1', username: 'ada', email: 'ada@example.com' })
-            )
-        )
+        Promise.resolve(parseOrvalFixture(config.method, config.url, answerOf(config)))
     )
 }));
 

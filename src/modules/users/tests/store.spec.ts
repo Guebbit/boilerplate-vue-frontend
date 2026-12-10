@@ -39,9 +39,7 @@ vi.mock('@/infrastructure/http', () => ({
             parseOrvalFixture(
                 config.method,
                 config.url,
-                config.method?.toUpperCase() === 'DELETE'
-                    ? undefined
-                    : { id: 'u1', username: 'ada', email: 'ada@example.com' }
+                config.method?.toUpperCase() === 'DELETE' ? undefined : aUser({ id: 'u1' })
             )
         )
     )
@@ -304,12 +302,13 @@ describe('useUsersStore', () => {
                      * read-shape change lands. What this test pins is the OPTIMISTIC guess, not
                      * this response value.
                      */
-                    release({
-                        id: 'u1',
-                        username: 'ada2',
-                        email: 'ada@example.com',
-                        imageUrl: 'https://cdn.example.com/avatars/default.png'
-                    });
+                    release(
+                        aUser({
+                            id: 'u1',
+                            username: 'ada2',
+                            imageUrl: 'https://cdn.example.com/avatars/default.png'
+                        })
+                    );
                     return pending;
                 });
         });
@@ -397,7 +396,7 @@ describe('useUsersStore', () => {
      */
 
     describe('read paths', () => {
-        const USER = { id: 'u1', username: 'ada', email: 'ada@example.com' };
+        const USER = aUser({ id: 'u1' });
 
         it('fetchUsers requests the collection and unwraps the paginated envelope', () => {
             respondWithItems([USER]);
