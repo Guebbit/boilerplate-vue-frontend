@@ -22,15 +22,19 @@ export type UrlParameterKind = 'string' | 'number' | 'boolean' | readonly string
 
 /**
  * The kinds a filter of type `TValue` can travel as: a number as `number`, a boolean as `boolean`, a
- * string as `string` or as one of a closed set. Anything else has no honest string form.
+ * string as `string` or as one of a closed set. Anything else has no honest string form. A field
+ * typed `never` (the contract declares no value for it in this build) takes a closed set too, so a
+ * caller that lists the values a build may add still compiles where there are none.
  */
-type KindsOf<TValue> = [TValue] extends [boolean]
-    ? 'boolean'
-    : [TValue] extends [number]
-      ? 'number'
-      : [TValue] extends [string]
-        ? 'string' | readonly string[]
-        : never;
+type KindsOf<TValue> = [TValue] extends [never]
+    ? readonly string[]
+    : [TValue] extends [boolean]
+      ? 'boolean'
+      : [TValue] extends [number]
+        ? 'number'
+        : [TValue] extends [string]
+          ? 'string' | readonly string[]
+          : never;
 
 /**
  * The filters that travel in the URL, by name, each with a kind that fits its own type.
