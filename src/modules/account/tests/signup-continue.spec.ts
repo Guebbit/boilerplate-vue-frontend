@@ -100,7 +100,7 @@ describe('Signup — where the new account lands', () => {
         currentQuery = { continue: '/en/products/p1' };
 
         return signUp().then(() => {
-            expect(pushSpy).toHaveBeenCalledWith({ path: '/en/products/p1' });
+            expect(pushSpy).toHaveBeenCalledWith('/en/products/p1');
         });
     });
 

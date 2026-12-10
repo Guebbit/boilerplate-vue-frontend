@@ -52,7 +52,8 @@ export const usePostLoginRedirect = () => {
         const continueTo = isSameOriginPath(route.query.continue)
             ? route.query.continue
             : undefined;
-        if (continueTo) return router.push({ path: continueTo });
+        // A string, not `{ path }`: the router reads the query and hash out of a string only.
+        if (continueTo) return router.push(continueTo);
 
         const saved = useAccountProfileStore().profile?.locale;
         const target =

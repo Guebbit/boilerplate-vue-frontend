@@ -142,6 +142,17 @@ describe('Authentication', () => {
             cy.url().should('include', '/login');
         });
 
+        it('returns to a guarded deep link, its query included, after signing in', () => {
+            cy.clearCookies();
+            cy.visit('/en/notes?page=2');
+            cy.url().should('include', '/login');
+
+            signInAsAdmin();
+
+            cy.location('pathname').should('eq', '/en/notes');
+            cy.location('search').should('eq', '?page=2');
+        });
+
         it('redirects an authenticated user away from the login page', () => {
             cy.loginAs('user');
             cy.visit('/en/login');

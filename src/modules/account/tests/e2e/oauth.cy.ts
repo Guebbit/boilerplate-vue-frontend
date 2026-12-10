@@ -53,6 +53,16 @@ describe('Social login (OAuth)', () => {
         cy.get('[data-test=verify-banner]').should('not.exist');
     });
 
+    it('returns to the page asked for, its query included, after a provider sign-in', () => {
+        cy.skipUnlessDemo();
+
+        cy.visit(`/en/login?continue=${encodeURIComponent('/en/profile?y=1')}`);
+        cy.get('[data-test=oauth-fake]').should('exist').click();
+
+        cy.location('pathname').should('eq', '/en/profile');
+        cy.location('search').should('eq', '?y=1');
+    });
+
     /*
      * Pre-account-takeover. Whoever typed the password first does not own the address until they
      * prove it, so the provider's word alone must not hand the account over: otherwise the

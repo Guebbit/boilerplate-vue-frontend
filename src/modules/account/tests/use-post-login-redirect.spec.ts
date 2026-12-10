@@ -62,7 +62,7 @@ describe('redirectAfterLogin', () => {
         return usePostLoginRedirect()
             .redirectAfterLogin()
             .then(() => {
-                expect(push).toHaveBeenCalledWith({ path: '/cart' });
+                expect(push).toHaveBeenCalledWith('/cart');
                 expect(changeLanguageMock).not.toHaveBeenCalled();
             });
     });
@@ -120,10 +120,36 @@ describe('redirectAfterLogin', () => {
         return usePostLoginRedirect()
             .redirectAfterLogin()
             .then(() => {
-                expect(push).toHaveBeenCalledWith({ path: '/it/cart' });
+                expect(push).toHaveBeenCalledWith('/it/cart');
                 expect(changeLanguageMock).not.toHaveBeenCalled();
             });
     });
+
+    it.each(['/en/notes?page=2#top', "/products?q=o'neil", '/products#top'])(
+        'keeps the query and hash of the continue path %s',
+        (target) => {
+            currentRoute.query = { continue: target };
+
+            return usePostLoginRedirect()
+                .redirectAfterLogin()
+                .then(() => {
+                    expect(push).toHaveBeenCalledWith(target);
+                });
+        }
+    );
+
+    it.each(['/..//evil.example', '/%2e%2e//evil.example', '/a/../..//evil.example'])(
+        'falls back to Home for the dot-segment continue %s',
+        (target) => {
+            currentRoute.query = { continue: target };
+
+            return usePostLoginRedirect()
+                .redirectAfterLogin()
+                .then(() => {
+                    expect(push).toHaveBeenCalledWith(expect.objectContaining({ name: 'Home' }));
+                });
+        }
+    );
 
     it('falls back to Home for a repeated continue param (an array, not a string)', () => {
         currentRoute.query = { continue: ['/cart', '/checkout'] };
