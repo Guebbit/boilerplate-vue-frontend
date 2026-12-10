@@ -61,9 +61,12 @@ describe('PrivacyPage', () => {
 
         return flushPromises().then(() => {
             const html = wrapper.html();
-            expect(html.indexOf('data-test="legal-placeholder"')).toBeLessThan(
-                html.indexOf('data-test="operator-identity"')
-            );
+            const placeholderAt = html.indexOf('data-test="legal-placeholder"');
+            const operatorAt = html.indexOf('data-test="operator-identity"');
+            // `indexOf` is -1 for a missing box, which would also sort "before".
+            expect(placeholderAt).toBeGreaterThanOrEqual(0);
+            expect(operatorAt).toBeGreaterThanOrEqual(0);
+            expect(placeholderAt).toBeLessThan(operatorAt);
             expect(wrapper.find('[data-test="privacy-scope"]').exists()).toBe(false);
         });
     });

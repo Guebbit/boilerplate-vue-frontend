@@ -55,17 +55,17 @@ describe('Error page', () => {
 
     it("translates a message that looks like this app's own i18n key", () =>
         mountError({ message: 'error-page.not-found' }).then((wrapper) => {
-            expect(wrapper.text()).not.toContain('error-page.not-found');
+            expect(wrapper.text()).toContain('Page not found');
         }));
 
     it('folds free-form router text into the generic message, never showing it verbatim', () =>
         mountError({ message: 'Network Error: fetch failed' }).then((wrapper) => {
-            expect(wrapper.text()).not.toContain('Network Error: fetch failed');
+            expect(wrapper.text()).toContain('Unexpected error');
         }));
 
     it('shows the generic message when the router carried no message at all', () =>
         mountError({ status: '500' }).then((wrapper) => {
-            expect(wrapper.text().trim().length).toBeGreaterThan(0);
+            expect(wrapper.text()).toContain('Unexpected error');
         }));
 
     it('links back Home, under the current locale', () =>

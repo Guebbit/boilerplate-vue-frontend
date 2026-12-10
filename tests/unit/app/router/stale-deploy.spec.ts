@@ -98,6 +98,8 @@ describe('recoverFromStaleDeploy', () => {
         target.fire();
         recoverFromStaleDeploy('/en/products', navigate, storage);
 
+        // With the mark cleared, only a flag left over from the first call could still reload.
+        clearStaleDeployMark(storage);
         expect(recoverFromStaleDeploy('/en/other', navigate, storage)).toBe(false);
         expect(navigate).not.toHaveBeenCalled();
     });

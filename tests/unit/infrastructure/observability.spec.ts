@@ -259,10 +259,12 @@ describe('useObservabilityStore', () => {
 
         it('swallows a failed send: a lost count costs the visitor nothing', async () => {
             const store = readyStore();
-            globalThis.umami = { track: vi.fn(() => Promise.reject(new Error('offline'))) };
+            // A plain function, not `vi.fn`: a spy follows its returned promise and so marks the rejection handled.
+            globalThis.umami = { track: () => Promise.reject(new Error('offline')) };
 
             expect(() => store.trackUmamiEvent('products_searched')).not.toThrow();
-            await Promise.resolve();
+            // One macrotask: a send with no `.catch` becomes an unhandled rejection, which fails the run.
+            await new Promise((resolve) => setTimeout(resolve, 0));
         });
     });
 

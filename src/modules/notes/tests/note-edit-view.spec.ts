@@ -178,7 +178,9 @@ describe('NoteEdit', () => {
             .then(() => wrapper.get('form').trigger('submit'))
             .then(flushPromises)
             .then(() => {
-                expect(wrapper.find('[data-test=note-edit-form-error]').exists()).toBe(true);
+                expect(wrapper.get('[data-test=note-edit-form-error]').text()).toContain(
+                    'Someone else changed this'
+                );
                 return wrapper.get('[data-test=note-reload-latest]').trigger('click');
             })
             .then(flushPromises)

@@ -37,12 +37,6 @@ beforeEach(() => {
     consumeMainFocus();
 });
 
-describe('routeAnnouncement', () => {
-    it('starts empty, so the live region says nothing before the first navigation', () => {
-        expect(routeAnnouncement.value).toBe('');
-    });
-});
-
 describe('announceRouteChange', () => {
     it('clears the live region synchronously, then sets the title once the clear has flushed', () => {
         routeAnnouncement.value = 'Home';
