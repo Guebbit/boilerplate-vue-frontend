@@ -4,9 +4,10 @@
  * closes), sent as the bearer on every request, never in a query string or a `VITE_` variable.
  * There is no sign-out, no refresh and no idle clock: the key either works or the first 401 drops it.
  *
- * @see boilerplate-node-backend/docs/modules/admin-key.md
+ * @see docs/modules/admin-key.md#what-it-does
  */
 import { ref } from 'vue';
+import { checkAdminKey } from '@api';
 import { ERROR_CODES } from '@api/error-codes';
 import { BROWSER_STORAGE_NAME } from '@/infrastructure/browser-storage.ts';
 import { getFirstApiError } from '@/infrastructure/http/envelope.ts';
@@ -48,6 +49,17 @@ const identify = (): void => {
 };
 
 /**
+ * Asks the server whether it accepts a typed key, before the key is kept. The key is not stored
+ * yet, so it goes on this one request by hand.
+ *
+ * @param key - the shared admin key, as typed
+ * @returns A promise that resolves on a 204 and rejects with the problem otherwise (a 401 for a
+ *  key the server does not know).
+ */
+export const checkKey = (key: string) =>
+    checkAdminKey({ headers: { Authorization: `Bearer ${key}` } });
+
+/**
  * Keeps a key the visitor typed, and tells the shell.
  *
  * @param key - the shared admin key
@@ -86,11 +98,14 @@ export const adminKeySession: SessionCredential = {
      * The shell hands every failed request here, not only a 401. A 401 means the server refused
      * this key: forget it, and let the shell send the visitor back to the key screen. Any other
      * failure is the request's own and leaves the key alone, and so is a 401 that asks for a
-     * step-up (`REAUTH_REQUIRED`): the key is fine, the request wanted more proof.
+     * step-up (`REAUTH_REQUIRED`): the key is fine, the request wanted more proof. With no key
+     * held there is nothing to forget and no session to expire: the 401 is the key screen's own
+     * check of a typed key, which it answers on the field.
      */
     onUnauthorized: (error, body) => {
         if (
             error.response?.status !== 401 ||
+            adminKey.value === undefined ||
             getFirstApiError(body)?.code === ERROR_CODES.REAUTH_REQUIRED
         )
             return Promise.resolve(onResponseReject(error));
