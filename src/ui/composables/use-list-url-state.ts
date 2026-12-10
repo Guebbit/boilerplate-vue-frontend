@@ -11,6 +11,7 @@ import { watch } from 'vue';
 import type { Ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { LocationQuery, LocationQueryValue } from 'vue-router';
+import type { AllOptional } from '@/ui/types.ts';
 
 /**
  * How one filter travels in the query string: a plain string, a number, a `true`/`false`, or one
@@ -20,17 +21,43 @@ import type { LocationQuery, LocationQueryValue } from 'vue-router';
 export type UrlParameterKind = 'string' | 'number' | 'boolean' | readonly string[];
 
 /**
+ * The kinds a filter of type `TValue` can travel as: a number as `number`, a boolean as `boolean`, a
+ * string as `string` or as one of a closed set. Anything else has no honest string form. A field
+ * typed `never` (the contract declares no value for it in this build) takes a closed set too, so a
+ * caller that lists the values a build may add still compiles where there are none.
+ */
+type KindsOf<TValue> = [TValue] extends [never]
+    ? readonly string[]
+    : [TValue] extends [boolean]
+      ? 'boolean'
+      : [TValue] extends [number]
+        ? 'number'
+        : [TValue] extends [string]
+          ? 'string' | readonly string[]
+          : never;
+
+/**
+ * The filters that travel in the URL, by name, each with a kind that fits its own type.
+ */
+export type ParametersOf<TFilters> = {
+    [K in keyof TFilters & string]?: KindsOf<NonNullable<TFilters[K]>>;
+};
+
+/**
  * What a list page declares: its refs, and which of its filters live in the URL.
  */
 export interface ListUrlStateOptions<TFilters extends object> {
-    /** The store's live filters. */
-    filters: Ref<TFilters>;
+    /**
+     * The store's live filters. Every field must be optional ({@link AllOptional}): hydration
+     * builds the filters from the URL's own keys, so any subset of them must be a valid `TFilters`.
+     */
+    filters: Ref<TFilters> & Ref<AllOptional<TFilters>>;
     /** The store's current page, 1-based. */
     page: Ref<number>;
     /** The store's page size, when the page lets the visitor change it. */
     pageSize?: Ref<number>;
     /** The filters that travel in the URL, by name. A filter not listed here never does. */
-    params: Partial<Record<keyof TFilters & string, UrlParameterKind>>;
+    params: ParametersOf<TFilters>;
     /**
      * Prepended (as `<prefix>-`) to every query key this list owns, so two lists on one screen
      * keep separate state in the one query string. Absent for a page with a single list.
@@ -131,8 +158,13 @@ export const useListUrlState = <TFilters extends object>(
                 raw === undefined || kind === undefined ? undefined : parseUrlParameter(raw, kind);
             if (value !== undefined) next[name] = value;
         }
-        // `TFilters` is a search-filter shape: every field optional, so a subset of its keys is a `TFilters`.
-        options.filters.value = next as TFilters;
+        /**
+         * Narrows `Record<string, unknown>` to `TFilters`: `next` holds only keys of `params`, each
+         * parsed as the kind `ParametersOf` tied to its field's type, and `AllOptional` makes any such
+         * subset a `TFilters`. `sync` reads back through the same two checks.
+         */
+        const filters: Ref<TFilters> = options.filters;
+        filters.value = next as TFilters;
         // Size first: the toolkit resets the page to 1 the moment the size changes.
         const size = positiveInteger(firstOf(query[keyOf('pageSize')]));
         if (options.pageSize && size !== undefined) options.pageSize.value = size;

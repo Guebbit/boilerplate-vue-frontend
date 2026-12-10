@@ -100,14 +100,14 @@ export const dark = {
         'surface-variant': '#232936',
         'on-surface-variant': '#aab4c8',
         /**
-         * Lighter than the #ef5350 it replaces: on its own 12% tonal wash over the dark
-         * surface that measured about 4.0:1, this 5.9:1. The other three already pass.
+         * A light red: on its own 12% tonal wash over the dark surface a darker one (#ef5350)
+         * measures about 4.0:1, this 5.9:1. The other three already pass.
          */
         error: '#ff8a80',
         success: '#66bb6a',
         warning: '#ffb74d',
         info: '#4fc3f7',
-        // The cyan that was the focus ring before it became a token; 9:1 on the dark surface.
+        // The cyan focus ring; 9:1 on the dark surface.
         focus: '#26c6da',
         // Light enough to pass AA against the dark surface — see the light theme for why.
         link: '#ffb74d'

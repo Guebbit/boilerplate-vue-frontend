@@ -34,6 +34,8 @@ interface Scenario {
     requiresReauth: boolean;
     /** When set, `/checkout` waits for it before answering: a challenge still on the wire. */
     hold?: Promise<undefined>;
+    /** When set, the replay (the second `/checkout` call) fails with this status instead of answering. */
+    replayStatus?: number;
 }
 
 /** Every request the stub server has seen, in order. */
@@ -63,8 +65,19 @@ const handlers = [
     http.post(`${API}/checkout`, ({ request }) => {
         const authorization = request.headers.get('authorization') ?? undefined;
         requestLog.push({ route: 'POST /checkout', authorization });
-        const answer = () =>
-            scenario.requiresReauth ? reauthRequired() : HttpResponse.json({ orderId: 'o1' });
+        const isReplay = requestLog.filter((r) => r.route === 'POST /checkout').length > 1;
+        const answer = () => {
+            if (isReplay && scenario.replayStatus)
+                return HttpResponse.json(
+                    aProblem(scenario.replayStatus, [
+                        { code: 'REPLAY_FAILED', message: 'no', details: { field: 'email' } }
+                    ]),
+                    { status: scenario.replayStatus }
+                );
+            return scenario.requiresReauth
+                ? reauthRequired()
+                : HttpResponse.json({ orderId: 'o1' });
+        };
         return scenario.hold ? scenario.hold.then(answer) : answer();
     }),
     // A route that refuses everyone with a plain 401: nothing to step up, nothing to refresh.
@@ -232,6 +245,29 @@ describe('the REAUTH_REQUIRED step-up flow', () => {
                     expect(timesRequested()).toBe(1);
                 });
         }));
+
+    /**
+     * The person proved who they are; the write then failed for its OWN reason. That reason, not
+     * the old "re-authenticate" 401, is what the caller must see.
+     */
+    it.each([422, 503])("rejects with the replay's own %i, not the old REAUTH_REQUIRED", (status) =>
+        loadHttp().then(({ orvalMutator }) => {
+            scenario.replayStatus = status;
+            const pending = orvalMutator({ url: '/checkout', method: 'POST', data: {} });
+
+            return waitForPrompt()
+                .then(() => {
+                    useReauthPromptStore().resolveStepUp();
+                    return expect(pending).rejects.toMatchObject({
+                        status,
+                        errors: [{ code: 'REPLAY_FAILED', field: 'email' }]
+                    });
+                })
+                .then(() => {
+                    expect(timesRequested()).toBe(2);
+                });
+        })
+    );
 
     it('does not retry a second time when the replay still demands a fresh session', () =>
         loadHttp().then(({ orvalMutator }) => {

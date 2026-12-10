@@ -44,9 +44,10 @@ export const useServerSort = <TFilters extends { sort?: string }>({
      * the request carry no empty `sort=`.
      */
     const write = (csv: string | undefined) => {
-        const { sort: _previous, ...rest } = filters.value;
-        // `rest` is the filters minus one optional key, so it is still a `TFilters`.
-        filters.value = (csv === undefined ? rest : { ...rest, sort: csv }) as TFilters;
+        const next = { ...filters.value };
+        if (csv === undefined) delete next.sort;
+        else next.sort = csv;
+        filters.value = next;
         void apply();
     };
 

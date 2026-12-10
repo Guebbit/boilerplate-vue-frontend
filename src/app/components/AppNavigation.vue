@@ -122,8 +122,8 @@ watch(drawer, (isOpen) => {
                 ?.focus();
             return;
         }
-        const element = hamburger.value?.$el as HTMLElement | undefined;
-        element?.focus();
+        const element: unknown = hamburger.value?.$el;
+        if (element instanceof HTMLElement) element.focus();
     });
 });
 

@@ -62,9 +62,10 @@ const methodsOf = (details: unknown): readonly string[] => {
  * Response error interceptor for the step-up flow.
  *
  * @param error - Axios error that triggered the interceptor.
- * @returns The replayed request's response once a fresh session exists; the credential's
- *  answer (refresh-and-retry) for every other 401; the normalized rejection when the visitor
- *  closes the prompt without re-proving their password.
+ * @returns The replayed request's response once a fresh session exists; the replay's own
+ *  rejection when it fails for another reason (its field error, conflict, rate limit or 5xx); the
+ *  credential's answer (refresh-and-retry) for every other 401; the normalized rejection when the
+ *  visitor closes the prompt without re-proving their password.
  */
 export const onResponseRejectWithStepUp = (
     error: AxiosError<AxiosResponseErrorData, AxiosResponseErrorBody>
@@ -89,17 +90,21 @@ export const onResponseRejectWithStepUp = (
              */
             if (hasAskerLeft(originalRequest)) return onResponseReject(error);
             demandedMethods = methodsOf(details);
-            return requestFreshSession()
-                .then(() => {
-                    // Falls to the `.catch` below, which answers with this request's own 401.
-                    if (hasAskerLeft(originalRequest)) throw error;
-                    const replay: AxiosRequestConfigWithRetry = {
-                        ...originalRequest,
-                        _steppedUp: true
-                    };
-                    return instance.request(replay);
-                })
-                .catch(() => onResponseReject(error));
+            return (
+                requestFreshSession()
+                    // A prompt closed without a fresh session: this request's own 401 answers it.
+                    .catch(() => onResponseReject(error))
+                    // `onResponseReject` never resolves (`Promise<never>`), so only a fresh session reaches here.
+                    .then(() => {
+                        // The person who asked left while the prompt was open: same answer, no replay.
+                        if (hasAskerLeft(originalRequest)) return onResponseReject(error);
+                        const replay: AxiosRequestConfigWithRetry = {
+                            ...originalRequest,
+                            _steppedUp: true
+                        };
+                        return instance.request(replay);
+                    })
+            );
         }
 
         return sessionCredential()?.onUnauthorized(error, body) ?? onResponseReject(error);

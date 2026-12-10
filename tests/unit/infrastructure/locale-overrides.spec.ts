@@ -41,6 +41,15 @@ const {
 /** The shared i18n instance and its language list. */
 const { i18n, supportedLanguages } = await import('@/i18n');
 
+/** The logger the fetchers report to, from the same module registry as the code under test. */
+const { logger } = await import('@/infrastructure/utils/logger.ts');
+
+/** What the fetchers said, so a case can tell a quiet answer from a reported one. */
+let warned: ReturnType<typeof vi.spyOn>;
+
+/** The rejection a call to the API gets when it answers `status`. */
+const answeredWith = (status: number) => ({ status, errors: [] });
+
 /** `supportedLanguages` is module state shared with the app-wide instance. */
 let snapshot: string[] = [];
 
@@ -98,6 +107,7 @@ const registerFakeSource = () =>
 
 beforeEach(() => {
     vi.clearAllMocks();
+    warned = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
     registerFakeSource();
     snapshot = [...supportedLanguages];
     getLocalesMock.mockResolvedValue(
@@ -192,9 +202,31 @@ describe('fetchRemoteLocales', () => {
         return expect(fetchRemoteLocales()).resolves.toEqual(['en']);
     });
 
-    it('returns an empty list when the API is unreachable', () => {
+    it('returns an empty list, and says so, when the API is unreachable', () => {
         getLocalesMock.mockRejectedValue(new Error('network down'));
-        return expect(fetchRemoteLocales()).resolves.toEqual([]);
+        return expect(fetchRemoteLocales())
+            .resolves.toEqual([])
+            .then(() => {
+                expect(warned).toHaveBeenCalledOnce();
+            });
+    });
+
+    it('says so again on every call, so a persistent outage stays visible', () => {
+        getLocalesMock.mockRejectedValue(answeredWith(503));
+        return fetchRemoteLocales()
+            .then(() => fetchRemoteLocales())
+            .then(() => {
+                expect(warned).toHaveBeenCalledTimes(2);
+            });
+    });
+
+    it('stays quiet when an older API has no such route (404)', () => {
+        getLocalesMock.mockRejectedValue(answeredWith(404));
+        return expect(fetchRemoteLocales())
+            .resolves.toEqual([])
+            .then(() => {
+                expect(warned).not.toHaveBeenCalled();
+            });
     });
 
     /**
@@ -251,9 +283,25 @@ describe('fetchLocaleOverrides', () => {
             });
     });
 
-    it('returns nothing rather than rejecting when the fetch fails', () => {
+    it('returns nothing rather than rejecting when the fetch fails, and says so', () => {
         getLocaleMessagesMock.mockRejectedValue(new Error('network down'));
-        return expect(fetchLocaleOverrides('it')).resolves.toEqual({});
+        return expect(fetchLocaleOverrides('it'))
+            .resolves.toEqual({})
+            .then(() => {
+                expect(warned).toHaveBeenCalledWith(
+                    expect.stringContaining('it'),
+                    expect.any(Error)
+                );
+            });
+    });
+
+    it('stays quiet on a 404: nothing has been edited for that language', () => {
+        getLocaleMessagesMock.mockRejectedValue(answeredWith(404));
+        return expect(fetchLocaleOverrides('it'))
+            .resolves.toEqual({})
+            .then(() => {
+                expect(warned).not.toHaveBeenCalled();
+            });
     });
 
     /**
@@ -554,5 +602,19 @@ describe('refreshRunningLocale', () => {
     it('never rejects when the overrides cannot be fetched', () => {
         getLocaleMessagesMock.mockRejectedValue(new Error('network down'));
         return expect(refreshRunningLocale('it')).resolves.toBeUndefined();
+    });
+
+    it('resolves, and says so, when registering the dictionary fails', () => {
+        vi.spyOn(i18n.global, 'setLocaleMessage').mockImplementationOnce(() => {
+            throw new Error('registry down');
+        });
+        return expect(refreshRunningLocale('it'))
+            .resolves.toBeUndefined()
+            .then(() => {
+                expect(warned).toHaveBeenCalledWith(
+                    expect.stringContaining('it'),
+                    expect.any(Error)
+                );
+            });
     });
 });

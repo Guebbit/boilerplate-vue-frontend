@@ -1,8 +1,7 @@
 /**
  * @module
- * This app's one Axios wiring for `@guebbit/vue-toolkit`'s upload-progress tracker —
- * repeated identically across every form that submits a picked file (avatar, product image),
- * until this composable was the one place it lived.
+ * This app's one Axios wiring for `@guebbit/vue-toolkit`'s upload-progress tracker, shared by
+ * every form that submits a picked file.
  */
 import { useUploadProgress as useToolkitUploadProgress } from '@guebbit/vue-toolkit';
 import type { Ref } from 'vue';

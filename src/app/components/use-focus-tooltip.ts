@@ -59,7 +59,8 @@ export const useFocusTooltip = (): FocusTooltip => {
         tooltipOpen,
         canHover: useMediaQuery('(hover: hover)'),
         openTooltipOnRealFocus: (event) => {
-            if ((event.target as HTMLElement).matches(':focus-visible')) tooltipOpen.value = true;
+            if (event.target instanceof Element && event.target.matches(':focus-visible'))
+                tooltipOpen.value = true;
         },
         closeTooltip: () => {
             // `setTimeout` 0: after the blur/focus pair has finished moving focus (see above).

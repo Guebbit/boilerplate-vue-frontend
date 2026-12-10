@@ -22,6 +22,7 @@ import * as schemas from '@api/schemas';
 import { contractResponse } from '../../../support/unit/orval-fixture-schema.ts';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import type { RouteLocationNormalized } from 'vue-router';
+import { logger } from '@/infrastructure/utils/logger.ts';
 
 /** Mutable so individual tests can decide what is supported / already loaded. */
 const i18nState = {
@@ -145,9 +146,12 @@ describe('fetchLanguageApi', () => {
      * key by key rather than all-or-nothing.
      */
     it('is the overrides alone when this build bundles no dictionary for the locale', () => {
+        const warned = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
         return fetchLanguageApi('es').then((result) => {
             expect(result).toEqual(['es', { greeting: 'from-the-database' }]);
             expect(getLocaleMessagesMock).toHaveBeenCalledWith('es');
+            // Not a fault: an admin-added language has no file by design.
+            expect(warned).not.toHaveBeenCalled();
         });
     });
 
@@ -286,6 +290,11 @@ describe('localeChoice', () => {
             });
         });
     });
+
+    it('redirects a repeated :locale param to the default rather than reading it as a tag', () =>
+        localeChoice(routeTo({ params: { locale: ['en', 'it'] } })).then((result) => {
+            expect(result).toEqual({ name: 'home', params: { locale: 'en' }, query: {} });
+        }));
 
     it('does not activate any language while redirecting', () => {
         i18nState.supportedLanguages = ['en'];

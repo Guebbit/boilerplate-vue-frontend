@@ -73,6 +73,18 @@ export const isReportOnly = (): boolean =>
     import.meta.env.PROD && import.meta.env.VITE_CONTRACT_THROW !== 'true';
 
 /**
+ * One bullet per Zod issue, for a `[contract]` diagnostic: every issue, not just the first, since
+ * one bad payload usually means several fields drifted.
+ *
+ * @param issues - `error.issues` of a failed `safeParse`.
+ * @returns `  - <path>: <message>` lines joined by newlines; `(root)` names an issue on the value itself.
+ */
+export const formatContractIssues = (
+    issues: readonly { path: readonly PropertyKey[]; message: string }[]
+): string =>
+    issues.map((issue) => `  - ${issue.path.join('.') || '(root)'}: ${issue.message}`).join('\n');
+
+/**
  * Parses a response body through the schema matching its request, rejecting on a mismatch.
  *
  * An unmapped route fails open — logged, not thrown — because a gap in the map means the map is
@@ -135,10 +147,7 @@ export const validateResponseAgainstContract = (
     const result = schema.safeParse(data);
     if (result.success) return;
 
-    // Every issue, not just the first: one bad response usually means several fields drifted.
-    const issues = result.error.issues
-        .map((issue) => `  - ${issue.path.join('.') || '(root)'}: ${issue.message}`)
-        .join('\n');
+    const issues = formatContractIssues(result.error.issues);
     const diagnostic = `[contract] response for ${(config.method ?? 'GET').toUpperCase()} ${config.url ?? '(no url)'} ${CONTRACT_MISMATCH_TEXT} OpenAPI schema:\n${issues}`;
     useObservabilityStore().captureException(new Error(diagnostic));
 
@@ -196,9 +205,7 @@ export const validateRequestAgainstContract = (config: AxiosRequestConfig): void
     const result = schema.safeParse(config.data);
     if (result.success) return;
 
-    const issues = result.error.issues
-        .map((issue) => `  - ${issue.path.join('.') || '(root)'}: ${issue.message}`)
-        .join('\n');
+    const issues = formatContractIssues(result.error.issues);
     const diagnostic = `[contract] request body for ${(config.method ?? 'GET').toUpperCase()} ${config.url ?? '(no url)'} ${CONTRACT_MISMATCH_TEXT} OpenAPI schema:\n${issues}`;
     useObservabilityStore().captureException(new Error(diagnostic));
 

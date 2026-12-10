@@ -12,6 +12,8 @@
 
 import { reactive } from 'vue';
 import { runtimeValue } from '@/infrastructure/runtime-config';
+import { absentIs } from '@/infrastructure/utils/errors.ts';
+import { logger } from '@/infrastructure/utils/logger.ts';
 import {
     loadBundledDictionary,
     localeDirections,
@@ -201,31 +203,20 @@ const readRemoteLocales = (): Promise<RemoteLocales> =>
                 keep: [response.default, response.fallback]
             };
         })
-        .catch((): RemoteLocales => NO_REMOTE_LOCALES);
+        .catch((error: unknown): RemoteLocales => {
+            // An API without the route answers 404: the normal state of an older backend, so quiet.
+            if (!absentIs(error, 404)) logger.warn('[locales] the language manifest failed', error);
+            return NO_REMOTE_LOCALES;
+        });
 
 /**
  * Languages the deployment offers, from the API's manifest.
  *
- * Every app is kept, and they answer different questions. A frontend app means a dictionary
- * can be downloaded for it; the backend app means the API has its own wording in it. A language
- * with only the backend app still belongs in the switcher — the UI falls back per key while the
- * API's messages arrive in its own wording — and a language with only a frontend app is the
- * opposite: the interface translates, the API answers in it, and the few messages it has no
- * wording for arrive in the default language.
+ * A language the deployment has SWITCHED OFF is left out, whatever else the manifest knows about
+ * it. The writing direction and native name of every language offered are recorded on the way
+ * past, into {@link localeDirections} and {@link localeNativeNames}.
  *
- * NEITHER IS CHECKED AGAINST THE OTHER, deliberately. This app can bundle `it.json` while the API
- * has no Italian at all, in which case the interface is Italian and the API's messages arrive in
- * its fallback. That inconsistency is a HUMAN decision — someone wanted the interface translated
- * and did not care about the backend's half — so nothing here prevents it or warns about it. If it
- * is ever wrong, it is wrong in a way only a person can judge.
- *
- * A language the deployment has SWITCHED OFF is left out of the result, whatever else the manifest knows
- * about it. {@link mergeRemoteLocales} is what also takes a bundled one away from the switcher.
- *
- * The writing direction and native name of every language offered are recorded on the way past,
- * into {@link localeDirections} and {@link localeNativeNames}: both are things the manifest knows
- * that the dictionary does not, and this is the only moment either is in hand.
- *
+ * @see docs/understand/i18n.md#two-kinds-of-app-and-neither-is-checked-against-the-other
  * @returns The API's language tags, or an empty list when it cannot be reached. Never rejects.
  */
 export const fetchRemoteLocales = (): Promise<string[]> =>
@@ -242,7 +233,11 @@ export const fetchRemoteLocales = (): Promise<string[]> =>
  */
 export const fetchLocaleOverrides = (locale: string): Promise<TranslationDictionaries> =>
     (overridesSource?.getLocaleMessages(locale, localeApp()) ?? Promise.resolve({})).catch(
-        () => ({})
+        (error: unknown): TranslationDictionaries => {
+            if (!absentIs(error, 404))
+                logger.warn(`[locales] overrides for ${locale} failed`, error);
+            return {};
+        }
     );
 
 /**
@@ -320,4 +315,6 @@ export const refreshRunningLocale = (locale: string): Promise<void> =>
     Promise.all([loadBundledDictionary(locale), fetchLocaleOverrides(locale)])
         .then(([bundled, overrides]) => updateLocale(locale, mergeDictionaries(bundled, overrides)))
         .then(() => undefined)
-        .catch(() => undefined);
+        .catch((error: unknown): undefined => {
+            logger.warn(`[locales] refreshing ${locale} failed`, error);
+        });
