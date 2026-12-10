@@ -128,7 +128,8 @@ flowchart LR
 - A malformed value or an empty slice exits non-zero instead of passing having run nothing.
 - The antibot run is a matrix entry in both session modes: the cookie leg has its own antibot failures, and a jwt-only entry would hide them.
 - Every slice of one push must see the same sibling commit, or two slices compute different splits and a spec runs twice or never. `resolve-backend` runs `git ls-remote` once and each slice checks out that sha.
-- `N` (5) is written twice in the workflow, in the `shard` list and in `E2E_SLICE`; change both. Size it from one uncontended measured run, aiming at ~30 min per slice under the 45 min limit.
+- The matrix is built by `detect-specs` from the files on disk, not typed per tier: modes are `jwt`, plus `cookie` when the `account` module is in the tree; `N` is 5 with an `account` module and 1 without (the one job runs every slice itself, `E2E_SLICE` blank); an `antibot` entry per mode exists when a `*.antibot.cy.ts` does. A tier with `account` and an antibot spec gets 12 jobs, the empty tier 1. The nightly's `plan` job reads the same files (`e2e-live.yml`), and its antibot entry stays `jwt`.
+- `N` (5) is written once, in `detect-specs`. Size it from one uncontended measured run, aiming at ~30 min per slice under the 45 min limit.
 
 ## A red nightly tells someone
 

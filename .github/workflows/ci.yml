@@ -427,9 +427,10 @@ jobs:
                   echo "sha=${sha}" >> "$GITHUB_OUTPUT"
 
     detect-specs:
-        # Whether this tree has Cypress specs. One workflow file serves every tier, and a tree with none
-        # has no browser journey to run: the jobs that drive Cypress are SKIPPED there, not failed.
-        # `git ls-files` reads the index, so nothing but the checkout is needed.
+        # Whether this tree has Cypress specs, and how many e2e jobs it earns. One workflow file serves
+        # every tier, and a tree with none has no browser journey to run: the jobs that drive Cypress
+        # are SKIPPED there, not failed. `git ls-files` reads the index, so nothing but the checkout is
+        # needed.
         # docs/build/fork-tiers.md
         runs-on: ubuntu-latest
         timeout-minutes: 2
@@ -437,6 +438,7 @@ jobs:
             contents: read
         outputs:
             cypress: ${{ steps.detect.outputs.cypress }}
+            matrix: ${{ steps.detect.outputs.matrix }}
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -447,6 +449,24 @@ jobs:
               id: detect
               run: |
                   if git ls-files -- '*.cy.ts' | grep -q .; then echo "cypress=true" >> "$GITHUB_OUTPUT"; else echo "cypress=false" >> "$GITHUB_OUTPUT"; fi
+                  # The e2e matrix, read from the files on disk. `account` is what makes the cookie session
+                  # exist, so it adds a mode and the 5-way split its journeys need; without it the whole suite
+                  # is one slice (`slice` blank: the runner then runs every shard itself). An `antibot` entry
+                  # per mode exists where a `*.antibot.cy.ts` does. jwt+cookie x 5 + 2 antibot = 12 jobs.
+                  # `shard` is only the job's and its artifacts' name; `slice` is what E2E_SLICE takes.
+                  if git ls-files -- src/modules/account | grep -q .; then modes='jwt cookie'; total=5; else modes='jwt'; total=1; fi
+                  entries=''
+                  for mode in $modes; do
+                      for index in $(seq 1 "$total"); do
+                          if [ "$total" -eq 1 ]; then slice=''; else slice="${index}/${total}"; fi
+                          entries="${entries},{\"session-mode\":\"${mode}\",\"shard\":\"${index}\",\"slice\":\"${slice}\"}"
+                      done
+                      if git ls-files -- '*.antibot.cy.ts' | grep -q .; then
+                          entries="${entries},{\"session-mode\":\"${mode}\",\"shard\":\"antibot\",\"slice\":\"antibot\"}"
+                      fi
+                  done
+                  matrix="{\"include\":[${entries#,}]}"
+                  echo "matrix=${matrix}" >> "$GITHUB_OUTPUT"
 
     test-e2e:
         # Cypress against the paired backend's DEMO profile: the real API on an in-memory Mongo,
@@ -458,8 +478,10 @@ jobs:
         # as `check` above does — with its dependencies installed, since the demo profile
         # runs through tsx.
         #
-        # A matrix, ONE SLICE PER RUNNER: the whole suite on one 4-vCPU runner measured ~178 min of
-        # Cypress time against a 75-minute limit. `E2E_SLICE` tells the runner which slice it owns
+        # A matrix, ONE SLICE PER RUNNER where there are slices: the whole suite on one 4-vCPU runner
+        # measured ~178 min of Cypress time against a 75-minute limit. `detect-specs` builds it from the
+        # files on disk (the tier with no `account` module is one job: its few specs run whole, and
+        # `E2E_SLICE` stays blank). `E2E_SLICE` tells the runner which slice it owns
         # (docs/build/live-e2e.md#ci-slices). Two axes:
         #   - session-mode: `GET /account/session-config`. The backend boots with `NODE_SESSION_MODE`
         #     set to the value and the journeys read the same name, so both ways of staying signed
@@ -467,26 +489,19 @@ jobs:
         #   - shard: 1..5 of the balanced split, plus `antibot`, the specs that need the
         #     human-challenge provider on. Antibot runs in BOTH modes: the cookie leg has failures
         #     of its own there that a jwt-only entry would hide.
-        # The slice count (5) is also in `E2E_SLICE` below; change both. Size it from a measured run.
+        # The slice count (5) is in `detect-specs`; size it from a measured run.
         needs: [resolve-backend, detect-specs]
         if: needs.detect-specs.outputs.cypress == 'true'
         runs-on: ubuntu-latest
         timeout-minutes: 45
         strategy:
             fail-fast: false
-            matrix:
-                session-mode: [jwt, cookie]
-                shard: [1, 2, 3, 4, 5]
-                include:
-                    - shard: antibot
-                      session-mode: jwt
-                    - shard: antibot
-                      session-mode: cookie
+            matrix: ${{ fromJSON(needs.detect-specs.outputs.matrix) }}
         permissions:
             contents: read
         env:
             E2E_SESSION_MODE: ${{ matrix.session-mode }}
-            E2E_SLICE: ${{ matrix.shard == 'antibot' && 'antibot' || format('{0}/5', matrix.shard) }}
+            E2E_SLICE: ${{ matrix.slice }}
             # Where the backend checkout lands, and what scripts/pairing/paired-backend-path.ts resolves. Same
             # name and same value as e2e-live.yml, so the two e2e jobs describe one layout.
             BACKEND_PATH: .backend

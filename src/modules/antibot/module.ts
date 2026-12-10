@@ -5,6 +5,7 @@
  * privacy page's storage table.
  */
 import { defineAsyncComponent } from 'vue';
+import { publicConfig } from '@/infrastructure/config.ts';
 import { dictionary } from '@/kernel/registry';
 import type { AppModule } from '@/kernel/registry';
 
@@ -28,7 +29,15 @@ export default {
                           route: 'Signup',
                           routeOf: 'account'
                       },
-                      { text: 'Email policy and budgets: the rows below' },
+                      {
+                          text: 'Provider, budgets and email policy:',
+                          detail: () => {
+                              const config = publicConfig.value;
+                              return config
+                                  ? `${config.antibot.provider}; identity budgets always on; email policy: ${config.antibot.rungs.emailPolicy}`
+                                  : 'unknown: the API did not answer';
+                          }
+                      },
                       { text: 'The check itself', serverOnly: true }
                   ]
               }

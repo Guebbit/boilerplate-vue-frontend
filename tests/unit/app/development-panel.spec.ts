@@ -13,7 +13,7 @@ import DevelopmentPanel from '@/app/dev/DevelopmentPanel.vue';
 import { CORE_BLOCK } from '@/app/dev/core-functions.ts';
 import router from '@/app/router';
 import { i18n } from '@/i18n';
-import { loadConfig, resetConfig } from '@/infrastructure/config.ts';
+import { loadConfig, publicConfig, resetConfig } from '@/infrastructure/config.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import type { AppModule } from '@/kernel/registry';
 import vuetify from '@/ui/vuetify';
@@ -195,6 +195,45 @@ describe('the blocks', () => {
     });
 });
 
+describe('a line with a detail', () => {
+    /** A module whose one line shows the support address, as the public config tells it. */
+    const configured: AppModule = {
+        name: 'configured',
+        routes: [],
+        devBlocks: [
+            {
+                title: 'A configured block',
+                lines: [
+                    {
+                        text: 'Questions go to',
+                        detail: () => publicConfig.value?.supportEmail ?? 'not known yet'
+                    }
+                ]
+            }
+        ]
+    };
+
+    it('follows the public config once it loads, with no request of its own', async () => {
+        holder.modules = [...realModules, configured];
+        const panel = mountPanel();
+        const line = () => panel.get('[data-module=configured] [data-test=dev-detail]');
+        expect(line().text()).toBe('not known yet');
+
+        server.use(http.get('*/config', () => HttpResponse.json(configAnswer())));
+        await loadConfig();
+        await flushPromises();
+
+        expect(line().text()).toBe('support@example.com');
+        expect(requested).toEqual(['/config']);
+    });
+
+    it('draws no detail for a line that has none', () => {
+        holder.modules = [];
+
+        expect(mountPanel().find('[data-test=dev-detail]').exists()).toBe(false);
+    });
+});
+
 describe('the links follow the menu rule', () => {
     it('offers a guest the sign-in and no staff or signed-in screen', () => {
         const panel = mountPanel();
@@ -235,25 +274,6 @@ describe('the links follow the menu rule', () => {
 });
 
 describe('the services', () => {
-    it('says the config is unknown, and asks for nothing, when the API did not answer', () => {
-        const panel = mountPanel();
-
-        expect(panel.get('[data-service=session]').text()).toContain('unknown');
-        expect(panel.get('[data-service=human-check]').text()).toContain('unknown');
-        expect(requested).toEqual([]);
-    });
-
-    it('prints what the public config holds', async () => {
-        server.use(http.get('*/config', () => HttpResponse.json(configAnswer())));
-        await loadConfig();
-
-        const panel = mountPanel();
-
-        expect(panel.get('[data-service=session]').text()).toContain('mode: jwt');
-        expect(panel.get('[data-service=human-check]').text()).toContain('provider: none');
-        expect(panel.get('[data-service=human-check]').text()).toContain('email policy: off');
-    });
-
     it('links the API health routes', () => {
         const hrefs = mountPanel()
             .findAll('[data-service=api] a')

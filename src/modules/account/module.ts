@@ -14,6 +14,7 @@ import { onUnauthorized } from './session-refresh';
 import { persistLocalePreference } from './locale-preference';
 import routes from './routes';
 import { staticPageRouteName } from '@/infrastructure/static-pages.ts';
+import { publicConfig } from '@/infrastructure/config.ts';
 
 /**
  * The slot this module owns: the Terms page's list of what the operator must still write.
@@ -102,6 +103,11 @@ export default {
                           text: 'Erase inactive or deleted accounts, forget old emails: scheduled jobs',
                           route: 'Admin',
                           routeOf: 'observability'
+                      },
+                      {
+                          text: 'How sessions are kept:',
+                          detail: () =>
+                              publicConfig.value?.session.mode ?? 'unknown: the API did not answer'
                       },
                       { text: 'Mails and request budgets', serverOnly: true }
                   ]

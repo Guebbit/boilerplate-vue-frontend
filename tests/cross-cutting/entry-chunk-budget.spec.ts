@@ -160,10 +160,18 @@ describe('entry chunk budget', () => {
         // Canary: the vitest run is a development one, so every module's block is declared here;
         // a list that came out empty would pass on nothing. The first line's text, not the title:
         // a title can be a common word ('Languages') that the app's own dictionaries also hold.
-        const texts = enabledModules.flatMap(({ devBlocks }) =>
-            (devBlocks ?? []).flatMap(({ lines }) => lines.slice(0, 1).map(({ text }) => text))
-        );
+        // A line's `detail` is read too: it is development text just the same, and the function
+        // is declared in the module, so its string would sit in the entry chunk if the guard slipped.
+        const texts = enabledModules
+            .flatMap(({ devBlocks }) => devBlocks ?? [])
+            .flatMap(({ lines }) => [
+                ...lines.slice(0, 1).map(({ text }) => text),
+                ...lines.flatMap(({ detail }) => (detail ? [detail()] : []))
+            ]);
         expect(texts.length).toBeGreaterThan(0);
+        // A `detail` is read with no config loaded, so it is the module's own fallback sentence. A
+        // short one ('jwt') would match unrelated code and fail for the wrong reason.
+        expect(texts.filter((text) => text.length < 12)).toEqual([]);
 
         // Scripts only: a source map carries the original source text, folded or not.
         const built = readdirSync(assets)

@@ -5,7 +5,7 @@
  * it, and the local services around it. `Home.vue` loads it, and each module declares its `devBlocks`,
  * only in development, so a production build carries neither this file nor its data.
  *
- * Reads, never asks: the registry, the router, the session and the public config the app already
+ * Reads, never asks: the registry, the router and the session the app already
  * holds. A link follows the menu's rule (`router.hasRoute` and `canAccess`), so a refused line
  * says why instead of bouncing.
  *
@@ -18,7 +18,6 @@ import { Star } from 'lucide-vue-next';
 import AppNavPinnedButton from '@/app/components/AppNavPinnedButton.vue';
 import { CORE_BLOCK } from '@/app/dev/core-functions.ts';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
-import { publicConfig } from '@/infrastructure/config.ts';
 import { readUmamiConfig } from '@/infrastructure/observability/config.ts';
 import { readApiUrl } from '@/infrastructure/runtime-config.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
@@ -37,7 +36,6 @@ const TEXT = {
     moreRights: 'sign in with more rights',
     docs: 'Docs:',
     services: 'Local services',
-    unknown: 'unknown: the API did not answer',
     sameOrigin: 'same origin',
     sample: 'Sample pinned button',
     sampleLabel: 'Sample',
@@ -68,6 +66,8 @@ const enabledNames = new Set(['core', ...enabledModules.map(({ name }) => name)]
 interface ShownLine {
     /** What the module does. */
     text: string;
+    /** The line's live fact, read now, when it has one. */
+    detail?: string;
     /** The route to open, when the visitor may open it. */
     route?: string;
     /** Why there is no link, when there is none. */
@@ -83,16 +83,18 @@ interface ShownLine {
  *  not enable (the line would describe a screen that is not there).
  */
 const showLine = (owner: string, line: AppDevelopmentLine): ShownLine | undefined => {
-    if (line.serverOnly) return { text: line.text, note: TEXT.serverOnly };
-    if (!line.route) return { text: line.text };
+    const { text } = line;
+    const detail = line.detail?.();
+    if (line.serverOnly) return { text, detail, note: TEXT.serverOnly };
+    if (!line.route) return { text, detail };
     if (!enabledNames.has(line.routeOf ?? owner)) return undefined;
     if (!router.hasRoute(line.route)) return undefined;
 
     const { meta } = router.resolve(routerLinkI18n({ name: line.route }));
     if (canAccess(meta, { isAuth: isAuth.value, can: session.can }))
-        return { text: line.text, route: line.route };
+        return { text, detail, route: line.route };
 
-    return { text: line.text, note: meta.access === 'guest' ? TEXT.signedOut : TEXT.moreRights };
+    return { text, detail, note: meta.access === 'guest' ? TEXT.signedOut : TEXT.moreRights };
 };
 
 /**
@@ -132,10 +134,9 @@ interface ServiceRow {
 }
 
 /**
- * The rows under "Local services". Those that read the public config say so when it is absent.
+ * The rows under "Local services".
  */
 const services = computed((): ServiceRow[] => {
-    const config = publicConfig.value;
     const umami = readUmamiConfig() ? 'configured' : 'not configured';
 
     return [
@@ -160,18 +161,6 @@ const services = computed((): ServiceRow[] => {
             key: 'webhook-receiver',
             label: 'Webhook receiver',
             links: [{ label: 'https://127.0.0.1:3070', href: 'https://127.0.0.1:3070' }]
-        },
-        {
-            key: 'session',
-            label: 'Session',
-            text: config ? `mode: ${config.session.mode}` : TEXT.unknown
-        },
-        {
-            key: 'human-check',
-            label: 'Human check',
-            text: config
-                ? `provider: ${config.antibot.provider}; identity budgets always on; email policy: ${config.antibot.rungs.emailPolicy}`
-                : TEXT.unknown
         },
         {
             key: 'statistics',
@@ -215,6 +204,7 @@ const pressesLabel = computed(() => `${presses.value} ${TEXT.pressesUnit}`);
                     <ul class="flex flex-col gap-2">
                         <li v-for="line in block.lines" :key="line.text" data-test="dev-line">
                             {{ line.text }}
+                            <span v-if="line.detail" data-test="dev-detail">{{ line.detail }}</span>
                             <router-link
                                 v-if="line.route"
                                 data-test="dev-link"

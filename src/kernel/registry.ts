@@ -202,6 +202,12 @@ export interface AppTourDefinition {
 export interface AppDevelopmentLine {
     /** What it does, in a sentence. */
     text: string;
+    /**
+     * A live fact shown after `text`, read each time the panel draws (the accessor pattern
+     * navigation entries use), so it follows the public config once that loads. Development only,
+     * like the line itself.
+     */
+    detail?: () => string;
     /** The route that shows it, by name. Absent when the line has no screen of its own. */
     route?: string;
     /**
