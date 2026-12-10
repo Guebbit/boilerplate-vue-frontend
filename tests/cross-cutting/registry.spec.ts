@@ -86,7 +86,9 @@ describe.each(moduleCases)('module %s', (_name, appModule) => {
  * the module that adds it; `permission-subject` takes one key per permission subject, from the
  * module that owns the subject; `consultation` one per kind of record staff open, from the module
  * that declares that staff read; `browser-storage` one row text per item the privacy table lists,
- * from the module whose browser storage it is, and the notes a module adds beside them. That is
+ * from the module whose browser storage it is, and the notes a module adds beside them;
+ * `static-pages` one entry per prose page, from the shell or the module that lists the page in its
+ * own `static-pages.yaml`. That is
  * exactly why the merge has to be deep. They are checked one level lower instead: co-owning the
  * namespace is fine, claiming the same entry inside it is not.
  */
@@ -99,7 +101,8 @@ const CO_OWNED_NAMESPACES = [
     'figure',
     'permission-subject',
     'consultation',
-    'browser-storage'
+    'browser-storage',
+    'static-pages'
 ] as const;
 
 /** Locale codes any enabled module ships, deduplicated. */
