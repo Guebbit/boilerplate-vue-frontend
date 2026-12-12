@@ -95,9 +95,20 @@ reconciled against a manifest field here. See
 | `tests/cross-cutting/route-name-coupling.spec.ts`   | A module naming a sibling's route is either a declared edge or guarded by `router.hasRoute`.                                                                                   | [Modules](../understand/modules.md)                              |
 | `tests/cross-cutting/sitemap-document.spec.ts`      | The route table on the sitemap page is exactly what the enabled modules contribute; also regenerates it.                                                                       | [Sitemap & Access Control](../understand/sitemap.md)             |
 | `tests/cross-cutting/badge-name.spec.ts`            | Every count the app renders is announced as a count, not as "Badge".                                                                                                           | [Accessibility Testing](../build/accessibility-testing.md)       |
-| `tests/cross-cutting/entry-chunk-budget.spec.ts`    | The entry chunk stays under its byte budget — a real production build is inspected.                                                                                            | [Runtime](../understand/runtime.md)                              |
+| `tests/cross-cutting/entry-chunk-budget.spec.ts`    | The first paint stays under a raw-byte tripwire and a gzip budget ([targets](#first-paint-targets)) — a real production build is inspected.                                    | [Runtime](../understand/runtime.md)                              |
 | `tests/cross-cutting/utility-collisions.spec.ts`    | The class names Vuetify and Tailwind both generate mean the same, except the listed ones; no radius name collides; Tailwind scans `src/` only.                                 |
 | `tests/cross-cutting/pinned-browser-image.spec.ts`  | Every nightly that measures a browser (visual, Lighthouse) runs in the same `cypress/included` tag and digest; a bump in one workflow that leaves the other behind fails.      | [Lighthouse](../build/lighthouse.md)                             |
+
+### First-paint targets
+
+`entry-chunk-budget.spec.ts` holds two tests over the same files (the entry and every modulepreloaded script). The raw-byte one catches a big file landing in the first paint; the gzip one (level 1, as nginx runs it) checks what the network carries. Only the 3 s phone target fails; the others are printed as suggestions.
+
+| Target        | Device  | KiB gzip | Source                                                                                        |
+| ------------- | ------- | -------- | --------------------------------------------------------------------------------------------- |
+| usable in 3 s | phone   | 307      | published ([Russell 2026](https://infrequently.org/2025/11/performance-inequality-gap-2026/)) |
+| 2 s           | phone   | 175      | derived                                                                                       |
+| 1 s           | desktop | 110      | derived                                                                                       |
+| 1 s           | phone   | 50       | derived (1 s needs SSR or prerender)                                                          |
 
 ## `tests/unit/`
 

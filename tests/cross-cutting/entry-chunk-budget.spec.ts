@@ -18,17 +18,20 @@
  * The build is forced to NODE_ENV=production: Vitest sets `test`, and a dev build both inflates
  * the first paint and hides production-only imports. A zod value import in `validate.ts`
  * (reached only when `isReportOnly()`) once took the real entry to 512 KB unseen. The first-paint
- * set (entry plus modulepreloads) now measures ~602 KB raw.
+ * set (entry plus modulepreloads) is what both budgets below measure.
  *
  * The budget below (see `ENTRY_CHUNK_BUDGET_BYTES`) counts the entry PLUS the modulepreloads,
  * since the bundler may move shared code between the two. It is far under the pre-fix number, so
  * a schema import (or an equally large dependency) finding its way back into the first paint
  * fails this test instead of shipping silently.
  *
- * ── Why gzip is reported but not budgeted ────────────────────────────────────────────────────
- * Raw size is what the parser and minifier actually worked over, and is what a static import
- * regression changes; gzip ratio varies with what else the build interleaves and would make the
- * budget noisier without adding a check this test doesn't already make some other way.
+ * ── Why two tests, raw and compressed ───────────────────────────────────────────────────────
+ * Raw catches a big file landing in the first paint: the schema chunk is 561 KiB raw but only
+ * 42 KiB compressed, so a compressed budget alone would let it in. Compressed checks what the
+ * network carries against a published target (see the gzip test for the level and the number).
+ *
+ * @see https://infrequently.org/2025/11/performance-inequality-gap-2026/
+ * @see https://web.dev/articles/your-first-performance-budget
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -36,6 +39,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { enabledModules } from '@/modules';
 
 /**
@@ -45,6 +49,12 @@ import { enabledModules } from '@/modules';
  * page-sized dependency costs, which is what this budget exists to catch.
  */
 const ENTRY_CHUNK_BUDGET_BYTES = 704 * 1024;
+
+/**
+ * Gzip bytes the first paint may send: 307 KiB, the 2026 figure for a phone that is usable in 3 s
+ * with little JS (Russell, first @see above).
+ */
+const GZIP_BUDGET_BYTES = 307 * 1024;
 
 /** The repo root — this file lives two levels under it. */
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
@@ -117,6 +127,30 @@ describe('entry chunk budget', () => {
         expect(size, `first-paint JS grew to ${(size / 1024).toFixed(1)} KB`).toBeLessThanOrEqual(
             ENTRY_CHUNK_BUDGET_BYTES
         );
+    });
+
+    it('keeps the first-paint scripts under the gzip budget', () => {
+        /**
+         * Level 1 matches nginx: `docker/nginx.conf` sets no `gzip_comp_level`, so nginx uses its
+         * default of 1. Sizes are summed per file, as the browser fetches them one by one.
+         * https://nodejs.org/api/zlib.html#zlibgzipsyncbuffer-options
+         */
+        const size = firstPaintScripts(html).reduce(
+            (sum, script) =>
+                sum +
+                gzipSync(readFileSync(path.join(buildOutputDirectory, script)), { level: 1 })
+                    .length,
+            0
+        );
+        const kib = (size / 1024).toFixed(0);
+
+        // A suggestion only: the stricter targets are derived from the published one, never failing.
+        // eslint-disable-next-line no-console -- the suggestion must reach the terminal, it is not a failure
+        console.info(
+            `first paint sends ${kib} KiB gzip · fails above 307 KiB (phone, 3 s) · 2 s phone ≈175 KiB, 1 s desktop ≈110 KiB, 1 s phone ≈50 KiB (derived; 1 s needs SSR/prerender, see docs)`
+        );
+
+        expect(size, `first-paint JS gzips to ${kib} KiB`).toBeLessThanOrEqual(GZIP_BUDGET_BYTES);
     });
 
     it('does not eagerly load the response-schema contract chunk', () => {
