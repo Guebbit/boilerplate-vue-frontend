@@ -8,7 +8,7 @@
  *   `Intl` use a plain space.
  * - A loading label ends with `…` (WIG:67); a key that holds an input placeholder contains one
  *   (WIG:47).
- * - The words in `shared/rules/copy-terms.yaml` (device-agnostic verbs, the glossary's names).
+ * - The words in `shared/rules/copy-terms.yaml` plus each module's own `copy-terms.yaml` (device-agnostic verbs, the glossary's names).
  *
  * Today's hits sit in the reasoned lists below, one per rule, and each list has a case that every
  * entry still hits, so a fixed string must leave its list. The style it follows:
