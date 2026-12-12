@@ -37,7 +37,7 @@ flowchart LR
 | -------------------------------------------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------- |
 | `shared/rules/browser-storage.yaml`                                  | `src/infrastructure/browser-storage.generated.ts` | `browser-storage.ts` (names and items)                                           |
 | `shared/rules/static-pages.yaml` + each module's `static-pages.yaml` | `src/infrastructure/static-pages.generated.ts`    | `static-pages.ts`                                                                |
-| `shared/rules/copy-terms.yaml`                                       | `tests/support/copy-terms.generated.ts`           | `tests/cross-cutting/copy-style.spec.ts` (the words the copy avoids, per locale) |
+| `shared/rules/copy-terms.yaml` + each module's `copy-terms.yaml`     | `tests/support/copy-terms.generated.ts`           | `tests/cross-cutting/copy-style.spec.ts` (the words the copy avoids, per locale) |
 
 Not data on purpose: the route table (73 routes; the router would have to be rebuilt from data plus
 a component map) and the theme palette. Both wait for a second frontend that needs them.

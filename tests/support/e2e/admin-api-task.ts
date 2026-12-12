@@ -6,7 +6,8 @@
  * page, so the key the page holds in its `sessionStorage` is left untouched.
  *
  * The empty tier has one sign-in, the shared admin key, sent as the bearer on every call: there
- * is no login to make and no token to keep or forget.
+ * is no login to make and no token to keep. `forgetAdminTokens` is a no-op, so `cypress.config.ts`
+ * is the same on every tier.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -116,3 +117,9 @@ export const guestApi = ({
                 headers: Object.fromEntries(response.headers.entries())
             }))
     );
+
+/**
+ * Cypress task: forgets the staff bearers kept per account. The empty tier signs in with the
+ * shared admin key alone and keeps no bearer, so there is nothing to forget.
+ */
+export const forgetAdminTokens = (): null => null;
