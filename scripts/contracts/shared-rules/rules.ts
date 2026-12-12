@@ -153,7 +153,8 @@ export const buildCopyTerms = (
     const terms: Record<string, Record<string, string>> = {};
     for (const { locale, word, used } of declared) {
         const merged = (terms[locale] ??= {});
-        if (word in merged) throw new Error(`copy-terms: ${locale} "${word}" is declared twice`);
+        if (Object.hasOwn(merged, word))
+            throw new Error(`copy-terms: ${locale} "${word}" is declared twice`);
         merged[word] = used;
     }
     return { terms };

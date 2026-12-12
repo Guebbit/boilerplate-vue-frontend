@@ -163,12 +163,15 @@ describe('buildCopyTerms', () => {
             }
         });
 
-        expect(buildCopyTerms(load, () => ['alpha', 'beta'])).toEqual({
+        const merged = buildCopyTerms(load, () => ['alpha', 'beta']);
+
+        expect(merged).toEqual({
             terms: {
                 en: { click: 'select', basket: 'cart', cestino: 'bin' },
                 it: { clicca: 'seleziona', cestino: 'carrello' }
             }
         });
+        expect(Object.keys(merged.terms.en ?? {})).toEqual(['click', 'basket', 'cestino']);
     });
 
     it('is how the registry builds the copy-terms rule', () => {
