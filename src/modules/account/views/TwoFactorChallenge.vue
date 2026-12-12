@@ -26,11 +26,8 @@ import { useExpiryCountdown, useCountdownAnnouncement } from '../composables/use
 import { useMethodLabel } from '../composables/use-method-label.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { isRateLimited } from '@/infrastructure/utils/errors.ts';
-import {
-    getRateLimitPolicy,
-    getRateLimitWait,
-    isTwoFactorOff
-} from '@/infrastructure/http/envelope.ts';
+import { getRateLimitPolicy, getRateLimitWait } from '@/infrastructure/http/envelope.ts';
+import { isTwoFactorOff } from '../two-factor-off.ts';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 

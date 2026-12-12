@@ -166,11 +166,6 @@ const services = computed((): ServiceRow[] => {
             key: 'statistics',
             label: 'Statistics',
             text: `This browser: Umami ${umami}; loads only after a yes. The API's provider: server only, on the Admin page.`
-        },
-        {
-            key: 'audit-retention',
-            label: 'Audit trail kept',
-            text: 'NODE_AUDIT_RETENTION_DAYS, 180 days unless set'
         }
     ];
 });

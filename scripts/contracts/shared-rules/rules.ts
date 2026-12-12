@@ -126,6 +126,40 @@ export type LoadRules = <T extends z.ZodType>(relative: string, schema: T) => z.
 /** The module folders that carry a given file, alphabetically. */
 export type ModulesWith = (file: string) => string[];
 
+/**
+ * The copy terms of the shared file plus those each module declares in its own `copy-terms.yaml`
+ * (same shape as the shared file), per locale: the shared terms first, then the modules' by folder name.
+ *
+ * @param load - reads one YAML by repo-relative path
+ * @param modulesWith - the module folders that carry the fragment
+ * @returns the merged terms, in the shape of the shared file
+ * @throws {Error} when a word is declared twice in one locale, whichever sources declare it
+ */
+export const buildCopyTerms = (
+    load: LoadRules,
+    modulesWith: ModulesWith
+): z.infer<typeof copyTermsSchema> => {
+    const sources = [
+        load('shared/rules/copy-terms.yaml', copyTermsSchema),
+        ...modulesWith('copy-terms.yaml').map((module) =>
+            load(`src/modules/${module}/copy-terms.yaml`, copyTermsSchema)
+        )
+    ];
+    const declared = sources.flatMap((source) =>
+        Object.entries(source.terms).flatMap(([locale, words]) =>
+            Object.entries(words).map(([word, used]) => ({ locale, word, used }))
+        )
+    );
+    const terms: Record<string, Record<string, string>> = {};
+    for (const { locale, word, used } of declared) {
+        const merged = (terms[locale] ??= {});
+        if (Object.hasOwn(merged, word))
+            throw new Error(`copy-terms: ${locale} "${word}" is declared twice`);
+        merged[word] = used;
+    }
+    return { terms };
+};
+
 /** One rules file: where it is, how it is checked, what it writes. */
 export interface SharedRule {
     /** Repo-relative path of the frontend-owned YAML. */
@@ -202,8 +236,9 @@ export const SHARED_RULES = {
     },
     'copy-terms': {
         source: 'shared/rules/copy-terms.yaml',
-        inputs: ['shared/rules/copy-terms.yaml'],
+        inputs: ['shared/rules/copy-terms.yaml', 'src/modules/<module>/copy-terms.yaml'],
         schema: copyTermsSchema,
+        derive: buildCopyTerms,
         generate: {
             out: 'tests/support/copy-terms.generated.ts',
             exports: [

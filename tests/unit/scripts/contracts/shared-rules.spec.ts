@@ -10,6 +10,7 @@ import { buildBrowserStorage } from '../../../../scripts/contracts/shared-rules/
 import {
     SHARED_RULES,
     browserStorageSchema,
+    buildCopyTerms,
     buildStaticPages,
     copyTermsSchema,
     syncedCookiesSchema
@@ -137,6 +138,95 @@ describe('buildStaticPages', () => {
         ).toThrow();
         expect(() =>
             buildStaticPages(withFragment({ pages: ['faq'], extra: 1 }), () => ['alpha'])
+        ).toThrow();
+    });
+});
+
+/** The shared glossary, as the fake file system holds it. */
+const sharedTerms = {
+    'shared/rules/copy-terms.yaml': {
+        terms: { en: { click: 'select' }, it: { clicca: 'seleziona' } }
+    }
+};
+
+/** The fake file system with one module's glossary fragment added to the shared one. */
+const withTerms = (fragment: unknown): LoadRules =>
+    reading({ ...sharedTerms, 'src/modules/alpha/copy-terms.yaml': fragment });
+
+describe('buildCopyTerms', () => {
+    it("lists the shared terms, then each module's, per locale", () => {
+        const load = reading({
+            ...sharedTerms,
+            'src/modules/alpha/copy-terms.yaml': { terms: { en: { basket: 'cart' } } },
+            'src/modules/beta/copy-terms.yaml': {
+                terms: { en: { cestino: 'bin' }, it: { cestino: 'carrello' } }
+            }
+        });
+
+        const merged = buildCopyTerms(load, () => ['alpha', 'beta']);
+
+        expect(merged).toEqual({
+            terms: {
+                en: { click: 'select', basket: 'cart', cestino: 'bin' },
+                it: { clicca: 'seleziona', cestino: 'carrello' }
+            }
+        });
+        expect(Object.keys(merged.terms.en ?? {})).toEqual(['click', 'basket', 'cestino']);
+    });
+
+    it('is how the registry builds the copy-terms rule', () => {
+        const load = withTerms({ terms: { en: { basket: 'cart' } } });
+
+        expect(SHARED_RULES['copy-terms'].derive(load, () => ['alpha'])).toEqual({
+            terms: { en: { click: 'select', basket: 'cart' }, it: { clicca: 'seleziona' } }
+        });
+    });
+
+    it('is the shared file alone when no module carries a fragment', () => {
+        expect(buildCopyTerms(reading(sharedTerms), () => [])).toEqual(
+            sharedTerms['shared/rules/copy-terms.yaml']
+        );
+    });
+
+    it('asks only for the fragment file name', () => {
+        const asked: string[] = [];
+
+        buildCopyTerms(reading(sharedTerms), (file) => {
+            asked.push(file);
+            return [];
+        });
+
+        expect(asked).toEqual(['copy-terms.yaml']);
+    });
+
+    it('refuses a word the shared file and a module both declare, and one two modules declare', () => {
+        const both = withTerms({ terms: { en: { click: 'press' } } });
+        const twoModules = reading({
+            ...sharedTerms,
+            'src/modules/alpha/copy-terms.yaml': { terms: { it: { cestino: 'carrello' } } },
+            'src/modules/beta/copy-terms.yaml': { terms: { it: { cestino: 'borsa' } } }
+        });
+
+        expect(() => buildCopyTerms(both, () => ['alpha'])).toThrow(
+            'copy-terms: en "click" is declared twice'
+        );
+        expect(() => buildCopyTerms(twoModules, () => ['alpha', 'beta'])).toThrow(
+            'copy-terms: it "cestino" is declared twice'
+        );
+    });
+
+    it('refuses a fragment that is not the shared shape', () => {
+        expect(() => buildCopyTerms(withTerms({ terms: { en: {} } }), () => ['alpha'])).toThrow();
+        expect(() =>
+            buildCopyTerms(withTerms({ terms: { en: { Basket: 'cart' } } }), () => ['alpha'])
+        ).toThrow();
+        expect(() =>
+            buildCopyTerms(withTerms({ terms: { en: { basket: 'basket' } } }), () => ['alpha'])
+        ).toThrow();
+        expect(() =>
+            buildCopyTerms(withTerms({ terms: { en: { basket: 'cart' } }, extra: 1 }), () => [
+                'alpha'
+            ])
         ).toThrow();
     });
 });

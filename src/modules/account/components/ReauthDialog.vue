@@ -28,7 +28,8 @@ import {
     useReauthStore
 } from '../stores/reauth.ts';
 import { absentIs, getErrorMessage, isRateLimited } from '@/infrastructure/utils/errors.ts';
-import { getRateLimitWait, isTwoFactorOff } from '@/infrastructure/http/envelope.ts';
+import { getRateLimitWait } from '@/infrastructure/http/envelope.ts';
+import { isTwoFactorOff } from '../two-factor-off.ts';
 import { useAmbientError } from '@/infrastructure/utils/use-ambient-error.ts';
 import { useAccountTwoFactorStore } from '../stores/two-factor.ts';
 import type { ReauthMethod, ReauthRequest } from '@types';

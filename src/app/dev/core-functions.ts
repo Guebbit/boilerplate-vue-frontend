@@ -26,8 +26,7 @@ export const CORE_BLOCK: AppDevelopmentBlock = {
         { text: 'Mails: the sink below' },
         {
             text: 'Outbox: events are written with the data and delivered later',
-            route: 'Admin',
-            routeOf: 'observability'
+            serverOnly: true
         },
         { text: 'Config, liveness, readiness: the links below' },
         {

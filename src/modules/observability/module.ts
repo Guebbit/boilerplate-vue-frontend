@@ -58,7 +58,10 @@ export default {
                       },
                       { text: "The operator's incidents only", route: 'Admin' },
                       { text: 'When staff opened my data', route: 'Profile', routeOf: 'account' },
-                      { text: 'Kept 180 days, then gone', serverOnly: true }
+                      {
+                          text: 'Kept 180 days unless NODE_AUDIT_RETENTION_DAYS says otherwise, then gone',
+                          serverOnly: true
+                      }
                   ]
               }
           ]
