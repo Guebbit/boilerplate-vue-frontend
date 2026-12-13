@@ -24,11 +24,11 @@ import {
     touchSession as apiTouchSession
 } from '@api';
 import { loadConfig } from '@/infrastructure/config.ts';
+import { isObjectRecord } from '@/infrastructure/http/envelope.ts';
 import { clearEtags } from '@/infrastructure/http/etag.ts';
 import { asPassive } from '@/infrastructure/http/passive.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import type { SessionActivity, SessionConfig, SessionConfigMode } from '@types';
-import type { AxiosError } from 'axios';
 import type { AxiosRequestConfigWithRetry } from '@/infrastructure/http/types.ts';
 
 /**
@@ -51,10 +51,9 @@ const isDefinitiveAuthFailure = (error: unknown): boolean => {
      * Two shapes: the raw axios error, and the API's envelope that `onResponseReject` turns every
      * rejection into before a caller sees it — the real one, which carries `status` on top.
      */
-    const { response, status: envelopeStatus } = (error ?? {}) as Partial<AxiosError> & {
-        status?: number;
-    };
-    const status = response?.status ?? envelopeStatus;
+    if (!isObjectRecord(error)) return false;
+    const status =
+        (isObjectRecord(error.response) ? error.response.status : undefined) ?? error.status;
     return status === 401 || status === 403;
 };
 
@@ -343,7 +342,7 @@ export const useCredentialStore = defineStore('credential', () => {
                     }
                     return token;
                 })
-                .catch((error: AxiosError) => {
+                .catch((error: unknown) => {
                     if (isDefinitiveAuthFailure(error) && epochAtStart === sessionEpoch.value)
                         signalExpired();
                     return undefined;

@@ -699,6 +699,18 @@ describe('refreshToken', () => {
             });
     });
 
+    it('leaves the session alone when the rejection is not an object', () => {
+        refreshTokenMock.mockRejectedValue('offline');
+        signedIn();
+
+        return useCredentialStore()
+            .refreshToken()
+            .then(() => {
+                expect(useSessionStore().isAuth).toBe(true);
+                expect(useSessionStore().expiredSignal).toBe(0);
+            });
+    });
+
     it('shares one in-flight attempt between concurrent callers', () => {
         refreshTokenMock.mockResolvedValue({ token: 'fresh' });
 
