@@ -172,7 +172,7 @@ export interface SessionViewer {
     email: string;
     /**
      * The staff role they hold on this site, by name, e.g. `manager`; the full list is the
-     * backend's `shared/rules/authorization-roles.yaml`. Absent for a plain customer: `customer` and
+     * backend's `shared/rules/authorization-roles.generated.yaml`. Absent for a plain customer: `customer` and
      * `unverified` are computed by the server from `verified`, never stored.
      *
      * Read by the route guards, so it is the one field here that decides what is RENDERED rather

@@ -7,7 +7,7 @@
  * legal notice. Last, the fallback `en` refuses to be deleted and the new language deletes. A
  * product's German text, drafted while it was off, is the shop half: `at1b-…`.
  *
- * The editor holds every `locales.any.*` key (`shared/rules/authorization-roles.yaml`), so this is
+ * The editor holds every `locales.any.*` key (`shared/rules/authorization-roles.generated.yaml`), so this is
  * their story, not the admin's. An editor also READS inactive languages, which is why the
  * "not offered yet" check is made as a guest, not from the editor's own switcher.
  */
