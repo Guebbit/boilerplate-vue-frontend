@@ -51,6 +51,7 @@ import { windowFor, withDesktopPointer, withWindowSize } from './scripts/e2e/bro
 import { forgetLoginCodes, loginTotpCodeFor, totpCode } from './scripts/e2e/totp';
 import { declaredStatuses } from './scripts/e2e/declared-statuses';
 import { assertLiveRateLimitStore } from './scripts/e2e/live-rate-limit-guard';
+import { withModuleTasks } from './scripts/e2e/module-tasks';
 import {
     startWebhookSink,
     verifiesStandardWebhook,
@@ -161,6 +162,8 @@ export default defineConfig({
          * Node-side hooks. `compareVisualSnapshot` is the image diff behind
          * `cy.compareSnapshot()` — it has to run here because the browser cannot read the
          * committed baseline files. See `tests/support/e2e/visual-task.ts`.
+         * Each module's own Node-side tasks are added from its `src/modules/<name>/tests/e2e/tasks.ts`; see
+         * `scripts/e2e/module-tasks.ts`.
          */
         setupNodeEvents(on, config) {
             /*
@@ -211,7 +214,7 @@ export default defineConfig({
                     });
             });
 
-            on('task', {
+            const sharedTasks = {
                 /**
                  * One authenticated admin call, made from Node — see
                  * `tests/support/e2e/admin-api-task.ts`. The e2e fixtures provision their own
@@ -356,7 +359,7 @@ export default defineConfig({
                     existsSync(LIVE_SCENARIO_FILE)
                         ? (JSON.parse(readFileSync(LIVE_SCENARIO_FILE, 'utf8')) as unknown)
                         : null
-            });
+            };
 
             /*
              * Reads `expose.grep*` (below) and, with `grepFilterSpecs`, drops specs that hold no
@@ -364,7 +367,10 @@ export default defineConfig({
              * https://github.com/cypress-io/cypress/tree/develop/npm/grep
              */
             cypressGrepPlugin(config);
-            return config;
+            return withModuleTasks(sharedTasks).then((tasks) => {
+                on('task', tasks);
+                return config;
+            });
         },
         /*
          * Two homes for the e2e specs, the same split the unit suite already makes (see

@@ -140,8 +140,8 @@
             "sessionStorage": "Archiviazione di sessione"
         },
         "setter": {
-            "backend": "[Testo legale necessario: chi imposta questo elemento dal server. Da fornire dall'utente.] Lorem ipsum",
-            "frontend": "[Testo legale necessario: chi imposta questo elemento dalle pagine. Da fornire dall'utente.] Lorem ipsum",
+            "backend": "Il server del sito",
+            "frontend": "Le pagine del sito",
             "library": "Una libreria nella pagina"
         },
         "party": {
@@ -153,7 +153,7 @@
         },
         "rows": {
             "session": {
-                "purpose": "[Testo legale necessario: a che serve il cookie di accesso e chi può leggerlo. Da fornire dall'utente.] Lorem ipsum dolor sit amet.",
+                "purpose": "Mantiene l'accesso. Il sito lo legge a ogni richiesta; gli script della pagina non possono leggerlo.",
                 "lifetime": "Finché resti connesso: la sessione del browser, o {days} giorni se hai spuntato «Ricorda il mio accesso»",
                 "lifetimeStaff": "Finché resti connesso: la sessione del browser, o {days} giorni se hai spuntato «Ricorda il mio accesso». Un account dello staff viene disconnesso dopo al massimo {hours} ore."
             },
@@ -236,8 +236,8 @@
         "welcome-menu-toggle-title": "Trova la tua strada",
         "welcome-menu-toggle-body": "Apri il menu per raggiungere le pagine che il tuo account può usare.",
         "welcome-admin-title": "Gestire il sito",
-        "welcome-admin-body": "Note, utenti, lingue e il resto del back office sono in questo menu.",
+        "welcome-admin-body": "Il back office è in questo menu. Mostra solo gli strumenti che il tuo account può usare.",
         "welcome-account-title": "Il tuo account",
-        "welcome-account-body": "Profilo e impostazioni sono qui. Puoi riaprire questo giro da questo menu, alla voce \"Fammi fare un giro\"."
+        "welcome-account-body": "Il menu del tuo account. Esci da qui, o riapri questo tour da \"Fammi fare un giro\"."
     }
 }

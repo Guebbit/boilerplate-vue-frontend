@@ -17,6 +17,7 @@
         "tests/support/lighthouse/**/*.ts",
         "tests/lighthouse/**/*.ts",
         "src/modules/*/tests/e2e/**/*.ts",
+        "src/modules/*/tests/node/**/*.ts",
         "cypress.config.ts",
         // `tests/support/e2e/envelope.ts` builds stubbed failures from the contract's code list.
         "contracts/rest.generated/error-codes.ts",

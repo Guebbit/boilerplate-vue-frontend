@@ -202,7 +202,7 @@ env:
     # Throwaway, NOT A SECRET (32-byte hex, like the keys above).
     NODE_METRICS_TOKEN: 786f2f6930240de02a0ad3f60d875d62cb01b6e1122c45b82382f877b398d8e9
     # The provider's webhook signing secret. Known, so a spec can sign a delivery itself
-    # (`postPaymentWebhook`, scripts/e2e/payment-webhook.ts reads the second name).
+    # (the payments module's `postPaymentWebhook` task reads the second name).
     NODE_PAYMENT_WEBHOOK_SECRET: ci-not-a-secret-payment-webhook
     E2E_PAYMENT_WEBHOOK_SECRET: ci-not-a-secret-payment-webhook
 
