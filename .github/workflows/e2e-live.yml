@@ -36,9 +36,10 @@ name: E2E (live backend)
 #      `tests/integration/scenarios/shop.test.ts` says whether its seeded scenario still offers
 #      every row the modules promise.
 
-# Each tier is its own repository, so the schedule tests the default branch of the repository it runs in,
-# pairing it with the default branch of `vars.SPEC_SIBLING_REPO`. A tree with no Cypress specs skips every
-# job. docs/build/fork-tiers.md
+# Empty (`main`) and core (`core`) share this repository and the shop has its own. A schedule runs on the default
+# branch, so the nightly tests `main`, pairing it with the default branch of `vars.SPEC_SIBLING_REPO`; the Tuesday
+# and Friday cron tests `core`, paired with the backend's `core`. A tree with no Cypress specs skips every job.
+# docs/build/fork-tiers.md
 
 on:
     # Called by ci.yml as a required job — see that file's `test-e2e-live`.
@@ -57,6 +58,9 @@ on:
         # runners. Kept alongside the PR gate: this answers "does this tier still agree with the
         # backend's", which no PR run can, because the backend moves on its own.
         - cron: '15 3 * * *'
+        # Core's runs, twice a week; a schedule only runs on the default branch, so these check out `core`.
+        # Only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): the shop has no `core` branch.
+        - cron: '15 9 * * 2,5'
     workflow_dispatch:
         inputs:
             grep:
@@ -74,7 +78,7 @@ permissions:
 
 concurrency:
     # `inputs.grep` in the key: a smoke run must not cancel the nightly's shards on the same ref.
-    group: e2e-live-${{ github.workflow }}-${{ github.ref }}-${{ inputs.grep }}
+    group: e2e-live-${{ github.workflow }}-${{ github.ref }}-${{ inputs.grep }}${{ github.event.schedule == '15 9 * * 2,5' && '-core' || '' }}
     cancel-in-progress: true
 
 env:
@@ -208,10 +212,11 @@ env:
 
 jobs:
     # Whether this tree has Cypress specs, which session modes it can run and whether it has antibot specs.
-    # One workflow file serves every tier, and a tree with none has no browser journey to run: the jobs that
+    # One workflow file serves all three tiers, and a tree with none has no browser journey to run: the jobs that
     # drive Cypress are SKIPPED there, not failed. `git ls-files` reads the index, so nothing but the checkout
     # is needed. docs/build/fork-tiers.md
     detect-specs:
+        if: github.event.schedule != '15 9 * * 2,5' || vars.SCHEDULE_CORE == 'true'
         runs-on: ubuntu-latest
         timeout-minutes: 2
         permissions:
@@ -224,6 +229,7 @@ jobs:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
+                  ref: ${{ github.event.schedule == '15 9 * * 2,5' && 'core' || '' }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: Look for Cypress specs
@@ -258,17 +264,23 @@ jobs:
             mailpit-image: ${{ steps.images.outputs.mailpit }}
             umami-image: ${{ steps.images.outputs.umami }}
         steps:
-            # The backend's default branch: each tier is its own repository, so the pair is the repository.
+            # The backend's branch by tier: a run on `core` (core's cron, a PR into `core`, a push to `core`) pairs with
+            # the backend's `core` and fails when it has none; any other run pairs with its default branch.
             - name: Resolve the paired backend commit
               id: backend
               env:
                   REPOSITORY: ${{ vars.SPEC_SIBLING_REPO || 'Guebbit/boilerplate-node-backend' }}
                   TOKEN: ${{ secrets.SPEC_SIBLING_TOKEN || github.token }}
+                  # An env var, never `${{ }}` inside `run:`: a branch name is input. Called from `ci.yml`, this
+                  # sees the caller's `base_ref`.
+                  TIER_BRANCH: ${{ github.event.schedule == '15 9 * * 2,5' && 'core' || github.base_ref || github.ref_name }}
               run: |
                   url="https://x-access-token:${TOKEN}@github.com/${REPOSITORY}.git"
+                  # core pairs with the sibling's core and fails when it has none; any other branch with its default branch.
                   # `ls-remote <url> HEAD` prints `<sha> HEAD`: the remote's default branch.
-                  sha=$(git ls-remote "$url" HEAD | cut -f1 || true)
-                  test -n "$sha" || { echo "::error::could not resolve the sibling's branch"; exit 1; }
+                  if [ "$TIER_BRANCH" = core ]; then want=refs/heads/core; else want=HEAD; fi
+                  sha=$(git ls-remote "$url" "$want" | cut -f1 || true)
+                  test -n "$sha" || { echo "::error::the paired backend (${REPOSITORY}) has no ${want#refs/heads/} branch"; exit 1; }
                   echo "sha=${sha}" >> "$GITHUB_OUTPUT"
 
             # `services:` cannot read a file, and the backend's checkout comes after the services start,
@@ -465,6 +477,7 @@ jobs:
             - name: Checkout frontend
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
+                  ref: ${{ github.event.schedule == '15 9 * * 2,5' && 'core' || '' }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: Setup Node
@@ -776,3 +789,4 @@ jobs:
               with:
                   results: ${{ join(needs.*.result, ',') }}
                   workflow-name: 'live e2e'
+                  branch: ${{ github.event.schedule == '15 9 * * 2,5' && 'core' || '' }}

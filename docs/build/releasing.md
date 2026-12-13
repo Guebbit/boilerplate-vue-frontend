@@ -46,11 +46,11 @@ release is found without a new release. There is no `latest` before the first re
 
 ## Tier images
 
-A repository whose `vars.PUBLISH_IMAGE` is `true` (a tier that publishes an image) also publishes an
-image on every green push to `main`, by a path that has nothing to do with a release: the `publish-image` job
-in `ci.yml`. It pushes `<repository name>:<sha>` and the moving `<repository name>:latest`, with no git tag and
+A repository whose `vars.PUBLISH_IMAGE` is `true` (the shop's repositories only; `boilerplate-*` publishes
+nothing) also publishes an image on every green push to `main`, by a path that has nothing to do with a release:
+the `publish-image` job in `ci.yml`. It pushes `<repository name>:<sha>` and the moving `<repository name>:latest`, with no git tag and
 no GitHub Release. `release.yml` and the
-`vX` and `latest` tags above are not involved.
+`vX` and `latest` tags above are not involved; `release.yml` runs from `main` only.
 
 - It needs the registry settings: the variable `IMAGE_REGISTRY` (host and namespace), the variable
   `IMAGE_REGISTRY_USER` and the secret `IMAGE_REGISTRY_TOKEN`. With `IMAGE_REGISTRY` unset the job is skipped, not failed.

@@ -800,7 +800,7 @@ const namingConventionRule = {
  * The preset's own default (`allowComponentTypeUnsafety: true`) turns off
  * `no-unsafe-argument`/`-assignment`/`-return`/`-call`/`-member-access` for every `.ts` AND `.vue`
  * file, to paper over Vue component operations TypeScript-ESLint cannot fully type. This repo
- * bans `any` outright (CLAUDE.md), so those five rules stay on; the rare genuine case (Vue's own
+ * bans `any` outright (`@typescript-eslint/no-explicit-any`, from `strictTypeChecked`), so those five rules stay on; the rare genuine case (Vue's own
  * generated/framework types producing an `any` the code cannot avoid) gets a line `eslint-disable`
  * with a description instead of a blanket carve-out. Must run before `defineConfigWithVueTs`
  * below — it configures shared, module-level state the preset reads when building its configs.
@@ -1222,12 +1222,12 @@ export default defineConfigWithVueTs(
     /**
      * Exported API carries its own documentation, and the documentation is checked.
      *
-     * CLAUDE.md makes both halves a MUST and neither was guarded. What a rule can decide:
+     * docs/build/code-comments.md makes both halves a MUST and neither was guarded. What a rule can decide:
      *
      * Presence:   an exported function, interface, type or enum has a JSDoc block.
      * Accuracy:   a `@param` names a real parameter, tags are real tags, descriptions say something.
      *
-     * `require-param` and `require-returns` stay OFF: CLAUDE.md asks for those tags "as needed",
+     * `require-param` and `require-returns` stay OFF: docs/build/code-comments.md asks for those tags "as needed",
      * and a rule cannot read that word — it would demand a row per parameter restating a typed
      * signature. `disableMissingParamChecks` is that same "as needed" written as an option, and
      * `checkDestructured: false` keeps an options bag documented on its interface rather than at

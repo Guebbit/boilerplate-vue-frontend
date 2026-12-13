@@ -5,42 +5,52 @@ audience: [developer, operator]
 
 # CI across the tier repositories
 
-The project ships as three repositories: the empty tier (`boilerplate-vue-frontend`), core
-(`boilerplate-vue-frontend-core`) and the shop (`<name>-frontend`, the name is not chosen yet). Each one is a
-tier of its own, and CI treats its default branch, `main`, as that tier. One set of workflow files serves all
-three, so nothing in `.github` names a tier. The backend's `docs/build/fork-tiers.md` is the twin of this page.
+The project ships as three tiers in two repositories. Empty and core are the `main` and `core` branches of
+`boilerplate-vue-frontend`; the shop is `poc-shop-frontend`, a fork of core. One set of workflow files serves all
+of them, so nothing in `.github` names a tier but `core`. The backend's `docs/build/fork-tiers.md` is the twin of
+this page.
 
 ## What runs where
 
-| Trigger                                              | Where it runs                                                                                                              |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Push (`ci`, `codeql`, `image-scan`)                  | `main` of the repository pushed.                                                                                           |
-| Pull request                                         | Its own head, paired with the default branch of `vars.SPEC_SIBLING_REPO`.                                                  |
-| `audit`, `codeql`, `image-scan`, `order-random` cron | `main` of the repository the schedule runs in.                                                                             |
-| `e2e-live`, `lighthouse`, `visual`, `mutation` cron  | The same. `e2e-live`, `lighthouse` and `visual` are skipped where the tree has no Cypress specs.                           |
-| `publish-image` (`ci`)                               | Push to `main` where `vars.PUBLISH_IMAGE` is `true`: the image is named after the repository, tagged `<sha>` and `latest`. |
-| Dependabot version updates                           | The default branch, from `.github/dependabot.yml`: one set of entries, no `target-branch`.                                 |
+| Trigger                                                  | Where it runs                                                                                                                                            |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Push (`ci`, `codeql`)                                    | `main` and `core` of the repository pushed.                                                                                                              |
+| Push (`image-scan`)                                      | `main` of the repository pushed.                                                                                                                         |
+| Pull request                                             | Its own head, paired with the backend by tier (below).                                                                                                   |
+| `audit`, `codeql`, `image-scan`, `order-random` cron     | `main` of the repository the schedule runs in.                                                                                                           |
+| `e2e-live`, `lighthouse`, `visual`, `mutation` cron      | The same. `e2e-live`, `lighthouse` and `visual` are skipped where the tree has no Cypress specs.                                                         |
+| `e2e-live`, `visual`, `mutation` Tuesday and Friday cron | `core`, only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): a second cron in the same file, which checks out `core`.                            |
+| `publish-image` (`ci`)                                   | Push to `main` where `vars.PUBLISH_IMAGE` is `true`: the shop's repositories only. The image is named after the repository, tagged `<sha>` and `latest`. |
+| `release` (`release.yml`)                                | From `main` only.                                                                                                                                        |
+| Dependabot version updates                               | The default branch, from `.github/dependabot.yml`: one set of entries, no `target-branch`, none for `core`.                                              |
 
-A cron schedule runs the workflow file of the default branch, which is the only branch each repository's
-workflows ever see.
+A cron schedule runs the workflow file of the default branch, so core's runs are a second cron in the same file
+on `main`, and the job checks out `core` when that cron fired (`github.event.schedule`). The shop's repositories
+have no `core` branch, so the core cron runs only where `vars.SCHEDULE_CORE` is `true`. Its failures open a
+`ci-red:<workflow>:core` issue, apart from `main`'s. The mutation report of a core run is the
+`mutation-report-core` artifact: `npm run test:mutation:pull` takes `main`'s.
 
 ## Repository settings
 
-| Setting                  | Where it is set               | What it does                                                                                                   |
-| ------------------------ | ----------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `vars.SPEC_SIBLING_REPO` | every repository              | The paired repository, as `owner/repo` (this repository's backend). Each tier pairs with its own.              |
-| `vars.PUBLISH_IMAGE`     | core and shop; unset on empty | `true` lets `publish-image` push and the Monday re-scan read what it pushed. The empty tier publishes nothing. |
-| `vars.IMAGE_REGISTRY`    | where an image is published   | The registry `publish-image` pushes to, as in [Releasing](./releasing.md#tier-images).                         |
+| Setting                  | Where it is set              | What it does                                                                                                    |
+| ------------------------ | ---------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `vars.SPEC_SIBLING_REPO` | every repository             | The paired repository, as `owner/repo` (this repository's backend). Each repository pairs with its own.         |
+| `vars.PUBLISH_IMAGE`     | the shop's repositories only | `true` lets `publish-image` push and the Monday re-scan read what it pushed. `boilerplate-*` publishes nothing. |
+| `vars.SCHEDULE_CORE`     | `boilerplate-*` only         | `true` lets core's Tuesday and Friday crons run; elsewhere they skip.                                           |
+| `vars.IMAGE_REGISTRY`    | where an image is published  | The registry `publish-image` pushes to, as in [Releasing](./releasing.md#tier-images).                          |
 
-The workflows still fall back to the empty tier's backend, `Guebbit/boilerplate-node-backend`, when
-`SPEC_SIBLING_REPO` is unset. That fallback is right for one tier only, so each repository sets the variable
-and the fallback is dropped in the first change after 1.0.
+The workflows still fall back to `boilerplate-*`'s backend, `Guebbit/boilerplate-node-backend`, when
+`SPEC_SIBLING_REPO` is unset. That fallback is right for one repository only, so each repository sets the
+variable and the fallback is dropped in the first change after 1.0.
 
 ## The paired backend
 
-`resolve-backend` in `ci.yml` runs `git ls-remote <repository> HEAD` on `vars.SPEC_SIBLING_REPO`: the backend's
-default branch. The `paired-backend` action checks out that same default branch whenever a caller passes no
-`ref`.
+`resolve-backend` in `ci.yml` pairs by tier on `vars.SPEC_SIBLING_REPO`. A run on `core` (a PR into `core`, a
+push to `core`, core's own cron) runs `git ls-remote <repository> refs/heads/core` and fails loudly when the
+backend has no `core`. Every other run reads `HEAD`, the backend's default branch: `main` with `main` in
+`boilerplate-*`, the shop's `main` with the shop's. `check` reuses the commit `resolve-backend` found, so every
+job of `ci.yml` checks out the same sha; `e2e-live.yml`'s `plan` resolves it by the same rule. `visual.yml` and `lighthouse.yml` pass `core` to the `paired-backend`
+action when they run on `core`; the action checks out the sibling's default branch whenever a caller passes no `ref`.
 
 ## A job that needs Cypress specs
 
@@ -51,8 +61,9 @@ Cypress specs shows them as skipped instead of red.
 ## Security alerts
 
 Each repository's default branch is the only branch its Dependabot alerts and updates read, so they cover
-exactly what that repository ships. The weekly `audit.yml` runs `npm audit --omit=dev --audit-level=moderate`
-there and opens its tracking issue when one fails (the next green run closes it).
+`main`; `core` gets no Dependabot and no weekly audit of its own, and takes its updates through the merge up from
+`main`. The weekly `audit.yml` runs `npm audit --omit=dev --audit-level=moderate` there and opens its tracking
+issue when one fails (the next green run closes it).
 
 ## Shared code kept with no reader on this tier {#shared-code-kept}
 

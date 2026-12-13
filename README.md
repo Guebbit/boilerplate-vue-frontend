@@ -10,17 +10,17 @@ Run `npm run docs:dev`, or read `docs/`.
 
 ## This repository: core
 
-This is `boilerplate-vue-frontend-core`, the core tier. It holds the base frontend modules and no shop:
+This is the `core` branch of `boilerplate-vue-frontend`, the core tier. It holds the base frontend modules and no shop:
 `account`, `antibot`, `api-keys`, `locales`, `observability`, `site`, `users` and `webhooks`, plus the
 `notes` module to copy. There is no storefront, cart, orders or payments screen.
 
 It is for people who want the shell, sign-in, accounts and the admin screens already done, and will
 add their own domain on top.
 
-Two other repositories hold more or less:
+The other two tiers:
 
 - `poc-shop-frontend`: core plus the shop screens, answered by the paired backend's seeded data.
-- `boilerplate-vue-frontend`: the empty tier, the kernel and the `notes` module.
+- the `main` branch of this repository: the empty tier, the kernel and the `notes` module.
 
 ---
 

@@ -20,24 +20,29 @@ name: Mutation
 # whatever token the job holds. The run leaves as the `mutation-report` artifact;
 # `npm run test:mutation:pull` fetches it and records the baseline from it, and you commit that.
 
-# Each tier is its own repository, so the nightly measures the default branch of the repository it runs in.
-# docs/build/fork-tiers.md
+# Empty (`main`) and core (`core`) share this repository and the shop has its own. A schedule runs on the default
+# branch, so the nightly measures `main`; the Tuesday and Friday cron measures `core`, and its report is the
+# `mutation-report-core` artifact. docs/build/fork-tiers.md
 
 on:
     schedule:
         # 03:30 UTC — after the day's merges, before anyone reads the report.
         - cron: '30 3 * * *'
+        # Core's runs, twice a week; a schedule only runs on the default branch, so these check out `core`.
+        # Only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): the shop has no `core` branch.
+        - cron: '30 9 * * 2,5'
     workflow_dispatch:
 
 permissions:
     contents: read
 
 concurrency:
-    group: mutation-${{ github.workflow }}-${{ github.ref }}
+    group: mutation-${{ github.workflow }}-${{ github.ref }}${{ github.event.schedule == '30 9 * * 2,5' && '-core' || '' }}
     cancel-in-progress: true
 
 jobs:
     mutation:
+        if: github.event.schedule != '30 9 * * 2,5' || vars.SCHEDULE_CORE == 'true'
         runs-on: ubuntu-latest
         # Generous: the run scales with the number of mutants, and the point of a nightly is
         # that it is allowed to be slow. It should never be trimmed by narrowing `mutate`.
@@ -48,6 +53,7 @@ jobs:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
+                  ref: ${{ github.event.schedule == '30 9 * * 2,5' && 'core' || '' }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: Setup Node
@@ -96,12 +102,13 @@ jobs:
               # run whose report someone needs to read. It is also the record: `npm run
               # test:mutation:pull` fetches `mutation.json` and `index.html` and records the
               # baseline from them, the step the job would otherwise run here. Name and contents
-              # are what scripts/mutation/pull-report.ts expects.
+              # are what scripts/mutation/pull-report.ts expects. A core cron runs on `main`, and the
+              # puller takes the newest `mutation-report` of a run on `main`, so core's gets its own name.
               # https://github.com/actions/upload-artifact
               if: always()
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
-                  name: mutation-report
+                  name: ${{ github.event.schedule == '30 9 * * 2,5' && 'mutation-report-core' || 'mutation-report' }}
                   path: reports/mutation/
                   retention-days: 90
                   if-no-files-found: warn
@@ -140,3 +147,4 @@ jobs:
               with:
                   results: ${{ join(needs.*.result, ',') }}
                   workflow-name: 'mutation'
+                  branch: ${{ github.event.schedule == '30 9 * * 2,5' && 'core' || '' }}
