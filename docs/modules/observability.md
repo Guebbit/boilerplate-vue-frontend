@@ -9,7 +9,7 @@ group: generic
 ::: tip At a glance
 **Owns** — the observability console (service health, KPIs, the platform's own audit log), the
 tenant's own audit trail, and the realtime SSE playground over the same metrics stream.
-**Depends on** — nothing. It reads the observability endpoints directly.
+**Depends on** — [`account`](./account.md), for two links: its `profile-sections` slot, which the consultations card fills, and its `Profile` route, where the module's dev block sends 'When staff opened my data'; and the backend's `audit-logs`, whose endpoints serve the trail and the card.
 **Breaks if you change** — nothing outside this folder. It is designed to be deleted.
 :::
 
@@ -17,13 +17,13 @@ tenant's own audit trail, and the realtime SSE playground over the same metrics 
 | ------------- | ------------------------------------------------------------------- |
 | **Subdomain** | `generic` — A solved problem. Modelling effort here would be waste. |
 
-::: info Stands alone
-No module depends on this one and it depends on none. Deleting the folder and its line in `src/modules.ts` costs nothing else.
+::: info Nothing depends on it
+No module depends on this one, and it imports none. Deleting the folder and its line in `src/modules.ts` costs nothing else: `account` never names it, so the profile just loses the card.
 :::
 
 ## Its neighbourhood
 
-`observability` sits on no edge of the context map — nothing imports it and it imports nothing.
+`observability` sits on one edge of [the whole map](./start.md#the-whole-map): `observability -.-> account`, the slot fill below. Nothing imports it and it imports nothing.
 
 It also fills `account`'s `profile-sections` slot, which is a contribution and no import: `account`
 never names it, and removing this module just removes the card.
@@ -44,7 +44,7 @@ declares the staff read (`users`, `orders`, `returns`, `tasks`), and falls back 
 sentence for a kind this build has no words for, so a later module or the PHP twin never shows a
 blank. A failed read shows an error line on the card and nothing else on the profile moves.
 
-It depends on nothing, and reads the observability endpoints directly rather than through any
+It imports no sibling, and reads the observability and `audit-logs` endpoints directly rather than through any
 other domain's store.
 
 ::: tip That is deliberate, and the reason is blunt

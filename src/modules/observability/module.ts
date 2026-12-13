@@ -23,8 +23,8 @@ import routes from './routes';
  * It also fills `account`'s `profile-sections` slot with the person's own "who opened my data" card;
  * the card reads its own endpoint and no store, so `account` never names this module.
  *
- * Depends on nothing. It reads the observability endpoints directly rather than any other
- * domain's store, so dropping it costs nothing anywhere else — which is the point, since it is
+ * Imports no sibling. It reads the observability and audit-logs endpoints directly rather than any
+ * other domain's store, so dropping it costs nothing anywhere else — which is the point, since it is
  * the first thing a downstream project without an ops dashboard deletes.
  *
  * Context map: `docs/modules/observability.md` § "Its neighbourhood".

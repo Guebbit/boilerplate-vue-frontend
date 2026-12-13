@@ -91,7 +91,7 @@ client could author is not evidence of anything.
 ## Built to be deleted
 
 ::: tip This is the first thing a downstream project without an ops dashboard removes
-So it depends on nothing, reads the observability endpoints directly rather than through any other
+So it imports no sibling, reads the observability endpoints directly rather than through any other
 domain's store, and keeps its assembled shapes in its own folder.
 
 `rm -rf src/modules/observability`, one line of `src/modules.ts` and one sidebar entry. The
