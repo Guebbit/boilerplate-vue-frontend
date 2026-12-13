@@ -118,9 +118,6 @@ allowed:
       path: scripts/e2e/cents.ts
       reason: a new file only the shop's modules read; core has no reader for it
     - between: [core, shop]
-      path: scripts/e2e/payment-webhook.ts
-      reason: a new file only the shop's modules read; core has no reader for it
-    - between: [core, shop]
       path: src/infrastructure/http/keepalive.ts
       reason: a new file only the shop's modules read; core has no reader for it
     - between: [core, shop]

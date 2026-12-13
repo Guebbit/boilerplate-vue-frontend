@@ -23,7 +23,9 @@ const config: KnipConfig = {
         'docs/.vitepress/config.mts',
         'docs/.vitepress/theme/index.ts',
         // Lighthouse budgets, loaded by the lighthouse runner from `src/modules/*/tests/`.
-        'src/modules/*/tests/lighthouse.ts'
+        'src/modules/*/tests/lighthouse.ts',
+        // Cypress tasks, loaded by `scripts/e2e/module-tasks.ts` from `src/modules/*/tests/e2e/`.
+        'src/modules/*/tests/e2e/tasks.ts'
     ],
     // Generated client and contracts: knip reports on what we write, not on what we generate.
     ignore: ['contracts/**', 'src/**/*.generated.ts']

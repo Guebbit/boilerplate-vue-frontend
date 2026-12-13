@@ -19,7 +19,9 @@
         "tests/support/lighthouse/**/*.ts",
         "tests/support/scenario-description.ts",
         "tests/lighthouse/**/*.ts",
-        "src/modules/*/tests/lighthouse.ts"
+        "src/modules/*/tests/lighthouse.ts",
+        "src/modules/*/tests/e2e/tasks.ts",
+        "src/modules/*/tests/node/**/*.ts"
     ],
     "compilerOptions": {
         "composite": true,

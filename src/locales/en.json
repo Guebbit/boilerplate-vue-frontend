@@ -140,8 +140,8 @@
             "sessionStorage": "Session storage"
         },
         "setter": {
-            "backend": "[Legal text needed: who sets this item from the server. Provided by the user.] Lorem ipsum",
-            "frontend": "[Legal text needed: who sets this item from the pages. Provided by the user.] Lorem ipsum",
+            "backend": "This site's server",
+            "frontend": "This site's pages",
             "library": "A library on the page"
         },
         "party": {
@@ -153,7 +153,7 @@
         },
         "rows": {
             "session": {
-                "purpose": "[Legal text needed: what the sign-in cookie is for and who can read it. Provided by the user.] Lorem ipsum dolor sit amet.",
+                "purpose": "Keeps you signed in. The site reads it on every request; script on the page cannot.",
                 "lifetime": "While you stay signed in: the browser session, or {days} days if you ticked “Remember me”",
                 "lifetimeStaff": "While you stay signed in: the browser session, or {days} days if you ticked “Remember me”. A staff account is signed out after at most {hours} hours."
             },
@@ -236,8 +236,8 @@
         "welcome-menu-toggle-title": "Find your way",
         "welcome-menu-toggle-body": "Open the menu to reach the pages your account can use.",
         "welcome-admin-title": "Running the site",
-        "welcome-admin-body": "Notes, users, languages and the rest of the back office live in this menu.",
+        "welcome-admin-body": "The back office lives in this menu. It shows only the tools your account can use.",
         "welcome-account-title": "Your account",
-        "welcome-account-body": "Your profile and settings are here. You can open this tour again from this menu, under \"Show me around\"."
+        "welcome-account-body": "Your account menu. Sign out here, or open this tour again under \"Show me around\"."
     }
 }
