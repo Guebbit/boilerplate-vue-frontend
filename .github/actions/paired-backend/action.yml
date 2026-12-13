@@ -26,8 +26,8 @@ inputs:
         description: >-
             Branch or commit to check out. A matrix of jobs that must agree on the sibling (the e2e
             slices compute one split from it) passes the sha one earlier job resolved. Empty picks the
-            sibling's default branch: each tier is its own repository, so the pair is the
-            repository, not a branch (docs/build/fork-tiers.md).
+            sibling's default branch; a caller on `core` passes `core` or the sha it resolved
+            (docs/build/fork-tiers.md).
         required: false
         default: ''
     report-failure:
@@ -67,7 +67,7 @@ inputs:
 runs:
     using: composite
     steps:
-        # An empty `ref` makes the checkout take the sibling's default branch.
+        # An empty `ref` makes the checkout take the sibling's default branch; a caller on `core` passes `core` or the sha it resolved.
         - name: Checkout paired backend
           id: sibling
           continue-on-error: ${{ inputs.report-failure == 'true' }}

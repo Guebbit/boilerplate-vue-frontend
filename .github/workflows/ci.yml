@@ -1,6 +1,6 @@
 name: CI
 
-# The merge gate. Everything here runs on every PR and on every push to `main`, and the aggregate
+# The merge gate. Everything here runs on every PR and on every push to `main` and `core`, and the aggregate
 # `ci` job at the bottom is the single check to require in branch protection. That rule is a GitHub
 # setting, not a file: nothing here enforces it until the repository owner creates it.
 #
@@ -15,7 +15,7 @@ name: CI
 #   - correctness     typecheck, build, test-unit, test-e2e
 #   - supply chain    audit — report-only: it is not in the `ci` job's `needs:`; the same audit
 #                     also runs weekly in audit.yml, which opens an issue when it goes red
-#   - publishing      publish-image — where `vars.PUBLISH_IMAGE` is `true` (not the empty tier), pushes the
+#   - publishing      publish-image — where `vars.PUBLISH_IMAGE` is `true` (the shop's repositories only), pushes the
 #                     image once `ci` is green; off until a registry is set, and not in the `ci` job's
 #                     `needs:`
 #
@@ -24,13 +24,14 @@ name: CI
 # mutation.yml (nightly only).
 
 on:
-    # Run on every PR and on direct pushes to `main`. Each tier is its own repository, so `main` is the
-    # tier. This gives fast feedback for feature branches and protects it.
+    # Run on every PR and on direct pushes to `main` and `core`; empty (`main`) and core share this
+    # repository, the shop has its own. This gives fast feedback for feature branches and protects them.
     # See docs/build/fork-tiers.md
     pull_request:
     push:
         branches:
             - main
+            - core
 
 permissions:
     contents: read
@@ -339,6 +340,7 @@ jobs:
                   if-no-files-found: ignore
 
     check:
+        needs: [resolve-backend]
         # `npm run check`: the shared-rules freshness check, the docs-reference sweep and the
         # cross-repo contract gate (spec-identity), in one step, because the last one needs the
         # paired backend checked out and the others cost seconds.
@@ -359,8 +361,9 @@ jobs:
         # list is path *pairs* rather than names — a same-path check could not express it, so it
         # went unguarded longest.
         #
-        # The sibling is checked out read-only, at its default branch: the question is whether this PR agrees with what the backend has actually
-        # shipped, not with some pinned older copy.
+        # The sibling is checked out read-only, at the branch `resolve-backend` pairs by tier (`core` with `core`,
+        # any other with the default branch): the question is whether this PR agrees with what the backend has
+        # actually shipped, not with some pinned older copy.
         #
         # A fork in the pair is a genuine failure, but an unreachable sibling is an infrastructure
         # problem — so `checkout` is allowed to fail and the step below says which of the two
@@ -387,6 +390,7 @@ jobs:
                   repository: ${{ vars.SPEC_SIBLING_REPO || 'Guebbit/boilerplate-node-backend' }}
                   token: ${{ secrets.SPEC_SIBLING_TOKEN || github.token }}
                   path: .spec-sibling
+                  ref: ${{ needs.resolve-backend.outputs.sha }}
                   report-failure: 'true'
                   no-backend-mode: 'This job only compares contracts, so delete it if this copy has no paired backend'
                   guarded-install: 'true'
@@ -401,9 +405,10 @@ jobs:
         # backend commit. Slices start minutes apart (the account runs 20 jobs at a time), and a
         # backend that moved in between would change the demo backend under some slices only.
         #
-        # Which commit: the head of the sibling repository's default branch. Each tier is its own repository
-        # and `vars.SPEC_SIBLING_REPO` names its pair, so the tiers pair by repository, not by branch.
-        # The `paired-backend` action applies the same rule when no sha is passed to it.
+        # Which commit: a run on `core` (a PR into `core`, a push to `core`) pairs with the sibling's `core` and
+        # fails when it has none; every other run pairs with the sibling's default branch. The repository is
+        # `vars.SPEC_SIBLING_REPO`: `boilerplate-*` pair with each other, the shop's with the shop's.
+        # The `paired-backend` action applies the default-branch rule when no sha is passed to it.
         # docs/build/fork-tiers.md
         runs-on: ubuntu-latest
         timeout-minutes: 2
@@ -412,23 +417,27 @@ jobs:
         outputs:
             sha: ${{ steps.resolve.outputs.sha }}
         steps:
-            - name: Resolve the paired backend's default branch
+            - name: Resolve the paired backend's branch by tier
               id: resolve
               env:
                   REPOSITORY: ${{ vars.SPEC_SIBLING_REPO || 'Guebbit/boilerplate-node-backend' }}
                   TOKEN: ${{ secrets.SPEC_SIBLING_TOKEN || github.token }}
+                  # An env var, never `${{ }}` inside `run:`: a branch name is input.
+                  TIER_BRANCH: ${{ github.base_ref || github.ref_name }}
               run: |
                   url="https://x-access-token:${TOKEN}@github.com/${REPOSITORY}.git"
+                  # core pairs with the sibling's core and fails when it has none; any other branch with its default branch.
                   # `ls-remote <url> HEAD` prints `<sha> HEAD`: the remote's default branch.
-                  sha=$(git ls-remote "$url" HEAD | cut -f1 || true)
+                  if [ "$TIER_BRANCH" = core ]; then want=refs/heads/core; else want=HEAD; fi
+                  sha=$(git ls-remote "$url" "$want" | cut -f1 || true)
                   # An unreachable repo leaves the sha empty, which would silently unpin every
                   # slice, so it fails here instead.
-                  test -n "$sha" || { echo "::error::could not resolve the sibling's branch"; exit 1; }
+                  test -n "$sha" || { echo "::error::the paired backend (${REPOSITORY}) has no ${want#refs/heads/} branch"; exit 1; }
                   echo "sha=${sha}" >> "$GITHUB_OUTPUT"
 
     detect-specs:
         # Whether this tree has Cypress specs, and how many e2e jobs it earns. One workflow file serves
-        # every tier, and a tree with none has no browser journey to run: the jobs that drive Cypress
+        # all three tiers, and a tree with none has no browser journey to run: the jobs that drive Cypress
         # are SKIPPED there, not failed. `git ls-files` reads the index, so nothing but the checkout is
         # needed.
         # docs/build/fork-tiers.md
@@ -680,12 +689,12 @@ jobs:
 
     publish-image:
         # Builds the production image ONCE per push to `main` of a repository that publishes
-        # (`vars.PUBLISH_IMAGE` is `true`: core and shop; the empty tier publishes nothing) and pushes it, so a deploy pulls the exact bytes CI proved by digest
+        # (`vars.PUBLISH_IMAGE` is `true`: the shop's repositories only; `boilerplate-*`, empty and core, publishes nothing) and pushes it, so a deploy pulls the exact bytes CI proved by digest
         # instead of rebuilding on the host. Switched OFF until a registry exists: with `vars.IMAGE_REGISTRY`
         # unset the job is skipped, not failed, and a run shows it as skipped. Any OCI registry works; none is
         # named here on purpose. `release.yml` is a separate path (GHCR, release tags) and is not touched.
         # Inputs (repository settings, set once a registry is picked):
-        #   vars.PUBLISH_IMAGE          `true` on a repository that publishes; unset on the empty tier
+        #   vars.PUBLISH_IMAGE          `true` on a repository that publishes; unset on `boilerplate-*`
         #   vars.IMAGE_REGISTRY         host and namespace, e.g. `registry.example/team`
         #   vars.IMAGE_REGISTRY_USER    the login name
         #   secrets.IMAGE_REGISTRY_TOKEN the login token or password

@@ -19,6 +19,10 @@ name: Release
 
 # Manual only: the project is new and unused, so no release is cut or counted for now. Run it from
 # the Actions tab (workflow_dispatch) when a release is wanted.
+#
+# From `main` only. release-please opens its PR and tags on the default branch, and `detect` reads only PRs merged
+# into `main`; `scan` checks out the sha `detect` found, so a run off `main` would still build and tag `main`'s
+# release, and the jobs skip off `main`.
 on:
     workflow_dispatch:
 
@@ -36,6 +40,7 @@ jobs:
     # commit to build (not the branch head, which may have moved on).
     # https://cli.github.com/manual/gh_pr_list
     detect:
+        if: github.ref == 'refs/heads/main'
         runs-on: ubuntu-latest
         timeout-minutes: 5
         permissions:
@@ -155,7 +160,7 @@ jobs:
     # the PR stays `pending`. `!failure()` is the line that lets a skipped `scan` through.
     release-please:
         needs: [detect, scan]
-        if: ${{ !failure() && !cancelled() }}
+        if: ${{ !failure() && !cancelled() && github.ref == 'refs/heads/main' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
         permissions:

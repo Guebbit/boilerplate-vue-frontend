@@ -14,9 +14,9 @@ This is `boilerplate-vue-frontend`, the empty tier: the shell, one example modul
 `admin-key`, one field that takes the shared key the backend signs in with, and `site`, who runs the site (the footer line, the privacy page and the legal notice). There are no accounts, no
 admin screens, no storefront.
 
-Two other repositories hold more:
+Two more tiers build on this one:
 
-- `boilerplate-vue-frontend-core`: this tier plus `account`, `antibot`, `api-keys`, `locales`,
+- the `core` branch of this repository: this tier plus `account`, `antibot`, `api-keys`, `locales`,
   `observability`, `users` and `webhooks`.
 - `poc-shop-frontend`: core plus the shop screens.
 

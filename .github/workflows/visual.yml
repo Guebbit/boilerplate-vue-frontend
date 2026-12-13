@@ -11,14 +11,18 @@ name: Visual regression (nightly)
 # Nightly and advisory rather than a merge gate: a red run means "go and look at the picture",
 # which is why the diff images are uploaded whatever the outcome.
 
-# Each tier is its own repository, so the schedule tests the default branch of the repository it runs in,
-# pairing it with the default branch of `vars.SPEC_SIBLING_REPO`. A tree with no Cypress specs skips the
-# run. docs/build/fork-tiers.md
+# Empty (`main`) and core (`core`) share this repository and the shop has its own. A schedule runs on the default
+# branch, so the nightly tests `main`, pairing it with the default branch of `vars.SPEC_SIBLING_REPO`; the
+# Tuesday and Friday cron tests `core` against its own baselines, paired with the backend's `core`. A tree with no
+# Cypress specs skips the run. docs/build/fork-tiers.md
 
 on:
     schedule:
         # 02:30 UTC — before the other nightlies (03:00 onwards), so they do not compete.
         - cron: '30 2 * * *'
+        # Core's runs, twice a week; a schedule only runs on the default branch, so these check out `core`.
+        # Only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): the shop has no `core` branch.
+        - cron: '30 8 * * 2,5'
     workflow_dispatch:
         inputs:
             mode:
@@ -41,15 +45,16 @@ permissions:
     contents: read
 
 concurrency:
-    group: visual-${{ github.workflow }}-${{ github.ref }}
+    group: visual-${{ github.workflow }}-${{ github.ref }}${{ github.event.schedule == '30 8 * * 2,5' && '-core' || '' }}
     # A cancelled re-record would leave the branch half-committed; only comparisons are disposable.
     cancel-in-progress: ${{ inputs.mode != 'update-baselines' }}
 
 jobs:
-    # Whether this tree has Cypress specs. One workflow file serves every tier, and a tree with none has no
+    # Whether this tree has Cypress specs. One workflow file serves all three tiers, and a tree with none has no
     # browser journey to run: the jobs that drive Cypress are SKIPPED there, not failed. `git ls-files` reads
     # the index, so nothing but the checkout is needed. docs/build/fork-tiers.md
     detect-specs:
+        if: github.event.schedule != '30 8 * * 2,5' || vars.SCHEDULE_CORE == 'true'
         runs-on: ubuntu-latest
         timeout-minutes: 2
         permissions:
@@ -60,6 +65,7 @@ jobs:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
+                  ref: ${{ github.event.schedule == '30 8 * * 2,5' && 'core' || '' }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: Look for Cypress specs
@@ -93,6 +99,7 @@ jobs:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
+                  ref: ${{ github.event.schedule == '30 8 * * 2,5' && 'core' || '' }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: Checkout and install paired backend
@@ -101,6 +108,8 @@ jobs:
                   repository: ${{ vars.SPEC_SIBLING_REPO || 'Guebbit/boilerplate-node-backend' }}
                   token: ${{ secrets.SPEC_SIBLING_TOKEN || github.token }}
                   path: .backend
+                  ref: ${{ (github.event.schedule == '30 8 * * 2,5' || github.ref_name == 'core') && 'core' || '' }}
+                  report-failure: 'true'
 
             # The image already holds the matching Cypress binary, so none is downloaded.
             - name: Install dependencies
@@ -145,6 +154,7 @@ jobs:
               with:
                   results: ${{ join(needs.*.result, ',') }}
                   workflow-name: 'visual regression'
+                  branch: ${{ github.event.schedule == '30 8 * * 2,5' && 'core' || '' }}
 
     update-visual-baselines:
         # Manual only, and never on main: the re-recorded PNGs land as a commit on the branch the
@@ -175,6 +185,8 @@ jobs:
                   repository: ${{ vars.SPEC_SIBLING_REPO || 'Guebbit/boilerplate-node-backend' }}
                   token: ${{ secrets.SPEC_SIBLING_TOKEN || github.token }}
                   path: .backend
+                  ref: ${{ github.ref_name == 'core' && 'core' || '' }}
+                  report-failure: 'true'
 
             - name: Install dependencies
               run: CYPRESS_INSTALL_BINARY=0 npm ci

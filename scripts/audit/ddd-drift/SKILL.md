@@ -64,7 +64,7 @@ the report with each module the skill names that is **absent** here. A row about
 
 Words are one half of "a shared file reads the same on each tier". The other half is a script:
 `npm run audit:tier-parity` compares the files outside `src/modules/` across the tier branches
-(`hand/fork-empty`, `core`, `main`), minus what `scripts/audit/tier-parity/tier-parity.yaml` allows
+(`main`, `core`, `demo-shop`), minus what `scripts/audit/tier-parity/tier-parity.yaml` allows
 with a reason. It needs those three branches in this checkout; a missing one stops it, and the report
 says `not run` and why.
 

@@ -110,7 +110,7 @@ An audit is read-only. `npm run audit:check-clean` snapshots both repos (HEAD, r
 ### Tier parity
 
 `npm run audit:tier-parity` is a script, not a prompt: it lists the files outside `src/modules/` that differ
-between the tier branches (`hand/fork-empty`, `core`, `main`), minus the differences
+between the tier branches (`main`, `core`, `demo-shop`), minus the differences
 `scripts/audit/tier-parity/tier-parity.yaml` allows with a reason. It reports and exits 0. The `ddd-drift`
 audit runs it and cites the output.
 
