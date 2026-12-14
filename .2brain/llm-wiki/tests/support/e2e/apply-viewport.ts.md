@@ -1,29 +1,27 @@
 ---
 source: tests/support/e2e/apply-viewport.ts
-sha256: b6fe0928b8125e9234ef71faeedf2b032089e22591f3aea86541f49d2151618e
-signature: 4877838114667bda05d18a5f6e9e89fef00b45f719293a7837739a814fb6b4c2
-generated_at: 2026-11-10T07:27:38.190381+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 0d32d68955ecdf1a84ffe2d4543c5c4441367ae0633ca79a147ef73cf2416898
+context_sha256: 59ed1023a97c9066384b116cc46bebc0062d3ee44d63ffb2fc54ad71d27a78e6
+generated_at: 2026-12-14T08:46:35.647638+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/e2e/apply-viewport.ts
 
 ## Purpose
-
-Single entry point for resizing the Cypress browser to a named device profile. It sets the viewport dimensions, toggles touch emulation, and immediately asserts the window actually received the requested size—so a silently clamped window fails at the point of setup rather than surfacing as a confusing assertion failure deep in a spec.
+Provides a single Cypress helper, `applyViewport`, that lays the app out at a named device size and as that device's input type (touch or not). It is the one place specs set viewport size, and it verifies the page actually received the size so a clamped window fails here rather than at some later assertion.
 
 ## Key elements
-
-- **`applyViewport(name: ViewportName)`** — The only export. Looks up the entry in `VIEWPORTS`, calls `cy.viewport(width, height)`, then enables touch (`cy.enableTouch()`) or resets it (`cy.resetTouch()`) based on the entry's `touch` flag. Finishes with a `cy.window()` assertion that `innerWidth`/`innerHeight` match the requested dimensions.
+- `applyViewport(name: ViewportName): void` — looks up `{ width, height, touch }` in `VIEWPORTS[name]` and then:
+  - calls `cy.viewport(width, height)`;
+  - calls `cy.enableTouch()` if `touch` is set, otherwise `cy.resetTouch()`;
+  - asserts via `cy.window({ log: false })` that `[win.innerWidth, win.innerHeight]` deep-equals `[width, height]`, with the message `viewport <name>`.
 
 ## Relationships
-
-- **`scripts/e2e/viewports.ts`** — Provides the `VIEWPORTS` record and the `ViewportName` type. This file is its sole consumer in the support layer; every named size (phone, tablet, etc.) originates there.
-- **E2E specs** (`orders.cy.ts`, `product-write.cy.ts`, `resilience.cy.ts`, `entity-translations.cy.ts`, `fr5-shopping-on-a-phone.cy.ts`, `keyboard.cy.ts`, `layout-checks.cy.ts`, `touch.cy.ts`) — Call `applyViewport` in `beforeEach`/`before` blocks to establish a deterministic device context before exercising UI.
-- **Sweep helpers** (`a11y-sweep.ts`, `action-table.ts`, `sweep-state.ts`, `visual-sweep.ts`) — Peer support utilities in the same directory; they operate *after* a spec has already applied a viewport, so they inherit the device context this function sets up.
+- Imports `VIEWPORTS` and the `ViewportName` type from `scripts/e2e/viewports.ts`, which defines the named device entries (width, height, `touch`).
+- Graph neighbors include the specs `keyboard.cy.ts`, `layout-checks.cy.ts`, `nav-current.cy.ts` and `touch.cy.ts`, plus the support modules `a11y-sweep.ts`, `action-table.ts`, `sweep-state.ts` and `visual-sweep.ts`. They sit next to this file in the dependency graph, and this file is the shared seam for choosing a viewport. The file's content shows no calls into any of them.
 
 ## Notes
-
-- The post-`cy.viewport` assertion exists because Cypress can scale the app iframe when the *browser window* is smaller than the requested viewport, yet the page still reports the larger viewport size. Without the check, a clamped window would pass silently and produce misleading results.
-- Touch state is *reset*, not merely left alone, when `touch` is `false`. This prevents a previous spec's `cy.enableTouch()` from leaking into a viewport that should simulate a pointer-only device.
-- The function is synchronous in its Cypress-chain sense (no `async`/`await`); it returns `void` and relies entirely on the command queue.
+- `enableTouch` and `resetTouch` are custom Cypress commands. They are not defined in this file, so they must be registered elsewhere.
+- Cypress scales the app iframe when the window is smaller than the viewport, but the page still reports the viewport's size. A mismatch in the `innerWidth`/`innerHeight` check therefore means the viewport did not apply.
+- `cy.window` is called with `log: false`, so the check does not add a command-log entry. The `expect` assertion still runs.

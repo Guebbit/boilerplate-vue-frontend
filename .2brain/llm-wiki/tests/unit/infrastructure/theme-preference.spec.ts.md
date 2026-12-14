@@ -1,30 +1,31 @@
 ---
 source: tests/unit/infrastructure/theme-preference.spec.ts
-sha256: 9682d88b6bd79d2e1e406f8686942ee4004137e4aa0c3af377e7bd1312d612fa
-signature: 3939bc2cac4a0e5f54bf1da380ebb2f625353de9a9396a0b63bafc467e66c0e2
-generated_at: 2026-11-10T08:04:03.920452+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2c131a8c3b369d5115e1b389ade91cb03f846d1f941dd13e83cd63e7b83dbea0
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T09:08:01.088085+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/theme-preference.spec.ts
 
 ## Purpose
-
-Unit tests for the cookie round-trip of `readThemePreference` / `writeThemePreference` in `@/infrastructure/theme-preference.ts`. Verifies that a theme preference written to a `themePreference` cookie is read back correctly, that unrecognised values are treated as "no preference", and that writes overwrite prior values.
+Vitest unit tests for the cookie round-trip in `src/infrastructure/theme-preference.ts`. They check that a theme choice written as a cookie can be read back, and that unrecognised cookie values are ignored. The module uses the same `@guebbit/js-toolkit` cookie mechanism as the analytics-consent module.
 
 ## Key elements
-
-- **`cookieJar()`** – local helper that parses `document.cookie` into a plain `{ name: value }` object for assertions.
-- **`beforeEach`** – calls `deleteCookie('themePreference')` (from `@guebbit/js-toolkit`) to clear state between tests, because jsdom persists cookies for the entire file.
-- **`describe('readThemePreference')`** – three cases: no cookie → `undefined`; round-trip of a written value; unrecognised value (`'system'`) → `undefined`.
-- **`describe('writeThemePreference')`** – two cases: persists `'light'`; overwrites a prior `'light'` with `'dark'`.
+- `beforeEach`: calls `deleteCookie('themePreference')` before each test. jsdom keeps `document.cookie` across the whole file, so without this, tests would leak state into each other. It uses the toolkit function the module itself uses, not a raw `document.cookie` assignment.
+- `cookieJar()`: local helper that parses `document.cookie` into a plain `{ name: value }` map, so tests can inspect the raw stored value.
+- `describe('readThemePreference')`:
+  - Returns `undefined` when no cookie exists.
+  - Returns the last theme written (`'dark'`).
+  - Treats an unrecognised value as no preference. The test writes `'system'` directly via `setCookie('themePreference', 'system', { path: '/' })` and expects `undefined`.
+- `describe('writeThemePreference')`:
+  - Persists `'light'` as the `themePreference` cookie.
+  - Persists `'dark'`, overwriting an earlier `'light'`.
 
 ## Relationships
-
-No graph neighbors are tracked for this file. It imports `readThemePreference` / `writeThemePreference` from `@/infrastructure/theme-preference.ts` and `setCookie` / `deleteCookie` from `@guebbit/js-toolkit` (the same toolkit the module under test uses internally).
+- This file has no graph neighbors.
+- It imports `readThemePreference` and `writeThemePreference` from the module under test, and `setCookie` and `deleteCookie` from the external package `@guebbit/js-toolkit`. The toolkit functions are used to seed and reset cookie state.
 
 ## Notes
-
-- jsdom does **not** reset `document.cookie` between tests; the `beforeEach` cleanup is mandatory and intentionally uses the same toolkit `deleteCookie` the module itself calls (not a raw `document.cookie = ''` assignment).
-- `'system'` is Vuetify's "no explicit choice" state. It is **not** a value the module ever writes to the cookie; if it appears (stale build, hand-edit) the reader must treat it identically to a missing cookie.
-- The cookie mechanism mirrors `analytics-consent.ts` — same toolkit, same rationale (see that module's docs for background).
+- `'system'` is Vuetify's third theme state. It is represented by the absence of the cookie and is never stored in it. A cookie holding `'system'`, such as one from a stale build or a hand edit, is read the same as no cookie.
+- The cookie name is `themePreference`, and the seeded cookie in the test uses `path: '/'`.

@@ -1,26 +1,25 @@
 ---
 source: src/ui/molecules/PageHeader.vue
-sha256: 2e3e5d4a108b8a6d38457f56c7dae862ad63c2b191e511b09c302acbbcfb8a88
-signature: 2e3e5d4a108b8a6d38457f56c7dae862ad63c2b191e511b09c302acbbcfb8a88
-generated_at: 2026-11-10T06:28:36.750049+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c0549d25bedc3bb4e972f96761aab1916da164bf0615230d8d12a6fc00f0ee3d
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T08:33:15.088334+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/molecules/PageHeader.vue
 
 ## Purpose
-A drop-in hero header for pages whose title can't be expressed as a simple `route.meta.title` translation — dynamic text, rich markup, etc. The consuming view renders it at the top of its own body, and the default layout steps aside.
+The page hero component. A view whose title isn't simply the translated `route.meta.title` (a dynamic title, or richer markup) renders `PageHeader` itself at the top of its own body.
 
 ## Key elements
-- **`title` prop** (optional `string`) — Fallback text shown in the `<h1>` when the default slot is *not* provided.
-- **Default slot** — Full override point; a view can pass any arbitrary header markup (multi-line, badges, actions) in place of the plain `<h1>` + gradient bar.
-- **Decorative gradient bar** — `h-1 w-16` rounded div with a `primary → tertiary` linear gradient; marked `aria-hidden="true"`, purely visual.
+- **`title` prop** (optional `string`): the hero's title text, used when the default slot isn't overridden.
+- **Default slot**: replaces the entire hero content. Fallback content is an `<h1>` showing `title`, plus a decorative gradient bar (`from-primary` to `to-tertiary`, `aria-hidden`).
+- **Root `<header>`**: provides vertical padding and a centered `max-w-7xl` container with horizontal padding.
 
 ## Relationships
-No graph neighbors. The file has no imports and is not imported by any other module in the dependency graph; it is consumed directly in view templates.
+No graph neighbors; the component is self-contained and imports nothing.
 
 ## Notes
-- Forgetting `meta.customHero: true` on the route will cause **two** stacked headers (the layout's + this one). The prop is the only safeguard, and it lives outside this file.
-- The module doc comment references `LayoutDefault` and `meta.customHero` as a coordination contract, but there is no code-level import or export linking them.
-- The component has **no** imports, no emitted events, and no exposed methods — it is purely presentational and one-directional (props in, slot out).
-- Tailwind classes are hard-coded in the template; there is no `v-bind` or prop-driven theming.
+- The file's doc comment says routes using this component set `meta.customHero: true` so `LayoutDefault` stays out of the way. That is configured on the route, not in this file.
+- The decorative bar's horizontal margin comes from the CSS variable `--page-title-bar-margin`, which is defined elsewhere.
+- Passing slot content replaces both the `<h1>` and the gradient bar, so a custom slot must supply its own heading and any decoration.

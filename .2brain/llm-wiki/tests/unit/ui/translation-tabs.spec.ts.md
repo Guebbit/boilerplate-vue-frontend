@@ -1,35 +1,36 @@
 ---
 source: tests/unit/ui/translation-tabs.spec.ts
-sha256: de1b0d65ed642ee9d3dd44f90c7ad687ca9376e6b989c8a2f49307aa096e06f7
-signature: 3ab7f7d7b07c077584f1db7c259aad8f46e034a3b17b25a5738ca3e3f7df2ac6
-generated_at: 2026-11-10T08:29:18.774398+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 54646bde2ceebb2f41281190f69485372fafeda85848568d7c5c7096102dcd1f
+context_sha256: 488960c50e69d6683ab7592564204292e305a0b4b1de2096accda50767224f39
+generated_at: 2026-12-14T09:30:00.013966+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/translation-tabs.spec.ts
 
 ## Purpose
-
-Unit test for `TranslationTabs.vue` that guards the component's ARIA shape against regressions into two known-bad patterns: a focusable child inside `role="tab"` (`nested-interactive`) and a stray `<button>` sibling inside `role="tablist"` (`aria-required-children`). It also covers the remove-button lifecycle, tab/panel wiring (`id` / `aria-controls`), and draft-language display. Runs in under a second without a browser cluster, unlike the e2e sweep that originally caught the bug.
+Vitest unit spec for `TranslationTabs.vue` (`src/ui/organisms/TranslationTabs.vue`) that guards its accessibility shape. A `role="tab"` can't host a focusable child (`nested-interactive`), and a `<button>` sibling inside `role="tablist"` violates `aria-required-children`. The component avoids both by keeping the remove button outside `<v-tabs>`. This spec catches regressions quickly and without a cluster, unlike the e2e sweep that first found the problem.
 
 ## Key elements
-
-- **`mountTabs(activeTab?)`** – Mounts `TranslationTabs` with two LTR locales (`en` fallback, `it` removable) and `attachTo: document.body` so axe sees a real layout tree.
-- **`auditTablist(root)`** – Wraps `axeViolations` (from the support helper) scoped to only the two rules this component's DOM shape is designed to satisfy.
-- **`WITH_DRAFT` / `mountOn(modelValue)`** – Fixture set and mount helper that add a third, inactive draft locale (`fr`) for draft-specific assertions.
-- **`describe` blocks** – Four groups:
-  - *tablist shape* – axe audit + remove-button placement/label outside the tablist.
-  - *remove control behaviour* – hidden on fallback tab, emits `remove` with the active tag on click.
-  - *tab/panel link* – every tab exposes a stable `id` and `aria-controls` value a caller can pair with its panel.
-  - *draft language* – label uses `nativeName` (not bare tag), a "Draft" hint appears under tabs, and the axe audit still passes.
+- `LOCALES` — two LTR locales (`en` English, `it` Italiano) used by most cases.
+- `WITH_DRAFT` — `LOCALES` plus a draft `fr` (Français, `active: false`).
+- `mountTabs(activeTab)` — mounts with `openTags: ['en','it']`, `fallbackTag: 'en'`, Vuetify and i18n plugins, attached to `document.body`.
+- `mountOn(modelValue)` — same, but with `WITH_DRAFT` and `openTags: ['en','fr']`.
+- `auditTablist(root)` — runs `axeViolations` limited to the `nested-interactive` and `aria-required-children` rules.
+- `beforeAll(() => loadLocale('en'))` — loads the English messages before any case runs.
+- Test groups:
+  - **Tablist shape** — axe finds no violations. The remove button (`[data-test=translation-tab-remove]`) sits outside `[role=tablist]` and has `aria-label` "Remove Italiano".
+  - **Remove control** — hidden when the fallback tab is active. Emits `remove` with `['it']` when clicked on the active non-fallback tab.
+  - **Tab/panel link** — each tab gets `id="translation-tab-it"` and `aria-controls="translation-panel-it"`.
+  - **Draft language** — an open draft tab shows its native name and a `translation-tab-draft-fr` marker, and `en` gets none. A `translation-draft-hint` appears only while the draft is active. The axe audit still passes.
+  - **Error count** — with `errorCounts: { en: 0, it: 2 }`, only the `it` tab has a `translation-tab-error-badge`, and it shows "2".
 
 ## Relationships
-
-- **`tests/support/unit/axe.ts`** – Provides `axeViolations`, a helper that runs axe-core against a given element and returns only the violations array. This spec calls it via `auditTablist`, passing `runOnly` to restrict the audit to `nested-interactive` and `aria-required-children`.
+- Imports `axeViolations` from `tests/support/unit/axe.ts` and uses it to run the axe-core audit against the mounted DOM.
 
 ## Notes
-
-- `attachTo: document.body` is mandatory: axe's `nested-interactive` and `aria-required-children` rules do not fire on a detached fragment.
-- `wrapper.element as Element` casts appear because TypeScript cannot resolve the SFC type of a `.vue` file; this is a known limitation, not a workaround for a runtime issue.
-- The `beforeAll` call to `loadLocale('en')` is required before any mount because the component resolves labels through the i18n plugin.
-- `afterEach` unmounts and nulls the shared `wrapper` variable; the draft-language cases that mount locally (rather than via `mountOn`) call `wrapper.unmount()` inline to avoid a stale reference.
+- Mounting uses `attachTo: document.body` because the axe rules only fire against a real layout tree, not a detached fragment.
+- `wrapper.element` is cast to `Element` because of TypeScript-ESLint's unresolved `.vue` type limitation.
+- The module-level `wrapper` is described as auto-unmounted after each case. That cleanup isn't in this file, so it presumably comes from shared test setup. One case also calls `wrapper.unmount()` itself before remounting.
+- Several draft and error-count cases inline the `mount(...)` call instead of using the helpers.
+- Besides the axe helper, the spec also imports `@/ui/vuetify`, `@/i18n` (`i18n`, `loadLocale`) and the component under test.

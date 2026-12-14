@@ -1,32 +1,26 @@
 ---
 source: tests/unit/scripts/document-facts.spec.ts
-sha256: 71f7f7ab94a7c1fe9c9e9601747605e7ebc8b85ed54fdf7647068abbabe0b19c
-signature: 71f7f7ab94a7c1fe9c9e9601747605e7ebc8b85ed54fdf7647068abbabe0b19c
-generated_at: 2026-11-10T08:14:28.538865+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 3516ad74599e61aa70363080b6f0a255cc25e5950538edd846f438cbeba3d88b
+context_sha256: a3929aa8d90eb8aa55ae4ea6843c561dadde93fc4272276dbb3fffec7b46ec21
+generated_at: 2026-12-14T09:16:33.466626+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/document-facts.spec.ts
 
 ## Purpose
-
-Unit tests for the pure parsing functions in `scripts/docs/document-facts.ts` (the "pure half" of the docs-reference check). Each rule is exercised against a small inline fixture rather than a real tree, so a rule that stops recognizing the construct it targets fails here instead of silently passing a page it can no longer read.
+Vitest unit tests for `scripts/docs/document-facts.ts`, the pure half of the docs-reference check. Each rule is exercised with a small fixture page, so a rule that stops recognizing what it targets fails here instead of silently passing a real docs tree.
 
 ## Key elements
-
-- **`npmScriptsCited` / `missingScripts`** — Verify script-name extraction from prose, inline `` `npm run …` `` spans, and fenced shells (including stripping of argument lists like `-- src/x`), and that only scripts absent from the known set are flagged.
-- **`listedPackages` / `staleListings`** — Verify that only package-shaped backtick spans inside the *Packages* table cell are extracted, and that a listed-but-uninstalled package produces exactly one finding.
-- **`fencedContractImports` / `unknownContractImports`** — Verify that import bindings are read only from fenced `ts` blocks (prose mentions ignored), `type` markers and aliases are dropped, and a name not in the contract's export set is reported.
-- **`exportedNames`** — Verify top-level export extraction from orval-generated TS: `interface`, `type`, `const`, `as const` enums; indented (nested) exports are excluded.
+- **`npmScriptsCited` / `missingScripts`**: Tests that `npm run <script>` is read from prose, inline code spans and fences, with the argument list dropped. They also test that only scripts absent from the known set are flagged, as `{ page, problem }` findings.
+- **`listedPackages` / `staleListings`**: Tests that only the `Packages` column of a markdown table is read, and only package-shaped spans (including scoped names). A listed package that is not installed is flagged.
+- **`fencedContractImports` / `unknownContractImports`**: Tests that imports are read only from code fences, not from inline prose. The `type` marker and `as` aliases are dropped. A name that the contract module (`@api`, `@api/schemas`) does not export is flagged.
+- **`exportedNames`**: Tests that it returns top-level `export interface`, `type`, and `const` names, in order. An indented (nested) export is ignored.
+- **`missingFrontMatter`**: Tests with a local `page(text, path)` helper that builds a fixture page with a default path under `docs/build`. It accepts a known `type` with a non-empty known `audience`. It reports a missing block, an unknown type, and a missing, empty or unknown audience. It leaves `docs/index.md` (home page, `layout: home`) alone.
 
 ## Relationships
-
-- **`scripts/docs/document-facts.ts`** — Sole dependency. All seven exported functions under test are imported from it; no other module is referenced.
+Imports every function it tests from `scripts/docs/document-facts.ts`. It has no other dependencies beyond `vitest`. The functions are pure, so the tests need no filesystem access.
 
 ## Notes
-
-- Tests are entirely fixture-driven (inline strings / page objects); they never touch the filesystem. This is intentional so the test isolates the *parsing* logic from the *collection* logic that lives in the non-pure half of the checker.
-- `npmScriptsCited` treats `` `npm run test:unit -- src/x` `` and a fenced `npm run lint:fix` identically — the script name is everything after `run` up to the first ` --` or end-of-line.
-- `listedPackages` ignores backtick spans that are not package-shaped (e.g. `` `not-a-package thing` ``); only the "Packages" column is scanned, not "Group" or "Why".
-- `fencedContractImports` is fence-aware: an `import { … }` written in prose outside a fence is **not** a finding.
-- `exportedNames` skips indented exports (e.g. `    export const nested = 1;`), treating them as non-top-level.
+- Findings have the shape `{ page, problem }`. Tests assert the exact problem strings for the script, package and import rules. The front-matter tests match only on substrings such as `` `type` must be one of`` and `` `audience` must be a non-empty list``.
+- `exportedNames` returns a set, which the test spreads into an array to compare order.

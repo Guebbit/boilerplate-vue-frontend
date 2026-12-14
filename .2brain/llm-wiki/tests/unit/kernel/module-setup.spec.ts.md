@@ -1,29 +1,26 @@
 ---
 source: tests/unit/kernel/module-setup.spec.ts
-sha256: 112c4957f5d4e3428a5bbae8dba1a685239a9705109f4b7fda31099a1e0a98ee
-signature: ec5aa9e48e2bb54bfb62fbbf0341aa297875ad47a671816c306575be47f5523f
-generated_at: 2026-11-10T08:09:35.946240+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 33f646469cd5e6fe1609752d3cd9cd6ffff4c8fa1b21c4db749048bc9696129b
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T09:12:17.466554+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/kernel/module-setup.spec.ts
 
 ## Purpose
-
-Unit tests for `runModuleSetups` (exported from `@/kernel/registry`), verifying that `main.ts`'s post-mount hook invokes each enabled module's boot work exactly once, leaves disabled modules untouched, and tolerates modules that declare no `setup` function.
+Unit tests for `runModuleSetups` from `@/kernel/registry`, the function that runs each listed module's boot work once. The file checks that every module's `setup` runs, and that modules without one are tolerated.
 
 ## Key elements
-
-- **`moduleWith(name, setup?)`** – Local factory that returns a minimal `AppModule` object with an empty `routes` array and an optional `setup` function. Keeps test fixtures to the bare minimum the code under test actually reads.
-- **`describe('runModuleSetups')`** – Two test cases:
-  - *"runs the setup of every enabled module exactly once, and never a disabled one"* – Spies on two enabled modules' `setup` via `vi.fn()`, passes them to `runModuleSetups`, and asserts each was called exactly once while a third (excluded) module's spy was never invoked.
-  - *"skips a module that has no boot work"* – Passes a single module with no `setup` property and asserts no exception is thrown.
+- `moduleWith(name, setup?)`: local helper that builds an `AppModule` with an empty `routes` array. It adds a `setup` property only when a function is passed.
+- `describe('runModuleSetups')`: contains two tests:
+  - Runs the setup of every module in the list, once each. Two modules get `vi.fn()` spies, and each spy is asserted to be called exactly once.
+  - Skips a module that has no boot work. A module without `setup` must not make `runModuleSetups` throw.
 
 ## Relationships
-
-No external files are imported beyond the Vitest framework and the `@/kernel/registry` module under test. The file has no graph neighbors in the dependency graph.
+- Has no graph neighbors.
+- Imports `runModuleSetups` and the `AppModule` type from `@/kernel/registry`. That module is the only thing under test, and nothing else is mocked or imported besides Vitest.
 
 ## Notes
-
-- The "disabled" module is simply *not included* in the array passed to `runModuleSetups`; it is not flagged with an `enabled: false` property. This mirrors the real pattern where a deleted module folder drops out of the enabled list entirely.
-- `moduleWith` conditionally spreads `setup` so the resulting object has no `setup` key at all (rather than `setup: undefined`), which is the shape the production code must handle.
+- `setup` is optional on `AppModule`, and the helper's conditional spread makes the "no boot work" case a real absence of the property, not `undefined`.
+- The tests don't check execution order across modules or what happens when a `setup` throws.

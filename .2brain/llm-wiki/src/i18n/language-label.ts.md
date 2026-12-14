@@ -1,32 +1,29 @@
 ---
 source: src/i18n/language-label.ts
-sha256: 4d513d0213845dc2c20ee22bdf7e1121e7dd14dcc06a1afb98927a985116e770
-signature: a9c25d3fef6c2b804b9a22653451d7f4ad670660e2abd19412b6f195bea0b69f
-generated_at: 2026-11-10T03:00:34.911987+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 152db50df8a858da1eeae2989c7a715ee2cda08ad079265c76c0dfe484b2bc6c
+context_sha256: a8bb1b68b394edbeff9cfbac118b8d71f006f07f280b3e5072806ec4c091410e
+generated_at: 2026-12-14T08:06:47.975070+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/i18n/language-label.ts
 
 ## Purpose
-
-Provides a standalone function that resolves a locale code to its human-readable display label for language-picker UI. It was extracted from `AppLanguageSwitcher.vue` so the logic lives as a plain, testable function rather than being coupled to a Vue component mount.
+Provides a plain function that produces the display name for a language in a picker option. It was factored out of `AppLanguageSwitcher.vue` so the label logic is a standalone function rather than a component that has to be mounted.
 
 ## Key elements
-
-- **`Translator` (interface)** — A minimal structural type exposing only `t(key)` and `te(key)` so callers can pass their own `useI18n()` result without this file importing vue-i18n.
-- **`languageLabel(code, viewingLocale, translator)` (function)** — Returns a display string for a locale tag via a four-step fallback:
-  1. App's own translation (`generic.<code>`) via the provided `Translator`.
-  2. The manifest's native name from `localeNativeNames` (the language's name for itself).
-  3. `Intl.DisplayNames` resolved in the *viewing* locale (best-effort).
-  4. The bare locale code as a last resort.
+- `Translator` (interface): the minimal `{ t(key): string; te(key): boolean }` shape of vue-i18n that the function needs. A caller can pass its own `useI18n()` result directly, so this file never imports vue-i18n.
+- `languageLabel(code, viewingLocale, translator)`: returns the label for a locale tag. It tries these sources in order:
+  1. The app's own translation `generic.<code>`, if `translator.te` reports it exists (e.g. "italiano" while reading English).
+  2. `localeNativeNames[code]`, the language's name for itself (e.g. "Español").
+  3. `Intl.DisplayNames([viewingLocale], { type: 'language' }).of(code)`, a best-effort name in the current viewing language.
+  4. The bare `code`, if the `Intl.DisplayNames` lookup throws or returns nothing.
 
 ## Relationships
-
-- **`src/i18n/index.ts`** — Imports `localeNativeNames`, the manifest map of locale codes to native names, used as the second fallback in the resolution chain.
+- Imports `localeNativeNames` from `src/i18n/index.ts` (the locale manifest), which is the second step of the fallback chain.
 
 ## Notes
-
-- The `Translator` interface is deliberately structural (not a vue-i18n type import) to keep this file dependency-free from the i18n library.
-- The `Intl.DisplayNames` call is wrapped in `try/catch` because there is no non-throwing way to pre-validate a BCP-47 tag or engine support; the `catch` simply returns the bare code, which is equivalent to what a pre-check would have produced. The `eslint-disable-next-line no-restricted-syntax` is intentional and documented in-line.
-- `te` (translation-exists check) is used before `t` to avoid returning a raw i18n key when no translation exists for `generic.<code>`.
+- The fallback chain exists for languages the API adds at runtime that have no `generic.<code>` entry in this build.
+- It never returns the raw dictionary key.
+- The `try/catch` around `Intl.DisplayNames` is deliberate. It throws on a malformed BCP-47 tag or an unsupported engine, and there is no non-throwing way to check for either. The ESLint `no-restricted-syntax` rule is disabled on that line for this reason.
+- Step 3 uses `viewingLocale`, so the label reads in the current UI language rather than the language's own.

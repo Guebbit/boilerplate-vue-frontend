@@ -1,32 +1,34 @@
 ---
 source: scripts/contracts/strip-schema-descriptions.ts
-sha256: dd1a28f62d94a0886b63d4a46729843ec632bd69d8194b26c8787f67e78141eb
-signature: 727077b7392d47acc196cc2c6f9fb91f5bb382855fc936a5b1897e2f31a70b9a
-generated_at: 2026-11-10T02:27:47.274216+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 3e4d80b78d1f7c97a9d2f08e6aad2b3155fb4de10d01ad0cb9efdfdd6a493459
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T07:44:34.352520+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/contracts/strip-schema-descriptions.ts
 
 ## Purpose
-
-Strips every `.describe(...)` call from orval-generated Zod schema files. Orval has no flag to suppress OpenAPI `description` text, and the resulting string literals (~1,700) are dead weight in the runtime bundle because the schemas are only ever `.safeParse()`d, never introspected for `.description`. The script runs as the last step of `gen:api`, after orval emits the file, so both the committed output and the `api-freshness` CI job see the stripped version.
+A CLI script that removes every `.describe(...)` call from the orval-generated Zod schemas, editing the target file in place. orval can't suppress OpenAPI descriptions in its Zod output, so about 1,700 description strings would otherwise ship in the runtime bundle. The schemas are only `.safeParse()`d and never read for `.description`. It runs as the last step of `gen:api`, right after orval, so the generated Zod schemas file is always written already stripped.
 
 ## Key elements
-
-- **`resolveTargetPath()`** — Reads the required `--target <path>` CLI argument and resolves it against the repo root. Exits with an error if the flag is missing.
-- **`stripDescribeVisitor`** — A `ts.TransformationContext` transformer factory. For each `CallExpression` whose callee is a property-access named `describe` (detected via `ts.isPropertyAccessExpression`), it replaces the call with its `.expression` (the rest of the member chain). Uses `ts.visitEachChild` (post-order), so nested `.describe()` calls (e.g., on an array item schema) are stripped in the same single pass.
-- **`checkOnly`** (from `--check` flag) — When set, the script compares original vs. stripped text and exits `1` with a message if they differ, instead of rewriting. Intended for CI.
-- **Main flow** — `readFileSync` → `ts.createSourceFile` → `ts.transform` → `ts.createPrinter().printFile` → `writeFileSync` (or diff-report under `--check`).
+- `ROOT`: the repo root, derived from `import.meta.url` because the script runs as ESM.
+- `resolveTargetPath()`: reads the required `--target <path>` argument and resolves it against `ROOT`. If the argument is missing, it prints an error and exits with code 1.
+- `TARGET`: the resolved path. The script exits with code 1 if the file doesn't exist, with a hint to run `npm run gen:api` first.
+- `stripDescribeVisitor`: a TypeScript transformer factory. It visits children first via `ts.visitEachChild`. It then replaces any `X.describe(args)` call expression with `X`, so the rest of the chain (`.regex()`, `.min()`, and so on) stays intact. Because children are visited first, nested `.describe()` calls at any depth are removed in a single pass.
+- Main flow (top-level code):
+  1. Read the file.
+  2. Parse it with `ts.createSourceFile`.
+  3. Run `ts.transform`.
+  4. Print with `ts.createPrinter` (LF newlines).
+  5. Overwrite the target file.
+  6. Log a success line.
 
 ## Relationships
-
-No dependency-graph neighbors are recorded for this file. Functionally, it operates on the orval-generated Zod schema file (referenced in its header comment as `contracts/rest/schemas.zod.ts`) and is invoked as the final step of the `gen:api` npm script.
+No graph neighbors. It uses only Node built-ins and the `typescript` package, which the repo already depends on. By its own comments it is invoked from `gen:api` after orval.
 
 ## Notes
-
-- Runs as ESM (`tsx` + `import.meta.url`); there is no `__dirname`.
-- The transform is AST-based, not regex, specifically to avoid matching a `.describe(` literal that could appear *inside* a description string.
-- After the script writes the file, `regenerate` runs `prettier --write contracts/rest` to re-format, same as it does for orval's raw output.
-- The script refuses to run if the target file does not yet exist, prompting the user to run `npm run gen:api` first.
-- `ts.createPrinter` uses `LineFeed` newlines explicitly; JSDoc comments are preserved (`removeComments` defaults to `false`).
+- It uses the AST rather than a regex because a regex could match a `.describe(` inside one of the description strings.
+- The output is re-printed by the TypeScript printer, so formatting may differ from orval's. JSDoc comments on untouched statements are kept (`removeComments` is not enabled).
+- The file is modified in place with no backup. Re-running on an already stripped file is harmless, since no `.describe` calls remain.
+- Any call of the form `<expr>.describe(...)` is stripped, not just calls on Zod schemas.

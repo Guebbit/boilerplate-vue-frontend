@@ -28,9 +28,9 @@ Run pattern: `docker compose -f docker-compose.production.yml run --rm <service>
 - `npm run build:e2e`
 - `npm run type-check-only`
 - `npm run lint:fix`
-- `npm run lint:openapi`
-- `npm run lint:asyncapi`
 - `npm run audit:design:check`
+- `npm run audit:test-candidates`
+- `npm run audit:check-clean`
 - `npm run prettier:check`
 - `npm run test:unit`
 - `npm run test:order-random`
@@ -46,15 +46,12 @@ Run pattern: `docker compose -f docker-compose.production.yml run --rm <service>
 - `build` → `run-p type-check-only "build-only {@}" --`
 - `preview` → `vite preview`
 - `backend:demo` → `tsx scripts/demo/run-backend.ts`
-- `demo:remove` → `tsx scripts/demo/demo-remove.ts`
 - `build-only` → `vite build`
-- `build:e2e` → `cross-env VITE_VALIDATE_RESPONSES=true VITE_VALIDATE_REQUESTS=true VITE_CONTRACT_THROW=true VITE_TEST_CARDS=true vite build --outDir dist-e2e`
+- `build:e2e` → `cross-env VITE_VALIDATE_RESPONSES=true VITE_VALIDATE_REQUESTS=true VITE_CONTRACT_THROW=true VITE_I18N_PSEUDO=true vite build --outDir dist-e2e`
 - `type-check-only` → `vue-tsc --build --force`
 - `lint` → `node --max-old-space-size=8192 node_modules/eslint/bin/eslint.js --max-warnings 0`
-- `lint:fix` → `node --max-old-space-size=8192 node_modules/eslint/bin/eslint.js --fix`
-- `lint:openapi` → `spectral lint openapi.yaml`
-- `lint:asyncapi` → `tsx scripts/contracts/validate-asyncapi.ts asyncapi.yaml`
-- `check` → `tsx scripts/contracts/generate-asyncapi-types.ts --check --out contracts/asyncapi.generated.ts && tsx scripts/contracts/generate-route-table.ts --check --out contracts/rest/routes.ts && tsx scripts/contracts/generate-permission-vocabulary.ts --check --in contracts/authorization-keys.yaml --out contracts/permission-vocabulary.ts && tsx scripts/contracts/generate-shared-rules.ts --check && tsx scripts/pairing/check-spec-identity.ts && tsx scripts/docs/check-references.ts`
+- `lint:fix` → `node --max-old-space-size=8192 node_modules/eslint/bin/eslint.js --max-warnings 0 --fix --prune-suppressions`
+- `check` → `tsx scripts/contracts/generate-module-registry.ts --check && tsx scripts/contracts/generate-shared-rules.ts --check && tsx scripts/pairing/check-spec-identity.ts && tsx scripts/docs/check-references.ts && depcruise src --output-type err`
 - `audit:design:capture` → `tsx scripts/audit/design-manual/scripts/capture.ts`
 - `audit:design:plan` → `tsx scripts/audit/design-manual/scripts/plan.ts`
 - `audit:design:check` → `tsx scripts/audit/design-manual/scripts/check.ts`
@@ -63,77 +60,87 @@ Run pattern: `docker compose -f docker-compose.production.yml run --rm <service>
 - `audit:shallow` → `tsx scripts/audit/code-shape/scripts/generate-shallow-candidates.ts`
 - `audit:unused` → `knip --no-progress --no-exit-code`
 - `audit:duplicates` → `jscpd`
+- `audit:test-candidates` → `eslint --no-config-lookup -c scripts/audit/test-honesty/eslint.candidates.config.ts -f json`
+- `audit:check-clean` → `tsx scripts/audit/run-check-clean.ts`
+- `audit:tier-parity` → `tsx scripts/audit/tier-parity/run-tier-parity.ts`
 - `prettier:check` → `prettier --check .`
 - `prettier:fix` → `prettier . --write`
 - `test` → `npm run test:unit && npm run test:e2e`
 - `test:unit` → `vitest run`
 - `test:order-random` → `vitest run --sequence.shuffle`
 - `test:unit:ci` → `vitest run --reporter=default --reporter=json --outputFile=reports/test-report.json`
-- `test:lighthouse` → `tsx scripts/lighthouse/build.ts && start-server-and-test 'npm run backend:demo' http-get://localhost:3100 'vite preview --outDir dist-lighthouse --port 8085 --strictPort --host 127.0.0.1' http://localhost:8085 'tsx scripts/lighthouse/run.ts'`
+- `test:lighthouse` → `tsx scripts/lighthouse/build.ts && tsx scripts/e2e/with-ports.ts start-server-and-test 'npm run backend:demo' http-get://localhost:{E2E_BACKEND_PORT} 'vite preview --outDir dist-lighthouse --port {E2E_APP_PORT} --strictPort --host 127.0.0.1' http://localhost:{E2E_APP_PORT} 'tsx scripts/lighthouse/run.ts'`
 - `test:lighthouse:baseline` → `tsx scripts/lighthouse/update-baseline.ts`
 - `test:lighthouse:pull` → `tsx scripts/lighthouse/pull-baseline.ts`
 - `test:mutation` → `tsx scripts/mutation/run-tests.ts`
 - `test:mutation:check` → `tsx scripts/mutation/check-baseline.ts`
 - `test:mutation:baseline` → `tsx scripts/mutation/check-baseline.ts --update`
 - `test:mutation:pull` → `tsx scripts/mutation/pull-report.ts`
-- `test:e2e` → `npm run build:e2e && start-server-and-test 'vite preview --outDir dist-e2e --port 8085 --strictPort' http://localhost:8085 'tsx scripts/e2e/run-shards.ts'`
-- `test:e2e:serial` → `npm run build:e2e && start-server-and-test 'npm run backend:demo' http-get://localhost:3100 'vite preview --outDir dist-e2e --port 8085 --strictPort' http://localhost:8085 'cross-env CYPRESS_apiUrl=http://localhost:3100 cypress run --e2e --spec "${E2E_SPEC:-tests/e2e/specs/**/!(*.antibot).cy.ts,src/modules/*/tests/e2e/**/!(*.visual|*.antibot).cy.ts}"'`
-- `test:e2e:antibot` → `npm run build:e2e && start-server-and-test 'npm run backend:demo -- --antibot' http-get://localhost:3100 'vite preview --outDir dist-e2e --port 8085 --strictPort' http://localhost:8085 "cross-env CYPRESS_apiUrl=http://localhost:3100 cypress run --e2e --spec 'tests/e2e/specs/**/*.antibot.cy.ts,src/modules/*/tests/e2e/**/*.antibot.cy.ts'"`
-- `test:e2e:visual` → `npm run build:e2e && start-server-and-test 'npm run backend:demo' http-get://localhost:3100 'vite preview --outDir dist-e2e --port 8085 --strictPort --host 127.0.0.1' http://localhost:8085 "cross-env ELECTRON_EXTRA_LAUNCH_ARGS=--hide-scrollbars CYPRESS_apiUrl=http://localhost:3100 cypress run --e2e --spec 'tests/e2e/visual/**/*.cy.ts,src/modules/*/tests/e2e/**/*.visual.cy.ts'"`
-- `test:e2e:visual:update` → `npm run build:e2e && start-server-and-test 'npm run backend:demo' http-get://localhost:3100 'vite preview --outDir dist-e2e --port 8085 --strictPort --host 127.0.0.1' http://localhost:8085 "cross-env ELECTRON_EXTRA_LAUNCH_ARGS=--hide-scrollbars CYPRESS_apiUrl=http://localhost:3100 cypress run --e2e --spec 'tests/e2e/visual/**/*.cy.ts,src/modules/*/tests/e2e/**/*.visual.cy.ts' --env updateSnapshots=true"`
-- `test:e2e:live` → `npm run build:e2e && start-server-and-test 'vite preview --outDir dist-e2e --port 8085 --strictPort' http://localhost:8085 'cross-env CYPRESS_liveProfile=true cypress run --browser chromium --e2e --spec "${E2E_SPEC:-tests/e2e/specs/**/!(*.antibot).cy.ts,src/modules/*/tests/e2e/**/!(*.visual|*.antibot).cy.ts}"'`
-- `test:e2e:dev` → `start-server-and-test 'npm run backend:demo' http-get://localhost:3100 'vite dev --port 8085' http://localhost:8085 'cross-env CYPRESS_apiUrl=http://localhost:3100 cypress open --e2e'`
+- `test:e2e` → `npm run build:e2e && tsx scripts/e2e/with-ports.ts start-server-and-test 'vite preview --outDir dist-e2e --port {E2E_APP_PORT} --strictPort' http://localhost:{E2E_APP_PORT} 'tsx scripts/e2e/run-shards.ts'`
+- `test:e2e:serial` → `npm run build:e2e && tsx scripts/e2e/with-ports.ts start-server-and-test 'npm run backend:demo' http-get://localhost:{E2E_BACKEND_PORT} 'vite preview --outDir dist-e2e --port {E2E_APP_PORT} --strictPort' http://localhost:{E2E_APP_PORT} 'cross-env CYPRESS_apiUrl=http://localhost:{E2E_BACKEND_PORT} cypress run --e2e --spec "${E2E_SPEC:-tests/e2e/specs/**/!(*.antibot).cy.ts,src/modules/*/tests/e2e/**/!(*.visual|*.antibot).cy.ts}"'`
+- `test:e2e:antibot` → `npm run build:e2e && tsx scripts/e2e/with-ports.ts start-server-and-test 'npm run backend:demo -- --antibot' http-get://localhost:{E2E_BACKEND_PORT} 'vite preview --outDir dist-e2e --port {E2E_APP_PORT} --strictPort' http://localhost:{E2E_APP_PORT} "cross-env CYPRESS_apiUrl=http://localhost:{E2E_BACKEND_PORT} cypress run --e2e --spec 'tests/e2e/specs/**/*.antibot.cy.ts,src/modules/*/tests/e2e/**/*.antibot.cy.ts'"`
+- `test:e2e:visual` → `cross-env VITE_UMAMI_SRC=http://127.0.0.1:1/script.js VITE_UMAMI_WEBSITE_ID=00000000-0000-4000-8000-000000000001 npm run build:e2e && tsx scripts/e2e/with-ports.ts start-server-and-test 'npm run backend:demo' http-get://localhost:{E2E_BACKEND_PORT} 'vite preview --outDir dist-e2e --port {E2E_APP_PORT} --strictPort --host 127.0.0.1' http://localhost:{E2E_APP_PORT} "cross-env ELECTRON_EXTRA_LAUNCH_ARGS=--hide-scrollbars CYPRESS_apiUrl=http://localhost:{E2E_BACKEND_PORT} cypress run --e2e --spec 'src/modules/*/tests/e2e/**/*.visual.cy.ts'"`
+- `test:e2e:visual:update` → `cross-env VITE_UMAMI_SRC=http://127.0.0.1:1/script.js VITE_UMAMI_WEBSITE_ID=00000000-0000-4000-8000-000000000001 npm run build:e2e && tsx scripts/e2e/with-ports.ts start-server-and-test 'npm run backend:demo' http-get://localhost:{E2E_BACKEND_PORT} 'vite preview --outDir dist-e2e --port {E2E_APP_PORT} --strictPort --host 127.0.0.1' http://localhost:{E2E_APP_PORT} "cross-env ELECTRON_EXTRA_LAUNCH_ARGS=--hide-scrollbars CYPRESS_apiUrl=http://localhost:{E2E_BACKEND_PORT} cypress run --e2e --spec 'src/modules/*/tests/e2e/**/*.visual.cy.ts' --env updateSnapshots=true"`
+- `e2e:spec-seconds` → `tsx scripts/e2e/write-spec-seconds.ts`
+- `test:e2e:live` → `npm run build:e2e && tsx scripts/e2e/with-ports.ts start-server-and-test 'vite preview --outDir dist-e2e --port {E2E_APP_PORT} --strictPort' http://localhost:{E2E_APP_PORT} 'cross-env CYPRESS_liveProfile=true cypress run --browser chromium --e2e --spec "${E2E_SPEC:-tests/e2e/specs/**/!(*.antibot).cy.ts,src/modules/*/tests/e2e/**/!(*.visual|*.antibot).cy.ts}"'`
+- `test:e2e:dev` → `tsx scripts/e2e/with-ports.ts start-server-and-test 'npm run backend:demo' http-get://localhost:{E2E_BACKEND_PORT} 'vite dev --port {E2E_APP_PORT}' http://localhost:{E2E_APP_PORT} 'cross-env CYPRESS_apiUrl=http://localhost:{E2E_BACKEND_PORT} cypress open --e2e'`
 - `docs:dev` → `vitepress dev docs`
 - `docs:build` → `vitepress build docs`
 - `docs:preview` → `vitepress preview docs`
 - `compose` → `${CONTAINER_ENGINE:-podman} compose`
 - `compose:restart` → `npm run compose -- down && npm run compose -- up -d`
 - `compose:rebuild` → `npm run compose -- down -v && npm run compose -- build --no-cache && npm run compose -- up -d`
-- `gen:api` → `orval && tsx scripts/contracts/strip-schema-descriptions.ts --target contracts/rest/schemas.zod.ts && tsx scripts/contracts/generate-operation-modules.ts --out contracts/rest/operation-modules.ts && tsx scripts/contracts/generate-error-codes.ts --out contracts/rest/error-codes.ts && tsx scripts/contracts/generate-route-table.ts --out contracts/rest/routes.ts && tsx scripts/contracts/generate-upload-types.ts --out contracts/rest/upload-types.ts`
+- `gen:module-registry` → `tsx scripts/contracts/generate-module-registry.ts`
+- `gen:api` → `orval && tsx scripts/contracts/strip-schema-descriptions.ts --target contracts/rest.generated/schemas.zod.ts && tsx scripts/contracts/generate-operation-modules.ts --out contracts/rest.generated/operation-modules.ts && tsx scripts/contracts/generate-error-codes.ts --out contracts/rest.generated/error-codes.ts && tsx scripts/contracts/generate-route-table.ts --out contracts/rest.generated/routes.ts && tsx scripts/contracts/generate-upload-types.ts --out contracts/rest.generated/upload-types.ts`
 - `gen:asyncapi` → `tsx scripts/contracts/generate-asyncapi-types.ts --out contracts/asyncapi.generated.ts`
-- `gen:permission-vocabulary` → `tsx scripts/contracts/generate-permission-vocabulary.ts --in contracts/authorization-keys.yaml --out contracts/permission-vocabulary.ts`
+- `gen:permission-vocabulary` → `tsx scripts/contracts/generate-permission-vocabulary.ts --in contracts/authorization-keys.generated.yaml --out contracts/permission-vocabulary.generated.ts`
 - `gen:shared-rules` → `tsx scripts/contracts/generate-shared-rules.ts`
-- `regenerate` → `npm run gen:api && npm run gen:asyncapi && npm run gen:permission-vocabulary && npm run gen:shared-rules && prettier --write contracts/rest`
-- `complete:gates` → `npm run lint:openapi && npm run lint:asyncapi && npm run check && npm run build && npm run test`
-- `complete` → `npm run lint && npm run prettier:check && npm run complete:gates`
-- `complete:fix` → `npm run lint:fix && npm run lint && npm run prettier:fix && npm run complete:gates`
-- `complete:manual` → `npm run test:e2e:live`
-- `complete:light` → `npm run lint && npm run prettier:check && npm run complete:light:gates`
-- `complete:light:gates` → `npm run lint:openapi && npm run lint:asyncapi && npm run check && npm run type-check-only && npm run test:unit`
+- `regenerate` → `npm run gen:module-registry && npm run gen:api && npm run gen:asyncapi && npm run gen:permission-vocabulary && npm run gen:shared-rules`
+- `complete` → `npm run lint && npm run prettier:check && npm run check && npm run build && npm run docs:build && npm run test`
+- `complete:fix` → `npm run lint:fix && npm run prettier:fix && npm run check && npm run build && npm run docs:build && npm run test`
+- `complete:light:fix` → `npm run lint:fix && npm run prettier:fix && npm run check && npm run type-check-only && npm run test:unit`
+- `postinstall` → `npm run regenerate`
 - `prepare` → `husky`
 - `test:report` → `tsx scripts/testing/report-results.ts`
 
 ## CI Workflows
+- `.github/workflows/audit.yml` — Dependency audit (scheduled)
+  - `run: npm audit --omit=dev --audit-level=moderate`
+  - `run: npm audit signatures`
 - `.github/workflows/ci.yml` — CI
-  - `run: npx commitlint --from ${{ github.event.before }} --to ${{ github.event.after }} --verbose`
+  - `run: if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then ⏎ npx commitlint --from "$BEFORE" --to "$AFTER" --verbose ⏎ elif [ "$BRANCH" = core ]; then ⏎ npx commitlint --from origin/main --to "$AFTER" --verbose ⏎ else ⏎ echo "::notice::No known previous commit on $BRANCH (first push or force push): nothing to lint." ⏎ fi`
   - `run: npm run lint`
   - `run: npm run prettier:check`
-  - `run: npm run lint:openapi`
-  - `run: npm run lint:asyncapi`
-  - `run: npx tsx scripts/contracts/generate-asyncapi-types.ts --check --out contracts/asyncapi.generated.ts`
-  - `run: npx tsx scripts/contracts/generate-permission-vocabulary.ts --check --in contracts/authorization-keys.yaml --out contracts/permission-vocabulary.ts`
-  - `run: npx tsx scripts/contracts/generate-route-table.ts --check --out contracts/rest/routes.ts`
-  - `run: npx tsx scripts/contracts/generate-shared-rules.ts --check`
-  - `run: npx tsx scripts/docs/check-references.ts`
   - `run: npm run docs:build`
   - `run: docker build -f docker/Dockerfile.production -t boilerplate-frontend:ci .`
+  - `run: # The same flags as `docker-compose.production.yml`: uid 101 from the image, a ⏎ # read-only root filesystem, no capability, and a noexec tmpfs as the only ⏎ # writable place (the entrypoint writes `config.js` and friends under it). ⏎ docker run -d --name frontend-smoke -p 8080:8080 \ ⏎ --read-only --cap-drop ALL --security-opt no-new-privileges \ ⏎ --tmpfs /tmp:mode=1777,size=16m,noexec,nosuid \ ⏎ -e VITE_API_URL=http://localhost:3000 \ ⏎ -e VITE_APP_NAME='CI Smoke Test' \ ⏎ boilerplate-frontend:ci ⏎ # The entrypoint script writes config.js on start; give it a moment before curling. ⏎ sleep 2 ⏎ echo 'index.html, with the no-store cache headers:' ⏎ curl --fail --silent --show-error --include http://localhost:8080/ \ ⏎ | tee /tmp/index-headers.txt ⏎ grep -qi 'cache-control: no-cache, no-store' /tmp/index-headers.txt ⏎ echo 'config.js, written by the entrypoint from this container'"'"'s own env:' ⏎ curl --fail --silent --show-error http://localhost:8080/config.js \ ⏎ | tee /tmp/config.js ⏎ grep -q 'CI Smoke Test' /tmp/config.js ⏎ echo 'nginx runs as uid 101, not root:' ⏎ test "$(docker exec frontend-smoke id -u)" = '101' ⏎ echo 'a write under the web root is refused (read-only filesystem):' ⏎ if docker exec frontend-smoke touch /usr/share/nginx/html/should-not-exist; then ⏎ exit 1 ⏎ fi ⏎ echo 'redirects are relative: the setting is live, and no answer names an absolute Location:' ⏎ docker exec frontend-smoke nginx -T 2>&1 | grep -q 'absolute_redirect off;' ⏎ for path in /assets /en /en/ /index.html; do ⏎ # A directory asked for without its slash is the redirect nginx would make ⏎ # absolute, naming the container's port 8080 instead of the visitor's. ⏎ if curl --silent --include "http://localhost:8080$path" \ ⏎ | grep -qi '^location: https\?://'; then exit 1; fi ⏎ done ⏎ echo 'a missing asset is a 404, not the SPA fallback:' ⏎ status=$(curl --silent --output /dev/null --write-out '%{http_code}' \ ⏎ http://localhost:8080/assets/does-not-exist.js) ⏎ test "$status" = '404' ⏎ echo 'a deep link falls back to index.html for vue-router to resolve:' ⏎ status=$(curl --silent --output /dev/null --write-out '%{http_code}' \ ⏎ http://localhost:8080/en/notes/42) ⏎ test "$status" = '200' ⏎ echo 'indexing is off by default: noindex on every kind of response, crawling allowed:' ⏎ for path in / /assets/does-not-exist.js /robots.txt /config.js; do ⏎ curl --silent --include "http://localhost:8080$path" \ ⏎ | grep -qi '^x-robots-tag: noindex, nofollow' ⏎ done ⏎ curl --fail --silent --include http://localhost:8080/robots.txt | tee /tmp/robots.txt ⏎ grep -qi '^content-type: text/plain' /tmp/robots.txt ⏎ grep -q '^Allow: /' /tmp/robots.txt ⏎ # `! grep` would not fail the step under `set -e`, so the refusal is spelled out. ⏎ if grep -qi '^Sitemap:' /tmp/robots.txt; then exit 1; fi`
+  - `run: docker run -d --name frontend-indexed -p 8081:8080 \ ⏎ --read-only --cap-drop ALL --security-opt no-new-privileges \ ⏎ --tmpfs /tmp:mode=1777,size=16m,noexec,nosuid \ ⏎ -e VITE_API_URL=http://localhost:3000 \ ⏎ -e VITE_ROBOTS_INDEX=true \ ⏎ -e VITE_SITEMAP_URL=http://localhost:3000/sitemap/index.xml \ ⏎ boilerplate-frontend:ci ⏎ sleep 2 ⏎ curl --fail --silent --include http://localhost:8081/ | tee /tmp/indexed-headers.txt ⏎ if grep -qi '^x-robots-tag:' /tmp/indexed-headers.txt; then exit 1; fi ⏎ curl --fail --silent http://localhost:8081/robots.txt | tee /tmp/indexed-robots.txt ⏎ grep -qx 'Sitemap: http://localhost:3000/sitemap/index.xml' /tmp/indexed-robots.txt`
+  - `run: docker logs frontend-smoke && docker logs frontend-indexed`
+  - `run: docker rm -f frontend-smoke frontend-indexed || true`
+  - `run: npm audit --omit=dev --audit-level=moderate`
+  - `run: npm run type-check-only`
+  - `run: npm run build-only`
 - `.github/workflows/codeql.yml` — CodeQL
 - `.github/workflows/e2e-live.yml` — E2E (live backend)
-  - `run: if [ -n "$SESSION_MODE" ]; then modes="\"$SESSION_MODE\""; else modes='"jwt","cookie"'; fi ⏎ if [ -n "$GREP" ]; then ⏎ echo "matrix={\"shard\":[1],\"total\":[1],\"session-mode\":[$modes]}" >> "$GITHUB_OUTPUT" ⏎ echo 'timeout=15' >> "$GITHUB_OUTPUT" ⏎ else ⏎ shards=$(seq -s, 1 "$LIVE_SHARDS") ⏎ # The `include` entry is not a slice: `print-live-shard.ts` reads `antibot` as ⏎ # "the antibot specs", and the backend step below boots with the provider on ⏎ # for it. It is about the challenge, not the session, so it runs in jwt only. ⏎ echo "matrix={\"shard\":[$shards],\"total\":[$LIVE_SHARDS],\"session-mode\":[$modes],\"include\":[{\"shard\":\"antibot\",\"total\":$LIVE_SHARDS,\"session-mode\":\"jwt\"}]}" >> "$GITHUB_OUTPUT" ⏎ echo 'timeout=45' >> "$GITHUB_OUTPUT" ⏎ fi`
+  - `run: if git ls-files -- '*.cy.ts' | grep -q .; then echo "cypress=true" >> "$GITHUB_OUTPUT"; else echo "cypress=false" >> "$GITHUB_OUTPUT"; fi ⏎ # `account` is what makes the cookie session exist: without it jwt is the only mode. ⏎ if git ls-files -- src/modules/account | grep -q .; then echo 'modes="jwt","cookie"' >> "$GITHUB_OUTPUT"; else echo 'modes="jwt"' >> "$GITHUB_OUTPUT"; fi ⏎ if git ls-files -- '*.antibot.cy.ts' | grep -q .; then echo "antibot=true" >> "$GITHUB_OUTPUT"; else echo "antibot=false" >> "$GITHUB_OUTPUT"; fi`
+  - `run: url="https://x-access-token:${TOKEN}@github.com/${REPOSITORY}.git" ⏎ # core pairs with the sibling's core and fails when it has none; any other branch with its default branch. ⏎ # `ls-remote <url> HEAD` prints `<sha> HEAD`: the remote's default branch. ⏎ if [ "$TIER_BRANCH" = core ]; then want=refs/heads/core; else want=HEAD; fi ⏎ sha=$(git ls-remote "$url" "$want" | cut -f1 || true) ⏎ test -n "$sha" || { echo "::error::the paired backend (${REPOSITORY}) has no ${want#refs/heads/} branch"; exit 1; } ⏎ echo "sha=${sha}" >> "$GITHUB_OUTPUT"`
+  - `run: fetch() { ⏎ gh api -H 'Accept: application/vnd.github.raw+json' "repos/${REPOSITORY}/contents/$1?ref=${SHA}" ⏎ } ⏎ base=$(fetch compose.yaml) ⏎ overlay=$(fetch compose.override.yaml) ⏎ image() { ⏎ # $1 the compose text, $2 the image repository as the file spells it (regex). ⏎ printf '%s\n' "$1" | sed -n -E "s#^ +image: ($2:[^ ]+).*#\1#p" | head -1 ⏎ } ⏎ emit() { ⏎ test -n "$2" || { echo "::error::no $1 image in the backend's compose files at ${SHA}"; exit 1; } ⏎ echo "$1=$2" >> "$GITHUB_OUTPUT" ⏎ } ⏎ emit redis "$(image "$base" 'docker\.io/library/redis')" ⏎ emit rabbitmq "$(image "$overlay" 'docker\.io/library/rabbitmq')" ⏎ # The one image that may be absent: webhooks is a core module, so the empty tier's compose has no sink. ⏎ # An empty output skips the service and its TLS door below. ⏎ echo "webhook-tester=$(image "$overlay" 'ghcr\.io/tarampampam/webhook-tester')" >> "$GITHUB_OUTPUT" ⏎ emit umami-db "$(image "$overlay" 'docker\.io/library/postgres')" ⏎ emit mailpit "$(image "$overlay" 'docker\.io/axllent/mailpit')" ⏎ emit umami "$(image "$overlay" 'ghcr\.io/umami-software/umami')"`
+  - `run: if [ -n "$SESSION_MODE" ]; then modes="\"$SESSION_MODE\""; else modes="$MODES"; fi ⏎ if [ -n "$GREP" ]; then ⏎ echo "matrix={\"shard\":[1],\"total\":[1],\"session-mode\":[$modes]}" >> "$GITHUB_OUTPUT" ⏎ echo 'timeout=15' >> "$GITHUB_OUTPUT" ⏎ else ⏎ shards=$(seq -s, 1 "$LIVE_SHARDS") ⏎ # The antibot entry is the one that still runs `e2e:serve` and reseeds by command: its login budget of 6 would stop the in-process build. ⏎ # The `include` entry is not a slice: `print-live-shard.ts` reads `antibot` as ⏎ # "the antibot specs", and the backend step below boots with the provider on ⏎ # for it. It is about the challenge, not the session, so it runs in jwt only, ⏎ # and only where a `*.antibot.cy.ts` exists. ⏎ include='' ⏎ if [ "$ANTIBOT" = true ]; then include=",\"include\":[{\"shard\":\"antibot\",\"total\":$LIVE_SHARDS,\"session-mode\":\"jwt\"}]"; fi ⏎ echo "matrix={\"shard\":[$shards],\"total\":[$LIVE_SHARDS],\"session-mode\":[$modes]$include}" >> "$GITHUB_OUTPUT" ⏎ echo 'timeout=150' >> "$GITHUB_OUTPUT" ⏎ fi`
   - `run: npm ci`
-  - `run: # Both waits are bounded (30 tries x 2 s = 60 s) and dump what the container says on ⏎ # failure: an unbounded `until` sat here until the job budget cancelled it, and left ⏎ # nothing in the log to say whether mongod never started or never won the election. ⏎ wait_for() { ⏎ description="$1"; shift ⏎ for _ in $(seq 1 30); do ⏎ if "$@" >/dev/null 2>&1; then return 0; fi ⏎ sleep 2 ⏎ done ⏎ echo "::error::Mongo: $description did not happen within 60 s" ⏎ docker ps -a --filter name=mongo ⏎ docker logs --tail 100 mongo || true ⏎ docker exec mongo mongosh --quiet --eval 'JSON.stringify(rs.status())' || true ⏎ return 1 ⏎ } ⏎ primary() { docker exec mongo mongosh --quiet --eval 'db.hello().isWritablePrimary' | grep -q true; } ⏎ # Pinned to 9.0.4, the image the backend pins: it carries SERVER-131779, so mongod ⏎ # boots on the Linux kernels >= 6.19 that runners have. ⏎ docker run -d --name mongo -p 27017:27017 \ ⏎ docker.io/library/mongo:9.0.4@sha256:452bdaf2127b8ff851e31410a267809b9829eded219979f2210e7c7efb85a058 \ ⏎ --replSet rs0 --bind_ip_all ⏎ wait_for 'the server answering a ping' \ ⏎ docker exec mongo mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' ⏎ docker exec mongo mongosh --quiet --eval 'rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] })' ⏎ # Wait for the election: a seed that starts before there is a primary fails on its ⏎ # first write. ⏎ wait_for 'the election of a primary' primary`
-  - `run: # caddy:2.10.2-alpine ⏎ docker run -d --name webhook-tls --network host \ ⏎ -e WEBHOOK_TLS_PORT=3070 -e WEBHOOK_UPSTREAM=127.0.0.1:3071 \ ⏎ -v "$GITHUB_WORKSPACE/$BACKEND_PATH/docker/webhook-tester-tls.Caddyfile:/etc/caddy/Caddyfile:ro" \ ⏎ -v "$GITHUB_WORKSPACE/$BACKEND_PATH/scenarios/support/tls:/certs:ro" \ ⏎ caddy@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d \ ⏎ caddy run --config /etc/caddy/Caddyfile --adapter caddyfile`
-  - `run: npm run host -- db:bootstrap`
+  - `run: # Both waits are bounded (30 tries x 2 s = 60 s) and dump what the container says on ⏎ # failure: an unbounded `until` sat here until the job budget cancelled it, and left ⏎ # nothing in the log to say whether mongod never started or never won the election. ⏎ wait_for() { ⏎ description="$1"; shift ⏎ for _ in $(seq 1 30); do ⏎ if "$@" >/dev/null 2>&1; then return 0; fi ⏎ sleep 2 ⏎ done ⏎ echo "::error::Mongo: $description did not happen within 60 s" ⏎ docker ps -a --filter name=mongo ⏎ docker logs --tail 100 mongo || true ⏎ docker exec mongo mongosh --quiet --eval 'JSON.stringify(rs.status())' || true ⏎ return 1 ⏎ } ⏎ primary() { docker exec mongo mongosh --quiet --eval 'db.hello().isWritablePrimary' | grep -q true; } ⏎ # The backend's `database` image, read from its checkout: it carries SERVER-131779, so mongod ⏎ # boots on the Linux kernels >= 6.19 that runners have. ⏎ mongo_image=$(sed -n -E 's#^ +image: (docker\.io/library/mongo:[^ ]+).*#\1#p' "$BACKEND_PATH/compose.yaml" | head -1) ⏎ test -n "$mongo_image" || { echo "::error::no mongo image in the backend's compose.yaml"; exit 1; } ⏎ docker run -d --name mongo -p 27017:27017 \ ⏎ "$mongo_image" \ ⏎ --replSet rs0 --bind_ip_all ⏎ wait_for 'the server answering a ping' \ ⏎ docker exec mongo mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' ⏎ docker exec mongo mongosh --quiet --eval 'rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] })' ⏎ # Wait for the election: a seed that starts before there is a primary fails on its ⏎ # first write. ⏎ wait_for 'the election of a primary' primary`
+  - `run: # The backend's `webhook-tester-tls` image, read from its checkout. ⏎ caddy_image=$(sed -n -E 's#^ +image: (docker\.io/library/caddy:[^ ]+).*#\1#p' "$BACKEND_PATH/compose.override.yaml" | head -1) ⏎ test -n "$caddy_image" || { echo "::error::no caddy image in the backend's compose.override.yaml"; exit 1; } ⏎ docker run -d --name webhook-tls --network host \ ⏎ -e WEBHOOK_TLS_PORT=3070 -e WEBHOOK_UPSTREAM=127.0.0.1:3071 \ ⏎ -v "$GITHUB_WORKSPACE/$BACKEND_PATH/docker/webhook-tester-tls.Caddyfile:/etc/caddy/Caddyfile:ro" \ ⏎ -v "$GITHUB_WORKSPACE/$BACKEND_PATH/scenarios/support/tls:/certs:ro" \ ⏎ "$caddy_image" \ ⏎ caddy run --config /etc/caddy/Caddyfile --adapter caddyfile`
+  - `run: if [ "$SHARD" = antibot ]; then ⏎ npm run host -- db:bootstrap ⏎ else ⏎ npm run host -- db:sync -- --prune ⏎ fi`
   - `run: sh docker/observability/umami-init.sh`
-  - `run: npm run host -- e2e:serve > "$GITHUB_WORKSPACE/backend.log" 2>&1 & ⏎ echo $! > "$GITHUB_WORKSPACE/backend.pid"`
-  - `run: npx wait-on http://localhost:3000 tcp:127.0.0.1:3070 --timeout 120000`
+  - `run: if [ "$SHARD" = antibot ]; then entry=e2e:serve; else entry=e2e:live; fi ⏎ npm run host -- "$entry" > "$GITHUB_WORKSPACE/backend.log" 2>&1 & ⏎ echo $! > "$GITHUB_WORKSPACE/backend.pid" ⏎ # The backend only publishes jobs to RabbitMQ (NODE_RABBITMQ_URL, above); this is what ⏎ # takes them. Without it no mail reaches Mailpit and `cy.emailTo()` waits for nothing. ⏎ # It listens on its own port (NODE_WORKER_PORT, default 3010), never the backend's own port. ⏎ npm run host -- e2e:worker > "$GITHUB_WORKSPACE/worker.log" 2>&1 & ⏎ echo $! > "$GITHUB_WORKSPACE/worker.pid" ⏎ # The heavy-role worker (image digest, data export): the standard one takes none of ⏎ # those queues, so without it an export mail never goes out. Own port, 3011. ⏎ npm run host -- e2e:worker:heavy > "$GITHUB_WORKSPACE/worker-heavy.log" 2>&1 & ⏎ echo $! > "$GITHUB_WORKSPACE/worker-heavy.pid"`
+  - `run: ports="tcp:127.0.0.1:3010 tcp:127.0.0.1:3011" ⏎ # The sink's TLS door exists only where the webhook sink does. ⏎ if [ -n "$WEBHOOK_TESTER_IMAGE" ]; then ports="$ports tcp:127.0.0.1:3070"; fi ⏎ npx wait-on http://127.0.0.1:$E2E_LIVE_BACKEND_PORT $ports --timeout 300000`
   - `run: npx tsx scripts/pairing/check-spec-identity.ts`
-  - `run: # A tag no spec carries makes Cypress fail with "no spec files were found", which ⏎ # reads as a broken run. Say so as a warning and stop instead: the tier is simply ⏎ # empty. Only positive tags are checked; an expression of exclusions runs as is. ⏎ tags="$(echo "$E2E_GREP_TAGS" | grep -oE '(^|[ +])@[A-Za-z0-9_-]+' | tr -d ' +' | paste -sd'|' || true)" ⏎ if [ -n "$tags" ] && ! grep -rqE --include='*.cy.ts' -- "$tags" tests/e2e src/modules; then ⏎ echo "::warning::No spec carries $E2E_GREP_TAGS, so this tier ran nothing." ⏎ exit 0 ⏎ fi ⏎ E2E_SPEC="$(npx tsx scripts/e2e/print-live-shard.ts "$SHARD" "$TOTAL")" npm run test:e2e:live`
-  - `run: npx tsx scripts/e2e/report-flaky.ts`
-  - `run: kill "$(cat "$GITHUB_WORKSPACE/backend.pid")" || true`
 - `.github/workflows/image-scan.yml` — Image scan (SBOM + vulnerabilities)
-  - `run: docker build -f docker/Dockerfile.production -t boilerplate-frontend:scan .`
-- `.github/workflows/lighthouse.yml` — Lighthouse (nightly)
+  - `run: # Unquoted on purpose: it is several flags, not one argument. ⏎ # shellcheck disable=SC2086 ⏎ docker build $BUILD_ARGS -t boilerplate-frontend-${{ matrix.image }}:scan .`
+  - `run: image="ghcr.io/$(echo "$REPO" | tr '[:upper:]' '[:lower:]')" ⏎ echo "image=$image" >> "$GITHUB_OUTPUT" ⏎ if digest=$(docker buildx imagetools inspect "$image:latest" --format '{{.Manifest.Digest}}' 2>err.txt); then ⏎ echo "digest=$digest" >> "$GITHUB_OUTPUT" ⏎ elif grep -qiE 'not found|manifest unknown' err.txt; then ⏎ echo "::notice::$image:latest does not exist yet: nothing has been released, nothing to re-scan" ⏎ else ⏎ cat err.txt >&2 ⏎ exit 1 ⏎ fi`
+  - `run: { ⏎ echo "### $REF (fixable findings)" ⏎ echo '```' ⏎ cat grype-report.txt 2>/dev/null || echo 'no report written' ⏎ echo '```' ⏎ } >> "$GITHUB_STEP_SUMMARY"`
+  - `run: digest=$(docker buildx imagetools inspect "$IMAGE_REF" --format '{{.Manifest.Digest}}') ⏎ echo "ref=${IMAGE_REF%:*}@$digest" >> "$GITHUB_OUTPUT"`
+- `.github/workflows/lighthouse.yml` — Lighthouse (twice a week)
+  - `run: if git ls-files -- '*.cy.ts' | grep -q .; then echo "cypress=true" >> "$GITHUB_OUTPUT"; else echo "cypress=false" >> "$GITHUB_OUTPUT"; fi`
   - `run: CYPRESS_INSTALL_BINARY=0 npm ci`
   - `run: npm run test:lighthouse`
   - `run: if [ -f reports/lighthouse/summary.md ]; then ⏎ cat reports/lighthouse/summary.md >> "$GITHUB_STEP_SUMMARY" ⏎ fi`
@@ -142,18 +149,21 @@ Run pattern: `docker compose -f docker-compose.production.yml run --rm <service>
   - `run: npm run test:mutation -- --concurrency 3 --force`
   - `run: npm run test:mutation:check`
   - `run: echo "mutation run: ${{ steps.mutation.outcome }}" ⏎ echo "per-file baseline: ${{ steps.baseline.outcome }}" ⏎ exit 1`
-- `.github/workflows/order-random.yml` — Order-random (nightly)
+- `.github/workflows/order-random.yml` — Order-random (twice a week)
   - `run: SEED="$(date +%s)" ⏎ echo "order seed: ${SEED}" ⏎ npm run test:order-random -- --sequence.seed="${SEED}"`
 - `.github/workflows/pr-title.yml` — PR title
   - `run: printf '%s\n' "$PR_TITLE" | npx commitlint --verbose`
 - `.github/workflows/release.yml` — Release
+  - `run: sha=$(gh pr list --state merged --base main --label 'autorelease: pending' --limit 1 \ ⏎ --json mergeCommit --jq '.[0].mergeCommit.oid // empty') ⏎ echo "sha=$sha" >> "$GITHUB_OUTPUT" ⏎ echo "release commit waiting for its image: ${sha:-none}"`
+  - `run: echo "name=ghcr.io/$(echo "$REPO" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT" ⏎ echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"`
+  - `run: { ⏎ echo "### $REF (fixable High or worse)" ⏎ echo '```' ⏎ cat grype-report.txt 2>/dev/null || echo 'no report written' ⏎ echo '```' ⏎ } >> "$GITHUB_STEP_SUMMARY"`
+  - `run: test -n "$DIGEST" || { echo "no scanned digest: refusing to tag" >&2; exit 1; } ⏎ head=$(git rev-parse HEAD) ⏎ test "$head" = "$SCANNED" || { echo "tag $TAG is $head, the scanned image is $SCANNED" >&2; exit 1; }`
+  - `run: docker buildx imagetools create --tag "$IMAGE:$TAG" --tag "$IMAGE:latest" "$IMAGE@$DIGEST" ⏎ for tag in "$TAG" latest; do ⏎ got=$(docker buildx imagetools inspect "$IMAGE:$tag" --format '{{.Manifest.Digest}}') ⏎ test "$got" = "$DIGEST" || { echo "$IMAGE:$tag is $got, expected $DIGEST" >&2; exit 1; } ⏎ done`
   - `run: npm run build`
-  - `run: find dist -name '*.map' -type f -print0 > /tmp/sourcemap-paths ⏎ tar --null --files-from=/tmp/sourcemap-paths \ ⏎ -czf sourcemaps-${{ needs.release-please.outputs.tag_name }}.tar.gz`
-  - `run: gh release upload ${{ needs.release-please.outputs.tag_name }} \ ⏎ sourcemaps-${{ needs.release-please.outputs.tag_name }}.tar.gz`
-  - `run: echo "name=ghcr.io/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"`
-  - `run: docker build -f docker/Dockerfile.production -t "$IMAGE:$TAG" -t "$IMAGE:latest" .`
-  - `run: docker push "${{ steps.image.outputs.name }}:${{ needs.release-please.outputs.tag_name }}" ⏎ docker push "${{ steps.image.outputs.name }}:latest"`
-- `.github/workflows/visual.yml` — Visual regression (nightly)
+  - `run: find dist -name '*.map' -type f -print0 > /tmp/sourcemap-paths ⏎ tar --null --files-from=/tmp/sourcemap-paths -czf "sourcemaps-$TAG.tar.gz"`
+  - `run: gh release upload "$TAG" "sourcemaps-$TAG.tar.gz"`
+- `.github/workflows/visual.yml` — Visual regression (twice a week)
+  - `run: if git ls-files -- '*.cy.ts' | grep -q .; then echo "cypress=true" >> "$GITHUB_OUTPUT"; else echo "cypress=false" >> "$GITHUB_OUTPUT"; fi`
   - `run: CYPRESS_INSTALL_BINARY=0 npm ci`
   - `run: npm run test:e2e:visual`
   - `run: npm run test:e2e:visual:update`

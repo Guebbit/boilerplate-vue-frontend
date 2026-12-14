@@ -1,45 +1,47 @@
 ---
 source: package.json
-sha256: 93b6a9df94e1c8da310c7ffee355379b11992d89a9655c19f73cc0f668bfb0fe
-signature: 47907b2a095da44cf8f9c56cff4a43274528c812e02ae17bc44685290eb99468
-generated_at: 2026-11-10T02:18:12.954388+00:00
-model: ollama:qwen3.8:27b
+source_sha256: caac0e118e935990c3baab5a7027cf3ea8f52675930e868c6df7da93a003870d
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T07:37:07.090912+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # package.json
 
 ## Purpose
-
-Project manifest for **boilerplate-vue-frontend** (v3.0.0, private, AGPL-3.0-or-later). Declares the Vue 3 / Vite / Vuetify / Tailwind CSS frontend stack, defines every npm script (dev, build, test, lint, codegen, audit, docs, container), pins engine requirements (Node ^24, npm ≥ 11.16), and controls which transitive dependencies are permitted to run install-time scripts via `allowScripts`.
+Manifest for `boilerplate-vue-frontend` (v3.0.0, private, ESM, AGPL-3.0-or-later). It declares the Vue 3 frontend's dependencies, Node/npm engine requirements, and a large set of npm scripts for development, building, code generation, linting, testing, auditing and docs.
 
 ## Key elements
-
-- **`scripts`** — the operational surface of the project. Notable groups:
-  - *Build & dev*: `dev`, `build` (type-check + `build-only`), `build:e2e` (build with validation env flags into `dist-e2e`).
-  - *Testing*: `test:unit` (Vitest), `test:e2e` (Cypress via `start-server-and-test`), `test:e2e:visual` / `:antibot` / `:serial` / `:live` / `:dev` variants, `test:mutation` (Stryker), `test:lighthouse` (perf).
-  - *Codegen*: `gen:api` (Orval → Zod schemas, operation modules, error codes, route table), `gen:asyncapi`, `gen:permission-vocabulary`, `gen:shared-rules`, `regenerate` (all + Prettier).
-  - *Contracts & checks*: `lint:openapi` (Spectral), `lint:asyncapi`, `check` (verifies generated artifacts are in sync with spec sources).
-  - *Quality gates*: `complete` (lint + Prettier + gates), `complete:light` (subset skipping e2e/lighthouse), `complete:fix` (auto-fix then verify).
-  - *Audit*: design-manual capture/plan/check, CSS invasiveness, unused locale keys, shallow candidates (Knip), duplicates (JScPD).
-  - *Infra*: `compose` / `compose:restart` / `compose:rebuild` (Podman/Compose), `backend:demo`, `docs:*` (VitePress).
-- **`dependencies`** — runtime packages: Vue 3, Pinia, Vue Router, Vuetify 4, Tailwind 4, TanStack Query, Zod, Axios, CASL, i18n, lucide icons, Mermaid, QRCode, zxcvbn-ts (password strength), Altcha (CAPTCHA), Grafana Faro (telemetry).
-- **`devDependencies`** — tooling: Vite 7, Vitest 4, Cypress 15, Stryker 9, Lighthouse 13, ESLint 9 (+ Vue, boundaries, unicorn, a11y plugins), Prettier, TypeScript 5.9, Orval, AsyncAPI Modelina/Parser, Spectral, Knip, JScPD, MSW, jsdom, Husky, `start-server-and-test`, `cross-env`, `npm-run-all2`, VitePress.
-- **`overrides`** — pins `katex` to `^0.18.2` for the entire tree.
-- **`engines`** — Node `^24`, npm `>=11.16.0`.
-- **`allowScripts`** — whitelists install scripts for a handful of packages (esbuild, fsevents, cypress, msw, etc.) and explicitly **denies** `@parcel/watcher` and `@scarf/scarf`.
-- **`prepare`** — installs Husky git hooks on `npm install`.
+- **Runtime stack** (`dependencies`): Vue 3, Vue Router, Pinia, Vuetify, Tailwind CSS 4, vue-i18n, TanStack Vue Query, Axios, Zod, CASL (`@casl/ability`), Grafana Faro (observability), altcha, mermaid, driver.js, zxcvbn-ts, and the in-house `@guebbit/js-toolkit` and `@guebbit/vue-toolkit`.
+- **Tooling** (`devDependencies`): Vite 8, Vitest, Cypress (plus axe, real-events and grep plugins), Stryker mutation testing, Lighthouse, ESLint with many plugins, Prettier, TypeScript 6 and vue-tsc, knip, jscpd, dependency-cruiser, orval and Modelina (contract generation), VitePress, MSW, husky, commitlint and lint-staged.
+- **Build and dev scripts**:
+  - `dev`, `preview`, `build` (runs `type-check-only` and `build-only` in parallel via `run-p`).
+  - `build:e2e` builds into `dist-e2e` with `VITE_VALIDATE_RESPONSES`, `VITE_VALIDATE_REQUESTS`, `VITE_CONTRACT_THROW` and `VITE_I18N_PSEUDO` set.
+- **Quality scripts**:
+  - `lint` and `lint:fix` run ESLint with `--max-warnings 0`.
+  - `prettier:check` and `prettier:fix` run Prettier.
+  - `check` runs the module-registry and shared-rules generators in `--check` mode, then spec-identity, doc-reference and dependency-cruiser checks.
+- **Test scripts**:
+  - Unit: `test:unit`, `test:unit:ci`, `test:order-random` (all Vitest).
+  - E2E (Cypress, run against a `vite preview` build with `start-server-and-test` and `scripts/e2e/with-ports.ts`): `test:e2e` (sharded), `test:e2e:serial`, `test:e2e:antibot`, `test:e2e:visual`, `test:e2e:visual:update`, `test:e2e:live`, `test:e2e:dev`.
+  - Other: `test:lighthouse*` and `test:mutation*` (run, check, baseline and pull variants).
+  - `test` runs `test:unit` then `test:e2e`.
+- **Code generation**:
+  - `gen:module-registry`, `gen:api` (orval, then post-processing scripts that write into `contracts/rest.generated/`), `gen:asyncapi`, `gen:permission-vocabulary`, `gen:shared-rules`.
+  - `regenerate` runs all of them.
+- **Audit scripts**: `audit:*` cover design manual, CSS, unused locale keys, shallow-code candidates, unused code (knip), duplicates (jscpd), test-honesty ESLint candidates, check-clean and tier-parity.
+- **Docs and containers**: `docs:dev`, `docs:build`, `docs:preview` (VitePress). `compose*` wraps `${CONTAINER_ENGINE:-podman} compose`.
+- **Aggregates**: `complete`, `complete:fix` and `complete:light:fix` chain lint, prettier, check, build, docs and tests.
+- **Hooks**: `postinstall` runs `regenerate`, `prepare` runs `husky`.
+- **Other fields**: `overrides` pins `jsonpath-plus` to `^10.4.0`. `engines` requires Node `>=24.15` and npm `>=11.16.0`.
 
 ## Relationships
-
-No graph neighbors are recorded for this file. It is the root manifest; all other files in the repo are reachable through its scripts and dependency declarations.
+No graph neighbors. The scripts reference files outside this manifest: `scripts/**` (tsx helpers), `contracts/**` (generated outputs), `src/modules/*/tests/e2e`, `tests/e2e/specs`, and the `docs` folder. Their contents are not visible here.
 
 ## Notes
-
-- **`type: "module"`** — all `.ts`/`.js` files in the repo are ESM. Scripts use `tsx` to execute TypeScript directly (no build step for tooling).
-- **`build` runs type-check first** (`run-p type-check-only "build-only {@}" --`). A type error blocks the build even if Vite would succeed.
-- **E2E builds are separate** (`build:e2e` → `dist-e2e`) and inject `VITE_VALIDATE_RESPONSES/REQUESTS`, `VITE_CONTRACT_THROW`, `VITE_TEST_CARDS` — do not mix these artifacts with the production `dist/`.
-- **`complete` vs `complete:light`**: `complete:light` skips full e2e and lighthouse, swapping them for `type-check-only` + `test:unit`. Use `complete:light` for fast iteration, `complete` before merging.
-- **`check` is a sync guard**: it runs each codegen script with `--check` and exits non-zero if generated files differ from the spec sources. Run `regenerate` to update, then `check` will pass.
-- **`allowScripts`** is a non-standard (pnpm-corepack / custom) field controlling `lifecycle` scripts. `@parcel/watcher` and `@scarf/scarf` are explicitly blocked.
-- **`lint` allocates 8 GB** (`--max-old-space-size=8192`) — running it in memory-constrained CI may require the same flag or a larger runner.
-- **Husky + commitlint** are wired via `prepare` and `@commitlint/*` devDependencies; conventional-commit messages are enforced at git-hook time.
+- `npm install` triggers `postinstall`, which runs the full `regenerate` chain, so generators must work on a fresh install.
+- E2E scripts use `{E2E_APP_PORT}` and `{E2E_BACKEND_PORT}` placeholders, which `scripts/e2e/with-ports.ts` fills in. `E2E_SPEC` overrides the spec glob in `test:e2e:serial` and `test:e2e:live`.
+- Antibot and visual specs are excluded from the default E2E globs and have dedicated scripts. Visual scripts set dummy Umami env vars.
+- `backend:demo` starts a demo backend for E2E and Lighthouse runs.
+- ESLint runs with an 8 GB heap (`--max-old-space-size=8192`).
+- The manifest has more fields after `engines` (an `allowScripts` entry begins there) that are not covered here.

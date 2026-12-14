@@ -1,29 +1,27 @@
 ---
 source: scripts/lighthouse/update-baseline.ts
-sha256: 324d9f2d85607ee01746a3028e4b22029f2ed53d0aee229263f19a81d2df2886
-signature: 324d9f2d85607ee01746a3028e4b22029f2ed53d0aee229263f19a81d2df2886
-generated_at: 2026-11-10T02:44:21.181236+00:00
-model: ollama:qwen3.8:27b
+source_sha256: eb06c5f6f29199b7af830af595851928b4dc06eb2f5cce2c73cc0f88a729f72d
+context_sha256: 53b86bc25e7c2f6fe629cc8f91ebf1b39dfe946b16b3f1ca8f459c70be9bb6be
+generated_at: 2026-12-14T07:56:33.004218+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/lighthouse/update-baseline.ts
 
 ## Purpose
-
-CLI script (run via `tsx`) that promotes a **proposed** Lighthouse baseline written by the test suite into the committed `lighthouse-baseline.json` file. It exists to give developers a one-step "ratchet up" action: run the tests, review the diff this script produces, then commit.
+A small CLI script (run via `npm run test:lighthouse:baseline`) that ratchets the Lighthouse baseline file (at `LIGHTHOUSE_BASELINE_PATH`, defined in `scripts/lighthouse/baseline.ts`) using the proposed baseline written by the last Lighthouse run. It does not commit anything; the diff is meant to be reviewed and committed manually.
 
 ## Key elements
-
-- **Inline script logic** (no named functions/exports): reads `PROPOSED_BASELINE_PATH`, calls `ratchet()` to merge the proposed cases into the current baseline, writes the result to `LIGHTHOUSE_BASELINE_PATH`, and logs a summary of added / improved / dropped entries.
-- **Guard clause** – if `PROPOSED_BASELINE_PATH` does not exist, prints a hint to run `npm run test:lighthouse` first and sets `process.exitCode = 2`.
+- **Top-level script body** (no exports): checks whether `PROPOSED_BASELINE_PATH` exists.
+  - If it does, the script parses it as a `LighthouseBaseline` and calls `ratchet(readBaseline(), proposed.cases, proposed.environment, Object.keys(proposed.cases), proposed.generatedAt)`.
+  - It writes the resulting `baseline` to `LIGHTHOUSE_BASELINE_PATH` as 4-space-indented JSON with a trailing newline.
+  - It logs counts of `added`, `improved` and `dropped` entries.
+  - If it does not exist, the script prints an error telling the user to run `npm run test:lighthouse` first and sets `process.exitCode = 2`.
 
 ## Relationships
-
-- **`scripts/lighthouse/baseline.ts`** — sole dependency. Imports the two path constants (`LIGHTHOUSE_BASELINE_PATH`, `PROPOSED_BASELINE_PATH`), the `ratchet` function (performs the actual merge/comparison), the `readBaseline` helper (loads the current baseline), and the `LighthouseBaseline` type.
+- Imports everything it needs from `./baseline` (`scripts/lighthouse/baseline.ts`): `LIGHTHOUSE_BASELINE_PATH`, `PROPOSED_BASELINE_PATH`, `ratchet`, `readBaseline`, and the `LighthouseBaseline` type. The ratchet logic and file locations live there, and this script only wires them together.
 
 ## Notes
-
-- **Exit code 2** (not 1) is the convention for "no proposed baseline found"; CI or pre-commit hooks can distinguish this from a genuine error.
-- The script intentionally **does not** auto-commit or auto-stage the result — the caller is expected to `git diff`, review, and commit manually (see `docs/tools/lighthouse.md#baseline-and-ratchet`).
-- Must be run **after** `npm run test:lighthouse`, which is what writes the proposed baseline file.
-- Executed with the `tsx` shebang, not plain `node`; the repo's `package.json` script `test:lighthouse:baseline` wires it up.
+- Exit code 2 means there is no proposed baseline.
+- All case keys from the proposed baseline are passed to `ratchet` as the fourth argument.
+- The file's header comment points to a "baseline-and-ratchet" section in the project's Lighthouse documentation.

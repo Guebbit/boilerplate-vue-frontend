@@ -1,34 +1,32 @@
 ---
 source: tests/unit/app/router/announcer.spec.ts
-sha256: d6c4c971ed390a8f48227f8c5819fb5a2b524af2c40e3a8055c61ec2e78eb46f
-signature: 8204a82faa38328f8f2091dd315bbdc55c5f533ba6572ba1c6d1c2c36065fc46
-generated_at: 2026-11-10T07:49:10.454957+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ecc8102d7eb54f9a66958265539c6a4e4f3f0b7582d86bf07b2092bf574fdf52
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T08:58:26.448833+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/router/announcer.spec.ts
 
 ## Purpose
-
-Unit tests for `src/app/router/announcer.ts`, covering the live-region route announcement (`routeAnnouncement`, `announceRouteChange`) and the one-shot main-landmark focus request/consume pair (`requestMainFocus`, `consumeMainFocus`). It exists to pin down two timing-sensitive behaviours: the async clear-then-set announcement pattern and the pending-flag survival across a missing `<main>` element.
+Vitest unit tests for `src/app/router/announcer.ts`, which holds the router's one-shot "focus main content" request and the live-region route title. The file exists mainly to pin down the ordering inside `consumeMainFocus` and the repeated-title behaviour of `announceRouteChange`, both of which affect screen-reader and keyboard accessibility.
 
 ## Key elements
-
-- **`mountMainLandmark()`** – test helper that injects a `<main data-main-content tabindex="-1">` element and returns the element plus a `vi.spyOn` on its `focus` method.
-- **`beforeEach`** – resets `document.body`, clears `routeAnnouncement.value`, and calls `consumeMainFocus()` to drain the module-level pending flag so no test leaks state into the next.
-- **`describe('routeAnnouncement')`** – asserts the ref starts as an empty string.
-- **`describe('announceRouteChange')`** – verifies the synchronous clear → async set sequence; guards the repeated-title case where a direct ref assignment would be a Vue reactivity no-op.
-- **`describe('MAIN_CONTENT')`** – confirms the `MAIN_CONTENT` selector matches only the `[data-main-content]` element.
-- **`describe('consumeMainFocus')`** – covers the no-op path, the focus-with-`preventScroll` path, one-shot semantics (second call returns `false`), and the critical case where the landmark is absent on the first call but present on the second.
+- `mountMainLandmark()` — helper that sets `document.body` to `<main data-main-content tabindex="-1">` and returns the element plus a `vi.spyOn(main, 'focus')` spy. The `tabindex="-1"` mirrors `<v-main>`; without it `focus()` would be a silent no-op.
+- `beforeEach` — empties the body, resets `routeAnnouncement.value` to `''`, and calls `consumeMainFocus()` to drain the module-level pending flag so tests don't leak into each other.
+- `announceRouteChange` tests:
+  - The live region is cleared synchronously, and the title is set once the returned promise settles.
+  - Announcing the same title twice still mutates the live region (observed sequence `['Products', '', 'Products']`). A same-value ref assignment is a reactivity no-op and would leave a screen reader silent.
+- `MAIN_CONTENT` test — the selector matches only the element carrying `data-main-content`.
+- `consumeMainFocus` tests:
+  - Returns `false` and does not focus when nothing was requested.
+  - After `requestMainFocus()`, returns `true` and calls `focus({ preventScroll: true })`, making the landmark `document.activeElement`. `preventScroll` stops the page jumping after the router restores scroll position.
+  - One-shot: a second call returns `false`, and `focus` is called only once.
+  - If the landmark is not in the DOM, it returns `false` but keeps the request pending, so a later call once the landmark is mounted returns `true` and focuses once.
 
 ## Relationships
-
-Imports all five public exports from `@/app/router/announcer` (`MAIN_CONTENT`, `announceRouteChange`, `consumeMainFocus`, `requestMainFocus`, `routeAnnouncement`). No other graph neighbours are recorded.
+Tests the exports `MAIN_CONTENT`, `announceRouteChange`, `consumeMainFocus`, `requestMainFocus` and `routeAnnouncement` from `@/app/router/announcer`. It has no other graph neighbors.
 
 ## Notes
-
-- **Module-level flag reset:** `consumeMainFocus` is called in `beforeEach` because the pending flag lives in module state; a test that requests focus without consuming it would otherwise leak.
-- **Order in `consumeMainFocus` is the point:** the flag is cleared *after* the landmark lookup. The test "keeps the request pending when the landmark is not in the DOM yet" exists specifically to prevent reordering.
-- **`tabindex="-1"` is load-bearing:** without it the `<main>` landmark is not focusable and `focus()` is a silent no-op, which would mask a real bug.
-- **`preventScroll: true` assertion:** the router has already restored scroll position; focusing without this option would yank the viewport back to the landmark.
-- **Repeated-title guard:** `announceRouteChange('Products')` twice in a row must produce the mutation sequence `['Products', '', 'Products']`; a naive `ref.value = 'Products'` assignment would skip the second mutation entirely.
+- The pending flag is cleared only AFTER the landmark lookup. `requestMainFocus` is called in the router's `afterEach` while the old page's `<v-main>` is still mounted and the new one has not rendered yet, so the first consumer may legitimately find no landmark.
+- Because the flag is module state, tests must drain it (done in `beforeEach`) to stay independent.

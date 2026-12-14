@@ -1,34 +1,34 @@
 ---
 source: tsconfig.vitest.json
-sha256: 6118982b0167a88f5e8c828bfb8179ad902ee099e68f3040f37a17407efe26af
-signature: 6118982b0167a88f5e8c828bfb8179ad902ee099e68f3040f37a17407efe26af
-generated_at: 2026-11-10T08:33:31.667306+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1b561b12706785b0c730b175338f568b9b52c98f592ac2cd65a3e321cbec255d
+context_sha256: fd1aa056537913e4cb0e66a3b6ff52aac1624118048ab054f51f5986c88a91d7
+generated_at: 2026-12-14T09:32:57.675776+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tsconfig.vitest.json
 
 ## Purpose
-
-TypeScript project-reference configuration for the Vitest unit-test type-check. It extends `tsconfig.app.json` and narrows the included files to the scope relevant to unit and cross-cutting tests (contracts, `src`, co-located module specs, `tests/`), while explicitly excluding Cypress e2e specs so they are not type-checked under Vitest's ambient types.
+TypeScript project config used to type-check the Vitest unit tests and their support code. It extends the app config and widens `include` to cover the test, generated-contract, and script files that specs import, while swapping in test-appropriate ambient types.
 
 ## Key elements
-
-- **`extends: "./tsconfig.app.json"`** — inherits the base compiler options (paths, strictness, etc.) from the app config.
-- **`include`** — enumerates the files this project covers: `contracts/rest`, `contracts/asyncapi.generated.ts`, `contracts/permission-vocabulary.ts`, `src/**/*` (and `.vue`), `tests/unit/**`, `src/modules/*/tests/**`, `tests/support/**`, `tests/cross-cutting/**`, `tests/lighthouse/**`, and `scripts/**/*.ts`.
-- **`exclude`** — removes `tests/support/e2e/**` and `src/modules/*/tests/e2e/**` so co-located Cypress specs don't leak into the Vitest type-check.
-- **`compilerOptions.composite: true`** — marks this as a project-references participant (required for `tsc -b` builds).
-- **`compilerOptions.tsBuildInfoFile`** — writes incremental build state to `node_modules/.tmp/tsconfig.vitest.tsbuildinfo`.
-- **`compilerOptions.lib: ["ESNext", "DOM"]`** — ambient libraries available to checked files.
-- **`compilerOptions.types: ["vite/client", "node", "jsdom"]`** — ambient type packages in scope; notably *not* Cypress types.
+- `extends: ./tsconfig.app.json`: inherits the app project's base settings.
+- `include`: covers these paths.
+  - Generated contracts: `contracts/rest.generated/**/*`. Two other generated contract files are also listed by path (an AsyncAPI file and a permission-vocabulary file).
+  - App source: `src/**/*` and `src/**/*.vue`.
+  - Unit tests: `tests/unit/**/*.ts` and `.tsx`.
+  - Module-local tests: `src/modules/*/tests/**/*.ts`.
+  - Shared test code: `tests/support/**/*`, `tests/cross-cutting/**/*.ts`, `tests/lighthouse/**/*.ts`.
+  - Scripts: `scripts/**/*.ts`.
+- `exclude`: `tests/support/e2e/**` and `src/modules/*/tests/e2e/**`. These are the Cypress specs and support files.
+- `compilerOptions.composite: true` with `tsBuildInfoFile` at `./node_modules/.tmp/tsconfig.vitest.tsbuildinfo`: makes this a buildable project-reference target.
+- `lib: ["ESNext", "DOM"]` and `types: ["vite/client", "node", "jsdom"]`: the ambient environment for Vitest tests running under jsdom.
 
 ## Relationships
-
-None. No other file in this project is a declared graph neighbor of this config.
+- `docs/reference/tests.md` is the reference documentation for the test setup that this config type-checks.
 
 ## Notes
-
-- **`scripts/**/*.ts` is load-bearing in `include`.** The file `tests/unit/scripts/pairing/spec-identity.spec.ts` imports from `scripts/`. Without the entry, `tsc` reports TS6307 (file not in project) rather than a resolution error. The comment in the file calls this out explicitly.
-- **The `exclude` array is load-bearing, not cosmetic.** Because `include` claims `src/modules/*/tests/**/*.ts`, co-located Cypress e2e specs in that same folder would otherwise be type-checked here and every `cy.*` call would error. Removing the exclude lines breaks the main type-check.
-- **Cypress types are intentionally absent from `types`.** They are loaded by `tsconfig.cypress.json`; loading them here would pollute the Vitest scope.
-- **`composite: true`** means this file must be referenced (via `"references"`) in a root `tsconfig.json` for `tsc -b` to pick it up; it cannot be used standalone with plain `tsc`.
+- The `exclude` entry for `src/modules/*/tests/e2e/**` is load-bearing. `include` claims `src/modules/*/tests/**/*.ts` so co-located unit specs are checked, and co-located e2e specs share that folder. Without the exclude, every `cy.*` call would be a type error in the main type-check.
+- The excluded Cypress files are compiled by a separate Cypress tsconfig, because Cypress ambient types are deliberately not loaded here. `types` lists only `vite/client`, `node` and `jsdom`.
+- `scripts/**` is primarily owned by the Node tsconfig, which checks `vite.config.ts` and the CLI entry points. It is included here only because a unit spec imports from it. A file imported by a project but not included in it triggers TS6307, not a resolution error.
+- The file contains `//` comments, so it is JSONC.

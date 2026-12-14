@@ -1,29 +1,34 @@
 ---
 source: tests/unit/scripts/e2e/mail-filters.spec.ts
-sha256: 4f2784722033cff660654c0bc66afe8c5e12ef138f07b5f271c60a775df85b6c
-signature: 4f2784722033cff660654c0bc66afe8c5e12ef138f07b5f271c60a775df85b6c
-generated_at: 2026-11-10T08:16:55.657473+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d980709f9eb7412613bf793fe52a5dd6229d0080e2089396807d172a2f566c80
+context_sha256: 4b9b78f2e6175363817555037556a8825824fed663d3e63c2eb6c8c904f4d050
+generated_at: 2026-12-14T09:18:11.268869+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/e2e/mail-filters.spec.ts
 
 ## Purpose
-
-Vitest unit tests for the three email-matching helpers exported by `scripts/e2e/mail-filters.ts`. They pin down the selection semantics E2E specs rely on when picking "the" email from a profile that may be ambiguous (multiple templates, locales, or order numbers).
+Vitest unit tests for the email-matching predicates in `scripts/e2e/mail-filters.ts`. They pin down how a spec identifies "which email it means" when a mail record may lack a template name or locale (e.g. inbox emails).
 
 ## Key elements
-
-- **`describe('byTemplate')`** — Verifies that `byTemplate(name)` keeps the email whose `template` equals `name`, drops others, and lets emails with *no* `template` field (inbox-style mail) pass.
-- **`describe('inLocale')`** — Verifies that `inLocale(code)` matches on the recorded `locale`, falls back to a case-sensitive substring of `subject` when a fallback string is supplied, and matches any email when neither `locale` nor a fallback is present.
-- **`describe('mailAbout')`** — Verifies that `mailAbout(subjectFragment, orderNumber)` requires *both* the fragment in the subject **and** the order number (in subject or `lines`) to be present simultaneously; a correct subject with the wrong order (or vice-versa) is rejected.
+- **`describe('byTemplate')`**: verifies `byTemplate(template, subjectFragment?)`:
+  - Emails with a `template` field match only if it equals the named template.
+  - Emails without a `template` (inbox emails) pass through.
+  - If a subject fragment is given, inbox emails must contain it in the subject.
+  - The subject fragment is ignored when the email names its template.
+- **`describe('inLocale')`**: verifies `inLocale(locale, subjectFallback?)`:
+  - Emails with a recorded `locale` are compared on it.
+  - Emails with no recorded locale fall back to a subject match when a fallback is given.
+  - Without a fallback, a recordless email matches.
+- **`describe('mailAbout')`**: verifies `mailAbout(subjectFragment, orderNumber)`:
+  - Requires both the subject fragment and the order number.
+  - The order number may appear in `lines` (e.g. `'number: ORD-17'`) or in the subject itself.
+  - A matching subject about another order fails, and a matching order under another subject fails.
 
 ## Relationships
-
-- **`scripts/e2e/mail-filters.ts`** — The sole production dependency. This spec imports `byTemplate`, `inLocale`, and `mailAbout` from it and asserts their return values (boolean matchers) against minimal email-shaped objects.
+Imports `byTemplate`, `inLocale` and `mailAbout` from `scripts/e2e/mail-filters.ts` (via a relative path) and tests them directly. The file's header comment describes that module's purpose. Test inputs are plain mail-like objects with `to`, `subject`, and optionally `template`, `locale` and `lines`.
 
 ## Notes
-
-- Test email fixtures are inline literals (`{ to, subject, template?, locale?, lines? }`); there is no shared fixture factory.
-- The "pass-through" behaviours (no template → true, no locale + no fallback → true) are intentional: they let a spec degrade gracefully when the profile doesn't record the discriminator.
-- `mailAbout` is conjunctive, not disjunctive — both arguments must be found somewhere in the email (subject or `lines`). This is the key distinction from `byTemplate`/`inLocale`, which are single-criterion filters.
+- The tests show that each filter's behavior depends on which fields the email record has. Missing `template` or `locale` triggers the subject-based fallback or pass-through.
+- Subject matching in `inLocale` and `byTemplate` is shown to match a fragment inside a longer subject (e.g. `'Il tuo Ordine'` matches `'Ordine'`). Case sensitivity is not tested.

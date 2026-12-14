@@ -1,40 +1,48 @@
 ---
 source: tests/unit/scripts/design-lint-config.spec.ts
-sha256: 0f41b56071c5432a60697fa0e33b4d2a54201499043143887e46d00b6bdbfbcb
-signature: 60899da9e5485b8f8bef10b4f082d7db4110f8f1a0492928057036573d32a372
-generated_at: 2026-11-10T08:14:17.312436+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f2a5b96c4c3c98de38ad96f7c8cdfc9a59971d031854319bf138adf3db61c0f6
+context_sha256: e9b50628da8f4d5ec6a1ff50b72e84d2853128cf0462010e3a98ebe371adcd9d
+generated_at: 2026-12-14T09:16:23.737044+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/design-lint-config.spec.ts
 
 ## Purpose
-
-Vitest suite that exercises the Tailwind CSS half of the design lint end-to-end: it feeds Vue `<template>` snippets through an ESLint instance built with the `better-tailwindcss` plugin and the project's `@theme`, then asserts which rule IDs fire. The file exists to catch regressions in the lint config—broken stylesheet paths, missing scale entries, or misconfigured restricted lists—by turning them into explicit test failures rather than silent "unknown class" noise.
+Vitest spec that runs the project's design lint for real, using actual `ESLint` instances on small `.vue` snippets. It checks that the Tailwind plugin finds `src/styles/main.css`, reads its `@theme`, and sees class maps hoisted to `*_CLASSES` consts. If the stylesheet path breaks, theme classes become "unknown" or "non-canonical" and these tests fail, so the lint can't go quiet unnoticed. It also covers the UI-guideline rule blocks.
 
 ## Key elements
-
-- **`eslint`** (module-level const) – An `ESLint` instance with `overrideConfigFile: true`, the Vue flat base config, `reportUnusedDisableDirectives: 'error'`, and the spread output of `designLintConfig()`.
-- **`ruleIdsOf(template, script?)`** – Helper that wraps a snippet in a `.vue` SFC, lints it via `lintText` at `src/snippet.vue`, and returns the array of reported `ruleId` values (or `[]`).
-- **`describe('design lint, Tailwind class rules')`** – The single suite; every `it` blocks a specific rule or interaction:
-  - Canonical-spelling enforcement (`enforce-canonical-classes`)
-  - Restricted / arbitrary-value blocking (`no-restricted-classes`)
-  - Duplicate and conflicting classes (`no-duplicate-classes`, `no-conflicting-classes`)
-  - Hoisted `*_CLASSES` const detection
-  - Unknown-class reporting vs. app/Vuetify utilities (`no-unknown-classes`)
-  - Vuetify interop (elevation, `position-fixed`, radius mapping, `rounded-class` prop)
-  - Tailwind shadow-scale removal in favour of `elevation-*`
-  - Restricted utility list (arbitrary values, `bg-white`, `z-999`, etc.)
-  - Token / scale-step / refinement allow-lists (`z-toast`, `w-1/2`, variant chains)
-  - Reasoned `eslint-disable` acceptance and unused-disable rejection
+- `eslint`: an `ESLint` using `pluginVue.configs['flat/base']`, `reportUnusedDisableDirectives: 'error'`, `vue/comment-directive` with unused-disable reporting, and `designLintConfig()`.
+- `guidelines`: an `ESLint` using the Vue base config, `uiGuidelinesConfig({ rules: localRules as never })`, and a `src/**/*.vue` block setting `no-restricted-syntax` to `bannedLayoutReads`.
+- `ruleIdsOf(template, script?)`: wraps the snippet in `<template>`/`<script>`, lints it as a virtual `.vue` file under `src/` with `eslint`, and returns the reported rule ids.
+- `guidelineIdsOf(template, script?, filePath?)`: the same, but uses `guidelines` and accepts a custom file path.
+- `mismatches(snippets, idsOf, expected)`: returns the snippets whose rule ids differ from `expected`; an empty list means all matched.
+- `describe('design lint, Tailwind class rules')` covers:
+  - Valid theme and scale classes pass.
+  - Canonical-spelling, duplicate and conflicting class reports.
+  - Class strings in hoisted `*_CLASSES` maps are read.
+  - An unused template disable fails.
+  - Unknown classes (`text-red-500`, `position-fixed`, `shadow-lg`, `rounded-3xl`) are reported, while the app's own `surface-glow`, Vuetify's `elevation-*` and the radius names pass.
+  - Component props such as `rounded-class` are read.
+  - A list of refused classes (arbitrary values, raw colors, `h-screen`, `transition-all`, `outline-none`, etc.) must all trigger `no-restricted-classes`.
+  - Tokens and scale steps (`z-toast`, `w-1/2`, ...) pass.
+  - A reasoned disable allows a one-off arbitrary value.
+- `describe('UI guidelines, configured rules')` covers:
+  - `@paste.prevent` is refused (`vue/no-restricted-v-on`).
+  - Native `<select>` is refused (`vue/no-restricted-html-elements`), while `v-select` passes.
+  - Layout reads inside `computed()` (`getBoundingClientRect`, `offsetHeight`, `getComputedStyle`) are refused (`no-restricted-syntax`).
+  - Hand-rolled locale formatting (`toFixed`, `toLocaleString`, `Intl.NumberFormat` and similar) is refused in scripts (`no-restricted-properties`) and in templates (`vue/no-restricted-syntax`).
+  - Non-formatting `Intl` classes (`Collator`, `PluralRules`, `Segmenter`, `Locale`) pass.
+  - Three "door" files (two under `src/infrastructure/utils/`, plus one under `src/i18n/`) are exempt.
+  - A fixture under a module `tests` folder is exempt.
 
 ## Relationships
-
-- **`scripts/eslint/design-config.ts`** – Imported as `designLintConfig()` and spread into the ESLint override config. This is the sole production dependency of the test; every assertion in the suite depends on that function correctly wiring the `better-tailwindcss` plugin, resolving the project stylesheet for its `@theme`, and exporting the rule set under test.
+- `scripts/eslint/design-config.ts`: provides `designLintConfig()`, the Tailwind/design blocks under test in `eslint`.
+- `scripts/eslint/index.ts`: its default export (the local rules) is passed to `uiGuidelinesConfig` as `rules`.
+- `scripts/eslint/ui-guidelines-config.ts`: provides `uiGuidelinesConfig` and `bannedLayoutReads`, which build the `guidelines` instance.
 
 ## Notes
-
-- The test file intentionally lints against `src/snippet.vue` (a virtual path) so that the plugin's relative-path resolution of the stylesheet still succeeds; changing the working directory or the stylesheet location will break every case at once.
-- `reportUnusedDisableDirectives` is set to `'error'` at both the linter and Vue-rule levels, so a stray `<!-- eslint-disable … -->` that matches no rule is itself a test failure—use this to confirm disable directives are actually needed.
-- The "refused" and "lets through" tests iterate arrays and collect offenders into a local list, then assert the list is empty; a single new restricted entry (or a newly allowed token) will surface as one name in the diff rather than a bare boolean.
-- Vuetify-specific classes (`elevation-*`, `surface-glow`, `position-fixed`) are treated as *known* only when the design config explicitly whitelists them; they are not inferred from any Vuetify source.
+- Snippets are linted with `lintText` under a virtual path inside `src/`, so path-scoped config blocks and exemptions apply.
+- `localRules as never` works around typescript-eslint's rule type not matching ESLint's own, as in the RuleTester specs.
+- Some assertions check exact rule-id arrays (for example, `max-w-[1280px]` yields both `enforce-canonical-classes` and `no-restricted-classes`), so adding a rule that fires on the same snippet can break them.
+- Several tests loop over snippet lists and collect the failures into an array, then assert it equals `[]`. A failing run then names the offending snippets.

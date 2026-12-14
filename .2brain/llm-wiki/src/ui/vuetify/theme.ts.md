@@ -1,37 +1,31 @@
 ---
 source: src/ui/vuetify/theme.ts
-sha256: c907ad6416569370f7c5223bf3bdb74a23edeedbafc650bf1e29087a594f8039
-signature: 78ea9b662eac72f0bc33f76fb6d0ecd16d712ac71c1a76528d20c74ad6f0a436
-generated_at: 2026-11-10T06:34:20.531762+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 37ee2b2caec26ba55c70c8cb89eaa33380be9ec2995b0c3194cd2df7945dcbe4
+context_sha256: 96db6c7c95985ae4802287e4efcbbbf7cb75e4d08a3bea90e97922c2ecd5b2bb
+generated_at: 2026-12-14T08:37:16.570068+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/vuetify/theme.ts
 
 ## Purpose
-
-Pure-data definition of the light and dark colour palettes, their generated-variant configuration, and the set of Vuetify-intrinsic colour names. The file imports only a type from Vuetify (no runtime code), so tooling that cannot load the full Vuetify bundle—lint rules, the design-policy script, and token specs—can still read the exact hex values the app ships with.
+Holds the Vuetify theme as plain data: the light and dark colour maps, Vuetify's variation settings, and a few literal colour lists. It is kept separate from `index.ts` because that file builds the Vuetify instance (importing `vuetify/styles`, the icon set and a storage read), which a lint rule or a spec can't load. This file imports only the `ThemeDefinition` type, so tooling and the app read the same colours.
 
 ## Key elements
-
-- **`light`** — `ThemeDefinition` for the light theme. Orange primary, cyan secondary, purple tertiary. Explicit `on-*` colours guarantee WCAG AA contrast (orange/cyan are too light for white text). `medium-emphasis-opacity` raised to 0.82 for label/hint/subtitle legibility.
-- **`dark`** — Satisfies a structural type derived from `light`'s keys. Primary/secondary swap (cyan leads). Error lightened, link and focus tuned for the dark surface. Same 0.82 emphasis opacity.
-- **`variations`** — Tells Vuetify which colour families get `-lighten-N` / `-darken-N` tokens and how many (2 each, for primary/secondary/tertiary).
-- **`VARIATION_FAMILIES`** — `readonly ['primary','secondary','tertiary']`. The canonical list for any code that derives variant names; `variations.colors` is the same list in mutable `string[]` form for Vuetify.
-- **`VUETIFY_DEFAULT_COLORS`** — Flat list of every colour name Vuetify makes available regardless of whether the theme explicitly declares it (includes `surface-bright`, `surface-light`). Used to validate template colour references.
+- `light`: the light `ThemeDefinition` (`dark: false`). It sets the palette (primary orange, secondary cyan, tertiary purple), explicit `on-*` colours for WCAG AA contrast, status colours (`error`, `success`, `warning`, `info`), a `focus` ring colour and a `link` text colour. It also sets `variables['medium-emphasis-opacity']` to `0.82`.
+- `dark`: the dark counterpart (`dark: true`). Primary and secondary are swapped (cyan leads, orange second), and the same keys are defined. Its `satisfies` clause forces it to have exactly the colour and variable keys of `light`.
+- `variations`: configures generated `-lighten-N` / `-darken-N` variants. Families are `primary`, `secondary` and `tertiary`, with 2 lighten and 2 darken steps. Names like `primary-darken-1` exist only through this block.
+- `VARIATION_FAMILIES`: the same three families as a tuple of literals (`as const`). `ThemeColor` derives variant names from it, whereas `variations.colors` is typed as a mutable `string[]` for Vuetify.
+- `VUETIFY_DEFAULT_COLORS`: the colour names Vuetify defines in every theme, whether or not the theme declares them (e.g. `surface-bright`, `surface-light`). Templates may use these names.
 
 ## Relationships
-
-- **`src/ui/vuetify/index.ts`** — Builds and exports the Vuetify instance; consumes the `light`, `dark`, and `variations` exports from this file.
-- **`scripts/design-policy.ts`** — Reads the colour values from this file to enforce policy (contrast, naming) without loading Vuetify's runtime.
-- **`tests/cross-cutting/design-tokens.spec.ts`** — Asserts on the same hex values and structural shape exported here.
-- **`CLAUDE.md`** — Project-level instructions that reference this file's conventions (Tailwind aliases these colours only; breakpoints live elsewhere).
+- `src/ui/vuetify/index.ts`: builds the Vuetify instance from this data. This file exists so that `index.ts`'s side-effect imports stay out of the data.
+- `scripts/design-policy.ts`: reads the same colours (along with the `local/theme-token` lint rule, per the module header) without loading Vuetify.
+- `tests/cross-cutting/design-tokens.spec.ts`: reads these exports directly, so the spec checks the colours the app runs on.
 
 ## Notes
-
-- **Do not import Vuetify runtime here.** The file intentionally has a single `import type` so that static analysis tools can load it. Adding a value import of `vuetify` would break the design-policy script and token spec.
-- **`dark` does not use `ThemeDefinition`.** It satisfies a structural type built from `light`'s keys. This keeps the two objects locked in shape without a circular type dependency.
-- **`focus` is deliberately near-black (light) / cyan (dark), not brand orange.** Orange fails the 3:1 requirement of WCAG 2.4.11 for focus indicators on white.
-- **`link` is a separate token from `primary`.** `primary` is designed as a background with dark text on top; reusing it as text colour on a white surface fails AA. `link` is the same hue darkened until it passes.
-- **`medium-emphasis-opacity: 0.82`** is the single "secondary text" value across both themes. Changing it here changes label, hint, list-subtitle, and sort-icon opacity app-wide.
-- **Breakpoint thresholds are intentionally absent.** They live with the display config, not in this colour file.
+- The status colours (`success`, `warning`, `info`, light `error`) are deliberately dark. Vuetify's default `VAlert` `tonal` variant draws the colour as text over its own 12% wash, so the token must reach 4.5:1 against that wash.
+- `link` is separate from `primary` because the brand orange `#ff9800` is only about 2:1 as text on white.
+- `focus` is near-black in the light theme and cyan in the dark theme, so the ring reaches 3:1 against what it overlays.
+- `medium-emphasis-opacity` is `0.82` in both themes, up from Vuetify's lower default, so secondary text stays legible.
+- Breakpoints live in the display config, not here. Ownership of the tokens and the reason Tailwind only aliases them are documented in `docs/understand/design-system.md`.

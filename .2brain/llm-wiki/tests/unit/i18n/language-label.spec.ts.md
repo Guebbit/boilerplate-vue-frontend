@@ -1,30 +1,29 @@
 ---
 source: tests/unit/i18n/language-label.spec.ts
-sha256: aee03bebddf801056f31f5eb7b859f334fa264a23cd8eecffd500e02ced860a8
-signature: aee03bebddf801056f31f5eb7b859f334fa264a23cd8eecffd500e02ced860a8
-generated_at: 2026-11-10T07:53:36.029475+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:00:58.237192+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/i18n/language-label.spec.ts
 
 ## Purpose
-Unit tests for the `languageLabel` function, which resolves the display name of a language in the app's language switcher. The tests verify the full fallback chain and the "read label in the viewer's language" rule.
+Vitest unit tests for `languageLabel`, which produces the display label for a language option in the switcher. The tests guard against a regression where a language added by the API at runtime, with no `generic.<code>` translation in this build, was rendered as the raw dictionary key.
 
 ## Key elements
-- **`describe('languageLabel')`** — single block with five `it` cases covering the fallback ladder:
-  1. App-local translation exists (`te` returns true) → use it.
-  2. No app translation, but `localeNativeNames[code]` is set → use the manifest's native name.
-  3. No manifest entry → use `Intl.DisplayNames` in the *viewer's* locale.
-  4. Viewer locale is not the option's own code (e.g. viewing `es` while UI is `it`) → still resolves via `Intl.DisplayNames` in `it`.
-  5. Unknown code with no translation, no manifest entry, and no `Intl` match → return the bare code string.
-- **`afterEach`** — deletes the test-mutated `localeNativeNames.es` key to prevent cross-test leakage.
-- **Mock i18n context** — each call passes a minimal `{ te, t }` object instead of a real i18n instance.
+- `describe('languageLabel')`: the single suite. It covers the fallback chain in this order:
+  1. The app's own translation. When `te` reports that `generic.<code>` exists, the result is `t()`'s output (e.g. `'italiano'`).
+  2. The manifest's native name from `localeNativeNames`.
+  3. `Intl.DisplayNames` for the code, rendered in the current viewing language.
+  4. The bare code, if `Intl.DisplayNames` finds nothing (e.g. `'made-up-code'`).
+- `afterEach`: deletes `localeNativeNames.es` so the mutation made by the manifest test doesn't leak into other tests.
+- Stubbed `te`/`t` functions are passed as the third argument, so no real i18n instance is needed.
 
 ## Relationships
-No graph neighbors are tracked for this file. The test imports `languageLabel` from `@/i18n/language-label.ts` and the mutable `localeNativeNames` record from `@/i18n`, but neither appears in the dependency graph.
+The file has no graph neighbors. It imports two modules, but neither is tracked as a dependency-graph neighbor:
+- `languageLabel` from `@/i18n/language-label.ts`, the unit under test. Its signature, as used here, is `(code, currentLang, { te, t })`.
+- `localeNativeNames` from `@/i18n`. The tests mutate this shared object to simulate a native name from the manifest.
 
 ## Notes
-- `localeNativeNames` is **shared mutable state** imported from `@/i18n`. Only `.es` is cleaned up in `afterEach`; if future tests set other keys they must clean them too.
-- The fallback order is strict and is the primary contract being asserted: *app translation → manifest → `Intl.DisplayNames` → raw code*.
-- The `te`/`t` pair simulates the i18n backend; `te` acts as a "translation exists?" probe and `t` as the lookup. Keep this contract in mind when updating the test or the SUT.
+- The second argument is the current viewing language, not the language being labelled. One test confirms that `languageLabel('es', 'it', ...)` uses Italian `Intl.DisplayNames`.
+- The `Intl.DisplayNames` tests compare against `new Intl.DisplayNames(...)` output directly, so they depend on the runtime's ICU data instead of hard-coded strings.
+- The `Intl.DisplayNames` fallback test relies on `localeNativeNames.es` being unset. `afterEach` cleanup makes that work, so keep the cleanup if you add tests.

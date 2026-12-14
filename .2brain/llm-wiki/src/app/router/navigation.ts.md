@@ -1,33 +1,36 @@
 ---
 source: src/app/router/navigation.ts
-sha256: f777b5f20d89931339f87a3e7970e70b71e81eb4ed6ff1cb803f3f4efdd8f201
-signature: c6f502893ee85fcb87fb134313ac8bdee0b48e4de461f4f98bb4950716450688
-generated_at: 2026-11-10T02:56:01.891494+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e28af231b3077e6533191324b9579662a6e8f3ee7b61a97eb2a7d65ad3b61a72
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T08:04:39.289230+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/router/navigation.ts
 
 ## Purpose
-
-Defines the route-name constants and helper functions the app shell uses to send unauthenticated visitors to the sign-in or sign-up page while preserving the page they were on. The route names are plain strings (not typed) because the account module that owns them is optional at build time; every consumer must guard with `router.hasRoute` before navigating.
+Defines the sign-in/sign-up route names and helpers that build router locations carrying a `?continue=` query, so a visitor can be sent back to where they were headed after authenticating. The route names are plain strings because the account module that declares them may be absent from a given build, so callers check `router.hasRoute` first.
 
 ## Key elements
-
-- **`SIGN_IN_ROUTE_NAME` / `SIGN_UP_ROUTE_NAME`** — String literals (`'Login'`, `'Signup'`) naming the routes declared by the optional account module. Nothing type-checks them.
-- **`authContinueTo(name, path, locale?)`** *(private)* — Builds a route location. Attaches `?continue=<path>` unless `path` is `undefined` or contains `'error'`. Optionally pins a `locale` param.
-- **`returnPathOf(route)`** — Decides what path to pass as the `continue` value: `undefined` on Home, the full path on any other non-auth page, or the existing `?continue` value when already on an auth page (to avoid bouncing between siblings).
-- **`loginContinueTo(path, locale?)`** / **`signUpContinueTo(path, locale?)`** — Thin wrappers around `authContinueTo` for the two auth routes.
-- **`signInLocation(router, path, locale?)`** — `loginContinueTo` with a fallback: returns a Home location when `router.hasRoute(SIGN_IN_ROUTE_NAME)` is false, so builds without the account module don't abort navigation.
+- `SIGN_IN_ROUTE_NAME` (`'Login'`) and `SIGN_UP_ROUTE_NAME` (`'Signup'`): untyped route names declared by an account module, not by this file.
+- `returnPathOf(route)`: picks the path to remember for an app-bar "Log in" / "Sign up" link.
+  - On `Home` it returns `undefined`.
+  - On a non-auth page it returns `route.fullPath`.
+  - On an auth page it returns that page's own `?continue=` if it is a string, otherwise `undefined`.
+- `loginContinueTo(path, locale?)` and `signUpContinueTo(path, locale?)`: build a location for the login or sign-up route. Both delegate to the non-exported `authContinueTo`.
+- `authContinueTo` (internal): returns `{ name, params, query: { continue: path } }`. It omits `query` when `path` is `undefined` or contains `'error'`. `params` is `{ locale }` only if a locale is given, otherwise `undefined`.
+- `signInLocation(router, path, locale?)`: returns `loginContinueTo(...)` if `router.hasRoute(SIGN_IN_ROUTE_NAME)`. Otherwise it returns a `Home` location, optionally with the locale param.
+- `readLocaleParameter({ params })`: returns `params.locale` only if it is a string, so a repeated (array) param is not turned into a comma-joined string in a URL.
 
 ## Relationships
-
-None recorded in the dependency graph.
+- Imports only the `RouteLocationNormalized` type from `vue-router`, for `readLocaleParameter`.
+- The route names refer to routes declared by an account module. There is no import link to it.
+- It has no other dependency-graph neighbors.
 
 ## Notes
-
-- Route names are **untyped strings** by design. Always call `router.hasRoute(...)` before navigating; a missing route aborts the transition silently.
-- `authContinueTo` strips the `continue` param when the path contains `'error'` — error pages are never a valid redirect target.
-- On Home, `returnPathOf` returns `undefined` intentionally: carrying a `?continue=/` would override the saved-locale landing that `usePostLoginRedirect` applies.
-- The same-origin / safety check for the `continue` value lives on the **landing** side (`usePostLoginRedirect`), not in this file. Callers here do not validate the path.
-- `signInLocation` is the only export that takes a `router` instance; the others are pure.
+- Skipping `?continue=` on Home is deliberate. Carrying it would override the saved-locale landing of a sign-in module that has one.
+- On an auth page, the sibling auth page is never remembered, so an authenticated visitor is not returned to a guests-only route.
+- The `'error'` check is a substring test on the whole path, so any path containing "error" loses its `continue`.
+- The returned path is not validated here; the landing side is responsible for checking it.
+- `returnPathOf` compares against the literal `'Home'` route name. `signInLocation` also falls back to `{ name: 'Home' }`.
+- `signInLocation` exists because pushing to a nonexistent route aborts navigation silently.

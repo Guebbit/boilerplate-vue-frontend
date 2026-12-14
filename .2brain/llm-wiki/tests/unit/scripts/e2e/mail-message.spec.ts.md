@@ -1,30 +1,33 @@
 ---
 source: tests/unit/scripts/e2e/mail-message.spec.ts
-sha256: 70a7c89977ae0944144d4faa23f34ae111990b62e37ec15bc71563cfd5a55abc
-signature: 70a7c89977ae0944144d4faa23f34ae111990b62e37ec15bc71563cfd5a55abc
-generated_at: 2026-11-10T08:17:06.271846+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 70a7c89977ae0944144d4faa23f34ae111990b62e37ec15bc71563cfd5a55abc
+context_sha256: 4588c466eb8a10f64ef73534979c8579f2c2259481d267928daf77059d6f7479
+generated_at: 2026-12-14T09:18:16.881256+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/e2e/mail-message.spec.ts
 
 ## Purpose
-
-Unit tests (Vitest) for the two helpers in `scripts/e2e/mail-message.ts` that E2E flows use to read rendered email back into a normalized "outbox" shape. They verify that the six-digit sign-in code, the exact reset link (token intact), plain-text preference, attachments, and the `mailMentions` substring search all behave correctly when fed realistic Mailpit message objects.
+Vitest unit tests for `scripts/e2e/mail-message.ts`. They check that a rendered email, read back from Mailpit, is converted into the outbox shape the e2e specs use. The two things a flow needs must survive the HTML round trip: the six-digit code a person would type, and the exact link they would click, token included.
 
 ## Key elements
-
-- **`describe('parseMailpitMessage')`** — Four cases: code extraction from HTML, link + token preservation, plain-text (`Text` field) taking priority over `HTML`, and the "neither code nor link" empty case (empty `lines`, `token` undefined).
-- **`describe('parseMailpitMessage — attachments and text')`** — Attachment `FileName` arrays land in `email.attachments`; visible text lands in `email.text`; all `<a href>` values are collected into `email.links`; when `Attachments` is an empty array the `attachments` key is **absent** (not `[]`).
-- **`describe('mailMentions')`** — Substring search that works across both inbox-style (`text`) and outbox-style (`lines`) email shapes; whitespace-insensitive; returns `false` when the needle is absent.
+- **`parseMailpitMessage` tests**
+  - A code in an HTML body is lifted out as `lines: ['code: 482913']`.
+  - A mailed link is kept whole as `linkUrl: …`. Its URL-encoded token is decoded into `email.token` (`abc%2Fdef` becomes `abc/def`). Other links, such as `https://shop.test/`, are not reported as `linkUrl`.
+  - When the sender supplied a plain-text `Text` body, it is preferred over `HTML`.
+  - A message with no code or link gives empty `lines` and an undefined `token`.
+  - Attachment file names are listed in `attachments`, and the visible text is kept in `text`.
+  - Every link goes into `links`, with HTML entities decoded (`&amp;` becomes `&`).
+  - When `Attachments` is empty, the result has no `attachments` property at all.
+- **`mailMentions` tests**
+  - It finds a needle in an inbox-shaped mail (`text`) and in an outbox-shaped mail (`lines`).
+  - Whitespace is ignored, so `'TRK-4 27'` matches `'TRK-42 7'`.
+  - It returns `false` when the needle is absent.
 
 ## Relationships
-
-- **`scripts/e2e/mail-message.ts`** — Sole import target. This spec exercises its two exports (`parseMailpitMessage`, `mailMentions`) and no other module.
-- **Vitest** (`vitest`) — Provides `describe`, `it`, `expect`; no custom test helpers or fixtures are used.
+Imports `parseMailpitMessage` and `mailMentions` from `scripts/e2e/mail-message.ts`, the only module under test. The tests call them directly with hand-built Mailpit-style objects (`Subject`, `Text`, `HTML`, optional `Attachments`) and make no network calls.
 
 ## Notes
-
-- The "outbox shape" is the contract E2E specs consume: `{ to, subject, lines, token?, links?, text?, attachments? }`. Tests assert exact key presence/absence (e.g. `not.toHaveProperty('attachments')`), so adding a key with a default value would break them.
-- `mailMentions` treats whitespace as a no-op when comparing, so reference codes with inconsistent spacing still match. This is intentional per the test's "ignores whitespace" case.
-- The token test uses a URL-encoded fragment (`#token=abc%2Fdef`) and expects the **decoded** value (`abc/def`) in `email.token` while the full URL is kept verbatim in `lines`.
+- `mailMentions` takes both shapes: inbox mails (`{ to, subject, text }`) and outbox mails (`{ to, subject, lines }`).
+- `mailMentions` can tell mails apart by the page they point at, for example `/orders/abc123`, because links are kept in full.

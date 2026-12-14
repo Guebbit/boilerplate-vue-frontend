@@ -1,34 +1,36 @@
 ---
 source: src/app/components/AppNavPinnedButton.vue
-sha256: 235a72513d95ea45027b2a01eea82a52b294a2555e8dd68571bf82ed34d6e5a7
-signature: 910a56f3becc46b30dbf8ffb0b3b12e5e9e71feb7c629e8d053d4880ecb1ab6d
-generated_at: 2026-11-10T02:50:24.301604+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8d595f7d83acfd2a6e058a55059bdb9a18dbe5c6e6260adc1fed8d8751d53250
+context_sha256: e05a3bb2167a38694cb5f7b301fdc18a08c8c99381fca213251da103abcf95ac
+generated_at: 2026-12-14T08:01:44.287848+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/components/AppNavPinnedButton.vue
 
 ## Purpose
-
-Renders a single pinned item in the app navigation bar: an icon glyph with an optional count badge and an optional live detail string (e.g. a cart total) that collapses on narrow viewports. Composes a single `aria-label` so screen-reader output matches the visual layout at any width.
+Renders a `pinned` navigation entry in the app bar: an icon with an optional count badge, plus a short live detail text (e.g. a cart total) that is hidden on the narrowest screens. It wraps everything in a tooltip and gives the button a single accessible name covering label, count and detail, so screen-reader users get the same information sighted users see at any width.
 
 ## Key elements
-
-- **Props** – `label`, `icon` (lucide component), `to` (route), `badge?` (number), `badgeLabel?`, `detail?`. Zero or absent `badge` renders no badge; absent `detail` renders the glyph alone.
-- **`buttonProps(tooltipProps)`** – Merges parent pass-through attrs, the `<v-tooltip>` activator props, and explicit `onFocus`/`onBlur` handlers via `mergeProps` (which chains same-named listeners rather than overwriting them).
-- **`accessibleName()`** – Builds the `aria-label` string as `"Label: badgeLabel, detail"`, filtering out empty segments.
-- **`useTouchTarget()`** – Supplies a 44 px min-height/width for touch devices; falls back to Vuetify defaults otherwise.
-- **`useFocusTooltip()`** – Provides `tooltipOpen`, `canHover`, `openTooltipOnRealFocus`, `closeTooltip` so the tooltip opens on genuine focus (not hover) and closes on blur.
-- **`defineOptions({ inheritAttrs: false })`** – Prevents Vue from auto-spreading parent attrs (e.g. `data-test`) onto the root `<v-tooltip>`; they are forwarded manually to the inner `<v-btn>` via `buttonProps`.
+- **Props**
+  - `label`: translated label; used for the tooltip and as the head of the accessible name.
+  - `icon`: a lucide component.
+  - `to`: locale-prefixed route destination.
+  - `badge?`: count shown on the glyph; zero or absent shows no badge.
+  - `badgeLabel?`: the badge's accessible name (e.g. "3 items").
+  - `detail?`: live text beside the icon; absent shows the icon alone.
+- **`defineOptions({ inheritAttrs: false })`**: non-prop attributes such as `data-test` go to the button, not the tooltip root.
+- **`buttonProps(tooltipProps)`**: uses `mergeProps` to combine parent attrs, the tooltip's activator props, and explicit `onFocus`/`onBlur` handlers. Same-named listeners are chained, not replaced.
+- **`accessibleName()`**: builds the `aria-label` as `label: badgeLabel, detail`, skipping empty parts (e.g. "Cart: 3 items, €59.97").
+- **`touchTarget`**: from `useTouchTarget()`. It sets the button's `min-height` and `min-width` (44px on touch, Vuetify's default size otherwise).
+- **Template**: `<v-tooltip>` > `<v-badge>` > `<v-btn :to>` containing the icon and an optional `nav-detail` span.
 
 ## Relationships
-
-- **`src/app/components/use-focus-tooltip.ts`** – Consumed for all tooltip open/close state and the focus listeners that drive it. This component does not manage tooltip timing or hover logic itself; it only wires the returned handlers into the button's focus/blur events.
+- `use-focus-tooltip.ts`: `useFocusTooltip()` supplies `tooltipOpen`, `canHover`, `openTooltipOnRealFocus` and `closeTooltip`. These bind to the tooltip's `v-model` and `open-on-hover`, and to the button's focus/blur handlers.
 
 ## Notes
-
-- The `<v-badge>` **wraps** the `<v-btn>` rather than nesting inside it (same pattern as `AppNavIconButton`); placing the badge inside a `v-btn` causes the count to be invisible.
-- `data-test="nav-badge"` is conditional (`badge ? 'nav-badge' : undefined`), so an absent badge is testable by the attribute's absence.
-- Both the `<component :is="icon">` and the `<span>` for `detail` carry `aria-hidden="true"` because their content is already included in the computed `accessibleName()`; without this, a screen reader would announce them twice.
-- The detail `<span>` uses `hidden sm:inline` — it is entirely absent from the DOM on narrow screens, so the accessible name still reads correctly (it filters on truthiness, not visibility).
-- `mergeProps` is used (not object spread) specifically because it concatenates same-named event listeners instead of replacing them; switching to `{ ...a, ...b }` would silently drop the focus/blur handlers.
+- The tooltip sets `:open-on-focus="false"`. Focus opening is handled by the explicit `onFocus`/`onBlur` handlers instead.
+- The badge wraps the button rather than sitting inside it, as in `AppNavIconButton`, because a badge nested in a `v-btn` does not show. It is anchored `top start` so it sits over the icon, not the detail text.
+- `data-test="nav-badge"` is only set while a badge is visible, so "no badge" can be asserted in tests.
+- The detail span and the icon are `aria-hidden`, because the accessible name already carries that information. The detail span is `hidden` below `sm`.
+- The tooltip also gets `aria-label` set to `label`.

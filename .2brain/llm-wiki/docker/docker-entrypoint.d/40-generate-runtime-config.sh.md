@@ -1,29 +1,37 @@
 ---
 source: docker/docker-entrypoint.d/40-generate-runtime-config.sh
-sha256: 77bbbd1e36e331fb8b0ed35bbc1b1aff905b1fa80e9a910eb3d3d2493b19bc63
-signature: 77bbbd1e36e331fb8b0ed35bbc1b1aff905b1fa80e9a910eb3d3d2493b19bc63
-generated_at: 2026-11-10T02:15:19.916766+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c5d40b5fc82c7664c75fd65e2150d185913852167db6e28cdc0efb54f87734a5
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T07:34:36.530642+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # docker/docker-entrypoint.d/40-generate-runtime-config.sh
 
 ## Purpose
-Generates `config.js` (a `window.__APP_CONFIG` object literal) into the web root from `VITE_*` environment variables each time the container starts. This makes runtime configuration a restart, not a rebuild. It runs automatically because the official nginx image sources every executable `*.sh` under `/docker-entrypoint.d/` before launching nginx.
+
+Container startup script that writes `config.js` under the web root from the container's environment variables each time it starts. Changing configuration therefore requires a restart rather than an image rebuild. The official nginx image sources every executable `*.sh` in `/docker-entrypoint.d/` before launching nginx, so the script runs automatically. The generated file only contains values that already ship to the browser in the compiled bundle, so it must never hold secrets.
 
 ## Key elements
-- **`HTML_ROOT` / `CONFIG_FILE`** — Target directory, overridable via `NGINX_HTML_ROOT` (used by the Lighthouse audit build). Defaults to `/usr/share/nginx/html`.
-- **`json_escape(value)`** — Escapes backslashes and double-quotes, then strips control characters (U+0000–U+0037) so an operator-supplied env var cannot break the generated JS.
-- **`config_entry(key, value)`** — Emits a single `"key": "value",` line, or nothing if the value is unset/blank. An absent key reads as `undefined` on the client side.
-- **Main block** — Writes the `window.__APP_CONFIG = { … };` object with 20 properties (API URLs, app name/logo, locales, log level, Axios timeout, upload limit, stock-poll interval, Faro telemetry, Umami analytics, tours toggle). All values come from `VITE_*` env vars with an empty-string default. A trailing comma after every entry (including the last) keeps the JS valid without special-casing.
+
+- `HTML_ROOT` / `CONFIG_FILE`: the web root is `NGINX_HTML_ROOT`, defaulting to `/usr/share/nginx/html`. The output is `$HTML_ROOT/config.js`. The script runs `mkdir -p` on the root first, because the image points it at a tmpfs (`/tmp/runtime/html`) that is empty at first start.
+- `json_escape`: escapes backslashes and double quotes, then strips control characters (`\000-\037`). This keeps newlines in operator-supplied values from breaking the generated JS.
+- `config_entry key value`: prints `  "KEY": "escaped value",` only when the value is non-empty. An unset or blank variable leaves the key out, so the reader sees `undefined`.
+- Main block: emits `window.__APP_CONFIG = { ... };`, with one `config_entry` call per whitelisted key. Each key maps to a like-named environment variable (for example `API_URL` from `VITE_API_URL`). The covered groups are:
+  - API: URL and SSE.
+  - App: name, logo, locales, log level and scopes, empty-value placeholder.
+  - HTTP and upload: Axios timeout, max upload bytes.
+  - Faro: URL, app name, version, environment.
+  - Umami: src, website ID, consent requirement.
+  - Product tours: enabled flag.
+- Finishes by echoing `$0: wrote $CONFIG_FILE`.
 
 ## Relationships
-No graph neighbors are recorded for this file.
+
+This file has no dependency-graph neighbors; it is run directly by the nginx image's entrypoint at container start.
 
 ## Notes
-- **Not a secret channel.** Every value already ships to the browser via the compiled bundle; nothing sensitive should be added here.
-- **Blank = absent.** A `VITE_*` var that is empty or unset produces no key in the object; the reader treats that identically to a missing `config.js`.
-- **Trailing comma is intentional** and relied upon — do not "fix" it away; the last entry is indistinguishable from the others.
-- **`set -eu`** is in effect; an unset `VITE_*` var would not cause an error because each is expanded with `:-` (empty default).
-- The script must remain executable and named with a `.sh` suffix under `/docker-entrypoint.d/` for the nginx entrypoint to pick it up. The `40-` prefix controls execution order relative to other scripts in that directory.
-- Per in-file comments, the sole reader is `src/infrastructure/runtime-config.ts`, `index.html` loads the generated file before the app bundle, and `docs/tools/environment.md` documents the key whitelist.
+
+- Runs under `set -eu`; every variable is read as `${VAR:-}`, so unset variables are safe.
+- The trailing comma after the last entry is valid in a JS object literal, so no entry needs special handling as "last".
+- The file is rewritten on every start. Any hand edits to `config.js` are lost.

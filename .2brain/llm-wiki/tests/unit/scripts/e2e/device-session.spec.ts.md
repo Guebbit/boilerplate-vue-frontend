@@ -1,37 +1,32 @@
 ---
 source: tests/unit/scripts/e2e/device-session.spec.ts
-sha256: e2c276ced1dae1daad9a7c035df4f0ef415abe089de75dae4127a925100b8c3b
-signature: 02360467d8a018fb7748d1780679505ef8d1552f82f43664536a1331ceae9502
-generated_at: 2026-11-10T08:16:06.050637+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e2c276ced1dae1daad9a7c035df4f0ef415abe089de75dae4127a925100b8c3b
+context_sha256: ebf00cbeaf9a99fdbd183a2c22d43066482d7df267e856e80e8302d6fed63d8e
+generated_at: 2026-12-14T09:17:23.716856+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/e2e/device-session.spec.ts
 
 ## Purpose
-
-Unit tests for the `scripts/e2e/device-session.ts` module. Verifies that a "second device" in E2E scripts correctly manages its own session cookie across both `jwt` and `cookie` session modes—covering login, token/cookie rotation on refresh, and request header assembly—using a stubbed `fetch` so no real network calls are made.
+Vitest unit tests for `scripts/e2e/device-session.ts`, a helper that models a second device holding its own session cookie in either `jwt` or `cookie` session mode. `fetch` is stubbed with hand-built responses, so the tests check what the device does with an answer (which cookie it keeps, when its token rotates), not network behavior.
 
 ## Key elements
-
-- **`answer(status, body, cookies?)`** — Builds a `Response` with a JSON-serialised body and one or more `Set-Cookie` headers.
-- **`stubFetch(...responses)`** — Replaces global `fetch` with a queue of canned responses; returns an array of recorded `{ url, init }` calls for assertion.
-- **`modeAnswer(mode)`** — Convenience wrapper around `answer` that returns the `GET /config` payload `{ session: { mode } }`.
-- **`device`** — Fixture: a `jwt`-mode `Device` (access token + refresh cookie).
-- **`cookieDevice`** — Fixture: a `cookie`-mode `Device` (cookie only, empty token).
-- **`describe('sessionCookieFrom')`** — Tests extraction of `__Host-session` from multi-value `Set-Cookie` headers and null/cleared-cookie cases.
-- **`describe('deviceLogin')`** — Tests login in both modes, unknown-mode rejection, 401 refusal, and MFA-challenge rejection.
-- **`describe('deviceRefresh')`** — Tests token+cookie rotation in jwt mode, `GET /account` fallback in cookie mode, and 401 revocation handling.
-- **`describe('deviceRequest')`** — Tests correct `Authorization`/`Cookie` headers per mode, JSON body serialisation, non-2xx passthrough, and non-JSON body tolerance.
+- `answer(status, body, cookies)`: builds a `Response` with a JSON body (or none when `body` is `null`) and one `Set-Cookie` header per cookie line.
+- `stubFetch(...responses)`: replaces global `fetch` via `vi.stubGlobal`, returns queued responses in order, and returns the recorded `{ url, init }` calls.
+- `modeAnswer(mode)`: the `GET /config` response `{ session: { mode } }`.
+- `device` / `cookieDevice`: fixture `Device` objects. The `jwt` fixture has an access token and a `__Host-session` refresh cookie. The `cookie` fixture has an empty token, and the cookie is the whole credential.
+- Test groups:
+  - `sessionCookieFrom`: extracts `__Host-session=...` from several `Set-Cookie` headers with attributes dropped. Returns `null` when the cookie is absent or cleared.
+  - `deviceLogin`: keeps the token and cookie in `jwt` mode and only the cookie in `cookie` mode. Throws on an unknown mode (`no known mode`), a refused login (`a@b.c got 401`), or an MFA challenge with no token (`no token`).
+  - `deviceRefresh`: in `jwt` mode, sends its own cookie to `/account/refresh` and returns a rotated device. In `cookie` mode, issues `GET /account` instead, since there is no refresh endpoint. A refused refresh (401) is returned as `{ status, device }` with the device unchanged.
+  - `deviceRequest`: sends a bearer token plus cookie in `jwt` mode and only the cookie in `cookie` mode. It JSON-encodes the body. Non-2xx, empty (204), and non-JSON bodies come back as data (`body: null` where applicable) rather than throwing.
 
 ## Relationships
-
-- **`scripts/e2e/device-session.ts`** — The module under test. This spec imports `deviceLogin`, `deviceRefresh`, `deviceRequest`, `sessionCookieFrom`, and the `Device` type from it.
-- **`tests/unit/scripts/contracts/shared-rules.spec.ts`** — Sibling unit test in the same `tests/unit/scripts` tree; no direct import or shared helper in this file.
+- Imports `deviceLogin`, `deviceRefresh`, `deviceRequest`, `sessionCookieFrom` and the `Device` type from `scripts/e2e/device-session.ts`, which is the only module under test.
+- `tests/unit/scripts/contracts/shared-rules.spec.ts` is a graph neighbor, but this file has no visible import or interaction with it.
 
 ## Notes
-
-- `fetch` is stubbed via `vi.stubGlobal`; tests never hit a real server. The stub is a simple FIFO queue—each test must enqueue exactly as many responses as the code under test will issue.
-- The `stubFetch` helper does **not** auto-clean up (no `vi.unstubAllGlobals` in a `finally`); each test overwrites the stub, so ordering within a `describe` block matters if a test forgets to stub.
-- `deviceRequest` tests assert that non-2xx responses (403, 204, 502) are returned as `{ status, body }` data rather than thrown—this is the module's contract and a common source of confusion vs. typical `fetch`-wrappers.
-- Cookie-mode refresh hits `GET /account` (not `/account/refresh`); this asymmetry is intentional and tested explicitly.
+- Fetch stubs are queue-based, so the order of responses must match the order of calls. `deviceLogin` expects `/config` first, then the login response.
+- The `vi.stubGlobal` stubs are never restored in this file.
+- In `jwt` mode, `deviceRefresh` and `deviceRequest` do not throw on refusal. They report the status and leave the device untouched.

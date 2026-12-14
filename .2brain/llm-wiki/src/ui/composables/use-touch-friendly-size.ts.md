@@ -1,27 +1,26 @@
 ---
 source: src/ui/composables/use-touch-friendly-size.ts
-sha256: cdc416528a29adaf54dccf6c9d9f17b1bbce3de7742c7f38b8133bcf8323a289
-signature: 7ff017bce679a95a36c6680459701125c7cdbe2da3f093342c48bb78d36637fe
-generated_at: 2026-11-10T06:25:51.425241+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T08:31:05.497032+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/composables/use-touch-friendly-size.ts
 
 ## Purpose
-
-Centralises the "is this a touch input?" decision and derives reactive Vuetify `size` values from it. Vuetify's default `small` (28 px) is below the 44 px a finger needs, so on touch devices these composables swap to a larger size (or explicit min-dimensions) where a tap replaces a mouse click.
+Centralizes touch-target sizing for the UI. Row-action buttons default to Vuetify's `small` size (28px) for desktop density, which is below the 44px a finger needs, so this module swaps to larger sizes wherever a tap replaces a mouse click. "Touch" is detected using two inputs: viewport width (`mobile`, below `sm`) for phones, and the `(pointer: coarse)` media query for touch tablets and touch laptops above that width.
 
 ## Key elements
+- `TOUCH_TARGET_PX` (`44`): the smallest comfortable tap target in px. It is WCAG 2.5.5's AAA target, which the file calls the "comfort tier". The AA floor is 24px (2.5.8).
+- `useIsTouch()`: returns a `ComputedRef<boolean>` that is true when Vuetify's `useDisplay().mobile` is true or the `(pointer: coarse)` query matches. Reactive to both the viewport and the pointer.
+- `useTouchFriendlySize()`: returns a computed `'small' | 'large'` (`large` is 44px on touch). Bind it to `:size` on a row-action `v-btn`.
+- `useTouchTarget()`: returns a computed `number | undefined`. It is `TOUCH_TARGET_PX` on touch and `undefined` otherwise, so Vuetify's own size applies. Bind it to `:min-height` and `:min-width` for components where a larger `size` would change the look (a wider `large`).
+- `useTouchChipSize()`: returns a computed `'small' | 'x-large'` (`x-large` is 44px on touch). Bind it to `:size` on a clickable `v-chip`.
 
-- **`TOUCH_TARGET_PX`** – Exported constant, `44`. The minimum comfortable tap-target dimension (WCAG 2.5.5).
-- **`useIsTouch()`** – Returns a `ComputedRef<boolean>`: resolves when the viewport is below Vuetify's `sm` breakpoint **or** the primary pointer is coarse (`(pointer: coarse)`). Reactive to both.
-- **`useTouchFriendlySize()`** – Returns a `ComputedRef<'small' | 'large'>` for binding to `:size` on a `v-btn`. Touch → `'large'` (44 px), otherwise `'small'`.
-- **`useTouchTarget()`** – Returns a `ComputedRef<number | undefined>` for `:min-height` / `:min-width`. Touch → `44`, otherwise `undefined` (lets Vuetify's own size prop govern).
-- **`useTouchChipSize()`** – Returns a `ComputedRef<'small' | 'x-large'>` for `:size` on a clickable `v-chip`. Touch → `'x-large'` (44 px), otherwise `'small'`.
+## Relationships
+- No graph neighbors are listed for this file. It uses `useDisplay` from `vuetify` and a `useMediaQuery` composable (imported from `@/ui/composables/use-media-query.ts`) for the `(pointer: coarse)` check, but these are imports, not dependency-graph neighbors.
+- Consumers are not shown here. Per the doc comments, the intended consumers are row-action `v-btn` and clickable `v-chip` components.
 
 ## Notes
-
-- Two independent signals are OR-ed (width **and** pointer) deliberately: a touch tablet or 2-in-1 laptop can exceed the `sm` breakpoint yet still need the larger target.
-- `useTouchChipSize` uses `'x-large'` rather than `'large'` because `v-chip` has no `min-height` prop; the size token is the only way to reach 44 px.
-- `useTouchTarget` returns `undefined` (not `0`) on desktop so Vuetify falls back to its intrinsic sizing rather than overriding it.
+- Every composable except `useIsTouch` is built on `useIsTouch`, so they all switch together.
+- `useTouchChipSize` uses `size` because a chip has no `min-height` prop. For buttons, `useTouchTarget` is the alternative that avoids a visual size change.
+- Call these inside a component `setup` or other Vue setup context, since they use Vuetify's `useDisplay` and a media-query composable.

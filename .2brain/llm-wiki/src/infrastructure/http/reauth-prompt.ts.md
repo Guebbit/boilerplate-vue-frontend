@@ -1,33 +1,30 @@
 ---
 source: src/infrastructure/http/reauth-prompt.ts
-sha256: b78c430014a7c1c244e2e3a33b2db8fee614b11d556a911878ef3f181529db52
-signature: 0b80176e31f3ae3e8d7d648795da426450666ba7c8953a113341bc195cda876a
-generated_at: 2026-11-10T03:05:39.571881+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 65bf5e3598f579c3103279ca4a9080643d56ab036bbba70daf64e5cef0924c6e
+context_sha256: 1a42b79fabd7367ac064940143b1aa65dd28baad9105798691a78dd398caa43e
+generated_at: 2026-12-14T08:10:17.237150+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/http/reauth-prompt.ts
 
 ## Purpose
-
-Pinia store that tracks the single open/closed state of the step-up (re-authentication) prompt. It exists in the `infrastructure/` tier rather than `ui/` so that `step-up.ts` can read it directly without violating the tier-import rules defined in `eslint.config.ts`. It resolves `void` (not `boolean`) because a step-up answers "a fresh session now exists," not a yes/no.
+Pinia store holding the open/closed state of the step-up (re-authentication) prompt. It uses the same queued-promise shape as `src/ui/dialog.ts`, but resolves `void` rather than `boolean`, because a step-up answers "a fresh session now exists" rather than yes/no. It lives in `infrastructure/` because `step-up.ts` reads it directly and the infrastructure tier may not import `ui` (per the tier rules in `eslint.config.ts`).
 
 ## Key elements
-
-- **`useReauthPromptStore`** — the exported Pinia store (id `reauth-prompt`). Exposes:
-  - `isOpen` (computed) — whether `ReauthDialog.vue` should be visible.
-  - `requiredMethods` (computed) — additional proof methods the open prompt must collect (e.g. `['otp']`); empty while closed.
-  - `requestStepUp(requiredMethods?)` — called by the step-up interceptor to open the prompt and return a `Promise<void>` that settles when the dialog resolves or rejects.
-  - `resolveStepUp()` — marks the prompt as successfully answered (fresh session exists); clears `pending`.
-  - `rejectStepUp(reason)` — marks the prompt as dismissed/failed; forwards `reason` to the caller's rejection; clears `pending`.
-- **`PendingStepUp`** (interface, not exported) — the single in-flight entry: `requiredMethods`, `resolve`, `reject`.
+- `useReauthPromptStore` — the Pinia store (id `'reauth-prompt'`). It holds at most one pending request.
+- `isOpen` — computed. True while a request is pending. The dialog component that renders the prompt uses it to decide whether to show.
+- `requiredMethods` — computed. The methods the open prompt must collect beyond the first proof, e.g. `['otp']`. It is empty when the prompt is closed.
+- `requestStepUp(requiredMethods = [])` — opens the prompt and returns a `Promise<void>`. It is meant to be called by the step-up interceptor, not by components.
+- `resolveStepUp()` — resolves the pending promise (a fresh session exists) and clears the pending entry.
+- `rejectStepUp(reason)` — rejects the pending promise with `reason` and clears the entry. It is used when the visitor closes the dialog without re-proving their password. The reason is forwarded to the interceptor and is not shown to the visitor.
+- `PendingStepUp` (internal interface) — `{ requiredMethods, resolve, reject }`.
 
 ## Relationships
-
-- **`src/infrastructure/http/step-up.ts`** — the sole caller of `requestStepUp` / reader of `isOpen`. It is single-flight: it never calls `requestStepUp` a second time while one is outstanding, which is why this store holds at most one pending entry.
+- `src/infrastructure/http/step-up.ts` — the consumer. It calls `requestStepUp` with the methods the server's 401 response asked for and awaits the result. It is single-flight, so it never calls `requestStepUp` again while a request is outstanding.
 
 ## Notes
-
-- Unlike `ui/dialog.ts`, this store does **not** queue multiple prompts — it holds exactly one `PendingStepUp` at a time. Concurrent calls to `requestStepUp` would silently overwrite the previous pending entry.
-- `requiredMethods` comes from the 401 response's `details.methods` (e.g. `['otp']` when a second factor is armed). An empty array means only password recency is required.
-- The actual network call to `POST /account/reauth` and token adoption live in `app/components/ReauthDialog.vue` (the sole renderer), not in this store.
+- The only renderer is a dialog component in the account module. The `POST /account/reauth` call and token adoption happen there, through `useReauthStore().reauth()`, not in this store.
+- A viewer-change hook (`useResetOnViewerChange`) is registered so that a viewer change or logout rejects any pending prompt with `new Error('REAUTH_VIEWER_CHANGED')`. Per the source comment, the parked requests then each get their own 401 back and the dialog closes. It does nothing when nothing is pending.
+- Calling `requestStepUp` while a request is already pending overwrites `pending`. The earlier promise is never settled. The design relies on `step-up.ts` being single-flight to avoid this.
+- `resolveStepUp` and `rejectStepUp` are safe to call when nothing is pending, because they use optional chaining.

@@ -1,31 +1,29 @@
 ---
 source: tests/unit/ui/focusable-scroll.spec.ts
-sha256: 25893706b3f46f7ac6add13c29b5dafcc8fea693335eab0888a26342be1fd0f0
-signature: a1b4431579f899064186adda86d00d17d5bdbc6ac3b6408cfa64c88ec4f69185
-generated_at: 2026-11-10T08:25:18.010997+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 25893706b3f46f7ac6add13c29b5dafcc8fea693335eab0888a26342be1fd0f0
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T09:27:12.798854+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/focusable-scroll.spec.ts
 
 ## Purpose
-
-Unit tests that pin the accessibility contract of the `v-focusable-scroll` directive when applied to a real Vuetify `v-table`. They verify that the *inner* scroller (`.v-table__wrapper`)—not the outer `.v-table`—receives `tabindex`, an optional `role="region"`, and a reactive `aria-label`, satisfying axe's `scrollable-region-focusable` rule.
+Vitest unit tests for the `v-focusable-scroll` directive, applied to a real Vuetify `v-table`. They pin the behavior axe's `scrollable-region-focusable` rule needs: the inner scroller (not the outer `.v-table`) must be keyboard-focusable, and should carry a region name when one is supplied.
 
 ## Key elements
-
-- **`mountTable(name?)`** – Test helper that mounts a minimal `v-table` with the `vFocusableScroll` directive and an optional `label` prop, inside a Vuetify plugin context.
-- **`v-focusable-scroll > makes the scroller focusable and names it as a region`** – Asserts `.v-table__wrapper` gets `tabindex="0"`, `role="region"`, and `aria-label` matching the provided name.
-- **`v-focusable-scroll > leaves the outer table alone`** – Asserts `.v-table` does **not** receive a `tabindex`.
-- **`v-focusable-scroll > still makes it focusable, without a role, when given no name`** – Asserts `tabindex="0"` is still set, but `role` is omitted when no label is supplied.
-- **`v-focusable-scroll > follows a name that changes`** – Confirms `aria-label` updates reactively when the `label` prop changes after mount.
+- `mountTable(name?)`: test helper that mounts an inline component using `VTable` with `v-focusable-scroll="label"`. The `label` prop is passed as the directive value (the region's accessible name). It installs the Vuetify plugin from `@/ui/vuetify`.
+- `describe('v-focusable-scroll')` with four tests:
+  - With a name, `.v-table__wrapper` gets `tabindex="0"`, `role="region"` and `aria-label` equal to the name.
+  - The outer `.v-table` gets no `tabindex`.
+  - With no name, the wrapper is still `tabindex="0"` but has no `role`.
+  - After `setProps({ label: 'Sales' })`, the wrapper's `aria-label` updates, so the directive follows name changes.
 
 ## Relationships
-
-No graph neighbors recorded.
+- Imports `vFocusableScroll` from `@/ui/directives/focusable-scroll`, the directive under test.
+- Imports the configured Vuetify instance from `@/ui/vuetify` and `VTable` from `vuetify/components`.
+- Uses `mount` from `@vue/test-utils` and `describe`/`it`/`expect` from `vitest`.
 
 ## Notes
-
-- The test deliberately targets `.v-table__wrapper` (Vuetify's inner scroll container), not the top-level `.v-table`. If Vuetify changes its internal DOM structure, these selectors will break.
-- The directive is imported from `@/ui/directives/focusable-scroll`; the Vuetify instance is imported from `@/ui/vuetify`.
-- "No name" means the directive skips `role` entirely rather than emitting an empty `aria-label`.
+- The tests run against the real `v-table` rather than a stub. They depend on Vuetify's `.v-table__wrapper` class as the inner scroller.
+- `role="region"` is applied only when a name is given. A region without a name is not exposed as a landmark.

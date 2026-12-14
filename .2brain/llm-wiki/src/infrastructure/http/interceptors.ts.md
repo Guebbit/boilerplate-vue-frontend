@@ -1,36 +1,46 @@
 ---
 source: src/infrastructure/http/interceptors.ts
-sha256: 76c79cb85c10194b54f956777c78eecfa2a19ccb8d8f3f1b3c64a229c23d8709
-signature: 5fd6bb7fd43cf78d7471194b370c9b64a931d9c7839466cd5223d3ef02c60955
-generated_at: 2026-11-10T03:04:51.591569+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 9c94cdaa1d1167ea6c29e7a27b16e60a0b09cf296a16ddf1f77d4b288c731245
+context_sha256: d0f29420f97ab655cab3b477d3804f95dab39db294085db6641a0b78191ba36f
+generated_at: 2026-12-14T08:09:47.405610+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/http/interceptors.ts
 
 ## Purpose
-
-Defines the axios request/response interceptors for the application's HTTP client. On the request path it injects the bearer token, the active locale, session-activity signalling, and (for anonymous callers only) the guest's analytics-consent header. On the response path it normalises every failure—transport loss, proxy error, or API problem detail—into one consistent rejection envelope that downstream `catch` blocks can destructure uniformly.
+Defines the axios request and response-error interceptors for the app's HTTP client. Outbound requests get auth, language and analytics-consent headers. Every rejection on the way back is normalized into one problem-details envelope that call sites can rely on. It contains no token-refresh logic. That lives in the session credential's `onUnauthorized` in `src/infrastructure/session.ts`.
 
 ## Key elements
-
-- **`onRequest`** (exported) – Request interceptor. Sets `Authorization` (if a token exists), `Accept-Language`, calls `useSessionStore().noteActivity()` for non-passive authenticated requests, and adds `Analytics-Consent: true` only when the caller is anonymous *and* the guest has granted consent.
-- **`onRequestReject`** (exported) – Pass-through; re-rejects the error unchanged.
-- **`onResponseReject`** (exported) – Response-error interceptor. Reads the body via `readProblemBody` (handles `text`/`blob` response types), then delegates to the internal `rejectionOf` to produce a single `AxiosResponseErrorData` shape.
-- **`rejectionOf`** (internal) – Builds the final rejection object. Three branches: (1) body already has an `errors` array → enrich with correlation + lift fields; (2) no `response` at all → synthesize a `status: 0` transport error with a `TIMEOUT`/`CANCELED`/`NETWORK_ERROR` code; (3) has a response but no `errors` → synthesize a problem via `syntheticProblem`. All branches merge in `requestId`, `traceparent`, `method`, and `path`.
-- **`getFallbackMessage` / `getFallbackErrorCode`** (internal) – Map 401 → `UNAUTHORIZED`, 403 → `FORBIDDEN`, 5xx → `INTERNAL_SERVER_ERROR`, everything else → generic client error. Messages come from the client's own `api-errors.*` i18n keys so they survive an unreachable backend.
-- **`getTransportErrorCode`** (internal) – Distinguishes `TIMEOUT`, `CANCELED`, and `NETWORK_ERROR` for errors with no HTTP response.
-- **`withFieldLifted`** (internal) – Lifts `details.field` to a top-level `field` on each error item so the form toolkit's `applyServerErrors` can match it.
+- **`onRequest(config)`**: request interceptor.
+  - Stamps `config._askedBy` with the current viewer id, using `??=` so a replay keeps the original sender.
+  - Calls `sessionCredential()?.authorize(config.headers)`. With no credential module there is no header.
+  - Sets `Accept-Language` from `getCurrentLocale()`.
+  - Calls `noteActivity()` when a session exists and the `Session-Passive` header is not `'true'`.
+  - Adds the `Analytics-Consent` header when analytics consent is enabled. `'false'` is sent whenever the choice is `denied`. `'true'` is sent only for a guest with a `granted` choice.
+- **`onRequestReject(error)`**: forwards setup/transport errors unchanged via `Promise.reject`.
+- **`hasAskerLeft(config?)`**: exported. Returns `true` when the request was stamped with a viewer id that differs from the current `useSessionStore().viewer?.id`. A request sent with nobody signed in carries no stamp, so it is never "left". Used to decide whether a 401 or step-up answer still belongs to anyone present.
+- **`rejectionOf(error, body)`**: internal. Builds the single rejection call sites receive.
+  - A body that has an `errors` field passes through. Its items go through `withFieldLifted`, and correlation data is added.
+  - No `response` produces a synthetic `status: 0` problem with code `TIMEOUT`, `CANCELED` or `NETWORK_ERROR`.
+  - Any other status gets a synthetic problem built with `syntheticProblem`.
+  - Correlation fields are `requestId` (`x-request-id`), `traceparent`, `method` and `path`.
+- **`withFieldLifted(item)`**: copies `details.field` to a top-level `field` so form error handling can attach the error to the field. Items that already have `field`, or that name none, are untouched.
+- **`getFallbackMessage` / `getFallbackErrorCode` / `getTransportErrorCode`**: internal helpers.
+  - They map status or axios code to translated `api-errors.*` messages and to client-vocabulary codes (`UNAUTHORIZED`, `FORBIDDEN`, `INTERNAL_SERVER_ERROR`, `CLIENT_ERROR`, and the transport codes above).
+- A response error normalizer follows these in the file. It reads the body with `readProblemBody` first and feeds `rejectionOf`. The prompt cuts off before its body, so its remaining behavior is not covered here.
 
 ## Relationships
-
-- **`src/infrastructure/http/index.ts`** – Barrel file that re-exports the three interceptor functions (`onRequest`, `onRequestReject`, `onResponseReject`) so the shared axios instance can be wired up in one place without reaching into this module's internals.
+- **`src/infrastructure/http/url.ts`**: `toPathname` derives the `path` correlation field from the request URL.
+- **`src/infrastructure/http/problem.ts`**: `readProblemBody` and `syntheticProblem` read the response body and build the fallback problem shape.
+- **`src/infrastructure/http/types.ts`**: supplies `AxiosRequestConfigWithRetry` (including `_askedBy`), `AxiosRequestData`, `AxiosResponseErrorBody` and `AxiosResponseErrorData`.
+- **`src/infrastructure/http/install.ts`** and **`src/infrastructure/http/step-up.ts`**: no direct interaction is visible in the shown content. `hasAskerLeft` is described as guarding prompts, refreshes, replays and sign-outs on a 401 or step-up challenge, so it is plausibly consumed by those flows. The shown content does not confirm this.
+- Outside the HTTP folder, it uses the session store and credential, the analytics-consent store, `@/i18n` (`translate`, `getCurrentLocale`) and the logger.
 
 ## Notes
-
-- There is **deliberately no response-success interceptor**. Unwrapping `response.data` here would make `instance.get<T>()` lie about its return type. The sanctioned unwrap point is `orvalMutator`.
-- `Analytics-Consent` is sent **only for anonymous callers**. For signed-in users the backend's stored `analyticsConsent` field takes precedence; forwarding a stale guest header could re-grant tracking the user denied in their profile.
-- 5xx responses are logged at `debug` level (scope `http`) rather than `error`, since they are the server's fault. Opt in with `VITE_APP_LOG_SCOPES=http`.
-- The `traceparent` header (W3C trace context) is used for correlation. Neither backend sends `x-trace-id`, so that legacy header is not read.
-- Transport failures (offline, CORS, timeout) are rejected with `status: 0`, which `isTransportFailure` in `utils/errors.ts` keys on—callers must not treat them as 5xx.
-- Several `Promise.reject` calls carry an eslint-disable for `prefer-promise-reject-errors` because the rejection value is the API's problem-details object, not an `Error` instance; every downstream `catch` destructures the envelope shape.
+- There is deliberately no response success interceptor. Unwrapping to `response.data` here would make `instance.get()` misreport its type. `orvalMutator` is the one sanctioned unwrap point.
+- Guest-only `Analytics-Consent: true` is intentional. A signed-in user's stored backend consent wins, so forwarding a stale guest "yes" could re-grant tracking the user had denied. A "no" is always safe to send.
+- The fallback messages come from the app's own dictionary (`api-errors.*`) so they work when the backend is unreachable.
+- 5xx responses are logged only at `logger.debug` under the `http` scope (`VITE_APP_LOG_SCOPES=http`).
+- Rejections are plain problem-details objects, not `Error` instances. This is the client's contract, and `prefer-promise-reject-errors` is disabled on those lines for that reason.
+- `status: 0` marks transport failures. `isTransportFailure` in `src/infrastructure/utils/errors.ts` keys on it.

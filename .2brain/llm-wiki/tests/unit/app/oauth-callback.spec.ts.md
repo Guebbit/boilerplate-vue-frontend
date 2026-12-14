@@ -1,32 +1,27 @@
 ---
 source: tests/unit/app/oauth-callback.spec.ts
-sha256: 5456842282daaaf00683310fc535b0ccb27d927096d371f9052b8a1d7c11df6f
-signature: 5456842282daaaf00683310fc535b0ccb27d927096d371f9052b8a1d7c11df6f
-generated_at: 2026-11-10T07:47:50.754490+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5456842282daaaf00683310fc535b0ccb27d927096d371f9052b8a1d7c11df6f
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T08:58:05.650813+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/oauth-callback.spec.ts
 
 ## Purpose
-
-Unit tests (Vitest) for the `oauthCallbackLocation` router helper, verifying that an OAuth redirect preserves the visitor's original locale when the build supports it, falls back to the default locale otherwise, rejects malformed locale values, and forwards all other query parameters while stripping `locale` from the query string.
+Vitest unit tests for `oauthCallbackLocation`, which builds the router location for the OAuth callback page. The backend redirects without a locale, so this function recovers the visitor's locale from the carried query and falls back to the default locale when the build doesn't support it.
 
 ## Key elements
-
-- **`other`** – module-level constant: the first entry in `supportedLanguages` that is *not* the default locale. Used as a known non-default tag so assertions can distinguish "carried locale" from "default fallback."
-- **`describe('oauthCallbackLocation', …)`** – the test suite. Contains four `it` / `it.each` blocks:
-  - *carried locale* – asserts the returned route object has `name: 'OAuthCallback'` and `params.locale` set to the passed-in tag.
-  - *default fallback* – asserts `params.locale` equals `getDefaultLocale()` when no locale is supplied.
-  - *ignores unsupported / array / markup locales* – parameterised over three hostile inputs (`'xx'`, `['it','en']`, `'<script>'`); each must land on the default locale.
-  - *query passthrough* – asserts non-`locale` keys (`error`, `continue`) appear in `query`, and that a locale-only call yields an empty `query` object.
+- `other`: a bundled locale from `supportedLanguages` that differs from `getDefaultLocale()`, so tests can distinguish the carried locale from the default.
+- `describe('oauthCallbackLocation')` cases:
+  - A supported carried locale produces a location with `name: 'OAuthCallback'` and `params.locale` set to that locale.
+  - No `locale` in the input gives `params.locale` equal to the default locale.
+  - Unusable `locale` values (via `it.each`) fall back to the default: an unsupported tag (`'xx'`), a repeated param (`['it', 'en']`), and markup (`'<script>'`).
+  - All keys other than `locale` pass through into `query` (for example `error`, `continue`), and `locale` is dropped from the query. With only `locale` supplied, `query` is `{}`.
 
 ## Relationships
-
-No graph neighbors are listed for this file.
+This file has no graph neighbors. It imports `oauthCallbackLocation` (the unit under test) and `getDefaultLocale` / `supportedLanguages` (used to compute expected locales) from other modules, but none of these are linked to it in the dependency graph.
 
 ## Notes
-
-- `other` is resolved at module scope, not inside a test. If the project ever shipped only one language, the non-null assertion (`!`) would throw at import time—intentional, to surface a broken i18n config during tests.
-- Assertions use `toMatchObject` (partial match) throughout, so the route object may carry additional fields the test doesn't care about.
-- The "repeated param" case passes an **array** as `locale`, simulating a query string like `?locale=it&locale=en`; the implementation is expected to treat it as invalid and fall back.
+- The `other` lookup uses a non-null assertion (`!`), so it assumes the build bundles at least two locales. With only one, `other` would be `undefined`.
+- Assertions use `toMatchObject`, so extra properties on the returned location are not checked. The exception is the `query` check, which uses `toHaveProperty('query', {})`.

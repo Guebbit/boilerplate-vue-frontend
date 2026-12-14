@@ -1,43 +1,35 @@
 ---
 source: src/infrastructure/locale-overrides.ts
-sha256: 2293af5ddb7d1d7beea6da9bb9537e42a00c1a2d2d06a1d8d71235e5af73a96c
-signature: 64b171e4de7f6ff3c3b614e1c52bbe7cdd16b2cc5e73e55967f63cb3b09738e9
-generated_at: 2026-11-10T03:07:39.215486+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T08:11:36.878857+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/locale-overrides.ts
 
 ## Purpose
-
-Fetch layer for the runtime half of the app's dictionaries. It calls the app's own API (`@api`) to retrieve the locale manifest and per-locale message overrides, then merges those overrides on top of the statically bundled `src/locales/*.json` files. It lives in the app tier (not `@/i18n`) because it depends on the app-specific OpenAPI client, which the extractable i18n tier must not import.
+Fetch layer for the runtime half of the app's dictionaries: the language manifest and per-locale overrides edited via the API. Every function resolves to a safe default and never rejects, so the offline-bundled `src/locales/*.json` files remain the floor the app renders from. It lives in the app rather than `@/i18n` (the extractable tier) because it depends on contract-specific `@api` reads that the `locales` module registers. With no module registered, nothing here makes a network request.
 
 ## Key elements
-
-- **`localeApp()`** – Resolves the app identifier used in API calls (from `runtimeValue`, `VITE_LOCALE_APP`, or the `'demo-fe'` fallback).
-- **`BOOT_READ_TIMEOUT_MS`** (1500 ms) – Short timeout for the boot-blocking manifest read; `main.ts` awaits this before mount.
-- **`RemoteLocales`** (interface) – Shape of the parsed manifest: `offered`, `switchedOff`, `drafts`, `keep`.
-- **`draftLanguages`** – Reactive `Set<string>` of draft languages visible to the current caller; refilled on every manifest read.
-- **`isDraftLanguage(tag)`** – Whether the caller is previewing a draft language.
-- **`isSwitchedOffForThisCaller(language)`** – Internal check: language is inactive *and* source is `'static'` (no draft row visible to this caller).
-- **`readRemoteLocales()`** – Internal; calls `listLocales`, classifies each row, and records `localeDirections` / `localeNativeNames` as a side effect.
-- **`fetchRemoteLocales()`** – Returns the offered language tags (or `[]` on failure).
-- **`fetchLocaleOverrides(locale)`** – Fetches one locale's edited overrides via `getLocaleMessages`; 404 or error yields `{}`.
-- **`mergeRemoteLocales()`** – Reconciles the exported `supportedLanguages` array with the manifest: adds API-only languages, removes switched-off ones (except `keep`), and resets `draftLanguages`. Mutates the array in place via `splice`.
-- **`withLocaleOverrides(locale, ownMessages)`** – Merges fetched overrides on top of a bundled dictionary using `mergeDictionaries`.
-- **`updateLocale` re-export / refresh function** (truncated in source) – Re-derives a running app's dictionary after a write for the translation admin's live preview.
+- `RemoteLocaleList`: the subset of the manifest response the code uses (`locales` rows with `tag`, `active`, `source`, `apps`, `direction`, `nativeName`, plus `default` and `fallback`).
+- `LocaleOverridesSource`: the two reads a module declares as `AppModule.localeOverrides`: `listLocales(timeoutMs)` and `getLocaleMessages(locale, app)`.
+- `registerLocaleOverrides(source)`: stores the module-declared source in module state. It is called at boot by the composition root and by unit wiring. Passing `undefined` leaves the app on its bundled languages.
+- `localeApp()`: this frontend's app keyspace. It reads `runtimeValue('LOCALE_APP')`, then `VITE_LOCALE_APP`, then falls back to `'demo-fe'`.
+- `isDraftLanguage(tag)`: whether a language is offered but switched off, which is a draft the caller is previewing. It is backed by a reactive `draftLanguages` set.
+- `fetchRemoteLocales()`: resolves to the offered language tags, or `[]` on failure. As a side effect it records `direction` and `nativeName` into `localeDirections` and `localeNativeNames`.
+- `fetchLocaleOverrides(locale)`: resolves to the override dictionary for one language and this app, or `{}` on failure.
+- `mergeRemoteLocales()`: brings `supportedLanguages` in line with the manifest. It adds languages the build doesn't bundle and removes bundled languages the deployment has switched off. It resolves to the added tags. The body is cut off in the source I was given, so details past clearing `draftLanguages` aren't documented here.
+- Internal: `readRemoteLocales` (shared manifest read that splits the result into `offered`, `switchedOff`, `drafts` and `keep`), `isSwitchedOffForThisCaller`, `BOOT_READ_TIMEOUT_MS` (1500 ms) and `NO_REMOTE_LOCALES`.
 
 ## Relationships
-
-- **`src/app/components/use-language-switch.ts`** – Consumes `fetchRemoteLocales`, `isDraftLanguage`, and `mergeRemoteLocales` to populate the language switcher and display draft cues.
-- **`src/modules/locales/tests/languages-list-actions.spec.ts`** – Tests the exported fetch and merge functions (`mergeRemoteLocales`, `fetchLocaleOverrides`, `withLocaleOverrides`) against the API contract.
-- **`src/modules/stock-alerts/components/NotifyMeButton.vue`** – Downstream consumer of the locale system; its translatable strings are resolved through the merged dictionaries that `withLocaleOverrides` produces.
+- `src/infrastructure/utils/logger.ts`: the `logger` it exports is used to warn when a manifest or override read fails with anything other than a 404.
+- `src/app/components/use-language-switch.ts` and `src/modules/notes/tests/note-status-actions.spec.ts` are graph neighbors, but their interaction isn't visible in the portion of the file shown.
+- Other imports (not graph neighbors): `@/i18n` supplies `localeDirections`, `localeNativeNames`, `supportedLanguages`, `TranslationDictionaries` and related helpers (`mergeRemoteLocales` mutates `supportedLanguages`); `runtimeValue` from `@/infrastructure/runtime-config` provides `LOCALE_APP`; `absentIs` from `@/infrastructure/utils/errors.ts` detects 404s.
 
 ## Notes
-
-- **Never rejects.** Every exported function resolves to a safe default (empty list, empty object). The offline-bundled JSON is the guaranteed floor.
-- **`mergeRemoteLocales` mutates `supportedLanguages` in place** (`splice`) because the array is imported by value in many modules; reassigning the binding would leave them stale.
-- **`draftLanguages` is refilled, not appended to,** on every manifest read so a sign-out correctly clears draft visibility.
-- **Frontend vs. backend locale sets are deliberately not cross-checked.** A language can be bundled for the UI while the API has no wording for it (and vice versa); this is treated as a human judgment call, not a validation error.
-- **The API's own dictionary is never fetched here.** The API resolves its own keys server-side; fetching them on the client would adopt the backend's keyspace into the frontend.
-- **`localeApp()` falls back to `'demo-fe'`** so a fresh checkout with no `.env` still talks to the demo backend.
+- A 404 from the API is treated as normal, since it means an older backend or an unknown or deactivated language. Only other errors are logged.
+- A manifest row is "switched off for this caller" when `active` is false and `source` is `'static'`. A previewer instead sees `both` or `dynamic`, which makes the language a draft.
+- Rows with no `apps` are skipped.
+- The manifest read is boot-blocking (`main.ts` awaits it), hence the short 1500 ms timeout.
+- `mergeRemoteLocales` mutates the exported `supportedLanguages` array in place because it is imported by value in many places. It is safe to re-run, and `main.ts` re-runs it on session changes because the manifest differs per caller.
+- The default and fallback languages are never removed.
+- The API's own (backend) dictionary is deliberately not fetched. See `docs/understand/layers.md`.

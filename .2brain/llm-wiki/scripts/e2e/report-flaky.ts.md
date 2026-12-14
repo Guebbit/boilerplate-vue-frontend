@@ -1,30 +1,23 @@
 ---
 source: scripts/e2e/report-flaky.ts
-sha256: 902ba6f191cc494fb32c917f60ccf837e119a9e500c07599f9f8c2904254f602
-signature: 902ba6f191cc494fb32c917f60ccf837e119a9e500c07599f9f8c2904254f602
-generated_at: 2026-11-10T02:34:59.517283+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 902ba6f191cc494fb32c917f60ccf837e119a9e500c07599f9f8c2904254f602
+context_sha256: c7966cebd456bedc10bf542150ab88ee0471532e7b003627e5ca06983cf88f5b
+generated_at: 2026-12-14T07:48:52.911903+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/e2e/report-flaky.ts
 
 ## Purpose
-
-Thin entry-point script that prints the flaky-test report (tests that passed only after a retry) for a single Cypress run that did **not** go through `run-shards.ts` (e.g. the live profile). A CI step invokes it unconditionally after Cypress and treats the output as a warning only.
+A tiny `tsx` executable script that prints the tests from the last Cypress run that passed only after a retry. It covers runs that do not go through `run-shards.ts` (the live profile, a single spec). A CI step calls it after Cypress, whatever the Cypress outcome.
 
 ## Key elements
-
-- **Top-level call `printFlakyReport()`** — the entire body of the script; delegates all logic to `./flaky-report`.
-- **Shebang `#!/usr/bin/env tsx`** — indicates the file is meant to be executed directly as a TypeScript script.
-
-No named exports, classes, or additional functions are defined here.
+- Shebang `#!/usr/bin/env tsx`: the file is run directly as a script.
+- `printFlakyReport()` (imported from `./flaky-report`): the only call. It does the actual reporting.
 
 ## Relationships
-
-- **`scripts/e2e/flaky-report.ts`** — sole dependency. Imports `printFlakyReport` from that module and calls it immediately. All report-formatting and data-reading logic lives in that neighbor.
+- `scripts/e2e/flaky-report.ts`: provides `printFlakyReport`. This file is only a thin entry point around it, and the reporting logic lives there.
 
 ## Notes
-
-- Always exits 0: the script never sets a non-zero exit code, so a flaky-test finding is a warning, not a failure.
-- Intended for the *non-sharded* path only. Sharded runs are expected to surface flaky results through `run-shards.ts` instead.
-- Because it is a one-liner wrapper, any behavior changes should be made in `flaky-report.ts`, not here.
+- It always exits 0. A retry-pass is treated as a warning, not a failure.
+- Runs that go through `run-shards.ts` are not the intended use of this script.

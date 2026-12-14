@@ -1,25 +1,29 @@
 ---
 source: tests/support/unit/pattern-samples.ts
-sha256: fbd5a9accb99cd722a892fe2ca5a0d531ec88982f005dce56c29c3db40cd5c5b
-signature: 5a3e4ca2a9211294841b07098126f8b22a203caaa6747d950fbd1cc1beb91c13
-generated_at: 2026-11-10T07:42:42.244254+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T08:53:35.304522+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/unit/pattern-samples.ts
 
 ## Purpose
-Provides a single lookup table of known-good string values for regex patterns declared in the OpenAPI contract. When a generator walks the contract and encounters a pattern it cannot synthesize on its own (e.g. locale tags, ISO codes, ObjectIds), it consults this table instead of guessing. A pattern with no registered entry causes a loud failure rather than emitting a value the contract would reject.
+A single lookup table of known-good sample strings for regex `pattern`s that the API contract declares but that a generator can't build a value for on its own. Every contract-walking generator shares it, so a tricky pattern is registered once, and a generator that finds no entry fails loudly instead of emitting a value the contract forbids. It is a fork of the backend's `tests/support/pattern-samples.ts` and is not kept in sync with it.
 
 ## Key elements
-- **`PATTERN_SAMPLES`** (module-private) — `Record<string, string>` mapping a regex *source* (exactly as `openapi.yaml` / `RegExp.source` writes it) to a sample value that satisfies it. Covers locale tags, country codes, currency codes, ObjectIds, identifier-shaped strings, and an https URL prefix.
-- **`usesLookaround(source: string): boolean`** — Exports a helper that detects whether a pattern contains lookaround (`(?=`, `(?!`, `(?<=`, `(?<!`) via a meta-regex. Used to skip patterns that `fast-check`'s `stringMatching` cannot handle (it throws on lookarounds).
-- **`sampleForPattern(source: string): string | undefined`** — Exports the lookup; returns the registered sample or `undefined` when the pattern has no entry.
+- `PATTERN_SAMPLES` (module-private): a `Record<string, string>` keyed on the regex source exactly as `openapi.yaml` writes it. Entries:
+  - Locale (BCP 47 tag): `'it'`
+  - CountryCode (ISO 3166-1 alpha-2): `'IT'`
+  - CurrencyCode (ISO 4217): `'EUR'`
+  - Id: an ObjectId-shaped `'65dc8a99604c307b702b5ccc'`
+  - Several identifier-shaped patterns, including the `\\w` spelling: `'abc'` or `'it'`
+  - An https-only URL: `'https://example.com/hook'`
+- `sampleForPattern(source)`: the only export. It returns the registered sample for a regex source, or `undefined` if there is no entry.
 
 ## Relationships
-- **`tests/support/unit/contract-data.ts`** — The generators that walk the contract (and thus call `sampleForPattern` / `usesLookaround`) derive the regex sources they pass in from the contract data defined there. The keys in `PATTERN_SAMPLES` must match the `source` strings that appear in that data; a mismatch means the lookup silently returns `undefined`.
+The only graph neighbor is `tests/support/unit/contract-data.ts`. The visible content has no imports, so nothing here depends on it. The doc comment describes consumers as "every generator that walks the contract", so contract-driven generators in this area presumably call `sampleForPattern`.
 
 ## Notes
-- This file is a **fork** of the BE repo's `tests/support/pattern-samples.ts` and is explicitly *not* kept in step with it. Do not sync changes from the BE copy.
-- Keys are the raw regex source string, **not** a `RegExp` object or a named identifier. Adding a new pattern to the contract requires adding a matching literal key here, or the generator will fail.
-- The `'\^[A-Za-z0-9_-]+$'` and `'^[\\w-]+$'` entries both map to `'abc'` because the generated zod schema spells `[A-Za-z0-9_]` as `\w` — both forms must be present to cover both halves of the contract.
+- Keys must match the regex source character for character. This is also what `RegExp.source` returns on the generated zod schema, so the contract-side and zod-side generators hit the same entry.
+- The `\w` form (`'^[\\w-]+$'`) is a separate entry because the generated zod schema spells `[A-Za-z0-9_]` that way.
+- Sample values are chosen to satisfy business rules as well as the pattern. `EUR` is the shop's own currency, so it passes the refund and checkout rules that compare it with the payment's. The Id sample is one this backend would accept, not just one the contract accepts.
+- A new contract pattern needs a new entry here. Callers should treat `undefined` as an error rather than fall back to a made-up value.

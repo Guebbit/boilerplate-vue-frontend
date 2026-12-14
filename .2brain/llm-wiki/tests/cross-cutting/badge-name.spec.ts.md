@@ -1,34 +1,32 @@
 ---
 source: tests/cross-cutting/badge-name.spec.ts
-sha256: 1bf63e4e3d0fe99dac392eac208c383389b1e1d7b06d7051dd1c3ea33b651752
-signature: 129eff8907e8362ab34d5e938853ba350a3d6f45dd2a70b5bda552bf20227ba0
-generated_at: 2026-11-10T06:35:18.623093+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 79c48c2fdfd409ce59759b7476a79a491b80a9e44016f46daff9999d7c09b437
+context_sha256: e1390a3a89d4e334fab2f532c27607e25ec5ec6185832b5ea5dba1c5e4007e12
+generated_at: 2026-12-14T08:38:03.818928+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/badge-name.spec.ts
 
 ## Purpose
-A cross-cutting invariant test that scans every `.vue` file under `src/` and asserts each `<v-badge>` element carries an accessible name (`label`, `aria-label`, or `aria-hidden`). It exists because Vuetify's badge renders a decorative wrapper with no accessible name by default, the missing attribute is visually invisible, and no linter knows what a `v-badge` is. The test pins the rule rather than enforcing it through a shared component, since badges appear in structurally different locations (list entries vs. icon buttons) that can't share markup.
+A Vitest guard that scans every shipped `.vue` file under `src/` and asserts that each `<v-badge>` has an accessible name. Without a `label`, Vuetify's badge is announced as "Badge" and the count never reaches a screen reader. The omission is visually invisible and no lint rule catches it, so the invariant is pinned in a test rather than by a shared component. The file's docblock says a shared `AppNavEntry` would not cover `AppNavIconButton`, which wraps a button rather than a list item, or any future surface.
 
 ## Key elements
-
-- **`componentFiles(directory)`** — Recursively collects all `.vue` files under a directory, skipping any `tests` subdirectory.
-- **`tagEnd(source, start)`** — Quote-aware scan for the `>` that closes a tag opened at `start`; correctly handles `>` inside quoted attribute values.
-- **`badgeTagsOf(source)`** — Returns every `<v-badge>` opening tag in a file using the quote-aware `tagEnd` (avoids the naive `[^>]*` class that would truncate tags containing `>` in expressions like `count > 99`).
-- **`isNamed(tag)`** — Boolean check that the tag string contains `label`, `aria-label`, or `aria-hidden` (with optional `:` binding prefix).
-- **`badgesInSource()`** — Flattens all badge tags across all shipped components into `{ file, tag }` pairs.
-- **`it('names every v-badge the app renders')`** — The primary assertion: no badge may lack a name.
-- **`it('is checking the badges it is meant to be checking')`** — A canary: asserts at least one badge was found, so a Vuetify rename or refactor that hides all badges doesn't let the test pass vacuously.
+- `componentFiles(directory)`: recursively lists `.vue` files, skipping any directory named `tests`.
+- `tagEnd(source, start)`: finds the `>` that closes a tag, ignoring `>` inside quoted attribute values. Returns `undefined` if the tag is unterminated.
+- `badgeTagsOf(source)`: returns the opening tag text of every `<v-badge`. It uses the quote-aware scan instead of `/<v-badge[^>]*>/`. Expressions like `:content="count > 99 ? '99+' : count"` would otherwise truncate the tag and hide a later `label`.
+- `isNamed(tag)`: a regex check for `label`, `:label`, `aria-label`, `:aria-label` or `aria-hidden` as an attribute.
+- `badgesInSource()`: collects `{ file, tag }` for every badge in `src/`, with the file path relative to the repo root.
+- Tests in `describe('a badge says what it counts')`:
+  - `names every v-badge the app renders`: expects the list of unnamed badges (one message per offending file) to be empty.
+  - `is checking the badges it is meant to be checking`: a canary asserting at least one badge is found, so a scanner that silently stops matching can't pass.
 
 ## Relationships
-
-- **`tests/unit/kernel/use-badge-refresh.spec.ts`** — Shares the badge domain: that file exercises the runtime refresh logic behind the counts this test requires be announced. Together they cover the badge's two concerns (value correctness vs. accessibility naming).
-- **`tests/unit/infrastructure/http/http-etag.spec.ts`** — Sibling in the cross-cutting / unit test landscape; no direct code dependency visible in this file.
+The graph lists `tests/unit/kernel/use-badge-refresh.spec.ts` as a neighbor. This file does not import it or share code with it. Both concern badges, but this one is a static source scan.
 
 ## Notes
-
-- Accepted "naming" is intentionally broad: Vuetify's `label`, standard `aria-label`, or an explicit `aria-hidden` (for genuinely decorative dots). The test does not require a specific attribute, only *one* of the three.
-- The scanner is deliberately not a regex on the whole tag. The docblock calls out the failure mode: a `count > 99` ternary inside `:content` would truncate a `[^>]*` match and hide a `label` that appears later in the tag.
-- The canary uses `>= 1` rather than an exact count so that deleting a badge feature doesn't also silently delete the guard.
-- The file is a *test*, not a linter or component; the header docblock explicitly explains why a shared `AppNavEntry` component was rejected as the enforcement mechanism.
+- It uses `process.cwd()` as the repo root, so tests must run from the repo root.
+- `aria-hidden` is accepted for purely decorative badges, such as a status dot with no information. The docblock describes this as a deliberate claim.
+- The canary's floor is 1 rather than the current badge count, so removing a domain doesn't also remove the canary.
+- The docblock names the current badge surfaces as `AppNavMenu` and `AppNavigation` (inline `<v-badge>`) and `AppNavIconButton` (via an optional `badgeLabel` prop). The test only inspects literal `<v-badge` tags, so it does not check whether `badgeLabel` is passed.
+- The failure message names only the file, not the specific tag.

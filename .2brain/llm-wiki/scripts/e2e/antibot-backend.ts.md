@@ -1,31 +1,32 @@
 ---
 source: scripts/e2e/antibot-backend.ts
-sha256: 5cd92107e9c2f6005330bd6acdfd6403039344a0f8f3729a7d9ba8e8933947fc
-signature: a58749ab5808b227998b48c98262714503e2b2f22dcdfdf59f462700121f2fcb
-generated_at: 2026-11-10T02:30:47.798657+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 99246f86ea2b9812338edb2c31b2ea5ee45f98e92f378b7870a3bb7631e09aa2
+context_sha256: 3bb7526cd2ae2b2f250c0fa1df3514ff39636bac141d36215a9ab90bfc12c5cb
+generated_at: 2026-12-14T07:46:32.240435+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/e2e/antibot-backend.ts
 
 ## Purpose
-
-Centralizes the environment variables and CLI flag needed to boot the demo backend with its antibot (human-challenge) provider enabled. This lets the demo shard, the single-process `backend:demo --antibot` entry, and the live workflow's antibot matrix entry all boot an identical configuration from one source.
+Defines the configuration for the "antibot" variant of the demo backend: the same demo backend, but with its human-challenge provider switched on. It uses `altcha`, a self-hosted proof-of-work provider, so no vendor or network is needed. The file exists so every place that boots an antibot backend uses identical settings.
 
 ## Key elements
-
-- **`ANTIBOT_BACKEND_ENV`** — A `Readonly<Record<string, string>` that sets `NODE_ANTIBOT_PROVIDER` to `altcha`, pins the PBKDF2 cost to `1000` (far below the 100 000 default, so a spec solves in milliseconds), supplies a throwaway `NODE_ANTIBOT_ALTCHA_SECRET`, and caps `NODE_AUTH_RATE_LIMIT_MAX` at `6` so the login check (engaged at half the budget) is reachable within a few wrong passwords.
-- **`ANTIBOT_FLAG`** — The literal string `'--antibot'`, the CLI argument that triggers the antibot backend.
-- **`wantsAntibotBackend(argv)`** — A one-liner predicate that checks whether the flag is present in the argument list.
+- `ANTIBOT_BACKEND_ENV` — read-only record of environment variables that enable the provider:
+  - `NODE_ANTIBOT_PROVIDER: 'altcha'`
+  - `NODE_ANTIBOT_ALTCHA_SECRET` — a fixed secret, required when `altcha` is selected. It guards nothing, since the backend is a throwaway one on loopback.
+  - `NODE_ANTIBOT_ALTCHA_COST: '1000'` — PBKDF2 iterations, far below the 100000 default, so a solve takes milliseconds.
+  - `NODE_AUTH_RATE_LIMIT_MAX: '6'` — failed logins allowed per account per window. This is not a provider setting.
+- `ANTIBOT_FLAG` — the string `'--antibot'`, the argument `run-backend.ts` accepts to boot with this environment.
+- `wantsAntibotBackend(argv)` — returns whether `argv` (the arguments after the script name) includes `ANTIBOT_FLAG`.
 
 ## Relationships
-
-- **`scripts/demo/run-backend.ts`** — Imports `ANTIBOT_FLAG` / `wantsAntibotBackend` to decide whether to merge `ANTIBOT_BACKEND_ENV` into the process environment before starting the demo backend.
-- **`scripts/e2e/run-shards.ts`** — Imports `ANTIBOT_BACKEND_ENV` and passes it into the child-process env when spawning the demo shard for the e2e run.
-- **`tests/unit/scripts/e2e/antibot-backend.spec.ts`** — Unit-tests the three exports (env shape/values, flag literal, predicate behavior).
+- `scripts/demo/run-backend.ts` — the single-process `backend:demo --antibot` entry point. It takes `ANTIBOT_FLAG` and uses the environment defined here.
+- `scripts/e2e/run-shards.ts` — the demo shard uses this environment to boot its backend.
+- `tests/unit/scripts/e2e/antibot-backend.spec.ts` — the unit spec for this module.
+- The live workflow's antibot matrix entry also uses this configuration. That file is not among the graph neighbors.
 
 ## Notes
-
-- The secret (`e2e-not-a-secret-altcha-key`) is intentionally non-secret; the backend runs on loopback in a throwaway demo. Do not treat it as a credential.
-- `NODE_AUTH_RATE_LIMIT_MAX` is not an altcha variable — it belongs to the backend's auth layer. Other e2e backends set it much higher, so the live workflow overrides this value for those cases; only the antibot run relies on the low `6` here.
-- The budget semantics: the login check activates once **half** the budget is consumed (i.e. after 3 failures), and the spec's `AC18` step leaves the account at that threshold.
+- The login check engages once half of the rate-limit budget is spent. With a limit of 6, that is after three failures, so the fourth attempt carries the check. The `AC18` journey leaves the account at that point.
+- The run's other backends raise `NODE_AUTH_RATE_LIMIT_MAX` far past reach, and the live workflow uses its own value for them. This value is pinned small so a journey can reach the login check in a few wrong passwords.
+- The `NODE_ANTIBOT_*` variables are documented in `.env-example` under "Anti-automation — rung 4".

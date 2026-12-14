@@ -1,28 +1,24 @@
 ---
 source: tests/lighthouse/site.ts
-sha256: ea4608c13d3468949981ab90a5b5311ac396715536c59101fab0f0857a4a18f8
-signature: 5487b7bf19e1b15724bc4a50ecfd2cac2165a3d96861dea0cac9d670d8edc949
-generated_at: 2026-11-10T07:25:43.789991+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2d2d0547719bbd195089ba4cf5cfaddcef347f6be4592663539d9f3bc085be7d
+context_sha256: 529e2c1132a0cc53ed5d5d4d3d3848eb222f7693118314d22a0509e7a4f4fd48
+generated_at: 2026-12-14T08:45:27.353911+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/lighthouse/site.ts
 
 ## Purpose
-
-Defines the Lighthouse audit cases and exception set for the site shell (the public landing page at `/en`). These cases are module-agnostic — they cover the shell itself rather than any specific feature module.
+Declares the Lighthouse cases and audit exceptions that belong to no module: the shell's landing page, plus the exceptions applied to every case. Per its header, the rationale is in `docs/understand/tours.md`.
 
 ## Key elements
-
-- **`siteCases`** (`readonly LighthouseCase[]`) — The list of routes to audit for the shell. Currently contains a single case, `shell/home`, targeting `/en` with `seo: true`.
-- **`SITE_EXCEPTIONS`** (`Readonly<Record<string, string>>`) — Maps audit IDs to a human-readable reason they are suppressed. Empty at present; any entry left stale will fail the run.
+- `siteCases`: a readonly `LighthouseCase[]` with one entry, `{ name: 'shell/home', route: '/en', seo: true }`. This is the landing page (hero, consent banner), which is public and crawlable.
+- `SITE_EXCEPTIONS`: a `Readonly<Record<string, string>>` that maps an audit id to the reason it is accepted. It is currently empty.
 
 ## Relationships
-
-- **`tests/support/lighthouse/case.ts`** — Source of the `LighthouseCase` type that shapes each entry in `siteCases`.
-- **`scripts/lighthouse/run.ts`** — Consumes `siteCases` and `SITE_EXCEPTIONS` to drive the actual Lighthouse execution for the shell.
+- Imports the `LighthouseCase` type from `tests/support/lighthouse/case.ts`, which defines the shape of each case.
+- `scripts/lighthouse/run.ts` is a graph neighbor. The file itself doesn't show how the runner consumes these exports.
 
 ## Notes
-
-- The file deliberately holds cases that "belong to no module." Per the project convention (see `docs/tools/lighthouse.md#cases-live-with-modules`), module-specific cases live next to their module instead.
-- `SITE_EXCEPTIONS` is intentionally empty. Adding an entry is expected to be temporary; the doc comment warns that a stale exception will fail the CI run, so entries must be removed when their underlying cause is fixed.
+- A stale exception fails the run, so remove each entry once its cause is gone.
+- Cases for modules live with those modules, not here. Only the shell's landing page and the global exceptions are defined in this file.

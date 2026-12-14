@@ -1,38 +1,35 @@
 ---
 source: scripts/contracts/generate-shared-rules.ts
-sha256: 51bc90838a9cc18c131521f69669c29e4ef9dacce96ad6199848f811b2952842
-signature: 8bbf347b6a553198265abedb2427e6fb953b3db80fa6e85a84d8a7f34a14be81
-generated_at: 2026-11-10T02:25:37.451139+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 556045fe4d765573e2ecffcfa61495a61a3d8ac78fb1e19a6868b19db120edfe
+context_sha256: 21fad2724fa043a5da18aea09a17b84ffef1c567ff540bef343f9e441a69b0de
+generated_at: 2026-12-14T07:43:03.830678+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/contracts/generate-shared-rules.ts
 
 ## Purpose
-
-Generates two artifacts for every entry in the shared-rules registry: a JSON Schema file (`shared/rules/schemas/<name>.schema.json`) so other frontends can validate the same YAML without Zod, and a committed TypeScript `as const` file that application code imports. Supports a `--check` mode (used in CI) that writes nothing and exits 1 if any output is stale.
+A `tsx` script that regenerates everything derived from the frontend-owned shared rules YAML files in one step. For each rule in the registry it writes a JSON Schema (from the rule's Zod schema) into `shared/rules/schemas/`, so another frontend can validate the same YAML without Zod. It also writes a gitignored `as const` TypeScript file that the code imports. With `--check`, it writes nothing and fails on stale files.
 
 ## Key elements
-
-- **`readRules`** (`LoadRules`) — Reads a YAML file from the repo and validates the parsed value against a Zod schema; throws with a line number on syntax errors.
-- **`documentOf(rule)`** — Resolves a rule's data: calls `rule.derive(readRules)` if the rule aggregates multiple sources, otherwise reads and validates `rule.source` directly.
-- **`formatted(file, content)`** — Runs Prettier over `content` using the project's resolved config (`.prettierrc` / `.editorconfig`) and the file extension to pick a parser, so output matches `prettier:check`.
-- **`writeRule(name, rule)`** — For one rule: serialises the Zod schema via `z.toJSONSchema`, renders the TS file via `renderGenerated`, formats both, then hands each to `writeOrCheck`.
-- **Top-level promise** — Iterates `Object.entries(SHARED_RULES)`, calls `writeRule` in parallel, and routes any rejection to `failScript`.
-- **`ROOT`** — Repo root resolved from `import.meta.url` (ESM context).
-- **`FIX_COMMAND`** — The `npm run gen:shared-rules` string embedded in `--check` failure messages.
+- `ROOT`: the repo root, resolved from `import.meta.url` because the script runs as ESM.
+- `FIX_COMMAND`: `npm run gen:shared-rules`, the command named in a `--check` failure.
+- `readRules(relative, schema)`: reads a repo-relative YAML file, parses it with `yaml`, and validates it with the Zod schema. Syntax errors throw and name the line.
+- `modulesWith(file)`: lists the `src/modules/*` folders that contain `file`, sorted alphabetically.
+- `documentOf(rule)`: returns the rule's data. It uses `rule.derive(readRules, modulesWith)` if present, otherwise it reads `rule.source` with `rule.schema`.
+- `formatted(file, content)`: formats text with Prettier, using the resolved `.prettierrc`/`.editorconfig` config and the file path to pick the parser, so `prettier:check` accepts the output.
+- `writeRule(name, rule)`: builds the JSON Schema text with `z.toJSONSchema`, renders the TypeScript with `renderGenerated`, formats both, and passes each to `writeOrCheck`.
+- Top-level call: runs `writeRule` for every entry in `SHARED_RULES` in parallel, and routes any rejection to `failScript`.
 
 ## Relationships
-
-- **`scripts/contracts/shared-rules/rules.ts`** — Source of the `SHARED_RULES` registry and the `LoadRules` / `SharedRule` types this script consumes.
-- **`scripts/contracts/shared-rules/render.ts`** — Provides `renderGenerated`, which produces the TypeScript file body from a rule's metadata and data.
-- **`scripts/contracts/generated-file.ts`** — Provides `writeOrCheck`, the shared "write if dirty, else exit 1 on `--check`" helper.
-- **`scripts/fail-script.ts`** — Provides `failScript`, the terminal error handler for the top-level promise.
-- **`github/workflows/ci.yml`** — Invokes this script in `--check` mode to gate commits on generated-file freshness.
+- `./generated-file`: provides `writeOrCheck(file, content, source, fixCommand)`, which does the write or the staleness check for both outputs.
+- `./shared-rules/render`: provides `renderGenerated`, which produces the generated TypeScript text.
+- `./shared-rules/rules`: provides the `SHARED_RULES` registry and the `SharedRule`, `LoadRules` and `ModulesWith` types. Each entry supplies `schema`, `source`, `inputs`, `derive` and the output path for the generated TypeScript.
+- `../fail-script`: `failScript` handles any error from the run.
 
 ## Notes
-
-- Runs under `tsx` as an ESM script (shebang `#!/usr/bin/env tsx`); path resolution uses `import.meta.url`, not `__dirname`.
-- Prettier is called programmatically (not via CLI) so the output is byte-identical to what `prettier:check` expects; the `filepath` option is what selects the parser.
-- The module doc-comment states the backend re-runs the same renderer over its own `shared/rules/` directory; the two sides never read each other's files except the synced ones.
-- Uses Zod 4's built-in `z.toJSONSchema` exporter (no third-party `zod-to-json-schema` package).
+- Only the committed JSON Schemas can go stale. The generated TypeScript files are rebuilt on install, so `--check` is effectively about the schemas.
+- The backend runs the same renderer over its own `shared/rules/`. The two sides never read each other's files except the synced ones.
+- The `sources` string passed to `writeOrCheck` for the TypeScript output is `rule.inputs` joined with ` + `. The schema output uses `rule.source` instead.
+- The `--check` flag is not parsed in this file. It is presumably handled inside `writeOrCheck`.
+- See `docs/understand/shared-rules.md` for background.

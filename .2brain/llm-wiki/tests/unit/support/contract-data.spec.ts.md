@@ -1,36 +1,31 @@
 ---
 source: tests/unit/support/contract-data.spec.ts
-sha256: 8672ff0d95febb74f4128f90863e4ebf4e8ffd75b99d61d8eafccf0a78bd364e
-signature: 6f8cd94ebeea58b149fbeacc0a21850cc4b77a805cd7c41188ba5e5752ea9f4e
-generated_at: 2026-11-10T08:23:27.680030+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8672ff0d95febb74f4128f90863e4ebf4e8ffd75b99d61d8eafccf0a78bd364e
+context_sha256: 82f4ea1aa49a27de30b2d81f744d898993acfb347053778506a1dc32ce2f68fc
+generated_at: 2026-12-14T09:25:29.723248+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/support/contract-data.spec.ts
 
 ## Purpose
-
-Vitest suite that pins the `validPayload` / `invalidPayloads` helpers (Zod-driven payload generators) against a small, in-file schema. Because the schemas are hand-written here rather than imported from the real contract, a red test means the generator is broken, not that the API contract changed.
+Vitest unit spec for the Zod-driven payload generator in `tests/support/unit/contract-data.ts`. It pins the generator's behavior against small schemas defined inside this file, so a failure points at the generator rather than at a real contract change.
 
 ## Key elements
-
-- **`SAMPLE_COUNT` (200)** – iteration count for statistical assertions (e.g., "all email shapes must appear").
-- **`body`** – a `z.strictObject` with a bounded string, bounded number, two-value enum, defaulted boolean, and optional string. Serves as the primary fixture for both `validPayload` and `invalidPayloads` tests.
-- **`describe('validPayload')`** – three tests:
-  - Every draw round-trips through the schema's `safeParse`.
-  - 200 email draws must collectively include a `+tag`, a long-TLD, and a subdomain shape.
-  - A regex pattern with no known sample causes the generator to throw rather than emit an illegal value.
-- **`describe('invalidPayloads')`** – three tests:
-  - Each returned case violates exactly one field; `safeParse` rejects all of them.
-  - Defaulted/optional fields are *not* reported as `"missing required field"`.
-  - A `z.union` is walked branch-by-branch, producing invalid cases for every branch's distinct field.
+- `SAMPLE_COUNT` (200): number of random draws, chosen so a 4-way random pick almost certainly hits every email shape.
+- `body`: a `z.strictObject` fixture with a bounded string (`name`, 3–8 chars), a bounded number (`count`, 1–5), an enum (`kind`), a defaulted boolean (`active`) and an optional string (`note`).
+- `describe('validPayload')`:
+  - Every generated payload from `body` passes `body.safeParse` across 200 runs.
+  - For `z.email()`, generated addresses include a plus-tag, a long TLD (8+ letters) and a multi-level subdomain.
+  - A `z.string().regex(...)` pattern with no known-good sample makes `validPayload` throw `'no sample value for pattern'` instead of emitting an illegal value.
+- `describe('invalidPayloads')`:
+  - Returns a non-empty list of `{ field, violation, payload }` cases. Each breaks one field, and the schema rejects every payload.
+  - `'missing required field'` is reported only for `count`, `kind` and `name`. Optional (`note`) and defaulted (`active`) fields are not reported as missing.
+  - For a `z.union`, cases are generated branch by branch, covering fields `a` and `b`.
 
 ## Relationships
-
-- **`tests/support/unit/contract-data.ts`** – the only non-test dependency. This spec imports `validPayload` and `invalidPayloads` from it and exercises their correctness. No other files depend on this spec.
+Imports `validPayload` and `invalidPayloads` from `tests/support/unit/contract-data.ts`, the only module under test. The spec uses `vitest` and `zod` and no other project code.
 
 ## Notes
-
-- Schemas here are deliberately tiny and local; do not replace them with production schemas or the test loses its "generator-is-at-fault" guarantee.
-- The email-rotation test is probabilistic in principle but uses 200 draws to make a miss astronomically unlikely; flakiness there points to a regression in the generator's email pool, not a test bug.
-- The "missing required field" assertion hard-codes the expected field list (`count`, `kind`, `name`). Adding a required field to `body` without updating that list will break the test.
+- The email-shape test is probabilistic: it relies on 200 draws to hit each shape.
+- `validPayload` takes an optional type parameter (e.g. `validPayload<{ email: string }>`) for typed access to the result.

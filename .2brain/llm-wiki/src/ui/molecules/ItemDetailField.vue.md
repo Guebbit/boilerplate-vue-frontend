@@ -1,27 +1,34 @@
 ---
 source: src/ui/molecules/ItemDetailField.vue
-sha256: 1f80a71d932ab5c406611803950ea0c2a59f5a98b9fd1c806202d416c64090f0
-signature: cc111fbfee8631042a557ec73cbe4e7771f65efdf27a4ed8c7728bfa5c23bf18
-generated_at: 2026-11-10T06:27:38.104249+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a5264694143fbb43cc23f9514a415b2f230d534bc914bef7ea9454372517bd34
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T08:32:21.446935+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/molecules/ItemDetailField.vue
 
 ## Purpose
-
-Atomic, read-only presentational component that renders a single label/value pair for use inside detail pages. It standardises the visual treatment of one row (icon tile + label + value) so that detail views only compose these fields rather than duplicating layout markup.
+A read-only atomic field that detail pages use to show one label/value pair. It sits beside an accent-coloured icon tile, and the tile follows the page accent (`--detail-accent`, set by the view).
 
 ## Key elements
+- **Props**
+  - `label: string`: the field label, shown as small uppercase text.
+  - `value?: string | number | null`: the value to render.
+  - `icon?: Component`: an icon component, expected to be a `lucide-vue-next` import. It is not a glyph or emoji string.
+  - `fullWidth?: boolean`: adds `col-span-full` so the field spans the whole containing grid.
+- **`displayValue`** (computed): returns `EMPTY_VALUE` when `value` is `undefined`, `null` or `''`. Otherwise it returns `String(value)`.
+- **Default slot**: replaces the rendered value. Its fallback content is `displayValue`.
+- **Template**: a bordered, rounded card with a two-column grid (`grid-cols-term`).
+  - The left column is a 12-unit tile with a gradient from `detail-accent`. It is marked `aria-hidden="true"` and renders the icon at size 20 when one is given.
+  - The right column holds the label and the value.
 
-- **`props`** — `label` (string), `value` (string | number | null), `icon` (Vue `Component`), `fullWidth` (boolean). The value prop is the single source of truth for what is displayed.
-- **`displayValue` (computed)** — Stringifies `props.value`; returns the shared `EMPTY_VALUE` sentinel (imported from `@/infrastructure/utils/formatters.ts`) when the value is `undefined`, `null`, or `''`.
-- **Template** — An `<article>` with a 12×12 accent tile (icon rendered at size 20, `aria-hidden`) and a text block. The value area is wrapped in a default **slot**, so callers can override the rendered value with arbitrary markup. `fullWidth` toggles `col-span-full` on the article for grid layouts.
+## Relationships
+- No graph neighbours are listed, so no interactions with other files in the dependency graph are documented here.
 
 ## Notes
-
-- The `icon` prop must be a Vue component (a `lucide-vue-next` import), **not** an emoji or glyph string. The JSDoc explicitly documents this to prevent regressions to font-dependent characters.
-- The icon tile is purely decorative (`aria-hidden="true"`); screen-reader access to the field comes from the `label` paragraph.
-- Because the value is in a slot, consumers that override the slot are responsible for handling the empty-value case themselves — `displayValue` only guards the default fallback.
-- The accent colour is read from the `--detail-accent` CSS custom property (set by the parent view) via Tailwind's `from-detail-accent` / `text-detail-accent` utilities.
-- `grid-cols-term` is a project-level grid-template utility; the component assumes it exists in the consuming view's Tailwind config.
+- An empty-string value shows the placeholder (`EMPTY_VALUE`). `0` is not treated as empty, so it renders as `"0"`.
+- The `EMPTY_VALUE` fallback applies only to the default slot content. Slot content passed in by a parent is rendered as-is.
+- The icon is decorative only. The whole tile is `aria-hidden`, so nothing in it is exposed to screen readers.
+- The tile colours rely on the `detail-accent` colour token, which resolves from `--detail-accent`. The consuming view must define that variable.
+- The value container uses `wrap-anywhere` and `min-w-0`, so long values wrap instead of overflowing.

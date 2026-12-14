@@ -1,27 +1,24 @@
 ---
 source: src/ui/composables/use-fullscreen-dialog.ts
-sha256: 202fbe7fd5f89ff958347ac91db49afc1016c82abe4f2217876c783cd0b9ef0f
-signature: 6f4902b0708c6f05f06d31248825d57e8b70ee525fec4af4641e2ce0a1d7d03c
-generated_at: 2026-11-10T06:23:26.841591+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 202fbe7fd5f89ff958347ac91db49afc1016c82abe4f2217876c783cd0b9ef0f
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T08:29:34.254818+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/composables/use-fullscreen-dialog.ts
 
 ## Purpose
-
-Single-source composable that tells every dialog in the app whether it should render fullscreen (mobile) or as a fixed-width floating panel (desktop). Centralising the breakpoint check here means individual dialogs bind `:fullscreen` without ever reading the viewport themselves.
+A single composable that tells a dialog whether it should fill the screen. On phones, dialogs go fullscreen instead of floating at a fixed `max-width`, which would cramp fields or letterbox a confirmation on a narrow screen. Dialogs bind the returned flag and never read the breakpoint themselves.
 
 ## Key elements
-
-- **`useFullscreenDialog(): Ref<boolean>`** — Returns Vuetify's `useDisplay().mobile` ref (true below the `sm` breakpoint, reactive to resize). The sole export; bind it directly to `v-dialog`'s `:fullscreen` prop.
+- `useFullscreenDialog(): Ref<boolean>` — returns Vuetify's `useDisplay().mobile` ref. It is true below the `sm` breakpoint and reactive to viewport changes. Bind it to `v-dialog` as `:fullscreen="fullscreen"`.
 
 ## Relationships
-
-- No graph neighbors. This composable has no project-internal imports; its only dependency is the external `vuetify` package (`useDisplay`).
+- Depends on `vuetify` (`useDisplay`) for the breakpoint state and on `vue` (`Ref` type only).
+- No graph neighbors are listed. The intended consumers are the app's dialog components, which bind the returned ref to `v-dialog`.
 
 ## Notes
-
-- This is intentionally the *only* place the `sm` breakpoint is consulted for dialog sizing. If a dialog reads `useDisplay()` or a custom media query itself, it violates the convention stated in the module docblock.
-- The returned value is the raw Vuetify `mobile` ref — it is not wrapped, debounced, or cached. Mutations to Vuetify's display state (e.g. in tests) propagate directly.
-- The file imports `Ref` from Vue only for the return-type annotation; the composable has no local state or side effects.
+- The function returns Vuetify's own `mobile` ref and adds no logic. Changing the fullscreen rule for every dialog means changing it here.
+- It uses Vuetify's `mobile` flag directly, so the cutoff follows Vuetify's display configuration. It is not defined in this file.
+- It must be called in a component `setup` context, because `useDisplay` needs the Vuetify instance.

@@ -1,29 +1,26 @@
 ---
 source: src/ui/composables/use-axios-upload-progress.ts
-sha256: 79d0b351d600fc3f9e5823c54d3fb5915db9e57d32ca7cd1bdcc2eb0dde84c0b
-signature: 1e4f6ea47a988cef515df8fa732eae882a884f7d29e725266e701bfa5387bc91
-generated_at: 2026-11-10T06:23:02.065106+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d95412806b8f0fe25b35d4293fc41fec67cf01783008419f305917582bb17129
+context_sha256: ff63e961f1881669897fc1b34c9cbaa9cd4b2b4bab099d103a91fa002837f205
+generated_at: 2026-12-14T08:29:21.276073+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/composables/use-axios-upload-progress.ts
 
 ## Purpose
-
-Single source of truth for wiring `@guebbit/vue-toolkit`'s upload-progress tracker to this app's Axios client. Every form that submits a picked file (avatar, product image) used to repeat this glue inline; this composable centralises it so the progress bar and the conditional tracking logic live in one place.
+This is the app's single Axios wiring for the upload-progress tracker in `@guebbit/vue-toolkit`. Every form that submits a picked file shares it. It exposes a 0–1 `progress` ref and a `trackUpload` helper, so call sites don't hand-write `enabled: !!file` against the toolkit's `track`.
 
 ## Key elements
-
-- **`AxiosUploadProgress`** (interface) — the contract the composable returns: a `progress` ref (0–1, or the toolkit's idle value) and a `trackUpload` method.
-- **`useAxiosUploadProgress()`** — calls `useToolkitUploadProgress<AxiosRequestConfig>` from `@guebbit/vue-toolkit`, maps `AxiosProgressEvent.progress` into the tracker (falling back to `0` when the total size is unknown, e.g. chunked/compressed uploads), and exposes `trackUpload` which delegates to the toolkit's `track` with `{ enabled: !!file }`.
-- **`trackUpload<T>(file, send)`** — runs the caller-supplied `send` (an Axios request) with progress tracking attached, but only when `file` is present. Resolves with whatever `send` resolves to.
+- **`AxiosUploadProgress`** (interface): the composable's return shape.
+  - `progress: Ref<number | undefined>` is a 0–1 fraction while a tracked call is in flight, and the toolkit's idle value otherwise. It is meant to be bound to `FormImageUpload`'s `progress` prop.
+  - `trackUpload<T>(file, send)` runs `send` with progress tracking attached, but only when `file` is present. `send` receives an `AxiosRequestConfig` to forward to the API call. It returns whatever `send` resolves with.
+- **`useAxiosUploadProgress()`** (exported composable): calls the toolkit's `useUploadProgress<AxiosRequestConfig>` with an adapter that returns `{ onUploadProgress }`. The handler reports `event.progress ?? 0` from each `AxiosProgressEvent`. It then wraps the toolkit's `track` as `trackUpload`, passing `{ enabled: !!file }`.
 
 ## Relationships
-
-- **`src/infrastructure/http/index.ts`** — the composable itself does not import this module, but its `trackUpload` contract is built around the Axios request configuration that the infrastructure http client produces. Callers pass a `send` callback that invokes the Axios client exported from that module; the `AxiosRequestConfig` type flows from Axios through this composable into the http layer.
+- Depends on `@guebbit/vue-toolkit` (`useUploadProgress`), plus the `Ref` type from `vue` and the `AxiosProgressEvent` and `AxiosRequestConfig` types from `axios`.
+- The graph neighbor `src/infrastructure/http/index.ts` is the HTTP layer. This file does not import it. The `AxiosRequestConfig` passed to `send` is meant to be forwarded to the app's Axios client calls.
 
 ## Notes
-
-- `event.progress` can be `undefined` (chunked or compressed transfers where total size is unknown); the composable coerces it to `0` so the UI bar stays still instead of flickering.
-- `trackUpload` is a no-op for progress purposes when `file` is `undefined` — the underlying request still fires, the bar just doesn't animate.
-- The `send` callback receives the tracked `AxiosRequestConfig` (with `onUploadProgress` attached) as its single argument; callers must forward it to the Axios call rather than building their own config.
+- When `event.progress` is absent (unknown total size, e.g. chunked or compressed requests), progress is reported as `0`. The bar stays still instead of jumping.
+- When no file is picked, tracking is disabled and `send` is still called. Per the doc comment, a save with nothing to upload has no bar to show.

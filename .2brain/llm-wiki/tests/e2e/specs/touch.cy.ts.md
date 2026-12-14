@@ -1,37 +1,39 @@
 ---
 source: tests/e2e/specs/touch.cy.ts
-sha256: 463c79a4d40b7d5c1163e95943cb6323060f04339b00ca72de867fd6cff845c2
-signature: 105bd13c683398dafef452c0fe821fb6e974605b40a089ea9a05715783fa3b2d
-generated_at: 2026-11-10T07:25:08.020056+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 234708a7f63e5143a774b0d19955ace8885766512118f245ee58d324b7d20ca2
+context_sha256: 805382410eb0a95cd7b86d20aa63cbad3b24f630b3d2defab2d4182c35e662ab
+generated_at: 2026-12-14T08:45:21.072603+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/touch.cy.ts
 
 ## Purpose
-
-Validates the touch contract of the shell UI: that CDP touch emulation flips the relevant media queries (`hover`, `pointer`, `ontouchstart`) and that real finger interactions (taps, swipes) via `cypress-real-events` work on phone and tablet viewports. Covers the app drawer, user/admin menus, tooltips, language switcher, notifications, and a final "scan" that flags controls or data reachable only by hover.
+Cypress end-to-end spec for the shell's touch contract: behaviour a finger can trigger that the keyboard spec cannot verify. Headless Chromium has no touch screen, so `applyViewport` enables CDP touch emulation for phone and tablet sizes. This flips `(hover: none)`, `(pointer: coarse)` and `ontouchstart`, and with them Vuetify's touch-only paths. The tests use real taps and swipes via `cypress-real-events`. It runs under the demo profile, like the other specs in `ci.yml`.
 
 ## Key elements
-
-- **`mediaMatches(query)`** – answers a CSS media query inside the app's own window (`win.matchMedia`).
-- **`SHOWN_TOOLTIP`** – selector for active Vuetify tooltip content (`.v-overlay--active .v-overlay__content`).
-- **`FIRST_MENU_ENTRY`** – selector for the first `[role=menuitem]` inside an active overlay.
-- **`describe('on a desktop')`** – sanity-checks that hover + fine pointer are reported.
-- **`describe('on a phone')`** – verifies coarse-pointer/none-hover queries, `ontouchstart`, `maxTouchPoints`; drawer open via tap and edge-swipe; scrim close; per-entry tappability.
-- **`describe('menus and tooltips')`** – loops over phone/tablet × user/admin to tap-open menus and assert no tooltip rectangle overlaps the first entry; pinned cart entry; language switch; notifications bell.
-- **`describe('the scan')`** – injects synthetic hidden/cut-off probes into the DOM, runs `collectTouchProbes → classifyTouchProbes → gatedFindings`, expects both failure kinds to be caught, then removes them and expects a clean pass.
+- `SHOWN_TOOLTIP`: selector for a visible Vuetify tooltip (`.v-tooltip.v-overlay--active .v-overlay__content`).
+- `FIRST_MENU_ENTRY`: selector for the first `menuitem` in the active overlay.
+- `mediaMatches(query)`: helper that evaluates `matchMedia` in the app's window.
+- `describe('on a desktop')`: asserts `(hover: hover)` and `(pointer: fine)`.
+- `describe('on a phone')`:
+  - Checks the emulated-touch media queries, `ontouchstart` and `maxTouchPoints === 5`.
+  - Checks the next test starts without touch (the reset worked).
+  - Taps `[aria-controls=app-drawer]` to open the drawer, checks every drawer link and button with `shouldBeTappable()`, then closes it by touching the scrim at `x: 10, y: 300`.
+  - Opens the drawer by a right-edge swipe (`realSwipe('toLeft')`) starting 10 px inside `documentElement.clientWidth`.
+- `describe('menus and tooltips')`:
+  - Taps `user-menu` as `admin` at phone and tablet sizes. It checks the first entry is tappable and that no visible tooltip's bounding box overlaps it.
+  - Switches the language to Italian by tapping `language-switcher` and then `language-option-it` at tablet width, and checks `html[lang=it]`.
+- `describe('the scan')`: at `phone-small`, injects a hidden-by-opacity button and a `title`-only truncated-data span. It expects `hidden-control` and `title-only-data` findings, then expects no gated findings once the injected elements are removed.
 
 ## Relationships
-
-- **`scripts/e2e/touch-findings.ts`** – exports `classifyTouchProbes` and `gatedFindings`; consumed in the scan test to turn raw probes into pass/fail verdicts.
-- **`tests/support/e2e/apply-viewport.ts`** – exports `applyViewport(size)`; called per test to enable CDP touch emulation for `phone`, `tablet`, `phone-small`, or `desktop`.
-- **`tests/support/e2e/touch.ts`** – exports `collectTouchProbes(win)`; walks the live DOM to gather candidate touch-inaccessible elements for the scan test.
+- `scripts/e2e/touch-findings.ts`: provides `classifyTouchProbes` and `gatedFindings`, which the scan test uses to turn probes into findings.
+- `tests/support/e2e/touch.ts`: provides `collectTouchProbes(win)`, which gathers the probes from the page. The custom commands `.tap()` and `.shouldBeTappable()` appear to come from this support layer, but the import list does not confirm it.
+- `tests/support/e2e/apply-viewport.ts`: provides `applyViewport(...)`, used with the viewports `desktop`, `phone`, `phone-small` and `tablet`.
 
 ## Notes
-
-- **Ordering is load-bearing.** Touch suites must appear *after* desktop in the spec file: in live Chromium the post-touch reset falls back to "no pointer," so a desktop test that follows a touch test would lose its mouse.
-- **`applyViewport` before the visit** is required for the first phone test so that `ontouchstart` exists on the freshly loaded document; later tests call it after the visit.
-- **Swipe edge math.** Vuetify opens the end-side drawer only for a swipe starting within 25 px of the *document* right edge; a classic scrollbar makes that narrower than the window, so the test reads `clientWidth` rather than `innerWidth`.
-- **Tooltip overlap check** uses bounding-rectangle intersection, not hit-testing, because tooltip content is `pointer-events: none` and would never intercept a real tap.
-- Runs under the demo profile in `ci.yml`, like every other E2E spec.
+- Touch `describe` blocks come after the desktop one on purpose. In live Chromium, a test that follows a touch test in the same spec loses its mouse, because the reset falls back to "no pointer".
+- Ordering with `applyViewport` matters. The phone test calls it before `cy.visit`, because `ontouchstart` exists only on a document loaded under emulation. Other tests call it after the visit.
+- The swipe test measures `clientWidth`, not the window width. Vuetify opens the `location="end"` drawer only for swipes starting within 25 px of the right edge of the document, and a classic scrollbar makes the document narrower.
+- The tooltip check compares rectangles rather than hit-testing, because tooltip content has `pointer-events: none`.
+- The admin menu is only tested at phone and tablet sizes. The test comment says the phone bar has no room for it and the drawer lists the same pages.

@@ -1,37 +1,31 @@
 ---
 source: src/app/tours/catalogue.ts
-sha256: 72b97f3096563624dfb947a05fadb2754e808c6eb26e55d3118c94d71f040e44
-signature: 95a2efaac60b85295c43f264e5a12dbea8b3886b25d5e60aecc5f44cb1402660
-generated_at: 2026-11-10T02:57:16.545154+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b261df6bf972d2b7fe1fe63d08878a4a543602d197b2f55db119a8f2898a398d
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T08:05:20.623880+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/tours/catalogue.ts
 
 ## Purpose
-
-Pure-function catalogue that defines which guided tours this build supports, their version/auto-open metadata, and the step ordering and visibility rules the shell applies before handing steps to the DOM-driving layer (`use-tour.ts`). It exists so that tour registration, filtering, and ordering live in one importable, side-effect-free module.
+Defines the guided-tour catalogue: which tours exist, their versions, and the steps the shell itself owns (the app bar). Module-contributed steps and definitions are merged in, and steps that cannot be shown are dropped. It contains only pure functions. See `docs/understand/tours.md`.
 
 ## Key elements
-
-- **`WELCOME_TOUR_ID`** – Constant (`'welcome'`) identifying the tour that auto-opens after first sign-in.
-- **`TourDefinition`** – Interface with `version: number` (bumping re-triggers the tour for all users) and optional `auto: boolean`.
-- **`TOURS`** – `Record<string, TourDefinition>` sourced directly from `TOUR_DATA`; the single source of truth for "which tours exist in this build."
-- **`isKnownTour(tourId)`** – Returns whether a (typically URL-supplied) id is a registered tour; unknown ids are silently ignored.
-- **`SHELL_STEPS`** (module-private) – The five `AppTourStep` entries for the app-bar anchors (`nav-main`, `menu-toggle`, `admin-menu`, `cart`, `user-menu`) that the welcome tour highlights.
-- **`ALL_STEPS`** (module-private) – `SHELL_STEPS` concatenated with `collectModuleTours(enabledModules)` from the kernel registry.
-- **`tourSelector(target)`** – Builds the CSS attribute selector `[data-tour="<target>"]` used to locate an anchor.
-- **`stepsOfTour(tourId, steps?)`** – Filters `steps` (default `ALL_STEPS`) to one tour, then sorts by `order` (missing order sorts last).
-- **`visibleSteps(steps, isVisible)`** – Filters steps whose `data-tour` anchor is currently present and visible; the primary mechanism for role- and viewport-based step dropping.
+- `WELCOME_TOUR_ID` (`'welcome'`): the id of the tour that opens automatically after a first sign-in and from the account menu.
+- `catalogueOf(moduleTours)`: returns the module tour definitions plus the shell's `welcome` (`{ version: 1, auto: true }`). Throws an `Error` if a module declares `welcome`.
+- `TOURS`: the catalogue for this build, computed once as `catalogueOf(collectModuleTourDefinitions(enabledModules))`.
+- `isKnownTour(tourId)`: `Object.hasOwn(TOURS, tourId)`. Unknown values, such as a stray `?tour=`, are ignored.
+- `SHELL_STEPS` (private): the welcome tour's steps for the app bar. Their targets are `nav-main`, `menu-toggle`, `admin-menu` and `user-menu`, with `order` 10, 10, 20 and 90. Titles and bodies are i18n keys under `tours.*`.
+- `ALL_STEPS` (private): `SHELL_STEPS` plus `collectModuleTours(enabledModules)`.
+- `tourSelector(target)`: returns the CSS selector `[data-tour="<target>"]`.
+- `stepsOfTour(tourId, steps = ALL_STEPS)`: filters to one tour and sorts by `order`. Steps with no `order` go last.
+- `visibleSteps(steps, isVisible)`: keeps the steps whose `target` passes the supplied visibility predicate.
 
 ## Relationships
-
-- **`src/app/tours/tours.generated.ts`** – Supplies `TOUR_DATA`, which is assigned to the exported `TOURS` constant. The generated file is the single input that determines the catalogue's shape; this file adds no tour ids of its own (beyond the shell steps that are keyed to `WELCOME_TOUR_ID`).
+The dependency graph lists no neighbors, so there are no graph-level interactions to document. The file's imports are `@/kernel/registry` (`collectModuleTourDefinitions`, `collectModuleTours`, and the `AppTourDefinition` and `AppTourStep` types) and `@/modules` (`enabledModules`, the source of module tours).
 
 ## Notes
-
-- The module is deliberately side-effect-free: no DOM reads, no `driver.js` calls. `use-tour.ts` is the sole consumer that touches the DOM.
-- Role-based visibility is handled *implicitly*: a step is dropped only if its `data-tour` element is not rendered (e.g., admin menu hidden for non-admins, cart hidden in a cart-less build). There is no explicit role check in this file.
-- `SHELL_STEPS` and `ALL_STEPS` are intentionally **not** exported; consumers should go through `stepsOfTour` / `visibleSteps`.
-- `stepsOfTour` uses `Array.prototype.toSorted` (ES 2023); the runtime must support it or a polyfill must be present.
-- The `order` values in `SHELL_STEPS` (10, 10, 20, 30, 90) leave gaps so module steps can interleave without renumbering the shell steps.
+- The `welcome` id is reserved for the shell. A module that declares it makes `catalogueOf` throw, and because `TOURS` is built at module load, that error surfaces at import time.
+- Per-role behavior has no explicit logic. Anchors that a role or device never renders (no admin menu, no desktop bar on a phone) are filtered out by `visibleSteps`.
+- `nav-main` and `menu-toggle` share `order: 10`, so their relative order depends on the sort. `toSorted` is stable, so source order decides.

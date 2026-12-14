@@ -1,27 +1,23 @@
 ---
 source: tests/unit/infrastructure/utils/single-flight.spec.ts
-sha256: 2055cd10c2792a48ac0b7f7f6709b9c915a8dc0bf82fcb5b9ea6b50c59e3df77
-signature: 30bb2289286e961c1f5296a8c29a8bc53305811520466825daf20cd0fc51f13a
-generated_at: 2026-11-10T08:07:09.076292+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:10:15.902345+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/single-flight.spec.ts
 
 ## Purpose
-
-Vitest unit tests for the `singleFlight` utility, verifying its core contract: while a call is in-flight, subsequent calls are dropped (returning `undefined`), and after settlement—whether success or failure—the guard releases so the next call proceeds.
+Vitest unit tests for `singleFlight`, a wrapper that drops a second call while the first call's promise is still unsettled (for example, a repeated button press). The tests pin down when the guard blocks calls and when it releases. The code under test is imported through the `@/` alias as `@/infrastructure/utils/single-flight.ts`.
 
 ## Key elements
+- **`noop`**: placeholder initial value for the `finish` callback. The test replaces it once the action starts.
+- **Test: drops overlapping calls**: starts a guarded call with a manually controlled promise, then makes a second call while the first is pending. The second call returns `undefined`, and the action runs only once. The arguments pass through, so the first call resolves to `'a'`.
+- **Test: releases after settle, including failure**: the first call rejects with `boom`, and the next call still runs and resolves to `'ok'`.
+- **Test: frees the guard when the action returns nothing**: the action returns `undefined` on the first call, so the guarded call also returns `undefined`. The following call runs normally and resolves to `'ran'`.
 
-- **`singleFlight`** (imported from `@/infrastructure/utils/single-flight.ts`) — the function under test; wraps an async action so concurrent invocations are coalesced.
-- **`noop`** — module-level default for the `finish` resolver variable, used to satisfy TypeScript before the real resolver is assigned inside a test.
-- **Test: "drops a call made while the first is unsettled"** — asserts a second call returns `undefined`, the first resolves with its own argument, and the underlying action is invoked exactly once.
-- **Test: "lets the next call through once the first settled, even when it failed"** — asserts a rejected first call still releases the guard; a second call resolves normally.
-- **Test: "frees the guard when the action had nothing to run"** — asserts that if the action returns `undefined` (no promise), the guard is immediately released and a subsequent call executes.
+## Relationships
+The file has no graph neighbors. It imports `singleFlight` through the `@/infrastructure/utils/single-flight.ts` alias, and `describe`, `expect`, `it` and `vi` from `vitest`.
 
 ## Notes
-
-- The `noop` constant exists purely to give `finish` an initial value so the variable is definitely assigned before the promise executor runs; it is never called in a meaningful way.
-- The "undefined return" test covers a non-obvious edge case: `singleFlight` must treat a non-Promise return as an immediate settle, not leave the guard locked.
-- Tests rely on `vi.fn` with manual `mockRejectedValueOnce` / `mockResolvedValueOnce` sequencing rather than a shared mock state, keeping each case independent.
+- The action may return a `Promise` or `undefined`, as the third test shows. A guarded call that was dropped, or whose action had nothing to run, returns `undefined`.
+- Actions are mocked with `vi.fn`. The first test controls settlement manually through the captured `finish` callback.

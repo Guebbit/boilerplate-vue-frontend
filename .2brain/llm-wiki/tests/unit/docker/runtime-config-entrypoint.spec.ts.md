@@ -1,30 +1,36 @@
 ---
 source: tests/unit/docker/runtime-config-entrypoint.spec.ts
-sha256: d1ad0b4948b7ee57cfc73e84409a758b57171544398a2930646d129301769e03
-signature: 2c103b1e15c98a64060e7cfd27d78a3614ab1394a64b750e927581acbf84db59
-generated_at: 2026-11-10T07:52:40.772757+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f9c482e4fcf966eb44c5505b95e48e891c5daabde159b214e9b241a9c9948bd9
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T09:00:26.103375+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/docker/runtime-config-entrypoint.spec.ts
 
 ## Purpose
-
-Validates the two halves of the runtime-config contract: that `index.html` anchors its `config.js` `<script>` to the app base (so cold deep links boot correctly), and that the Docker entrypoint script `40-generate-runtime-config.sh` emits a well-formed `config.js` from `VITE_*` environment variables under the correct root.
+Vitest unit tests for the two halves of the app's runtime config. They check that `index.html` loads `config.js` anchored to the app base (so a cold deep link such as `/en/products/42` still boots with it). They also check that the Docker entrypoint script `docker/docker-entrypoint.d/40-generate-runtime-config.sh` writes `config.js` correctly from environment variables.
 
 ## Key elements
-
-- **`generate(environment)`** — Test helper that `spawnSync`s the shell script with a given env map against a scratch `NGINX_HTML_ROOT`, asserts exit 0, and returns the generated `config.js` string.
-- **`describe('index.html runtime config script')`** — Two assertions on the Vite-built HTML template: the script tag uses `%BASE_URL%config.js`, and no document-relative `./config.js` path exists (which a deep link would misresolve).
-- **`describe('40-generate-runtime-config.sh')`** — Three behavioral tests on the shell script: (1) only set keys appear in the output, (2) blank values are omitted entirely, (3) quote characters are escaped and newlines stripped to prevent string breakout.
-- **`beforeEach` / `afterEach`** — Create a unique `mkdtempSync` directory under `os.tmpdir()` per case and remove it after, isolating each test's file output.
+- `indexHtml`: contents of the repo-root `index.html`, read once at module load.
+- `script`: resolved path to `40-generate-runtime-config.sh`.
+- `root`: a per-test temp directory that serves as the web root.
+- `generate(environment)`: runs the script with `sh` via `spawnSync`. The environment is only `PATH`, `NGINX_HTML_ROOT` (set to `root`), and the given variables. It asserts exit status 0 and returns the contents of the generated `config.js`.
+- `beforeEach` / `afterEach`: create the temp dir with `mkdtempSync` and delete it afterwards.
+- `describe('index.html runtime config script')`:
+  - Asserts the page contains `<script src="%BASE_URL%config.js"></script>`.
+  - Asserts there is no `src="./config.js"`, because a document-relative path would resolve under the route on a deep link.
+- `describe('40-generate-runtime-config.sh')`:
+  - Writes under `NGINX_HTML_ROOT`, and only for keys that are set (for example, `VITE_API_URL` gives `"API_URL": "...",` with no `FARO_URL`).
+  - Creates a missing `NGINX_HTML_ROOT`.
+  - Maps `VITE_*` variables to runtime keys without the prefix (`VITE_TOURS_ENABLED` gives `"TOURS_ENABLED": "false",`).
+  - Omits blank values.
+  - Escapes `"` and drops newlines in values, so `a"b\nc` becomes `"a\"bc"`.
 
 ## Relationships
-
-- **`tests/unit/scripts/pairing/spec-identity.spec.ts`** — No direct import or runtime interaction is visible in this file; the two specs cover unrelated subsystems (runtime-config entrypoint vs. pairing identity).
+- It has no dependency-graph neighbors and no module imports from the project. It only reads files and spawns a process, using Node built-ins (`node:child_process`, `node:fs`, `node:os`, `node:path`) and Vitest.
 
 ## Notes
-
-- The HTML assertions are static-string checks against the committed `index.html` source (not a built artifact), so they verify the Vite template, not a production bundle.
-- The shell-script tests shell out via `spawnSync('sh', …)` rather than mocking, making them integration-level within the "unit" directory. CI must have `sh` available.
-- The `generate` helper intentionally passes only `PATH` and `NGINX_HTML_ROOT` plus the test's variables—any extra env var would need to be added explicitly to the test's `environment` map.
+- The tests use a real `sh` process and the filesystem, not mocks. The subprocess env is deliberately minimal, so ambient variables do not leak into the output.
+- The "missing root" test removes the temp dir and points `root` at a nested non-existent path. This mirrors the image's tmpfs web root, which does not exist at first start. `afterEach` then cleans up the reassigned `root`.
+- The index.html checks are plain string and regex matches on the source, not a rendered or built page.

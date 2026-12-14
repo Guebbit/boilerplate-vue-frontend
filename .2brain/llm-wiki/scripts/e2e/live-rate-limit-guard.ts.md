@@ -1,28 +1,27 @@
 ---
 source: scripts/e2e/live-rate-limit-guard.ts
-sha256: 1cd96da749b089794c5c5488f5605ec1231d52423640ea2a75479112eacd2750
-signature: d57f8220f29742f1ab34490d7b35f0972f3207947742a58cc2db08e37a73d731
-generated_at: 2026-11-10T02:33:11.564639+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1f025a1516e54c53fe77570c628017d3780f425c931803374dd05a04d9a34c0f
+context_sha256: da0b6c376d9a8c20aa2b1e80516ed17f1ecbf634a9cce92131d6f34d9fae387b
+generated_at: 2026-12-14T07:47:52.923752+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/e2e/live-rate-limit-guard.ts
 
 ## Purpose
-
-A pre-flight guard that refuses to start a live-profile Cypress run when the rate-limiter's Redis URL is missing. Without that URL the backend keeps rate-limit counters in-process, so the inter-spec reseed (`LIVE_RESET_COMMAND` via `cy.exec`) cannot clear them; card-payment journeys then hit 429 and time out silently. This file converts that hours-long failure into an immediate, descriptive error at the top of the run.
+A pre-flight guard for live-profile Cypress E2E runs. The backend keeps rate-limit counters in Redis only when `NODE_RATE_LIMIT_REDIS_URL` is set. Otherwise the counters live in the backend process, where the between-spec reseed (`LIVE_RESET_COMMAND`, run via `cy.exec`) cannot clear them. `cy.exec` swallows the reseed's warning, so the failure would surface late: the seeded customer's sixth card payment gets a 429 and the journey times out waiting for `payment-status`. This guard fails fast with one clear error at the start of the run instead.
 
 ## Key elements
-
-- **`assertLiveRateLimitStore(liveProfile: boolean, redisUrl?: string): void`** — The sole export. No-ops when `liveProfile` is false or when `redisUrl` is a non-empty string. Otherwise throws an `Error` naming the missing env var and pointing to `docs/tools/live-e2e.md` (step 3) for the fix.
+- `assertLiveRateLimitStore(liveProfile: boolean, redisUrl?: string): void` is the only export.
+  - It returns immediately when `liveProfile` is false (the demo profile never throws).
+  - It also returns when `redisUrl` is defined and non-blank after trimming.
+  - Otherwise it throws an `Error` that names `NODE_RATE_LIMIT_REDIS_URL`, explains the 429 consequence, and tells the user to export the same value the backend uses. The message points to step 3 of the live E2E recipe document in the docs.
 
 ## Relationships
-
-- **cypress.config.ts** — The caller: it invokes `assertLiveRateLimitStore` with the parsed `CYPRESS_liveProfile` flag and the current process's `NODE_RATE_LIMIT_REDIS_URL` value before any spec loads, so the check runs once at startup rather than per-test.
-- **tests/unit/scripts/e2e/live-rate-limit-guard.spec.ts** — Unit specs that exercise the three branches (demo profile → no throw; live + URL present → no throw; live + URL absent/whitespace → throws with the expected message).
+- `cypress.config.ts` is a graph neighbor. The doc comment describes the inputs as `CYPRESS_liveProfile=true` and this process's `NODE_RATE_LIMIT_REDIS_URL`, so the config is the likely caller. The guard file itself contains no import or call that confirms this.
+- `tests/unit/scripts/e2e/live-rate-limit-guard.spec.ts` is the unit spec for this function.
 
 ## Notes
-
-- The check is deliberately a *throw*, not a `console.warn`, because `cy.exec` swallows stdout/stderr warnings and the failure would surface many specs later.
-- `redisUrl` is treated as missing if it is `undefined` **or** a string of only whitespace (`trim() === ''`), matching the "exported but empty" footgun.
-- The error message intentionally names the shell-level variable (`NODE_RATE_LIMIT_REDIS_URL`) rather than a CYPRESS_* alias, because the fix is to export it in the same shell that launches Cypress, not to add it to `cypress.env.json`.
+- The function is pure. It takes its inputs as arguments and does not read `process.env` itself.
+- A whitespace-only URL counts as unset.
+- The check only verifies that a value exists in the shell running Cypress. It does not check that the value matches the backend's.

@@ -1,42 +1,37 @@
 ---
 source: tests/cross-cutting/a11y-coverage.spec.ts
-sha256: 04e7aad8e4ae287c3ed515907cd42ea4a0393d12dbde5283402cc04dff5d0a24
-signature: 5a754c52bca104e3070794542e7e0e5695c574a10aa8577c78a32434b2fb4705
-generated_at: 2026-11-10T06:35:01.070964+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T08:37:53.599008+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/a11y-coverage.spec.ts
 
 ## Purpose
-
-A structural (static-analysis) test that guarantees every route declared by a module's `routes.ts` — and every route in the shell router — is visited by a corresponding a11y sweep. It does not run axe or a browser; it reads source files with regex and asserts that no route is left unvisited. It exists because a missing sweep file produces zero failing assertions, so without this meta-check a deleted or never-written sweep would pass silently.
+A Vitest spec that statically checks accessibility-sweep coverage. It reads source files and asserts that every route the app declares is visited by a Cypress `a11y.cy.ts` sweep owned by the same module (or by the shell). Sweeps live with the modules that own the routes, so this spec is the single enforcement point: a new page with no sweep fails the test. It does not run axe itself. Its job is to catch sweeps that were never written, because a missing Cypress spec reports nothing.
 
 ## Key elements
-
-- **`EXEMPT`** — `Set<string>` of route paths (redirects, containers, locale shims) that are deliberately not swept. Each entry carries a comment explaining why.
-- **`routePathsIn(source)`** — Extracts every `path: '...'` literal from a route file, plus pages declared via a `.map((page) => …)` pattern over an `as const` array (used by the shell's prose pages).
-- **`sweptPathsIn(source)`** — Extracts every locale-prefixed quoted path from a sweep file, stripping the locale segment and any query/hash fragment.
-- **`LOCALE_PREFIX`** — Regex alternation built at runtime from `@/i18n`'s `supportedLanguages`, so adding a language automatically updates what is scanned.
-- **`routeMatcher(route)`** — Converts a vue-router path (`:id`, `:message?`, `(.*)`) into a `RegExp` that can be tested against a swept path.
-- **`RoutedUnit`** / **`moduleUnit(name)`** / **`routedModules`** / **`shell`** — Model each unit of routable code (module or shell) with its declared routes, the paths its sweep visits, and whether a sweep file exists.
-- **`unsweptRoutes(unit)`** — Returns `[module: path, …]` for every non-exempt route no swept path matches.
-- **`describe('accessibility coverage')`** — Six assertions:
-  1. *Not vacuous* — the parser actually found routes and `supportedLanguages` is non-empty.
-  2. *Every routed module has an a11y sweep file.*
-  3. *Every module route is visited by its sweep.*
-  4. *Every shell route is visited by the shell sweep.*
-  5. *No swept path is dead* (reverse direction: a sweep shouldn't visit a path no route serves; shell excluded because its catch-all matches everything).
-  6. *No orphaned sweep* (a module with no `routes.ts` should not retain an `a11y.cy.ts`).
+- `EXEMPT`: set of route `path:` strings that are redirects or containers (`logout`, `helpdesk`, `/`, `/:locale`, the catch-alls, `/oauth/callback`). Each has a comment giving the reason. Adding to it means deliberately leaving a route unaudited.
+- `routePathsIn(source)`: extracts every `path: '...'` literal from a route file. It also reads the `(['about', 'faq', ...] as const).map((page) => ...)` list used for the shell's prose pages.
+- `LOCALE_PREFIX`: alternation built from `supportedLanguages` (imported from `@/i18n`), used to recognise locale-prefixed paths in sweeps.
+- `sweptPathsIn(source)`: extracts the quoted locale-prefixed paths a sweep visits, with the locale and any query or hash removed.
+- `routeMatcher(route)`: converts a vue-router path into a `RegExp`. `:param` matches one segment, `:param?` is optional, and `(.*)` matches anything.
+- `RoutedUnit`, `moduleUnit`, `routedModules`, `shell`: describe each module with a `routes.ts`, plus the shell router, as routes, swept paths, and a `hasSweep` flag.
+- `unsweptRoutes(unit)`: returns `unit: route` strings for non-exempt routes that no swept path matches.
+- Test cases:
+  - Non-vacuity guard: some routes are parsed, the shell contains `error/:status/:message?`, and `supportedLanguages` is non-empty.
+  - Every routed module has an `a11y.cy.ts`.
+  - Every module route is swept.
+  - Every shell route is swept.
+  - No swept path is served by no route. This check covers modules only, since the shell's catch-all serves everything.
+  - No orphaned sweep exists in a module that has no `routes.ts`.
 
 ## Relationships
-
-No direct import or runtime interaction with `tests/unit/app/guards/authentications.spec.ts` is visible in this file. The two files share the broader concern of route-level test coverage but do not reference each other.
+No graph neighbors are listed, so no dependency-graph links to other files are recorded. At runtime the spec reads project files from disk (module directories under `src/modules`, the shell router, and the Cypress sweeps) and imports `supportedLanguages` from `@/i18n`. It runs no code from those files; it only parses their text.
 
 ## Notes
-
-- **Static analysis, not E2E.** The test reads `.ts` source with regex. It will break silently if route declarations change syntax (e.g., double quotes, template literals, dynamic `path` values) — the "is not vacuous" guard catches the most obvious regressions (empty parse results), but not all.
-- **`EXEMPT` is a policy list.** Adding a route here is an explicit decision to skip a11y auditing for that path; a reason comment is mandatory by convention.
-- **Layout coverage rides along.** Because layout sweeps run inside the same `a11y.cy.ts` files, a route with no a11y sweep also has no layout check at any viewport.
-- **`supportedLanguages` dependency.** `LOCALE_PREFIX` is derived from `@/i18n`; if that export is empty, the regex alternation degenerates to matching any leading slash (the vacuousness guard asserts this cannot happen).
-- **File-level vs route-level.** The test intentionally checks route-by-route, not merely "does `a11y.cy.ts` exist," because one sweep file can cover multiple routes (e.g., list + detail + edit) and a file-existence check would miss gaps within it.
+- A module counts as a module only if it has a `module.ts`. Modules without `routes.ts` (e.g. `delivery`, `payments`) are intentionally exempt.
+- Matching is route by route, not file by file. A sweep that visits only a list and a create form does not cover `:id` or `:id/edit`.
+- The parsing is regex-based. A refactor that respells route declarations could make the parser miss routes, which is why the non-vacuity test exists.
+- The dead-path check builds its failure message with a hardcoded `/en/` prefix.
+- Failure messages are lists (`module: path`) so the offending routes are named directly.
+- The header notes that the layout checks documented in `docs/build/layout-sweep.md` run inside the same sweeps, so this coverage guarantee applies to them too.

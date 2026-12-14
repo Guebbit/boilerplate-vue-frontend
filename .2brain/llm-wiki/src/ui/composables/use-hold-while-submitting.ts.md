@@ -1,32 +1,28 @@
 ---
 source: src/ui/composables/use-hold-while-submitting.ts
-sha256: 2ad38d064c6ce3a35c9db0abefb8aae4e20413c66ac5f0fb5dac64b387193f3e
-signature: 50a4b4c044ca87725d80b5a66e4a50d94d6f4c10abad2178db5300c214971bf6
-generated_at: 2026-11-10T06:23:42.189996+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2ad38d064c6ce3a35c9db0abefb8aae4e20413c66ac5f0fb5dac64b387193f3e
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T08:29:39.426843+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/composables/use-hold-while-submitting.ts
 
 ## Purpose
-
-Prevents an optimistic-update rollback from overwriting in-progress form input. While a save is in flight the composable freezes the hydration source, so the store's "put the old record back" path cannot clobber what the user typed. A change is only applied to the form once the server confirms it (i.e., the record's content actually differs from the last held value).
+A Vue composable that keeps an edit form's hydration source frozen while a save is in flight. The store's update is optimistic: it patches the record, then restores the old one if the save fails. If that were fed directly to `activateAutoHydrate`, the rollback would overwrite what the user typed. This helper ensures a change the server did not confirm never reaches the form.
 
 ## Key elements
-
-- **`holdWhileSubmitting<T extends object>(busy, source)`** — The sole export. Returns a `ComputedRef<T | undefined>` that:
-  - While `busy` is `true`, returns the last held snapshot unchanged.
-  - When `busy` is `false`, reads `source()` and updates the held value only if it is structurally different from the previous one.
-  - Uses a closure variable `held` (non-reactive) to remember the last accepted snapshot across evaluations.
+- `holdWhileSubmitting<T extends object>(busy, source)`: the only export. Returns a `ComputedRef<T | undefined>` of the latest form data worth hydrating from.
+  - `busy`: a `Readonly<Ref<boolean>>` indicating a save is in flight (documented as `useStructureFormValidation().isSubmitting`).
+  - `source`: a getter that maps the record into the form's shape. It returns `undefined` until the record is loaded.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+No graph neighbors. The doc comments reference `activateAutoHydrate` (the intended consumer of the returned ref) and `useStructureFormValidation().isSubmitting` (the intended `busy` input). Neither is imported here. The only import is `computed` and the `ComputedRef`/`Ref` types from `vue`.
 
 ## Notes
-
-- **Equality check uses `JSON.stringify`**, not `===` or `Object.is`. The store creates a new object identity on every patch *and* on every rollback, so reference comparison would incorrectly treat a rolled-back save as a change. The stringify comparison treats "same content, new object" as a no-op.
-- **`held` is plain mutable state in a closure**, not a `ref`. It survives recomputations but is invisible to Vue's reactivity system; only the `computed`'s return value is reactive.
-- **Naming mismatch:** the file follows the `use-*` file convention, but the exported symbol is `holdWhileSubmitting` (no `use` prefix). Import by the actual symbol name.
-- **`@module` JSDoc tag** signals consumers should import via a namespace or the single named export; no default export is provided.
-- The `source` parameter is a zero-arg function (not a `Ref`), giving callers flexibility to read from a store, a computed, or a plain getter without an extra reactive wrapper.
+- While `busy` is true, the computed returns the last held value and does not call `source`.
+- When not busy, it compares `JSON.stringify(next)` with `JSON.stringify(held)`. The held object is replaced only when they differ. The record's identity changes on every patch and rollback, so the comparison is structural.
+- A rolled-back save restores the old content. The same object is returned, so no hydration fires.
+- A saved record has new content, so a new object is returned. Hydration fires, and that data becomes the form's new baseline.
+- `held` is plain closure state, so each call keeps its own independent held value.
+- Equality via `JSON.stringify` depends on key order and ignores non-JSON values such as functions and `undefined` properties.

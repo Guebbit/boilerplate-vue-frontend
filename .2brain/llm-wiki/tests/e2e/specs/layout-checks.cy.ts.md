@@ -1,38 +1,47 @@
 ---
 source: tests/e2e/specs/layout-checks.cy.ts
-sha256: e579a6eb4c02ac1e52b4c22970a4f269abe35b3d1feee101d565c1b1047c4d34
-signature: 3370985baf676c9141a88eea1ae7a4631e4de6c8e52aada46f711cc5d79df03c
-generated_at: 2026-11-10T07:23:35.674115+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 762d2186971b7952ff1b73ff5b2f42f8325afa3cd48fceff4c30da819e80302d
+context_sha256: dd88ecac8ec0304f9c0de2476eee841fa28cc9d18ba4e263eea3f99c95cb019c
+generated_at: 2026-12-14T08:44:36.494537+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/layout-checks.cy.ts
 
 ## Purpose
-
-End-to-end spec that validates the layout-check collector by planting deliberately wrong (and deliberately right-looking) markup into a live page and asserting the checks name exactly the right things. It proves each check can both fire and stay silent, covering overflow, clipped text, covered controls, input font size, overlay fit, text-spacing clipping, scroll-x, and the 44 px comfort tier.
+A Cypress spec that tests the layout checks themselves. It plants deliberately broken (or only superficially suspicious) markup into the `/en` page at the `phone-small` viewport. Each positive case checks that a check names the planted fault. Each negative case checks that a check stays silent on something that only looks wrong. The file's header comment gives the rationale: a check that has never failed has never been shown to work.
 
 ## Key elements
-
-- **`plant(html)`** — appends a `<div id="plant">` wrapper with the given HTML to `document.body` so cases have a stable handle.
-- **`findingsOf(checks, extra?)`** — thin wrapper around `collectLayoutFindings`; accepts an optional `narrow` flag and a `mode` (`'normal'` | `'text-spacing'`) forwarded to the collector.
-- **`about(findings, fragment)`** — filters a findings array to those whose `selector` contains the given substring.
-- **`describe('catch what is wrong')`** — positive assertions: overflow, clipped text, covered button, unreachable control in a scrollable row, input font below 16 px (narrow vs. desktop), open drawer off-screen, and line clipping only under simulated text-spacing.
-- **`describe('say nothing about what only looks wrong')`** — negative assertions: screen-reader-only spans, `aria-hidden` boxes, skip links, closed Vuetify drawers, ellipsis text, and intentional horizontal scrollers must not trigger false positives (scroll-x fires at `advisory` severity only).
-- **`describe('the comfort tier')`** — verifies `cy.checkTargetComfort` rejects a pair of 30 px buttons 2 px apart, expecting the failure message to reference the WCAG 2.5.8 criterion.
-- **`describe('the seams the sweep stands on')`** — sanity-checks `applyViewport` (phone dimensions 390×844) and `switchToDarkTheme` (phone drawer path and desktop bar path both produce `v-theme--dark`).
+- `plant(html)`: appends a `div#plant` holding the given markup to `document.body`.
+- `findingsOf(checks, extra)`: runs `collectLayoutFindings` on the current window. `extra` accepts `narrow` and `mode` (`'normal'` or `'text-spacing'`).
+- `focusFindings()`: runs `collectFocusFindings` on the current window to walk the first Tab stops.
+- `about(findings, fragment)`: filters findings to those whose `selector` contains `fragment`.
+- `beforeEach`: visits `/en`, waits for an `h1`, then calls `applyViewport('phone-small')`.
+- `describe('catch what is wrong')` cases:
+  - `overflow`: an element wider than the screen, reported as blocking with `> viewport` in the detail.
+  - `raw-text`: `NaN` and message keys are flagged, with the key blocking. `<code>`, `translate="no"` ids and domains are not.
+  - `clipped`: text cut off by a fixed width is blocking. A separate case shows a line is cut only under text spacing, using an injected stylesheet.
+  - `covered`:
+    - a button under a fixed bar names the covering element.
+    - a control hidden inside an unscrollable box is called "unreachable", and the box's `scrollLeft` stays 0 afterwards.
+  - `input-font`: a field under 16px is flagged only when `narrow: true`.
+  - `overlay-fit`: an open `v-navigation-drawer` wider than the screen is flagged.
+- `describe('say nothing about what only looks wrong')` cases:
+  - screen-reader-only spans, `aria-hidden` boxes, skip links and closed drawers produce no findings.
+  - a control past the edge of a scrollable box gets no `covered` finding, and the box's `scrollTop` is left at 0.
+  - ellipsis text is ignored, and an intentionally scrolling table yields only an `advisory` `scroll-x` finding.
+- `describe('the focus walk')`: uses `tabindex="1"` so the planted field is first in Tab order.
+  - `focus-obscured` is blocking, with "entirely hidden by" and the bar's name, when a sticky bar fully covers the field.
+  - `focus-obscured` is only advisory when the bar covers half of the field.
+  - A further case on a focused control that draws no focus indicator begins here, and its content is not shown.
 
 ## Relationships
-
-- **`scripts/e2e/layout-findings.ts`** — source of the `LayoutCheckId` and `LayoutFinding` types used throughout the spec.
-- **`tests/support/e2e/layout-checks.ts`** — provides `collectLayoutFindings`, the function under test; every positive/negative case calls it via `findingsOf`.
-- **`tests/support/e2e/apply-viewport.ts`** — provides `applyViewport`, called in `beforeEach` (phone-small) and in the seams suite to switch between phone and desktop sizes.
-- **`tests/support/e2e/sweep-state.ts`** — provides `switchToDarkTheme`, exercised in the seams suite to confirm the dark-theme toggle works on both phone and desktop.
+- `scripts/e2e/layout-findings.ts`: supplies the `LayoutCheckId` and `LayoutFinding` types, imported as types only.
+- `tests/support/e2e/layout-checks.ts`: supplies `collectLayoutFindings` and `collectFocusFindings`, the code under test.
+- `tests/support/e2e/apply-viewport.ts`: supplies `applyViewport`, which sets the `phone-small` viewport in `beforeEach`.
+- `tests/support/e2e/sweep-state.ts`: `switchToDarkTheme` is imported from here. Its use is not visible in the shown portion of the file.
 
 ## Notes
-
-- **Comfort-tier failure path:** `cy.checkTargetComfort` throws inside axe's async callback, which Cypress reports as an uncaught rejection rather than a failed command. The test registers handlers on both `cy.on('fail')` and `cy.on('uncaught:exception')` and uses a `done()` callback to bridge the two paths; a successful call is treated as a test failure.
-- **`narrow` flag semantics:** `narrow: true` models a phone viewport for the `input-font` check (flags < 16 px); `narrow: false` models desktop (same markup is acceptable).
-- **Text-spacing simulation:** the spec injects a `<style>` rule (`line-height: 1.5 !important; letter-spacing: 0.12em !important`) *before* re-running the clipped check with `mode: 'text-spacing'`, mimicking a user's browser accessibility setting rather than relying on the `mode` flag alone.
-- **Visit target:** all cases run against `/en` and gate on `h1` existing before planting.
-- **`requires-module: none`** — the file declares no special runtime module dependency.
+- The file starts with `// requires-module: none`.
+- Assertions rely on `data-test` attributes planted in the fixtures, and `about` matches on selector fragments such as `plant-wide`.
+- Several cases also assert that the collector leaves the page unchanged. They check that scroll offsets stay at 0 after the check runs.

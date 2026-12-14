@@ -1,34 +1,32 @@
 ---
 source: tests/unit/scripts/contracts/shared-rules-render.spec.ts
-sha256: 928c0188d86b9269b6d7cbc28d4585e37b6ed5ff9a444f52470be302ade00810
-signature: e0c1618a48f97be3cdd4728ca0b6ea8af10d2bbc48d80a441bd605b1704b45dc
-generated_at: 2026-11-10T08:13:10.903302+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 928c0188d86b9269b6d7cbc28d4585e37b6ed5ff9a444f52470be302ade00810
+context_sha256: d3ec0c195712742b8792b2466bc7658e28c12cf8aa84bfdc16335d04278c478b
+generated_at: 2026-12-14T09:15:43.163249+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/contracts/shared-rules-render.spec.ts
 
 ## Purpose
-
-Unit tests for the pure rendering half of the shared-rules generator. Verifies that `deriveKey` produces stable identifiers and that `renderGenerated` emits correct TypeScript output (header, keyed-list objects, verbatim dumps) for both export shapes defined by `GenerateSpec`.
+Vitest unit tests for the pure rendering half of the shared-rules generator (`scripts/contracts/shared-rules/render.ts`). They check that the two export shapes, `keyed-list` and `verbatim`, produce the expected generated TypeScript text, and that bad input is rejected.
 
 ## Key elements
-
-- **`spec`** (module-level const) — a minimal `GenerateSpec` with one `keyed-list` export (`names`) and one `verbatim` export (`limits`), used as the fixture for all `renderGenerated` tests.
-- **`describe('deriveKey')`** — single assertion: dot-separated keys are uppercased and dots become underscores.
-- **`describe('renderGenerated')`** — renders once into a shared `output` string, then asserts:
-  - The do-not-edit header names the source file and the `npm run regenerate` command.
-  - Keyed-list entries get per-key JSDoc docblocks (including multi-line descriptions) and are wrapped in `as const`.
-  - Verbatim fields are emitted as parsed data with integer digit-grouping (`300_000`) and string quoting preserved.
-  - A missing field throws an error naming the absent field.
-  - Two input values that derive the same key (`a.b` vs `a_b`) are rejected.
+- `spec` — a `GenerateSpec` fixture with a placeholder output path and two exports: `names` (`keyed-list`) and `limits` (`verbatim`).
+- `describe('deriveKey')` — checks that `deriveKey('security.api_key.revoked')` returns `SECURITY_API_KEY_REVOKED`, i.e. uppercased with dots turned into underscores.
+- `describe('renderGenerated')` — calls `renderGenerated` once with a placeholder source name, the `spec` fixture and inline data, then asserts on the output string:
+  - The header names the source in a do-not-edit notice that mentions `npm run regenerate`.
+  - A keyed list becomes an `as const` object. A one-line description gets a single-line docblock (`/** First. */`). A multi-line description gets a multi-line docblock. Keys come from `deriveKey` (`A_B: "a.b"`).
+  - A verbatim field is dumped as `export const limits = {…}`. Long integers are grouped with underscores (`300_000`). Strings are left alone (`"x 12345"` is not regrouped).
+  - A missing field throws an error matching `` `limits` ``.
+  - Two values that derive the same key (`a.b` and `a_b`) throw an error matching `same key`.
 
 ## Relationships
-
-- **`scripts/contracts/shared-rules/render.ts`** — the module under test; provides `deriveKey` and `renderGenerated`.
-- **`scripts/contracts/shared-rules/generate-spec.ts`** — source of the `GenerateSpec` type used to type the fixture.
+- Imports `deriveKey` and `renderGenerated` from `scripts/contracts/shared-rules/render.ts`, the code under test.
+- Imports the `GenerateSpec` type from `scripts/contracts/shared-rules/generate-spec.ts` to type the fixture. This is a type-only import.
+- The header comment says the shapes match what the backend's renderer writes.
 
 ## Notes
-
-- `output` is computed once at the `describe` level and shared across all `renderGenerated` assertions; mutation-style error tests call `renderGenerated` fresh and assert via `.toThrow`.
-- The duplicate-key test uses `limits: {}` as a no-op placeholder to satisfy the `verbatim` export requirement in the spec.
+- Tests only the pure rendering functions. No files are read or written.
+- The output path and source name in the fixtures are placeholders, not real files.
+- Assertions are substring checks (`toContain`) on the output, including exact whitespace such as the 4-space indent and `\n     * ` docblock lines. Formatting changes in `render.ts` will break them.

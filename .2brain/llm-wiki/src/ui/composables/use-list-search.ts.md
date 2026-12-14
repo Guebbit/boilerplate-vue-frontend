@@ -1,25 +1,32 @@
 ---
 source: src/ui/composables/use-list-search.ts
-sha256: 3b5505ecbfe6177a59c1a935ee79bd1bc91e1d16d665c08fb4846c94d0fcf66a
-signature: 880aa0d16f958bb09ae82a2c9c181d3c3b3b8584586529f246a520a43578bdee
-generated_at: 2026-11-10T06:24:02.688145+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 724fc8b851fac4e4f7bdf3da5e4611ca1a0c648600b803e83e298f5abcb2417b
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T08:30:01.145618+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/composables/use-list-search.ts
 
 ## Purpose
-A single Vue composable that provides the two handlers every filtered list page needs — apply current filters and clear all filters. It exists to replace the same four-line snippet that was duplicated across five list pages.
+Provides the two handlers every filtered list page needs: apply the current filters (restarting from page 1) and clear all filters. It exists so the five list pages that each carried the same few lines share one implementation.
 
 ## Key elements
-- **`ListSearchOptions<TFilters>`** (interface) — the contract a list page must supply: a `filters` ref, a `page` ref (1-based), a `search()` trigger, and an optional `onApplied` callback (used by `useListUrlState().sync` to keep the URL in step).
-- **`ListSearchHandlers`** (interface) — the two functions returned: `handleSearch` (apply filters, restart from page 1) and `handleReset` (clear all filters, reload page 1 from the API).
-- **`useListSearch<TFilters>`** (function) — builds and returns the `ListSearchHandlers`. `handleSearch` sets `page` to 1, calls `onApplied`, then `search()`. `handleReset` sets `filters` to `{}`, sets `page` to 1, calls `onApplied`, then `search(true)` to bypass the cache.
+- `useListSearch(options)`: generic factory (`TFilters extends object`) that returns `{ handleSearch, handleReset }`.
+- `ListSearchOptions<TFilters>`: input contract.
+  - `filters`: the store's live filters ref, typed `Ref<TFilters> & Ref<AllOptional<TFilters>>`.
+  - `page`: the store's 1-based current page ref.
+  - `search(force?)`: the store's search trigger. `true` forces a fetch past the cache.
+  - `onApplied?`: optional hook called after filters/page change and before the search, e.g. to sync the URL via `useListUrlState().sync`.
+- `ListSearchHandlers`: the return type.
+  - `handleSearch`: sets `page` to 1, calls `onApplied`, then calls `search()`.
+  - `handleReset`: sets `filters` to `{}`, sets `page` to 1, calls `onApplied`, then calls `search(true)`.
 
 ## Relationships
-No graph neighbors recorded. The composable is consumed by individual list pages (referenced in its module docstring) and expects the caller to wire in their own store refs and URL-sync callback.
+No graph neighbors. The file is self-contained: consuming list pages pass in their store's refs and search function.
 
 ## Notes
-- `TFilters` is expected to be a fully-optional object shape, so `{}` is assignable. The `as TFilters` cast in `handleReset` relies on that invariant; if a page's filter type has required fields, the cast will hide a real type error.
-- `handleReset` passes `true` to `search()` to force a network fetch past the cache; `handleSearch` does not — it relies on the filter change itself to invalidate the cache.
-- `onApplied` is called *before* the search resolves, so any URL sync happens while the fetch is still in flight.
+- `handleSearch` runs a normal search, which may use the cache. `handleReset` always forces a fetch.
+- `TFilters` must have all-optional fields, enforced through the `AllOptional` intersection on `filters`, because reset writes `{}`.
+- Inside `handleReset`, the filters ref is re-typed as `Ref<Partial<TFilters>>` so the `{}` assignment is type-checked.
+- Both handlers return the promise from `search`, so callers can await the page load.

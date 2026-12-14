@@ -1,34 +1,42 @@
 ---
 source: tests/unit/ui/data-table.spec.ts
-sha256: 6d14664da343d9b7b2fd88bcb92eb4b2f591e7fefb68c97479bb9c794cfb3d2c
-signature: 60d6c3deb0f5bc2cb4f5381eef05af6b7c03b55c13effc416c3262070ca13f42
-generated_at: 2026-11-10T08:24:23.289915+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:26:31.334494+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/data-table.spec.ts
 
 ## Purpose
-
-Unit tests for the `DataTable.vue` organism, verifying the accessibility and interaction guarantees that consuming list pages (products, orders, users) rely on without asserting them themselves: region naming, conditional sortability, keyboard-reachable row selection, server-vs-client sort semantics, and loading-state visuals.
+Unit tests for `DataTable.vue` (`src/ui/organisms/DataTable.vue`), covering the accessible behavior that list pages rely on without re-checking it: the table has a name, headers are not sortable unless a caller opted in, and selectable rows are keyboard-reachable.
 
 ## Key elements
-
-- **`mountTable`** – Shared factory that mounts `DataTable` with a default set of `headers`, `items`, and `caption`, plus a Vuetify + i18n plugin pair. Accepts extra `props` and `attrs` for per-test overrides.
-- **`selectable` / `sortBound`** – Stub listener objects (`onUpdate:modelValue`, `onUpdate:sortBy`) that simulate a parent binding a `v-model`, letting tests assert the table's opt-in behavior without a real parent.
-- **`describe('DataTable — the name and the busy flag')`** – Asserts the `role="region"` wrapper carries `aria-label` from `caption` and `aria-busy="true"` when `loading` is set.
-- **`describe('DataTable — the headers')`** – Verifies headers stay inert (no sortable class, no `tabindex`) unless a sort model is bound; synthetic headers remain inert even when sort is bound; Vuetify's own localized loading text renders rather than a hard-coded default.
-- **`describe('DataTable — server sort')`** – Confirms only columns listed in `serverSortKeys` become sortable; server-sorted rows are rendered in the order the API supplied (no client re-sort); without `serverSortKeys` the component sorts locally.
-- **`describe('DataTable — keyboard selection')`** – Rows are outside tab order without a `v-model`; with one, Enter/Space trigger `update:modelValue`; keys pressed inside row-embedded controls (e.g. an actions button) do not bubble to selection; selected rows carry `aria-selected="true"`.
-- **`describe('DataTable — header options and loading')`** – Checks `fixed: 'start'` applies Vuetify's fixed-column class to both `th` and `td`; the `v-table--fixed-header` class is present while loading.
+- `Row`, `headers`, `items` — fixtures: a `name` data column plus a synthetic `actions` column, and two rows (`a`/Alpha, `b`/Beta).
+- `selectable` — `{ 'onUpdate:modelValue': () => {} }`. Passing this listener is how the table detects that selection is bound.
+- `sortBound` — `{ 'onUpdate:sortBy': () => {} }`. Passing this listener is how the table detects that sorting is bound.
+- `mountTable(props, attributes)` — mounts `DataTable` with default headers, items and `caption: 'Things'`, using the `vuetify` and `i18n` plugins. It casts headers to `CoreDataTableHeader<object>[]` because the generic component's mount signature only accepts `object`.
+- Test groups:
+  - **Name and busy flag**: the `role=region` element gets `aria-label` from `caption`. `aria-busy` is `"true"` only while `loading`.
+  - **Headers**:
+    - Headers are inert (no sortable class, no `tabindex`) without a sort listener.
+    - With one, field columns become sortable (`tabindex="0"`) and synthetic columns stay inert.
+    - With no rows, loading and no-data text come from Vuetify's translator. The no-data case is checked under the `it` locale, and the locale is reset to `en` in `afterEach`.
+  - **Server sort**:
+    - Only the columns listed in `serverSortKeys` are sortable.
+    - Rows are not reordered when `serverSortKeys` is given.
+    - Without `serverSortKeys`, sorting is client-side.
+  - **Keyboard selection**:
+    - Without a `v-model` listener, rows have no `tabindex` or `aria-selected`.
+    - With one, rows get `tabindex="0"`, and Enter or Space emits `update:modelValue` with the row id.
+    - Keys pressed inside a control in a row, such as a button in the `item.actions` slot, are ignored.
+    - `aria-selected` is `"true"` on the row matching `modelValue`.
+  - **Header options and loading**: a `fixed: 'start'` header puts the fixed-column class on its `th` and `td`. The table uses the `v-table--fixed-header` class while loading.
 
 ## Relationships
-
-- **`tests/support/unit/mounted-vm.ts`** – Provides `nextRenderTick`, used in the "marks the selected row" test to flush a Vue re-render before asserting `aria-selected`.
+- Imports `nextRenderTick` from `tests/support/unit/mounted-vm.ts` and awaits it after mounting with `modelValue: 'b'`, before asserting the selected row's `aria-selected`.
+- Also depends on `DataTable.vue`, the `CoreDataTableHeader` type, `@/ui/vuetify`, and `@/i18n`; these are not among its listed graph neighbors.
 
 ## Notes
-
-- The file intentionally does **not** assert exact English loading text; it only checks that *something* renders, so the test stays locale-agnostic and doesn't restate Vuetify's copy.
-- `selectable` and `sortBound` carry `eslint-disable` comments because their key names (`onUpdate:modelValue`) are Vue's own convention and can't follow the project's naming rule.
-- The `headers` array is cast to `CoreDataTableHeader<object>[]` at the `mountTable` boundary because the component's generic mount signature widens to `object`; the template itself enforces the row type.
-- The server-sort "does not reorder" test pre-seeds rows in the *server's* order (Beta before Alpha) so a failing client-side sort would be caught by the assertion.
+- Sortability and selectability are inferred from the presence of `onUpdate:sortBy` and `onUpdate:modelValue` listeners, so tests must pass them via `attrs`, not only as props.
+- Tests read Vuetify's own text through `vuetify.locale.t(...)` rather than hard-coding copy. They also assert that the old hard-coded defaults ("Loading...", "No data available") are gone.
+- Rows are located with `[data-test=list-row]`.
+- The inner-control keydown test mounts `DataTable` directly instead of through `mountTable`, because it needs a slot.

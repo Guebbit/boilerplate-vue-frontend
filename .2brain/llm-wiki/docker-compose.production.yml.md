@@ -1,36 +1,50 @@
 ---
 source: docker-compose.production.yml
-sha256: 4d5e3179dac7f8d6b51b4ffeed0adac0c525087da0812b34c9b94d6a9671cce4
-signature: 4d5e3179dac7f8d6b51b4ffeed0adac0c525087da0812b34c9b94d6a9671cce4
-generated_at: 2026-11-10T02:13:56.152144+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 934ee5e5577224753288be06e758d0497ae320d1c03ee58def57daf9b9538d2c
+context_sha256: 165ffe42c0432b513d921fe7a32fabdf41dc6d9cd9712383c7bc298161bca9e4
+generated_at: 2026-12-14T07:34:11.667444+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # docker-compose.production.yml
 
 ## Purpose
 
-Defines the production deployment stack for the frontend: it builds a static bundle via `docker/Dockerfile.production` and serves it with nginx. It is the counterpart to `docker-compose.yml` (development, Vite dev server + bind mounts) and is intended to be run with `docker compose -f docker-compose.production.yml up -d --build`.
+Compose file for the production frontend stack. Unlike `docker-compose.yml` (the development stack, which bind-mounts the working tree and runs the Vite dev server), this builds the static bundle and serves it with nginx. One image is built, and runtime configuration is supplied when the container starts.
+
+Usage:
+```
+docker compose -f docker-compose.production.yml up -d --build
+docker compose -f docker-compose.production.yml logs -f frontend
+```
 
 ## Key elements
 
-- **`services.frontend`** — the single service in the file. Builds from `docker/Dockerfile.production` with one build arg (`VITE_APP_BASE_URL`) and exposes port `80` on loopback only.
-- **Build args vs. environment** — `VITE_APP_BASE_URL` is the *only* build-time arg (baked into asset URLs by Vite). Every other `VITE_*` value is passed as a runtime `environment:` entry, consumed at container start by scripts in `docker/docker-entrypoint.d/` which write them into a config file. Changing them requires only `up -d`, not a rebuild.
-- **`VITE_API_URL`** — marked required via the `${VITE_API_URL:?set VITE_API_URL}` syntax; container start fails if it is absent.
-- **Optional runtime knobs** — log level, Axios timeout, max upload bytes, cart stock polling, Faro/Umami telemetry, `security.txt` fields, and `VITE_ROBOTS_INDEX`. All default to empty or off, disabling the feature entirely.
-- **`restart: unless-stopped`** — keeps the container alive across host restarts without forcing it.
-- **Port binding** — `127.0.0.1:${FRONTEND_PORT:-8080}:80`. Loopback only; TLS termination is expected at an external reverse proxy (auth cookies must not cross a plain-HTTP hop).
+- **`frontend` service**: the only service. It is built from the repo root using a production Dockerfile.
+- **Build arg `VITE_APP_BASE_URL`** (default `/`): the only build-time value, because Vite bakes it into asset URLs. Changing it requires a rebuild.
+- **`environment:` block**: all other `VITE_*` settings, written into a generated `config.js` at each container start by an entrypoint script directory. Changing them needs only `up -d`.
+  - `VITE_API_URL` is required (`:?` syntax), so compose fails if it is unset.
+  - Defaults: locales `en`, log level `warn`, axios timeout `30000`, max upload `5242880` bytes.
+  - Optional telemetry: Faro (`VITE_FARO_*`, with app name `frontend` and environment `production` as defaults), Umami (`VITE_UMAMI_*`) and `VITE_TOURS_ENABLED`. An unset value disables the integration.
+  - `VITE_SECURITY_CONTACT`, `VITE_SECURITY_EXPIRES` and `VITE_SECURITY_POLICY_URL` feed `/.well-known/security.txt`. It is published only when both CONTACT and EXPIRES are set.
+  - `VITE_ROBOTS_INDEX` and `VITE_SITEMAP_URL` control search indexing. Indexing is off unless `VITE_ROBOTS_INDEX` is `true`.
+- **Hardening**:
+  - `read_only: true`
+  - `cap_drop: [ALL]`
+  - `no-new-privileges:true`
+  - A `/tmp` tmpfs (16m, `noexec,nosuid`, mode 1777) for nginx pid and temp files and for the runtime directory where the entrypoint writes its generated config.
+  - The image runs as uid 101 (`nginx-unprivileged`).
+- **`restart: unless-stopped`**
+- **Port mapping**: `127.0.0.1:${FRONTEND_PORT:-8080}:8080`.
 
 ## Relationships
 
-- **`docker-compose.yml`** — the development stack. Same repository, same `frontend` service name, but bind-mounts the source tree and runs the Vite dev server instead of nginx. They are never run simultaneously in the same compose project.
-- **`docker/Dockerfile.production`** — the Dockerfile this file builds against. Contains the long-form note explaining the "one image, configured at start" strategy.
-- **`docker/docker-entrypoint.d/`** — shell scripts executed by the nginx entrypoint at every container start. They read the `environment:` values and write them into the runtime config, which is the mechanism that makes reconfiguration possible without a rebuild.
-- **`README.md`** — top-level project documentation; this file is the entry point for production build/deploy instructions referenced there.
+- **`docker-compose.yml`**: the development counterpart. The two are alternative stacks, and this file's header contrasts them.
+- **API repository**: connected only through `VITE_API_URL`. The API is deliberately not a service here, so the two deploy independently. For a local rehearsal, start the API's own `docker-compose.production.yml` first, then build this with `VITE_API_URL=http://localhost:3000`.
 
 ## Notes
 
-- **API is intentionally absent.** The API lives in a separate repository with its own compose file. Do *not* add an `api` service here; it would couple two independent deployments and hide version skew. The only link is `VITE_API_URL` + the OpenAPI contract.
-- **Deployment rehearsal.** To simulate a real deploy locally, start the API's own `docker-compose.production.yml` first, *then* build this file with `VITE_API_URL=http://localhost:3000`. The order matters.
-- **`.env` file.** Compose auto-interpolates a `.env` file placed beside this one. No `env_file:` directive is used; all variables are injected via `environment:` with `${VAR:-default}` or `${VAR:?error}` syntax.
-- **`VITE_APP_LOG_LEVEL`** defaults to `warn` here (vs. the development default), because browser console output is user-facing in production.
+- Values come from a `.env` file beside this file or from the shell environment.
+- The port is bound to loopback only. TLS must be terminated by a reverse proxy in front, because the API sets authentication cookies that must not cross plain HTTP.
+- The container port is 8080 because uid 101 cannot bind ports below 1024.
+- The file does not mention `README.md`, `SECURITY.md`, `index.html` or `github/workflows/ci.yml`. The `security.txt` variables are the only visible security-policy link.

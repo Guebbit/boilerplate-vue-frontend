@@ -1,35 +1,30 @@
 ---
 source: src/infrastructure/http/client.ts
-sha256: 5c9aea5f450c1fe4a4754d32c865b8da2054fb9358b47a9b0a8dfa99e1f5084f
-signature: 7cd870313e32575c907c6cc74b94e3ebae0949f97e2e25371904bc2e0dac23af
-generated_at: 2026-11-10T03:02:45.214356+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 13dd4b68a472b6b97a2b4344321f92fad76edac89d806e004eb890e1eba70de9
+context_sha256: 401440a07012a004de6a9e207f41f17136f549c56b1e133de4591ad8d2dc6d2d
+generated_at: 2026-12-14T08:08:14.622854+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/http/client.ts
 
 ## Purpose
-
-The leaf node of the HTTP tier: a single, pre-configured axios instance that every API client in the app goes through. It exists as a dedicated, import-safe module so that higher-level wiring (interceptors, error handling) in `index.ts` never risks a circular import back into this file.
+Defines and exports the single shared axios instance used by every generated API client. It is a configured but inert leaf of the http tier: it has no interceptors and imports nothing from this app, so importing it can never re-enter `index.ts` during module evaluation. Interceptors are attached elsewhere.
 
 ## Key elements
-
-- **`instance`** (exported) — the shared axios instance. Configured with:
-  - `Accept: application/json, application/problem+json` and a JSON `Content-Type` header.
-  - `withCredentials: true` — carries the httpOnly refresh cookie so the refresh flow works without JS-readable tokens.
-  - `timeout` resolved from `runtimeValue('AXIOS_TIMEOUT')` → `VITE_AXIOS_TIMEOUT` → `'10000'` (ms).
-  - `baseURL` set from `readApiUrl()`; absolute URLs bypass it. The e2e shard runner injects `window.__APP_CONFIG.API_URL` before boot to override this per-shard.
+- **`instance`**: the shared `axiosClient.create(...)` instance, configured with:
+  - `Accept: 'application/json, application/problem+json'` (success is JSON, refusals are RFC 9457 problem documents) and `Content-Type: 'application/json; charset=utf-8'`.
+  - `withCredentials: true`, which carries the httpOnly refresh cookie so the refresh flow works without the token being readable from JS.
+  - `paramsSerializer: { indexes: null }`, so array params serialize as `?id=a&id=b` instead of axios' default `?id[]=a&id[]=b`. This matches the OpenAPI contract (`style: form, explode: true`), and the backend rejects `id[]` as an unknown field.
+  - `timeout`: parsed from `runtimeValue('AXIOS_TIMEOUT')`, falling back to `import.meta.env.VITE_AXIOS_TIMEOUT`, then `'10000'` ms.
+- **`instance.defaults.baseURL`**: set to `readApiUrl()` right after creation. It prefixes every relative call, and absolute URLs ignore it.
 
 ## Relationships
-
-- **`src/infrastructure/http/index.ts`** — Imports `instance` and attaches interceptors onto it. This file deliberately imports nothing from `index.ts` to stay the evaluation leaf.
-- **`src/infrastructure/http/refresh.ts`** — The refresh flow depends on `instance`'s `withCredentials: true` to receive the httpOnly refresh cookie on every request.
-- **`src/infrastructure/http/keepalive.ts`** / **`src/infrastructure/http/step-up.ts`** — Graph neighbors that consume `instance` for their outbound HTTP calls.
-- **`@/infrastructure/runtime-config`** — Provides `readApiUrl` and `runtimeValue` used during instance setup.
+- Imports `readApiUrl` and `runtimeValue` from `@/infrastructure/runtime-config`, the only app dependency.
+- Per the module doc, `index.ts` wires the interceptors onto this instance.
+- `install.ts` and `step-up.ts` are graph neighbors in the same http tier. The file itself shows no direct interaction with them.
 
 ## Notes
-
-- This file must **never** import from `index.ts` or any other module in the http tier; doing so would re-enter `index.ts` mid-evaluation and break interceptor wiring.
-- The `Accept` header includes `application/problem+json` (RFC 9457) so axios can parse structured error responses without a separate content-type check.
-- Timeout resolution is a three-level fallback chain; the first non-empty value wins. All three are string-parsed with `Number.parseInt`.
-- `baseURL` is set **after** creation (not in the config object) because `readApiUrl()` may read a runtime-injected global that is not yet available at `create()` time.
+- Keep this file free of app imports, since that is what keeps it a safe leaf.
+- `baseURL` comes from runtime config rather than being baked into the bundle. The e2e shard runner sets `window.__APP_CONFIG.API_URL` before boot because each shard has its own demo backend and one build cannot hold four URLs. Outside e2e, a running container's `config.js` overrides it the same way.
+- The timeout is read once at module load.

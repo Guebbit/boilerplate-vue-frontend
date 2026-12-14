@@ -1,34 +1,34 @@
 ---
 source: tests/unit/app/guards/authentications-restore.spec.ts
-sha256: 649920d109ee6c92edf0cc03bc3d39283305cefcd87679b674a3da26a4083eb9
-signature: 13234ba6527256335156cd72bc536ea40dc545208ac806c5eb9301a9db36cdd6
-generated_at: 2026-11-10T07:45:36.325075+00:00
-model: ollama:qwen3.8:27b
+source_sha256: bc6886067c59aea227a24c370473050153ab1a3e693e74c5347005223a15aa1a
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T08:56:07.272059+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/guards/authentications-restore.spec.ts
 
 ## Purpose
-
-Unit tests for `tryRestoreAuth`, the Vue Router guard that rehydrates a visitor's session from the `isAuth` cookie before `enforceRouteAccess` runs. It verifies the guard's call ordering into the session store, its short-circuit logic (guest vs. returning visitor vs. already-authenticated), and its "always resolve, never redirect" contract so a failure never strands the visitor on a blank page.
+Unit spec for the `tryRestoreAuth` guard in `@/app/guards/authentications`. The guard runs on every navigation, before `enforceRouteAccess` reads `isAuth`, and asks the session credential to restore a returning visitor's session. Its contract is "always resolve, never redirect": a rejection would abort the router navigation and leave a blank page, so the failure paths assert a resolved promise. What `restore` does internally is covered by the account module's own credential spec (`src/modules/<name>/tests/credential.spec.ts`), not here.
 
 ## Key elements
-
-- **`sessionStore`** – module-level mock double exposing `hasSession`, `viewer`, `loadSessionMode`, `restoreFromCookies`, `loadViewer`. Used to assert *call order* and *skipping*, not just boolean outcomes.
-- **`getCookieMock`** – typed via `vi.fn<typeof getCookie>()` so the factory return is properly typed rather than falling back to `vi.fn()`'s untyped default.
-- **`vi.mock` blocks** – stub out `@/infrastructure/session`, `@guebbit/js-toolkit`, `@guebbit/vue-toolkit`, `pinia` (`storeToRefs` → `{ isAuth: { value: false } }`), and `@/i18n`.
-- **`describe('a guest with no isAuth cookie')`** – asserts no store actions are called at all.
-- **`describe('a returning visitor holding the isAuth cookie')`** – asserts ordering (`loadSessionMode` → `restoreFromCookies` → `loadViewer`), cookie name, skip-when-no-session-after-restore, and resolve-instead-of-reject for each failure path.
-- **`describe('a visitor whose session is already held')`** – asserts `restoreFromCookies` is skipped but `loadViewer` still fires when `viewer` is undefined; asserts `loadViewer` is *not* re-called when `viewer` is already set (per-navigation perf guard).
-- **`describe('the value handed back to the router')`** – asserts the guard resolves `undefined` (vue-router "proceed"), not a user record that the guard chain might misread as a redirect target.
+- `restore`: a `vi.fn` standing in for the credential's `restore()`. It resolves `undefined` by default, and each test overrides that as needed.
+- `registered`: a `vi.hoisted` holder for the credential the mocked session registry returns. It is `{ restore }` by default, or `undefined` for the no-credential case.
+- Module mocks:
+  - `@/infrastructure/session`: `useSessionStore` returns `{}`, and `sessionCredential` returns `registered.value`.
+  - `@guebbit/vue-toolkit`: `useNotificationsStore` returns a stub with `addMessage`.
+  - `pinia`: `storeToRefs` returns `isAuth` as `false`.
+  - `@/i18n`: `translate` returns the key it receives.
+- `beforeEach`: clears mocks, resets `restore` to resolve `undefined`, and re-registers the credential.
+- Test cases in `describe('tryRestoreAuth')`:
+  - It calls `restore` on every navigation (two calls give two restores).
+  - It resolves to `undefined` when no credential is registered.
+  - It resolves instead of rejecting when `restore` rejects (`new Error('401')`).
+  - It resolves to `undefined` even when `restore` answers with a value (`{ id: 'u1' }`), so the router is told "proceed".
 
 ## Relationships
-
-No graph neighbors. The sole import under test is `tryRestoreAuth` from `@/app/guards/authentications`, which is the system under test rather than a peer dependency to document here.
+No graph neighbors are listed. The spec imports only `tryRestoreAuth` from `@/app/guards/authentications` and replaces its collaborators (session registry, notifications store, pinia, i18n) with mocks.
 
 ## Notes
-
-- **Resolve, never reject.** Every failure-path test asserts `.resolves.toBeUndefined()`. A rejection aborts navigation in Vue Router, leaving a blank page—so the guard swallows errors by design.
-- **`beforeEach` mutates store state.** `restoreFromCookies.mockImplementation` sets `sessionStore.hasSession = true` after resolving, simulating the realistic "first half sets up the state the second half reads" flow. Tests that need the "restore produced nothing" case override this in their own `beforeEach` or inline.
-- **Per-navigation cost is a first-class concern.** The "does not reload an already-known viewer" test encodes a past bug where every navigation re-fetched the viewer (two round-trips) even when it was already in the store.
-- **No mode in the double.** `loadSessionMode` is a plain `vi.fn()`; the guard's contract is order and skip logic, not which mode is active. The store is responsible for interpreting the mode internally.
+- The mocked `@/…` modules must be declared before the `tryRestoreAuth` import, so the `vi.mock` calls are placed above it.
+- Tests return promises (no `async`/`await`) and use `resolves` assertions.

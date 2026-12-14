@@ -1,32 +1,47 @@
 ---
 source: tests/unit/infrastructure/utils/forms.spec.ts
-sha256: 1502b80bd5b3f68fbcb7a52466959a7e398759758d7ec319de97074291ea1637
-signature: 1502b80bd5b3f68fbcb7a52466959a7e398759758d7ec319de97074291ea1637
-generated_at: 2026-11-10T08:05:49.018275+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:09:12.907769+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/forms.spec.ts
 
 ## Purpose
-
-Unit tests (Vitest) for the four form-shaping utilities exported from `@/infrastructure/utils/forms.ts`. The suite verifies that raw form values are translated into schema-valid request bodies: empty strings become explicit `null` clears, unchanged fields are dropped against a baseline, nested objects are diffed recursively, and multipart uploads are split from subsequent clear requests.
+Vitest unit tests for the form-body helpers in `src/infrastructure/utils/forms.ts`: `shapeBody`, `toRequestBody`, `uploadThenClear` and `omitNulls`. They pin down how form values are turned into API request bodies, covering clearing fields with `null`, omitting empties, diffing against a loaded record for PATCH, and splitting file uploads from clears.
 
 ## Key elements
-
-- **`shapeBody` (tested)** — Accepts a Zod schema, a raw form object, and an optional baseline. Translates `''` → `null` only when the schema's field type allows a null clear; omits fields the schema doesn't define; diffs against the baseline (treating `''`, `undefined`, `null` as one "empty" value); handles nested objects and arrays (deep comparison); passes through non-schema keys (e.g. `Blob` uploads).
-- **`toRequestBody` (tested)** — Async; loads a named schema from `@api/schemas` by string key, then delegates to `shapeBody`.
-- **`uploadThenClear` (tested)** — Splits a body into a non-null upload payload and a null-bearing clear payload. Sends the upload first; only if it resolves does it send the clear. If the upload rejects, the clear is skipped and the error propagates.
-- **`omitNulls` (tested)** — Removes `null` values from a *whitelist* of keys in a plain object; leaves keys outside the list untouched.
-- **Schema fixtures** — Tests import concrete schemas from `@api/schemas` (`UpdateUserByIdBody`, `CreateWebhookSubscriptionBody`, `CreateLocaleEntryBody`, `UpdateProductByIdBody`, `ReplaceProductByIdBody`) to drive real parse/validation assertions.
+- **Local zod schemas** (test fixtures, not imported from the app, because the rules under test depend on schema shape):
+  - `translated`: a locale-to-nullable-object record.
+  - `patchSchema`: nullable fields, a regex-guarded `locale`, and `website` as a nullable URL.
+  - `createSchema`: nothing in it clears.
+  - `entrySchema`: a field that accepts `''`.
+  - `subscriptionSchema`: an array field.
+- **`shapeBody` tests**:
+  - A cleared field becomes `null` if the schema is nullable, including pattern-guarded fields like `locale`.
+  - An emptied field with no clear spelling is omitted.
+  - `''` is kept where the schema accepts it.
+  - Undefined keys are never emitted.
+  - Keys unknown to the schema pass through unchanged (a `Blob` is returned by identity).
+  - The output passes `safeParse` on the schema.
+- **`shapeBody` with a baseline (PATCH)**:
+  - Fields equal to the baseline are dropped.
+  - `''`, `undefined` and `null` count as the same value, so an untouched empty is not a clear.
+  - A value emptied by the form is sent as `null`.
+  - Arrays are compared deeply.
+- **`shapeBody` nested objects**:
+  - A removed locale stays `null`.
+  - Nested children are spelled per their own schema.
+  - Nested objects are diffed against their own baseline.
+- **`toRequestBody`**: loads a schema by name (`'UpdateNoteByIdBody'`) and shapes the body against it. The test only checks that `{ title: '' }` resolves to `{}`.
+- **`uploadThenClear(body, upload, clear)`**:
+  - With no nulls, it makes a single `upload` call and returns that result.
+  - Otherwise nulls are stripped from the multipart upload and sent afterwards in a separate `clear` call, and its result is returned.
+  - If the upload rejects, `clear` is not called and the error propagates.
+- **`omitNulls(obj, keys)`**: drops null values only for the listed keys. Other keys are left alone, null or not.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+The file has no graph neighbors. It imports only from `src/infrastructure/utils/forms.ts` (via the `@/infrastructure/utils/forms.ts` alias), plus `vitest` and `zod`.
 
 ## Notes
-
-- The critical semantic distinction the tests lock in: `''` becomes `null` (a *clear*) when the schema's field is nullable, but is simply *omitted* when the field has no null representation (e.g. a create-only optional string).
-- Baseline diffing treats `''`, `undefined`, and `null` as the same "empty" sentinel, so a field that was already empty in the loaded record is not re-sent as a clear.
-- `uploadThenClear` is atomic in its ordering: the clear request is a hard no-op if the upload throws. Tests use `vi.fn()` stubs to assert call order and argument splitting.
-- The final `shapeBody` test round-trips the produced body through the schema's own `safeParse`, guarding against the util emitting a shape the API contract rejects.
+- `toRequestBody` is exercised against a real named schema, so that test depends on `UpdateNoteByIdBody` existing in the schema source `toRequestBody` loads from. The other `shapeBody` tests use only the local schemas.
+- `uploadThenClear` is tested with `vi.fn` stubs for `upload` and `clear`.

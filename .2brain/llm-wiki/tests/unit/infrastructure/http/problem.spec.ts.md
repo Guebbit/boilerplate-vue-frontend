@@ -1,35 +1,29 @@
 ---
 source: tests/unit/infrastructure/http/problem.spec.ts
-sha256: 8643a610f0d1cb601c2348fa4f1e6066a58e79f00443bc3dee351cf5bd52300d
-signature: 83ec18d998740ba39c8c52c02de770f149ed00f9b01c30bc0d0a00408d8be2dd
-generated_at: 2026-11-10T07:59:33.848069+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:05:32.254980+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/problem.spec.ts
 
 ## Purpose
-
-Unit tests for the two problem-details helpers the HTTP client uses when it did not parse a response itself: `readProblemBody` (extracts a structured problem from text, Blob, or an already-parsed object) and `syntheticProblem` (fabricates one when nothing answered, e.g. a network timeout).
+Vitest unit tests for `readProblemBody` and `syntheticProblem` from `src/infrastructure/http/problem.ts` (imported through the `@/infrastructure/http/problem.ts` alias). These two functions cover how the HTTP client handles problem details (error bodies) it did not parse itself. `readProblemBody` reads a refusal that axios delivered as text or a Blob, which happens when a `responseType` skips axios's JSON parse. `syntheticProblem` builds a problem when nothing answered.
 
 ## Key elements
-
-- **`readProblemBody` tests** — five cases:
-  - JSON string in `data` → parsed to the expected object.
-  - `Blob` with `application/problem+json` MIME → parsed to the same object.
-  - `Blob` with `text/csv` (non-problem content-type) → returned unchanged (byte-faithful).
-  - Plain string that *claims* problem content-type but is not valid JSON → returned unchanged.
-  - Already-parsed object → passed through by reference.
-- **`syntheticProblem` test** — one case asserting the returned shape: `type: 'about:blank'`, caller-supplied `title`/`status`/`detail`, and a single-element `errors` array whose entry is `{ code, message }`.
-- **`TOO_LARGE`** — fixture built via `aProblem(422, …)` representing an orders-export cap refusal; used as the expected parse target.
-- **`PROBLEM_HEADERS`** — constant with the canonical `application/problem+json; charset=utf-8` header pair.
+- `TOO_LARGE`: a shared fixture built with `aProblem(422, [{ code: 'ORDER_EXPORT_TOO_LARGE', message: 'Too many rows' }])`. It stands in for an orders export refused for being over the cap.
+- `PROBLEM_HEADERS`: a `content-type` header of `application/problem+json; charset=utf-8`.
+- `describe('readProblemBody')` cases, each passing `{ data, headers }`, with the result awaited as a promise:
+  - A JSON string is parsed into the problem.
+  - A `Blob` of type `application/problem+json` is parsed into the problem.
+  - A `text/csv` Blob with a `text/csv` content-type is returned as the same Blob instance (`toBe`). A file's bytes are not treated as a problem.
+  - Text that claims to be a problem but is not valid JSON (`'not json'`) is returned unchanged.
+  - An already-parsed object is returned as the same reference.
+- `describe('syntheticProblem')`: `syntheticProblem(0, 'Network Error', 'TIMEOUT', 'Timed out')` yields `{ type: 'about:blank', title: 'Network Error', status: 0, detail: 'Timed out', errors: [{ code: 'TIMEOUT', message: 'Timed out' }] }`. The single error item carries the same message as the detail.
 
 ## Relationships
-
-- **`tests/support/unit/fixtures.ts`** — provides the `aProblem` builder used to construct the `TOO_LARGE` fixture with the project's standard problem-details shape.
+- Imports `aProblem` from `tests/support/unit/fixtures.ts` to build the `TOO_LARGE` problem fixture.
+- Tests the `readProblemBody` and `syntheticProblem` exports of `src/infrastructure/http/problem.ts`.
 
 ## Notes
-
-- The "leaves a file alone" test is the critical guard: `readProblemBody` must *not* attempt to parse a Blob whose content-type is not `application/problem+json`, even if the bytes happen to be valid JSON. This protects file-download responses from being mangled.
-- `syntheticProblem` is always called with `status: 0` in tests; the function does not derive status on its own.
-- The test file uses `.then()` + `expect` rather than `await`/`expect(...).resolves`, consistent with the project's Vitest style.
+- The tests return the promise chain instead of using `async`/`await`.
+- Whether a body is read as a problem appears to depend on the content-type. The CSV case is sent with `text/csv` headers and comes back untouched, while the non-JSON case is sent with problem headers and also comes back as the original text.

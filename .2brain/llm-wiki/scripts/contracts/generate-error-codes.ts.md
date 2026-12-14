@@ -1,35 +1,33 @@
 ---
 source: scripts/contracts/generate-error-codes.ts
-sha256: 50510998439f1a2dc0a61714e97f537abb99c7e35dea46117b161e42c5af01f8
-signature: 7b0c7621176b0a92bd8d416d5cdf583404b582d43807dc32b1cfd2defc86656f
-generated_at: 2026-11-10T02:24:26.235783+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 89c49eb8b40d191f413c2b9aff28cbd7897abcbd798fd785191df2431562c176
+context_sha256: 3e329361d3f0c4b5be7e634db3ce9be5efc4b7f8ac1766f4d0dc9107669589aa
+generated_at: 2026-12-14T07:42:06.855018+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/contracts/generate-error-codes.ts
 
 ## Purpose
-
-Generates a TypeScript error-code catalogue (`ERROR_CODES` constant + `ErrorCode` union type) from the `x-error-codes` extension in `openapi.yaml`. It exists so call sites can reference named constants instead of retyping string literals, while the contract itself keeps `errors[].code` as an open `string` (Zalando guideline #112) so adding a code is never a breaking change.
+A CLI script that generates a TypeScript file from the `x-error-codes` section of the bundled `openapi.yaml`. The output is a typed constants object (`ERROR_CODES`) plus a derived `ErrorCode` union type. It lets call sites write `ERROR_CODES.CART_EMPTY` instead of retyping strings, so the compiler catches typos and removed codes. The script is shared and byte-identical across a pair of repos, and both read the same `openapi.yaml`.
 
 ## Key elements
+- `ErrorCodeEntry` / `OpenApiDocument`: minimal interfaces for the part of the OpenAPI document that is read (`status`, `description`, and the optional `x-error-codes` map).
+- `ROOT`, `INPUT`: the repo root, derived from `import.meta.url` because the script runs as ESM, and the path to `openapi.yaml`.
+- `OUTPUT`: absolute output path from the `--out` flag, via `requiredPath('out', ROOT)`.
+- `document` / `errorCodes`: the parsed YAML (using `yaml`'s `parse`) and its `x-error-codes` map. A missing map is treated as empty.
+- `codes`: the code names, sorted so the generated file stays stable between runs.
+- `renderRow(code)`: renders one `"CODE": "CODE",` property. A JSDoc line above it reads `/** <status> — <description> */`, so the meaning shows on hover. It looks the entry up with `Object.hasOwn` and falls back to status `0` and an empty description.
+- `output`: the full generated file text. It has a "DO NOT EDIT" header, `export const ERROR_CODES = {...} as const`, and `export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES]`. It is written with `writeFileSync`, and the script logs a confirmation.
 
-- **`resolveOutputPath()`** – Reads the required `--out <path>` CLI argument; exits with an error if missing.
-- **`renderRow(code)`** – Emits one JSDoc-annotated property line (`/** 400 — … */ "CODE": "CODE",`) for a single error code.
-- **`document`** – Parsed YAML of `openapi.yaml`, narrowed to the `OpenApiDocument` slice (just `x-error-codes`).
-- **`codes`** – Sorted array of declared code names (`toSorted()`), ensuring stable output ordering across runs.
-- **`output`** – The full generated file text: a header banner, the `ERROR_CODES` `as const` object, and the `ErrorCode` union type.
-- **`writeOrCheck(OUTPUT, output, 'openapi.yaml')`** – Either writes the file or (with `--check`) diffs against disk and exits 1 on mismatch.
-- **`ErrorCodeEntry` / `OpenApiDocument`** – Local interfaces describing the shape of the `x-error-codes` data.
+Usage: `tsx scripts/contracts/generate-error-codes.ts --out <path>`
 
 ## Relationships
-
-- **`scripts/contracts/generated-file.ts`** – Provides `writeOrCheck`, the shared write-or-verify helper this script calls at the end. No other code is imported from that file.
+- `scripts/cli.ts`: provides `requiredPath`, which parses and resolves the required `--out` argument against `ROOT`.
 
 ## Notes
-
-- **Open by design:** `ErrorCode` is a union of *known* codes but is **not** exhaustive at the type level. The contract deliberately omits an `enum`, so a new code on the wire is additive, not a breaking response change. Nothing in the generated file rejects an unknown code.
-- **Byte-identical across repos:** This script is shared (identical copy) in both repos of the pair; both consume the same `openapi.yaml`.
-- **ESM:** Uses `import.meta.url` (not `__dirname`) because it runs as an ES module under `tsx`.
-- **`--check` contract:** Writes nothing; exits 1 if the on-disk file differs. Same contract as every other generator in this `scripts/contracts/` family.
-- **`Object.hasOwn` guard** in `renderRow` mirrors a convention in the sibling `generate-asyncapi-types.ts`; it is defensive even though `codes` comes from `Object.keys`.
+- It is intentionally a constants object, not a Zod `z.enum(...)`. `errors[].code` stays an unconstrained `string` in the contract (Zalando guideline #112), so adding a code is not a breaking change. `ErrorCode` is therefore not exhaustive, and nothing rejects unknown codes at runtime.
+- `x-error-codes` is collected once in the backend's bundler from each module's fragment. The frontend receives it through the shared `openapi.yaml`.
+- The generated header names `npm run gen:api` as the regeneration command.
+- The script does its work at module top level, so importing it runs the generation immediately.
+- Because the file is shared between repos, any change must stay identical in both.

@@ -1,35 +1,47 @@
 ---
 source: tests/unit/ui/use-list-url-state.spec.ts
-sha256: 92af82bdfa88837a0e5afe9d7de768ffbca44818bfffee7556ee966ff200afb1
-signature: b0b4c5a8498a1b85eec079e1420689b8ffeffac85341d408b3b4296c1baf3056
-generated_at: 2026-11-10T08:30:56.996993+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b5543365e77acd0c30e3dd1b027561d24290cb761e86ce575977eb3df2a00242
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T09:31:08.301863+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/use-list-url-state.spec.ts
 
 ## Purpose
-
-Unit tests for the `useListUrlState` and `useListSearch` composables. Verifies that list-page filters, page number, and page size are correctly read from and written to URL query parameters, that invalid values are dropped, that prefixed keys isolate multiple lists, and that search/reset handlers behave as expected. Uses a real `vue-router` with `createMemoryHistory` so the query assertions match actual navigation payloads.
+Vitest unit tests for the `useListUrlState` and `useListSearch` composables, plus the `parseUrlParameter` helper. A list page's filters and page number are kept in the URL, and the tests check that the URL and the store state stay in step. They run against a real `vue-router` using `createMemoryHistory`, so the query that gets written is the one a real navigation would carry.
 
 ## Key elements
-
-- **`TestFilters`** — local interface with one field per supported kind (`string`, `number`, `boolean`, closed-set) used to type the synthetic store state.
-- **`mountList(query, stored?)`** — mounts a host component that wires `useListUrlState` + `useListSearch` to fresh refs. Pushes `query` onto a memory-history router *before* mounting, simulating a deep-link arrival. Returns the wrapper, router, and refs.
-- **`parseUrlParameter` tests** — parameterized (`it.each`) checks for string, number, boolean, and closed-set parsing, including rejection of empty strings and invalid values.
-- **`useListUrlState — the load`** — confirms the store is untouched when the URL names no known params, that a valid deep link fully replaces filters/page/pageSize, and that invalid values are dropped rather than forwarded.
-- **`useListUrlState — sync`** — verifies `sync()` writes only populated filters and a page > 1, auto-writes page and pageSize changes reactively, and preserves query keys the page does not own (e.g. `utm`).
-- **`mountTwoLists(query)`** — mounts two `useListUrlState` instances with distinct `prefix` values on one router.
-- **`useListUrlState — prefix`** — confirms each list reads only its own prefixed keys and that syncing one list leaves the other's keys intact.
-- **`useListSearch` tests** — `handleSearch` resets page to 1, syncs the URL, then calls `search()`; `handleReset` clears all filters, resets page, and calls `search(true)` (forced fetch).
+- `TestFilters`: a synthetic filters shape with one field of each supported kind (`text` as string, `minPrice` as number, `active` as boolean, `status` as a closed set).
+- `mountList(query, stored)`: builds a host component that wires both composables to fresh refs (`filters`, `page`, `pageSize`) and a `vi.fn` search. It pushes the router to `query` first, then mounts. It returns `{ wrapper, router, filters, page, pageSize, search }`.
+- `mountTwoLists(query)`: mounts two lists on the same URL, with prefixes `one` and `two`.
+- `describe('parseUrlParameter')`: a table of cases.
+  - Strings: an empty string reads as `undefined`.
+  - Numbers: non-numeric input and an empty string read as `undefined`.
+  - Booleans: only `'true'` and `'false'` are accepted.
+  - Closed sets: only a listed member is accepted.
+- `describe('useListUrlState — the load')`:
+  - A URL with no recognised parameters leaves the store alone.
+  - A deep link replaces the filters, `page` and `pageSize`.
+  - Invalid values (`minPrice: 'lots'`, `status: 'hacked'`, `page: '-2'`) are dropped.
+- `describe('useListUrlState — sync')`:
+  - `sync` writes only the filters that hold a value, and `page` only when it is past the first page. `0` and `false` are still written.
+  - A page change is written to the URL without calling `sync`.
+  - `pageSize` is written only when it differs from its initial value.
+  - Query keys the page doesn't own, such as `utm`, are preserved.
+- `describe('useListUrlState — prefix')`: each list reads and writes only its own prefixed keys (`one-text`, `two-page`), and leaves the other list's keys in place.
+- `describe('useListSearch')`:
+  - `handleSearch` resets to page 1, syncs the URL, then searches.
+  - `handleReset` clears the filters, resets to page 1 and calls `search(true)` to force a fetch past the cache.
+- `refusedAtCompileTime` plus a wrapper test: the `@ts-expect-error` lines assert that three typing mistakes fail to compile.
+  - A required filter field passed to `useListSearch`.
+  - A `params` kind that disagrees with the field's type.
+  - A `never`-typed field is still allowed a closed set.
 
 ## Relationships
-
-No graph neighbors are recorded for this file in the dependency graph. It imports `parseUrlParameter` and `useListUrlState` from `@/ui/composables/use-list-url-state.ts` and `useListSearch` from `@/ui/composables/use-list-search.ts`, as well as `vue-router` and `@vue/test-utils`, but these edges are not tracked in the graph.
+This file has no graph neighbors. It is a standalone spec that imports `parseUrlParameter`, `useListUrlState` and `useListSearch` from the app's UI composables (via the `@/ui/composables/` alias) and exercises them against real `vue`, `vue-router` and `@vue/test-utils` rather than mocks. `useListSearch` is given `onApplied: sync`, so applying a search or reset writes the URL.
 
 ## Notes
-
-- The `stored` argument to `mountList` simulates a pre-existing store state (e.g. from a previous visit) to verify that a deep link *replaces* it rather than merging.
-- Assertions on router query use `vi.waitFor` because `sync()` is reactive/async; plain synchronous `expect` would miss the write.
-- The `prefix` feature (tested via `mountTwoLists`) names query keys as `"{prefix}-{param}"`; without a prefix the key is just the param name.
-- `handleReset` passes `true` to `search` to bypass caching — distinct from `handleSearch` which calls `search()` with no argument.
+- `refusedAtCompileTime` is never called. Its checks run at type-check time, so the file fails type-checking if a `@ts-expect-error` line stops being an error. The only runtime assertion is that it is a function.
+- Most tests return promises and use `vi.waitFor` to wait for the router's asynchronous query updates.
+- A JSDoc block describing `mountTwoLists` sits above the `describe('useListUrlState — prefix')` block rather than above the helper itself.

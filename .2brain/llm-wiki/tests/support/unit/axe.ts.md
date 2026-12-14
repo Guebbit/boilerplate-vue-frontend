@@ -1,33 +1,27 @@
 ---
 source: tests/support/unit/axe.ts
-sha256: 36a80bb9afacc4693780bcd2b3d3cf3295486fac74f9567ae10f669f3ba20b41
-signature: f493193243ea9e6706fc8cf558695c7f7cf2762efeee5aee9703200acc47bd3a
-generated_at: 2026-11-10T07:39:46.907549+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 94c602cb72c7d01b5f1beebbb3d4703bcb2a2e5a50569b4c04aee71da99748fb
+context_sha256: 7c3fc5d8c69eb8bd9407c4412e3961bd65591e56e20e96b34488281c7fe62350
+generated_at: 2026-12-14T08:51:10.862131+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/unit/axe.ts
 
 ## Purpose
-Centralises the axe-core accessibility audit used across unit specs. Because jsdom cannot compute layout, two axe rules would always produce false negatives; this file disables them in one place and exports a single helper that returns violations as readable strings for easy `toEqual([])` assertions.
+A single helper that runs one axe-core accessibility audit against a rendered DOM in the unit specs and returns the violations as readable lines. Every unit a11y spec goes through it so the jsdom-specific axe options live in one place. jsdom computes no layout, so some rules can only give false answers there.
 
 ## Key elements
-- **`JSDOM_OPTIONS`** (const, not exported) – `RunOptions` object that disables the `color-contrast` and `region` rules, which jsdom cannot evaluate correctly.
-- **`axeViolations`** (exported) – Runs `axe.run` on a DOM subtree and resolves to `string[]`, one line per violation formatted as `<rule-id>: <first-node-html>`. Returns an empty array when the subtree is clean. Defaults to auditing `document.body`.
+- `axeViolations(root = document.body, options = JSDOM_OPTIONS): Promise<string[]>` — the only export. It calls `axe.run(root, options)` and maps each violation to `"<rule id>: <first node html>"`. An empty array means clean, so specs assert `toEqual([])` and a failure prints what to inspect.
+- `JSDOM_OPTIONS` (module-private `RunOptions`):
+  - `color-contrast` is disabled because it needs computed styles and layout.
+  - `region` is disabled because it expects a whole page, not a mounted fragment.
+  - `identical-links-same-purpose` (WCAG 2.4.9, AAA) is enabled. It is outside axe's default tags, so it is named explicitly.
 
 ## Relationships
-Consumed by every unit a11y spec in the repo to audit rendered component output:
-
-- `src/modules/cart/tests/cart-view.spec.ts`
-- `src/modules/cart/tests/guest-cart-view.spec.ts`
-- `src/modules/cart/tests/merge-report-alert.spec.ts`
-- `src/modules/notifications/tests/notifications-bell.spec.ts`
-- `tests/unit/app/tours.spec.ts`
-- `tests/unit/ui/translation-tabs.spec.ts`
-
-Each spec imports `axeViolations`, calls it against its mounted component's container, and asserts the result equals `[]`.
+- Used by the unit specs `tests/unit/app/tours.spec.ts` and `tests/unit/ui/translation-tabs.spec.ts`, which audit their rendered output through `axeViolations`.
 
 ## Notes
-- The `options` parameter **replaces** `JSDOM_OPTIONS` entirely (it is the default argument, not a merge target). A spec that passes custom options to scope to specific rules must re-disable `color-contrast` and `region` itself, or those rules will run and produce noise.
-- Only the **first** violating node's HTML is included in each line (`nodes[0]?.html`); additional nodes for the same rule are not listed.
-- The function always resolves (it never rejects) as long as `axe.run` resolves; violations are data, not exceptions.
+- Passing `options` **replaces** the jsdom defaults rather than merging with them. A spec that scopes to named rules therefore also loses the `color-contrast` and `region` disabling.
+- axe reports `identical-links-same-purpose` only as "pass" or "incomplete", never as a violation. This helper reads only `violations`, so it cannot fail on that rule. The file's comments say the bell spec asserts that two notices read differently.
+- Only the first offending node's HTML is reported per violation.

@@ -1,35 +1,41 @@
 ---
 source: tests/cross-cutting/module-map.spec.ts
-sha256: 3d8317576d77fdf3afa25c5b9ee9796052d9a6447989f069e7dff2d2ade45287
-signature: b4172d6b0ab2d10ef74604b080fefb14d514f8df81602a40c478397629ac9989
-generated_at: 2026-11-10T06:38:47.799583+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2dce3973326e08dbe023f54fae8ee9877c60e7bc70fa762bc079d2e8c3ab582c
+context_sha256: 9fe032e35e301c77240fad7c448875c6d2f98f56318581aeb48f82f5f56c7d3d
+generated_at: 2026-12-14T08:40:49.324234+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/module-map.spec.ts
 
 ## Purpose
-
-Validates that the Mermaid context map in `docs/modules/index.md` (under the heading "The whole map") contains only edges that the `moduleDependsOn` manifest permits. It does **not** compare the map to actual source imports; it guards against the visual diagram drifting out of sync with the declared dependency policy.
+A Vitest spec that guards the context map in `docs/modules/start.md` (the Mermaid block under "The whole map"). It parses the block's edge lines and fails if the map draws a dependency that `dependsOn` does not allow, references undeclared nodes, or drifts from the set of module folders. It deliberately does not compare the map against real imports, since `dependsOn` and lint already gate those.
 
 ## Key elements
+- `Edge` — `{ from, to, kind }` for one dependency edge.
+- `DOCS` — path to `docs/modules`, resolved relative to this file.
+- `KIND_OF_ARROW` — maps `-->` to conformist, `==>` to customer-supplier, `-.->` to published-language.
+- `NODE` — regex for node declarations (`id["label"]` or `id["<b>label</b>"]`).
+- `EDGE` — regex for one edge line. Lines whose `|"label"|` is not one of the three kinds (e.g. `mounts`, a route) are skipped.
+- `mermaidUnder(markdown, heading)` — returns the first Mermaid block after a `## ` heading, or `''`.
+- `parseEdges(mermaid)` — returns edges with ids resolved to node labels (falling back to the raw id).
+- `nodesAndEnds(mermaid)` — returns the declared id→label map and the raw ids at the ends of every edge.
+- `key(edge)` — formats an edge as `from → to (kind)` for failure output.
+- `overviewMermaid()` / `overviewEdges()` — read `start.md` and return its block and edges.
 
-- **`Edge`** (interface) — `{ from, to, kind }` representing one directed relationship in the map.
-- **`KIND_OF_ARROW`** — Maps Mermaid arrow syntax to relationship kinds: `-->` → conformist, `==>` → customer-supplier, `-.->` → published-language.
-- **`NODE`** (regex) — Extracts node declarations (`id["label"]`) to build an ID-to-label map.
-- **`EDGE`** (regex) — Matches a single edge line, capturing source, arrow, optional `|"kind"|` label, and target. Lines whose label is not one of the three kinds (e.g. `mounts`) are treated as non-context-map and skipped.
-- **`mermaidUnder(markdown, heading)`** — Returns the body of the first ` ```mermaid ` block that follows a `## <heading>` line.
-- **`parseEdges(mermaid)`** — Parses a Mermaid block into `Edge[]`, resolving node IDs to their display labels.
-- **`overviewEdges()`** — Convenience: reads `docs/modules/index.md`, extracts the "The whole map" block, and parses its edges.
-- **Test: "reads some edges at all"** — Sanity-checks that the parser finds more than 5 edges (guards against a broken regex or missing diagram).
-- **Test: "draws only edges dependsOn allows"** — Filters `overviewEdges()` through `moduleDependsOn` and asserts the refusal list is empty.
+Tests, under "the context map in the overview":
+- Finds the Mermaid block and at least one node.
+- Draws only edges that `moduleDependsOn[from]` includes.
+- Ends every edge on a declared node, so a typo can't hide behind the id-as-label fallback.
+- Every declared node (excluding `subgraph` lines) names a folder in `moduleFolderNames`.
+- Every module in `moduleFolderNames` has a node.
 
 ## Relationships
-
-- **`scripts/module-manifest.ts`** — Imports `moduleDependsOn`, the authoritative per-module dependency list. The "draws only edges dependsOn allows" test is the sole coupling: every `from → to` pair in the map must appear in `moduleDependsOn[from]`.
+- `scripts/module-manifest.ts` — the only code import. It supplies `moduleDependsOn` (the allowed-edge source of truth) and `moduleFolderNames` (the modules on disk).
+- The other neighbors (`copy-style.spec.ts`, `contract-data.ts`, and the unit specs for the router, build environment, HTTP client and logger) are not imported or referenced in this file.
 
 ## Notes
-
-- Only the **overview** page (`index.md`) is checked. Individual module pages are expected to *link* to the map rather than redraw it, so they are not parsed here.
-- The spec intentionally skips edge labels outside the three context-map kinds (e.g. `mounts`), so those lines are silently ignored rather than causing a failure.
-- If you add a new arrow type or relationship kind to the diagram, you must extend both `KIND_OF_ARROW` and the `EDGE` regex simultaneously, or the line will be silently dropped.
+- Edge labels come from node declarations, so edge endpoints must be declared with a label matching a module folder name.
+- `subgraph ID["label"]` lines are stripped before the module-name check, because they name groups rather than modules.
+- Arrow semantics are defined in `start.md`'s legend. A module page should link to the map instead of redrawing it.
+- The `parseEdges` and `nodesAndEnds` helpers each carry their own node-collection loop.

@@ -1,30 +1,32 @@
 ---
 source: tests/unit/ui/use-copy-to-clipboard.spec.ts
-sha256: 61c5b0f139eda27d031dfa8dc0c473a6b67bf1f6fc74c307233bf48adcb17b74
-signature: 68a97bc40b61f921d6bdc0a9432214738aea626c4a9fa3951a4440229b47b76c
-generated_at: 2026-11-10T08:29:55.733951+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:30:21.882840+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/use-copy-to-clipboard.spec.ts
 
 ## Purpose
-Unit tests for the `useCopyToClipboard` composable. Verifies two outcomes: a successful clipboard write fires a success toast with the i18n `copied` message, and a failed write fires a danger toast carrying the caller-supplied i18n key.
+Vitest unit tests for the `useCopyToClipboard` composable (`src/ui/composables/use-copy-to-clipboard.ts`). They check that the outcome of a copy always surfaces as a toast: a success message when the clipboard accepts the text, and the caller-supplied failure message, as a danger toast, when it does not.
 
 ## Key elements
-- **`build()`** — Mounts a throwaway component whose `setup()` calls `useCopyToClipboard` and captures the returned copy function. Exists solely to satisfy the composable's requirement for a Vue component context.
-- **`renderNothing`** — A no-op render function (`() => null`) so the host component produces no DOM.
-- **`vi.hoisted` block** — Declares `addMessageMock` and `copyToClipboardMock` so they are available to the `vi.mock` factory before any top-level `const` is evaluated.
-- **`vi.mock('@guebbit/vue-toolkit', …)`** — Replaces `useNotificationsStore` with a stub whose `addMessage` is `addMessageMock`.
-- **`vi.mock('@guebbit/js-toolkit', …)`** — Replaces `copyToClipboard` with `copyToClipboardMock`.
-- **Test: success path** — Resolves `true`; asserts the text is passed to the clipboard and `addMessageMock` is called exactly once with `enMessages.generic.copied`.
-- **Test: failure path** — Resolves `false`; asserts `addMessageMock` is called exactly once with `enMessages.generic['secret-reveal-copy-failed']` and `EToastType.DANGER`.
+- **`addMessageMock` / `copyToClipboardMock`**: created with `vi.hoisted` so they exist before the `vi.mock` factories run.
+- **`vi.mock('@guebbit/vue-toolkit')`**: keeps the real module but replaces `useNotificationsStore` with a stub whose `addMessage` is `addMessageMock`.
+- **`vi.mock('@guebbit/js-toolkit')`**: keeps the real module but replaces `copyToClipboard` with `copyToClipboardMock`.
+- **`beforeAll`**: calls `loadLocale('en')` so the real English messages are available.
+- **`beforeEach`**: clears `addMessageMock` and fully resets `copyToClipboardMock`.
+- **`renderNothing`**: render function that returns `null`. The host component exists only to run `setup`.
+- **`build()`**: mounts a throwaway component with the `i18n` plugin. Inside `setup` it calls `useCopyToClipboard('generic.secret-reveal-copy-failed')`, captures the returned `copy(text)` function and returns it. It throws if `setup` did not run.
+- **Test: success**: the clipboard mock resolves `true`. Asserts the clipboard received `'req-0123456789'` and `addMessage` was called exactly once with the English `generic.copied` message.
+- **Test: failure**: the clipboard mock resolves `false`. Asserts `addMessage` was called exactly once with the English `generic['secret-reveal-copy-failed']` message and `EToastType.DANGER`.
 
 ## Relationships
-No graph neighbors are registered for this file.
+- Tests the `useCopyToClipboard` composable, imported through the `@/ui/composables/use-copy-to-clipboard.ts` alias.
+- Uses `i18n` and `loadLocale` from the `@/i18n` alias, and the English locale messages imported from the `@/locales` alias.
+- Mocks `useNotificationsStore` from `@guebbit/vue-toolkit` and `copyToClipboard` from `@guebbit/js-toolkit`. It imports `EToastType` from the toolkit unmocked.
+- No other files are linked to this one in the dependency graph.
 
 ## Notes
-- `toHaveBeenCalledExactlyOnceWith` is a custom Vitest matcher (not part of the standard API); it asserts both call count *and* exact arguments in a single assertion.
-- The failure toast message is **not** a fixed string in the composable — the caller passes an i18n key (`'generic.secret-reveal-copy-failed'`) at setup time, and the test verifies that exact key is resolved and forwarded.
-- `loadLocale('en')` runs once in `beforeAll`; the test file is locale-specific and will break if the `en.json` keys referenced here are renamed or removed.
-- The `build()` helper throws if `setup` never executes (safety against silent mount failures).
+- The composable has to run inside a component's `setup`, since it reads its contexts there (injected i18n and the notifications store). That is why `build()` mounts a component.
+- Expected toast text comes from the real English locale messages rather than hard-coded strings, so tests follow locale edits.
+- The success toast is asserted with only the message argument, and the failure toast with the message plus `EToastType.DANGER`.

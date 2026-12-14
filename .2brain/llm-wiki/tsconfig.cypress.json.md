@@ -1,33 +1,32 @@
 ---
 source: tsconfig.cypress.json
-sha256: 94a2a62de240e30dcb00b6aef9c50287570ecbd63c7697a9ae8cb978a298293c
-signature: 94a2a62de240e30dcb00b6aef9c50287570ecbd63c7697a9ae8cb978a298293c
-generated_at: 2026-11-10T08:32:49.687756+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:32:30.870008+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tsconfig.cypress.json
 
 ## Purpose
-
-TypeScript project-reference config that compiles the Cypress e2e test suite (specs, support files, and their transitive app/contract/script dependencies) as an isolated TS project. It exists so that e2e files—excluded from `tsconfig.app.json`—are still type-checked, get Cypress ambient types, and satisfy the project-references graph without polluting the app build.
+TypeScript project config for the Cypress end-to-end tests and the Node-side tooling that supports them. It extends `tsconfig.app.json` but claims the e2e specs (including per-module ones under `src/modules/*/tests/e2e`) that the app config excludes, and gives them Cypress' ambient types instead of the app's.
 
 ## Key elements
-
-- **`extends: "./tsconfig.app.json"`** – Inherit all compiler options (module, target, strictness, ESNext + DOM libs) from the app config; only override `types` and add `composite`.
-- **`include`** – Explicitly lists every file this project claims: e2e specs (`tests/e2e/**`, `src/modules/*/tests/e2e/**`), support helpers (`tests/support/e2e/**`), shared stubs (`stub.ts`, `problem-stub.ts`, `scenario-description.ts`), Lighthouse helpers, `cypress.config.ts`, contract schemas (`contracts/rest/error-codes.ts`, `contracts/rest/schemas.zod.ts`), scripts (`scripts/**`), and a few `src/` files (`theme.ts`, `breakpoints.ts`, `contract-mismatch-text.ts`) that are imported but live outside the app's include.
-- **`exclude: []`** – Nothing is re-excluded; the parent's exclusions (notably `src/modules/*/tests/**`) are what *enable* this project to claim those files.
-- **`compilerOptions.composite: true`** – Marks this as a project that can be referenced by other TS projects in the solution.
-- **`compilerOptions.tsBuildInfoFile`** – Points the incremental build cache to `node_modules/.tmp/` to avoid polluting the source tree.
-- **`compilerOptions.types: ["cypress", "node", "jsdom"]`** – Restricts ambient type packages for this project: Cypress globals, Node APIs, and jsdom (used by support code).
+- `extends: ./tsconfig.app.json`: inherits ESNext + DOM libs and the app's modern built-ins (`replaceAll`, `Array.at`/`toSorted`).
+- `include`: explicit list covering:
+  - e2e specs and support: `tests/e2e/**`, `tests/support/e2e/**`, `src/modules/*/tests/e2e/**`, `src/modules/*/tests/node/**`
+  - Lighthouse code: `tests/support/lighthouse/**`, `tests/lighthouse/**`
+  - shared support files: `tests/support/stub.ts`, `problem-stub.ts`, `scenario-description.ts`
+  - `cypress.config.ts` and `scripts/**/*.ts`
+  - generated contract files under `contracts/rest.generated/` (the error-code list and the generated response schemas)
+  - app files read by the support code: `src/ui/vuetify/theme.ts`, `src/ui/vuetify/breakpoints.ts`, `src/infrastructure/http/contract-mismatch-text.ts`
+- `exclude: []`: clears any inherited excludes.
+- `compilerOptions.composite: true` with `tsBuildInfoFile` at `./node_modules/.tmp/tsconfig.cypress.tsbuildinfo`.
+- `compilerOptions.types: ["cypress", "node", "jsdom"]`.
 
 ## Relationships
-
-- **`cypress.config.ts`** – Included in this project (required to avoid TS6307). Its `specPattern` is what places domain e2e specs under `src/modules/*/tests/e2e/`, which is why this project explicitly lists that glob. This project's existence is what gives those spec files their type context.
+- `cypress.config.ts` is itself included in this project. Its `specPattern` is what places domain e2e specs inside modules, and it imports files under `scripts/**`, which is why those are included too.
+- `tsconfig.node.json` is a graph neighbor, but this file doesn't reference it. The only base it names is `tsconfig.app.json`.
 
 ## Notes
-
-- Every non-obvious entry in `include` carries an inline comment explaining *why* the file is here (TS6307, shared cast seam, cross-project import). If you add an import from a file outside `tests/`, it almost certainly needs a new `include` line here.
-- `tests/support/stub.ts` is described as "the repo's one sanctioned cast seam" and is intentionally shared with the Vitest project the same way `scripts/**` is—do not move or rename it without checking `tsconfig.vitest.json`.
-- The parent's `exclude` of `src/modules/*/tests/**` is load-bearing: without it, both `tsconfig.app.json` and this file would claim the same e2e specs, causing a project-reference conflict.
-- `types` is a *replacement*, not an addition—anything in the app's `types` that isn't listed here is unavailable to e2e code.
+- Many `include` entries exist only to avoid TS6307. In a composite project, a file that is imported but not included is an error, so imported files are listed explicitly. This is also why `tests/support/stub.ts` and `scripts/**` are shared with the Vitest project.
+- The unit project also checks `tests/support/problem-stub.ts`. The include comment calls `tests/support/stub.ts` the repo's one sanctioned cast seam.
+- When a new file is imported by Cypress support code or `cypress.config.ts` from outside these globs, it must be added here.

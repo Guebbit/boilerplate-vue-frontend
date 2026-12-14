@@ -1,33 +1,38 @@
 ---
 source: tests/unit/docker/robots-entrypoint.spec.ts
-sha256: e83132cea20ce9486898af2c362455d9918eb86e68815ef0cd66d214af8a5233
-signature: a89a5a612dce5e42d352ec55ebce5e117174375055f82eef96416a57e053cacf
-generated_at: 2026-11-10T07:52:30.768164+00:00
-model: ollama:qwen3.8:27b
+source_sha256: fbd7708151ad6ff0112f83964a5f1faacd2d75627f9bec7ae84dbb648fd2f640
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T09:00:14.073290+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/docker/robots-entrypoint.spec.ts
 
 ## Purpose
-
-Vitest spec that verifies the runtime contract of `docker/docker-entrypoint.d/42-generate-robots.sh` and the `nginx.conf` it feeds. It locks in the default-off indexing policy (noindex + nofollow everywhere), the opt-in semantics of `VITE_ROBOTS_INDEX`, the sitemap line generation, and the invariant that `X-Robots-Tag` is emitted in every nginx block that already sets the security headers.
+Vitest unit tests for the container entrypoint script `docker/docker-entrypoint.d/42-generate-robots.sh` and for the `docker/nginx.conf` that consumes its output. They pin down the indexing policy: off by default (`noindex, nofollow` on every response, crawling allowed in `robots.txt`), on only for an explicit truthy `VITE_ROBOTS_INDEX`, and no nginx location dropping the `X-Robots-Tag` header.
 
 ## Key elements
-
-- **`run(environment)`** – Helper that `spawnSync`s the entrypoint script against scratch `NGINX_HTML_ROOT` / `NGINX_CONF_DIR` directories and asserts exit code 0.
-- **`robotsTxt()` / `robotsMap()`** – Small readers for the two artifacts the script produces (`robots.txt`, `00-robots-tag.conf`).
-- **`countOf(header)`** – Counts occurrences of an `add_header` directive string in the static `nginx.conf` text, used to compare security-header and robots-header block counts.
-- **`describe('42-generate-robots.sh')`** – Table-driven tests covering: default off, falsy values (`false`, `0`, `no`, empty), truthy values (`true`, `1`, `yes`, `on`), trailing-slash normalisation on `VITE_API_URL`, missing `VITE_API_URL`, re-run to confirm withdrawal, and a newline-injection safety check.
-- **`describe('nginx.conf and the robots header')`** – Asserts that `X-Robots-Tag` appears in the same number of blocks as the other security headers, and that `/robots.txt` is served as `text/plain` via `try_files` rather than the SPA fallback.
-- **`beforeEach` / `afterEach`** – Create and remove per-test temp directories under `os.tmpdir()`.
+- `script` / `nginxConfig` – resolved path of the shell script under test, and the contents of `nginx.conf` read at load time.
+- `root`, `configDirectory` – per-test temp directories used as `NGINX_HTML_ROOT` and `NGINX_CONF_DIR`; created in `beforeEach`, removed in `afterEach`.
+- `run(environment)` – spawns `sh <script>` with a minimal environment (only `PATH`, the two directory variables, plus the given overrides) and asserts exit status 0.
+- `robotsTxt()` / `robotsMap()` – read the generated `robots.txt` and the nginx `00-robots-tag.conf` map that sets `$robots_tag`.
+- `countOf(header)` – counts occurrences of a string in `nginx.conf`.
+- `describe('42-generate-robots.sh')` cases:
+  - Default is `default "noindex, nofollow";` and `robots.txt` is `User-agent: *\nAllow: /\n`, with no sitemap line.
+  - `false`, `FALSE`, `0`, `no`, `maybe` and the empty string all count as off.
+  - `true`, `TRUE`, `1`, `yes` and `on` turn indexing on: the map's default is `""` and a `Sitemap:` line is added.
+  - `VITE_SITEMAP_URL` is written as given.
+  - With indexing on but no `VITE_SITEMAP_URL`, no sitemap is named, even if `VITE_API_URL` is set.
+  - Withdrawing the setting on a later run returns to off.
+  - A newline in the sitemap URL cannot inject a `Disallow` rule.
+- `describe('nginx.conf and the robots header')` cases:
+  - The count of `add_header X-Robots-Tag $robots_tag always;` must equal the count of the `X-Content-Type-Options "nosniff"` security-header lines, which must be at least 6.
+  - `location = /robots.txt` must use `default_type text/plain` and `try_files $uri =404`, so it is never the SPA fallback.
 
 ## Relationships
-
-No direct code-level interaction with `tests/unit/scripts/pairing/spec-identity.spec.ts` is present in this file; they are co-located unit specs under `tests/unit/` but share no imports or fixtures.
+No graph neighbors; this file is not linked to other files in the dependency graph. It only reads the two Docker files named above from the filesystem and runs the script in a subprocess.
 
 ## Notes
-
-- The script under test is located at `docker/docker-entrypoint.d/42-generate-robots.sh`, resolved relative to `__dirname` three levels up.
-- The nginx config is read as a **static string** at module load; the header-count test is a text-level assertion, not a live nginx render.
-- The newline-injection test guards against `VITE_API_URL` containing `\n` to forge additional `robots.txt` directives.
-- The "goes back to off" test runs the script a second time with no `VITE_ROBOTS_INDEX` to confirm the map is overwritten (not appended).
+- The script runs with a stripped environment, so unset variables are really unset. The "withdrawn" test relies on this.
+- The `add_header` check exists because nginx does not merge `add_header` across levels. The server and each location with its own headers repeat the whole set, so the robots header count must move with the security-header count.
+- The `robots.txt` location check slices the config from `location = /robots.txt` to the first `}`, so it depends on that block staying a simple one with no nested braces.

@@ -1,29 +1,25 @@
 ---
 source: tests/support/unit/knobs.ts
-sha256: 91f109f5d0a86e81f03892708c7f8cd2ac6c34784886c13ba3d68efc4a923a63
-signature: c1a8fa5c6fc5e069df5f5cc6cca3843d6ff6dfe33c1dc73bcbec775e27d07100
-generated_at: 2026-11-10T07:41:43.603772+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T08:52:58.567750+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/unit/knobs.ts
 
 ## Purpose
-
-Defines environment-variable-driven "knobs" that control how aggressively the generative (property-based) unit tests run. It exists so the pre-commit test gate stays fast by default while allowing a developer to dial up rigor locally without editing source. The file is an intentional, unsynced fork of the backend `tests/support/knobs.ts`.
+Defines the "depth knobs" that control how hard the generative (property-based) unit specs push. It is a fork of a paired backend `tests/support/knobs.ts` and is not kept in sync with it. Turning a knob down changes what a spec asks, never what the code under test answers, and nothing under `src/` reads these values.
 
 ## Key elements
-
-- **`countKnob(name, fallback, minimum)`** – Reads `process.env[name]`, parses to an integer, and returns `max(minimum, parsed)` on success. If the value is unset, empty, or non-integer, it returns `fallback` (never below `minimum`). A typo therefore yields the committed default rather than zero cases.
-- **`PROPERTY_RUNS`** – Exported constant: `countKnob('TEST_PROPERTY_RUNS', 200, 10)`. Sets the number of cases fast-check generates per property. Default is 200 (modest for pre-commit); floor is 10.
+- `countKnob(name, fallback, minimum)`: reads an environment variable (trimmed) and returns a positive integer count.
+  - Unset, non-integer, zero or negative values fall back to `fallback`, so a typo gives the default rather than zero cases.
+  - A valid value is floored at `minimum`, so a spec cannot become vacuous.
+- `PROPERTY_RUNS`: the number of cases per fast-check property. It is read from `TEST_PROPERTY_RUNS`, with a default of 200 and a minimum of 10.
 
 ## Relationships
-
-- **`tests/support/unit/setup.ts`** – The unit-test setup module that consumes `PROPERTY_RUNS` to configure fast-check's global run count for the suite. This is the primary consumer of this file's exports.
-- **`src/modules/users/tests/schemas.property.spec.ts`** – A property-based spec whose per-property case count is governed by `PROPERTY_RUNS` (applied transitively via the setup module). It does not import `knobs.ts` directly.
+- `tests/support/unit/setup.ts` is the only listed neighbor. The file does not import it or reference it by name.
 
 ## Notes
-
-- Read exclusively from `process.env`, which `vitest.config.ts` populates from `.env` via an explicit allowlist. Shell environment variables override `.env`. No worker-process isolation is involved.
-- Nothing under `src/` (production code) imports or reads these values; they affect only test configuration.
-- The file is deliberately out of sync with the backend counterpart—do not expect changes in one to propagate to the other.
+- The shell environment takes precedence over `.env`.
+- The file's header says `.env` values reach `process.env` only for an allowlist of exactly these variable names, because workers only see `process.env`. A new knob's variable name therefore needs to be on that allowlist to be read from `.env`.
+- The default of 200 runs is deliberately modest because the unit gate runs on the pre-commit path. Raise `TEST_PROPERTY_RUNS` for deeper bug hunting.
+- A value that overrides the default but is below the floor is clamped up to `minimum`. For example, `TEST_PROPERTY_RUNS=3` yields 10.

@@ -1,30 +1,29 @@
 ---
 source: tests/unit/infrastructure/http/antibot.spec.ts
-sha256: 167beb4a2a487e88f30fd4ecd169d2e16be148f98daf68f1f04c9e6aaa625e2a
-signature: 47fb4ea0f7a595a842959a2437a993ce32b7576cfb3d4f93ed648da62fa1fd46
-generated_at: 2026-11-10T07:55:23.973969+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:02:33.288912+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/antibot.spec.ts
 
 ## Purpose
-
-Unit tests for the four antibot helpers exported by `@/infrastructure/http/antibot.ts`: `withAntibotToken` (the header merge every gated form's submit passes through), `isAntibotVerificationFailed` (the retry signal read off a 401 by login/payment), and the two thin `@api` re-exports (`fetchAntibotConfig`, `fetchAntibotChallenge`). Because `human-check.spec.ts` mocks both re-exports away to isolate `HumanCheck.vue`'s branching, this file is the sole test proving they delegate to the correct generated call.
+Vitest unit tests for the antibot helpers in `src/infrastructure/http/antibot.ts`. They cover `withAntibotToken`, the header merge that every gated form submit goes through. They also cover `isAntibotVerificationFailed`, the retry signal that login and payment read off a 401.
 
 ## Key elements
-
-- **`describe('withAntibotToken')`** — verifies the function returns options unchanged when no token is present, attaches `antibot-challenge-token` to a new or existing `headers` object, and preserves non-header options (e.g. `onUploadProgress`) alongside the injected header.
-- **`describe('isAntibotVerificationFailed')`** — asserts the predicate is `true` only for the exact `ANTIBOT_VERIFICATION_FAILED` error code and `false` for other codes, `undefined`, or a bare `Error`.
-- **`describe('fetchAntibotConfig')`** — mocks `loadConfig` and confirms the helper returns the `antibot` member of the public config, or rejects when the config is unreadable.
-- **`describe('fetchAntibotChallenge')`** — mocks `getAntibotChallenge` from `@api` and confirms delegation.
-- **Module-level mocks** — `vi.mock('@api')` and `vi.mock('@/infrastructure/config.ts')` stub out the two external dependencies for the re-export tests.
+- **`onUploadProgress`**: a no-op function used as a stand-in for a real per-call option, such as the one `signup` attaches.
+- **`describe('withAntibotToken')`**: tests that:
+  - With no token, the options object is returned unchanged (same reference). With neither token nor options, `undefined` is returned.
+  - With a token, the result carries the header `antibot-challenge-token: <token>`.
+  - The caller's other headers (e.g. `X-Custom`) are kept next to the antibot header.
+  - Non-header options (e.g. `onUploadProgress`) are kept alongside the header.
+- **`describe('isAntibotVerificationFailed')`**: tests that:
+  - It returns `true` for `{ errors: [{ code: 'ANTIBOT_VERIFICATION_FAILED' }] }`.
+  - It returns `false` for any other structured error code (e.g. `REAUTH_REQUIRED`).
+  - It returns `false` for values with no structured error (`undefined`, a plain `Error`).
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+This file has no graph neighbors. It imports the module under test via the `@/infrastructure/http/antibot.ts` alias, plus `vitest`.
 
 ## Notes
-
-- `human-check.spec.ts` mocks `fetchAntibotConfig` and `fetchAntibotChallenge` away entirely; this spec is the **only** place that verifies they actually call the right underlying function. Removing or skipping it silently loses that guarantee.
-- The `onUploadProgress` constant is a no-op stand-in; it exists solely to assert that non-header option fields survive the merge unchanged.
+- The no-token case asserts reference identity (`toBe`), so the helper must not copy the options when there is no token.
+- The tests pin the header name `antibot-challenge-token` and the error code `ANTIBOT_VERIFICATION_FAILED` as literals.

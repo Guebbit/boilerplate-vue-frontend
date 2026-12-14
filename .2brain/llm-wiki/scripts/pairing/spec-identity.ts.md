@@ -1,39 +1,49 @@
 ---
 source: scripts/pairing/spec-identity.ts
-sha256: db366e432ac53a99e8bf7dd435a773610bd89dc6fe32c66ed9ccabf26616d0a1
-signature: 515f4640256bc5f24eeec3181068f481b8d85eb4fd6b551e72caa5c887213f69
-generated_at: 2026-11-10T02:47:18.659110+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T07:58:52.024917+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/pairing/spec-identity.ts
 
 ## Purpose
-
-Cross-repo contract check that verifies a fixed set of spec files are semantically identical between this frontend checkout and its paired backend. It exists because a one-line spec edit in either repo silently forks what both sides believe they share, and neither CI catches it—the forked spec is still a valid spec. The file encodes *which* files are subject to the check, *how* to fingerprint them (byte-level for non-YAML, parse-and-normalise for YAML), and *how* to compare and report drift.
+Implements the cross-repo contract check. A fixed set of files exists identically in both this (frontend) repo and the paired backend, and codegen on both sides reads the specs among them. A one-line edit in one checkout would silently fork what both sides believe they share, and neither CI would notice. This file holds the list of shared files and the logic to compare them against a sibling checkout. The backend carries the same list and comparison. The exception is `fingerprint`, which this repo needs because it can pair with either backend (chosen via `.env`'s `BACKEND_PATH`), and the two backends do not serialise YAML identically.
 
 ## Key elements
-
-- **`RepoRole`** / **`THIS_REPO`** / **`siblingRole()`** — Typed role (`'frontend'` | `'backend'`) and a helper to invert it. `THIS_REPO` is hard-coded to `'frontend'`; the backend's twin omits the `fingerprint` logic.
-- **`SharedFile`** — Maps one shared file to its (possibly different) relative path in each repo.
-- **`SHARED_FILES`** — The authoritative, `as const` list of shared files. Membership rule: the file must be *produced in the backend and copied here*. Convenience-identical files (favicons, `.prettierrc`, shared scripts) are deliberately excluded. `asyncapi.public.yaml` is the single entry whose name differs across repos (→ `asyncapi.yaml`).
-- **`SpecComparisonStatus`** / **`SpecComparison`** — Per-file comparison result: `'match'`, `'drift'`, `'missing-here'`, or `'missing-there'`, plus optional fingerprints on both sides.
-- **`hashFile()`** — SHA-256 of raw file bytes (used for non-YAML).
-- **`normalise()`** *(private)* — Recursively sorts object keys, preserves array order, strips trailing newlines from strings. Mirrors the backend's `SharedContract::normalise()`.
-- **`fingerprint()`** — Identity hash. For `.yaml`/`.yml`: parse → normalise → JSON-serialise → SHA-256 (so two backends that serialise differently still match). For everything else: raw byte hash.
-- **`compareSharedFiles()`** — Walks `SHARED_FILES`, resolves paths for both sides, returns one `SpecComparison` per entry. Never throws on a missing file; reports it as a status instead.
-- **`sharedFileProblems()`** — Filters comparisons down to non-`'match'` entries.
-- **`describe()`** *(private)* — Formats a file label for messages: single path when both sides agree, `a ↔ b` when they differ.
+- `RepoRole` (`'backend' | 'frontend'`): which side a checkout is.
+- `SharedFile`: one shared file with a `backend` path and a `frontend` path, since the two repos do not always spell a file the same way.
+- `THIS_REPO`: set to `'frontend'`. This is the one value that differs from the backend's copy.
+- `siblingRole(role)`: returns the opposite role.
+- `SHARED_FILES`: the list of files that must match. It currently covers:
+  - `openapi.yaml`
+  - the async contract: the backend's `asyncapi.public.yaml` (the shared subset of its `asyncapi.yaml`) is paired with this repo's `asyncapi.yaml`
+  - the authorization keys YAML
+  - the frontend-links YAML
+  - the cookies YAML
+  - three webhook-sink TLS PEM files: CA, cert and key
+- `SpecComparisonStatus`: `'match' | 'drift' | 'missing-here' | 'missing-there'`.
+- `SpecComparison`: the per-file result. It holds `file`, `siblingFile`, optional `ours` and `theirs` fingerprints, and `status`.
+- `hashFile(filePath)`: sha256 hex digest of the raw bytes.
+- `fingerprint(filePath)`: for `.yaml` and `.yml`, parses the file, normalises it, and hashes the JSON of the result. Every other file type is hashed as raw bytes via `hashFile`.
+- `compareSharedFiles(siblingRoot, here = process.cwd(), role = THIS_REPO)`: compares every entry in `SHARED_FILES` and returns a `SpecComparison[]`.
+- `sharedFileProblems(comparisons)`: filters out `match` results, leaving what is worth printing.
+- A non-exported `describe` helper names a pair as one path, or `a ↔ b` when the paths differ. The file continues past this point with a message-rendering function, whose body is not shown here.
 
 ## Relationships
-
-- **`scripts/pairing/check-spec-identity.ts`** — The script/CI entry point that calls `compareSharedFiles` (and `sharedFileProblems`) to gate the build on cross-repo spec identity.
-- **`tests/unit/scripts/pairing/spec-identity.spec.ts`** — Unit tests exercising `fingerprint`, `compareSharedFiles`, `sharedFileProblems`, and the `SHARED_FILES` list.
+- `scripts/pairing/check-spec-identity.ts` is the neighbor that consumes this module. It is presumably the entry point that runs the comparison and reports problems, but its contents are not shown here.
+- `tests/unit/scripts/pairing/spec-identity.spec.ts` is the unit test for this module.
 
 ## Notes
-
-- **YAML fingerprinting is semantic, not byte-level.** The two backends (Node/redocly vs. PHP/symfony-yaml) quote and reflow differently; a raw byte hash would flag a genuine sync as drift. Parse → normalise → serialise → hash is the workaround, and it is frontend-only because the backend doesn't pair with *either* twin.
-- **`normalise` is an exact mirror of the backend's `SharedContract::normalise()`.** Diverging them would reintroduce false drift. Array order is *preserved* (semantically significant for `security`, `enum`, `parameters`); only map-key order is normalised.
-- **`SHARED_FILES` is the single source of truth for what is compared.** Adding a file here is a one-line copy in the backend's twin list. Removing one is equally trivial. The list is intentionally narrow: a gate that fires on an icon or a linter config trains people to ignore it.
-- **Every entry is an *output* of the backend.** This repo's copy is generated/copied, not hand-maintained. Editing the local copy is the canonical failure mode the check catches: the next regeneration reverts the edit, and the resulting diff looks like the backend broke something.
-- **`fingerprint` is exported** so the test suite (and potentially the backend's equivalent) can verify that two semantically-equal YAML documents produce the same digest without re-implementing the logic.
+- Every entry in `SHARED_FILES` is produced in the backend and copied here. The copy here is an output. Editing it by hand is the failure the check exists to catch, because the next regeneration reverts the edit. `sync:frontend` applies the backend's version.
+- Membership rule: include a file only if a fork would cause a silent bug. These are deliberately excluded:
+  - files that are identical by convention only, such as favicons, `.prettierrc`, `.husky/*` and the shared scripts
+  - anything this repo can regenerate from a file already in the list
+- When editing the list, keep it matching the Node backend's list. The two drifting apart is the failure this file exists to prevent.
+- YAML normalisation:
+  - Map keys are sorted, so key order is ignored.
+  - List order is preserved, because order is meaningful in places such as `security`, `enum` and `parameters`.
+  - Trailing newlines on strings are stripped, so a block scalar's chomping style does not matter. Trailing spaces are still significant.
+  - This mirrors the backend's `SharedContract::normalise()`.
+- `compareSharedFiles` never throws on missing files. If the sibling checkout is in the wrong place, every entry comes back `missing-there`. If one file was deleted, only that entry does.
+- If a file is missing on both sides, the result is `missing-here`, because this repo's copy is checked first.
+- See `docs/reference/contracts.md#keeping-the-pair-in-step` for the wider process.

@@ -1,34 +1,29 @@
 ---
 source: tests/cross-cutting/module-file-shapes.spec.ts
-sha256: f0778eab60f51a114e42626c072a51926346e8402871fdc6481391b86a92a079
-signature: 6acf8c3e0f21e728d502209968001876d1a62600e5ba500e6dd23c4ebe82dd45
-generated_at: 2026-11-10T06:38:16.248304+00:00
-model: ollama:qwen3.8:27b
+source_sha256: bffed4119c7f857114bef7b28fae01f6b59166814788d777bd428f518cecc85c
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T08:40:31.144389+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/module-file-shapes.spec.ts
 
 ## Purpose
-
-Cross-cutting guard that enforces a single source of truth for size bounds. Because the backend contract generates constants (e.g. `createWebhookSubscriptionBodyUrlMax`), any numeric literal in a module's `schemas.ts` is a second copy that will drift silently. This test walks every enabled module's folder, reads each `schemas.ts`, and fails if a hard-coded number appears in a size-constraining Zod call.
+A Vitest sweep that enforces one rule: a module's form schema (`schemas.ts`) must not restate a size bound that the API contract already declares. Contract bounds arrive as generated constants (e.g. `createWebhookSubscriptionBodyUrlMax`), so a numeric literal in a schema is a second copy that can silently drift from the backend. The test walks every enabled module's folder to find those files and flags offending literals. It references `docs/understand/modules.md`.
 
 ## Key elements
-
-- **`MODULES_ROOT`** – Resolves the absolute path to `src/modules` relative to the test file.
-- **`walk(directory, base)`** – Recursive directory walker; returns sorted relative paths of every file under `directory`.
-- **`filesInModules()`** – Iterates `enabledModules` (from `@/modules`), calls `walk` on each module folder, and returns a flat list of `{ module, file }` pairs.
-- **`schemaFiles()`** – Filters `filesInModules()` to entries where `file === 'schemas.ts'` and reads their text via `readFileSync`.
-- **`LITERAL_BOUND`** (regex) – Matches `.min()`, `.max()`, `.length()`, `.gte()`, `.lte()`, `.gt()`, `.lt()` calls whose argument is a numeric literal (a digit followed by optional digits, dots, or underscores).
-- **Test: "finds the schema files it means to check"** – Sanity check that at least 10 `schemas.ts` files are discovered.
-- **Test: "writes no size bound as a number"** – Collects all `LITERAL_BOUND` matches across all schema files, excludes the one allowed case (`.min(1)`), and asserts the list is empty.
+- `MODULES_ROOT`: absolute path to `src/modules`, resolved relative to this test file.
+- `walk(directory, base)`: recursively lists all files under a directory as sorted relative paths. It returns `[]` if the directory doesn't exist.
+- `filesInModules()`: for each module in `enabledModules` (imported from `@/modules`), returns `{ module, file }` pairs for every file in that module's folder.
+- `schemaFiles()`: filters those pairs to files named exactly `schemas.ts` (top level of the module only) and reads their source, with a `where` label like `src/modules/<name>/schemas.ts`.
+- `LITERAL_BOUND`: regex matching a call to one of the schema methods `min`, `max`, `length`, `gte`, `lte`, `gt` or `lt` followed by a numeric literal.
+- Test `finds the schema files it means to check`: a sanity guard asserting that at least `max(1, floor(enabledModules.length / 3))` schema files were found, so the sweep can't pass vacuously.
+- Test `writes no size bound as a number`: collects all `LITERAL_BOUND` matches across schema files and expects the list to be empty. Failures are reported as `path: call…`.
 
 ## Relationships
-
-- **`src/modules/shop-tasks/tests/notices.spec.ts`** – Lives inside the `shop-tasks` module folder that this test sweeps. The two files share no import; the connection is purely structural (same module tree under `src/modules/`).
+Its only project dependency is `enabledModules` from `@/modules`, which determines which module folders are scanned. It reads module source files from disk and does not import them. No other graph neighbors.
 
 ## Notes
-
-- `.min(1)` is the **only** numeric literal permitted. The rationale (documented in the file header): `.min(1)` expresses "non-empty" and pairs with a field-level translated error message, so it is not a restated contract bound.
-- The regex also matches digits with `.` and `_` (e.g. `1_000`), guarding against formatted literals.
-- The test depends on `enabledModules` from `@/modules`; a module that is disabled will be silently skipped, so the sweep only covers active modules.
-- The file is in `tests/cross-cutting/`, not inside any single module folder, which keeps it from being scoped by a module's own test config.
+- `.min(1)` is the one allowed literal. It means "empty means missing" and carries the field's own translated message.
+- The floor on the number of schema files scales with the enabled modules, so builds that serve fewer modules are held to a smaller minimum.
+- Only a file named `schemas.ts` at the module root is checked. Nested or differently named schema files are not.

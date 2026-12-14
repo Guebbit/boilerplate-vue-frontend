@@ -1,38 +1,37 @@
 ---
 source: tests/unit/infrastructure/utils/money.spec.ts
-sha256: 569d8dfe2871da18f590977d0c87f66a30f8331515eec3f1324c05c1ed70f01b
-signature: 569d8dfe2871da18f590977d0c87f66a30f8331515eec3f1324c05c1ed70f01b
-generated_at: 2026-11-10T08:06:43.450265+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 569d8dfe2871da18f590977d0c87f66a30f8331515eec3f1324c05c1ed70f01b
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T09:09:48.584206+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/money.spec.ts
 
 ## Purpose
-
-Vitest unit-test suite for the decimal-text money utilities in `src/infrastructure/utils/money.ts`. It verifies that all arithmetic (round-trip conversion, summing, multiplying, comparing) is exact and free of IEEE-754 float drift, and that locale-format normalisation (`it`/`en`) produces clean, server-acceptable decimal strings. Expected values are hand-computed from the inputs rather than derived from the implementation.
+Vitest unit tests for `src/infrastructure/utils/money.ts`, which handles money as decimal text. Expected values are worked out by hand from the inputs in minor units, not read back from the implementation. The tests check exact arithmetic with no float drift, formatting, validation, and locale-aware parsing of typed amounts.
 
 ## Key elements
+Each `describe` block covers one export from `@/infrastructure/utils/money`:
 
-- **`decimalScale`** — returns the number of decimal places in a decimal-text string (non-numeric input → `0`).
-- **`toMinor` / `fromMinor`** — round-trip between decimal text and integer minor units at a given scale; includes a guard test with a large value a `Number` would lose precision on.
-- **`multiplyDecimal`** — multiplies a decimal-text unit price by an integer quantity; result scale equals the input scale.
-- **`sumDecimals`** — sums an array of decimal texts at the widest scale present; empty array → `"0"`.
-- **`compareDecimals`** — numeric comparison returning `-1 | 0 | 1`; treats `"71"` and `"71.00"` as equal.
-- **`zeroDecimal`** — formats zero at a given number of decimal places.
-- **`padDecimal`** — right-pads a decimal to a target scale; intentionally does **not** truncate over-scale values or non-numeric input (left as-is for the caller to reject).
-- **`isDecimal` / `NON_NEGATIVE_DECIMAL`** — regex/validator guards; `isDecimal` accepts signed decimals, `NON_NEGATIVE_DECIMAL` additionally rejects negatives and exponent notation.
-- **`boundOf`** — trims and validates a filter bound; with an optional locale argument it first calls `normalizeAmount`, then returns `undefined` for blanks, non-decimals, or negative results.
-- **`normalizeAmount`** — converts locale-formatted number strings (IT: `1.234,50` / EN: `1,234.50`) into a plain decimal string; invalid input still passes through so the caller's regex check can reject it.
+- **`decimalScale`**: counts decimal places (`'19.90'` → 2, `'1000'` → 0). Text that isn't money gives 0.
+- **`toMinor` / `fromMinor`**: round-trip between decimal text and minor units (`'19.90'` ↔ `1990n` at scale 2; `'-5.25'` ↔ `-525n`). A case with `'9007199254740993.01'` checks that digits a float would lose are kept.
+- **`multiplyDecimal`**: unit price × integer quantity, keeping the unit price's scale (`'19.99' × 3` → `'59.97'`).
+- **`sumDecimals`**: exact sum written at the widest input scale. It handles signed amounts and returns `'0'` for an empty list.
+- **`compareDecimals`**: returns -1, 0 or 1 and ignores trailing zeros (`'71'` equals `'71.00'`).
+- **`zeroDecimal`**: zero at a given scale (`'0'`, `'0.00'`, `'0.000'`).
+- **`padDecimal`**: pads to a given number of places. Over-scale amounts and non-decimal text are returned unchanged.
+- **`isDecimal`**, **`NON_NEGATIVE_DECIMAL`**, **`boundOf`**:
+  - `isDecimal` accepts a signed decimal only. Exponent notation, comma separators and the empty string are rejected.
+  - `NON_NEGATIVE_DECIMAL` is a regex that rejects negatives.
+  - `boundOf` trims its input and returns `undefined` for blank, non-decimal or negative values.
+- **`normalizeAmount`**: converts typed amounts to plain decimal text by locale (`'it'`: `'1.234,50'` → `'1234.50'`; `'en'`: `'1,234.50'` → `'1234.50'`). It trims whitespace.
 
 ## Relationships
-
-- **`@/infrastructure/utils/money`** — the sole import; every `describe` block exercises a named export from that module. No other files are referenced.
+No graph neighbors. The only dependency is the module under test, `@/infrastructure/utils/money`, plus `vitest`.
 
 ## Notes
-
-- Tests are data-driven via `it.each` tables; add new cases to the existing arrays rather than writing separate `it` blocks.
-- `padDecimal` deliberately preserves over-scale and non-numeric input verbatim — do not "fix" this to truncate; the server is expected to reject.
-- `normalizeAmount` is **not** a validator: it returns a best-effort plain string and relies on the caller (`NON_NEGATIVE_DECIMAL`, `isDecimal`) to reject garbage. Tests assert this two-step contract.
-- `boundOf` with a locale argument will return `undefined` for negative results (e.g. `"-3"`) even if the string is a valid decimal.
-- The float-drift guard test (`9007199254740993.01`) is the regression anchor for the "use decimal text, not `Number`" design decision.
+- `normalizeAmount` does not itself reject garbage. The tests check that the result then fails `NON_NEGATIVE_DECIMAL.test(...)` (`'abc'`, `'1,2,3'`, `'12..5'`, `''`).
+- `boundOf` takes an optional locale. A filter typed in the other locale's format is dropped (`'41.50'` with `'it'` and `'41,50'` with `'en'` both give `undefined`).
+- In locale `'it'`, `'1.234'` normalizes to `'1234'`, so the dot is read as a thousands separator.
+- Over-scale input is deliberately left unpadded "so the server can refuse it".

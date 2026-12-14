@@ -1,32 +1,26 @@
 ---
 source: scripts/lighthouse/pull-baseline.ts
-sha256: e5b33e51c08805339ae208d5cd9bce5ab73ddab7e4a3651fcd4bd6d00a37d22b
-signature: e5b33e51c08805339ae208d5cd9bce5ab73ddab7e4a3651fcd4bd6d00a37d22b
-generated_at: 2026-11-10T02:43:30.603801+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T07:55:41.881161+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/lighthouse/pull-baseline.ts
 
 ## Purpose
-
-Downloads the Lighthouse baseline artifact uploaded by the nightly `lighthouse.yml` CI run and writes it over the local `lighthouse-baseline.json`. It exists because the nightly job has no repository write access, so it publishes the proposed baseline as an artifact for a human (or developer) to fetch, review, and commit manually.
+A CLI script (`npm run test:lighthouse:pull`) that downloads the baseline proposed by the nightly Lighthouse run. The nightly job has no write access, so it uploads the proposed baseline as a GitHub artifact. This script fetches that artifact and writes it over the local baseline file (at `LIGHTHOUSE_BASELINE_PATH`), so a developer can review the diff and commit it.
 
 ## Key elements
-
-- **`BASELINE_ARTIFACT`** – Constant (`'lighthouse-baseline'`) naming the artifact the `lighthouse.yml` workflow uploads.
-- **`pullArtifact(...)` call** – Pulls that artifact using the `lighthouse-pull` tag, mapping the artifact's internal file `lighthouse-baseline.json` to the local path defined by `LIGHTHOUSE_BASELINE_PATH`.
-- **Success handler** – Prints a reminder to `git diff` and commit the change.
-- **Error handler** – Logs the error message and sets `process.exitCode = 1` (covers both "no artifact yet" and network/GitHub auth failures).
+- `BASELINE_ARTIFACT` (`'lighthouse-baseline'`): name of the artifact that `lighthouse.yml` uploads.
+- Top-level `pullArtifact(...)` call: requests the artifact named `lighthouse-baseline`. It maps the file `lighthouse-baseline.json` inside the artifact to `LIGHTHOUSE_BASELINE_PATH`. It passes `'lighthouse-pull'` as the second argument, which is also the log prefix used in this file's messages.
+- `.then` handler: logs a reminder to review the result with `git diff` and commit it.
+- `.catch` handler: prints the error message with a `[lighthouse-pull]` prefix and sets `process.exitCode = 1`.
 
 ## Relationships
-
-- **`scripts/lighthouse/baseline.ts`** – Imports `LIGHTHOUSE_BASELINE_PATH`, the single source of truth for where the local baseline JSON lives. This file never hard-codes the path.
-- **`scripts/testing/pull-artifact.ts`** – Provides the `pullArtifact` helper that encapsulates the `gh` CLI artifact-download logic. This file supplies the artifact name, file mapping, and CI tag.
+- `scripts/lighthouse/baseline.ts`: provides `LIGHTHOUSE_BASELINE_PATH`, the target path the artifact is written to.
+- `scripts/testing/pull-artifact.ts`: provides `pullArtifact`, which does the actual artifact download. This file only supplies the artifact name, file mapping and label.
 
 ## Notes
-
-- Requires the GitHub CLI to be installed and authenticated (`gh auth login`); the script does not set up auth itself.
-- The tag `lighthouse-pull` scopes which run's artifact is fetched—distinct from the upload tag the nightly uses.
-- The script is run via `npm run test:lighthouse:pull` (tsx shebang); it is not a module with exports.
-- Failure is signalled via `process.exitCode = 1` rather than `process.exit`, so pending stdout/stderr still flushes before the shell sees the non-zero code.
+- Requires the GitHub CLI, logged in via `gh auth login`.
+- Exits with code 1 if no run has uploaded a baseline yet, or if GitHub cannot be reached.
+- The script overwrites the local baseline file, so review the change with `git diff` before committing.
+- The file's header comment points to the "baseline-and-ratchet" section of the Lighthouse build docs for further background.

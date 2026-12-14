@@ -1,35 +1,30 @@
 ---
 source: tests/unit/ui/record-aside-card.spec.ts
-sha256: 3cad4cc1f033bcc5d3773477c9b304e1269c5f7610885c4807bfd7df95d65dff
-signature: 2560b31e1eb7538a4f343759cc474b4fd404129af0495d51d734657c9a600101
-generated_at: 2026-11-10T08:28:16.421155+00:00
-model: ollama:qwen3.8:27b
+source_sha256: df248851ac25536fd51175fb8a3b12f86a61babe5100c0fbcd48f45a2b24a8a6
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T09:29:14.943767+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/record-aside-card.spec.ts
 
 ## Purpose
-
-Structural spec for `RecordAsideCard.vue`. Because the component holds no record logic (it is a presentational card beside detail/edit pages), the tests assert only markup shape: root element, title/description rendering, field-row ordering, test hooks, slot behavior, and the empty state.
+Vitest unit spec for `RecordAsideCard.vue`, the summary card shown beside a detail or edit page. The card holds no record logic, so the tests assert structure only: the `<aside>` root, title and description, one field per row in order, a row's test hook, the icon slot, and the default slot after the rows.
 
 ## Key elements
-
-- **`ROWS`** — Fixture array of three `DetailFieldRow` objects; the middle row carries a `test` hook (`row-id`) and an `icon` (lucide `Hash`), the last has a `null` value.
-- **`mountCard(fields?, slots?)`** — Helper that mounts `RecordAsideCard` with fixed props (`title: 'Ada'`, `description: 'Admin'`, `accent: 'secondary'`), the given rows, optional slot template strings, and the project's Vuetify plugin.
-- **`describe('RecordAsideCard')`** — Six `it` blocks covering:
-  - Root is `<aside>` and contains title + description text.
-  - One `<article>` per row, rendered in array order with the correct label.
-  - A row-level `data-test` hook appears on its field's element.
-  - The `icon` slot replaces the default tile icon.
-  - The default slot renders *after* the rows (checked via index comparison in the HTML string).
-  - Zero `<article>` elements when `fields` is an empty array.
+- `ROWS` — fixture of three `DetailFieldRow` entries (`Created`, `Id`, `Updated`). The middle one has a `Hash` icon from `lucide-vue-next` and `test: 'row-id'`. The last has a `null` value.
+- `mountCard(fields?, slots?)` — helper that mounts `RecordAsideCard` with `title: 'Ada'`, `description: 'Admin'`, `accent: 'secondary'`, the given `fields` and slots, and the shared `vuetify` plugin.
+- `describe('RecordAsideCard')` — six tests:
+  - The root is an `<aside>` containing the title and description.
+  - There is one field per row, in order, each containing its label text.
+  - A row's `test` hook appears as `data-test=row-id` on its field and the field contains `abc`.
+  - The `icon` slot content renders (`data-test=custom-icon`).
+  - Default-slot content appears in the HTML after the `Updated` row.
+  - An empty `fields` array produces zero field elements.
 
 ## Relationships
-
-No graph neighbors are tracked for this file.
+None of the file's graph neighbors are listed, so there are no tracked dependency-graph interactions. It is a standalone spec that mounts the component under test using `mount` from `@vue/test-utils` and the `Hash` icon from `lucide-vue-next`.
 
 ## Notes
-
-- Slot templates are passed as raw HTML strings (e.g. `'<i data-test="custom-icon" />'`); this works with `@vue/test-utils` but means you cannot use Vue expressions or bindings in slot content here.
-- The "after the rows" assertion relies on `indexOf` over the full rendered HTML string — it is order-sensitive but not scoped; if the component structure changes significantly the comparison could give false positives.
-- `null` value in the `ROWS` fixture is intentional: it exercises the card's handling of a missing value without asserting specific rendering of that state.
+- Field elements are selected with `aside > .grid-cols-term:not(.v-card)`. The `:not(.v-card)` excludes the title card, which also carries the `grid-cols-term` class. The tests depend on this class and the DOM nesting.
+- The default-slot ordering test compares `indexOf` positions in the rendered HTML string, not DOM structure.

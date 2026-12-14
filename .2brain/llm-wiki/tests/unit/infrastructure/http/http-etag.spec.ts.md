@@ -1,33 +1,43 @@
 ---
 source: tests/unit/infrastructure/http/http-etag.spec.ts
-sha256: dc25a35c67a441c5d94a6ac0ad8a9b52b0d5033ea8232e2b0e24c23650e33226
-signature: 5f1981cbd3f1d170b715408c09e38aaa9b58e5973152072540810c527af104ab
-generated_at: 2026-11-10T07:56:58.392466+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6d07b8a035e9927626c19cad04a7dd9481ef27bf159441ef3866bb8fdf5ffd68
+context_sha256: 182c8ff9fa52c9ff44b3250baacd68c054a1e1fe4c0a5193b94c2ce2234fcac9
+generated_at: 2026-12-14T09:03:52.440024+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/http-etag.spec.ts
 
 ## Purpose
-
-Integration-level test for the ETag/If-Match conditional-write flow through the **real** MSW node interceptor chain. It verifies the full round-trip: a `GET` response's `ETag` header is re-sent as `If-Match` on the next `PATCH`, a `PATCH` response's new `ETag` chains into the following write, an action that returns no tag clears the stored tag, and a server-side `412 Precondition Failed` surfaces to the caller as the API's problem shape. It uses a live MSW server (rather than a stubbed adapter) because interceptor registration order and the exact headers that arrive at the server are only observable this way.
+Integration-style unit tests for conditional writes (ETag / `If-Match`) through the real HTTP interceptor chain. They run against MSW's node interceptor rather than a stubbed adapter, because what matters is what actually arrives at the server and the registration order of interceptors on the shared axios instance. The file's header comment says `etag.spec.ts` covers the same rules on the two interceptors alone.
 
 ## Key elements
-
-- **`handlers`** – Array of three MSW handlers (`GET /products/p1`, `PATCH /products/p1`, `POST /products/p1/restore`) mounted on the shared server before each test. The PATCH handler records every `If-Match` it receives into `patchIfMatch` and returns `412` when the tag is stale.
-- **`loadHttp()`** – Calls `vi.resetModules()`, stubs `VITE_API_URL`, and dynamically imports `@/infrastructure/http` so each test gets a fresh axios instance, interceptor chain, and (empty) tag memory.
-- **`tag(version)`** – Formats a numeric version as the quoted ETag string the API uses (e.g. `"100"`).
-- **`serverVersion` / `patchIfMatch`** – Module-level mutable state reset in `beforeEach`; the handler mutates them, tests assert against them.
-- **Five `it` blocks** inside `describe('conditional writes over the wire')` covering: read-then-write tag propagation, chained writes, write-without-prior-read, stale-tag 412, and tag-forget-after-action.
+- `API` / `serverVersion` / `patchIfMatch` / `hold`: test state. `API` is the base URL. `serverVersion` is the version the stub server holds for `/products/p1`, starting at 100. `patchIfMatch` records each PATCH's `If-Match` value (or `undefined`). `hold` is an optional gate that delays a GET's response.
+- `tag(version)`: formats a version as a quoted ETag, e.g. `"100"`.
+- `handlers`: MSW stubs for `/products/p1`:
+  - `GET` returns the current ETag, optionally held back by `hold`.
+  - `PATCH` records `If-Match`, answers 412 (`PRECONDITION_FAILED` problem) if the tag is stale, otherwise bumps the version and returns the new ETag.
+  - `POST /restore` bumps the version and returns no tag.
+- `loadHttp()`: calls `vi.resetModules()`, stubs `VITE_API_URL`, imports `@/infrastructure/http` fresh, then runs `installInterceptors()`. It returns the module, so each test gets an empty tag memory.
+- `startHeldRead(orvalMutator)`: sets person A as viewer, sends a GET that the server holds, and returns `{ read, arrived, release }`.
+- Test group `conditional writes over the wire`:
+  - A read's tag is sent as `If-Match` on the next PATCH.
+  - A second PATCH chains on the first PATCH's response tag.
+  - A PATCH with no prior read sends no header.
+  - A stale tag surfaces to the caller as an error with `status: 412` and `errors: [{ code: 'PRECONDITION_FAILED' }]`.
+  - A tagless action response (`restore`) clears the stored tag, so the next PATCH sends no header.
+- Test group `a tag answered after the person changed`:
+  - If the viewer changes between sending the read and its answer, the tag is not kept, and the next PATCH sends no `If-Match`.
+  - If the same viewer is still present, the tag is kept.
 
 ## Relationships
-
-- **`tests/support/unit/msw-server.ts`** – Supplies the shared MSW `server` instance imported at the top of this file. The file registers its per-test `handlers` array on that instance (via the `use` method) and relies on its request interception to make the "real wire" observable.
-- **`tests/support/unit/fixtures.ts`** – Provides `aProblem(412, …)` used both to build the `412` response body inside the PATCH handler and to shape the expected error assertion in the caller.
+- `tests/support/unit/install-interceptors.ts`: `installInterceptors()` is awaited after the http module import, so the interceptors are registered on the freshly loaded instance.
+- `tests/support/unit/msw-server.ts`: exports the shared `server`. `beforeEach` mounts this file's `handlers` on it.
+- `tests/support/unit/fixtures.ts`: `aProblem(412, [...])` builds the 412 error body.
 
 ## Notes
-
-- The file explicitly positions itself alongside `etag.spec.ts` (interceptor-unit level) and `http-refresh.spec.ts` (same "real server" rationale). If you change the interceptor chain or its registration order, both this file and those need updating.
-- `loadHttp()` is mandatory per test: the axios instance and its interceptors (including the tag-memory map) are created at **import time**, so reusing a cached module would leak state between cases.
-- The PATCH handler treats a *missing* `If-Match` header as "write unconditionally" (no 412), matching the server contract; the "forgets the tag" test relies on this.
-- `VITE_API_URL` is stubbed to `http://api.test` to match the handler base URL; if you change `API`, both the env stub and the handler paths must stay in sync.
+- Modules are reset and re-imported for every test because the axios instance, its interceptors and the tag memory are created at import time.
+- Tests are written as promise chains and return the promise, not `async/await`.
+- The 412 case moves `serverVersion` to 500 after the read, so the client's stored tag is stale.
+- Because `hold` is reset in `beforeEach`, only tests that call `startHeldRead` get a held GET.
+- The code under test is `orvalMutator` from `@/infrastructure/http`. The viewer-change tests use the session store's `setViewer`, and each test gets a fresh pinia.

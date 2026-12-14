@@ -1,37 +1,32 @@
 ---
 source: tests/unit/infrastructure/tour-seen.spec.ts
-sha256: 4acf3ad6daacf5135a2a677d856884cacdfde0d2f412a194a89252a96ba7eb86
-signature: 4acf3ad6daacf5135a2a677d856884cacdfde0d2f412a194a89252a96ba7eb86
-generated_at: 2026-11-10T08:04:17.413212+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:08:11.255719+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/tour-seen.spec.ts
 
 ## Purpose
-
-Unit tests (Vitest) for the `tour-seen` infrastructure module. They verify the key-generation scheme, the localStorage-backed "already seen" record (capping, deduplication, expiry), and that malformed or damaged stored data degrades gracefully rather than throwing.
+Vitest unit tests for `tour-seen.ts` in the infrastructure layer (imported as `@/infrastructure/tour-seen.ts`), which records that a browser has already shown a given tour. The tests pin down the behavior of that record: it is keyed by account, tour and version, stored as one `localStorage` record, capped in size, expiring after six months, and tolerant of damaged data.
 
 ## Key elements
-
-- **`tourSeenKey` tests** — confirm the key is a function of account id, tour name, and version; confirm a missing account (guest) produces the literal `'guest:…'` prefix instead of an account id.
-- **`markTourSeen` / `hasSeenTour` tests** — cover:
-  - Per-key isolation (marking one key doesn't affect others).
-  - Version bump resets "seen" state.
-  - Adding a new key preserves existing ones; re-adding the same key doesn't duplicate.
-  - Cap enforcement: after 45 inserts the oldest key is evicted (capacity = 44).
-  - Corrupted JSON in `localStorage` (`'toursSeen'`) is read as empty; subsequent writes work.
-  - Structurally invalid records (non-array `keys`, missing `savedAt`, non-object root) are ignored without throwing.
-  - Six-month (≈ 183-day) expiry measured from the record's `savedAt`; a new write resets the clock for *all* existing keys.
-- **`beforeEach`** — clears `localStorage` before every test for isolation.
+- `beforeEach`: clears `localStorage` so each test starts empty.
+- `tourSeenKey` tests:
+  - The key differs by account, tour and version.
+  - A guest (`undefined` account) gets the key `guest:welcome:1`, never an account id.
+- `markTourSeen` / `hasSeenTour` tests:
+  - A marked key is remembered, and only that exact key.
+  - Bumping the version makes the tour count as unseen again.
+  - Adding keys keeps earlier ones, and repeat marks don't duplicate.
+  - After 45 marks, the oldest key (`a:tour0:1`) is dropped and the newest (`a:tour44:1`) is kept, so the cap is below 45.
+  - A damaged `toursSeen` value (`{not json`) reads as empty, and a later `markTourSeen` works normally.
+  - Records with the wrong shape are ignored: not a record, no time, or keys not a list. This is a parameterized `it.each` over raw `toursSeen` strings.
+  - Expiry: a record marked at time 0 is still seen at day 182 but not at day 184. A later `markTourSeen` at day 100 restarts the clock, so `a:one:1` is still seen at day 250.
 
 ## Relationships
-
-No graph neighbors are registered for this file.
+Imports `hasSeenTour`, `markTourSeen` and `tourSeenKey` from the module under test, `@/infrastructure/tour-seen.ts`. It has no graph neighbors.
 
 ## Notes
-
-- The expiry test uses a raw millisecond offset (e.g. `182 * day`, `184 * day`) rather than mocking `Date`/`Date.now`; the module under test must accept a `now` parameter for this to work.
-- The cap test hard-codes 45 iterations to assert a capacity of 44 — if the cap constant changes upstream, this test breaks.
-- The `localStorage` key name `'toursSeen'` is asserted directly in the "damaged record" and "malformed record" tests, coupling the spec to that exact storage key.
-- Guest keys use the literal `'guest'` string as the account segment; any change to that sentinel will break the `tourSeenKey` guest test.
+- The storage key is `toursSeen`, and the record's shape (`savedAt`, `keys`) is visible in the malformed-record cases.
+- `markTourSeen` and `hasSeenTour` take an optional time argument in milliseconds as a last parameter, so the tests can control the clock without fake timers.
+- The expiry window is measured from the record's last change, not from when each key was first added.

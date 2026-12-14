@@ -1,42 +1,40 @@
 ---
 source: tests/support/unit/contract-data.ts
-sha256: 442984573752de786dd78c490e907208ec8d8c82497682da6940face02287462
-signature: dcb23960cf8425b88db21b1fa7bac2044c66877be73a94ae6454ee32f2855a5c
-generated_at: 2026-11-10T07:40:37.575844+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T08:51:37.741169+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/unit/contract-data.ts
 
 ## Purpose
-
-Zod-schema-driven payload generator that introspects a Zod 4 schema's internal definition to produce one valid payload and a set of payloads that each violate exactly one constraint. It powers the form property specs (e.g. "does this form accept every legal body, and refuse each one-field-broken one?"). Forked from a BE repo and intentionally not kept in step.
+A Zod 4 schema-driven payload generator for tests. It is a fork of the paired backend's `contract-data.ts` and is not kept in sync with it. It is pointed at the generated Zod schemas for the REST contract (`schemas.zod.ts` under `contracts/rest.generated/`). The form property specs use it to check that a form accepts every legal body and rejects each body that has exactly one field broken. It walks Zod 4's own introspection data instead of using a generator library, because those libraries lag behind Zod major versions.
 
 ## Key elements
-
-- **`resolveContractDataSeed`** (exported) — reads `RANDOM_DATA_SEED` from env or generates a fresh value; returned once per process.
-- **`validPayload(schema)` / `invalidPayloads(schema)`** — the two public entry points (documented in the module header; implementation follows the same `buildValue` path).
-- **`createRandom(seed)`** — Mulberry32 PRNG factory; process-wide, seeded once via `ensureSeeded`.
-- **`definitionOf(schema)`** — the single access point to Zod's private `_zod.def`, type-cast through `asStub`.
-- **`isOptionalField` / `unwrapField`** — classify and peel off `optional`, `default`, and `nullable` wrappers before reading constraints.
-- **`randomStringForFormat(format)`** — produces a string matching an OpenAPI `format` (`email`, `uuid`, `datetime`, `url`, …); falls back to `randomWords()`.
-- **`satisfyPattern(value, checks)`** — validates a candidate string against every `regex` check; **throws** if a pattern is missing from `pattern-samples.ts` rather than returning an illegal value.
-- **`clampStringLength(value, checks)`** — pads with `x` to `min_length` or slices to `max_length`.
-- **`buildValue(schema)`** — recursive builder that walks the Zod definition and returns one valid value per type (`string`, `number`, `boolean`, `literal`, `null`, `enum`, `array`, `object`, wrappers).
+- `validPayload(schema)` – returns a payload that satisfies the schema.
+- `invalidPayloads(schema)` – returns payloads that each violate exactly one constraint. Its implementation is past the visible part of the file.
+- `resolveContractDataSeed()` – exported. Returns `RANDOM_DATA_SEED` when it is a finite number, otherwise a fresh random value.
+- `createRandom` / `ensureSeeded` – a Mulberry32 PRNG, one per process. The seed is chosen on first use and logged with `console.log` so a failing run can be reproduced.
+- Random helpers: `randomInt`, `randomAlpha`, `randomHex`, `randomWords`.
+- `definitionOf` – the single place that reads Zod's internal `_zod.def`, using `asStub`.
+- `checksOf` – reads a schema's checks (min/max length, pattern, and so on).
+- `isOptionalField` – true for `optional` and `default` types. It is false for `nullable`.
+- `unwrapField` – strips optional, nullable and default wrappers.
+- `randomStringForFormat` – produces strings for the email, url, datetime, uuid/guid formats, and falls back to random words. Email addresses rotate through `EMAIL_SHAPES`: plain, plus-tagged, long TLD, and subdomain.
+- `satisfyPattern` – checks each `regex` check and substitutes a sample from `sampleForPattern`. It throws if no sample exists for a pattern.
+- `clampStringLength` – pads with `x` to the minimum length or slices to the maximum.
+- `buildValue` – builds one valid value per Zod type. It handles string, number, boolean, literal, null, enum, array and object. The optional/nullable/default branch is cut off in the visible part.
 
 ## Relationships
-
-- **`tests/support/stub.ts`** — imports `asStub`, the project's type-safe cast helper, to reach into Zod's private internal definition without declaring a structural type.
-- **`tests/support/unit/pattern-samples.ts`** — imports `sampleForPattern`; when a field's regex has no known-good sample the generator throws, directing the developer to add one there.
-- **`tests/unit/support/contract-data.spec.ts`** — the unit test file for this module (seed determinism, optional/nullability logic, format coverage).
-- **`src/modules/users/tests/schemas.property.spec.ts`** — a downstream consumer that calls `validPayload` / `invalidPayloads` to drive property-based assertions against user-form schemas.
-- **`tests/cross-cutting/module-map.spec.ts`** — cross-cutting spec that asserts module structure/exports align with the project's module map.
+- `tests/support/stub.ts` – imports `asStub`, used to reach Zod's internal definition.
+- `tests/support/unit/pattern-samples.ts` – imports `sampleForPattern`. Patterns without a sample make `satisfyPattern` throw, and the error message tells you to add an entry to `PATTERN_SAMPLES` there.
+- `tests/unit/support/contract-data.spec.ts` – the unit spec for this module.
+- `tests/cross-cutting/module-map.spec.ts` and `scripts/lighthouse/evaluate.ts` – these are neighbors in the dependency graph. The visible portion shows no direct interaction with them.
 
 ## Notes
-
-- **Reproducibility.** The seed is printed to `console.log` (with an eslint-disable) so it survives logger mocks. Re-run with `RANDOM_DATA_SEED=<n>` to reproduce a failing run.
-- **`default` ≠ `optional` in Zod 4, but both count as omittable.** The file treats them identically in `isOptionalField`. `nullable` deliberately does *not* count — a nullable field must still be present.
-- **Numbers are always rounded to integers.** This is intentional: some OpenAPI `type: integer` fields lose their `.int()` in the generated Zod schema, so whole numbers satisfy both `number` and `integer` constraints.
-- **Email generation rotates four shapes** (plain, plus-tagged, 8+-char TLD, subdomain) to catch hand-tightened validators that accept only `user@x.com`.
-- **Ordering matters in `buildValue` for strings:** `clampStringLength` runs *before* `satisfyPattern`, because padding/truncation could otherwise break a regex match.
-- **No external generator library.** The file walks Zod 4's own introspection API directly because generator libraries lag Zod majors.
+- The PRNG state is shared across the process and is seeded lazily. Set `RANDOM_DATA_SEED=<n>` to reproduce a run.
+- A field with a `default` is treated as optional. Otherwise `invalidPayloads` would assert a "missing required field" 422 that the API can't produce. `nullable` fields are still required.
+- Numbers are always generated as whole numbers. This is because `type: integer` in `openapi.yaml` does not always survive into the generated zod schema as `.int()`.
+- In `buildValue`, string patterns are applied after length clamping, so padding or truncation cannot invalidate the pattern.
+- Arrays always have at least one element.
+- Failures from a missing pattern sample are deliberate. The alternative would be emitting a value the contract forbids, which would look like an endpoint bug.
+- The `no-console` lint rule is disabled on the seed log so the seed still reaches the terminal when the logger is mocked.

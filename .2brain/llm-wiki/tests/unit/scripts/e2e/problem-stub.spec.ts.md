@@ -1,29 +1,38 @@
 ---
 source: tests/unit/scripts/e2e/problem-stub.spec.ts
-sha256: 3fc8e1742eb452a3a88f6428a2f61550dea7d641b1eab22426de95aacd612a33
-signature: 3fc8e1742eb452a3a88f6428a2f61550dea7d641b1eab22426de95aacd612a33
-generated_at: 2026-11-10T08:17:22.262032+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 3fc8e1742eb452a3a88f6428a2f61550dea7d641b1eab22426de95aacd612a33
+context_sha256: 3cf5d3a8665c4490539c65b993ef44916f0887f599fd9e6d1be4c748fb26a6d9
+generated_at: 2026-12-14T09:18:38.306928+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/e2e/problem-stub.spec.ts
 
 ## Purpose
-
-Unit test (Vitest) that pins the contract of the `rejectEnvelope` stub builder used in Cypress e2e flows: the returned body must satisfy the generated `Problem` type, the response must carry the RFC 7807 media type, and the body shape must match the expected envelope exactly.
+A Vitest unit test that guards the Cypress stub builder `rejectEnvelope`. It checks that the stub's response body stays assignable to the generated `Problem` type and that the response carries the problem media type the client expects.
 
 ## Key elements
-
-- **`describe('rejectEnvelope')`** — single test block covering the stub's output contract.
-- **Type-assignment check (`const body: Problem = response.body`)** — leverages TypeScript's structural typing so any deviation in the generated `Problem` interface fails compilation rather than requiring a runtime assertion.
-- **Runtime assertions** — verifies `statusCode === 422`, `content-type` equals `PROBLEM_MEDIA_TYPE`, and the full body object (including the nested `errors` array) matches the expected literal.
+- `describe('rejectEnvelope')` with a single test: builds a response via `rejectEnvelope(422, 'VALIDATION_ERROR', 'Not an email')`.
+- Type check: `const body: Problem = response.body;` makes the assignment itself the contract check. If `Problem` adds or requires members the stub lacks, type-checking fails.
+- Runtime assertions:
+  - `statusCode` is `422`.
+  - `headers['content-type']` equals `PROBLEM_MEDIA_TYPE`.
+  - `body` deep-equals:
+    ```
+    {
+      type: 'about:blank',
+      title: 'Unprocessable Content',
+      status: 422,
+      detail: 'Not an email',
+      errors: [{ code: 'VALIDATION_ERROR', message: 'Not an email' }]
+    }
+    ```
+  - The `title` is derived from the status, and `detail` is the message.
 
 ## Relationships
-
-- **`tests/support/problem-stub.ts`** — the module under test. This spec imports `PROBLEM_MEDIA_TYPE` (the `application/problem+json` constant) and the `rejectEnvelope` factory function from it. The stub is the single source of truth for how e2e tests simulate error responses.
+- Imports `PROBLEM_MEDIA_TYPE` and `rejectEnvelope` from `tests/support/problem-stub.ts`, which is the code under test.
+- Imports the `Problem` type from the `@types` alias (generated contract types), as a type-only import.
 
 ## Notes
-
-- The doc comment references "the Cypress stub builder," but the test itself runs under **Vitest**. The stub is *consumed* by Cypress e2e tests; this spec merely unit-tests the builder in isolation.
-- The type-assignment line is intentional: it is a compile-time guard, not a redundant runtime check. Removing it silently loses contract verification.
-- The test is intentionally narrow (one status code, one error shape). Adding new status-code variants here is the expected extension point if the stub gains them.
+- The test's value comes partly from type-checking, not only runtime assertions. A type-check pass, not just a Vitest run, is needed to catch contract drift.
+- The test names `application/problem+json` as the expected media type, but it compares against the `PROBLEM_MEDIA_TYPE` constant rather than a literal.

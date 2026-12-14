@@ -1,39 +1,43 @@
 ---
 source: docs/.vitepress/config.mts
-sha256: b5a95679421fccf52958fb0933ca30907205db0b8d0828590c53545cf3ef2881
-signature: b5a95679421fccf52958fb0933ca30907205db0b8d0828590c53545cf3ef2881
-generated_at: 2026-11-10T02:15:57.807243+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 04c07c53ef2c669a35ee8f493f6e8affbc2b7093f111ae4c6f0cb29f0695044e
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T07:35:08.814305+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # docs/.vitepress/config.mts
 
 ## Purpose
 
-VitePress site configuration that defines the documentation site's metadata, navigation, sidebar structure, Mermaid rendering options, and social links for the Boilerplate Vue Frontend docs.
+VitePress site configuration for the "Boilerplate Vue Frontend" docs. It sets the title, description, search, top nav and sidebars. It also builds the `/modules/` sidebar at config-load time by scanning `docs/modules`, so module pages appear and disappear with their module. The same file is used on every tier.
 
 ## Key elements
 
-- **`defineConfig` / `withMermaid`** — The exported default wraps a standard VitePress config with the Mermaid plugin so `.mermaid` code blocks render as diagrams.
-- **`title` / `description`** — Sets the site title to "Boilerplate Vue Frontend" and the meta description to "ADHD-friendly docs for the Vue 3 + Pinia + Vue Router SPA boilerplate".
-- **`themeConfig.search`** — Enables VitePress local (client-side) search; no external provider.
-- **`themeConfig.nav`** — Top-level navigation bar with seven entries: Home, Getting Started, Theory, Modules, Tools, API, Files.
-- **`themeConfig.sidebar`** — A large per-section sidebar map. Sections and their groupings:
-  - `/theory/` — 16 items covering architecture, DDD, request flow, design system, security, roadmap, etc.
-  - `/modules/` — Organised into **core** (cart, orders, products), **supporting** (delivery, inventory, notifications, payments, returns, shop-tasks, stats, webhooks, wishlist), and **generic** (account, api-keys, example, tasks, locales, observability, users). Some entries have nested sub-items (e.g. cart → checkout flow, locales → runtime overrides, observability → dashboard).
-  - `/tools/` — Groups: Setup, Framework, Observability, Interface, Testing & Mocking (16 testing items).
-  - `/reference/` — File glossary grouped by repository area (root, src-app, infrastructure, modules, UI, contracts, scripts, tests, ops).
-  - `/api/` — Overview, Endpoints, Observability Endpoints, OpenAPI & AsyncAPI workflows.
-- **`themeConfig.socialLinks`** — Single GitHub link to `Guebbit/boilerplate-vue-frontend`.
-- **`mermaid`** — Sets theme to `neutral`, enables `useMaxWidth` and `htmlLabels`, and tunes flowchart spacing (`nodeSpacing: 45`, `rankSpacing: 70`, `padding: 15`). The config continues (truncated) with `themeVariables`.
+- `ModulePage` (interface): `name`, `title`, `group`, optional `parent`, read from a module page's content and frontmatter.
+- `modulePages`: reads every `.md` file in `docs/modules` (resolved relative to this config file), skips `start` (an overview page, not a module), and sorts by name. Fields are extracted with regexes:
+  - `title` comes from the first `# ` heading, falling back to the file name.
+  - `group` comes from `group:` in the frontmatter, defaulting to `generic`.
+  - `parent` comes from `parent:` in the frontmatter.
+- `moduleItem(page)`: builds one sidebar item (`text` is the module name, link `/modules/<name>`). Pages whose `parent` names this page are nested below it, using their titles.
+- `moduleGroups`: sidebar sections in the fixed order `core`, `supporting`, `generic`. Each section is non-collapsed and lists only top-level pages (no `parent`). Sections with no pages are dropped.
+- `mermaidAliases`: aliases that point Mermaid's CommonJS-only helpers (`dayjs/plugin/*`, `cytoscape` UMD) at their ESM builds so `docs:dev` can bundle them. They replace the retired `vitepress-plugin-mermaid`.
+- Default export `defineConfig({...})`:
+  - Site settings: `title`, `description`, `lastUpdated: true`.
+  - `markdown.config`: overrides the markdown-it `fence` rule so a ```` ```mermaid ```` block renders as `<MermaidDiagram code="…" />` with the content URI-encoded. Other fences use the original renderer.
+  - `vite.optimizeDeps.include`: pre-bundles `@braintree/sanitize-url`, `dayjs`, `debug`, `cytoscape-cose-bilkent` and `cytoscape`.
+  - `vite.resolve.alias`: `mermaidAliases`.
+  - `themeConfig.search`: local provider.
+  - `themeConfig.nav`: Home, Understand, Build, Modules, Operate, Reference, linking to `/understand/start`, `/build/start`, `/modules/start`, `/operate/start` and `/reference/start`.
+  - `themeConfig.sidebar`: hand-written sidebars for `/understand/` and `/build/`. The `/understand/` sidebar has the groups "The shape", "Mechanisms" and "Design". The `/build/` sidebar has "Run it", "Change it", "Test it" and "Check the interface". Pages with companion detail pages nest them as child items.
 
 ## Relationships
 
-No graph neighbors are recorded for this file.
+No graph neighbors. It reads the markdown files in `docs/modules` at load time (a filesystem dependency, not an import). It expects a `MermaidDiagram` component to be registered by the theme, and a `start` page in each section.
 
 ## Notes
 
-- The sidebar is hand-maintained; adding a new docs page without a matching sidebar entry will leave it unreachable from the nav.
-- The "example" entry under `/modules/` generic points to an anchor on the Theory modules page (`/theory/modules#the-module-template`) rather than its own route — it's a cross-reference, not a standalone page.
-- Mermaid config uses `htmlLabels: true`, which means rendered diagrams include HTML in node labels; be aware of CSP implications if deploying behind a strict CSP.
-- The file is a `.mts` (TypeScript) module but contains no type annotations — it relies on VitePress's inferred types.
+- Module sidebar entries are automatic, but the `/understand/` and `/build/` sidebars are hardcoded. Adding a page there means editing this file.
+- Frontmatter and title extraction use line-anchored regexes, not a YAML or markdown parser. `group:` and `parent:` must each be on their own line, and the first `# ` line becomes the title.
+- A module's `text` in the sidebar is its file name, but nested children show their parsed title.
+- The `mermaid` fence rule needs the `MermaidDiagram` component to exist. Without it, diagrams will not render.

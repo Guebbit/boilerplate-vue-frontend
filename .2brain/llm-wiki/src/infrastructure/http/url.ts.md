@@ -1,26 +1,30 @@
 ---
 source: src/infrastructure/http/url.ts
-sha256: 83e7569d5fa5ffbc48ee50e83158ce5f58602beee61b6be5b1423e2f4d5be287
-signature: 2afb14f56fb09f2a1e515a7e28ec0e7e6cf69b0fbdb437f333a22f0dadfc7689
-generated_at: 2026-11-10T03:06:51.885909+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e9283c3f17eb26996e5df63aa98315234cb77d3a85cc09c7af80214b2b136525
+context_sha256: b2ecbf460207fb330a406648a0ae262e73d73cb5db5155ea02609a62b80618d7
+generated_at: 2026-12-14T08:11:09.460930+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/http/url.ts
 
 ## Purpose
-Single-point URL normalisation for the HTTP layer. Converts any request URL (absolute or relative) into a consistent pathname so that route matching and exclusion logic agree on the same shape of identifier.
+Defines the single rule for turning an Axios request URL into the pathname the HTTP layer matches on. It strips scheme/host and query string and guarantees a leading slash. It is a leaf module, so every consumer shares one definition of "the path" and cannot recognise different sets of URLs.
 
 ## Key elements
-- **`toPathname(url: string | undefined): string`** — The sole export. Strips scheme/host from absolute URLs, removes any query string, and guarantees a leading `/`. Returns `"/"` when the input is falsy.
+- `toPathname(url: string | undefined): string`: the only export.
+  - Returns `/` when `url` is falsy (`undefined` or empty string).
+  - Parses URLs starting with `http://` or `https://` with `new URL(...)` and takes their `pathname`. Other URLs are used as-is.
+  - Drops everything from the first `?` onward.
+  - Prepends `/` if the result lacks a leading slash.
 
 ## Relationships
-- **`src/infrastructure/http/response-schema-map.ts`** — Consumes `toPathname` to build/look up route patterns.
-- **`src/infrastructure/http/refresh.ts`** — Consumes `toPathname` to populate its exclusion set.
-
-Both files depend on this module so they normalise URLs identically; there is no other shared helper.
+- `response-schema-map.ts`: according to the module doc, it reads `toPathname` to match route patterns.
+- The session credential's `onUnauthorized` handler reads it for its exclusion set, per the same doc. The doc doesn't name the file that handler lives in.
+- `etag.ts` and `interceptors.ts` are graph neighbors, but this file shows no direct interaction with them.
 
 ## Notes
-- The function intentionally does **not** strip trailing slashes, encode/decode segments, or handle fragment identifiers—only query strings are removed.
-- Because the module is a leaf (no outgoing imports), changes here ripple to every file that matches or excludes URLs in the HTTP layer. Keep the contract ("always starts with `/`, no query, no host") stable.
-- The `startsWith('http://') / startsWith('https://')` check means protocol-relative URLs (`//host/path`) or other schemes (e.g. `ws://`) fall through to the "relative" branch and are treated as-is.
+- Only the `http://` and `https://` prefixes are treated as absolute. A protocol-relative URL (`//host/path`) is not parsed as a URL and would be treated as a path.
+- The query split runs after the pathname is extracted. For absolute URLs the `URL` parser has already removed the query, and for relative URLs the split removes it.
+- Fragments (`#...`) are not stripped from relative URLs.
+- `new URL` throws on a malformed absolute URL, and nothing here catches it.

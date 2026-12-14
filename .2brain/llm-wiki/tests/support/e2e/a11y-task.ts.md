@@ -1,30 +1,25 @@
 ---
 source: tests/support/e2e/a11y-task.ts
-sha256: c5ac0ea5d572a6676267097e40ee9408c823bd8b0029f4e3282c9367a4db30c6
-signature: 0ba0177a49d800c6e821bd3e96c49eeb340aef42aab951329fae8cad5b428271
-generated_at: 2026-11-10T07:26:19.735959+00:00
-model: ollama:qwen3.8:27b
+source_sha256: fcae3fa5cdc228aa7aa4cf9ae65e8a31d857334a77496c6a8a62394dfd8538b8
+context_sha256: 11d6788532aac6b455ed8d858ad0f642d7d88c852c1f8fd99030b37760819483
+generated_at: 2026-12-14T08:45:58.306455+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/e2e/a11y-task.ts
 
 ## Purpose
-
-Node-side handler for the `cy.checkPageA11y()` accessibility sweep. It persists axe violations that the browser-side check only logs (and thus loses in `cypress run`), writing one JSON report per spec under `reports/a11y/` so that future threshold changes start from historical data.
+The Node half of `cy.checkPageA11y()`. The browser-side command only fails on `serious`/`critical` axe findings and merely logs the rest, and those logs are effectively lost in `cypress run`. This task persists every finding to disk (one JSON file per spec under `reports/a11y/`, uploaded by CI as an artifact) so a later decision to tighten the threshold can start from data. It has to be a `cy.task` because the browser cannot write files.
 
 ## Key elements
-
-- **`A11yViolationRecord`** (interface) — the subset of an axe `Result` kept per violation: `id`, `impact`, `help`, `helpUrl`, `tags`, and `nodes` (CSS selector target + HTML snippet). Enough to locate the element without storing the full DOM.
-- **`A11yRecordRequest`** (interface) — the payload the browser sends to the task: spec name, human-readable context label, the audited URL, and the violation array.
-- **`recordA11yViolations(request, directory)`** (exported function) — the `cy.task` entry point. Delegates to `recordSpecEntry` from `spec-report.ts` and returns the absolute path of the written file (a `cy.task` must return a serialisable value; returning `undefined` would fail the command).
+- `A11yViolationRecord` – the trimmed subset of an axe result that is kept: `id`, `impact`, `help`, `helpUrl`, `tags`, and `nodes` (each with `target` selectors and `html`).
+- `A11yRecordRequest` – the payload sent from the browser: `spec` (`Cypress.spec.relative`, which names the file), `context` (the route's human label), `url`, `violations`, and `needsReview` (axe `incomplete` results, reported for a human and never gating).
+- `recordA11yViolations(request, directory)` – records one audit's findings and returns the absolute path of the report file. It delegates to `recordSpecEntry`, adding `url`, an ISO `recordedAt` timestamp, `violations` and `needsReview`.
 
 ## Relationships
-
-- **`cypress.config.ts`** — registers this function as the `recordA11yViolations` task and supplies the `reports/a11y` output directory at call time.
-- **`tests/support/e2e/spec-report.ts`** — provides `recordSpecEntry`, the shared read-merge-write helper that creates or appends to the per-spec JSON file. `recordA11yViolations` is a thin adapter that shapes the request and calls into it.
+- `tests/support/e2e/spec-report.ts` – supplies `recordSpecEntry`, which does the per-spec read-merge-write. This file only shapes the entry.
+- `cypress.config.ts` – registers this as a task and passes `reports/a11y` as the `directory` argument.
 
 ## Notes
-
-- The browser side of `cy.checkPageA11y()` gates the test on `serious`/`critical` violations and only *logs* lighter findings. This task exists specifically to capture those lighter findings durably; it does not itself assert or fail anything.
-- The function must return a string (the file path). A `cy.task` that returns `undefined` causes Cypress to treat the command as failed — this is why the return value is not optional.
-- File naming and merge semantics (one file per spec, one entry per audited state/context) are owned by `spec-report.ts`; this file only shapes the per-entry payload (`url`, `recordedAt`, `violations`).
+- The task must return something serialisable. Returning the file path avoids `undefined`, which makes Cypress fail the command.
+- The file holds one entry per audited state, keyed by the `context` label, within one file per spec.

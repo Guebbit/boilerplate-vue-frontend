@@ -1,31 +1,27 @@
 ---
 source: src/infrastructure/utils/use-link-token.ts
-sha256: 84c8899c9e54eb5d8c00a7a6c3c96dcefaabf1d809b67cd9dba4e52e1784b0d0
-signature: 172a93a468a0544aabb63155957b4d51f350f0763119b2620e2c416a6d105f2f
-generated_at: 2026-11-10T03:14:53.904258+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 84c8899c9e54eb5d8c00a7a6c3c96dcefaabf1d809b67cd9dba4e52e1784b0d0
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T08:15:41.523691+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/utils/use-link-token.ts
 
 ## Purpose
-
-Provides utilities for handling a one-time token delivered in the URL **fragment** (`#token=…`) of a mailed link. Because fragments are never transmitted to servers (RFC 3986 §3.5), the token avoids access logs, proxies, and `Referer` headers; the remaining exposure (browser history, telemetry) is eliminated by the cleanup hook.
+Helpers for a one-time token carried in the URL fragment (`#token=…`) of a mailed link. A fragment is never sent to a server, so the token stays out of access logs, proxy logs and `Referer` headers. The remaining exposure is the tab's own history and telemetry, which this file closes by stripping the fragment after the token has been read.
 
 ## Key elements
-
-- **`readLinkToken(route)`** — Synchronously extracts the `token` value from the route's `hash` via `URLSearchParams` (which also performs the percent-decoding the backend expects). Returns `''` when no token is present. Must be called *before* cleanup.
-- **`isAnchorHash(hash)`** — Returns a boolean: positive when the hash is a plain in-page anchor (e.g. `#section`) rather than a key/value fragment. Relies on the fact that `=` is invalid in an id selector, so its presence identifies a credential fragment.
-- **`useLinkTokenCleanup(route, router)`** — On mount, calls `router.replace({ path: route.path, hash: '' })` to strip the fragment without adding a history entry, so the Back button never lands on a spent-credential URL.
+- `readLinkToken(route)`: returns the `token` value from `route.hash`, or `''` if absent. It parses the hash with `URLSearchParams`, which percent-decodes the value. It is meant to be called synchronously before mount, so form state can be seeded from it.
+- `isAnchorHash(hash)`: returns a boolean that is positive only for a non-empty hash with no `=`, i.e. a real in-page anchor such as `#section`. A key/value fragment like `#token=…` is rejected. This stops a credential hash from being used as a selector, which would throw a `querySelector` syntax error.
+- `useLinkTokenCleanup(route, router)`: a composable that registers an `onMounted` hook calling `router.replace({ path: route.path, hash: '' })`. The call is fire-and-forget (`void`).
 
 ## Relationships
-
-No graph neighbors are recorded for this file. It imports only from `vue` (`onMounted`) and `vue-router` (types `Router`, `RouteLocationNormalizedLoaded`).
+No graph neighbors. It imports `onMounted` from `vue` and the `Router` and `RouteLocationNormalizedLoaded` types from `vue-router`.
 
 ## Notes
-
-- **Ordering constraint:** `readLinkToken` must run before `useLinkTokenCleanup`; the cleanup clears the URL, not any in-memory copy the caller already holds.
-- **`path` vs `name`:** Cleanup uses `path` (not `name`) so locale prefixes and dynamic segments survive the replace untouched.
-- **`router.replace`, not `push`:** Guarantees no extra history entry is created.
-- **Floating-promise suppression:** `router.replace` is fire-and-forget here; a failed navigation surfaces through the global router error handler rather than an awaited promise.
-- **Percent-encoding:** `URLSearchParams` un-encodes the token value, reversing whatever `encodeURIComponent` the backend applied when generating the link.
+- Call order matters: `readLinkToken` must run first, because `router.replace` only clears the URL and not the caller's copy of the token.
+- `replace` adds no history entry, so `back` never returns to a page carrying a spent token.
+- It replaces by `path` rather than `name`, so the locale prefix and dynamic segments are preserved.
+- The cleanup runs on mount, before the form submit, so the token exchange request is sent with the URL already clean.
+- The router is passed in as a parameter so callers don't need their own `useRouter()`.

@@ -1,30 +1,29 @@
 ---
 source: scripts/e2e/shot-size.ts
-sha256: c9dd30d220e2bf0f8c23b259b0249e55bea274f3027212e6a4ee48619a310e15
-signature: 0bc6955d80eee3c459d1934913aaf75af45f12621c01e8f71dc0016f965a6781
-generated_at: 2026-11-10T02:36:25.973721+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c9dd30d220e2bf0f8c23b259b0249e55bea274f3027212e6a4ee48619a310e15
+context_sha256: 3d14e678e3400e9ac9ab5fab4acff79ea7c2d05ee7344a2de1dd95aed5615982
+generated_at: 2026-12-14T07:49:51.206882+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/e2e/shot-size.ts
 
 ## Purpose
-
-A guard function that detects when a captured screenshot's pixel dimensions do not match the page's declared viewport, preventing mismatched images from being recorded or compared against baselines. It distinguishes between a DPR-2 capture and a clipped browser window, producing a human-readable diagnostic string in either failure case.
+Guard that stops a clamped or wrongly scaled screenshot from being recorded as a visual baseline. It compares a screenshot's pixel size to the page's own viewport size and reports a human-readable reason when they differ.
 
 ## Key elements
-
-- **`ShotSize`** (interface) — A `{ width, height }` pair representing a pixel size.
-- **`shotSizeProblem`** (exported const/function) — Compares an actual screenshot size against the expected viewport size. Returns `undefined` when they match, or a descriptive error string when they differ (DPR-2 case or window-too-small case).
+- `ShotSize` — interface `{ width: number; height: number }`, a pixel size.
+- `shotSizeProblem(actual, expected)` — returns `undefined` when the sizes match exactly. Otherwise it returns an error message string.
+  - `actual` is the PNG's size.
+  - `expected` is the page's `innerWidth` × `innerHeight`.
+  - If the shot is exactly 2× in both dimensions, the message blames a device pixel ratio of 2 and says baselines must be recorded at 1.
+  - For any other mismatch, the message says the browser window is smaller than the viewport and points to `scripts/e2e/browser-launch.ts`.
 
 ## Relationships
-
-- **tests/support/e2e/design-capture.ts** — Calls `shotSizeProblem` before performing baseline comparison or update, treating the returned string as a fatal guard that blocks both record and assert paths.
-- **tests/support/e2e/visual-task.ts** — Integrates the same guard into its visual-regression task flow so no clamped shot reaches the baseline store.
-- **tests/unit/scripts/e2e/shot-size.spec.ts** — Unit-tests the matching, DPR-2, and window-too-small branches of `shotSizeProblem`.
+- Neighbors `tests/support/e2e/design-capture.ts` and `tests/support/e2e/visual-task.ts` are in the dependency graph alongside this file. Their exact call sites are not visible from this file.
+- `tests/unit/scripts/e2e/shot-size.spec.ts` is the unit test for this module.
 
 ## Notes
-
-- The function is intentionally side-effect free: it only *reports* the problem; the caller decides whether to abort, log, or fail.
-- The "exactly 2×" check is a heuristic for DPR 2. A DPR of 1.5 or 3 would fall into the generic "window is smaller" branch and produce a misleading message.
-- The error string for the window-too-small case references `scripts/e2e/browser-launch.ts` as the place to fix the viewport, coupling the diagnostic message to another file by convention rather than import.
+- The check is meant to run before any baseline logic, including update mode, so a bad shot can never be recorded.
+- Only the exact 2× case is identified as a pixel-ratio problem. Any other mismatch, including larger-than-viewport shots, gets the "window smaller than viewport" message, which mentions `scripts/e2e/browser-launch.ts` (not a graph neighbor; it appears only as text in the message).
+- The function is pure: it takes two sizes and returns a string or `undefined`, with no I/O.

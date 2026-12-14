@@ -1,29 +1,29 @@
 ---
 source: tests/unit/ui/use-axios-upload-progress.spec.ts
-sha256: f1bc7f1ad13b2c3e5bbed585de96ba4f0f1fbfa4e895b87f5562b90caee48527
-signature: f1bc7f1ad13b2c3e5bbed585de96ba4f0f1fbfa4e895b87f5562b90caee48527
-generated_at: 2026-11-10T08:29:37.782726+00:00
-model: ollama:qwen3.8:27b
+source_sha256: df60770977db155a3104d8fe57ed8cd21c8879a2356eea7b5a78af06036fb5ff
+context_sha256: 159984057f9844fca37dbd6aaf7afaabc64d951a6c022b5635045f60decf94c8
+generated_at: 2026-12-14T09:30:09.135049+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/use-axios-upload-progress.spec.ts
 
 ## Purpose
-
-Vitest spec for the `useAxiosUploadProgress` composable. It pins down the two decisions the wrapper makes on top of the underlying toolkit: tracking is activated only when a file is actually attached, and a raw `AxiosProgressEvent` fraction is converted into the 0–100 percentage the progress bar consumes.
+Vitest unit tests for the `useAxiosUploadProgress` composable (`src/ui/composables/use-axios-upload-progress.ts`), which centralizes the Axios upload-progress wiring that several forms (avatar, product image, user image) previously repeated. The tests pin only the wrapper's own decisions, not the underlying toolkit's tracking logic: `trackUpload` tracks only when a file is attached, and a raw `AxiosProgressEvent` is converted into the progress value the bar shows.
 
 ## Key elements
+- **`trackUpload` describe block**
+  - With a `File`, the callback is called once with options containing an `onUploadProgress` function.
+  - With `undefined`, the callback is called with no arguments and receives no options, the same as an untracked save.
+- **`progress` describe block**
+  - A `progress` fraction of 0.42 on the event yields `progress.value === 42`. The value is `0` immediately after tracking starts, before any event arrives.
+  - An event with no `progress` field (chunked or compressed request) falls back to `0`.
+  - After the tracked call settles, whether it resolves or rejects, `progress.value` is `undefined` (idle).
+- Tests capture the `AxiosRequestConfig` passed to the callback and invoke `onUploadProgress` by hand to simulate events.
 
-- **`describe('useAxiosUploadProgress — trackUpload')`** — two tests covering the attach/no-attach gate:
-  - File attached → `send` is called once with `onUploadProgress` present in the options.
-  - No file (`undefined`) → `send` is called with no arguments; options are `undefined`.
-- **`describe('useAxiosUploadProgress — progress')`** — three tests covering the reactive `progress` ref:
-  - Initial value is `0`; a `{ progress: 0.42 }` event yields `42`.
-  - An event with no `progress` field (chunked/compressed upload) leaves the value at `0`.
-  - After the tracked promise settles (resolve **or** reject), `progress.value` resets to `undefined`.
+## Relationships
+- Imports `asStub` from `tests/support/stub.ts` to build partial `AxiosProgressEvent` objects as typed stubs.
 
 ## Notes
-
-- The composable's own doc comment describes the output as a "0–1 fraction," but the tests assert a **percentage** (0.42 → 42). The test file is the source of truth for the contract.
-- After settlement the reactive becomes `undefined`, not `0` or `1`—callers must treat `undefined` as "idle."
-- The `trackUpload` call is always awaited via the returned promise (or `.catch(() => {})` for the failure path) to let the composable finish its cleanup before assertions on `progress.value` run.
+- The tests return promises rather than using `async`/`await`.
+- The `expect.any(Function)` assertion carries an ESLint `no-unsafe-assignment` disable, because Vitest types that matcher as `any`.

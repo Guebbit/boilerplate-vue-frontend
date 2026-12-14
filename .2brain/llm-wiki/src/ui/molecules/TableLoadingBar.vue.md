@@ -1,28 +1,24 @@
 ---
 source: src/ui/molecules/TableLoadingBar.vue
-sha256: bb93b06853ae602c8582df700289b10864bab723efed1c94ac5190f458802ca3
-signature: cd5092beeeeb77aec2d0b7515fcc68e2b2558b1aef4529c4a52d150292b296e9
-generated_at: 2026-11-10T06:29:02.902104+00:00
-model: ollama:qwen3.8:27b
+source_sha256: bb93b06853ae602c8582df700289b10864bab723efed1c94ac5190f458802ca3
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T08:33:44.064128+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/molecules/TableLoadingBar.vue
 
 ## Purpose
-
-Provides an accessible replacement for Vuetify's built-in `v-progress-linear` loader, intended to be passed into `v-data-table`'s `#loader` slot. It exists because Vuetify's internal loader renders a `role="progressbar"` with no accessible name (an axe serious violation), and that cannot be patched via Vuetify component defaults since `aria-label` is not a declared prop.
+A loading bar for a `v-data-table`, supplied through the table's `#loader` slot. It replaces Vuetify's built-in progress bar, which has `role="progressbar"` but no accessible name (a `serious` axe violation on every list screen). This version renders a `v-progress-linear` with an `aria-label`.
 
 ## Key elements
-
-- **`<script setup>`** — imports `useI18n` and destructures `t` for translation lookups.
-- **`<template>`** — renders a single `v-progress-linear` with `absolute`, `indeterminate`, `height="2"`, `color="primary"`, and `:aria-label="t('generic.loading-state')"`. No props are exposed; no slots are accepted.
+- **Default component (`<script setup>`)**: takes no props. It calls `useI18n()` to get `t`.
+- **Template**: a single `v-progress-linear` with `absolute`, `indeterminate`, `height="2"` and `color="primary"`. Its `aria-label` is `t('generic.loading-state')`.
 
 ## Relationships
-
-No dependency-graph neighbors recorded. The component is consumed ad hoc inside any parent that supplies a `#loader` slot to a `v-data-table`, but no import-level relationship is tracked.
+No graph neighbors. The file's only dependency is `vue-i18n` (`useI18n`), and the `v-progress-linear` component it renders comes from Vuetify. Per its doc comment, it is meant to be used by every `v-data-table` in the app through the `#loader` slot.
 
 ## Notes
-
-- The i18n key `generic.loading-state` is the only string in the component. Missing that key will produce a visible fallback label in the loader.
-- The component intentionally exposes **no props**. If a future table needs a differently-colored or taller bar, that would require either a prop addition or a separate component — do not expect configuration hooks.
-- Because the component is the single source of the `aria-label`, the accessibility test suite asserts against this one file. Removing or bypassing it in a specific table will re-introduce the axe violation for that instance.
+- The label cannot be set globally. Vuetify component `defaults` only apply to declared props, and `aria-label` is not a declared prop of `v-progress-linear`. The `loader` slot is the supported way to get it onto the element.
+- Keeping this as a component means the label is not lost when the slot markup is copied into a new table. The accessibility suite also has a single place to fail instead of one per table.
+- The i18n key `generic.loading-state` must exist in the translations, since it provides the accessible name.

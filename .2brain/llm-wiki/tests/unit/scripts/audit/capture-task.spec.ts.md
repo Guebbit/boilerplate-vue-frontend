@@ -1,34 +1,28 @@
 ---
 source: tests/unit/scripts/audit/capture-task.spec.ts
-sha256: 2117bae1171b547a7df051d1d51d8e2f778375caa9c8c80ccdc8040c8417bc75
-signature: d147f130022f95fe61b83e8d1acad02cc13cb2ae9d618ccf9943a4714cd87579
-generated_at: 2026-11-10T08:11:55.529225+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:13:44.142376+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/audit/capture-task.spec.ts
 
 ## Purpose
-
-Vitest unit tests for the three exported functions in `capture-task.ts` (`stitchDesignCapture`, `recordDesignShot`, `estimatedTokensOf`). The file verifies tile-stitching geometry, JSONL row-append/replace semantics, and the token-estimation formula used on the Node half of `cy.captureDesign()`.
+Vitest unit tests for `scripts/audit/design-manual/scripts/capture-task.ts`, the Node half of `cy.captureDesign()`. They cover stitching screenshot segments into tiles, recording design-shot rows to a JSONL file, and the token-estimate formula. All file output goes to a throwaway temp directory.
 
 ## Key elements
-
-- **`writePng(name, width, height)`** (local helper) — writes a solid-white PNG via `pngjs` into the scratch root and returns the absolute path; used to supply real image files to `stitchDesignCapture`.
-- **`rowOf(id)`** (local helper) — returns a fully populated `DesignShot` object (fixed `module: 'cart'`, phone viewport, light theme) with only `id` varied; used as the fixture for `recordDesignShot`.
-- **`describe('stitchDesignCapture')`** — asserts that a single-segment page yields exactly one tile with the expected dimensions, path pattern (`reports/audit/design-manual/capture/<shotId>/tile-1.png`), and that the on-disk PNG matches; also asserts a 3-segment page splits into >1 tile with no tile exceeding 1560 px.
-- **`describe('recordDesignShot')`** — asserts JSONL append for new ids and in-place replacement (by `id`) for retried rows; verifies final row order and that the replaced row carries the updated `caseName`.
-- **`describe('estimatedTokensOf')`** — asserts the result follows width × height / 750, rounded up (e.g. 390 × 1560 → 812).
-- **`beforeEach` / `afterEach`** — creates / removes a `mkdtempSync` scratch directory per test.
+- **`root` / `beforeEach` / `afterEach`**: create a temp directory with `mkdtempSync` as the scratch repo root before each test and remove it afterwards.
+- **`writePng(name)`**: writes a flat white 390×844 PNG into the scratch root and returns its path. Used as a screenshot segment.
+- **`rowOf(id)`**: builds a minimal `DesignShot` (cart module, phone viewport, light theme, `en` locale, empty tiles, fixed, inputs and headings) with the given id.
+- **`stitchDesignCapture` test**:
+  - A single 844px segment yields one tile (390×844, `offsetY` 0) whose returned path is `reports/audit/design-manual/capture/a--phone--light/tile-1.png`, relative to the scratch root. The test reads the file back and checks its height is 844.
+  - Three segments for a 2532px page yield more than one tile, none taller than 1560px.
+- **`recordDesignShot` test**: records `one`, `two`, then a retried `one` with a different `caseName`. The returned file contains JSONL rows in the order `['two', 'one']`, so a retry replaces the earlier row by id and moves to the end. The last row has `caseName` `'Again'`.
+- **`estimatedTokensOf` test**: `estimatedTokensOf(390, 1560)` is 812, following width × height / 750 rounded up.
 
 ## Relationships
-
-- **`scripts/audit/design-manual/scripts/capture-task.ts`** — module under test; the spec imports `estimatedTokensOf`, `recordDesignShot`, and `stitchDesignCapture` from it.
-- **`scripts/audit/design-manual/scripts/manifest.ts`** — provides the `DesignShot` type used to shape the `rowOf` fixture.
+- Imports `stitchDesignCapture`, `recordDesignShot` and `estimatedTokensOf` from `scripts/audit/design-manual/scripts/capture-task.ts`, the module under test.
+- Imports the `DesignShot` type from `scripts/audit/design-manual/scripts/manifest.ts`. It is used only to type the fixture rows built by `rowOf` and to parse the JSONL rows read back.
 
 ## Notes
-
-- Tests read real PNG bytes back with `pngjs` to confirm dimensions — no image I/O is mocked.
-- `recordDesignShot` persists as **JSONL** (one JSON object per line); the test parses by splitting on `'\n'` and filtering blanks.
-- The scratch root is a real OS temp directory (not an in-memory fs), so `stitchDesignCapture` writes tiles into a genuine filesystem path under it.
-- The max tile height of **1560 px** asserted in the stitching test is a behavior of `stitchDesignCapture`, not a constant defined in this file.
+- Tile paths are returned relative to the root passed in, so the tests resolve them against `root`. The tile path above is created inside the temp directory and is not a file in the repository.
+- The 1560px tile-height ceiling is asserted here as a literal. It is not imported from the source.

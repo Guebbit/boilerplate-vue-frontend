@@ -1,31 +1,33 @@
 ---
 source: tests/unit/app/vue-error-handler.spec.ts
-sha256: 17f1cbe872c1bebe851d9090f6f2db5bd3131c3007cf6a12d7589b42de464d3e
-signature: c46c65a7c801f9810a580b227fec79db7c9372784c8c4df6d27e7fcd098f4313
-generated_at: 2026-11-10T07:52:20.159308+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T08:59:59.992340+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/vue-error-handler.spec.ts
 
 ## Purpose
-
-Unit tests for `handleUncaughtVueError` (the `app.config.errorHandler` implementation), verifying that an uncaught Vue error is forwarded to Faro, surfaces a user-facing toast, and never throws a secondary error that would mask the original.
+Unit tests for `handleUncaughtVueError` (`@/app/vue-error-handler`), the implementation behind `app.config.errorHandler`. They check that an uncaught component error (render/setup/watcher) is reported to Faro, shows the visitor a generic toast, and never throws a second error that would mask the original.
 
 ## Key elements
-
-- **`handleUncaughtVueError`** (imported from `@/app/vue-error-handler`) — the function under test.
-- **`captureException`** — `vi.fn()` stub replacing `useObservabilityStore().captureException`; asserts Faro receives the original `Error` or a wrapped `Error` for non-Error throws.
-- **`addMessage`** — `vi.fn()` stub replacing `useNotificationsStore().addMessage`; asserts the toast payload is `GENERIC_ERROR_KEY`, never the raw thrown value.
-- **`translate`** — mocked as identity so assertions read the dictionary key rather than a localized string.
-- **Four test cases** covering: (1) Error instance passed through unchanged, (2) non-Error values wrapped into an `Error`, (3) toast uses the generic i18n key, (4) the handler does not throw even when `captureException` itself throws (e.g. Pinia not yet active).
+- `captureException` — `vi.fn()` stub for the observability store's `captureException`.
+- `addMessage` — `vi.fn()` stub for the notifications store's toast dispatcher.
+- Module mocks:
+  - `src/infrastructure/observability/store.ts` (imported as `@/infrastructure/observability/store.ts`): `useObservabilityStore` returns `{ captureException }`.
+  - `@guebbit/vue-toolkit`: `useNotificationsStore` returns `{ addMessage }`.
+  - `@/i18n`: `translate` is the identity function, so assertions see the dictionary key instead of a translation.
+- `beforeEach(() => vi.clearAllMocks())` resets call state between tests.
+- Test cases in `describe('handleUncaughtVueError')`:
+  - A thrown `Error` is passed to `captureException` as the same instance.
+  - A non-Error throw (a string) is wrapped, so `captureException` receives an `Error` instance.
+  - The toast is called with `GENERIC_ERROR_KEY`, never the raw thrown value.
+  - If `captureException` throws (simulating "pinia not active"), the handler does not throw.
 
 ## Relationships
-
-No graph neighbors are recorded for this file. It directly imports `@/app/vue-error-handler` (SUT), `@/app/utils/error-messages` (`GENERIC_ERROR_KEY`), and vitest, and mocks `@/infrastructure/observability/store.ts`, `@guebbit/vue-toolkit`, and `@/i18n` via `vi.mock`.
+- Tests `handleUncaughtVueError` from `@/app/vue-error-handler`.
+- Imports `GENERIC_ERROR_KEY` from `@/app/utils/error-messages` to assert the toast message.
+- Replaces the observability store, `@guebbit/vue-toolkit` notifications store, and `@/i18n` with mocks, so no real stores or translations are used.
 
 ## Notes
-
-- `translate` is intentionally stubbed as an identity function; any assertion on `addMessage` is comparing against the raw key, not a translated string.
-- The "does not throw" test uses `mockImplementationOnce`, so only the *first* call to `captureException` throws; subsequent calls in the same `describe` block are unaffected thanks to `vi.clearAllMocks()` in `beforeEach`.
-- The handler's contract is deliberately defensive: it must swallow its own failures so Vue's error-handling pipeline is never derailed by a second exception.
+- The toast assertion only checks the first argument as `GENERIC_ERROR_KEY` via `toHaveBeenCalledWith(GENERIC_ERROR_KEY)`, which works because `translate` is mocked as identity.
+- The "not ready" test makes only `captureException` throw (`mockImplementationOnce`). It does not cover the toast store failing.

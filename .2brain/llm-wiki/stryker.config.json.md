@@ -1,34 +1,31 @@
 ---
 source: stryker.config.json
-sha256: 3a41de9090dd541c614c32ee4bf9c717200b4bb3e219809f26a5be961ee0d75f
-signature: 3a41de9090dd541c614c32ee4bf9c717200b4bb3e219809f26a5be961ee0d75f
-generated_at: 2026-11-10T06:34:43.852835+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T08:37:38.322855+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # stryker.config.json
 
 ## Purpose
-
-Stryker Mutator configuration that defines which source files are subject to mutation testing, how tests are run (via Vitest), where reports land, and the quality thresholds that must be met. It is the single source of truth that the CI mutation workflow and local `npx stryker run` both consume.
+Configuration for Stryker mutation testing. It runs mutation tests through Vitest against selected parts of `src/`, writes reports, and enforces a minimum mutation score.
 
 ## Key elements
-
-- **`testRunner` / `vitest.configFile`** — Uses Vitest with a dedicated `vitest.config.mutation.ts` (separate from the normal config, likely to exclude e2e or speed up test execution during mutation).
-- **`mutate`** — Glob patterns targeting `i18n`, `infrastructure`, `ui/dialog`, `app`, `kernel`, and `modules/*/*` while excluding each module's `index.ts` barrel file and all `tests/` directories.
-- **`coverageAnalysis: "perTest"`** — Stryker skips mutations on lines not covered by the specific test that would catch them, reducing runtime.
-- **`incremental: true`** — Only lines changed relative to the base branch are mutated, keeping CI runs fast.
-- **`reporters`** — Emits HTML, clear-text, progress, and JSON reports; HTML and JSON are written to `reports/mutation/`.
-- **`thresholds`** — `high: 80`, `low: 60`, `break: 60`. A mutation score below 60% causes the process to exit non-zero (CI failure).
-- **`timeoutMS: 20000` / `concurrency: 6`** — Per-test timeout of 20 s and up to 6 concurrent test runners.
-- **`ignorePatterns`** — Keeps Stryker from scanning build artifacts, docs, its own temp dirs, and the `.claude` directory.
+- **`testRunner` / `vitest.configFile`**: uses Vitest with a dedicated config, `vitest.config.mutation.ts`.
+- **`packageManager`**: `npm`.
+- **`reporters`**: `html`, `clear-text`, `progress` and `json`. The HTML report is configured to be written to `reports/mutation/index.html` and the JSON report to `reports/mutation/mutation.json` (generated output paths).
+- **`coverageAnalysis`**: `perTest`, so each mutant runs only the tests that cover it.
+- **`incremental`**: `true`, so results from earlier runs are reused.
+- **`mutate`**: includes `src/i18n`, `src/infrastructure`, `src/app`, `src/kernel`, `src/ui/dialog.ts` and `src/modules/*/**`. It excludes each module's `index.ts` and its `tests/` folder.
+- **`ignorePatterns`**: excludes the `reports`, `dist`, `dist-e2e`, `docs/.vitepress` and `.stryker-tmp*` directories, and `.claude`.
+- **`thresholds`**: high 80, low 60, break 60. The run fails if the score drops below 60.
+- **`timeoutMS`**: 20000.
+- **`dryRunTimeoutMinutes`**: 20.
+- **`concurrency`**: 6.
+- **`$schema`**: points to the Stryker schema in `node_modules` for editor validation.
 
 ## Relationships
-
-- **`github/workflows/mutation.yml`** — The CI workflow that executes Stryker in a scheduled or push-triggered job. It reads this file (or passes the path) to invoke `npx stryker run`, uploads the `reports/mutation/` artifacts, and uses the non-zero exit code from the `break` threshold to fail the pipeline.
+No graph neighbors. The config only refers by path to other files and directories (the Vitest mutation config, the `src/` directories listed above and the report output location).
 
 ## Notes
-
-- The `incremental` flag means mutation scores are only meaningful against the diff; a 100% score on an unchanged file is trivially achieved.
-- The separate `vitest.config.mutation.ts` is not defined in this repo's standard Vitest config—check it for any plugin or include/exclude differences before debugging "test not found" errors under Stryker.
-- Module barrel files (`src/modules/*/index.ts`) are explicitly excluded from mutation; re-exports in those files will never be tested for mutation resistance.
+- Only `src/ui/dialog.ts` is mutated from `src/ui`. Other UI files are not in `mutate`.
+- The incremental mode and the per-test coverage analysis both exist to reduce run time. Both depend on the Vitest runner setup in the referenced Vitest mutation config.

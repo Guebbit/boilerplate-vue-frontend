@@ -1,31 +1,30 @@
 ---
 source: src/infrastructure/config.ts
-sha256: bb4b94a07a4079b63ecb85396ac9378c70e57b922a1c11ab1ae953d2de18162e
-signature: ba8e415e38aa8b1fdd4c24f23d79cdd0e5e9fc93c5f4f73f789e4a3af3f36f85
-generated_at: 2026-11-10T03:01:54.491666+00:00
-model: ollama:qwen3.8:27b
+source_sha256: dcdce1df73e416271aeafc42b1459aba8ba053908b612fb28a9ff99a14567dd1
+context_sha256: 2432c1cab85807e82accd10ae11676fa13e38353152032c575375c1b001dd3e6
+generated_at: 2026-12-14T08:07:42.790758+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/config.ts
 
 ## Purpose
-
-Holds the site's public configuration (session mode, OAuth providers, anti-bot challenge, operator info, terms version) fetched once per tab from `GET /config` and shared read-only across every consumer. Exists as a single-module singleton so that multiple readers (session store, OAuth buttons, human check, cookie table) trigger at most one network call.
+Loads the backend's public (pre-login) configuration from `GET /config` once per tab and holds it in a module-level Vue ref. It covers session handling (`session`), OAuth providers (`oauthProviders`), the human challenge (`antibot`), the site operator (`operator`) and the Terms version (`termsVersion`). Every reader shares a single request through `loadConfig`. Shop data is not part of it: `GET /shop` belongs to the `shop` module.
 
 ## Key elements
-
-- **`config`** — module-level `ref<Config>()`; the single source of truth. `undefined` until loaded.
-- **`loading`** — module-level `Promise` guard that de-duplicates concurrent/repeated `loadConfig` calls.
-- **`publicConfig`** — exported `readonly(config)`; the public, immutable view consumers import. `undefined` until `loadConfig` resolves.
-- **`loadConfig(): Promise<Config | undefined>`** — Fetches config via `getConfig()` (from `@api`) exactly once. On failure, logs via the logger, clears the `loading` sentinel so the next call retries, and resolves with `undefined`. Never rejects.
-- **`resetConfig(): void`** — Clears both `config` and `loading` so the next `loadConfig` re-fetches. Intended for test isolation (the module is shared across test cases).
+- `publicConfig`: a read-only view of the config ref. It is `undefined` until `loadConfig` has resolved.
+- `loadConfig()`: returns `Promise<Config | undefined>`.
+  - It calls `getConfig()` from `@api` on the first call and caches the promise, so concurrent and repeated callers share one request.
+  - On success it stores the response in the ref.
+  - On failure it logs an error, clears the cached promise so the next call retries, and resolves `undefined`. It never rejects.
+- `resetConfig()`: clears both the stored value and the cached promise. It exists for tests, which share this module's state across cases.
 
 ## Relationships
-
-- **`src/infrastructure/utils/logger.ts`** — Imports the `logger` instance and calls it in the `.catch` handler to record a failed config fetch.
+- `src/infrastructure/utils/logger.ts`: provides the `logger` that `loadConfig` uses to log failed config loads.
+- It also depends on `getConfig` from `@api` and the `Config` type from `@types`.
+- Per its doc comment, its consumers are the account credential store (`loadSessionMode`), the OAuth buttons, the human check and the cookie table.
 
 ## Notes
-
-- The file deliberately does **not** read the shop config (`GET /shop`); that call belongs to the `shop` module. Consumers must not assume shop-related fields are present here.
-- Because `loading` is a module-level variable, a failed fetch resets it to `undefined`, meaning the *next* call will re-attempt. This is intentional: a network hiccup is retried on the next access rather than permanently caching the failure.
-- `resetConfig` is not intended for production use; it exists solely to prevent state leakage between test cases that share this ESM module instance.
+- Failures are retried on the next call because the endpoint is public, so a failure is treated as a network problem rather than a refusal.
+- Only successful loads are cached. A failed load clears `loading`, so later callers issue a new request.
+- Callers must handle an `undefined` result, and `publicConfig` stays empty until a load succeeds.

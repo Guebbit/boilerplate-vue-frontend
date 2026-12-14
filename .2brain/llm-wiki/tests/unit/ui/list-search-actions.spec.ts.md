@@ -1,31 +1,33 @@
 ---
 source: tests/unit/ui/list-search-actions.spec.ts
-sha256: 61dc0e24d7506e0609d90477479455d19a347eccab39d5bc78c764e24cd67217
-signature: c372c63f6c4455300cf89bc5ccb438dbe1b7e284775e7292f06351ddd9a8ecf4
-generated_at: 2026-11-10T08:27:45.191431+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 61dc0e24d7506e0609d90477479455d19a347eccab39d5bc78c764e24cd67217
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T09:28:45.393277+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/list-search-actions.spec.ts
 
 ## Purpose
-
-Unit tests for the `ListSearchActions.vue` component — the Search/Reset button row that closes every admin list's filter form. Verifies button types, emit behavior, the `hookPrefix` namespacing mechanism, loading-state handling, and default-slot ordering.
+Vitest unit spec for `ListSearchActions.vue` (`src/ui/molecules/ListSearchActions.vue`), the Search/Reset button row that closes every admin list's filter form. It pins the component's contract: Search submits the enclosing form, Reset emits an event, `loading` spins Search and locks Reset, and the default slot renders after both buttons.
 
 ## Key elements
-
-- **`mountRow`** — local helper that mounts `ListSearchActions` with optional `props` and a default slot, wiring in the `vuetify` and `i18n` plugins.
-- **`describe('…buttons')`** — asserts Search is a `type="submit"` button, Reset is `type="button"`; confirms Reset emits `reset` on click; confirms Search click does **not** trigger any emit (the enclosing form owns the search).
-- **`describe('…hook prefix')`** — passes `hookPrefix: 'refunds'` and verifies both `data-test` hooks are namespaced (`refunds-search-submit`, `refunds-search-reset`) while the un-prefixed hooks are absent.
-- **`describe('…loading')`** — with no `loading` prop, both buttons are active; with `loading: true`, Reset gains `disabled` and Search gains the `v-btn--loading` class.
-- **`describe('…the slot')`** — mounts with a default-slot `<a>` and asserts it renders *after* both buttons via the `data-test` attribute order.
+- `beforeAll(() => loadLocale('en'))` loads the English locale before the tests run.
+- `mountRow(props, slot)` is a helper that mounts the component with the Vuetify and i18n plugins. Both the props and the default slot content are optional.
+- **Buttons** tests:
+  - Search has `type="submit"` and Reset has `type="button"`. They are found via `data-test="search-submit"` and `data-test="search-reset"`.
+  - Clicking Reset emits `reset` once.
+  - Clicking Search emits no `reset` event, because the enclosing form owns the search.
+- **Hook prefix** test: `hookPrefix: 'refunds'` renames the hooks to `refunds-search-submit` and `refunds-search-reset`, and the unprefixed hooks no longer exist. This keeps two rows on one page distinct.
+- **Loading** tests:
+  - With no `loading` prop, Reset has no `disabled` attribute and Search lacks the `v-btn--loading` class.
+  - With `loading: true`, Reset is disabled and Search has `v-btn--loading`.
+- **Slot** test: slot content renders after the buttons. The `data-test` order is `search-submit`, `search-reset`, `create-link`.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+- It has no graph neighbors.
+- It imports the component under test, the shared Vuetify instance from `@/ui/vuetify`, and `i18n` and `loadLocale` from `@/i18n`.
 
 ## Notes
-
-- The critical design contract tested here: **Search does not emit anything**. The parent form's own `@submit.prevent` is expected to handle the search; this component only provides the submit button.
-- `hookPrefix` is the mechanism that keeps multiple `ListSearchActions` instances on a single page from colliding in `data-test` selectors.
-- Slot ordering is asserted by collecting all `data-test` attributes in document order and comparing the array — a brittle but explicit check that the default slot lands after both buttons.
+- The tests rely on `data-test` attributes and on Vuetify's `v-btn--loading` class, so they are tied to Vuetify's rendering.
+- Search's form submission is not exercised here. The tests only check `type="submit"` and that no event is emitted.

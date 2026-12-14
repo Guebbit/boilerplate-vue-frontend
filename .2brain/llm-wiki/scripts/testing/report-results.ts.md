@@ -1,36 +1,36 @@
 ---
 source: scripts/testing/report-results.ts
-sha256: 83fd4bffb0254b8419d49184ab7dcff61a09276caa116c76442cc418dcd25855
-signature: dc7ffe6ae9102ca1745be24081e310c989239aef961611f307123be70ffe674a
-generated_at: 2026-11-10T02:48:00.383323+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T07:59:46.936965+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/testing/report-results.ts
 
 ## Purpose
-
-Reads a runner JSON report (Jest `--json` or Vitest `json`, same shape) and prints a module-organised summary: per-bucket test counts and timing, the N slowest suites and individual tests, and a flat failure list attributed to its owning module. It exists because the codebase is organised by module but every other tool (CI jobs, mutation baseline, test scripts) is layer-shaped; this script is the cheapest way to answer "which module owns that red build" and "where did the time go" without changing how tests are run. Invoked via `npm run test:report`.
+A `tsx` script (`npm run test:report`) that reads a test runner's JSON report and prints a per-module summary: test counts, failures and suite time, plus the slowest suites and tests and a list of failures named by module. It exists because raw logs and layer-shaped scripts (`test:unit`, `test:contract`, CI jobs) can't say which module owns a red build or what a module's tests cost.
 
 ## Key elements
-
-- **`bucketOf(file)`** — Derives a bucket label from a test file's path. `src/modules/<name>/…` → `<name>`; `tests/<layer>/…` → `(<layer>)`; other `src/<area>/…` → `(<area>)`; fallback → `(other)`. No registration or config needed.
-- **`readReport(file)`** — Reads and parses the JSON report. If the file is missing, prints a hint (`npm run test:unit:ci`) and exits with code 2.
-- **`Report` / `SuiteResult` interfaces** — The minimum JSON shape this script consumes: `testResults[]` each with `assertionResults[]`, plus top-level `num*Tests` counters. Verified compatible across Jest and Vitest.
-- **`buckets: Map<string, Bucket>`** — Single-pass aggregation of suites, test counts, failures, and duration per bucket.
-- **`slowestSuites` / `slowestTests`** — Top `SLOWEST` (8) entries by duration, drawn from suite and assertion-level timings respectively.
-- **`failures`** — Flat list of every failed assertion with its bucket, relative file path, full test name, and the first line of the failure message.
-- **`REPO_ROOT`** — Set to `process.cwd()` (not `__dirname` or `import.meta.url`) so the file is byte-identical under CJS and ESM.
+- `REPO_ROOT` / `DEFAULT_REPORT`: root is `process.cwd()`. The default report path is a `reports/` subfolder of the root with a `test-report.json` filename.
+- `SLOWEST`: the number of rows in each "slowest" section (8).
+- `SuiteResult` / `Report`: the slice of Jest's `--json` shape the script reads (`testResults[]` of files, each with `assertionResults[]`). Vitest's `json` reporter emits the same shape.
+- `bucketOf(file)`: maps a test file path to a bucket label.
+  - `src/modules/<name>/...` gives `<name>`.
+  - `tests/<layer>/...` gives `(<layer>)`.
+  - Other `src/<area>/...` gives `(<area>)`.
+  - Anything else gives `(other)`.
+- `readReport(file)`: parses the JSON. If the file is missing, it prints a hint to run `npm run test:unit:ci` and exits with code 2.
+- `reportFile`: the first CLI argument resolved against the cwd, else `DEFAULT_REPORT`.
+- `buckets` / `rows`: totals per bucket (suites, tests, failed, ms). Rows are sorted with modules alphabetically first, then the parenthesised layer buckets, via `isLayer`.
+- Output, in order: a headline with totals and summed suite time, the per-bucket table, the slowest suites, the slowest tests, and a failures list (only if any failed). Each failure shows bucket, file and the first line of its first failure message.
 
 ## Relationships
-
-- **`tests/e2e/specs/journeys/op35-staff-sessions-idle-out.cy.ts`** — Indirect: this spec's results appear in the JSON report that this script reads. The script does not import or reference the spec directly; the connection is purely through the report artefact the runner produces.
+No graph neighbors. The script reads a report file and imports no local modules. Its only imports are Node built-ins (`node:fs`, `node:path`).
 
 ## Notes
-
-- **Fork, not shared.** This is a copy of the backend's `scripts/testing/report-results.ts`. It is deliberately *not* in `SHARED_FILES` (`scripts/pairing/spec-identity.ts`) and the two copies are not kept in step.
-- **Always exits 0.** The script is a reader; the runner already gated on pass/fail. A non-zero exit here would either duplicate or contradict that verdict.
-- **Wall-clock caveat.** The "suite time" figure is the sum of per-suite durations. With parallel workers this exceeds real wall clock; it is a work-total, not a stopwatch reading.
-- **Crashed suites.** A suite that fails on import has no `startTime`/`endTime`; the script treats its duration as 0 rather than producing `NaN`.
-- **Sorting.** Modules (bare labels) sort before layer/area buckets (parenthesised labels), alphabetically within each group. This is intentional so domain modules are found first.
-- **JSON over JUnit is deliberate.** JUnit would require `jest-junit` on the backend and carries less per-assertion detail. If PR-line annotations are needed later, add a JUnit reporter *alongside* this one rather than replacing it.
+- All logic runs at module top level on import. There is no exported API and no `main()`.
+- `process.cwd()` is used instead of `__dirname` or `import.meta.url` so the file works unchanged in both CommonJS and ESM repos. It must be run from the package root (e.g. via `npm run`).
+- The header describes this as a fork of the backend's copy of the script, not kept in step with it.
+- The "suite time" is the sum of per-suite `endTime - startTime`, so it exceeds real wall-clock time when workers run in parallel. Missing timings count as 0.
+- Only tests with `status === 'failed'` are counted as failures per bucket.
+- The script exits 0 whenever a report is read, even if tests failed. The runner already gated on the result, so a second verdict here could duplicate or contradict it. Exit 2 occurs only when the report is missing.
+- JSON was chosen over JUnit to avoid needing `jest-junit` on the backend and to keep per-assertion durations and full messages. The header says a JUnit reporter should be added alongside this one, not in place of it, if PR annotations are wanted.

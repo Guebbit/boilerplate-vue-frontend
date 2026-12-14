@@ -1,36 +1,41 @@
 ---
 source: src/infrastructure/utils/forms.ts
-sha256: 1eb82d6e86bd2a16c74630bc0d93f4bff5896eec513aeeb01ee64ccdb6c8ecd9
-signature: 538894ff54f22217e1dabe1af95de9fbd048aa1776316ec5d0d22ece273e4c2d
-generated_at: 2026-11-10T03:12:03.605084+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ddfc5e0f1310c8bcc104b20a35e3d84d92047604e028f8f9b15e70c061a314d4
+context_sha256: db7a32aaf1f6be7c4256e403080ed2dd6e74841295608cadecd7e337777ee129
+generated_at: 2026-12-14T08:13:55.416620+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/utils/forms.ts
 
 ## Purpose
-
-The form-to-wire boundary. A text input produces `''` for "empty," but the wire (RFC 7396) uses `null` to clear a field and omission to leave it alone. This module translates once: the loaded record (baseline) decides *which* fields changed, and the generated Zod schema decides *how* empty is spelled for each field. It is the single place form state becomes a request body.
+The form-to-wire boundary. It translates form state into API request bodies: on the wire `null` clears an optional field (RFC 7396), an omitted key leaves it alone, and `''` is legal only where the schema allows it. A text input knows none of this, so `toRequestBody` does the translation in one place. It uses the loaded record to decide what changed and the generated Zod schema to decide how "empty" is spelled.
 
 ## Key elements
-
-- **`shapeBody(schema, form, baseline?)`** — Core export. Diffs form values against an optional baseline record, then spells each surviving empty value according to the schema (`''`, `null`, or omitted). Validates nothing.
-- **`toRequestBody<TName>(name, form, baseline?)`** — Async wrapper that dynamically imports `@api/schemas` (keeping the ~350 KB contract chunk out of entry bundles) and returns a body typed as `z.input<BodySchemas[TName]>`. Every submit handler already awaits it.
-- **`uploadThenClear<T>(body, sendUpload, sendClears)`** — Splits a body into non-null entries (multipart upload) and `null` entries (follow-up JSON PATCH). The second request fires only when clears are present; not atomic by design.
-- **`omitNulls(patch, keys)`** — Filters specified keys to their non-null values, for merging into a local cache whose shape never holds `null`.
-- **`WithoutClears<T>` / `OnlyClears<T>`** — Mapped types that split a body into its "send as-is" and "clear" halves for compiler-checked multipart calls.
-- **`spellEmpty(field, raw)`** *(internal)* — Probes the field schema with `safeParse` to decide whether `''` is legal, `null` clears, or the key must be omitted.
-- **`shapeField` / `shapeObject` / `unchanged`** *(internal)* — Recursive shaping and baseline-diff helpers; `unchanged` treats `undefined`, `null`, and `''` as a single "empty" for comparison.
+- `shapeBody(schema, form, baseline?)` is the synchronous core. It returns a `Record<string, unknown>` and never throws or validates.
+  - With no `baseline` (a create or a PUT), it sends everything the form holds.
+  - With a `baseline` (a PATCH), it omits unchanged fields. Empty values (`undefined`, `null`, `''`) compare as equal to each other.
+  - Nested plain objects are recursed into against child schemas. A nested object with no changes is dropped when a baseline exists.
+  - Keys the schema doesn't know pass through, for example uploads.
+- `toRequestBody(name, form, baseline?)` is the async entry point. It lazily `import('@api/schemas')`, looks up the schema by name, and calls `shapeBody`. The result is typed as `z.input<BodySchemas[TName]>`.
+- `BodySchemaName` is the union of `@api/schemas` export names ending in `Body`.
+- `uploadThenClear(body, sendUpload, sendClears)` handles a save that carries an upload and clears. Multipart parts can't be `null`, so it sends the non-null entries via `sendUpload`. Only if any `null` is present, it then sends a JSON PATCH of just the clears via `sendClears`. It returns the clears' response if there was one, otherwise the upload's.
+- `WithoutClears<T>` and `OnlyClears<T>` are the mapped types for the two halves of that split.
+- `omitNulls(patch, keys)` returns a fresh object with only the non-null entries among `keys`. It is for fields where `null` clears on the wire but the local cached shape never holds `null`.
+- Internal helpers:
+  - `spellEmpty` probes the field schema with `safeParse`. It keeps `''` if accepted, else uses `null` if accepted, else omits the key. With no schema it returns the raw value.
+  - `childSchema` and `unwrapField` navigate object and record schemas, stripping optional and nullable wrappers.
+  - `shapeField`, `shapeObject`, `unchanged` and `isEmpty` do the per-field and per-level work.
 
 ## Relationships
-
-- **`tests/cross-cutting/module-map.spec.ts`** — Asserts this module's existence and export surface as part of the project-wide module inventory.
-- **`scripts/lighthouse/evaluate.ts`** — Consumes `toRequestBody` / `shapeBody` when constructing API calls for automated Lighthouse evaluation runs.
+- Imports `isEqual` and `isPlainObject` from `lodash-es`.
+- Imports `zod` types only.
+- Imports `@api/schemas` only as a type, plus a dynamic value import inside `toRequestBody`.
+- `scripts/lighthouse/evaluate.ts` is the listed graph neighbor. The file content shows no direct interaction with it.
+- The module doc refers to a companion `validateRequestAgainstContract`, which flags call sites that skipped `toRequestBody`. It is not defined here.
 
 ## Notes
-
-- **No value import of Zod or `@api/schemas`.** Both are accessed via type-only or dynamic `import()` to stay within the entry-bundle byte budget. `unwrapField` uses the public `.type` discriminator and `.unwrap()` instead of `instanceof` for the same reason.
-- **`toRequestBody` is inherently async.** Callers must `await` it; there is no sync path because the schema chunk must not be statically bundled.
-- **`uploadThenClear` is not atomic.** If the follow-up PATCH fails, the caller sees a rejection and the form remains dirty—nothing is silently lost, but the upload already committed.
-- **`shapeBody` validates nothing.** It never throws and does not check required fields. A separate `validateRequestAgainstContract` (referenced in the module doc) is responsible for rejecting malformed bodies at call sites.
-- **`unchanged` collapses all three empty shapes.** An untouched `''` in the form against a record that never had the key reads as "unchanged" and is omitted from the body.
+- Imports are deliberately type-only or dynamic. A value import of `zod` or `@api/schemas` would pull the library or the ~350 KB contract chunk into every entry bundle.
+- Schema inspection uses Zod's `.type` discriminator and `.unwrap()` rather than `instanceof`, for the same bundle-size reason.
+- `uploadThenClear` is not atomic. If the second request fails, the caller sees the rejection and the form stays dirty.
+- `shapeBody` and `toRequestBody` validate nothing. Use the contract validator to check a body.

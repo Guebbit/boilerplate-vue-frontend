@@ -1,33 +1,29 @@
 ---
 source: tests/unit/infrastructure/utils/use-stale-record.spec.ts
-sha256: 43fb0e1fb7ee18316d3b8de1aa4995b1d6ea724b32a56e3d5e80ab72cdf3e707
-signature: 4e64c4233f3275f9479e7484e1fad6d57f86460f128e7a8ee9ecd8d3de67a0df
-generated_at: 2026-11-10T08:09:09.160083+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:11:51.321339+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/use-stale-record.spec.ts
 
 ## Purpose
-
-Unit tests for the `useStaleRecord` composable. Verifies that a 412 rejection is recognised, surfaced as a blocking warning, and that the reload path clears the warning before re-reading the record, while non-412 or non-envelope rejections are passed through untouched.
+Vitest unit spec for the `useStaleRecord` composable (`src/infrastructure/utils/use-stale-record.ts`, imported via the `@/infrastructure/utils/use-stale-record.ts` alias). It pins down how an edit form reacts to an HTTP 412 (stale record): recognise it, show a warning, and offer a reload. Any other rejection is left to the caller untouched.
 
 ## Key elements
-
-- **`useStaleRecord(blocking, reload)`** — the composable under test. Returns `{ handle, isStale, reloadLatest, clear }`.
-- **`handle(rejection)`** — tested to return `true` only for a 412 envelope (setting `isStale` and calling `blocking.warn` with the i18n key `generic.error-stale-record`); returns `false` for 409, 422, 500, 0, a plain `Error`, or `undefined`.
-- **`reloadLatest()`** — tested to call `blocking.clear()` before invoking the reload callback, then clear the stale flag.
-- **`clear()`** — tested to reset `isStale` without calling the reload callback.
-- **`rejection(status)`** — local helper that wraps `aProblem(status, [...])` to build a realistic rejection envelope.
-- **`makeBlocking()`** — factory returning a mock `{ warn, clear }` pair for assertion.
-- **`vi.mock('@/i18n')`** — stubs `translate` so assertions can match on deterministic `t:<key>` strings.
+- `rejection(status)`: builds a reject envelope via `aProblem(status, [{ code: 'STUB_ERROR', message: 'nope' }])`, mimicking what `onResponseReject` produces.
+- `makeBlocking()`: a stand-in blocking-error object with `warn` and `clear` as `vi.fn()` mocks, which record what the composable asks of it.
+- `vi.mock('@/i18n', ...)`: stubs `translate` to return `t:<key>`, so the tests can assert on translated copy.
+- Test cases in `describe('useStaleRecord')`:
+  - **412:** `handle()` returns `true`, calls `blocking.warn('t:generic.error-stale-record')`, and sets `isStale.value` to `true`.
+  - **409, 422, 500, 0 (`it.each`):** `handle()` returns `false`, `warn` is not called, and `isStale` stays `false`.
+  - **Non-envelope rejections** (`new Error('boom')`, `undefined`): `handle()` returns `false`.
+  - **`reloadLatest()`:** calls `blocking.clear` first and then the reload function. It resolves with the reload's result (`'fresh'`) and leaves `isStale` `false`.
+  - **`clear()`:** resets `isStale` to `false` without calling the reload function.
 
 ## Relationships
-
-- **`tests/support/unit/fixtures.ts`** — imports `aProblem` to construct the Problem+Details envelope (status + error list) that simulates the `onResponseReject` output the composable must inspect.
+- Imports `aProblem` from `tests/support/unit/fixtures.ts` to build problem/rejection envelopes for a given status and error list.
+- Tests `useStaleRecord`, which takes `(blocking, reload)` and exposes `handle`, `isStale`, `reloadLatest` and `clear`.
 
 ## Notes
-
-- The i18n module is mocked at module level; the composable's internal call to `translate` resolves to a plain `t:<key>` string, so assertions are stable without a real i18n setup.
-- The 412 test asserts `stale.handle(...)` returns a **synchronous** `boolean` (`true`/`false`), not a Promise — the composable is expected to handle the 412 synchronously and delegate all other rejections to the caller.
-- `reloadLatest` ordering (`clear` before `reload`) is explicitly tested via an `order` array to guard against regressions where the warning is re-shown after the record is re-read.
+- The ordering guarantee for `reloadLatest()` (clear the warning, then reload) is verified by pushing `'clear'` and `'reload'` into a shared `order` array.
+- The composable's `blocking` dependency is only a `{ warn, clear }` shape, so the tests use plain mocks rather than a real blocking-error implementation.

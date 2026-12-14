@@ -1,31 +1,29 @@
 ---
 source: docs/.vitepress/theme/index.ts
-sha256: 8616d6a28c75f92010153f385cefdfa2795a27c864bf0abf498e618ab668d482
-signature: c2d13fd4dfe12fc751e2d3d29de87b6b9f04f4650c1bb3d90bffe35a91f51549
-generated_at: 2026-11-10T02:16:12.301183+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 3e6a44f7d7238b096b8dfa3a54638a43ef2c5999957e16ea88d919a6e1728fc1
+context_sha256: c092dd6e012d83ebd48033cd538a11d27eb45fbe9fa8f8d9d4fa614dabee53a1
+generated_at: 2026-12-14T07:35:35.124327+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # docs/.vitepress/theme/index.ts
 
 ## Purpose
-
-Custom VitePress theme entry point that extends the default theme to add a click-to-zoom overlay for Mermaid diagrams rendered in the documentation. It also loads project-specific stylesheet (`custom.css`).
+VitePress custom theme entry point. It extends the default VitePress theme, registers the `MermaidDiagram` component globally, and adds a click-to-zoom overlay for rendered Mermaid diagrams in the docs.
 
 ## Key elements
-
-- **`openOverlay(container)`** — Clones the SVG inside a `.mermaid` container, appends it to a full-screen `.mermaid-zoom-overlay` dialog on `<body>`, forces a reflow to trigger the CSS transition, and wires up close handlers (backdrop click, Escape key). Removes the overlay on the `transitionend` event.
-- **`attachToUnprocessed()`** — Scans `.vp-doc .mermaid` elements that don't yet have a `data-zoom-attached` flag, sets the flag, and binds a `click` listener that calls `openOverlay`.
-- **Default export (theme object)** — Extends `DefaultTheme` and implements `enhanceApp()`. In `enhanceApp`, it early-returns on the server (no `window`), then installs a `MutationObserver` on `document.documentElement` (`childList` + `subtree`) so that Mermaid SVGs added dynamically (e.g. after VitePress renders code blocks) get the zoom handler attached.
-- **`import './custom.css'`** — Injects the overlay/zoom CSS (`.mermaid-zoom-overlay`, `--visible` modifier, `.mermaid-zoom-active` body class, etc.).
+- **Default export** – theme object with `extends: DefaultTheme` and an `enhanceApp` hook.
+- **`enhanceApp({ app })`** – registers `MermaidDiagram` via `app.component(...)`. In the browser only, it starts a `MutationObserver` on `document.documentElement` (`childList`, `subtree`) that calls `attachToUnprocessed` on DOM changes.
+- **`attachToUnprocessed()`** – finds `.vp-doc .mermaid` elements that contain an `<svg>` and have no `data-zoom-attached` flag. It sets the flag and adds a click listener that calls `openOverlay`.
+- **`openOverlay(container)`** – clones the container's SVG into a `div.mermaid-zoom-overlay` (`role="dialog"`, with an aria-label), appended to `document.body`. The clone has its `width`/`height` attributes and inline styles cleared. It adds the `mermaid-zoom-active` class to `body` and the `mermaid-zoom-overlay--visible` class to the overlay after a forced reflow so the CSS transition plays.
+- **`close()` (inner)** – removes the visible class and the body class, unregisters the `keydown` listener, and removes the overlay. A `closing` flag makes repeat calls no-ops.
+- **`OVERLAY_FADE_FALLBACK_MS`** (400) – timeout fallback for removing the overlay if `transitionend` does not fire.
 
 ## Relationships
-
-No dependency-graph neighbors are recorded for this file. It is a leaf in the import graph: it consumes `vitepress/theme` (the default theme) and a local stylesheet, and nothing else in the codebase imports from it directly (VitePress resolves it via the configured `theme` path).
+- Imports and globally registers `MermaidDiagram.vue` as `MermaidDiagram`, so Markdown pages can use it without a local import. This file does not render the diagram itself. The zoom logic only operates on `.mermaid` elements that already contain an SVG in the DOM.
 
 ## Notes
-
-- The zoom overlay relies on a forced reflow (`getBoundingClientRect()`) before adding the `--visible` class; removing that line silently breaks the open animation.
-- `attachToUnprocessed` guards with `dataset.zoomAttached` to avoid double-binding; if you refactor the selector or data-attribute name, keep that guard intact.
-- The `enhanceApp` guard on `globalThis.window` is required because VitePress runs this module during SSR; without it the `MutationObserver` constructor throws.
-- The overlay only closes on clicks that land on the backdrop itself (`e.target === overlay`), so clicking the cloned SVG does **not** dismiss it—this is intentional but easy to misread as a bug.
+- The component is registered before the SSR check (`globalThis.window === undefined`) because server rendering needs it. The observer is only created in the browser.
+- The overlay closes on Escape or on a click on the backdrop. Clicks on the SVG itself do not close it.
+- Closing uses both `transitionend` and a timer, because `transitionend` does not fire when transitions are off (reduced motion, hidden tab). `remove()` is idempotent, so double removal is harmless.
+- The observer is never disconnected and re-scans on every DOM mutation. The `data-zoom-attached` flag prevents duplicate listeners.

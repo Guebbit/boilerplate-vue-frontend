@@ -1,31 +1,28 @@
 ---
 source: tests/unit/scripts/e2e/live-rate-limit-guard.spec.ts
-sha256: c7e8cdc62bba607b2661d116aede3e2870e631ef1cb88edae9d00c53252bc1f8
-signature: c7e8cdc62bba607b2661d116aede3e2870e631ef1cb88edae9d00c53252bc1f8
-generated_at: 2026-11-10T08:16:38.401961+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c7e8cdc62bba607b2661d116aede3e2870e631ef1cb88edae9d00c53252bc1f8
+context_sha256: 2bb191c78bf69f534f29d970cedb4c3f50c247987c637fc4b7d96d780e539ec9
+generated_at: 2026-12-14T09:17:52.547064+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/e2e/live-rate-limit-guard.spec.ts
 
 ## Purpose
-
-Unit tests for the `assertLiveRateLimitStore` guard that runs before any live E2E spec. The guard exists to fail fast when a live run is started without a valid Redis URL for the rate limiter, preventing a delayed, silent 429 on a card journey hours into the run. These tests pin down exactly when the guard throws and when it stays silent.
+Vitest unit tests for `assertLiveRateLimitStore` from `scripts/e2e/live-rate-limit-guard.ts`. The guard exists to catch a live e2e run that has no Redis URL configured for the rate limiter. Without it, the run would start, the reseed could not clear the counters, and a card journey would answer 429 hours later. The guard fails loudly before the first spec instead.
 
 ## Key elements
-
-- **`describe('assertLiveRateLimitStore')`** — single test suite with four cases:
-  - **Live + `undefined` URL** → must throw, and the error message must name `NODE_RATE_LIMIT_REDIS_URL`.
-  - **Live + blank/whitespace URL** → same throw; guards against a value that looks set but is effectively empty.
-  - **Live + valid Redis URL** (`redis://127.0.0.1:6379`) → must **not** throw.
-  - **Non-live (demo) + `undefined` URL** → must **not** throw; the requirement is live-only.
+- `describe('assertLiveRateLimitStore')` contains four cases, each calling `assertLiveRateLimitStore(isLive, redisUrl)`:
+  - Live run with `undefined` URL: throws, and the message matches `/NODE_RATE_LIMIT_REDIS_URL/`.
+  - Live run with a blank (whitespace-only) URL: throws with the same message.
+  - Live run with `redis://127.0.0.1:6379`: does not throw.
+  - Non-live (demo profile) run with `undefined` URL: does not throw.
 
 ## Relationships
-
-- **`scripts/e2e/live-rate-limit-guard.ts`** — the sole import target. The spec calls `assertLiveRateLimitStore(isLive, redisUrl)` and asserts throw/no-throw behavior. The implementation of that function lives in the neighboring file.
+- Imports `assertLiveRateLimitStore` from `scripts/e2e/live-rate-limit-guard.ts`, the only module under test.
+- The tests pin the function's observable contract: a boolean live flag as the first argument and an optional URL string as the second. A thrown error must name `NODE_RATE_LIMIT_REDIS_URL`.
 
 ## Notes
-
-- The tests assert on the **error message content** (regex `/NODE_RATE_LIMIT_REDIS_URL/`), not just that an error is thrown. If the env-var name in the message changes, these tests break intentionally.
-- The "demo profile" is represented by the boolean `false` as the first argument; there is no enum or string literal — the guard's contract is a simple two-argument function.
-- Whitespace-only strings are treated the same as `undefined` (both reject). If the implementation changes to only check `null`/`undefined`, the second test will catch the regression.
+- Whitespace-only URLs count as unset.
+- Only the error message is matched, not the error type.
+- The first argument is the live-vs-demo switch. The spec's description of the demo profile is that it is "never asked" for the Redis URL.

@@ -1,34 +1,36 @@
 ---
 source: scripts/contracts/generate-route-table.ts
-sha256: d37f225bbe168d4e410d1ee39b37eb7d58b3e7bcbcaa510918edb4810573266e
-signature: ea87c83818e356874895b7ac5829ecb72c1150ff9b35f60138fb2b7ee74874c7
-generated_at: 2026-11-10T02:25:25.098861+00:00
-model: ollama:qwen3.8:27b
+source_sha256: dcfe4762c2c371054c4321c7b65b28db294a8cc7fadb28547ef87980aa6af0e2
+context_sha256: 3e329361d3f0c4b5be7e634db3ce9be5efc4b7f8ac1766f4d0dc9107669589aa
+generated_at: 2026-12-14T07:42:50.984229+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/contracts/generate-route-table.ts
 
 ## Purpose
-
-Code generator that reads the bundled `openapi.yaml` and emits a route-table file (one row per operation) containing the HTTP method, an anchored URL regex, the `@api/schemas` export name for the response body, the body-schema name, the owning `x-module`, a `noRefresh` flag, and `REDIRECT_QUERY_ENUMS`. It exists so `response-schema-map.ts` and each module's `response-schemas.ts` can resolve their routes *before* the ~350 KB zod schema chunk is loaded.
+A `tsx` script that reads `openapi.yaml` and writes a generated TypeScript file, at the path given by `--out`. The file holds a route table with one row per operation that has an `operationId`. The table feeds `src/infrastructure/http/response-schema-map.ts` and each module's `<module>/response-schemas.ts`. It deliberately does not import `@api/schemas`. Schema names stay plain strings so the table can be used before the large zod chunk loads, and are resolved against the schemas namespace later.
 
 ## Key elements
+- **`ROOT` / `INPUT` / `OUTPUT`**: the repo root (derived from `import.meta.url`), `openapi.yaml` at the root, and the `--out` path obtained via `requiredPath('out', ROOT)`.
+- **`segmentToPatternSource` / `pathToPatternSource`**: convert an OpenAPI path template into a fully anchored regex source (`^…$`). Each `{param}` becomes `[^/]+`, literal text is regex-escaped, and segments are joined with `\/`.
+- **`schemaNameFor`**: returns `PascalCase(operationId) + 'Response'`, following orval's naming rule.
+- **`bodySchemaNameFor`**: returns `PascalCase(operationId) + 'Body'` only when the operation declares a JSON request body, otherwise `undefined`.
+- **`collectRedirectEnums`**: gathers `x-redirect-query` enums from an operation's responses into `redirectEnums[operationId][param]`.
+- **Row building and sorting**: walks every path and HTTP method. Each row records the method, pattern, `paramCount`, schema names, the `x-module` owner and `x-no-refresh`. Rows are sorted by `paramCount` ascending, then pattern, then method.
+- **`renderRow` and `output`**: emit the generated file, which contains:
+  - the `GeneratedRoute` interface;
+  - `ROUTES: GeneratedRoute[]`;
+  - `REDIRECT_QUERY_ENUMS` (`as const`).
 
-- **`segmentToPatternSource` / `pathToPatternSource`** — Convert an OpenAPI path template into a fully-anchored (`^…$`) regex source; `{param}` → `[^/]+`, literal segments get their metacharacters escaped.
-- **`schemaNameFor` / `bodySchemaNameFor`** — Derive the `@api/schemas` export name via orval's convention (`PascalCase(operationId)` + `"Response"` / `"Body"`). Body name is `undefined` when no JSON content type is declared.
-- **`collectRedirectEnums`** — Harvests `x-redirect-query` enums from every response into a flat `operationId → param → string[]` map.
-- **`rows` + sort** — One entry per operation with an `operationId`; sorted by `paramCount` ascending, then alphabetically, so fewer-param (more literal) paths precede param siblings at the same depth.
-- **`renderRow` / `output`** — Renders the final TypeScript file: the `GeneratedRoute` interface, the `ROUTES` array, and the `REDIRECT_QUERY_ENUMS` const.
-- **`--check` mode** — Compares generated text against the committed file; exits 1 on mismatch (the standard generator contract).
+  The file starts with a "DO NOT EDIT" header naming `npm run gen:api` as the regeneration command.
 
 ## Relationships
-
-- **`contracts/rest/routes.ts`** — The `--out` target for the generated file. `routes.ts` imports the exported `ROUTES` array and `REDIRECT_QUERY_ENUMS` to drive route matching and redirect validation.
-- **`github/workflows/ci.yml`** — Invokes this script with `--check` in CI to fail the build if the committed route table has drifted from what `openapi.yaml` currently declares.
+- Imports `requiredPath` from `scripts/cli.ts` to read and resolve the required `--out` argument.
 
 ## Notes
-
-- **No `@api/schemas` import by design.** `schemaName` and `bodySchemaName` are bare strings; they are resolved against the real namespace only after that namespace is imported elsewhere. Importing the schemas here would pull the full zod chunk into the route-table's load path.
-- **Sort order is load-bearing.** `find()` on `ROUTES` returns the first match, so at a given method the literal path (fewer `{param}` segments) must appear before its param-sibling. Re-sorting without preserving this order silently breaks matching (e.g. `/products/facets` vs `/products/{id}`).
-- **`bodySchemaName` is conditional.** It is `undefined` for operations that only send multipart or have no body at all; consumers must handle the optional case.
-- **ESM context.** The script uses `import.meta.url` (not `__dirname`) to resolve paths; it is invoked via `tsx`.
+- **Ordering matters.** Anchoring stops matches at different depths from interfering, but not at the same depth. For example, `/products/{id}` also matches `/products/facets`. Because `resolveResponseSchema` uses `find()` and returns the first match, rows with fewer `{param}` segments must come first so the literal route wins. The alphabetical tie-breakers keep regeneration diffs stable.
+- Rows without an `operationId` are skipped. `module` is `undefined` when there is no `x-module`.
+- `noRefresh` comes from `x-no-refresh`. A 401 on such a route is a real credential failure, so the interceptor does not refresh and replay.
+- Patterns are written as regex literals in the output, so `/` is escaped as `\/`.
+- The script runs top-level at import time, with no exported functions. It writes the file and logs `✓ Generated <path>`.

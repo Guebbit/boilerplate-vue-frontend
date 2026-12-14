@@ -1,30 +1,30 @@
 ---
 source: src/vite-env.d.ts
-sha256: e72e9bdf9af0b5fadecb86ea4771f2cb88477d79766200c02f2e2e9ffd59275f
-signature: 67698b94409b597fa10f8f802e96ad3ae25cb8658746d167c22e98672b931979
-generated_at: 2026-11-10T06:34:34.317314+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 332beee72f8e86ac5c78a8bda15dac984d4711748ef44dc99948dfffc30a0bd1
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T08:37:28.814748+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/vite-env.d.ts
 
 ## Purpose
-
-Ambient type declaration that makes `import.meta.env.VITE_*` reads type-safe. By declaring every key the app actually uses and enabling `strictImportMetaEnv`, any read of a key *not* listed here becomes a compile error instead of silently resolving to `any`.
+Ambient TypeScript declarations that type every `import.meta.env.VITE_*` variable the app reads. It turns on strict mode for Vite's env typing, so reading an undeclared `VITE_*` key is a compile error instead of an implicit `any`.
 
 ## Key elements
-
-- **`ViteTypeOptions`** — Ambient interface setting `strictImportMetaEnv: unknown`. This is Vite's opt-in flag that turns off the default `Record<string, any>` fallback for undeclared env keys.
-- **`ImportMetaEnv`** (interface extension, not replacement) — Declares 24 readonly optional string properties, each a `VITE_*` env var the app reads. Vite's built-in `BASE_URL`, `MODE`, `DEV`, `PROD`, `SSR` come from Vite's own ambient types and are *not* redeclared here.
+- **`ViteTypeOptions`**: declares `strictImportMetaEnv: unknown`. This switches off Vite's `Record<string, any>` fallback for undeclared keys.
+- **`ImportMetaEnv`**: extends Vite's own interface (the module-augmentation pattern) rather than replacing it. Vite still supplies `BASE_URL`, `MODE`, `DEV`, `PROD` and `SSR`. Every declared key is `readonly` and optional `string`. The keys fall into these groups:
+  - API: `VITE_API_URL`, `VITE_API_SSE`, `VITE_AXIOS_TIMEOUT`, `VITE_MAX_UPLOAD_BYTES`
+  - App and locale: `VITE_APP_NAME`, `VITE_APP_LOGO`, `VITE_APP_EMPTY_VALUE`, `VITE_APP_DEFAULT_LOCALE`, `VITE_APP_FALLBACK_LOCALE`, `VITE_LOCALE_APP`, `VITE_I18N_PSEUDO`
+  - Logging: `VITE_APP_LOG_LEVEL`, `VITE_APP_LOG_SCOPES`
+  - Faro: `VITE_FARO_URL`, `VITE_FARO_APP_NAME`, `VITE_FARO_APP_VERSION`, `VITE_FARO_ENVIRONMENT`
+  - Umami: `VITE_UMAMI_SRC`, `VITE_UMAMI_WEBSITE_ID`, `VITE_UMAMI_REQUIRE_CONSENT`
+  - Feature and validation flags: `VITE_TOURS_ENABLED`, `VITE_CONTRACT_THROW`, `VITE_VALIDATE_REQUESTS`, `VITE_VALIDATE_RESPONSES`
 
 ## Relationships
-
-No graph neighbors. This is a pure ambient declaration file with no imports or exports; it is picked up by the TypeScript compiler as a global type extension rather than being referenced by any module in the dependency graph.
+No graph neighbors. This is a global declaration file with no imports and no dependency-graph connections. The file's comments name `.env-example` as the source of truth for what each variable means and its defaults. This file only states the type.
 
 ## Notes
-
-- **Declaration merge, not override.** The `ImportMetaEnv` here *extends* Vite's built-in interface. Renaming it breaks the merge and all env typing silently disappears.
-- **All keys are optional (`?`).** Vite only ever injects `string` values; an unset `.env` entry is `undefined` at runtime. Every consumer is expected to chain a fallback (`??`, `||`) at the read site.
-- **`.env-example` is the source of truth** for what each key means and its default. This file states types only — do not add documentation comments for individual keys here.
-- **Eslint suppressions are load-bearing.** The `unicorn/prevent-abbreviations` disables are there because the interface names (`ViteTypeOptions`, `ImportMetaEnv`) are fixed by Vite's augmentation contract; renaming them breaks compilation.
-- Adding a new `VITE_*` env var means adding its key here *and* to `.env-example`, or the next developer who reads it gets a compile error (intended behavior).
+- Every key is optional because an unset `.env` entry is `undefined` at runtime. Per the file's comments, existing reads chain a fallback such as `?? '10000'` or `|| 'Guebbit'`.
+- All values are typed `string`, because Vite only supplies strings. Numeric and boolean settings (timeouts, byte limits, flags) must be parsed by the consumer.
+- To add a new `VITE_*` variable, declare it here. Otherwise strict mode rejects the read.

@@ -1,39 +1,33 @@
 ---
 source: scripts/e2e/totp.ts
-sha256: 070f32220f99a64a09d6158a646781f4eea7ecd7313c86f80f1d5cf294f68cc9
-signature: 8888c38cdc3d5a674d23b2b7e043e417ee99b7340250eb48650f6fceea2c28f4
-generated_at: 2026-11-10T02:37:39.757294+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5338e5aba8f77eb18a0be00319c0a1cec3b829d9c601c6f7e9615068e0305306
+context_sha256: b5c412d1a9a0206b32a84ade73db0aade66dbb61955ce1be50f48c46c5237c0a
+generated_at: 2026-12-14T07:50:26.306116+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/e2e/totp.ts
 
 ## Purpose
-
-Generates RFC 6238 TOTP codes in the Cypress Node process so e2e journeys can enrol an authenticator and then sign in with it, without bundling a crypto library into the browser. Pure Node (no Cypress import) so the unit suite can exercise it without a browser.
+Computes the six-digit TOTP code an authenticator app would show, so Cypress journeys can enrol a secret and then sign in with it. It is pure of Cypress and lives outside `tests/support/e2e/`, so the unit suite can test it without a browser. Per its header comment, it runs in Cypress' Node process rather than in the browser bundle, and uses the same `otplib` major as the verifying backend.
 
 ## Key elements
-
-- **`TotpRequest`** — interface: `secret` (base32) + `stepsFromNow` (how many 30 s steps ahead to mint).
-- **`totpCode(request, now?)`** — returns a 6-digit code for `secret` at `now + stepsFromNow * 30 s`. The entry point for the Node-process task.
-- **`loginTotpCode(secret, now?, sleep?)`** — returns the earliest unused, backend-acceptable step for `secret`, tracking per-secret replay marks in `lastLoginStep`. If both acceptable steps (current, current+1) are spent, it sleeps until the next window opens and retries.
-- **`forgetLoginCodes(seededAt?)`** — clears `lastLoginStep`. If called with a timestamp (live reseed), also sets `seededThrough` so the reseed's own consumed step is never re-minted. Omit the argument for a demo-restore reset.
-- **`loginTotpCodeFor(secret, apiUrl)`** — fetches `GET /__test/clock` from the demo backend to compute clock skew, then delegates to `loginTotpCode` with a skew-adjusted clock. Falls back to local clock if the endpoint is unavailable.
-- **`STEP_SECONDS`** (30), **`CLOCK_MARGIN_MS`** (1500) — module-private constants governing step size and the read-behind margin that accounts for request round-trip.
+- `TotpRequest` — `{ secret, stepsFromNow }`: a base32 secret and how many 30-second steps ahead to mint for.
+- `totpCode(request, now?)` — generates a code for `now + stepsFromNow * 30s`. Use step 0 to confirm a fresh enrolment and at least 1 afterwards, because the backend rejects a replayed step but tolerates one step of drift. `now` is injectable for tests.
+- `loginTotpCode(secret, now?, sleep?)` — mints a staff-login code. It picks the earliest of the current or next step that this secret has not used yet, and records that step. If both steps are spent, it sleeps until the clock opens the next one and retries. `now` and `sleep` are injectable.
+- `forgetLoginCodes(seededAt?)` — clears the per-secret used-step memory and returns `null`. With no argument (a demo-backend restore) the seed mark resets to `-Infinity`. With `seededAt` (a live reseed finished at that time) it sets a global "seeded through" step.
+- `loginTotpCodeFor(secret, apiUrl)` — like `loginTotpCode`, but first fetches `${apiUrl}/__test/clock` to measure the backend's clock skew. It falls back to zero skew if the route is missing, fails or returns an unparseable value.
+- Module state: `lastLoginStep` (a `Map` of secret to newest step used), `seededThrough`, `STEP_SECONDS` (30) and `CLOCK_MARGIN_MS` (1500).
 
 ## Relationships
-
-- **`cypress.config.ts`** — imports this module so the code can run in the Cypress Node process (as the file's own header comment states).
-- **`scripts/e2e/device-session.ts`** — e2e journey helper that calls `loginTotpCode` / `totpCode` to drive device enrolment and sign-in steps.
-- **`scripts/lighthouse/collect.ts`** — authenticated Lighthouse collection uses `loginTotpCodeFor` to obtain a valid code against the (possibly clock-shifted) demo backend.
-- **`tests/support/e2e/admin-api-task.ts`** — imports this module's exports and calls them on the Node side of the test run.
-- **`tests/unit/scripts/e2e/totp.spec.ts`** — unit tests for every exported function; injects fake `now` and `sleep` to avoid real waits.
+- `tests/unit/scripts/e2e/totp.spec.ts` unit-tests this module, using the injectable clock and sleep.
+- `cypress.config.ts` is a graph neighbor. The header comment says the code is reached through a Cypress task, so the config presumably registers it, though that registration is not visible in this file.
+- `scripts/e2e/device-session.ts` and `scripts/lighthouse/collect.ts` are neighbors. This file shows no direct interaction with either.
+- `tests/unit/scripts/e2e/cypress-spec-globs.spec.ts` and `tests/unit/ui/form-image-upload.spec.ts` are neighbors. This file shows no direct interaction with either.
 
 ## Notes
-
-- **Replay protection is per-secret and in-memory.** The `lastLoginStep` map lives only for the duration of a single Cypress Node process. A demo-restore wipes the backend's replay state, so `forgetLoginCodes()` must be called after a restore to avoid a spurious wait.
-- **Clock read-behind.** `loginTotpCode` subtracts `CLOCK_MARGIN_MS` (1.5 s) from the local clock before computing the current step, because the backend's own clock reading is one request away. This is a heuristic, not a guarantee.
-- **Demo vs. live clock.** `loginTotpCodeFor` exists specifically because the demo backend supports time-travel; a live backend shares the machine clock and the skew resolves to 0.
-- **The `seededThrough` guard** ensures that after a *live* reseed (which does NOT reset the backend replay state), the step the seeder itself consumed is never re-minted.
-- **Future-dated marks are discarded.** If a restore puts the clock back, a stored step ahead of `current + 1` is deleted rather than blocking progress.
-- **Convention:** `now` is always in **milliseconds**; `otplib`'s `epoch` option is in **seconds** — the conversion (`Math.floor(now / 1000)`) happens at every call site.
+- Replay rules: the backend refuses a step twice and accepts the current step and the next. The step before the current one is refused, although the tolerance is meant to be symmetric. So each secret gets about two login codes per half-minute, and further logins wait.
+- `loginTotpCode` reads the clock 1.5 s behind (`CLOCK_MARGIN_MS`). This avoids minting a code for a step the backend has not reached yet, since the backend's own reading is a request away.
+- Call `forgetLoginCodes` when backend data is restored. A demo restore also resets the backend's replay mark. A live reseed does not, and its own staff logins have already spent the current step.
+- Use `loginTotpCodeFor` when the demo backend's clock may have been moved (`cy.travel`). A code minted from the local clock would then be refused.
+- The wait on exhausted steps is the delay until the next step opens plus 50 ms.

@@ -1,34 +1,31 @@
 ---
 source: tests/unit/scripts/lighthouse/chrome.spec.ts
-sha256: 1dee7f0049825cceb188edf7e9273220a9640f84bcce2bd1e670dbf6e198df98
-signature: 1dee7f0049825cceb188edf7e9273220a9640f84bcce2bd1e670dbf6e198df98
-generated_at: 2026-11-10T08:21:23.165073+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1dee7f0049825cceb188edf7e9273220a9640f84bcce2bd1e670dbf6e198df98
+context_sha256: bd2b5d742f1a5d8df1dbd18129bb99eea3af7d71b6876bc4361758729aaba9fb
+generated_at: 2026-12-14T09:23:05.092955+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/lighthouse/chrome.spec.ts
 
 ## Purpose
-
-Vitest unit tests that verify the Chrome launch flags and Lighthouse runner options produced by the Lighthouse helper scripts, ensuring network egress is locked, sandboxing is applied correctly per privilege level, and the phone-emulation profile stays in sync with Lighthouse's own mobile preset.
+Vitest unit tests for the Lighthouse runner's Chrome and Lighthouse configuration. They pin three guarantees: network egress is always locked, the sandbox is dropped only for root, and the phone emulation profile matches Lighthouse's own mobile preset.
 
 ## Key elements
-
-- **`describe('chromeFlags')`** — exercises `chromeFlags(options)` from `scripts/lighthouse/chrome.ts`:
-  - Confirms `--proxy-server=127.0.0.1:9` and the `--host-resolver-rules` MAP/EXCLUDE pair are always present (egress lock), regardless of `root`.
-  - Confirms `--no-sandbox` appears **only** when `root: true`.
-- **`describe('lighthouseFlags')`** — exercises `lighthouseFlags(port)` from `scripts/lighthouse/settings.ts`:
-  - `enableErrorReporting` is always `false`.
-  - `onlyCategories` is exactly `['performance', 'best-practices', 'seo']` and `skipAudits` is exactly `['cache-insight']`.
-  - `screenEmulation` deep-equals `screenEmulationMetrics.mobile` from Lighthouse's own `core/config/constants.js`, keeping the phone profile pinned to Lighthouse's calibration baseline.
+- **`chromeFlags` tests**
+  - Parameterised over `{ root: true }` and `{ root: false }`. In both cases the flags must include `--proxy-server=127.0.0.1:9` and `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1`.
+  - `--no-sandbox` must be present when `root` is true and absent when it is false.
+- **`lighthouseFlags(9222)` tests**
+  - `enableErrorReporting` is `false`.
+  - `onlyCategories` equals `['performance', 'best-practices', 'seo']`.
+  - `skipAudits` equals `['cache-insight']`.
+  - `screenEmulation` deep-equals Lighthouse's `screenEmulationMetrics.mobile`.
 
 ## Relationships
-
-- **`scripts/lighthouse/chrome.ts`** — source of the `chromeFlags` function under test.
-- **`scripts/lighthouse/settings.ts`** — source of the `lighthouseFlags` function under test.
+- Imports `chromeFlags` from `scripts/lighthouse/chrome.ts`. That is the function under test for the egress lock and sandbox flags.
+- Imports `lighthouseFlags` from `scripts/lighthouse/settings.ts`. That is the function under test for error reporting, categories, skipped audits, and screen emulation.
 
 ## Notes
-
-- The egress lock routes traffic to `127.0.0.1:9` (the IANA "discard" port); nothing listens there, so all external requests silently fail. The `MAP * ~NOTFOUND` rule additionally breaks DNS for any non-local hostname.
-- The screen-emulation assertion deliberately imports from `node_modules` rather than a local constant, so the test fails the moment a Lighthouse upgrade changes its mobile preset — a canary to force a deliberate review.
-- `it.each` is used for the root/non-root matrix to keep the egress-lock assertion DRY across both privilege levels.
+- The last test's description says it keeps `viewports.ts`'s phone profile equal to Lighthouse's mobile preset. The test itself only compares `lighthouseFlags(...).screenEmulation` to the preset, and `viewports.ts` is not imported here.
+- The reference preset, `screenEmulationMetrics`, is imported by a relative path into `node_modules/lighthouse/core/config/constants.js`, not through the package entry point.
+- `9222` is passed as the argument to `lighthouseFlags`. The tests don't assert anything about it.

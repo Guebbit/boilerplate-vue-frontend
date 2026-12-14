@@ -1,31 +1,30 @@
 ---
 source: knip.config.ts
-sha256: e1f6adc5e2d01ae039c740a152b52ff4df567a1f0700f108837dad642c21277a
-signature: 0b4a36851189389b66def9b4df1e6c753b38f20d2b52d5e4820f40058ab20444
-generated_at: 2026-11-10T02:17:00.787718+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 93d240f777a538176e8b70da849936da08535ec96b4f2f74db8826737ad72b20
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T07:36:24.049463+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # knip.config.ts
 
 ## Purpose
-
-Configuration for [knip](https://knip.dev), a tool that lists unused files, exports, and dependencies by walking imports from entry points. This file supplements what knip's built-in plugins already discover (from `package.json`, Vite, ESLint) by declaring entry points and ignore patterns that no plugin can infer. It is consumed by the `code-shape` audit process, not by any gate.
+Configuration for [knip](https://knip.dev), which reports unused files, exports and dependencies by walking imports from entry points. It is read by the `code-shape` audit (see `scripts/audit/code-shape/SKILL.md`), not by a gate. Knip's output is a list of candidates for the audit to judge, not a verdict. The file only declares what knip cannot discover on its own.
 
 ## Key elements
-
-- **`entry`** — Array of glob patterns and explicit file paths that knip should treat as import roots. Covers module barrels (`src/modules/*/index.ts`), module manifests (`src/modules/*/module.ts`), test/spec files, scripts, VitePress config/theme, mutation testing config, and Lighthouse budget files.
-- **`ignore`** — Array of globs telling knip to skip generated or contract code (`contracts/**`, `src/**/*.generated.ts`).
-- **Default export** — The `KnipConfig` object itself.
+- **`config` (default export, `KnipConfig`)**: the whole configuration.
+- **`entry`**: extra entry points on top of those knip's plugins infer from `package.json`, vite and eslint:
+  - `src/modules/*/index.ts`: module barrels. These are public surface and intentionally unused (`docs/understand/strategic-ddd.md` §5).
+  - `src/modules/*/module.ts`: module manifests, loaded by the registry's glob rather than imported by name.
+  - `tests/**/*.{ts,cy.ts}` and `scripts/**/*.ts`: specs and scripts run by their runners.
+  - `vitest.config.mutation.ts`, `docs/.vitepress/config.mts` and `docs/.vitepress/theme/index.ts`: named by `package.json` scripts or VitePress conventions, which no plugin reads.
+  - `src/modules/*/tests/lighthouse.ts`: Lighthouse budgets, loaded by the lighthouse runner.
+  - `src/modules/*/tests/e2e/tasks.ts`: Cypress tasks, loaded by `scripts/e2e/module-tasks.ts`.
+- **`ignore`**: `contracts/**` and `src/**/*.generated.ts`. Generated client and contracts are excluded, so knip reports only on hand-written code.
 
 ## Relationships
-
-No graph neighbors.
+No graph neighbors. The file refers to other parts of the repo only through path globs and comments, not through imports. Its only import is the `KnipConfig` type from `knip`. The `code-shape` audit consumes knip's output.
 
 ## Notes
-
-- This file is **advisory, not authoritative**: the doc comment states that everything knip reports is a *candidate* for the `code-shape` audit to judge, not a verdict. It is never read directly by a gate.
-- Module barrels are marked as entry points explicitly because they are intentionally unused as re-exports (`docs/theory/strategic-ddd.md` §5); without this, knip would flag them.
-- `module.ts` manifests are loaded via a registry glob at runtime and are never imported by name, so no static analysis tool discovers them.
-- VitePress paths (`docs/.vitepress/config.mts`, `docs/.vitepress/theme/index.ts`) are listed because no knip plugin reads VitePress's conventional structure.
-- The Lighthouse budget files (`src/modules/*/tests/lighthouse.ts`) are loaded by a runtime runner, not imported statically.
+- Any file that is loaded by glob or by a runner, rather than imported, must be listed in `entry`. Otherwise knip reports it as unused.
+- Module barrels (`index.ts`) are entries so that their deliberately unused exports are not flagged.

@@ -1,31 +1,28 @@
 ---
 source: src/app/components/AppHealthBanner.vue
-sha256: 554f91a34ef71bb90c2ea98792ce34f4d7766ee401b8948bc4209efb44f95e68
-signature: 6789082399d4d8d3dac31422dc485911a9065f8ede29f5c984e7f4eb0be6e010
-generated_at: 2026-11-10T02:49:13.377991+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 50c4bd7f66474c6fff38efbd4cd46bb91a2283e239833a6602179c180b6ab7cc
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T08:00:44.796265+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/components/AppHealthBanner.vue
 
 ## Purpose
-
-Presentational banner that appears only when the API health endpoint stops responding. It signals a **degraded** state (not a full outage) because the app continues to render from bundled dictionaries and cached pages without a live backend.
+A thin presentational banner that probes the API's liveness endpoint and shows a "degraded" warning bar when the API is unreachable. It is deliberately not an error page: the app still renders much without a backend (bundled dictionaries, cached pages).
 
 ## Key elements
-
-- **`useLivenessProbe(() => getHealth())`** — polls the liveness endpoint and exposes a reactive `down` boolean that drives the banner's visibility.
-- **`getHealth` (from `@api`)** — the sole caller of `GET /` in the entire app. Deliberately imported here rather than routed through a composable or store.
-- **`useI18n()` / `t('generic.api-unreachable')`** — renders the localized "API unreachable" message.
-- **`<v-system-bar>`** — Vuetify bar shown when `down` is true; carries `data-test="health-banner"` for e2e selectors.
-- **Live-region wrapper** (`role="status" aria-live="polite" aria-atomic="true"`) — always mounted; only its inner content toggles so screen readers announce the change.
+- `useI18n()` — supplies `t`, used for the `generic.api-unreachable` message.
+- `useLivenessProbe(() => getHealth())` (from `@guebbit/vue-toolkit`) — returns the reactive `down` flag, true when the API has stopped answering the health probe.
+- `getHealth` (from `@api`) — the API call passed to the probe (`GET /`).
+- Template:
+  - A wrapper `<div role="status" aria-live="polite" aria-atomic="true">` that is always mounted.
+  - A `v-system-bar` (warning color, `data-test="health-banner"`) rendered only when `down` is true. It contains a `CloudOff` lucide icon (`aria-hidden`) and the translated message.
 
 ## Relationships
-
-No external dependency-graph neighbors are recorded for this file.
+No graph neighbors. It depends on external packages (`vue-i18n`, `lucide-vue-next`, `@guebbit/vue-toolkit`), the `@api` alias, and the Vuetify `v-system-bar` component.
 
 ## Notes
-
-- The `eslint-disable-next-line @typescript-eslint/no-restricted-imports` on the `getHealth` import is **intentional**: the codebase rule "a component wires, it does not call the API" is waived here because extracting a single-line composable would add a file for no behavioral gain. The comment above the import documents the rationale.
-- The live region must stay mounted at all times. If the `<div role="status">` were wrapped in `v-if`, assistive technology would treat the region as new when it appears and would **not** announce the message.
-- `aria-atomic="true"` on the wrapper ensures the full message is read as one unit when the content changes.
+- **Deliberate lint exception:** the file imports `getHealth` from `@api` directly, with an `eslint-disable` for `@typescript-eslint/no-restricted-imports`. The source says this is the only caller of `GET /` in the app, and that wrapping it in a separate composable or store would add a file for a single line.
+- **Live region stays mounted:** only its content is toggled. A live region created together with its message is not announced, because assistive technology reports only changes inside regions it already knows about.
+- The `data-test="health-banner"` attribute is the hook for tests.

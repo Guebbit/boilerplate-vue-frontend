@@ -1,32 +1,29 @@
 ---
 source: src/kernel/inbox-notices.ts
-sha256: f3ad34e5455990ca3187fea1a76f69ec90dc10dc78579fcb5e39a6adf1afe6fe
-signature: 13e3a082756b42c4473cdd961325b02f32873a7035376a716d6ad69068d82e2f
-generated_at: 2026-11-10T03:15:57.866896+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2f39465dd0f897ee46f4a9d59cdf8873a48c474ac21b0d693ba301e9f9705d0e
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T08:16:34.661251+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/kernel/inbox-notices.ts
 
 ## Purpose
-
-Decouples readers of the notification bell from the module that populates it. It extracts inbox rows (stamped `source: 'inbox'` in the toolkit's persistent messages) into plain notices, and hosts a boot-time registry that maps notice codes to their display wording and links—so sibling modules never import the notifications module directly.
+Provides a read-only view of the notification inbox for code that must not import the module that fills it. The inbox module stores each server row in a persistent toolkit message's `meta`, stamped `source: 'inbox'`. This file reads that stamp plus the row's `code` and `readAt`, so a counter (such as the bell) can follow the inbox without depending on the filling module.
 
 ## Key elements
-
-- **`InboxNotice`** (interface) — Minimal shape a reader needs from one row: `code` and optional `readAt`.
-- **`useInboxNotices()`** — Returns a `ComputedRef<InboxNotice[]>` (newest first) by filtering `persistentMessages` for `meta.source === 'inbox'` and projecting `meta.notification`.
-- **`registerNotices(notices)`** — Replaces (not appends to) the module-level `registeredNotices` map. Must be called by the composition root before any `noticeOf` lookup.
-- **`noticeOf(code)`** — Looks up a single `AppNotice` entry by code; returns `undefined` if no enabled module declared that code.
+- **`InboxNotice`** (interface): the minimal shape a reader needs from one row.
+  - `code`: the row's code, e.g. `notifications.staff.task-opened`.
+  - `readAt?`: when the owner opened the bell past it. It is absent while the row is unread.
+- **`useInboxNotices()`**: a composable that returns a `ComputedRef<InboxNotice[]>`.
+  - It reads `persistentMessages` from `useNotificationsStore()` (`@guebbit/vue-toolkit`) via `storeToRefs`.
+  - It keeps only messages whose `meta.source === 'inbox'` and maps each to `meta.notification` cast as `InboxNotice`.
+  - The list is reactive, newest first, and empty when the inbox holds nothing.
 
 ## Relationships
-
-- Imports `useNotificationsStore` from `@guebbit/vue-toolkit` (reads `persistentMessages` via `storeToRefs`).
-- Imports the `AppNotice` type from `@/kernel/registry`.
-- No other graph neighbors.
+The dependency graph lists no neighbors. Its only imports are external: `vue`, `pinia`, and the notifications store from `@guebbit/vue-toolkit`. The inbox-filling module is deliberately not imported, so this file has no code-level link to it.
 
 ## Notes
-
-- `registerNotices` is **replace** semantics; calling it twice means the second call wins entirely. Forgetting to call it at boot causes every notice to resolve as a generic, linkless entry.
-- The kernel deliberately does **not** import `@/modules`; the composition root gathers notices (e.g. via `collectModuleNotices`) and installs them here.
-- `noticeOf` returning `undefined` is expected for codes introduced by a newer backend that no local module yet declares—handle the `undefined` case at the call site.
+- The `meta.notification` value is cast to `InboxNotice` without validation. The `source` stamp is the only guarantee that the shape is right.
+- "Newest first" ordering comes from the toolkit's `persistentMessages` order. This file does not sort.
+- Messages without the `'inbox'` stamp are silently skipped.

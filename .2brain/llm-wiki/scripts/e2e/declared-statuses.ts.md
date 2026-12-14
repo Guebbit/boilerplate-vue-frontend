@@ -1,30 +1,26 @@
 ---
 source: scripts/e2e/declared-statuses.ts
-sha256: da9ed14a0cc38647f43ffb8e5deb212acf4e4244fa5af543291f6fd4bcf3569f
-signature: b826589f60f094420ce0136eb2854d34edfb87401a99d8c021f381edc1de59b3
-generated_at: 2026-11-10T02:31:57.085855+00:00
-model: ollama:qwen3.8:27b
+source_sha256: da9ed14a0cc38647f43ffb8e5deb212acf4e4244fa5af543291f6fd4bcf3569f
+context_sha256: 01b21201bb70edf26413589efc37892f4338bba442662c3ad25ee775dcb8dc49
+generated_at: 2026-12-14T07:47:06.407269+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/e2e/declared-statuses.ts
 
 ## Purpose
-
-Single-purpose helper that extracts the numeric HTTP status codes an OpenAPI operation declares, so that a stubbed failure row can be validated against the contract. Prevents E2E specs from asserting responses the server could never produce (spec drift). Kept pure over the raw YAML text so it is testable without a browser.
+Determines which HTTP status codes the OpenAPI contract declares for a single operation. It guards stubbed failure rows in e2e tests: a stub that returns a status the contract never lists for that operation exercises a branch the server cannot produce, which is spec drift. The function is pure over the YAML text, so unit tests can cover it without a browser.
 
 ## Key elements
-
-- **`declaredStatuses(openApiYaml, method, pathTemplate): number[]`** — Parses the YAML string, looks up `paths[pathTemplate][method].responses`, keeps only keys matching `/^\d{3}$/` (skipping `default`, `4XX`, etc.), converts to numbers, and returns them sorted ascending. Returns `[]` when the operation is absent from the document.
-- **`OpenApiPaths`** (internal interface) — Minimal structural type for the slice of the OpenAPI document this module reads (`paths → verb → responses`).
+- `declaredStatuses(openApiYaml, method, pathTemplate)`: parses the YAML and looks up `paths[pathTemplate][method.toLowerCase()].responses`. It returns the three-digit numeric keys as numbers, sorted ascending. It returns an empty array if the path or method is not in the contract.
+- `OpenApiPaths` (internal interface): the minimal slice of an OpenAPI document that the module reads, `paths → method → responses`.
 
 ## Relationships
-
-- **`cypress.config.ts`** — Registers a Cypress task that supplies the OpenAPI YAML text and calls `declaredStatuses`, letting E2E specs assert that a stubbed status is one the contract actually declares.
-- **`tests/unit/scripts/e2e/declared-statuses.spec.ts`** — Unit suite that pins the function's behavior (filtering, sorting, missing-operation case) without a browser.
-- **`tests/cross-cutting/module-map.spec.ts`** — Cross-cutting test that exercises this module as part of verifying the project's module-boundary map.
+- `cypress.config.ts`: a Cypress task there calls `declaredStatuses` to validate stubbed statuses against the contract.
+- `tests/unit/scripts/e2e/declared-statuses.spec.ts`: the unit suite that pins this function's behavior.
 
 ## Notes
-
-- The function is intentionally pure (string in, number[] out). It does **not** read the file system; the caller supplies the YAML text.
-- Method lookup is case-insensitive (`method.toLowerCase()`), but path template matching is exact — the caller must supply the contract's spelling (e.g. `/orders/{id}/cancel`), not a resolved URL.
-- Uses `.toSorted` (ES2023) rather than mutating the array; the runtime target must support it.
+- `default` and range keys such as `4XX` are skipped, because only keys matching `/^\d{3}$/` count as statuses a stub could name.
+- `pathTemplate` must match the contract's spelling exactly, for example `/orders/{id}/cancel`. `method` is case-insensitive.
+- Uses `parse` from the `yaml` package. It casts the result to `OpenApiPaths` without validation, so a malformed document is not checked beyond optional chaining.
+- Sorting uses `toSorted`, which needs a runtime that supports it (Node 20+).

@@ -1,31 +1,31 @@
 ---
 source: tests/unit/scripts/lighthouse/baseline.spec.ts
-sha256: 6959cbbd20691a54b8324cd44c2527bbb3319d86ca80d15bddab41647b136a42
-signature: 92d2838b3be32bab3786668b846852bf536e7be0e99327f2291a8a002fcf8d60
-generated_at: 2026-11-10T08:21:10.459369+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6959cbbd20691a54b8324cd44c2527bbb3319d86ca80d15bddab41647b136a42
+context_sha256: 53b86bc25e7c2f6fe629cc8f91ebf1b39dfe946b16b3f1ca8f459c70be9bb6be
+generated_at: 2026-12-14T09:22:55.823282+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/lighthouse/baseline.spec.ts
 
 ## Purpose
-
-Unit tests for the `ratchet` function in `scripts/lighthouse/baseline.ts`, verifying the ratchet invariant: a committed Lighthouse baseline can only improve (or gain new cases) — it never degrades. Ensures the baseline-enforcement logic handles improvements, regressions, new cases, dropped cases, and cold-start correctly.
+Unit tests for the `ratchet` function in `scripts/lighthouse/baseline.ts`. They verify the ratchet rule: a committed Lighthouse baseline can only improve, never regress.
 
 ## Key elements
-
-- **`environment`** — shared `BaselineEnvironment` fixture (Lighthouse 13.5.0, Chrome/150, benchmark index 1000) used across all tests.
-- **`metrics(overrides?)`** — factory returning a `CaseMetrics` object with sensible defaults (lcp 1000, fcp 500, tbt 100, si 800, cls 0.05, performance 90) and a spread for per-test overrides.
-- **`baselineOf(cases)`** — wraps a case map into a full `LighthouseBaseline` with a fixed `generatedAt` timestamp.
-- **`apply(current, measured)`** — convenience wrapper around `ratchet` that derives the declared-case list from `measured`'s keys and passes a fixed "now" timestamp.
-- **`describe('ratchet', …)`** — five `it` blocks covering: recording an improvement (returns updated values + `improved` list), rejecting a regression (baseline unchanged, empty `improved`), adding a new case at first measurement (`added` list), dropping an undeclared case (`dropped` list), and cold-start from `undefined`.
+- `environment`: fixed `BaselineEnvironment` fixture (Lighthouse 13.5.0, `Chrome/150`, benchmark index 1000) shared by all baselines.
+- `metrics(overrides)`: builds a `CaseMetrics` with defaults (`lcp` 1000, `fcp` 500, `tbt` 100, `si` 800, `cls` 0.05, `performance` 90) and optional overrides.
+- `baselineOf(cases)`: wraps a case map into a `LighthouseBaseline` with a fixed `generatedAt` and the shared environment.
+- `apply(current, measured)`: calls `ratchet` with the measured case keys as the declared cases and a fixed timestamp (`2026-02-01T00:00:00.000Z`).
+- `describe('ratchet')` tests:
+  - **Improvement**: better `lcp` and `performance` are stored, and `improved` is `['a/b.lcp', 'a/b.performance']`.
+  - **Regression**: worse `lcp`, `cls` and `performance` leave the case equal to the original and `improved` empty.
+  - **New case**: it is added at its first measured value and listed in `added`.
+  - **Removed case**: a case not in the declared list is listed in `dropped` and removed from `baseline.cases`.
+  - **No baseline**: passing `undefined` as the current baseline reports the measured case as `added`.
 
 ## Relationships
-
-- **`scripts/lighthouse/baseline.ts`** — the module under test. Imports `ratchet` and the types `BaselineEnvironment`, `CaseMetrics`, `LighthouseBaseline`. All assertions target the shape and behavior of `ratchet`'s return value.
+Imports `ratchet` and the types `BaselineEnvironment`, `CaseMetrics` and `LighthouseBaseline` from `scripts/lighthouse/baseline.ts`. That module is the only code under test. Its result exposes `baseline`, `improved`, `added` and `dropped`.
 
 ## Notes
-
-- The "improvement" direction is metric-specific: lower `lcp`/`cls` is better, higher `performance` is better. The ratchet logic in the module handles this; the tests only assert observable outcomes.
-- `apply` always passes `Object.keys(measured)` as the declared-cases argument, so the "drops a case" test calls `ratchet` directly to supply a narrower declared list (`['a/b']`) — a deliberate distinction from the helper.
-- The `generatedAt` / timestamp values are arbitrary constants; no test asserts on temporal ordering.
+- `ratchet` takes five arguments: the current baseline, the measured cases, the environment, the declared case names, and a timestamp. `apply` always declares exactly the measured cases, so the drop test calls `ratchet` directly.
+- Improved metrics are reported as `caseId.metric` strings, such as `a/b.lcp`.

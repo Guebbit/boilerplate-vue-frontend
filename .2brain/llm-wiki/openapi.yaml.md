@@ -1,36 +1,39 @@
 ---
 source: openapi.yaml
-sha256: 3b1c3dc28f4e912ca3836dec68d01a3f1121e51bb7665a4aaf541d8bb4b46039
-signature: 3b1c3dc28f4e912ca3836dec68d01a3f1121e51bb7665a4aaf541d8bb4b46039
-generated_at: 2026-11-10T02:17:31.305332+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 9b379b0b91f68d5d9d8ed6bfb3e8fd2460b6b5eefe915d553eecbdf5fc3410ef
+context_sha256: e4378e01a16831c99b1d827678e25cb3f5070b43b03154cbb0e1fb0fe4794306
+generated_at: 2026-12-14T07:36:41.907700+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # openapi.yaml
 
 ## Purpose
-
-This is the **generated, bundled** OpenAPI 3.1.0 contract for the Boilerplate API. It is produced by `npm run contracts:bundle` from `shared/contracts/openapi.root.yaml` plus per-module specs in `src/modules/*/openapi.yaml`. It is the single stable spec consumed by code generators (client/server stubs, DTOs, SDKs) across multiple projects and languages. **Do not edit it by hand.**
+The bundled OpenAPI 3.1.0 contract for the "Boilerplate API" (version 0.1.0, AGPL-3.0-or-later). It is generated, not hand-edited: the header says it is produced by `npm run contracts:bundle` from a root contract file and per-module `src/modules/*/openapi.yaml` files. It is meant to be codegen-oriented, for client/server stubs, DTOs and SDKs across projects and languages.
 
 ## Key elements
-
-- **`info.description`** — A long prose block that serves as the *de facto* API-level contract for cross-cutting conventions: `Accept-Language` / `Content-Language` / `Vary` handling, response shape rules (no wrappers, `{ items, meta }` for paged lists, `204` for empty, `201` + `Location` for creates), and the RFC 9457 `application/problem+json` error envelope (`type`, `title`, `status`, `detail`, `instance`, `errors[].code`). This block is the contract for behaviors that are deliberately **not** declared per-operation (e.g. the language header).
-- **`tags`** — ~28 named groups, each tagged with `x-family` (Core, Catalogue, Buying, After the sale, Running the shop, Example). They double as the module map for the API.
-- **`paths`** — Concrete operations per module. Shown (before truncation): `/` (health ping), `/config` (public boot config), `/livez` (orchestrator liveness), `/readyz` (readiness). Each operation carries standard response headers (`x-request-id`, `Cache-Control`, `Content-Language`, `Vary`, `RateLimit-*`, `ETag`) and references shared `#/components/…` for headers, schemas, and error responses.
-- **`servers`** — Two environments: `http://localhost:3000` (Local) and `https://api.example.com` (Production).
-- **`components`** (referenced, not shown) — Shared schemas (`HealthPing`, `Config`, etc.), header definitions, and reusable error responses (`TooManyRequests`, `InternalError`, `ServiceUnavailable`, `NotModified`).
+- **`info.description`**: the cross-cutting contract that applies to every operation, and which operations intentionally do not repeat:
+  - **Language**: `Accept-Language` is honoured on every endpoint, with one language picked per request from the languages enabled in `GET /locales`. It affects user-facing copy and translated fields (`title`, `description`, `errors[].message`). It never changes the response shape, the status code or `errors[].code`. `Content-Language` and `Vary: Accept-Language` report the pick.
+  - **Staff draft-language exception**: callers with `display:Locale` whose first `Accept-Language` choice is a switched-off language get draft text. Those answers carry `Cache-Control: private, no-store`.
+  - **Successes**: a 2xx returns the resource unwrapped. Lists are objects (`{ items, meta }` with `PaginationMeta`, or a named key such as `{ methods }`). An empty answer is `204`. A create is `201` with a `Location` header.
+  - **Errors**: 4xx and 5xx responses are RFC 9457 `application/problem+json` with an `errors` extension whose `code` is the machine key. This includes unmatched paths (404) and wrong methods (405 with `Allow`).
+- **`servers`**: `http://localhost:3000` (Local) and `https://api.example.com` (Production).
+- **`tags`**: `System`, `AdminKey` (x-family Core) and `Notes` (x-family Core).
+- **Paths visible in this excerpt** (all in the `System` tag):
+  - `GET /` (`getHealth`): public ping, returns `HealthPing`.
+  - `GET /config` (`getConfig`): public boot configuration, returns `Config`, `x-cache: "max-age: 60"`, supports `304`.
+  - `GET /livez` (`getLivez`): liveness, empty body, no I/O.
+  - `GET /readyz` (`getReadyz`): readiness. It returns 200 when booted, not draining and the database is reachable, otherwise 503 with `x-not-problem: true` and no-store caching.
+  - `GET /.well-known/security.txt` (`getSecurityTxt`): RFC 9116 file as `text/plain`. It is published only when a security contact and an expiry are configured, otherwise it answers 404.
+- **Shared components** (via `$ref`): headers (`RequestId`, `CacheControl`, `CacheControlNoStore`, `ContentLanguage`, `Vary`, `RateLimit-Policy`, `RateLimit`, `EntityTag`), responses (`TooManyRequests`, `InternalError`, `ServiceUnavailable`, `NotModified`) and schemas (`HealthPing`, `Config`).
 
 ## Relationships
-
-- **`contracts/`** — The source directory that feeds this file. `npm run contracts:bundle` merges the specs in `contracts/` (including `openapi.root.yaml` and per-module files) into this bundled output. Changes flow from `contracts/` into this file.
-- **`spectral.yaml`** — The Spectral linting ruleset applied to this file (and its sources) to enforce structural and stylistic rules on the OpenAPI document.
-- **`github/actions/paired-backend/action.yml`** — A composite GitHub Action that references this file (or the build script that produces it) as part of a backend validation step in CI.
-- **`README.md`** — The project readme references this file as the canonical API contract and points readers to it for endpoint documentation.
+- `CLAUDE.md` and `README.md` are its graph neighbors. Nothing in the visible content references either file directly.
 
 ## Notes
-
-- **Generated — never edit.** The first line says `DO NOT EDIT`. All changes must go through the source files in `contracts/` and `src/modules/*/openapi.yaml`, then a re-bundle.
-- **The `info.description` block is load-bearing.** It documents cross-cutting behaviors (i18n, error shape, response conventions) that are intentionally *not* encoded as per-operation OpenAPI parameters or annotations. Code generators and human readers both rely on it; removing or rewording it without updating all downstream consumers will break the contract.
-- **`Accept-Language` is not a declared parameter on any operation.** This is a deliberate choice to keep generated function signatures clean. The prose in `info.description` is the sole contract for that header.
-- **Draft-language preview** (staff-only, `display:Locale` scope) returns `Cache-Control: private, no-store` and is never cached server-side. This is documented only in the description block, not in per-operation metadata.
-- The file is truncated in the snippet above; the full path set is substantially larger than the four endpoints shown.
+- **Do not edit by hand.** Change the source contract files and rerun `npm run contracts:bundle`.
+- The `Accept-Language` header is deliberately not declared per operation. The description is its contract, and clients are expected to set it once in an interceptor.
+- Operations that have no user-facing words (`/config`, the `/locales` reads) set neither `Content-Language` nor `Vary` on success. The dictionary reads name the path's language in `Content-Language`.
+- Probe-style routes (`/livez`, `/readyz`) are not meant for the same job. `/livez` suits container HEALTHCHECKs, and `/readyz` suits load balancer probes.
+- Public System operations use `security: []`, so they need no auth. The `AdminKey` tag describes a shared key sent as a bearer token.
+- The HTTP server layer can answer a few statuses with no body, outside the application: 400 and 431 before routing, and 408, 413 and 400 mid-request.

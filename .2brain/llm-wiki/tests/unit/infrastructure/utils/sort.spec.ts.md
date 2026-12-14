@@ -1,29 +1,28 @@
 ---
 source: tests/unit/infrastructure/utils/sort.spec.ts
-sha256: 4e332ec3abfdbbd86b74d9c020e06bc78d769c93e0605f564feab596aa6085cb
-signature: e9e17992198e65eae8e43fa81e092b2b6e62c7d01b5c8d91509d893392c09d65
-generated_at: 2026-11-10T08:07:29.743540+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:10:27.030623+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/sort.spec.ts
 
 ## Purpose
-Unit tests for the `@/infrastructure/utils/sort.ts` module, covering the client-side sort grammar: parsing CSV sort strings from URLs, converting to/from Vuetify's `{ key, order }[]` table format, generating sort tokens, and validating tokens against a contract-defined allow-list. The counterpart server contract lives in `docs/api/sorting.md`.
+Vitest unit tests for the client-side `sort` helpers in `src/infrastructure/utils/sort.ts`. They cover the client half of the `sort` grammar: the CSV string held in a URL, Vuetify's `{ key, order }[]` table model, and the contract's allowed token list. The file's header comment says the server half is documented in a separate backend repository's sorting reference.
 
 ## Key elements
-- **`firstSortOf`** — Parses a CSV string (e.g. `"-price,title"`) into a single `{ key, descending }` object; returns `undefined` for empty/blank/invalid input.
-- **`sortToken`** — Serializes a `{ key, descending }` object back into a token string (`"price"` or `"-price"`).
-- **`sortByFromCsv`** — Converts a CSV string into a Vuetify table sort array (`[{ key, order: 'asc'|'desc' }]`); empty input yields `[]`.
-- **`csvFromSortBy`** — Inverse of `sortByFromCsv`; returns the CSV string or `undefined` for an empty list. Explicitly rejects boolean or missing `order` values.
-- **`sortTokensOf`** — Validates every token in a CSV against a supplied allow-list table; returns the token array or `undefined` if *any* token is unknown (fail-closed).
-- **`sortFieldsOf`** — Derives the deduplicated list of field names (without the `"-"` twin) from a token table.
+- `allowed`: a fixture sort-token table (`a: 'price'`, `b: '-price'`, `c: 'title'`, `d: '-title'`) used as the contract in the token tests.
+- `firstSortOf` tests: parse the first token of a CSV into `{ key, descending }`. A `-` prefix means descending, and surrounding whitespace is trimmed. `undefined`, `''`, `'-'` and `',price'` all give `undefined`.
+- `sortToken` tests: turn `{ key, descending }` back into a token, with `-` for descending.
+- "table model" tests:
+  - `sortByFromCsv` turns a CSV into one Vuetify entry (`order: 'desc'` or `'asc'`), or `[]` when there is no sort.
+  - `csvFromSortBy` is the reverse, and returns `undefined` for an empty list.
+  - A boolean `order`, or a missing `order`, is not read as a direction and gives `undefined`.
+- `sortTokensOf` tests: keep a CSV only if every token is in the allowed table (`'-price,title'` gives `['-price', 'title']`). One unknown token (e.g. `password`) drops the whole sort and returns `undefined`. Absent or blank input (`undefined`, `' , '`) also returns `undefined`.
+- `sortFieldsOf` tests: list each field once, without the `-` twin (`['price', 'title']`).
 
 ## Relationships
-No external graph neighbors are recorded for this file.
+It has no graph neighbors. It imports `csvFromSortBy`, `firstSortOf`, `sortByFromCsv`, `sortFieldsOf`, `sortToken` and `sortTokensOf` from `@/infrastructure/utils/sort.ts` (the `@` alias resolves to `src`), which is the only module under test.
 
 ## Notes
-- The allow-list table used in tests is an `as const` object (`allowed`) mapping arbitrary keys to wire values; `sortTokensOf` validates against the *values*, not the keys.
-- `csvFromSortBy` is deliberately strict: a Vuetify `order` of `true`/`false` (boolean) or a missing `order` both produce `undefined` rather than guessing a direction.
-- `sortTokensOf` is fail-closed by design — one unknown token discards the entire sort rather than sending a partial list the API would reject.
-- The test file uses `it.each` for table-driven cases in `firstSortOf`; all other suites use single assertions.
+- `sortTokensOf` is all-or-nothing by design. The test names say this avoids sending a sort the API would refuse.
+- Only the first sort key is exercised for the Vuetify model: `sortByFromCsv` is tested with single-token CSVs and returns one entry.

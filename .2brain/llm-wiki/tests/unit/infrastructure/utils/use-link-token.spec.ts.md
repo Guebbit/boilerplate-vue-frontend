@@ -1,27 +1,34 @@
 ---
 source: tests/unit/infrastructure/utils/use-link-token.spec.ts
-sha256: 7798bae49deaf400252b8405236f2ea308d5ab62e92298107eddad63236dc55c
-signature: 413f4e6a2e91aa5acdbf295179f53c1bac485e5a3defb77e2648c20d2f0ef209
-generated_at: 2026-11-10T08:08:32.985113+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:11:20.484839+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/use-link-token.spec.ts
 
 ## Purpose
-Unit tests for the `use-link-token` utility module, covering three concerns: extracting a one-time token from a URL fragment, distinguishing that fragment from a genuine in-page anchor, and the cleanup composable that strips the token from the URL on mount without adding a history entry.
+Vitest unit spec for the helpers in `src/infrastructure/utils/use-link-token.ts`. It covers how a one-time token carried in a mailed link's URL fragment (e.g. `#token=...`) is read, how that fragment is told apart from an ordinary in-page anchor, and that the cleanup removes the fragment from the URL without adding a history entry.
 
 ## Key elements
-- **`readLinkToken` (tested)** — extracts the value after `#token=`, percent-decodes it, and returns `''` when the fragment is missing or not a key/value pair.
-- **`isAnchorHash` (tested)** — returns `true` for in-page anchors (e.g. `#details`), `false` for key/value fragments (`#token=…`) or an empty hash.
-- **`useLinkTokenCleanup` (tested)** — a composable that, on mount, calls `router.replace` with the same path and an empty `hash`, effectively removing the token from the visible URL in a single history entry.
-- **`noRender`** — a no-op render function so that `defineComponent` + `mount` can execute the composable's `setup` without rendering a DOM tree.
-- **`routeWith`** — helper that builds a minimal `RouteLocationNormalizedLoaded` stub via `asStub` for the given hash string.
+- `noRender`: a render function returning `null`, so the probe component only needs `setup` to run.
+- `routeWith(hash)`: builds a stub `RouteLocationNormalizedLoaded` with path `/en/password-reset/confirm` and the given hash.
+- `describe('readLinkToken')`:
+  - Reads the value from `#token=abc123`.
+  - Percent-decodes it, so `#token=a%2Fb%26c%3Dd` becomes `a/b&c=d`.
+  - Returns `''` for an empty hash or a fragment with no token (`#section`).
+- `describe('isAnchorHash')`:
+  - `#details` returns true.
+  - `#token=abc` and `''` return false.
+- `describe('useLinkTokenCleanup')`:
+  - Mounts a `defineComponent` probe that calls `useLinkTokenCleanup(route, router)` in `setup`.
+  - Asserts `router.replace` is not called before mount.
+  - Asserts that after mount it is called with `{ path: '/en/password-reset/confirm', hash: '' }`.
 
 ## Relationships
-- **`tests/support/stub.ts`** — provides `asStub<T>()`, a typed cast used to pass partial objects (`{ path, hash }` for routes, `{ replace }` for the router) where full Vue Router types are expected, avoiding the need to construct a real router or complete route instance.
+- `tests/support/stub.ts`: supplies `asStub`, which casts partial objects to `RouteLocationNormalizedLoaded` and `Router` (the latter with only a mocked `replace`).
+- Tests the exports `isAnchorHash`, `readLinkToken` and `useLinkTokenCleanup` from `src/infrastructure/utils/use-link-token.ts`, which is imported through the `@/` alias.
+- Uses `mount` from `@vue/test-utils` to run the composable inside a component lifecycle.
 
 ## Notes
-- The `useLinkTokenCleanup` test asserts the composable does **not** call `replace` before mounting and **does** call it exactly once after `mount`, confirming the "once on mount" contract.
-- The test for `readLinkToken` verifies percent-decoding (`%2F` → `/`, `%26` → `&`, `%3D` → `=`), so any backend that URL-encodes token characters is covered.
-- `isAnchorHash` is the guard that lets callers tell a real anchor (`#details`) apart from the token fragment (`#token=…`); the token fragment must never be treated as a scroll target.
+- "No new history entry" is checked indirectly: the test asserts that `router.replace` (not `push`) is called with the route's own path and an empty hash.
+- The cleanup is expected to run on mount, not at call time, so the test checks `replace` has not been called before `mount(Probe)`.

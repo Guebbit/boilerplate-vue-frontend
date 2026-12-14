@@ -1,34 +1,35 @@
 ---
 source: tests/cross-cutting/mutation-safe-imports.spec.ts
-sha256: ef687f88760a6a776b00f8b848b28e9a9062d364d2da167636f2d64470f77d52
-signature: ed09af85fb6400a4566a07d146260e6e615aaf00bfefba5acecbc72d1b3b97d8
-generated_at: 2026-11-10T06:39:27.034724+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 9e4f1317963300834016e2aae3b5bf360252951d1e71677303a15a080989d482
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T08:41:12.047086+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/mutation-safe-imports.spec.ts
 
 ## Purpose
-
-Static guard that verifies every dynamic-import specifier (template-literal `import(…)` and `import.meta.glob(…)`) inside Stryker's `mutate` scope carries a `Stryker disable` directive. Without it, Stryker's template-literal mutator would corrupt the specifier string, the instrumented build would fail to transform, and the mutation dry-run would die with a sandbox-path error that misleads readers into thinking the setup is broken rather than a specific line is unguarded.
+A static guard for the Stryker mutation setup. Stryker's template-literal `StringLiteral` mutation (and its handling of `import.meta.glob` arguments) turns import specifiers like `` import(`@/locales/${locale}.json`) `` into `` import(``) `` or `import.meta.glob('')`. Vite cannot transform the result, so `npm run test:mutation` fails in the dry run with a misleading sandbox error (`ERR_LOAD_URL` or a parse error) before any mutant is tested. This test catches the problem cheaply by requiring a `Stryker disable` directive above every such specifier in the mutate scope, and it names the file and line to fix.
 
 ## Key elements
-
-- **`readMutateScope()`** – Reads `stryker.config.json`, resolves the `mutate` globs (honouring `!` exclusions) via `globSync`, returns a sorted file list.
-- **`UNSAFE_SPECIFIERS`** – Two regexes: `import.meta.glob\s*\(` and a dynamic `import(` preceded by optional block comments followed by a backtick. The block-comment body uses a `(?:(?!\*/)[\S\s])*` lookahead form to avoid exponential backtracking (CodeQL js/redos).
-- **`withoutLineComments(source)`** – Blanks `//` to end-of-line while preserving line count and column offsets, so the scanner never matches code inside a comment.
-- **`isGuarded(lines, line)`** – Walks upward from the line (1-based) through contiguous comment lines (`//`, `*`, `/*`) looking for the text `Stryker disable`; stops at the first non-comment line.
-- **`findSpecifiers(file)`** – Returns `{ file, line, kind, guarded }` for every unsafe specifier found in one file.
-- **Two tests** – (1) A self-check asserting the scanner actually finds at least one `import.meta.glob` and one dynamic-import-template match (prevents a silently-passing broken regex). (2) Asserts the unguarded list is empty, printing `file:line (kind)` for each violation.
+- `PROJECT_ROOT`: `process.cwd()`. It is used instead of `import.meta.url` because Vite serves the module under vitest, so that URL is not a `file:` URL.
+- `readMutateScope()`: reads `mutate` from `stryker.config.json`. It splits the entries into includes and `!`-prefixed excludes, then returns the sorted `globSync` result. The scope is read from the config, so widening `mutate` widens this sweep automatically.
+- `withoutLineComments(source)`: blanks out `//` comments while preserving line and column positions. Comments that merely mention these shapes are therefore not matched.
+- `UNSAFE_SPECIFIERS`: two regexes.
+  - `import.meta.glob(`.
+  - `import(` followed by a template literal. It allows block-comment hints before the backtick and a call wrapped onto the next line. The comment-skipping part uses a per-character negative lookahead instead of a lazy match, to avoid ReDoS (CodeQL js/redos).
+- `Specifier`: interface with `file`, `line`, `kind` and `guarded`.
+- `isGuarded(lines, line)`: walks upward from the line above the match through contiguous comment lines (`//`, `*`, `/*`). It returns true if any contains `Stryker disable`, and false at the first non-comment line.
+- `findSpecifiers(file)`: returns every match in a file with its line, kind and guard state.
+- Tests, in the `import specifiers inside the mutate scope` describe block:
+  - A sanity test that at least one specifier of each kind is found, so a broken matcher cannot pass silently.
+  - A test that asserts the list of unguarded `file:line (kind)` strings is empty. The strings are listed rather than counted so the failure names the line.
 
 ## Relationships
-
-No graph neighbors. The file is a leaf: it imports only `node:fs`, `node:path`, and `vitest`. At runtime it reads `stryker.config.json` (for the `mutate` scope) and the source files within that scope (to scan for specifiers), but neither appears in the dependency graph.
+No graph neighbors. It is self-contained and imports only `node:fs`, `node:path` and `vitest`.
 
 ## Notes
-
-- Uses `process.cwd()` instead of `import.meta.url` because under Vitest/Vite the module is served over HTTP, not from a `file:` URL.
-- `withoutLineComments` is deliberately naive: it does not account for `//` inside string or template literals. Acceptable here because the patterns being scanned are unlikely to appear inside such strings in this codebase, and the self-check test would catch a regression.
-- The directive block must be **contiguous**: `isGuarded` stops walking at the first non-comment line, so a blank line between the comment and the code breaks the association.
-- The `Stryker disable` text match is case-sensitive and must appear within the contiguous comment block immediately above the specifier line.
-- Widening the `mutate` array in `stryker.config.json` automatically widens this check in the same commit, since the scope is read from the config rather than hardcoded.
+- A plain `import('./register')` with a string literal is not mutated by Stryker and needs no guard.
+- A directive counts only if the comment block is contiguous and ends on the line directly above the code. A blank or code line breaks the walk upward.
+- Detection is regex-based and line-oriented. Only `//` comments are stripped, so block-comment text that mentions these shapes could still be matched.
+- The sanity test requires the mutate scope to contain at least one `import.meta.glob` and one template-literal dynamic import. If the codebase no longer has either, that test fails.

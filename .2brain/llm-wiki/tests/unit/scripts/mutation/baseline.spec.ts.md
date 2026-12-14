@@ -1,36 +1,55 @@
 ---
 source: tests/unit/scripts/mutation/baseline.spec.ts
-sha256: 71cfd4282065a573a181e6ff12cfe805ca3620d17cb82e350afb5cd8e0e05f43
-signature: 0c5664f0442a02f952432973df1c149161fb4d13bd460469dfbe38c332b2b714
-generated_at: 2026-11-10T08:22:04.742362+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:23:53.359084+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/mutation/baseline.spec.ts
 
 ## Purpose
-
-Unit tests for the mutation-testing ratchet (`scripts/mutation/baseline.ts`). They pin the core asymmetry of the gate—improvements move the baseline up, regressions never move it down—and exercise scoring, comparison, ratchet updates, human-readable formatting, and the partial-run guard, all against synthetic Stryker-shaped reports so no long mutation run is needed.
+Vitest unit tests for `scripts/mutation/baseline.ts`, the per-file mutation-score ratchet. Because the ratchet is a gate, its logic is pinned here against synthetic Stryker-shaped reports instead of a real mutation run. The core invariant is that improvements move the baseline up and regressions never move it down.
 
 ## Key elements
-
-- **`report(...)`** — Fixture helper that builds a Stryker-shaped report object from `[file, status[]]` tuples.
-- **`scores(...)`** — Fixture helper for per-file numeric scores.
-- **`baselineOf(...)`** — Fixture helper for a `MutationBaseline` object with a fixed `generatedAt` timestamp.
-- **`describe('scoresFromReport', …)`** — Verifies killed/timeout as "detected", non-viable mutants excluded from the denominator, empty-viable files score 100, all-survived files score 0, and per-file independence.
-- **`describe('compareToBaseline', …)`** — Covers all five verdicts (`regressed`, `improved`, `held`, `new`, `removed`) plus the no-baseline first-run case.
-- **`describe('nextBaseline — the ratchet', …)`** — The critical tests: improvements are recorded, regressions keep the old (higher) value, new files are recorded at first-measured score (including zero), removed files are dropped, and monotonicity across sequential runs holds.
-- **`describe('formatRegressions', …)`** — Asserts the regression message names the file, both numbers, points to `reports/mutation/index.html`, and mentions the `test:mutation:baseline` escape hatch.
-- **`describe('formatUnrecorded', …)`** — Asserts unrecorded-file messages include the file, its score, and the escape hatch.
-- **`describe('missingFromReport', …)`** — The partial-run guard: names files the report omits, stays silent when the report is a superset or when no baseline exists.
+- **Fixture helpers** (built from tuples, to avoid file-path literal keys tripping the naming-convention lint rule):
+  - `report(...[file, statuses][])` builds a Stryker-shaped report.
+  - `scores(...)` builds a per-file score map.
+  - `baselineOf(...)` builds a `MutationBaseline` with a fixed `generatedAt`.
+  - Path constants: `FILE`, `OTHER`, `NEWCOMER` (not in the baseline), `GONE` (in the baseline, absent from the run).
+- **`scoresFromReport` tests**
+  - Score is killed mutants as a percentage of viable mutants.
+  - `Timeout` counts as killed.
+  - Non-viable statuses (`CompileError`, `RuntimeError`, `Ignored`) are excluded from the denominator.
+  - A file with no viable mutants scores 100.
+  - An all-survived file scores 0 and is still listed.
+  - Files are scored independently.
+- **`compareToBaseline` tests**
+  - Verdicts are `regressed`, `improved`, `held`, `new` and `removed`.
+  - A drop of up to `SCORE_TOLERANCE` is not a regression.
+  - With no baseline, every file is `new`.
+  - A `new` entry has the shape `{ file, current, verdict }`.
+- **`nextBaseline` tests (the ratchet)**
+  - Improvements are recorded.
+  - A regression keeps the higher stored value.
+  - New files are recorded at their first score, including 0.
+  - Files no longer measured are dropped.
+  - Repeated runs are monotonic: 90, then 95, then 20 ends at 95.
+  - `generatedAt` is a parseable date.
+- **`formatRegressions` tests**
+  - Returns `''` when nothing regressed.
+  - Otherwise names the file and both scores to two decimals (`90.00`, `40.00`).
+  - Mentions the HTML mutation report path (`reports/mutation/index.html`, an output location the message points readers to, not a file in the repo) and `test:mutation:baseline`.
+- **`formatUnrecorded` tests**
+  - Returns `''` when every file has a baseline entry.
+  - Otherwise names unrecorded files with their score.
+  - Mentions `test:mutation:baseline`, so a genuine addition is not stuck failing.
+- **`missingFromReport` tests (partial-run guard)**
+  - Returns the baseline files absent from the report.
+  - Returns `[]` when the report covers the whole baseline, covers more than it, or there is no baseline.
 
 ## Relationships
-
-- **`scripts/mutation/baseline.ts`** — Sole dependency. Every test case exercises a function or type exported from that module (`SCORE_TOLERANCE`, `compareToBaseline`, `missingFromReport`, `formatRegressions`, `formatUnrecorded`, `nextBaseline`, `scoresFromReport`, `MutationBaseline`). This spec is the only test file that gates that module.
+Imports `SCORE_TOLERANCE`, `compareToBaseline`, `missingFromReport`, `formatRegressions`, `formatUnrecorded`, `nextBaseline`, `scoresFromReport` and the `MutationBaseline` type from `scripts/mutation/baseline.ts`, and tests them directly. No other dependencies beyond `vitest`.
 
 ## Notes
-
-- Fixtures use **tuples** (`[string, string[]]`, `[string, number]`) instead of object literals because file-path keys in object literals trip a naming-convention lint rule; disabling the rule per line would be noisier than the helper.
-- `SCORE_TOLERANCE` is treated as a measurement error bar (timeout/survivor race), not as intentional slack—tests explicitly verify a drop *within* tolerance is **not** flagged as regressed.
-- The partial-run guard (`missingFromReport`) exists to prevent a `stryker run --mutate 'src/one/file.ts'` recording from silently rebuilding the baseline from a single file, which would launder regressions in all other files on the next full run.
-- `nextBaseline` is tested for **monotonicity across repeated runs** (good → better → bad), not just in isolation.
+- The tolerance exists as a measurement error bar for the timeout/survivor race. Without it, machine load would make the gate fail randomly.
+- `missingFromReport` exists because recording a single-file `stryker run --mutate` report would drop every other baseline entry. The next full run would then re-record current scores and hide any regression in between. Running a partial mutation is fine. Recording one must be refused.
+- A file that leaves the mutate scope is reported as `removed` rather than ignored, so reviewers can see it.

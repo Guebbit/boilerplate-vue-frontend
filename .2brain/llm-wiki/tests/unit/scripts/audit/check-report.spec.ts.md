@@ -1,31 +1,43 @@
 ---
 source: tests/unit/scripts/audit/check-report.spec.ts
-sha256: 180ce89c788701e1d3724f99e9f2d07a8502177bfade3141a463134e5cd8802b
-signature: 0245c539482bdafe48a1e7dc762516df77b3e137c635f2edaf3659a5ce91f403
-generated_at: 2026-11-10T08:12:11.125513+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 46eaf196048f70070132d781b8513bacfde3c430645028eb7a903953515c6b85
+context_sha256: 23b88d9f9b6bf4c370344add102474d88618b1fbc733169e08e92057f531a75f
+generated_at: 2026-12-14T09:14:02.806865+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/audit/check-report.spec.ts
 
 ## Purpose
-
-Vitest unit tests for `checkReport`, the function that validates a Markdown findings table in an audit report against a set of `CitationSources`. It ensures every cited tile, source line, checklist item, severity, and fix passes (or produces a precise failure record) without trusting the report's own claims.
+Vitest unit tests for `checkReport`, the audit script that validates a design-review findings table in a Markdown report. The suite asserts that invented or malformed citations (tiles, source locations, checklist items, severities, fixes) are reported as failures rather than trusted.
 
 ## Key elements
-
-- **`sources: CitationSources`** – Minimal mock: two tiles in the manifest, a `fileExists` predicate that rejects `gone.png`, and `lineCount` defined only for `src/views/Orders.vue` (returns 120).
-- **`HEADER`** – The canonical 9-column table header that `checkReport` expects to identify a findings table.
-- **`table(over?)`** – Helper that builds a single valid data row; the `over` parameter lets each test swap one cell (tile, source, item, severity, fix) to trigger a specific failure path.
-- **`describe('checkReport', …)`** – 14 `it` blocks covering: valid row, unknown/missing tile, out-of-range line, nonexistent file, line-range bounds, non-`file:line` source, out-of-range item, reviewer-added `+` items (with/without anchor), invalid severity + empty fix, backtick-wrapped paths, non-findings tables ignored, report with no findings table, empty report, and multi-row checking.
+- `sources: CitationSources` — shared fake environment:
+  - `manifestTiles` lists two tile paths: one valid tile and one tile that is listed but missing on disk.
+  - `fileExists` returns false only for that missing tile.
+  - `lineCount` returns 120 for one fixture source path and `undefined` for any other file.
+- `HEADER` — the findings table header: id, item, screen, tile, source file:line, severity, verdict, finding, fix.
+- `table(over)` — builds a one-row findings table in which every cell is valid unless overridden (`tile`, `source`, `item`, `severity`, `fix`).
+- Test cases cover:
+  - A valid row returns `{ checked: 1, failures: [] }`.
+  - Tile failures: a tile missing from the manifest, and a tile in the manifest but not on disk.
+  - Source failures:
+    - A line past the end of the file; the reason mentions "120 lines".
+    - A nonexistent file.
+    - A line range inside the file passes, and one running past the end fails.
+    - A citation that is not `file:line`.
+  - Item failures: `D18` is rejected and `D17` is accepted. A reviewer-added item such as `+ Skeleton shape — NN/g heuristic 1` is accepted, but `+ Skeleton shape` without an anchor fails.
+  - A severity outside S1–S3 and an empty fix (` — `) each produce a failure, in that order.
+  - Backtick-wrapped paths are read correctly.
+  - Prose and non-findings tables are ignored.
+  - A report whose only table lacks tile and severity columns yields a single `row: 'table', column: 'table'` failure.
+  - A report with no findings returns `checked: 0` and no failures.
+  - Every row is checked: with two rows, `checked` is 2 and the second row's bad tile is reported as `F2`.
 
 ## Relationships
-
-- **`scripts/audit/design-manual/scripts/check-report.ts`** – The unit under test. This spec imports `checkReport` (the validator function) and the `CitationSources` type from that module. All assertions target the shape and content of the object `checkReport` returns (`{ checked, failures }`).
+Imports `checkReport` and the `CitationSources` type from `scripts/audit/design-manual/scripts/check-report.ts`, the only module under test. Filesystem and manifest access is injected through `CitationSources`, so the tests use no real files.
 
 ## Notes
-
-- The mock `sources` is deliberately tiny; any file not listed in `manifestTiles` or not handled by `fileExists`/`lineCount` will trigger the "not on disk" / "does not exist" paths. Tests that need a specific line count rely on the single hard-coded value (120) for `Orders.vue`.
-- Reviewer-added items (prefixed with `+`) are only accepted when they include an anchor phrase (e.g. "NN/g heuristic 1"); a bare `+ Skeleton shape` still fails. This convention is easy to miss when adding new checklist items.
-- Backticks around paths (`\`src/…\``) are stripped before validation—tests confirm this, but production code that generates reports should not rely on the validator to tolerate them silently.
-- The "no findings table" test uses `row: 'table'` / `column: 'table'` as a sentinel, distinct from per-row failure records; any code consuming `failures` must handle this shape.
+- Failures are objects of the form `{ row, column, reason }`. Tests match exact reason strings for the tile, nonexistent-file and no-table cases, and use `toContain`/`toMatchObject` for the line-count case.
+- The result shape is `{ checked, failures }`. The `checked` count covers only recognized findings rows.
+- The tile and source paths in the fixtures are invented strings, not files in this repository.

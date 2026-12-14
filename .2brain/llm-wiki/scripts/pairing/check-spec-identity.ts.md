@@ -1,32 +1,31 @@
 ---
 source: scripts/pairing/check-spec-identity.ts
-sha256: 6e80e47341069b61f9d5f27af2d5025c7cc17fd049ae3bd5ef139d19e9e438ab
-signature: 30c29072d1531075794fa9231129c4c99b97062cbe18d39aedfe229dbfbf9f7b
-generated_at: 2026-11-10T02:46:27.195319+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8e0def8448603f28c9b62144bc2140948ae14498c36f8c24da43349574a5b330
+context_sha256: de7e834f3c9f689051d070e4234bced31c94ddf37647729b13b31ec3b8746505
+generated_at: 2026-12-14T07:58:18.910499+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/pairing/check-spec-identity.ts
 
 ## Purpose
-
-CLI entry point for the cross-repo contract check. It compares a fixed set of shared spec files between this repository and its paired backend checkout, failing if they have drifted. Wired into `ci.yml`, `npm run complete` (pre-commit gate), and available standalone via `npm run check`.
+CLI entry point for the cross-repo contract check (`npm run check`). It verifies that a set of shared files in this repo are identical to those in the paired sibling backend repo, and that the "audit twin" files (`RULES.md`, `check-clean.ts`) match as well. It is wired into `ci.yml`, into `npm run complete` (the pre-commit gate), and can be run standalone.
 
 ## Key elements
-
-- **`siblingRoot`** — Resolved path to the paired backend checkout, obtained from `resolveBackendPath()`.
-- **Missing-sibling guard** — If the path does not exist on disk, the script exits early: exit `0` locally (with a `console.warn` explaining how to fix it) or exit `2` under CI (`process.env.CI` set).
-- **`compareSharedFiles(siblingRoot)`** (from `./spec-identity`) — Performs the file-by-file comparison and returns a structured result.
-- **`formatSharedFileProblems(comparisons, siblingRoot)`** (from `./spec-identity`) — Produces a human-readable failure report, or nothing when everything matches.
-- **Exit codes** — `0` identical or skipped locally; `1` specs forked or a shared file missing on one side; `2` sibling checkout not found in a context where one is expected (CI).
+- **`siblingRoot`**: the backend checkout path, from `resolveBackendPath()` (shell `BACKEND_PATH`, then `.env`, then the default sibling-directory convention). The script reads `.env` itself because `npm run` does not.
+- **Missing-sibling branch**: if `siblingRoot` does not exist, it prints guidance. Under `CI` it exits 2; otherwise it warns "SKIPPED" and exits 0.
+- **`comparisons` / `problems`**: `compareSharedFiles(siblingRoot)` results, formatted by `formatSharedFileProblems`. Any problem prints to stderr and exits 1.
+- **`twinProblems`**: `compareAuditTwin` results, formatted by `formatAuditTwinProblems`. Any problem exits 1.
+- **Success output**: logs the count of shared files (`SHARED_FILES.length`) and the repo name (`THIS_REPO`).
 
 ## Relationships
-
-- **`scripts/pairing/paired-backend-path.ts`** — Supplies `resolveBackendPath()` (shell `BACKEND_PATH` → `.env` → sibling-directory default) and the `DEFAULT_BACKEND_PATH` constant used in the "clone it here" hint.
-- **`scripts/pairing/spec-identity.ts`** — Supplies all comparison logic: `compareSharedFiles`, `formatSharedFileProblems`, the `SHARED_FILES` list, and the `THIS_REPO` label. This file is the thin CLI layer over that module.
+- `./spec-identity`: supplies `compareSharedFiles`, `formatSharedFileProblems`, `SHARED_FILES` and `THIS_REPO`, which are the main comparison logic and data.
+- `./audit-twin`: supplies `compareAuditTwin` and `formatAuditTwinProblems` for the second comparison pass.
+- `./paired-backend-path`: supplies `resolveBackendPath` and `DEFAULT_BACKEND_PATH`, which locate the sibling checkout and are used in the help message.
 
 ## Notes
-
-- The script reads `.env` itself via `resolveBackendPath()`; `npm run` does not load `.env` into the environment.
-- A missing sibling is intentionally **non-fatal locally** (exit 0) so that `npm run complete` remains usable for anyone who has cloned only one half of the pair. The same condition is **fatal under CI** (exit 2) because `ci.yml` is expected to check out the sibling first — a missing sibling there signals a misconfigured workflow, not a developer's partial clone.
-- The comment block in the header explicitly warns that the local leniency is "exactly how a check quietly stops running," which is the rationale for keeping it fatal in the one place (CI) where a real fork could otherwise go unnoticed.
+- Exit codes are the interface: `0` means identical, or sibling absent on a dev machine. `1` means the contracts have forked or a shared file is missing on one side. `2` means the sibling checkout was not found under CI.
+- Code `2` is distinct from `1` because it is an environment problem, not contract drift.
+- Locally, a missing sibling is non-fatal so the pre-commit gate stays usable for people who cloned only one half of the pair. In CI, where `CI` is set, it is fatal so a misconfigured workflow cannot silently skip the check.
+- The shared-file check runs first and exits before the audit twin check, so twin problems are only reported once the shared files match.
+- The script runs at module top level with no exported API.

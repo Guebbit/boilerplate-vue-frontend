@@ -1,32 +1,29 @@
 ---
 source: scripts/audit/design-manual/scripts/plan.ts
-sha256: d878dff1f77406a2c5c3b59e9f61129b10af438603465f59f7339a535c31d547
-signature: fdccb4ac60d72f39c5db5056bc408333af7a3ec40c69e83820530afc4569892e
-generated_at: 2026-11-10T02:23:25.404885+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 4b4fee23aafb0475d86419fb597689316f52cae117009570d1b88049d1597e2f
+context_sha256: 24fa16d37fec4bbc7ac7cadcfd81f2ca0c0c7f351437a6dcee4a6a849bf6c159
+generated_at: 2026-12-14T07:40:12.433825+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/audit/design-manual/scripts/plan.ts
 
 ## Purpose
-
-CLI entry-point (run via `tsx`) that turns the last design capture's manifest into a concrete set of review batches. It reads `manifest.json`, optionally filters shots by a scope argument, delegates the batching decision to `plan-batches`, writes `batches.json` alongside the manifest, and prints a one-line summary per batch. Existing as a thin orchestration layer keeps the pure batching logic testable and the capture contract explicit.
+CLI entry point (`npm run audit:design:plan -- [scope]`) that plans review batches for the most recent design capture. It reads the capture's `manifest.json`, filters shots by an optional scope, delegates batching to `planBatches`, writes the resulting batches as JSON beside the manifest, and prints one summary line per batch.
 
 ## Key elements
-
-- **Scope argument** – read from `process.argv[2]`; empty string means "all shots".
-- **Manifest gate** – exits 1 with a stderr message if `manifest.json` is missing in `CAPTURE_DIR`.
-- **Shot filter** – keeps a shot when `scope` is empty, `shot.module === scope`, or `shot.spec.includes(scope)`.
-- **Batching call** – passes the filtered shots to `planBatches`; inspects the optional `problem` field for early exit.
-- **Output** – writes `batches.json` (pretty-printed, trailing newline) to `CAPTURE_DIR` and prints one stdout line per batch (`name`, shot count, tile count, estimated tokens).
+- `scope` — `process.argv[2]` or `''`. A shot matches when scope is empty, equals `shot.module`, or is a substring of `shot.spec`.
+- `manifestFile` — `manifest.json` inside `CAPTURE_DIR`.
+- `manifest` — parsed JSON cast to `DesignCaptureManifest`. There is no runtime validation.
+- `planBatches({ shots })` — returns `{ batches, problem }`. A defined `problem` is treated as a failure.
+- Output — the batches are written to a JSON file in `CAPTURE_DIR` as 4-space-indented JSON. Each stdout line has the form `<name>: N shots, N tiles, ~N tokens`, built from `shotIds.length`, `tileCount` and `estimatedTokens`.
 
 ## Relationships
-
-- **`manifest.ts`** – provides the `CAPTURE_DIR` path constant and the `DesignCaptureManifest` type used to parse the JSON file. This script is the consumer of the manifest that the capture step (defined in that module) writes.
-- **`plan-batches.ts`** – supplies `planBatches`, the pure function that groups filtered shots into batches. This script is its only caller; it handles I/O and exit codes, while `plan-batches` returns either `{ batches }` or `{ problem }`.
+- `./manifest` — supplies `CAPTURE_DIR` (where the manifest is read and the batches file is written) and the `DesignCaptureManifest` type, which is the contract with the capture step.
+- `./plan-batches` — supplies `planBatches`, which holds the actual batching logic. This file only handles I/O, scope filtering and exit codes.
 
 ## Notes
-
-- The script deliberately exits 1 when zero batches are planned so an empty capture cannot masquerade as a clean review in CI.
-- Scope matching is intentionally loose: a substring match on the spec path means partial module names (e.g. `auth`) will match multiple specs. There is no exact-path-only mode.
-- `mkdirSync(CAPTURE_DIR, { recursive: true })` is called before writing `batches.json`; the directory is assumed to already exist (created during capture) but the call is defensive.
+- The script runs at module top level, with no exported functions.
+- It exits 1 in two cases. The first is a missing manifest, with the message "run the capture first". The second is when `planBatches` reports a `problem`, for example nothing planned, so an empty capture cannot pass as a clean review. The scope is appended to the error message when one was given.
+- `CAPTURE_DIR` is created with `mkdirSync({ recursive: true })` before writing.
+- Scope filtering happens before planning, so an unmatched scope presumably surfaces through `planBatches`'s `problem` path. The exact behavior is defined in `plan-batches.ts`.

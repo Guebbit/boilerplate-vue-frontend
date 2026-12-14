@@ -1,33 +1,29 @@
 ---
 source: tsconfig.json
-sha256: c7b91fb93f8a68d09c11f7850ebfd78b09c1b422af3915d897fd1ef61ed5e6d2
-signature: 981b5a3d2bb9d1f1041e6e8b5969adcbc7f664f62852a906b8e2948b838b8489
-generated_at: 2026-11-10T08:32:58.830430+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c7b91fb93f8a68d09c11f7850ebfd78b09c1b422af3915d897fd1ef61ed5e6d2
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T09:32:34.449804+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tsconfig.json
 
 ## Purpose
-
-Root TypeScript **project-references** (solution-style) config for the workspace. It does not compile any source files itself; it exists as a single entry point that lets tooling and editors discover the four per-environment configs via `tsc --build` or IDE integration.
+Root TypeScript configuration that acts as a solution-style entry point. It compiles no files itself and delegates to four project-specific configs via project references.
 
 ## Key elements
-
-- **`"files": []`** — Explicitly compiles nothing at this level. This is what makes the file a pure solution/aggregator rather than a compiler config.
-- **`"references"`** — Array of four project references, each pointing to a dedicated `tsconfig.*.json`:
-  - `./tsconfig.node.json` — Node-side tooling (Vite, PostCSS, etc.)
-  - `./tsconfig.app.json` — Application source (React/Vue components, app logic)
-  - `./tsconfig.vitest.json` — Vitest test files
-  - `./tsconfig.cypress.json` — Cypress E2E specs
-- **`compilerOptions.module: "NodeNext"`** — Sets the module resolution strategy for this file's own parsing (e.g., when the editor reads it as the workspace root). It does **not** propagate into the referenced projects unless they inherit it.
+- `"files": []` — the root project includes no source files directly.
+- `"references"` — points to four sub-configs:
+  - `./tsconfig.node.json`
+  - `./tsconfig.app.json`
+  - `./tsconfig.vitest.json`
+  - `./tsconfig.cypress.json`
+- `"compilerOptions.module": "NodeNext"` — the only compiler option set at this level.
 
 ## Relationships
-
-No graph-neighbor files are recorded. The four referenced `tsconfig.*.json` files are the direct downstream consumers; all other source files are reached transitively through those sub-configs.
+- Links to the four referenced tsconfig files by relative path. Their contents aren't shown here. Based on their names, they cover Node tooling, the app, Vitest, and Cypress.
+- The dependency graph shows no other neighbors.
 
 ## Notes
-
-- Because `"files"` is an empty array, running a plain `tsc` against this file will emit nothing. Build with `tsc --build` (or the project's `npm run build`) to compile the referenced projects in dependency order.
-- The `"module": "NodeNext"` here only affects how this top-level JSON is resolved by the editor; the real module setting for app code lives in `tsconfig.app.json`. Do not add options here expecting them to cascade.
-- Adding a new environment (e.g., `tsconfig.storybook.json`) requires appending a new `{ "path": … }` entry to `references` **and** setting `"composite": true` in that sub-config so `tsc --build` can track it.
+- Because `files` is empty and there is no `include`, running `tsc` against this file alone checks nothing. Build mode (`tsc --build`) or `vue-tsc --build` is needed to process the referenced projects.
+- Compiler options set here are not inherited by the referenced projects unless those configs `extend` this file. This page can't tell whether they do.

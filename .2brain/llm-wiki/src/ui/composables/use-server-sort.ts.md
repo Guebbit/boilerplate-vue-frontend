@@ -1,25 +1,31 @@
 ---
 source: src/ui/composables/use-server-sort.ts
-sha256: c9587ed5bca01fbab6a56b9a3469b4516d116f23471ced223b775fba6a6a4819
-signature: 9b14c9cb197f0141f0129215e8527f5d2b71b82e3ef9b942793f92cb4b8ba3e6
-generated_at: 2026-11-10T06:25:23.693068+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f5fa215ac8f06561d028d65364ff12bf9aed896f15eb735fe8f9320135600794
+context_sha256: db7a32aaf1f6be7c4256e403080ed2dd6e74841295608cadecd7e337777ee129
+generated_at: 2026-12-14T08:30:45.406899+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/composables/use-server-sort.ts
 
 ## Purpose
-Binds a list page's `filters.sort` (a CSV string that lives in the URL) to two UI controls — a table's `v-model:sort-by` and a plain `<select>` — so that editing either one updates the store and immediately re-runs the search from page 1.
+A Vue composable that binds a list page's `filters.sort` (a wire CSV string, so it can live in the URL) to the two UI controls that edit it: a table's `v-model:sort-by` and a plain select. Any edit restarts the search from page 1, because the server sorts the whole result set and a later page of the old order is meaningless.
 
 ## Key elements
-- **`useServerSort<TFilters>()`** — the composable. Accepts `{ filters, apply }` and returns `{ sortBy, choice }`.
-- **`sortBy: WritableComputedRef<SortByModel>`** — wired to a table's `v-model:sort-by`. Reads via `sortByFromCsv`, writes via `csvFromSortBy` + `write`.
-- **`choice: WritableComputedRef<string | null>`** — wired to a `<select>`. Raw CSV in, `null` represents "default order"; writes go through the same `write` path.
-- **`ServerSortOptions<TFilters>`** / **`ServerSort`** — the input/output type contracts.
-- **`write(csv)`** (internal) — mutates `filters.value.sort` (or deletes the key when `csv` is `undefined`) and calls the page's `apply()` to restart the search.
+- `useServerSort({ filters, apply })`: the composable. Returns `{ sortBy, choice }`.
+- `ServerSortOptions<TFilters>`: input type.
+  - `filters`: a `Ref` to the store's live filters. Only the `sort` field is read or written.
+  - `apply`: the page's search-from-page-1 handler (`useListSearch().handleSearch`).
+- `ServerSort`: return type.
+  - `sortBy`: a `WritableComputedRef<SortByModel>` for the table's `v-model:sort-by`. It reads through `sortByFromCsv` and writes through `csvFromSortBy`.
+  - `choice`: a `WritableComputedRef<string | null>` for a select. It holds the raw CSV, or `null` for the default order.
+- `write` (internal): copies `filters.value`, sets or deletes `sort`, assigns the copy back to `filters.value`, then calls `apply()`.
+
+## Relationships
+- `scripts/lighthouse/evaluate.ts` is a graph neighbor, but this file shows no direct interaction with it.
 
 ## Notes
-- Setting either model always triggers a full re-search (page reset). This is intentional: the server re-sorts the entire result set, so the previous page number is meaningless.
-- When the user clears the sort, `write` receives `undefined` and *deletes* the `sort` key from the filters object rather than storing an empty string, keeping the URL and query params clean (no `sort=`).
-- The `as TFilters` cast after destructuring `sort` out is a type-narrowing workaround; at runtime the object shape is unchanged.
-- The composable is generic over the filters object (`TFilters extends { sort?: string }`), so it works with any store shape that carries an optional `sort` field.
+- An `undefined` CSV deletes the `sort` key instead of storing it, so neither the URL nor the request carries an empty `sort=`.
+- Both setters go through `write`, so setting either model triggers a re-search. Writes replace `filters.value` with a new object rather than mutating it.
+- The `apply()` result is discarded (`void apply()`), so it is not awaited.
+- Setting `choice` to `null` clears the sort.

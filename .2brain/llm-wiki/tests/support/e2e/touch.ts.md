@@ -1,43 +1,40 @@
 ---
 source: tests/support/e2e/touch.ts
-sha256: 483f8353e518a7f25dfdecfe82245836da5e6b3d2530badf81c19295cbdfd19c
-signature: 49988518cffb8c7d7b6da638a061b6f5d0cf879b69e620a88831822e72e30b8e
-generated_at: 2026-11-10T07:37:04.411700+00:00
-model: ollama:qwen3.8:27b
+source_sha256: cf2a05814883b5d5d7a4dc328999fd4b64e96bb3b44fb4de5064340028362b39
+context_sha256: 344686d150aba653188c511e403b545a11cdc40e56ede17f0de563c150b65a6c
+generated_at: 2026-12-14T08:50:04.260430+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/e2e/touch.ts
 
 ## Purpose
-
-Defines Cypress custom commands and a DOM-collection helper that emulate a real touchscreen in headless Chromium, so E2E specs can exercise Vuetify's touch-only CSS and verify that every control is reachable without a hover or mouse pointer.
+Touch emulation for Cypress e2e specs, exposed as typed custom commands. Headless Chromium has no touch screen, so a phone-sized viewport alone still lays out for a mouse. This file uses a Chrome DevTools Protocol call (`Emulation.setTouchEmulationEnabled`) to flip `(hover: none)`, `(pointer: coarse)` and `ontouchstart` so Vuetify's touch-only CSS applies. `applyViewport` enables it for viewports marked `touch`, so specs rarely call it directly.
 
 ## Key elements
-
-- **`enableTouch()`** – CDP call (`Emulation.setTouchEmulationEnabled`) that flips `pointer: coarse` / `hover: none`; throws on non-Chromium browsers. Verifies the switch took effect via `matchMedia('(pointer: coarse)')`.
-- **`resetTouch()`** – Disables the emulation (sends `enabled: false` only, because adding `maxTouchPoints: 0` throws). No-op if the spec never enabled it.
-- **`shouldBeTappable()`** – Asserts the subject is visible, not disabled (form controls), and is the topmost element at its centre (hit-test via `elementFromPoint`). Scrolls the element into the centre first.
-- **`tap()`** – Composes `shouldBeTappable` + `realTouch` after the element's bounding box has been stable for `STABLE_FRAMES` consecutive animation frames.
-- **`tapAway()`** – Taps the page heading to dismiss sticky tooltips the way a user would.
-- **`checkTouchReachable(context)`** – Scans the page using `PROBED_SELECTOR`, runs `classifyTouchProbes` / `gatedFindings` from the findings module, writes every finding to `reports/touch/<spec>.json` via the `recordTouchFindings` CDP task, and fails on gated kinds.
-- **`collectTouchProbes(win)`** *(exported)* – Reads every control / titled / tooltip element into plain `TouchProbe` records (opacity chain, visibility, interactivity, clipping, Vuetify-specific flags). Exported so a shell spec can drive it on a doctored page.
-- **`sendCdp(command, params)`** – Internal helper that wraps `Cypress.automation('remote:debugger:protocol', …)`.
-- **`emulating`** – Module-level boolean tracking whether the current spec has turned touch on.
-- **`CONTROL_SELECTOR` / `PROBED_SELECTOR`** – CSS selectors defining what counts as a control vs. a probed element.
+- `Cypress.Chainable` augmentation (global): declares the commands `enableTouch`, `resetTouch`, `shouldBeTappable`, `tap` and `checkTouchReachable`.
+- `enableTouch`: throws on non-Chromium browsers. Sends `{ enabled: true, maxTouchPoints: 5 }` over `Cypress.automation('remote:debugger:protocol', ...)`, sets the module flag `emulating`, then asserts `(pointer: coarse)` matches on the top window.
+- `resetTouch`: no-op unless this spec enabled touch. Otherwise sends `{ enabled: false }` and asserts the pointer is no longer coarse.
+- `shouldBeTappable`: scrolls the subject to the centre, asserts it is visible and, for form controls, not disabled. It then hit-tests the centre point with `elementFromPoint` and throws naming the covering element if the subject isn't topmost.
+- `tap`: declared as `shouldBeTappable` followed by `realTouch`. Its implementation is not visible in the part of the file shown here.
+- `checkTouchReachable(context)`: declared as scanning for what a finger can't reach, recording findings to `reports/touch/<spec>.json` and failing on gated kinds. Its implementation is not visible in the part of the file shown here.
+- `collectTouchProbes(win)` (exported): reads the page into `TouchProbe[]` records for the classifier. It covers controls, `[title]` elements and tooltip targets, and skips `iframe`, `abbr` and SVG content. Each record holds the selector description, interactivity, effective opacity, visibility, clipping, accessible name and tooltip linkage.
+- Internal helpers: `sendTouchEmulation`, `pointerIsCoarse`, `browserLabel`, `describeElement`, `effectiveOpacity`, `isInteractive`, and `settled`, which waits until the element's box is unchanged for `STABLE_FRAMES` (2) animation frames, with up to `SETTLE_ATTEMPTS` (20) re-measures.
+- Constants: `TOUCH_REPORT_TASK` (`'recordTouchFindings'`), `CONTROL_SELECTOR`, `PROBED_SELECTOR`.
 
 ## Relationships
-
-- **`scripts/e2e/touch-findings.ts`** – Provides `classifyTouchProbes`, `gatedFindings`, and the `TouchProbe` type used by `checkTouchReachable` and `collectTouchProbes`.
-- **`tests/support/e2e/touch-task.ts`** – Registers the `recordTouchFindings` CDP task (named by the `TOUCH_REPORT_TASK` constant here); this file imports the `TouchRecordRequest` type for the payload shape.
-- **`tests/support/e2e/commands.ts`** – Supplies `waitForTransitions`, used by `tap` to let animations settle.
-- **`tests/support/stub.ts`** – Provides `asStub`, a wrapper that adds structured logging to every command registered in this file.
-- **`tests/e2e/specs/touch.cy.ts`** – The spec that calls these commands; a root `afterEach` in that spec calls `resetTouch` because CDP touch state leaks into the next test of the same spec.
-- **`src/ui/organisms/FormCard.vue`** – A Vuetify component whose touch-specific CSS (selection controls, field inputs) is what the probes and `shouldBeTappable` assertions target.
+- `scripts/e2e/touch-findings.ts`: supplies `classifyTouchProbes`, `gatedFindings` and the `TouchProbe` type. `collectTouchProbes` produces the probe records that classifier consumes.
+- `tests/support/e2e/touch-task.ts`: supplies the `TouchRecordRequest` type. `TOUCH_REPORT_TASK` is documented as sharing its name with the `recordTouchFindings` task.
+- `tests/support/e2e/commands.ts`: supplies `waitForTransitions`.
+- `tests/support/stub.ts`: supplies `asStub`, which types the command implementations.
+- `tests/e2e/specs/touch.cy.ts`: the shell spec. `collectTouchProbes` is exported so it can run on a page the spec has just doctored.
+- `tests/support/e2e/e2e.ts`: the support entry point. This file's own comments state that a root `afterEach` resets touch, and that `applyViewport` is what turns it on.
+- `src/ui/organisms/FormCard.vue`: no interaction is visible in the shown part of the file.
 
 ## Notes
-
-- Touch state is **leaky**: `Emulation.setTouchEmulationEnabled` persists to the next test in the same spec file, so `resetTouch` must be called in a root `afterEach`—not just where `enableTouch` is called.
-- `resetTouch` sends `{ enabled: false }` **without** `maxTouchPoints`; including `maxTouchPoints: 0` throws a CDP validation error.
-- `setEmulatedMedia` (for hover/pointer) and `setDeviceMetricsOverride` are silent no-ops for this purpose in the tested browsers; only `Emulation.setTouchEmulationEnabled` actually flips the media features.
-- `shouldBeTappable` scrolls with `block: 'center'` (not top-aligned) to avoid a false "covered" result from the sticky app bar.
-- The `settled` helper (used by `tap`) polls via `requestAnimationFrame` for `STABLE_FRAMES` identical bounding rects before dispatching `realTouch`, because `realTouch`—unlike Cypress's native `.click()`—does not wait for animations to finish.
+- The CDP switch leaks into the next test of the same spec, so a root `afterEach` must call `resetTouch`.
+- `{ enabled: false, maxTouchPoints: 0 }` throws, so reset sends `enabled: false` alone.
+- `setEmulatedMedia` and `setDeviceMetricsOverride` are silent no-ops in the measured browsers (Electron 37, Chromium 154) and are not used. `enableTouch` re-checks `(pointer: coarse)` because an emulation call can answer OK and change nothing.
+- `shouldBeTappable` scrolls the element to the centre rather than the top, since a top-aligned element would sit under the sticky app bar and correctly register as covered.
+- `settled` exists because `realTouch`, unlike Cypress `.click()`, does not wait for an element to stop moving. A late-arriving icon can re-flow a bar and send the finger to a neighbour.
+- `emulating` is module-level state tracking whether this spec has turned touch on.

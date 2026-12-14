@@ -1,30 +1,30 @@
 ---
 source: tests/unit/scripts/audit/design-manifest.spec.ts
-sha256: 3d08c5f168ac4723774cf299ceddfa201e9ca8fae7ea0925711fce54fdd73942
-signature: e0c4a8a11462e0a1bae1ba05aa5e3b42435c83657d89888a39dca2d010de6662
-generated_at: 2026-11-10T08:12:20.059690+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 503ddf00fb247ec339cbe4f54ca99b0c943d8c83e6501d38a249bbf8decaea91
+context_sha256: 15a1df1f2abc92b88dbb35e21ff33b3d687b7713a733ce5d5602591f91213103
+generated_at: 2026-12-14T09:14:07.700536+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/audit/design-manifest.spec.ts
 
 ## Purpose
-Vitest unit tests for `mergeManifests`, verifying that multiple design-capture manifest parts combine into a single manifest with the correct shots, header metadata, viewports, and chrome sources—and that invalid inputs are rejected.
+Vitest unit tests for `mergeManifests` from the design-manual audit script. The function combines the manifest parts produced by one capture run into a single `DesignCaptureManifest`. The tests pin down ordering, header selection, unioning and error cases.
 
 ## Key elements
-- **`shotNamed(id)`** – helper that casts a bare `{ id }` object into a `DesignShot`, supplying only the field the merge logic inspects.
-- **`part(shots, extra?)`** – helper that builds a full `DesignCaptureManifest` with sensible defaults (version 1, fixed `gitHead`, empty dirty list, etc.) and optional overrides via spread.
-- **`describe('mergeManifests')`** – the sole test block, containing five cases:
-  - Shots are concatenated in run order across parts.
-  - Header fields (e.g. `gitHead`) come from the *first* part only.
-  - `viewports` maps and `chromeSources` arrays are unioned (deduplicated, order-preserving).
-  - Two parts sharing a shot `id` throw with a message matching `/share the id a/`.
-  - Passing an empty array throws `RangeError`.
+- `shotNamed(id)`: builds a `DesignShot` stub containing only an `id`, via `asStub`. The merge only looks at the id.
+- `part(shots, extra)`: builds a minimal `DesignCaptureManifest` (version 1, `gitHead: 'abc'`, empty `dirty`, `viewports`, `chromeSources`, fixed `capturedAt`, empty `scope`) with the given shot ids. `extra` overrides any field.
+- `describe('mergeManifests')` cases:
+  - Shots keep run order across parts (`a, b, c`).
+  - The header, checked here through `gitHead`, comes from the first part.
+  - `viewports` and `chromeSources` are unioned. Duplicate chrome sources collapse, and the viewport keys are `desktop` and `phone`.
+  - Two shots with the same id throw an error matching `/share the id a/`.
+  - An empty array throws `RangeError`.
 
 ## Relationships
-- **`scripts/audit/design-manual/scripts/manifest.ts`** – the unit under test. This spec imports the `DesignCaptureManifest` type, the `DesignShot` type, and the `mergeManifests` function from that module. No other imports or side effects.
+- `scripts/audit/design-manual/scripts/manifest.ts`: the module under test. The spec imports `mergeManifests` and the `DesignCaptureManifest` and `DesignShot` types from it.
+- `tests/support/stub.ts`: supplies `asStub`, used to build partial `DesignShot` objects without constructing full ones.
 
 ## Notes
-- The `part` helper spreads `extra` *after* the defaults, so any field passed in `extra` silently overrides the default—tests rely on this to vary a single field (e.g. `gitHead`) without constructing a full object.
-- The duplicate-ID assertion uses a regex on the thrown message rather than checking a specific error class, coupling the test to the error's *wording*.
-- Uses `Array.prototype.toSorted` (stable sort, non-mutating), so the runtime must be a Node ≥ 20 / ES2023 environment.
+- Only `id` is set on the stubbed shots, so these tests don't cover any other shot fields.
+- The header assertion only checks `gitHead`, so the other header fields (`capturedAt`, `scope`, `dirty`, `version`) are not tested here.

@@ -1,32 +1,32 @@
 ---
 source: tests/unit/scripts/eslint/theme-token.spec.ts
-sha256: eedfd3c96de156b46fb4bb531ad18268a415e1f171f5b26b5d7f069e39f8392d
-signature: d32090462165f8a35e7f7ad9e029957dea123c8c717c3985c8f2e943366c4dcf
-generated_at: 2026-11-10T08:20:38.707415+00:00
-model: ollama:qwen3.8:27b
+source_sha256: eedfd3c96de156b46fb4bb531ad18268a415e1f171f5b26b5d7f069e39f8392d
+context_sha256: ad1ab37016d499396246985691f4405e7f1cd8b9710914ce79fc29893fe9bf1c
+generated_at: 2026-12-14T09:22:21.885308+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/eslint/theme-token.spec.ts
 
 ## Purpose
-
-Unit tests for the `theme-token` ESLint rule, verifying that it correctly flags hard-coded colour literals and unknown theme tokens while accepting legitimate Vuetify theme references. The rule is exercised separately through a TypeScript parser (`.ts` sources) and `vue-eslint-parser` (`.vue` sources) so that template-level colour attributes and inline styles are also covered.
+Vitest unit tests for the `themeToken` ESLint rule (`scripts/eslint/theme-token.ts`), which reports colours that are not named theme colours. The rule is exercised through ESLint's `RuleTester`, with one suite per parser: `.ts` sources via the TypeScript parser, and `.vue` sources via `vue-eslint-parser`, which is what exposes the template to the rule.
 
 ## Key elements
-
-- **`RuleTester.describe` / `RuleTester.it` statics** — Wired to Vitest's `describe`/`it` so ESLint's `RuleTester` can run under Vitest (which does not expose globals).
-- **`scriptTester`** — A `RuleTester` configured with `@typescript-eslint/parser`; runs valid/invalid cases against plain `.ts` code (string literals, template literals).
-- **`templateTester`** — A `RuleTester` configured with `vue-eslint-parser` (and `tsParser` as the `<script>` parser); runs valid/invalid cases against `.vue` SFCs, exercising `color`/`bg-color` props, `:style` bindings, and `<div style="…">` attributes.
-- **`themeToken`** — The rule under test, imported from `scripts/eslint/theme-token.ts` and cast `as never` to satisfy `RuleTester`'s typing.
-- **Message IDs asserted** — `colorLiteral` (hard-coded colour), `unknownThemeColor` (not a valid Vuetify theme name), `unknownThemeVariable` (invalid `--v-theme-*` variable name).
+- **`RuleTester.describe` / `RuleTester.it` assignments**: wire `RuleTester` to vitest's `describe`/`it`, because vitest has no globals.
+- **`scriptTester`**: a `RuleTester` using `@typescript-eslint/parser` (`ecmaVersion: 'latest'`, `sourceType: 'module'`).
+- **`templateTester`**: a `RuleTester` using `vue-eslint-parser`, with `@typescript-eslint/parser` as the inner script parser.
+- **`theme-token (script)` suite**:
+  - Valid: named theme colours (`primary`, `transparent`), `rgb(var(--v-theme-…))` forms including `-darken-1` and `on-surface-variant / 0.5`, a template literal with an interpolated variable name, a hash link (`#main-content`), and prose containing a colour word (`the red button`).
+  - Invalid: hex (`#ff9800`, `#fff`), `rgb(...)`/`hsl(...)` literals, a CSS colour name (`rebeccapurple`), and a colour inside a template literal, all reported as `colorLiteral`. `rgb(var(--v-theme-brand))` is reported as `unknownThemeVariable`.
+- **`theme-token (template)` suite** (all cases pass a `.vue` filename so the Vue parser is applied):
+  - Valid: static and bound `color` on Vuetify components (`v-btn`, `v-chip`, `v-icon`), including ternaries of named colours, dynamic expressions like `statusColor(...)`, `primary-darken-1`, and `on-primary`. A call's string argument is not treated as the colour, and a `color` prop on a non-Vuetify component (`my-swatch`) is not checked.
+  - Invalid: `color="grey"`, inline `style="color: #ff9800"`, `bg-color="#fafafa"`, and a hex literal inside `<script setup>` are `colorLiteral`. `color="brand"` and a ternary branch `'default'` are `unknownThemeColor`. `rgb(var(--v-theme-brand))` in a bound `:style` is `unknownThemeVariable`.
 
 ## Relationships
-
-- **`scripts/eslint/theme-token.ts`** — The sole subject under test; the spec imports `themeToken` and feeds it through `RuleTester.run` against both parser configurations. No other project code is imported or referenced.
+- Imports `themeToken` from `scripts/eslint/theme-token.ts` and passes it to both testers (cast `as never`). It is the only module under test.
+- The rule's message IDs asserted here are `colorLiteral`, `unknownThemeVariable`, and `unknownThemeColor`.
 
 ## Notes
-
-- Two separate `RuleTester` instances are required because `vue-eslint-parser` is what exposes `<template>` to the rule; a single TS-parser tester would miss all template cases.
-- The `themeToken as never` cast works around a type mismatch between the rule's ESLint type and `RuleTester`'s expected signature; it is safe at runtime.
-- Valid-case comments in the file (e.g. "A hash link is not a hex colour", "A colour prop on a component that is not Vuetify's") document intentional *non*-detections — these are behavioural contracts, not just examples.
-- The last invalid template case (`<template><div /></template><script setup lang="ts">…`) confirms the rule also catches colour literals inside the `<script>` block of a `.vue` file when run through the template tester.
+- The `as never` cast bypasses the type mismatch between the rule and `RuleTester`'s expected rule type.
+- Template cases need a `.vue` filename so the Vue parser is applied to the template.
+- The valid cases encode the rule's boundaries: hash anchors and prose with colour words are not colours, and `color` props only count on Vuetify components.

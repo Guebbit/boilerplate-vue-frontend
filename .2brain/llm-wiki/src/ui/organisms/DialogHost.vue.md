@@ -1,35 +1,35 @@
 ---
 source: src/ui/organisms/DialogHost.vue
-sha256: 7b8804ba9eafbadec80dfef29be3f8b95f2ecdcba5d76cfb70cbe3ea319cbe31
-signature: 45fb5e6963b4dda9ca1dfb185a50e49d25c0177750a07bad89b6ab0ab98e4064
-generated_at: 2026-11-10T06:30:50.889246+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 56291873f1f58731a294e0e962b64a9fa26bf8d2d4139d3fd7dda6ede0244944
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T08:34:47.167037+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/organisms/DialogHost.vue
 
 ## Purpose
-
-Single-instance host component that renders the head of the dialog store's confirmation queue as a Vuetify `alertdialog`. Mounted once by the layout (analogous to the toast stack), it is the sole component that knows confirmations are Vuetify dialogs, so restyling every confirmation in the app requires editing only this file.
+A confirmation dialog host mounted once by the layout. It reads the front entry of the dialog store's queue and renders it as a Vuetify `alertdialog`. Components that need a confirmation call `useDialogStore().confirm(...)` instead of rendering their own dialog. This file is the single place that knows confirmations are Vuetify dialogs.
 
 ## Key elements
-
-- **The SFC** (`<script setup>`) — Reads `queue` from `useDialogStore()` via `storeToRefs`; renders only `queue[0]`. Closing by any path other than the confirm button calls `dialogStore.answer(false)`.
-- **`current`** (computed) — The front entry of the queue; absent when the queue is empty.
-- **`isOpen`** (computed with getter/setter) — Getter: `queue.length > 0`. Setter: when set to `false` (cancel, Escape, scrim click) it calls `dialogStore.answer(false)`. There is no "dismiss without answering" path.
-- **`useFullscreenDialog()`** — Returns whether the dialog should fill the viewport (small screens).
-- **`useReturnFocus(() => isOpen.value)`** — Restores focus to the element that triggered the confirmation once it closes.
-- **`DIALOG_MAX_WIDTH.form`** (imported) — Upper bound on dialog width.
-- **`useI18n()` / `t()`** — Provides default `generic.confirm` / `generic.cancel` labels when the caller doesn't override them.
-- **`titleId` / `messageId`** (from `useId`) — Wire `aria-labelledby` and `aria-describedby`; `labelledby` points to the title when present, otherwise to the message.
+- `dialogStore` / `queue`: the Pinia dialog store (`useDialogStore`) and its pending questions, oldest first. Only the head is rendered (`current`), one at a time.
+- `isOpen`: a writable computed bound to `v-dialog`. It is true while the queue is non-empty. Setting it to `false` (Escape, scrim click) calls `dialogStore.answer(false)`.
+- `fullscreen`: from `useFullscreenDialog()`. It makes the dialog fullscreen on phones.
+- `titleId` / `messageId`: ids from `useId()` used for `aria-labelledby` and `aria-describedby`.
+- `useReturnFocus(() => isOpen.value)`: returns focus to the opening control once the dialog closes.
+- Template:
+  - `v-dialog` has `role="alertdialog"`, a max width of `DIALOG_MAX_WIDTH.form`, and `data-test="app-dialog"`.
+  - The card shows an optional title and the message.
+  - An optional link block (`RouterLink` opening in a new tab with `rel="noopener"`, plus a note) sits below the message.
+  - The cancel button calls `answer(false)`. The confirm button calls `answer(true)`.
+  - Button labels default to `t('generic.cancel')` and `t('generic.confirm')`. The confirm color defaults to `primary`.
+- `data-test` hooks: `app-dialog`, `app-dialog-message`, `app-dialog-link`, `app-dialog-link-note`, `app-dialog-cancel`, `app-dialog-confirm`.
 
 ## Relationships
-
-No graph neighbors are tracked for this file.
+This file has no graph neighbors. It imports the dialog store, `DIALOG_MAX_WIDTH`, the fullscreen and return-focus composables, `vue-i18n`, `vue-router` (`RouterLink`) and `pinia` (`storeToRefs`) directly. The layout mounts it.
 
 ## Notes
-
-- **Dismiss equals decline.** There is no third "closed without answering" state; every non-confirm close resolves the store's pending promise with `false`.
-- **Accessibility naming.** If the caller omits `title`, the dialog is labelled by its `message` (the `aria-labelledby` target switches). A confirmation with neither would be announced as a bare "dialog" — callers should always supply a message.
-- **Role placement.** `role="alertdialog"` sits on the `v-dialog` overlay (what Vuetify marks as the dialog surface), not on the inner `v-card`.
-- **Queue semantics.** Only one dialog is visible at a time; remaining entries wait. The host never renders multiple dialogs concurrently.
+- Every close route other than the confirm button answers `false`. There is no third "dismissed" state, so a dismissed question counts as declined.
+- The dialog is named by the title when one is given, and by the message otherwise (`aria-labelledby`). The message is always the description. The link block sits outside `messageId`, so it stays out of the dialog's name and description.
+- The `alertdialog` role is set on the Vuetify overlay element, not on the card inside it.
+- The link has a larger tap target on small screens (`min-h-11`, reset at `sm:`).

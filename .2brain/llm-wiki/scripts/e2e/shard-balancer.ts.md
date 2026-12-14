@@ -1,36 +1,35 @@
 ---
 source: scripts/e2e/shard-balancer.ts
-sha256: a140604b65f8009c501225ab954ddbb1d8115ff826b9952377917e9687cec156
-signature: ed8d973a16b54f71cb63fea2fa6c4c894d7429cd1cb037a9051959a15fc76abd
-generated_at: 2026-11-10T02:35:56.031589+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 94af62d6d2ced190a82c970b03bf4424e42cf5861d31f18029863e8783cdf7ae
+context_sha256: 00e90b18b5a8bffc6e12292954db5fa51baa5718425e34c4b3fcaf1bae6eae77
+generated_at: 2026-12-14T07:49:30.274520+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/e2e/shard-balancer.ts
 
 ## Purpose
-
-Pure (side-effect-free) balancing logic for distributing e2e spec files across parallel shards. Extracted from `run-shards.ts` so the LPT bin-packing algorithm can be unit-tested in isolation, following the same "pure core / orchestration shell" pattern used by `mutation-baseline.ts`.
+The pure, unit-testable half of `run-shards.ts`: a table of measured per-spec durations and an LPT (longest-processing-time) bin-packing routine that assigns e2e spec files to shards. It is separated from the process orchestration so the balancing logic can be tested directly.
 
 ## Key elements
-
-- **`Spec`** — interface describing one spec file (`file` path + `key` used to look up its duration).
-- **`WeightedSpec`** — `Spec` with a resolved numeric `weight`; expected to arrive sorted heaviest-first.
-- **`Shard`** — one shard's assignment: list of `files` and their summed `load`.
-- **`SECONDS`** — measured per-spec durations (seconds) from a 2026-08-14 run. Serves as the default `durations` map; values only need to be roughly accurate.
-- **`weighSpecs(specs, durations)`** — maps each spec's key to a weight from `durations`, falling back to the mean of known durations for unknown keys. Returns the result sorted descending by weight.
-- **`balanceShards(weighted, shardCount)`** — LPT bin-packing: iterates specs heaviest-first, each joining the currently lightest shard. Extra shards beyond the spec count simply remain empty.
+- `Spec` — a spec file (`file`, `key`) as built from the glob.
+- `WeightedSpec` — a spec with its resolved `weight`.
+- `Shard` — one shard's assignment: `files` and summed `load`.
+- `SECONDS` — measured seconds per spec key (uploads, profile, auth, a11y, resilience, locale, registration, password-reset), taken from a 2026-08-14 `npm run test:e2e` run (12m54s total).
+- `weighSpecs(specs, durations)` — resolves each spec's weight from `durations`, using the mean of the known durations for unknown keys. Returns the specs sorted heaviest first.
+- `balanceShards(weighted, shardCount)` — LPT packing. Each spec, in the given order, goes to the shard with the lowest current load. Returns one `Shard` per shard, in order.
 
 ## Relationships
-
-- **`scripts/e2e/run-shards.ts`** — the orchestration shell that builds the `Spec[]` list from a glob, calls `weighSpecs` + `balanceShards`, and then spawns/shells out per shard. This file is the "pure half" it delegates to.
-- **`scripts/e2e/live-shard.ts`** — the per-shard runner that actually executes the files assigned to one shard by `balanceShards`.
-- **`scripts/e2e/print-live-shard.ts`** — formatting/printing companion for live shard output; consumes shard assignments produced upstream.
-- **`tests/unit/scripts/e2e/shard-balancer.spec.ts`** — unit tests exercising `weighSpecs` and `balanceShards` in isolation (the reason this module was extracted).
+- `scripts/e2e/run-shards.ts` — the consumer. It builds the `Spec` list and calls `weighSpecs`/`balanceShards`. The header comment describes this file as the pure half of it.
+- `tests/unit/scripts/e2e/shard-balancer.spec.ts` — unit tests for this module.
+- `scripts/e2e/spec-durations.ts` and `scripts/e2e/live-shard.ts` are graph neighbors. Nothing in this file imports them or refers to them, so no interaction is visible here.
+- `tests/unit/scripts/e2e/spec-durations.spec.ts` is likewise a neighbor with no visible interaction.
 
 ## Notes
-
-- `SECONDS` is intentionally a rough snapshot, not a live measurement. Refresh the values from a run's summary table when shard balance drifts; LPT tolerates moderate error.
-- A spec key missing from `SECONDS` (or any passed `durations` map) is scheduled at the **mean** of known durations — neither 0 (free) nor a large default (hog).
-- `weighSpecs` uses `toSorted` (non-mutating); callers should pass a fresh array or ignore the original.
-- `balanceShards` is O(n·k) — a linear scan for the lightest shard per spec. Fine for the current spec count; not intended for thousands of shards.
+- `balanceShards` does not sort. It expects input already sorted heaviest first, which `weighSpecs` provides.
+- Durations only need to be roughly right, and they are refreshed by hand from a run's summary table when the balance drifts.
+- Because a missing key is scheduled at the mean, a new spec is neither treated as free nor as a shard hog.
+- A `shardCount` larger than the number of specs leaves the extra shards empty rather than throwing.
+- Ties go to the earliest shard, since the scan only replaces `lightest` on a strictly smaller load.
+- `weighSpecs` divides by `known.length`, so an empty `durations` object gives a `NaN` mean. This only matters for keys that are also missing from it.
+- `toSorted` is used, so the input array is not mutated.

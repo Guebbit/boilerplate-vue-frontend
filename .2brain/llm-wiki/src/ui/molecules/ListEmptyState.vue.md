@@ -1,26 +1,30 @@
 ---
 source: src/ui/molecules/ListEmptyState.vue
-sha256: 06c41f9a57ad6dd12f60e87b4208c7f4be3ee0afa1a108d56042ea4c7ead912b
-signature: b23e80cc1f1d2005f68de5addb088db54f6474748df7460d9812a0b0610dfeea
-generated_at: 2026-11-10T06:28:05.024636+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 599c174556163425e6fd5e860bd03b6266fae3aee1ad96bf882cd4eb299b37a5
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T08:32:52.361446+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/molecules/ListEmptyState.vue
 
 ## Purpose
-A presentational molecule that standardises the "no rows" state across all lists. It renders a headline, a 64 px secondary-coloured icon, and an optional call-to-action area, so individual list views never re-implement this markup. The component is a thin wrapper around Vuetify's `v-empty-state`.
+A shared empty state for lists with no rows. It renders a title, a 64px secondary-coloured icon and an optional `#actions` slot. It owns the icon's styling, so individual lists don't repeat it.
 
 ## Key elements
-- **`title` prop** (`string`) — the already-translated headline displayed by `v-empty-state`.
-- **`icon` prop** (`Component`) — a `lucide-vue-next` component rendered at 64 px in the `#media` slot with `text-secondary` and `aria-hidden="true"`.
-- **`actions` slot** (optional) — rendered inside `v-empty-state`'s `#actions` slot only when the parent provides it; typically holds one or more buttons.
-- **Fall-through attributes** — any extra attributes (e.g. `data-test`, `text`) are inherited by the underlying `v-empty-state`.
+- **Props**
+  - `title: string`: the headline, already translated.
+  - `icon: Component`: an icon component, expected to be a `lucide-vue-next` import. It is drawn decoratively above the title.
+- **Slot `actions`** (optional): buttons shown under the title. It is only rendered when the slot is provided.
+- **Template**: wraps Vuetify's `<v-empty-state>`.
+  - `title` is passed through.
+  - The `#media` slot renders the icon via `<component :is="icon">` at `:size="64"`, with class `text-secondary` and `aria-hidden="true"`.
+  - The `#actions` slot is conditional on `$slots.actions`.
 
 ## Relationships
-No graph neighbours are recorded for this file. It depends on the Vuetify `v-empty-state` component and expects an icon component from `lucide-vue-next`, but no project-internal imports are present.
+No graph neighbors. It depends only on Vue's `Component` type and the global `v-empty-state` Vuetify component.
 
 ## Notes
-- The `icon` prop is typed as the generic Vue `Component`, but the doc comment specifies it must be a `lucide-vue-next` import; the 64 px size and `text-secondary` colouring are owned here so callers don't repeat them.
-- The `actions` slot is conditionally rendered (`v-if="$slots.actions"`), meaning the `#actions` region of `v-empty-state` is simply absent when no slot is provided.
-- The icon is purely decorative (`aria-hidden="true"`); screen-reader users rely on the `title` text alone.
+- Attributes not declared as props (e.g. `text`, `data-test`) fall through to the root `v-empty-state`.
+- The title is not translated here, so callers must pass translated text.
+- The icon is hidden from assistive tech (`aria-hidden`), so the title must carry the meaning.

@@ -1,31 +1,29 @@
 ---
 source: tests/unit/app/route-permission-types.spec.ts
-sha256: 742c2e8df1b7c19e918b2dc2896f24e3eee29156a84ac157c134b5e96ee6bd65
-signature: 742c2e8df1b7c19e918b2dc2896f24e3eee29156a84ac157c134b5e96ee6bd65
-generated_at: 2026-11-10T07:49:00.134259+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 0a84b24acc31d9f89dfe5cebc62824022474647713959360b49fbc5a2d307b86
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T08:58:10.600026+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/route-permission-types.spec.ts
 
 ## Purpose
-
-Compile-time type test verifying that the `RoutePermission` tuple type (imported from `@/app/guards/authentications`) correctly accepts only declared `[action, subject]` pairs and rejects any undeclared combination. The assertions are enforced by the TypeScript compiler (`vue-tsc`), not by runtime `expect()` calls.
+A compile-time type test for the `RoutePermission` type (and, per the header comment, the `can()` function) from the app's authentication guards. It checks that a `[action, subject]` pair no declared rule carries is rejected by the type system. The real assertions are the `@ts-expect-error` comments: `vue-tsc` fails if one of those lines stops producing a type error.
 
 ## Key elements
-
-- **`describe('RoutePermission')`** — Single test block; no runtime assertions carry weight. The real checks are the `@ts-expect-error` comments.
-- **`declared`** — A valid `['display', 'Order']` pair assigned to `RoutePermission`, proving the type accepts legitimate combinations.
-- **`wrongAction`** (`['checkout', 'Order']`) — Marked with `@ts-expect-error`; `vue-tsc` must flag this because `checkout` is not an action any rule carries on `Order`.
-- **`wrongSubject`** (`['read', 'Ordr']`) — Marked with `@ts-expect-error`; `vue-tsc` must flag this because `Ordr` is not a declared subject.
-- **`expect(...).toHaveLength(3)`** — A no-op runtime assertion that satisfies Vitest's requirement for at least one expectation in a test; it does not validate type behavior.
+- `describe('RoutePermission')` / `it('accepts a declared pair and refuses an undeclared one')`: the only test.
+- `declared`: `['display', 'Note']`, a valid `RoutePermission` that must compile without error.
+- `wrongAction`: `['ban', 'Note']`, marked `@ts-expect-error` because `ban` is not an action any rule carries on `Note`.
+- `wrongSubject`: `['read', 'Noet']`, marked `@ts-expect-error` because `Noet` is not a declared subject.
+- The runtime `expect(...).toHaveLength(3)` only keeps the variables in use. It checks nothing about permissions.
 
 ## Relationships
-
-No graph neighbors are recorded. The sole external dependency is the type import `RoutePermission` from `@/app/guards/authentications`.
+- Imports the type `RoutePermission` from `@/app/guards/authentications`. This is a type-only import, so nothing from that module runs at test time.
+- No other graph neighbors.
 
 ## Notes
-
-- The test **only** passes if `vue-tsc` (or `tsc`) actually raises an error on the `@ts-expect-error` lines. If the type constraint is loosened or removed, the `@ts-expect-error` directives themselves become errors ("unused `@ts-expect-error`"), failing the build. Plain Vitest execution (`vitest run`) will pass even if the type is broken, because the runtime assertions are trivial.
-- There is no runtime `can()` call; the file header comment mentions `can()` as context, but the test itself exercises only the tuple type.
-- Adding or removing a declared action/subject pair in the source requires updating the expected valid/invalid examples here.
+- The checking happens in `vue-tsc`, not in the Vitest run. Vitest passes regardless of the types.
+- If the permission rules change so that `ban` on `Note`, or the subject `Noet`, becomes valid, the `@ts-expect-error` lines become unused and the type check fails. Update or remove them in that case.
+- The `// requires-module: notes` header marks the file as depending on the `notes` module. The file doesn't show how this marker is consumed.
+- The header comment says `can()` is covered too, but this file only exercises the `RoutePermission` type.

@@ -1,31 +1,27 @@
 ---
 source: src/infrastructure/runtime-config.ts
-sha256: ee4bbb985d6d74723904833f8d428992fea2e3ed34d89e3ab3ea6bddccc13227
-signature: b7cf4f0d52d7625dcc913042aba5d26402a167932322c54a596caf28f99156ab
-generated_at: 2026-11-10T03:09:29.855223+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c7994e5ce22f4728c3c236c4135b5bae836e69750160b0e4bcfb896c0b5617dd
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T08:12:26.460401+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/runtime-config.ts
 
 ## Purpose
-
-Sole reader for deployment values that a container may override after the image is built. At container start, `docker/docker-entrypoint.d/` generates a script that sets `window.__APP_CONFIG` before the app bundle loads; in dev, tests, and `vite preview` no such script exists, so every read falls through to its `import.meta.env.VITE_*` default. There is no central config object — each value is read independently at the call site.
+The single reader for deployment values a container can override after the image is built. A generated `config.js` (produced by `docker/docker-entrypoint.d/` at container start, served per `docker/nginx.conf`) sets `window.__APP_CONFIG` before the app bundle loads. In dev, unit tests and `vite preview` there is no `config.js`, so each read falls back to its own `import.meta.env.VITE_*` default.
 
 ## Key elements
-
-- **`RuntimeConfig`** (interface) — Whitelist of the 21 keys a container may override (API URLs, locale, logging, upload limits, feature flags, telemetry, tour toggle). All values are `string | undefined` and none are secrets; they ship to the browser in the compiled bundle.
-- **`runtimeValue(name)`** — Reads one key from `globalThis.__APP_CONFIG`, trims it, and returns `undefined` when unset or blank. Never returns `''`, so callers can safely chain `|| import.meta.env.VITE_X`.
-- **`readApiUrl()`** — Returns the API base URL (runtime → build-time → `''`). Empty string means the API is same-origin. Shared by the HTTP client and trace propagation.
-- **`readToursEnabled()`** — Returns `false` only when `TOURS_ENABLED` explicitly reads the string `'false'`; otherwise tours are enabled. E2e tests inject `false` to keep tours from covering the screen under test.
+- `RuntimeConfig` (interface): whitelist of overridable keys, all optional strings. It covers API (`API_URL`, `API_SSE`), app identity and locale (`APP_NAME`, `APP_LOGO`, `LOCALE_APP`, `APP_DEFAULT_LOCALE`, `APP_FALLBACK_LOCALE`), logging (`APP_LOG_LEVEL`, `APP_LOG_SCOPES`), `APP_EMPTY_VALUE`, `AXIOS_TIMEOUT`, `MAX_UPLOAD_BYTES`, Faro (`FARO_*`), Umami (`UMAMI_*`) and `TOURS_ENABLED`. Nothing in it is a secret.
+- `runtimeValue(name)`: reads `globalThis.__APP_CONFIG[name]`, trims it, and returns `undefined` when unset or blank, never `''`.
+- `readApiUrl()`: returns the trimmed runtime `API_URL`, else the trimmed `VITE_API_URL`, else `''`. `''` means the API is served from the page's own origin. The comment says the HTTP client and trace propagation share this reading.
+- `readToursEnabled()`: returns `false` only when the runtime or build-time `TOURS_ENABLED` is `'false'`. Tours are otherwise on. It gates the first-login tour and the "Show me around" entry, and e2e runs inject `false`.
 
 ## Relationships
-
-- **`docker/docker-entrypoint.d/`** — Generates the startup script that populates `window.__APP_CONFIG`. This file is the only consumer of that global.
-- **`index.html`** — Loads the generated config script before the app bundle script tag, guaranteeing `__APP_CONFIG` exists by the time `runtimeValue` is called in production.
+No graph neighbors: the file has no imports and no tracked dependents. Per its comments, `readApiUrl` is shared by the HTTP client and trace propagation.
 
 ## Notes
-
-- `runtimeValue` uses `||` (not `??`) intentionally: a blank line in `.env` yields `''`, which must be treated as unset so the fallback chain works.
-- All values are non-secret by contract — do not add keys here without confirming the value already ships to the browser.
-- There is deliberately no single "get the whole config" function; each call site reads its own key so tree-shaking and independent fallbacks are preserved.
+- Callers chain `runtimeValue(...) || import.meta.env.VITE_X`. `runtimeValue` returns `undefined` rather than `''` so a blank runtime value cannot mask the fallback.
+- The fallback uses `||`, not `??`, because a blank `VITE_*` line in `.env` is `''` and must count as unset.
+- There is no central config object. Each value is read where it is needed, through the same path in every environment.
+- `RuntimeConfig` lists keys but not their defaults. Each call site owns its own `VITE_*` fallback.

@@ -1,34 +1,34 @@
 ---
 source: tests/unit/app/tour-host.spec.ts
-sha256: 82411cd26a4ee10cc0be0259faee3a7b4e7e5510a56d8ad7cadeb6d6d56cc4a6
-signature: 49a08a118d0d5435dcc42be3221a59660524feaddadc513841bc2dd5d237abdf
-generated_at: 2026-11-10T07:51:04.934944+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T08:59:26.912541+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/tour-host.spec.ts
 
 ## Purpose
-
-Unit tests for `AppTourHost.vue`, verifying the two triggers that open a tour: the one-time welcome tour for a newly-signed-in user (gated on abilities loading, never on the sign-in screen, never repeated) and the `?tour=` query-parameter mechanism (known ids open and strip the param, unknown ids are silently dropped). `useTour` is fully mocked so driver.js internals are out of scope here.
+Vitest unit spec for `AppTourHost.vue`, the component that decides when a guided tour opens. It covers two triggers: the welcome tour on a signed-in account's first visit, and a `?tour=` query parameter. The `useTour` composable is mocked, so the driver.js behavior is left to `tours.spec.ts`.
 
 ## Key elements
+- `startTour` / `seen` / `vi.mock('@/app/tours/use-tour.ts')`: the mock replaces `useTour` with a spy `startTour`, which resolves `true`, and a `hasSeen(id)` backed by a `Set`.
+- `makeRouter()`: memory-history router with `Home` (`/`) and `Login` (`/login`) routes, both rendering a stub page.
+- `mountHost(path)`: pushes the path, mounts `AppTourHost` with the router, flushes promises, and returns `{ router, wrapper }`.
+- `signIn(rules)`: sets `viewer` on the `useSessionStore` and calls `setAbilities` with `rules` packed tenant rules and empty platform rules.
+- `beforeEach`: creates a fresh Pinia, clears the `startTour` calls, and empties `seen`.
 
-- **`startTour` / `seen`** – Module-level mocks standing in for the real `useTour` hook; `startTour` records calls, `seen` tracks which tour ids the user has already seen.
-- **`vi.mock('@/app/tours/use-tour.ts', …)`** – Factory mock returning `{ startTour, hasSeen }` backed by those two variables.
-- **`page`** – Minimal stub component (`<p>page</p>`) used as a route target.
-- **`makeRouter()`** – Builds a `createMemoryHistory` router with `Home` (`/`) and `Login` (`/login`) routes.
-- **`mountHost(path?)`** – Pushes the router to `path`, mounts `AppTourHost` with that router, flushes promises, and returns `{ router, wrapper }`.
-- **`signIn(rules: number)`** – Populates the Pinia session store with a fake viewer and `rules` packed ability rows (so `abilities.tenant.length > 0` when `rules > 0`).
-- **Test cases** (7) – Welcome tour fires for a signed-in user with abilities; stays silent for a guest, for a user with zero abilities, for an already-seen tour, or on the `/login` route; opens a known `?tour=` value and strips it while preserving other query params; drops an unknown `?tour=` without calling `startTour`.
+Test cases:
+- A signed-in account that hasn't seen the tour gets `startTour('welcome')`.
+- A guest triggers no tour.
+- An account with zero ability rules triggers no tour, because the menu the tour points at renders from the abilities.
+- A tour already in `seen` is not reopened.
+- No tour opens on `/login`.
+- `?tour=welcome&page=2` starts `welcome` and leaves the query as `{ page: '2' }`.
+- `?tour=nonsense` starts nothing and leaves an empty query.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+This file has no graph neighbors. It imports the component under test (`AppTourHost.vue`), the session store (`useSessionStore`), and the real `vue-router` and `pinia`, and it replaces the `useTour` composable with a mock. These are plain imports and are not tracked as dependency-graph edges.
 
 ## Notes
-
-- `useTour` is intentionally mocked here; actual tour-step rendering and driver.js behaviour are covered in `tours.spec.ts` (referenced in the module doc comment).
-- `seen` is a mutable module-level `Set` cleared in `beforeEach`—tests that mark a tour as seen (e.g., "does not reopen") depend on this shared state.
-- `signIn(0)` produces a session with an empty `tenant` array, simulating the "abilities not yet arrived" window rather than a logged-out state.
-- The `?tour=` tests verify the router's query object after the host runs, confirming the parameter is removed via a route update (not just deleted from the DOM).
+- The router must name the sign-in route `Login`, as the shell expects. The "not on the sign-in screen" test relies on that name.
+- `signIn(0)` models an account whose abilities have not yet arrived.
+- Rules are packed as `[action, subject, conditions]` rows, matching the `abilities` of `GET /account`.

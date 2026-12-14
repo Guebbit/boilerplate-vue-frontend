@@ -1,35 +1,38 @@
 ---
 source: scripts/contracts/generate-operation-modules.ts
-sha256: 4bef6a947b05cc4319c668bd8b56e26d086874020ed0fbe354977ec1003d671d
-signature: 3fcd6f2f9d4691de5ef8b6cb199122194399792e6fe868f1229566d8fe3409f4
-generated_at: 2026-11-10T02:24:49.642130+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 7604006276243acc43a2ac9f8cb03a89a48e5892f743426fd2c641009ccb6801
+context_sha256: 3e329361d3f0c4b5be7e634db3ce9be5efc4b7f8ac1766f4d0dc9107669589aa
+generated_at: 2026-12-14T07:42:27.111053+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/contracts/generate-operation-modules.ts
 
 ## Purpose
-
-Generates a `Record<string, string>` mapping every orval-generated `@api` function name to the backend module that owns its operation, derived from `x-module` stamps in `openapi.yaml`. It exists so that `tests/cross-cutting/module-coupling.spec.ts` has a contract-sourced ground truth to verify a module isn't importing another domain's endpoint, without hand-maintaining the map.
+A `tsx` script that reads the bundled `openapi.yaml` at the repo root and emits a generated TypeScript file exporting `OPERATION_MODULES`. This is a map from each generated `@api` function name to the backend module that owns the operation, derived from the `x-module` stamps in the contract. It exists because the contract does not otherwise say which module owns an operation. The module-coupling cross-cutting spec reads the map to compare an import against `dependsOn`.
 
 ## Key elements
-
-- **`OpenApiOperation` / `OpenApiDocument`** — Minimal interfaces describing the slice of the OpenAPI doc this script reads (avoids pulling a full OpenAPI type dependency).
-- **`resolveOutputPath()`** — Parses the required `--out <path>` CLI flag; exits 1 if missing.
-- **`OPERATION_METHODS`** — The eight HTTP verbs walked per path item.
-- **`isOperation()`** — Type guard narrowing a path-item entry to `OpenApiOperation`.
-- **`functionNames(operationId, operation)`** — Mirrors `orval.config.ts`'s `contentTypeOperationNames` rule: a single-content-type operation keeps its plain `operationId`; one with multiple content types (JSON + multipart) yields both `operationId` and `operationId` with the `WithMultipart` suffix.
-- **Main walk (bottom of file)** — Iterates every path → method, collects `[functionName, moduleName]` pairs (skipping paths with no `x-module`), sorts alphabetically, and emits the generated TS file.
-- **`--check` mode** — Compares generated output against the committed file on disk; exits 1 on mismatch instead of writing.
+- `ROOT`, `INPUT`: the repo root, resolved from `import.meta.url` because the script runs as ESM, and the path to `openapi.yaml`.
+- `OUTPUT`: the absolute output path, taken from the `--out` flag via `requiredPath('out', ROOT)`.
+- `OPERATION_METHODS`: the HTTP methods checked on each path item (get, put, post, patch, delete, head, options, trace).
+- `isOperation`: a type guard that accepts any non-null object.
+- `functionNames(operationId, operation)`: returns the generated function names for one operation. An operation whose `requestBody.content` has more than one content type yields `[operationId, `${operationId}WithMultipart`]`. Otherwise it yields `[operationId]`.
+- Top-level script body:
+  1. Parse the YAML with `yaml`'s `parse`.
+  2. Walk every operation of every path.
+  3. Skip operations lacking `operationId` or `x-module`.
+  4. Collect `[name, module]` pairs.
+  5. Sort them with `localeCompare`.
+  6. Write the file with `writeFileSync`.
+  7. Log `✓ Generated <path>`.
 
 ## Relationships
-
-The dependency graph reports no formal neighbors for this file. It is a standalone generator script: it reads `openapi.yaml` and writes (or checks) the output file specified by `--out`.
+- `scripts/cli.ts`: supplies `requiredPath`, which resolves the required `--out` argument to an absolute path.
+- Its output is consumed by the module-coupling cross-cutting spec.
+- The generated header names `npm run gen:api` as the regeneration command.
 
 ## Notes
-
-- **Manual sync obligation:** `functionNames()` duplicates orval's multipart-splitting logic. If `orval.config.ts` changes that rule, this script must be updated in the same PR — the coupling test will catch a mismatch but won't fix it.
-- **ESM:** The script uses `import.meta.url` (not `__dirname`) because it runs as ESM via `tsx`.
-- **`--check` contract:** Exits 1 with a "Run `npm run gen:api`" hint on mismatch — the same pattern used by `generate-asyncapi-types.ts`.
-- **System endpoints:** Paths lacking `x-module` (a handful of root-level system endpoints) are silently skipped; no entry is emitted for them.
-- **Generated output is sorted** by function name (locale order) for stable diffs.
+- Paths or operations with no `x-module` (the system endpoints declared directly in the root document) contribute no entry.
+- The multipart-split rule is duplicated by hand from `contentTypeOperationNames` in `orval.config.ts`, so generated names match orval's `mode: 'single'` output. If that rule changes, this file must be updated by hand. The module-coupling spec fails loudly on any mismatch in either direction.
+- Executing the script performs the work immediately, including reading `--out`, because everything runs at module top level with no exported functions.
+- The output is a single `export const OPERATION_MODULES: Record<string, string>` with JSON-quoted keys and values, under a "DO NOT EDIT" header.

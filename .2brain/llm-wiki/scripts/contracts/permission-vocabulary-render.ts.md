@@ -1,33 +1,37 @@
 ---
 source: scripts/contracts/permission-vocabulary-render.ts
-sha256: bbfbb21b07976de0ac8925ca20acca4cbf8963eb85a8e2ae732eb0d8639a4482
-signature: 9550b8b46ced5c0582fa3c0345c32dc32fdfff31fa5c51ac935a33519bc3bf34
-generated_at: 2026-11-10T02:26:19.207155+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T07:43:33.040762+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/contracts/permission-vocabulary-render.ts
 
 ## Purpose
-
-Pure (no-filesystem) half of the permission-vocabulary code generator. It parses the closed lists declared in the shared `authorization-keys` YAML document, validates them, and renders the TypeScript source (`as const` arrays, union types, and a subject→actions pair map) that downstream code imports to reference permission keys without free-form strings.
+The pure half of the permission-vocabulary generator. It parses the shared authorization YAML document, validates it, extracts the closed lists (actions, subjects, rule ids, set names, scopes, step-up tiers, subject-to-action pairs), and renders them as TypeScript source. It does no filesystem access, so tests can exercise it directly. It is a hand-synchronised shared script, kept identical in both repos of the pair and deliberately not in `SHARED_FILES`.
 
 ## Key elements
-
-- **`PermissionVocabulary`** (interface) — the typed shape of every closed list extracted from the YAML: `actions`, `subjects`, `ruleIds`, `setNames`, `scopes`, `stepUpTiers`, and `pairs` (subject → actions map).
-- **`readPermissionVocabulary(yamlText)`** — parses YAML text, validates that every required list is present, non-empty, unique, and that each rule references only declared actions/scopes/step-up tiers. Returns a `PermissionVocabulary`.
-- **`renderPermissionVocabulary(vocabulary)`** — turns a `PermissionVocabulary` into the full text of the generated TypeScript module (header comment, six `as const` arrays + their `number`-indexed union types, and the `PERMISSION_PAIRS` const + `ActionOn<S>` mapped type).
-- **Internal validators** — `stringList`, `mappingKeys`, `fieldOfEach`, `assertUnique`: small helpers that throw descriptive `Error`s naming the offending key and value.
-- **`renderList`** (private) — emits one `export const … = […] as const` block and its companion `export type … = (typeof …)[number]` pair.
+- `PermissionVocabulary` — interface holding `actions`, `subjects`, `ruleIds`, `setNames`, `scopes`, `stepUpTiers` and `pairs` (`Record<subject, actions[]>`), all in declared or first-seen order.
+- `readPermissionVocabulary(yamlText)` — parses the YAML (via `yaml`'s `parse`) and validates it. It throws an `Error` when:
+  - a required list or map is missing or empty;
+  - `actions:`, `sets:` or the derived rule ids repeat an entry;
+  - a rule uses an undeclared action, scope or `stepUp` tier.
+  
+  It then builds the vocabulary.
+- `renderPermissionVocabulary(vocabulary)` — returns the full text of the generated module. It contains the `PERMISSION_ACTIONS`, `PERMISSION_SUBJECTS`, `PERMISSION_RULE_IDS`, `PERMISSION_SET_NAMES`, `AUTHORIZATION_SCOPES` and `STEP_UP_TIERS` arrays, each with a union type. It also contains `PERMISSION_PAIRS` and the `ActionOn<S>` type.
+- Internal helpers:
+  - `stringList` — reads a non-empty list of strings.
+  - `mappingKeys` — reads the keys of a non-empty map.
+  - `fieldOfEach` — reads one field from every entry of a list of mappings.
+  - `assertUnique` — rejects the first repeated entry.
+  - `renderList` — emits one `as const` array plus its union type.
 
 ## Relationships
-
-- **`scripts/contracts/generate-permission-vocabulary.ts`** — the "other half" (filesystem side). It reads the YAML file from disk, calls `readPermissionVocabulary` + `renderPermissionVocabulary`, and writes the output. This file deliberately contains no I/O so the logic can be unit-tested in isolation.
-- **`tests/unit/scripts/contracts/permission-vocabulary-render.spec.ts`** — unit tests that feed YAML strings into `readPermissionVocabulary` and assert the rendered output, exercising validation paths and happy-path rendering without touching the filesystem.
+- `scripts/contracts/generate-permission-vocabulary.ts` is the I/O half. It supplies the YAML text, calls these two functions and writes the result. The header text names `npm run gen:permission-vocabulary` as the generator command.
+- `tests/unit/scripts/contracts/permission-vocabulary-render.spec.ts` tests this module directly. That is possible because the module is pure.
 
 ## Notes
-
-- **Shared by hand across a paired repo set.** The file is kept byte-identical in both repos manually; it is *not* listed in `SHARED_FILES` by design (see `docs/tools/pairing-and-ports.md`, "Convenience is not necessity"). Edits must be replicated in both repos.
-- **Ordering matters.** `subjects` is deduplicated in first-seen order from rules; `ruleIds` and `pairs` preserve declared order. Downstream code should not sort or rely on alphabetical order.
-- **Validation is fail-fast.** The first missing/empty/duplicate/undeclared value throws; there is no "collect all errors" mode.
-- **Generated output header** hard-codes the command `npm run gen:api` and the source filename `shared/authorization-keys.generated.yaml` as a string literal — if the pipeline script name or path changes, this file must be updated in lockstep.
+- The `actions` list in the output only includes declared actions that at least one rule carries. An action no rule uses is dropped from the actions union, the subject union and the pair map together.
+- Error messages are prefixed with `authorization-keys.yaml` (the shared authorization document, `contracts/authorization-keys.generated.yaml` in this repository) and name the offending key or value.
+- The generated file's header says "DO NOT EDIT" and names the source as `<backend>/shared/authorization-keys.generated.yaml`.
+- `scope` is required on every rule. `stepUp` is optional.
+- Rules are matched to their `action` and `subject` fields by index.

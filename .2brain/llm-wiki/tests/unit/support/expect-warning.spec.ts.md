@@ -1,37 +1,33 @@
 ---
 source: tests/unit/support/expect-warning.spec.ts
-sha256: 8f1d1649429ef49302417860ffb4a8ceda05d04f004d0827efa4257ea322faaf
-signature: b52b4c769f6469b6f9d67ed844593143417934ae4ac5e1e46269d750d5017172
-generated_at: 2026-11-10T08:23:38.479474+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5f2fd7e056338f5d1d16d6985a10cb3768a0366432ca29bf06483bb343aa72bb
+context_sha256: 4a4977a671f3780cddee406dfefea1ce51c8cfd1be13027d93a711e09b0c2de9
+generated_at: 2026-12-14T09:25:40.267803+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/support/expect-warning.spec.ts
 
 ## Purpose
-
-Unit tests for the Vue-warning watcher utility. Verifies that `createWarningWatcher` correctly flags undeclared `[Vue warn]` messages, accepts declared ones, ignores non-Vue output, and restores the console it wrapped. Also exercises `expectWarning`, the convenience function the setup file exposes to tests.
+Unit tests for the warning watcher in `tests/support/unit/expect-warning.ts`, which fails a test when an undeclared `[Vue warn]` is logged. Each case drives a watcher against a fake console rather than the real one (which the setup file already watches), so a failure here points at the watcher and not at a leak from the harness.
 
 ## Key elements
-
-- **`watched()`** – local helper that builds a fake console (`vi.fn()` spies for `warn`/`error`), wraps it with a started `createWarningWatcher`, and returns `{ target, original, watcher }` for assertions.
-- **`describe('createWarningWatcher')`** – 8 cases covering:
-  - Fails on an undeclared `[Vue warn]` (via `warn` or `error`).
-  - Ignores non-Vue messages (`[intlify]`, app logger, non-string args).
-  - Accepts declared warnings by substring *or* regex.
-  - Fails if a declaration never fired (prevents stale expectations).
-  - Passes calls through to the underlying console (spy still receives the arg).
-  - Restores original `warn`/`error` on `finish()`.
-  - `start()` clears prior state so warnings don't carry between tests.
-- **`describe('expectWarning')`** – single case that calls `expectWarning('[Vue warn]: …')` then writes to the **real** `console.warn`, confirming the setup-file watcher accepts it.
+- `watched()`: helper that builds a fake console with `vi.fn()` spies for `warn` and `error`, wraps it with `createWarningWatcher`, calls `start()`, and returns `{ target, original, watcher }`.
+- `describe('createWarningWatcher')`: covers the watcher's behavior:
+  - An undeclared `[Vue warn]` makes `finish()` throw `Unexpected Vue warning: <message>`.
+  - Warnings arriving through `console.error` are caught as well.
+  - Messages without the Vue prefix are ignored, including `[intlify]` text, errors with extra arguments, and non-string values.
+  - `watcher.expect()` accepts a declared warning, by substring or by regular expression (the test uses `'deprecated'` and `/Extraneous/`).
+  - A declaration that never fires makes `finish()` throw `Declared Vue warning never fired: <pattern>`.
+  - Calls still reach the wrapped console, so output is still printed.
+  - `finish()` restores the original `warn` and `error`.
+  - `start()` resets state, so a warning from a previous test is not carried over.
+- `describe('expectWarning')`: checks that the exported `expectWarning` declares a warning on the watcher the setup file runs. It then logs a matching warning through the real `console.warn`, so the setup file's `afterEach` must accept it.
 
 ## Relationships
-
-- **`tests/support/unit/expect-warning.ts`** – the module under test; provides `createWarningWatcher` and `expectWarning`, both imported at the top of this spec.
+- Imports `createWarningWatcher` and `expectWarning` from `tests/support/unit/expect-warning.ts`, the only module under test.
+- The `expectWarning` test depends on that module's watcher being the one the global setup file starts and finishes around each test. The setup file itself is not visible here.
 
 ## Notes
-
-- The `expectWarning` case intentionally bypasses the fake console and writes to the real `console.warn`; the `eslint-disable` comment and the in-code annotation make this deliberate. The setup file's `afterEach` is what must pass the declared warning, so this case is an integration check with the global harness rather than an isolated unit test.
-- The watcher keys off the literal `[Vue warn]:` prefix; any other prefix (`[intlify]`, bare strings, numbers) is silently ignored.
-- Declarations are matched by substring *or* regular expression—both forms are exercised in one test.
-- Each `watched()` call creates an independent watcher instance; there is no shared global state between `it` blocks.
+- The `expectWarning` test deliberately uses the real `console.warn`, with an `eslint-disable-next-line no-console` comment explaining why.
+- Nothing in the file asserts that this last case passes. The outcome is checked by the setup file's `afterEach`, which would fail the test if the warning were not accepted.

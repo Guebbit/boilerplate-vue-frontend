@@ -1,28 +1,31 @@
 ---
 source: tests/support/unit/wire-modules.ts
-sha256: c7500571fc429abaf7da13b60a92851955cffe55797c33c7636f114a7d23ecb0
-signature: e787ea4e171d2fdf9ef0383b7ae581010f66e231758c50a6bd75594c1113998a
-generated_at: 2026-11-10T07:43:35.850242+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T08:54:08.884341+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/unit/wire-modules.ts
 
 ## Purpose
-
-Provides a single helper (`wireModulesIntoCore`) that unit specs call at module scope to register every enabled module's locale dictionaries, notices, and (conditionally) response-schema rows into the core runtime — replicating what `src/main.ts` does at boot. Without this step, specs would silently run with missing vocabulary and no contract validation, passing tests that should fail.
+Test helper that wires the enabled modules into the core runtime the same way `src/main.ts` does at boot. The `infrastructure` tier cannot import `@/modules`, so the composition root hands down locale dictionaries, response-schema rows and similar registrations. Specs that exercise those subsystems must do the same, otherwise translation keys render as their own names and unmapped responses go unvalidated. Neither failure crashes, so the miss is silent.
 
 ## Key elements
-
-- **`wireModulesIntoCore(): void`** — The sole export. Synchronously calls `registerLocaleContributors` and `registerNotices` with values collected from `enabledModules`. If `shouldValidateResponses()` is true, fire-and-forgets `loadResponseSchemas(...)`; on rejection it rethrows to surface an unhandled rejection (failing the Vitest run rather than silently skipping validation).
+- `wireModulesIntoCore(): void` is the only export. It calls, in order:
+  - `registerLocaleContributors` with `collectModuleLocales(enabledModules)`.
+  - `registerLocaleOverrides` with `collectModuleLocaleOverrides(enabledModules)`.
+  - `wireSessionCredential` (from `./fake-session.ts`) with `collectModuleSession(enabledModules)`.
+  - `registerAuditTargets`, `registerAuditFlags` and `registerEventTargets` with the matching `collectModule*` results.
+  - If `shouldValidateResponses()` is true, `loadResponseSchemas(collectModuleResponseSchemas(enabledModules))`. If that load fails, the handler throws `Error('Test setup: the response schemas could not be loaded.', { cause })`.
 
 ## Relationships
-
-- **14 account spec files** (`account-export-download-view.spec.ts`, `account-restore-challenge-view.spec.ts`, `address-form-dialog.spec.ts`, `address-picker.spec.ts`, `addresses.spec.ts`, `auth-login-mfa.spec.ts`, `auth-login-restore.spec.ts`, `auth-session.spec.ts`, `auth-signup.spec.ts`, `confirm-once.spec.ts`, `delete-account-panel.spec.ts`, `link-token-confirm-card.spec.ts`, `login-view-i18n.spec.ts`, `oauth-buttons.spec.ts`) — These are consumers that import and call `wireModulesIntoCore()` at module scope before their test suite runs. The file's own comment notes ~174 specs do this overall; these 14 are the account-module subset that appear in this file's dependency graph.
-- **`src/infrastructure/utils/logger.ts`** — Listed as a graph neighbor but not directly imported or referenced in this file's visible content; no interaction is observable here.
+- Delegates session-credential setup to `tests/support/unit/fake-session.ts` (`wireSessionCredential`).
+- The notes, admin-key and site module specs listed as neighbors (views, store, schemas-i18n, transitions, footer and operator-identity specs) use it as shared setup.
+- `src/infrastructure/utils/logger.ts` is a graph neighbor. This file does not import it directly.
+- It also imports from `@/modules` (`enabledModules`), `@/kernel/registry`, `@/kernel/audit-flags`, `@/kernel/record-routes`, `@/i18n`, `@/infrastructure/locale-overrides.ts` and `@/infrastructure/http/*` (`response-schema-map`, `validate`). None of these are listed graph neighbors.
 
 ## Notes
-
-- **Not compatible with `vi.resetModules()`.** A spec that resets modules gets a different module instance than the one this file imported, so wiring must be redone inline against the freshly imported copies. `tests/unit/infrastructure/http/http-validate-responses.spec.ts` is the cited example.
-- **`(): void` is intentional.** The function is synchronous at the call site because `shouldValidateResponses()` returns false under Vitest's default mode, so the async schema load is almost never triggered. Making it async would force every call site to `await` for a no-op.
-- **Specs that stub `VITE_VALIDATE_RESPONSES=true`** must call `loadResponseSchemas` themselves before their first request, since this helper's fire-and-forget `.catch` handler cannot be awaited.
+- The dictionaries and other registrations wire synchronously. The response-schema chunk loads lazily and only when `shouldValidateResponses()` is true. Under Vitest's default `MODE: 'test'` it is false, so no schemas load.
+- The function stays synchronous (`void`) on purpose. It has about 90 call sites (the code also mentions 174 specs calling it at module scope), and none of them should have to become async.
+- Specs that stub `VITE_VALIDATE_RESPONSES=true` and assert on validation timing must `await loadResponseSchemas` themselves. The response-schema-map and http-validate-responses unit specs are the examples.
+- It cannot be used from specs that call `vi.resetModules()`, because the reset gives the spec a different copy of the core modules than the one this helper imported. Those specs re-wire inline against their own fresh imports. The http-validate-responses spec is the example.
+- Rethrowing inside the `.catch` turns a schema-load failure into an unhandled rejection, which fails the Vitest run. Without that, a suite could quietly run with no response validation.
