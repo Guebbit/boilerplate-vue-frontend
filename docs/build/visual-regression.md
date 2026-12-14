@@ -137,14 +137,14 @@ all differ between a developer's machine and a CI runner, by more than the 0.2% 
 text-heavy pages. So the suite runs in **one pinned image**, and the baselines are recorded there
 too — never on a host:
 
-| What                   | Where                                                                                                                                                                                        |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The image              | `cypress/included:<version>@sha256:<digest>` — pinned in `visual.yml`                                                                                                                        |
-| The nightly comparison | `.github/workflows/visual.yml`, 02:30 UTC and on demand                                                                                                                                      |
-| The re-record          | the `update-visual-baselines` job of the same workflow, run by hand, never on `main`                                                                                                         |
-| The red-run alarm      | `visual-notify` opens one `ci-red:visual:<branch>` issue when a scheduled comparison fails or times out, and the next green run closes it ([how](./live-e2e.md#a-red-nightly-tells-someone)) |
-| The diff images        | uploaded as the `visual-diff` artefact on every run                                                                                                                                          |
-| The baselines          | recorded in that same image, committed beside each spec                                                                                                                                      |
+| What                     | Where                                                                                                                                                                                        |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The image                | `cypress/included:<version>@sha256:<digest>` — pinned in `visual.yml`                                                                                                                        |
+| The scheduled comparison | `.github/workflows/visual.yml`, 02:30 UTC on Tuesday and Friday, and on demand                                                                                                               |
+| The re-record            | the `update-visual-baselines` job of the same workflow, run by hand, never on `main`                                                                                                         |
+| The red-run alarm        | `visual-notify` opens one `ci-red:visual:<branch>` issue when a scheduled comparison fails or times out, and the next green run closes it ([how](./live-e2e.md#a-red-nightly-tells-someone)) |
+| The diff images          | uploaded as the `visual-diff` artefact on every run                                                                                                                                          |
+| The baselines            | recorded in that same image, committed beside each spec                                                                                                                                      |
 
 One image digest serves every job that photographs or measures a page: `visual.yml`'s two jobs share it, so a bump changes both and re-records the baselines in the same commit.
 
@@ -253,7 +253,7 @@ Visual regression plugins wrap roughly this much code around `pixelmatch`. The p
 
 ## Where it sits, and where it does not
 
-It is deterministic inside its pinned image, and it runs nightly rather than on each pull request — see [Running it in CI](#running-it-in-ci). It is not a hunter: it will never tell you something you did not already have a baseline for.
+It is deterministic inside its pinned image, and it runs on Tuesday and Friday rather than on each pull request — see [Running it in CI](#running-it-in-ci). It is not a hunter: it will never tell you something you did not already have a baseline for.
 
 It also does not replace accessibility testing. A screenshot cannot tell you that grey-on-grey text fails a contrast ratio; it will happily record it as the baseline and defend it forever. Contrast is [axe's](./accessibility-testing.md) job, and the two layers found different halves of the same theme problems.
 

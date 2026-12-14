@@ -52,7 +52,7 @@ Two further limits:
 Performance has two halves, and they answer different questions.
 
 - **Field** is what real visitors felt. Faro reports their Web Vitals to your own collector, behind consent. It is the truth and it arrives after shipping.
-- **Lab** is one emulated phone, measured the same way every time. [Lighthouse](./lighthouse.md) is the lab half, run nightly over six routes.
+- **Lab** is one emulated phone, measured the same way every time. [Lighthouse](./lighthouse.md) is the lab half, run on Tuesday and Friday over six routes.
 
 What may fail a build follows from how noisy the number is:
 

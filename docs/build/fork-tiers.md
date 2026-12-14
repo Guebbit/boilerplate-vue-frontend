@@ -19,7 +19,7 @@ this page.
 | Pull request                                             | Its own head, paired with the backend by tier (below).                                                                                                   |
 | `audit`, `codeql`, `image-scan`, `order-random` cron     | `main` of the repository the schedule runs in.                                                                                                           |
 | `e2e-live`, `lighthouse`, `visual`, `mutation` cron      | The same. `e2e-live`, `lighthouse` and `visual` are skipped where the tree has no Cypress specs.                                                         |
-| `e2e-live`, `visual`, `mutation` Tuesday and Friday cron | `core`, only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): a second cron in the same file, which checks out `core`.                            |
+| `e2e-live`, `visual`, `mutation` second cron (same days) | `core`, only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): a second cron in the same file, which checks out `core`.                            |
 | `publish-image` (`ci`)                                   | Push to `main` where `vars.PUBLISH_IMAGE` is `true`: the shop's repositories only. The image is named after the repository, tagged `<sha>` and `latest`. |
 | `release` (`release.yml`)                                | From `main` only.                                                                                                                                        |
 | Dependabot version updates                               | The default branch, from `.github/dependabot.yml`: one set of entries, no `target-branch`, none for `core`.                                              |

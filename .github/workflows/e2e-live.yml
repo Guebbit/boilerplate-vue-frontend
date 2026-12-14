@@ -37,8 +37,8 @@ name: E2E (live backend)
 #      every row the modules promise.
 
 # Empty (`main`) and core (`core`) share this repository and the shop has its own. A schedule runs on the default
-# branch, so the nightly tests `main`, pairing it with the default branch of `vars.SPEC_SIBLING_REPO`; the Tuesday
-# and Friday cron tests `core`, paired with the backend's `core`. A tree with no Cypress specs skips every job.
+# branch, so the first cron tests `main`, pairing it with the default branch of `vars.SPEC_SIBLING_REPO`; the
+# second, on the same days, tests `core`, paired with the backend's `core`. A tree with no Cypress specs skips every job.
 # docs/build/fork-tiers.md
 
 on:
@@ -54,11 +54,11 @@ on:
                 type: string
                 default: 'jwt'
     schedule:
-        # 03:15 UTC — before mutation.yml (03:30), so the two nightlies do not compete for
+        # 03:15 UTC, Tuesday and Friday — before mutation.yml (03:30), so the two do not compete for
         # runners. Kept alongside the PR gate: this answers "does this tier still agree with the
         # backend's", which no PR run can, because the backend moves on its own.
-        - cron: '15 3 * * *'
-        # Core's runs, twice a week; a schedule only runs on the default branch, so these check out `core`.
+        - cron: '15 3 * * 2,5'
+        # Core's runs, the same two days; a schedule only runs on the default branch, so these check out `core`.
         # Only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): the shop has no `core` branch.
         - cron: '15 9 * * 2,5'
     workflow_dispatch:

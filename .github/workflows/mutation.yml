@@ -1,7 +1,7 @@
 name: Mutation
 
 # Deliberately breaks the source in small ways and checks the unit suite notices. Measures how
-# good the TESTS are, not how good the code is. Nightly, not a merge gate.
+# good the TESTS are, not how good the code is. Twice a week, not a merge gate.
 #
 # Mutation testing lives in its own workflow, deliberately.
 #
@@ -13,7 +13,7 @@ name: Mutation
 # What it answers: "do the tests actually work?" A mutant that survives is a bug the suite cannot
 # see. Unlike line coverage, that cannot be satisfied by executing code without asserting on it.
 #
-# Runs nightly, and on demand from the Actions tab before a refactor.
+# Runs on Tuesday and Friday, and on demand from the Actions tab before a refactor.
 # Scope and thresholds live in stryker.config.json.
 #
 # Read-only, on purpose: the job runs `npm ci`, and every package's install script runs with
@@ -21,14 +21,14 @@ name: Mutation
 # `npm run test:mutation:pull` fetches it and records the baseline from it, and you commit that.
 
 # Empty (`main`) and core (`core`) share this repository and the shop has its own. A schedule runs on the default
-# branch, so the nightly measures `main`; the Tuesday and Friday cron measures `core`, and its report is the
+# branch, so the first cron measures `main`; the second, on the same days, measures `core`, and its report is the
 # `mutation-report-core` artifact. docs/build/fork-tiers.md
 
 on:
     schedule:
-        # 03:30 UTC — after the day's merges, before anyone reads the report.
-        - cron: '30 3 * * *'
-        # Core's runs, twice a week; a schedule only runs on the default branch, so these check out `core`.
+        # 03:30 UTC, Tuesday and Friday — after the day's merges, before anyone reads the report.
+        - cron: '30 3 * * 2,5'
+        # Core's runs, the same two days; a schedule only runs on the default branch, so these check out `core`.
         # Only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): the shop has no `core` branch.
         - cron: '30 9 * * 2,5'
     workflow_dispatch:
