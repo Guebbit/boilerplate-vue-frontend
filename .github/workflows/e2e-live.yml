@@ -37,8 +37,8 @@ name: E2E (live backend)
 #      every row the modules promise.
 
 # Empty (`main`) and core (`core`) share this repository and the shop has its own. A schedule runs on the default
-# branch, so the nightly tests `main`, pairing it with the default branch of `vars.SPEC_SIBLING_REPO`; the Tuesday
-# and Friday cron tests `core`, paired with the backend's `core`. A tree with no Cypress specs skips every job.
+# branch, so the first cron tests `main`, pairing it with the default branch of `vars.SPEC_SIBLING_REPO`; the
+# second, on the same days, tests `core`, paired with the backend's `core`. A tree with no Cypress specs skips every job.
 # docs/build/fork-tiers.md
 
 on:
@@ -54,11 +54,11 @@ on:
                 type: string
                 default: 'jwt'
     schedule:
-        # 03:15 UTC — before mutation.yml (03:30), so the two nightlies do not compete for
+        # 03:15 UTC, Tuesday and Friday — before mutation.yml (03:30), so the two do not compete for
         # runners. Kept alongside the PR gate: this answers "does this tier still agree with the
         # backend's", which no PR run can, because the backend moves on its own.
-        - cron: '15 3 * * *'
-        # Core's runs, twice a week; a schedule only runs on the default branch, so these check out `core`.
+        - cron: '15 3 * * 2,5'
+        # Core's runs, the same two days; a schedule only runs on the default branch, so these check out `core`.
         # Only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): the shop has no `core` branch.
         - cron: '15 9 * * 2,5'
     workflow_dispatch:
@@ -310,7 +310,9 @@ jobs:
                   }
                   emit redis "$(image "$base" 'docker\.io/library/redis')"
                   emit rabbitmq "$(image "$overlay" 'docker\.io/library/rabbitmq')"
-                  emit webhook-tester "$(image "$overlay" 'ghcr\.io/tarampampam/webhook-tester')"
+                  # The one image that may be absent: webhooks is a core module, so the empty tier's compose has no sink.
+                  # An empty output skips the service and its TLS door below.
+                  echo "webhook-tester=$(image "$overlay" 'ghcr\.io/tarampampam/webhook-tester')" >> "$GITHUB_OUTPUT"
                   emit umami-db "$(image "$overlay" 'docker\.io/library/postgres')"
                   emit mailpit "$(image "$overlay" 'docker\.io/axllent/mailpit')"
                   emit umami "$(image "$overlay" 'ghcr\.io/umami-software/umami')"
@@ -414,7 +416,8 @@ jobs:
             # image is minimal, so "Wait for the backend" waits on the proxy's port instead.
             # https://github.com/tarampampam/webhook-tester
             webhook-tester:
-                # The backend's `webhook-tester` image, read by `plan`.
+                # The backend's `webhook-tester` image, read by `plan`; empty on a tier without the webhooks
+                # module, where GitHub starts no container for an empty image.
                 image: ${{ needs.plan.outputs.webhook-tester-image }}
                 ports:
                     - 3071:8080
@@ -555,6 +558,7 @@ jobs:
             # variables are the Caddyfile's own knobs.
             # https://caddyserver.com/docs/caddyfile/directives/reverse_proxy
             - name: Start the webhook sink's TLS door
+              if: needs.plan.outputs.webhook-tester-image != ''
               run: |
                   # The backend's `webhook-tester-tls` image, read from its checkout.
                   caddy_image=$(sed -n -E 's#^ +image: (docker\.io/library/caddy:[^ ]+).*#\1#p' "$BACKEND_PATH/compose.override.yaml" | head -1)
@@ -652,7 +656,13 @@ jobs:
             # `e2e:live` entry listens only after it has built the shop and the workers have drained
             # its jobs, so the budget covers that (about half a minute on a laptop).
             - name: Wait for the backend
-              run: npx wait-on http://127.0.0.1:$E2E_LIVE_BACKEND_PORT tcp:127.0.0.1:3010 tcp:127.0.0.1:3011 tcp:127.0.0.1:3070 --timeout 300000
+              env:
+                  WEBHOOK_TESTER_IMAGE: ${{ needs.plan.outputs.webhook-tester-image }}
+              run: |
+                  ports="tcp:127.0.0.1:3010 tcp:127.0.0.1:3011"
+                  # The sink's TLS door exists only where the webhook sink does.
+                  if [ -n "$WEBHOOK_TESTER_IMAGE" ]; then ports="$ports tcp:127.0.0.1:3070"; fi
+                  npx wait-on http://127.0.0.1:$E2E_LIVE_BACKEND_PORT $ports --timeout 300000
 
             # Before spending minutes on Cypress: are the two checkouts still the same pair? A
             # forked `openapi.yaml` makes the run fail on shapes rather than on behaviour, which

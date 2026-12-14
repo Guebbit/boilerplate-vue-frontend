@@ -15,7 +15,7 @@ password reset, scheduled deletion and its restore.
 `src/modules/account/components/ReauthDialog.vue`, which calls the reauth store's `reauth()`. Every flow behind the
 backend's freshness gate — email change, account delete, session revoke, 2FA
 management — is answered through that one prompt. The `terms-sections` slot is this module's too: every module that sells fills
-it with `<li>` items, and the cart links to two of their ids (`terms-withdrawal`, `terms-delivery`), so rename neither.
+it with `<li>` items, and where a tier has a cart it links to two of their ids (`terms-withdrawal`, `terms-delivery`), so rename neither.
 :::
 
 | Fact          | This module                                                                                                                                                                    |
@@ -92,7 +92,7 @@ the same pair shares only the validation vocabulary, and the server remains the 
 because the two sides genuinely have different relationships to the same data.
 :::
 
-The profile page owns a `profile-sections` slot, and panels other modules contribute fill it (`orders` puts the buyer's purchase-hold notice there):
+The profile page owns a `profile-sections` slot, and panels other modules contribute fill it (on a tier that has them, `orders` puts the buyer's purchase-hold notice there):
 `addresses` puts the address book there, so a build without that module simply
 has no address section and this module never names it.
 

@@ -221,7 +221,7 @@ flowchart LR
     class Review finish;
 ```
 
-`npm run test` runs `test:unit` then `test:e2e` — the two layers fast and deterministic enough to gate a PR. The live profile runs separately (a `@smoke` subset per push in CI, the full run nightly, or by hand) and so does mutation testing; see each one's own page for why.
+`npm run test` runs `test:unit` then `test:e2e` — the two layers fast and deterministic enough to gate a PR. The live profile runs separately (a `@smoke` subset per push in CI, the full run on Tuesday and Friday, or by hand) and so does mutation testing; see each one's own page for why.
 
 ## Test conventions
 

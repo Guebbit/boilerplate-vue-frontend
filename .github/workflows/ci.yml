@@ -20,8 +20,8 @@ name: CI
 #                     `needs:`
 #
 # The slow and non-hermetic suites live in their own workflows: e2e-live.yml (against a real
-# backend; this file calls it as the `test-e2e-live` job and it also runs nightly) and
-# mutation.yml (nightly only).
+# backend; this file calls it as the `test-e2e-live` job and it also runs on Tuesday and Friday) and
+# mutation.yml (Tuesday and Friday only).
 
 on:
     # Run on every PR and on direct pushes to `main` and `core`; empty (`main`) and core share this
@@ -71,7 +71,20 @@ jobs:
               uses: ./.github/actions/setup-node-and-install
 
             - name: Lint commit messages
-              run: npx commitlint --from ${{ github.event.before }} --to ${{ github.event.after }} --verbose
+              env:
+                  BEFORE: ${{ github.event.before }}
+                  AFTER: ${{ github.event.after }}
+                  BRANCH: ${{ github.ref_name }}
+              # `before` is all zeros on a branch's first push and unknown after a force push: neither is a range.
+              # `core` then lints what it adds over `main`; `main` of a new repository has nothing to compare with.
+              run: |
+                  if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+                      npx commitlint --from "$BEFORE" --to "$AFTER" --verbose
+                  elif [ "$BRANCH" = core ]; then
+                      npx commitlint --from origin/main --to "$AFTER" --verbose
+                  else
+                      echo "::notice::No known previous commit on $BRANCH (first push or force push): nothing to lint."
+                  fi
 
     lint:
         # ESLint over src, tests and scripts.
@@ -614,7 +627,7 @@ jobs:
         # infrastructure works". The full live run is `e2e-live.yml`'s nightly.
         #
         # Delegated rather than duplicated — `e2e-live.yml` owns the services, the sibling checkout
-        # and the seeding, and is also scheduled nightly on its own. Two copies of that setup would
+        # and the seeding, and is also scheduled twice a week on its own. Two copies of that setup would
         # drift, which is the exact failure mode this whole job exists to close.
         #
         # Gated on the cheap checks: a live run composes a real backend, Mongo and Redis, and

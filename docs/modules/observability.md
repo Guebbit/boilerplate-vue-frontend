@@ -40,7 +40,7 @@ list of when staff opened a record about them (`GET /account/consultations`, fro
 same data as the `consultations` section of the data export, paged and newest first, the last
 `windowDays` days). Each row is a date and a purpose, never the staff member; the server does not send
 one. The card words the purpose by kind of record, `consultation.<targetType>` from the module that
-declares the staff read (`users`, `orders`, `returns`, `tasks`), and falls back to the server's own
+declares the staff read (for example `users`, and on a tier that has them `orders`, `returns` and `tasks`), and falls back to the server's own
 sentence for a kind this build has no words for, so a later module or the PHP twin never shows a
 blank. A failed read shows an error line on the card and nothing else on the profile moves.
 
@@ -63,7 +63,7 @@ A row's target links to the record's staff page when a module declared one: each
 route of the records it owns in `auditTargets` on its manifest, keyed by the row's `targetType`
 (`users` declares `user`, `notes` declares `note`). A type nobody declares shows as plain text, and
 this module names none of them. The audit flags work the same way: a module that raises one lists it
-in `auditFlags` on its manifest (`orders` declares `ownOrder`), and the tenant trail's flag filter and
+in `auditFlags` on its manifest (for example `orders`, on a tier that has it, declares `ownOrder`), and the tenant trail's flag filter and
 row badges read that list, labelled by the module's own `audit-flag.<flag>` entry. A build whose
 modules declare none has no flag filter. The overview's totals work the same way: the backend answers
 `figures`, a list of `{ key, value? }` where each key is `<module>.<name>`, and the Overview tab draws

@@ -1,4 +1,4 @@
-name: Lighthouse (nightly)
+name: Lighthouse (twice a week)
 
 # A phone-profile Lighthouse run over six representative routes — see docs/build/lighthouse.md.
 #
@@ -6,7 +6,7 @@ name: Lighthouse (nightly)
 # Nothing leaves the machine: the Chrome is launched with an egress lock and the run fails when any
 # request names a host other than loopback.
 #
-# Nightly and advisory rather than a merge gate: only structural findings (layout shift, weighted
+# Tuesday and Friday, and advisory rather than a merge gate: only structural findings (layout shift, weighted
 # best-practices and SEO audits, no outside request) turn it red. Timing is a warning row.
 
 # Empty (`main`) and core (`core`) share this repository and the shop has its own. A schedule runs on the default
@@ -16,8 +16,8 @@ name: Lighthouse (nightly)
 
 on:
     schedule:
-        # 04:15 UTC — after the 02:30 / 03:15 / 03:30 nightlies.
-        - cron: '15 4 * * *'
+        # 04:15 UTC, Tuesday and Friday — after the 02:30 / 03:15 / 03:30 runs.
+        - cron: '15 4 * * 2,5'
     workflow_dispatch:
         inputs:
             mode:

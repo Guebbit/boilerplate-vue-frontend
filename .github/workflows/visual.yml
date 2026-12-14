@@ -1,4 +1,4 @@
-name: Visual regression (nightly)
+name: Visual regression (twice a week)
 
 # Pixel comparison of one screen per module against the committed baselines — see
 # docs/build/visual-regression.md.
@@ -8,19 +8,19 @@ name: Visual regression (nightly)
 # recorded in this same image, so both sides of every comparison share a font stack and a Chrome.
 # Re-record them there too, never on a host: run this workflow by hand with mode update-baselines.
 #
-# Nightly and advisory rather than a merge gate: a red run means "go and look at the picture",
+# Tuesday and Friday, and advisory rather than a merge gate: a red run means "go and look at the picture",
 # which is why the diff images are uploaded whatever the outcome.
 
 # Empty (`main`) and core (`core`) share this repository and the shop has its own. A schedule runs on the default
-# branch, so the nightly tests `main`, pairing it with the default branch of `vars.SPEC_SIBLING_REPO`; the
-# Tuesday and Friday cron tests `core` against its own baselines, paired with the backend's `core`. A tree with no
+# branch, so the first cron tests `main`, pairing it with the default branch of `vars.SPEC_SIBLING_REPO`; the
+# second, on the same days, tests `core` against its own baselines, paired with the backend's `core`. A tree with no
 # Cypress specs skips the run. docs/build/fork-tiers.md
 
 on:
     schedule:
-        # 02:30 UTC — before the other nightlies (03:00 onwards), so they do not compete.
-        - cron: '30 2 * * *'
-        # Core's runs, twice a week; a schedule only runs on the default branch, so these check out `core`.
+        # 02:30 UTC, Tuesday and Friday — before the other scheduled runs (03:00 onwards), so they do not compete.
+        - cron: '30 2 * * 2,5'
+        # Core's runs, the same two days; a schedule only runs on the default branch, so these check out `core`.
         # Only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): the shop has no `core` branch.
         - cron: '30 8 * * 2,5'
     workflow_dispatch:

@@ -18,7 +18,7 @@ The demo profile ([The demo profile](./demo-profile.md)) runs the same API this 
 Two tiers and a hand run, all through the same `e2e-live.yml`:
 
 - **Every push: a `@smoke` subset.** The `test-e2e-live` job in `.github/workflows/ci.yml` calls `e2e-live.yml` through `workflow_call` with `grep: '@smoke'`: one job, only the tests tagged `@smoke`, a 15-minute budget. It is a required job of the `ci` aggregate, so it gates. Every journey also runs on every push in the demo profile (`test:e2e`), so breadth costs nightly minutes, not push time.
-- **Nightly: everything.** `e2e-live.yml`'s own `cron` (03:15 UTC), or a manual run with an empty `grep`, runs every test, split into a matrix of jobs (see [Tiers](#tiers)). Core's run is a second cron (Tuesday and Friday 09:15 UTC, where `vars.SCHEDULE_CORE` is `true`): it tests `core`, paired with the backend's `core`. It reports; it does not block a push. It also answers a question no push can: does this tier still agree with the _backend's_? The backend moves on its own, so a frontend that was green yesterday can be wrong today without anyone touching it.
+- **Twice a week: everything.** `e2e-live.yml`'s own `cron` (Tuesday and Friday 03:15 UTC), or a manual run with an empty `grep`, runs every test, split into a matrix of jobs (see [Tiers](#tiers)). Core's run is a second cron (the same days, 09:15 UTC, where `vars.SCHEDULE_CORE` is `true`): it tests `core`, paired with the backend's `core`. It reports; it does not block a push. It also answers a question no push can: does this tier still agree with the _backend's_? The backend moves on its own, so a frontend that was green yesterday can be wrong today without anyone touching it.
 - **By hand**, with [the recipe](./live-e2e-recipe.md) below. It is the same recipe: `e2e-live.yml` is this page, service for service and variable for variable, so change one and change the other. The service images are not written in either: both read them from the backend's compose files (CI at the paired commit, by hand from the checkout), so the backend's Dependabot bumps move the live run with them.
 
 Both tiers share one definition of the services, the sibling checkout and the seeding, so they cannot drift apart. **Scheduled workflows only ever run the default branch's workflow file**, so the nightly tests `main` of the repository it runs in and pairs it with the default branch of `vars.SPEC_SIBLING_REPO`; core's cron checks out `core` and pairs with the backend's `core`. Either way the backend commit is resolved once in `plan`, by tier, so every slice gets the same one. A tree with no Cypress specs skips it. See [CI across the tier repositories](./fork-tiers.md).
@@ -49,10 +49,10 @@ flowchart LR
 flowchart LR
     Push["push / PR"] --> Demo["test:e2e\nevery journey, demo profile, 5 slices x 2 session modes + antibot"]
     Push --> Smoke["test-e2e-live\ngrep: @smoke\n1 job, 15 min"]
-    Cron["03:15 UTC nightly"] --> Full["e2e-live.yml, grep empty\nevery test, 8 slices x 2 session modes\n150 min limit each"]
+    Cron["Tue + Fri 03:15 UTC"] --> Full["e2e-live.yml, grep empty\nevery test, 8 slices x 2 session modes\n150 min limit each"]
 ```
 
-A test joins the smoke tier by carrying the tag; a test with no tag runs nightly:
+A test joins the smoke tier by carrying the tag; a test with no tag runs on Tuesday and Friday:
 
 ```ts
 it('a customer buys a product', { tags: '@smoke' }, () => { … });
