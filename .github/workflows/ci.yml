@@ -20,8 +20,8 @@ name: CI
 #                     `needs:`
 #
 # The slow and non-hermetic suites live in their own workflows: e2e-live.yml (against a real
-# backend; this file calls it as the `test-e2e-live` job and it also runs on Tuesday and Friday) and
-# mutation.yml (Tuesday and Friday only).
+# backend; this file calls it as the `test-e2e-live` job and it also runs twice a week) and
+# mutation.yml (twice a week only).
 
 on:
     # Run on every PR and on direct pushes to `main` and `core`; empty (`main`) and core share this
