@@ -133,6 +133,17 @@ declare global {
              * @param role - which seeded account
              */
             accountOf(role: E2ERole): Chainable<ScenarioAccount>;
+
+            /**
+             * The admin key the backend published, read when the command RUNS.
+             *
+             * The command form of {@link adminKeyFor}, for the same reason as {@link accountOf}:
+             * a spec that imports this module holds its own copy of the description, empty when
+             * the spec runs before any reset has written it. A spec asks for the key here.
+             *
+             * @param role - which seeded account
+             */
+            adminKeyOf(role: E2ERole): Chainable<string>;
         }
     }
 }
@@ -149,6 +160,10 @@ Cypress.Commands.add('subjectId', (name: string) => {
 
 Cypress.Commands.add('accountOf', (role: E2ERole) =>
     cy.wrap(null, { log: false }).then(() => seedAccount(role))
+);
+
+Cypress.Commands.add('adminKeyOf', (role: E2ERole) =>
+    cy.wrap(null, { log: false }).then(() => adminKeyFor(role))
 );
 
 /**

@@ -4,8 +4,6 @@
  * backend published is typed into the key screen and opens the signed-in shell; a key the backend
  * does not know is refused on the key screen itself, and nothing is kept.
  */
-import { adminKeyFor } from '../../../../../tests/support/e2e/scenario';
-
 describe('Admin key', () => {
     beforeEach(() => {
         cy.visit('/en');
@@ -46,7 +44,9 @@ describe('Admin key', () => {
         cy.visit('/en/notes');
 
         cy.url().should('include', '/login');
-        cy.get('[data-test=admin-key-input] input').type(adminKeyFor('admin'), { log: false });
+        cy.adminKeyOf('admin').then((key) =>
+            cy.get('[data-test=admin-key-input] input').type(key, { log: false })
+        );
         cy.get('form').submit();
 
         cy.url().should('include', '/en/notes');
