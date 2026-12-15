@@ -1,41 +1,52 @@
 ---
 source: src/modules/locales/store.ts
-sha256: 3ce106d8c126bea09fb1cf64c7c89e9bf35aa7da43277b5a5f8a8af6d0571d4e
-signature: 191e4f850dbe08ef3a7245eff810e71f9c7fa57c4d371f790ac538719b72897c
-generated_at: 2026-11-10T04:41:42.572783+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 195cedcc104c02d603a75f74bf30d58dd43cd57c6117711cd69c2cbd4832cc88
+context_sha256: 09cdf29c3b5328b8f2830e0b99bae0ccf5064f9795495552d59348487354a1eb
+generated_at: 2026-12-14T10:45:12.677763+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/store.ts
 
 ## Purpose
-
-Pinia store (`useLocalesStore`) that backs the translation-admin UI. It is deliberately split into two halves behind one `defineStore`: a small, non-paginated CRUD surface for the language manifest (list, create, edit, activate/deactivate) and a paginated, search-driven CRUD resource for one language's locale entries (powered by `useStructureCrudApi` from `@guebbit/vue-toolkit`). The store never touches the running app's live i18n dictionaries; applying overrides after an edit is the view's responsibility.
+Defines `useLocalesStore`, the Pinia store behind the translation admin surface. It has two halves in one `defineStore` setup function. The first is languages: the manifest and single-language reads, plus explicit write wrappers that fold each API answer into the local list. The second is one language's entries, a paginated CRUD resource built on `useStructureCrudApi` from `@guebbit/vue-toolkit`.
 
 ## Key elements
-
-- **`useLocalesStore`** — the exported Pinia setup store. Exposes:
-  - *Languages half*: `capabilities` (ref of `Language[]`), `defaultLocale`, `fallbackLocale`, `apps` (ref of `LocaleAppDescriptor[]`), `ownApp`, `backendApp` (computed), and write wrappers `fetchLanguages`, `fetchLanguage`, `createLanguage`, `editLanguage`, `activateLanguage`, `deactivateLanguage`, each of which folds the API response into `capabilities` via `upsertLanguage` (tag-sorted upsert).
-  - *Entries half*: the full `useStructureCrudApi` slice (`filters`, `pageItemList`, `loading`, `addRecord`, `deleteTarget`, `watchSearchEntries`, etc.) keyed on `resourceKey: 'locales'` and the shared `queryClient`.
-  - **`invalidateEntrySearches`** — manually invalidates every cached search page (`[resourceKey, 'search']` prefix) after bulk writes that bypass the toolkit's automatic list invalidation.
-  - **`fetchApps`** — loads the app registry; **`appLabel`** — resolves an app id to a display name.
-  - **`listEntriesOf`** — routes to `listAppLocaleEntries` or `listLocaleEntries` depending on whether an app filter is set (the API encodes the app in the path).
-- **`LocaleEntriesFilters`** — exported interface for the entries search. `tag` lives *inside* this object on purpose so the toolkit's cache key changes when the language changes.
-- **`fetchApiDictionary`** / **`fetchBundledDictionary`** — internal helpers that flatten the API-deployed or frontend-bundled dictionary for one language into a `Record<string, string>`. Both resolve to `{}` on 404/absence rather than rejecting.
+- **`useLocalesStore`**: the store, with id `'locales'`.
+- **`LocaleEntriesFilters`**: the entries search criteria (`tag`, `text`, `app`). `tag` is deliberately inside the filters object. The toolkit keys its search cache on filters, so a separate tag ref would let two languages share cached pages.
+- **Module-level helpers**:
+  - `fetchApiDictionary(tag)`: the API's deployed dictionary, flattened to dotted keys. It resolves to `{}` on any error, including a 404.
+  - `fetchBundledDictionary(tag)`: this frontend's bundled dictionary, flattened, via `loadBundledDictionary`.
+  - `listEntriesOf(tag, app, query)`: calls the per-app route when `app` is set, otherwise the all-apps route.
+  - `refreshDictionaryTag(tag)`: re-reads a 1-item page of the all-apps list so the held `ETag` is current. That tag is what an import's `If-Match` carries.
+  - `resolveAfterTagRefresh(tag, result)`: refreshes the tag after an entry write and resolves with the write's result even if the refresh fails.
+- **Entries state from the toolkit**: `filters`, `loading`, `isLoading`, `pageCurrent`, `pageSize`, `pageTotal` (exposed internally as `entriesPageTotal`), `pageItemList`, `watchList` (as `watchSearchEntries`), `addRecord`, `deleteTarget`, `queryClient`, `resourceKey` and `fetchAny`. It is configured with `resourceKey: 'locales'` and the shared query client.
+- **`invalidateEntrySearches()`**: invalidates `[resourceKey, 'search']` by key prefix. It is needed because `addRecord` and bulk imports write to the cache directly and skip automatic invalidation.
+- **Language and app state**:
+  - `capabilities`: the list of `Language` rows.
+  - `apps`: the app registry.
+  - `defaultLocale` and `fallbackLocale`: both come from the manifest.
+  - `ownApp`: this build's app id, from `localeApp()`.
+  - `backendApp`: computed id of the registry app whose kind is `LocaleAppKind.backend`.
+  - `appLabel(id)`: the display label, falling back to the id.
+- **Loaders and writers visible in this excerpt**:
+  - `fetchApps`
+  - `fetchLanguages`
+  - `fetchLanguage`
+  - `upsertLanguage`: replaces the row with the same tag and keeps the list sorted by tag.
+  - `createLanguage`
+- The file continues with more language and entry operations (`activateLanguage`, `deactivateLanguage`, language updates and other entry writers). Their details are not covered here.
 
 ## Relationships
-
-- **`src/modules/locales/dictionaries.ts`** — imports `flattenDictionary` and the `DictionaryRow` type used by both dictionary-fetching helpers.
-- **`src/modules/locales/views/LocaleEntries.vue`** — consumes the entries half of the store; the file's own docs call out that this view owns `applyLiveOverrides` (re-applying i18n overrides after an edit).
-- **`src/modules/locales/views/LocalesList.vue`**, **`LocalesDictionary.vue`**, **`EntityTranslations.vue`** — consume the languages and/or entries halves for their respective screens.
-- **`src/modules/locales/composables/use-dictionary-aggregation.ts`**, **`use-dictionary-cell-editor.ts`** — read store state (filters, page items, dictionary data) to build dictionary-level UI.
-- **`src/modules/locales/tests/store.spec.ts`**, **`languages-list-actions.spec.ts`**, **`confirm-once.spec.ts`** — unit-test the store's language CRUD and entry-search behavior.
-- **`src/kernel/registry.ts`** — part of the module/registration layer that this store lives under.
+- **`src/modules/locales/dictionaries.ts`**: supplies `flattenDictionary` and `DictionaryRow` for turning nested dictionaries into dotted keys.
+- **`@api` and `@types`**: all network calls and request/response types, including `listLocales`, `getLocale`, the entry CRUD calls, and `LocaleAppKind`.
+- **Views** (`LocaleEntries.vue`, `LocalesDictionary.vue`, `LocalesList.vue`, `EntityTranslations.vue`) and the composables `use-dictionary-aggregation.ts` and `use-dictionary-cell-editor.ts`: consumers of the store.
+- **`index.ts`**: the module entry point.
+- **Tests**: `store.spec.ts`, `confirm-once.spec.ts`, `languages-list-actions.spec.ts` and `locales-dictionary-view.spec.ts` are the module's specs. `tests/cross-cutting/module-map.spec.ts` is also a neighbor.
+- **`src/kernel/registry.ts`** and **`scripts/lighthouse/evaluate.ts`**: linked in the dependency graph, but this excerpt shows no direct interaction.
 
 ## Notes
-
-- Writes into the language list are **not** refetched: each wrapper folds the API's single-row response into `capabilities` via `upsertLanguage`, which replaces by tag and re-sorts. No extra round-trip.
-- The entries half has **no generic `createOne`/`updateOne`** from the toolkit because every entry operation requires the language `tag` in addition to the row id; all writes are explicit wrappers.
-- `addRecord` and bulk-import paths write directly into the TanStack Query cache and therefore skip the toolkit's automatic list invalidation — callers must invoke `invalidateEntrySearches` to keep an active `watchSearchEntries` in sync.
-- The store intentionally **does not** import or mutate the app's live `i18n` instance. Coupling the store to i18n would tie every importer to boot order; the view handles live-overlap application.
-- `LocaleEntriesFilters.tag` must stay inside the filters object; moving it to a separate ref would let the toolkit serve a cached page from one language to another when only the text filter matches.
+- The store deliberately never touches the running app's dictionaries. Reloading what the visitor sees after an edit is left to the view (`applyLiveOverrides` in `LocaleEntries.vue`). This keeps imports of the module independent of `i18n` boot order.
+- Search pages are invalidated rather than patched locally. A language is one shape everywhere, so write answers are folded into `capabilities` without a refetch.
+- A failed `ETag` refresh after an entry write is swallowed on purpose. A stale tag only costs a 412 that "Reload latest" fixes, whereas a rejection would make a retry of the write collide (409).
+- The entry writes are explicit wrappers because each needs the language tag as well as the row id, so they are not the generic `createOne` family.

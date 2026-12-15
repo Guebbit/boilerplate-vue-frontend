@@ -1,31 +1,35 @@
 ---
 source: src/modules/observability/tests/e2e/admin.visual.cy.ts
-sha256: 3d64dc621ceb41901fbbd5cd06777e21862f5a1393cff69019b83311ce8bea4f
-signature: 3d64dc621ceb41901fbbd5cd06777e21862f5a1393cff69019b83311ce8bea4f
-generated_at: 2026-11-10T04:54:30.152534+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2abe62ec1c0695802db033182a5c2a20ab79f0db0313d4d9cb4bd31372b0ff1d
+context_sha256: 1dc013d72030c971afe80bf9cc359259eb0933741b0c49fe4960d8397bf25e10
+generated_at: 2026-12-14T11:05:57.440411+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/tests/e2e/admin.visual.cy.ts
 
 ## Purpose
 
-Declares the visual-regression screen list for the admin dashboard. It calls the shared `sweepVisual` helper with a single route entry so that a baseline PNG is captured (or compared) for `/en/admin`. It exists so the observability module's own UI is covered by the project-wide visual suite while keeping its snapshot local to the module.
+Cypress visual-regression spec for the observability module's admin screen (`/en/admin`). It is a screen list only: it declares which page to photograph and which volatile regions to mask, then hands everything to the shared sweep helper. Baseline PNGs are stored in `__snapshots__/` beside this file so they are removed together with the module.
 
 ## Key elements
 
-- **`sweepVisual('admin', [...], 'admin')`** — the sole top-level call. Registers one screen entry:
-  - `name: 'admin-dashboard'` — identifier used in snapshot file names.
-  - `route: '/en/admin'` — the URL the test navigates to.
-  - `readySelector: '#admin-page'` — the element that must exist before the screenshot is taken.
-  - `redact: [...]` — CSS selectors (two rules) that mask dynamic content (backend process clock, uptime, request/error counters, latency KPI cards 5–10) so they don't cause spurious diffs.
+- `sweepVisual('admin', [...], 'admin')` – the only call in the file. It is imported from `tests/support/e2e/visual-sweep.ts`. The first argument is `'admin'` and the last is also `'admin'`; the file does not say what either one means, so check `sweepVisual` for that.
+- Screen entry `admin-dashboard`:
+  - `route: '/en/admin'`
+  - `readySelector: '#admin-page'`, the element to wait for before capturing.
+  - `redact`: selectors masked because their values change on every run. These are:
+    - the clock and other `span.text-sm.opacity-muted` text
+    - the large figures on KPI cards 5 and above (`.v-card:nth-child(n+5)`)
+    - the `dd` values for `outbox-pending`, `outbox-dead`, `database-queries`, `database-errors` and `requests-in-flight` (all `data-test` hooks)
+  - `redactIfPresent`: `[data-test=job-row] dd`. A fresh demo has no job runs, so these rows may not exist.
 
 ## Relationships
 
-- **`tests/support/e2e/visual-sweep.ts`** — provides `sweepVisual`, the generic engine that navigates, waits for the ready selector, applies redactions, and performs the screenshot comparison/update. This file supplies only the screen configuration; all mechanics live in the support module.
+- Depends only on `tests/support/e2e/visual-sweep.ts`, which holds the sweep logic: navigation, waiting, redaction and snapshot comparison. This file supplies the screen list and the redaction selectors.
 
 ## Notes
 
-- **Not in `npm run complete`.** Run via `npm run test:e2e:visual`; re-record with `npm run test:e2e:visual:update` only after inspecting the diff image.
-- **Baselines are co-located** in `__snapshots__/` next to this file. Deleting the module deletes its PNGs automatically—no orphaned baselines in a central folder.
-- The redaction selectors target `nth-child(n+5)` KPI cards and muted `span.text-sm` text; if the admin layout changes those positions, the redaction rules must be updated in lockstep or the baseline will go stale for reasons unrelated to real regressions.
+- This suite is not part of `npm run complete`. Run it with `npm run test:e2e:visual`.
+- Re-record baselines with `npm run test:e2e:visual:update`, and only after looking at the diff image. Re-recording blindly makes the suite worthless.
+- Status cards 1-4 are intentionally left unmasked and are photographed. Masks are positional (`nth-child(n+5)`), so reordering or adding cards on the admin page can change what is redacted.

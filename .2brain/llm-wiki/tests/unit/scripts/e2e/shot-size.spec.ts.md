@@ -1,26 +1,26 @@
 ---
 source: tests/unit/scripts/e2e/shot-size.spec.ts
-sha256: d615b4612e568523bebbc4b815788a6e1bbd8c0275216d677fa0a65ec54929b4
-signature: d615b4612e568523bebbc4b815788a6e1bbd8c0275216d677fa0a65ec54929b4
-generated_at: 2026-11-10T08:18:12.483381+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d615b4612e568523bebbc4b815788a6e1bbd8c0275216d677fa0a65ec54929b4
+context_sha256: d7a52a1d642ab22a3cc30867a81cebe51cff2c742013d137f4a6414cfaa23efc
+generated_at: 2026-12-14T12:35:31.198722+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/e2e/shot-size.spec.ts
 
 ## Purpose
-Unit tests for the `shotSizeProblem` guard in the E2E screenshot pipeline. Ensures that a clamped or mismatched screenshot is never silently accepted as a visual baseline by verifying the diagnostic message returned for each failure mode.
+Vitest unit tests for `shotSizeProblem` from `scripts/e2e/shot-size.ts`. The header comment states the rule being protected: a clamped screenshot never becomes a baseline. The tests check that a screenshot whose size doesn't match the viewport is reported with a diagnostic message.
 
 ## Key elements
-- **`describe('shotSizeProblem')`** — Vitest suite covering three scenarios:
-  - Exact-match case: a shot whose dimensions equal the viewport is asserted with `toBeUndefined()` (no problem detected).
-  - "Window too small" case: a shot shorter than the viewport (390×720 vs 390×844) produces an error string that names the browser-window cause and points to `scripts/e2e/browser-launch.ts`.
-  - Pixel-ratio case: a shot exactly 2× the viewport (780×1688) produces a message containing `"device pixel ratio is 2"`.
-- **`shotSizeProblem`** (imported) — the function under test; signature is `(shot: {width, height}, viewport: {width, height}) => string | undefined`.
+- `describe('shotSizeProblem')` has three cases. Each calls `shotSizeProblem(shotSize, viewportSize)` with `{ width, height }` objects.
+  - **Exact match:** a 390x844 shot in a 390x844 viewport satisfies `toBeUndefined()`, meaning no problem is reported.
+  - **Shorter shot:** a 390x720 shot in a 390x844 viewport returns the exact string `the shot is 390x720 but the viewport is 390x844: the browser window is smaller than the viewport (see scripts/e2e/browser-launch.ts)`.
+  - **Double-size shot:** a 780x1688 shot in a 390x844 viewport returns a message containing `device pixel ratio is 2`.
 
 ## Relationships
-- **`scripts/e2e/shot-size.ts`** — the only imported module; this spec exercises its sole export `shotSizeProblem`.
+- It imports `shotSizeProblem` from `scripts/e2e/shot-size.ts`, the only module under test.
 
 ## Notes
-- The "window too small" assertion uses `toBe` (exact string match), so any wording change in `shotSizeProblem` breaks the test. The pixel-ratio case uses `toContain`, which is more forgiving.
-- The viewport dimensions (390×844) mirror an iPhone 14-class screen; the tests are written around that specific ratio, not a generic parameterized matrix.
+- The first argument is the actual shot size and the second is the expected viewport size.
+- The shorter-shot case asserts the full message with `toBe`. Any wording change in the source breaks it. That message mentions `scripts/e2e/browser-launch.ts` only as text, and the test doesn't import that file.
+- The pixel-ratio case uses `toContain`, so only the `device pixel ratio is 2` fragment is pinned.

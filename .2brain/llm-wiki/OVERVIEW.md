@@ -1,57 +1,41 @@
 ---
-generated_at: 2026-11-10T08:34:26.334544+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:50:16.932359+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # Repository Overview
 
-## What This Is
+This repository looks like a frontend web application. The evidence points to a modular, domain-driven `src/` tree. It ships as a Docker container with runtime configuration and has a large unit and Cypress end-to-end test suite. The file list is truncated (about 1,150 files), so this page is inferred from file names and the dependency graph, not from reading the code.
 
-A full-stack web application with e-commerce capabilities (evidenced by a `cart` domain module), a REST API, and async messaging. The project ships as a Dockerized service with a VitePress documentation site, a privacy-friendly analytics integration (Umami), and a layered test suite (unit, E2E via Cypress, mutation testing).
+## What it appears to do
 
-## Main Areas
+- **Domain modules** are documented under `docs/modules/`: `account`, `users`, `api-keys`, `webhooks`, `notes`, `antibot`, `locales` and `locales-overrides`, `observability` and `observability-dashboard`, `site`, and `start`.
+- **Operations** are documented under `docs/operate/`: an admin dashboard, environment variables, observability, and Umami (analytics).
+- **API contracts** include `asyncapi.yaml` and `contracts/` (`authorization-keys.generated.yaml`, `cookies.yaml`, `frontend-links.yaml`). The `orval-fixture-schema` test helper suggests the API client is generated with Orval from an OpenAPI schema.
+- **Packaging** uses `docker-compose.yml`, `docker-compose.production.yml`, and `docker/docker-entrypoint.d/` scripts. These scripts generate runtime config, `security.txt`, and `robots` at container start.
 
-| Area | Path | Role |
-|---|---|---|
-| **Domain modules** | `src/modules/` | Bounded contexts (e.g. `cart`). Each module owns its own domain logic. |
-| **Infrastructure** | `src/infrastructure/` | Cross-cutting concerns: HTTP client/server, structured logging, utilities. Heavily imported (logger connects to ~89 files). |
-| **API contracts** | `contracts/` | Single source of truth for both REST (`openapi.yaml` → `orval` → generated TS, Zod schemas) and Async (`asyncapi.yaml` → generated TS). Also defines authorization keys, cookies, permission vocabulary, and error codes. |
-| **Frontend / static shell** | `index.html`, `public/` | Entry point for the web UI. |
-| **Testing** | `tests/` | Shared E2E harness & step definitions (Cypress), unit fixtures, wire-module stubs, and mounted-VM helpers. |
-| **Audit & quality scripts** | `scripts/audit/` | Custom tooling for accessibility, code-shape, CSS-invasiveness, and design-manual conformance checks. |
-| **Docs** | `docs/` | VitePress site covering getting-started, design-system theory, and developer tooling (Docker/Podman, environment, observability, touch-testing, visual-regression). |
-| **Ops & CI** | `docker/`, `docker-compose*.yml`, `release-please-config.json`, `knip.config.ts`, `mutation-baseline.json` | Container builds (dev, prod, docs), entrypoint hooks for runtime config / security-txt / robots.txt, automated releases, dependency auditing, mutation baseline. |
-| **Top-level config** | `package.json`, `eslint.config.ts`, `cypress.config.ts`, `orval.config.ts`, `CLAUDE.md`, `SECURITY.md`, `INSTALL.md` | Build/lint/test tooling and contributor/AI-agent guidance. |
+## Main areas
 
-## How the Pieces Relate
+| Area | Role |
+|---|---|
+| `src/app`, `src/modules`, `src/infrastructure`, `src/ui` | Application code, split into app wiring, domain modules, infrastructure, and UI. Each has a page under `docs/reference/`. `src/modules/account/index.ts` and `src/infrastructure/utils/logger.ts` are heavily connected hubs. |
+| `contracts/`, `asyncapi.yaml` | Machine-readable contracts for authorization keys, cookies, frontend links, and async messaging. |
+| `tests/` | Unit tests and Cypress E2E tests. The most-connected files are shared helpers: `tests/support/unit/wire-modules.ts` (99 connections), `tests/support/unit/orval-fixture-schema.ts`, `tests/support/stub.ts`, `tests/support/unit/fixtures.ts`, and `tests/support/e2e/{steps,harness,commands}.ts`. `cypress.config.ts` configures E2E. |
+| `scripts/` | Tooling, including a Lighthouse evaluation script (`scripts/lighthouse/evaluate.ts`). |
+| `docker/`, compose files | Container build and runtime configuration. |
+| `docs/` | A VitePress site (`docs/.vitepress/`, with a Mermaid diagram component) that holds the wiki. |
 
-```
-openapi.yaml / asyncapi.yaml
-        │
-        ▼  (orval, generated)
-   contracts/  ──►  src/modules/*  (domain logic)
-        │                    │
-        ▼                    ▼
-   REST / Async     src/infrastructure/  (HTTP, logging)
-   API surface         │
-                       ▼
-                index.html  (UI shell)
-                       │
-                       ▼
-        docker/ + docker-compose*  (deployment)
-                       │
-                       ▼
-        docs/ (VitePress) + scripts/audit/ (quality gates)
-```
+The docs are grouped into `understand/`, `modules/`, `operate/`, and `reference/`.
 
-Contracts are the seam between frontend and backend; domain modules consume them; infrastructure provides the I/O; Docker packages the whole for deployment; audit scripts and the test suite enforce quality.
+- `docs/understand/` covers architecture, the DDD domain layer, browser storage, content style, and design-system and design-judgement guidance.
+- `docs/reference/` covers endpoints, contracts, the glossary, package scripts and dependencies, ops, and the test suites.
 
-## Where to Start Reading
+## Where to start reading
 
-1. **`README.md` → `INSTALL.md`** – what the project is, how to run it locally.
-2. **`contracts/rest/routes.ts` + `contracts/asyncapi.generated.ts`** – the API surface in plain TypeScript.
-3. **`src/modules/cart/domain/index.ts`** – a concrete domain module (highest fan-in among modules) to see how business logic is structured.
-4. **`src/infrastructure/http/index.ts`** – how HTTP calls are made/received.
-5. **`docs/getting-started.md`** – developer walkthrough.
-6. **`CLAUDE.md`** – conventions and guardrails for AI-assisted work in this repo.
-7. **`docker/docker-entrypoint.d/`** – how the container bootstraps runtime config at start.
+1. `README.md`, then `INSTALL.md` to get it running.
+2. `ARCHITECTURE.md` and `docs/understand/architecture.md`, then `docs/understand/domain-layer-ddd.md` for the layering.
+3. `CLAUDE.md` and `CONTRIBUTING.md` for the conventions used when changing code.
+4. `docs/reference/src-modules.md` and the relevant `docs/modules/*.md` page for the domain you care about.
+5. `docs/reference/contracts.md` and `docs/reference/endpoints.md` for the external interfaces.
+6. `docs/reference/tests.md` and `docs/reference/tests-e2e.md`, plus `tests/support/`, before writing tests.
+7. `docs/operate/environment.md` and `SECURITY.md` for deployment configuration and security policy.

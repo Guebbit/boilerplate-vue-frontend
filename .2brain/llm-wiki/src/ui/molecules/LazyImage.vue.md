@@ -1,35 +1,44 @@
 ---
 source: src/ui/molecules/LazyImage.vue
-sha256: 7793c18efae8a6fa2baf4478d4e25fb8e4daebd4bf4cb6318342c398dd54f110
-signature: 7793c18efae8a6fa2baf4478d4e25fb8e4daebd4bf4cb6318342c398dd54f110
-generated_at: 2026-11-10T06:27:57.576672+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e15c41bd1f8a52de5575c0ea05b9480151df499fad45ec6cbe8d227d467aefb2
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T11:29:54.931520+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/molecules/LazyImage.vue
 
 ## Purpose
-
-Renders a single record's image with three visual tiers — a blurred thumbnail, the full image, and a bundled placeholder icon — while handling URL resolution against the API host, reserving layout space before any byte arrives, and using native browser lazy-loading. It exists so that every image site in the app gets identical broken-image, reflow, and lazy-fetch behavior without each caller reimplementing the logic.
+A Vue single-file component that renders one record's picture in three tiers: a blurred thumbnail first, the full image lazily loaded on top, and a bundled placeholder icon when there is no image. It centralizes four concerns that each call site would otherwise handle separately: resolving API paths against the API host, showing a stand-in for missing images, deferring offscreen fetches, and reserving the box size up front so rows don't jump on load.
 
 ## Key elements
-
-- **Props** (`src`, `thumbnailSrc`, `alt`, `width`, `height`, `eager`, `fill`, `roundedClass`) — `src`/`thumbnailSrc` are raw API paths (resolved internally); `eager` forces immediate load for above-the-fold heroes; `fill` makes the box track its container width; `roundedClass` is a Tailwind class (named to avoid colliding with Vuetify's size-based `rounded`).
-- **`fullSource` / `thumbnailSource`** (computed) — resolve each prop via `resolveImageUrl`; return `undefined` when the image has failed or the prop is absent.
-- **`displayedSource`** (computed) — the full image URL, falling back to `placeholderImageUrl()` when no usable source exists.
-- **`isPlaceholder`** (computed) — true when no real image is on screen; drives the `alt` override and `data-placeholder` attribute.
-- **`boxStyle`** (computed) — sets explicit `width`/`aspect-ratio` (or `width: 100%` in `fill` mode) so the box is reserved before load and rows don't reflow.
-- **`failed` / `loaded`** (refs) — track error and decode state; reset when `src` changes (guards against recycled `v-for` rows inheriting a prior failure).
-- **Template** — two `<img>` elements: a decorative blurred thumbnail (`aria-hidden`, `alt=""`) and the primary image with `loading="lazy"`/`"eager"` and `decoding="async"`. The primary image fades in via `opacity` transition over 300 ms.
+- **Props**:
+  - `src` and `thumbnailSrc` are the record's `imageUrl` and `thumbnailUrl`, passed exactly as the API returned them. The component resolves them.
+  - `alt` is required.
+  - `width` and `height` default to 96. They set the reserved box and its aspect ratio.
+  - `eager` switches `loading` from `lazy` to `eager`, for above-the-fold images.
+  - `fill` stretches the box to 100% of the container width.
+  - `roundedClass` is a Tailwind class and defaults to `rounded-md`. Use `rounded-full` for an avatar.
+- **`failed` / `loaded` refs**: `failed` is set on the full image's `@error`. `loaded` is set on its `@load`.
+- **`watch(() => src)`**: resets `failed` and `loaded` when `src` changes, so a recycled component instance doesn't keep showing the placeholder after one broken image.
+- **`fullSource`**: `resolveImageUrl(src)`, or `undefined` once `failed`.
+- **`thumbnailSource`**: `resolveImageUrl(thumbnailSrc)`, or `undefined` once `failed`.
+- **`isPlaceholder`**: true when `fullSource` is `undefined`.
+- **`displayedSource`**: `fullSource`, falling back to `placeholderImageUrl()`.
+- **`boxStyle`**: sets `aspectRatio` to `width / height`. Without `fill` it also sets `width` in px with `maxWidth: 100%`. With `fill` the width is `100%`.
+- **Template**:
+  - A wrapper `div` with `data-test="lazy-image"`. It gets `data-placeholder="true"` when showing the placeholder.
+  - An optional thumbnail `img`, with `alt=""`, `aria-hidden`, `blur-sm` and `scale-105`.
+  - The main `img`, which uses `loading` and `decoding="async"`. It fades in with an opacity transition, and starts at `opacity-0` while a thumbnail exists and the full image hasn't loaded.
 
 ## Relationships
-
-No graph neighbors are recorded for this file. It imports `resolveImageUrl` and `placeholderImageUrl` from `@/infrastructure/utils/images.ts` and `useI18n` from `vue-i18n`, but neither appears in the dependency graph as a peer component.
+No graph neighbors are listed, so no file-level interactions are documented. The component is self-contained and has no recorded dependents.
 
 ## Notes
-
-- **No explicit default on `eager`.** Vue's boolean-prop casting already yields `false` when absent; restating `= false` would trip the `no-useless-default-assignment` lint.
-- **Thumbnail stays mounted after the full image decodes.** Unmounting it the instant the fade *begins* leaves ~300 ms of empty space; under an opaque full image the extra DOM node is negligible.
-- **`alt=""` is never overridden.** An empty string is a deliberate "decorative" decision (e.g. the nav avatar); the component preserves it across all three tiers rather than substituting placeholder wording.
-- **Native `loading="lazy"` is used instead of an IntersectionObserver.** The browser's heuristics account for scroll velocity and connection type; a fixed root-margin observer cannot.
-- **`width`/`height` are in CSS pixels** and also feed the `aspect-ratio` CSS value; they are not the intrinsic pixel dimensions of the image file.
+- **Alt text**: when the placeholder is showing, the alt is replaced with a translated placeholder string. An empty `alt=""` is never overridden, because it marks a decorative image, such as the navigation account avatar.
+- **Thumbnail lifetime**: the thumbnail stays mounted after the full image loads. Unmounting it would leave a 300ms empty box while the full image fades in.
+- **Failure handling**: `failed` hides both tiers, so a failed full image falls back to the placeholder with no thumbnail.
+- **Placeholder rendering**: it is absolutely centered, capped at `max-h-24` and `max-w-24` (6rem), and uses `object-contain`. Real images use `object-cover`.
+- **Lazy loading**: it uses native `loading="lazy"` rather than an `IntersectionObserver`, so the browser's own heuristics decide when to fetch.
+- **Independent thumbnail field**: `thumbnailSrc` is not derived from `src`. A record without a thumbnail simply omits it, and the component then behaves as a plain lazy image.
+- **Prop defaults**: `eager` deliberately has no default, because Vue already casts an absent boolean prop to `false`.

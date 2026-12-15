@@ -1,42 +1,37 @@
 ---
 source: src/infrastructure/utils/money.ts
-sha256: d8a1f991f0e2d89deb160358aa7ba1ad42136f5f764c17b53f10e397ee50deca
-signature: c6a46c550a5acc8bad6d458e0bdca33ed81d5fd556e68442f4f383befa36505b
-generated_at: 2026-11-10T03:13:06.073442+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c81dfae173d5039e143492c1bf3fb9af267480642db0d7fac1a82057876a903d
+context_sha256: 6b942bad9700bdd32e8deff064b58ce7110927fd01badf44fdd23a24d2708a1f
+generated_at: 2026-12-14T10:02:40.013093+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/utils/money.ts
 
 ## Purpose
-
-Pure utility module for handling money as decimal strings exactly as the API transmits them (e.g. `"19.90"`, JPY `"1000"`, KWD `"1.500"`). All arithmetic is performed on `BigInt` minor units so no floating-point ever touches an amount. Also parses user-typed, locale-formatted numbers back into the plain decimal the API expects.
+Pure, Vue-free helpers for money as the API sends it: decimal strings written at the currency's own number of places (`"19.90"`, JPY `"1000"`, KWD `"1.500"`). Because the text carries its scale, no currency table is needed. Arithmetic is done on whole minor units in `BigInt` and written back at the same scale, so no float touches an amount. The file also parses typed, locale-formatted amounts into plain decimals.
 
 ## Key elements
+- `NON_NEGATIVE_DECIMAL` – exported regex for digits with an optional fraction (no sign).
+- `isDecimal(text)` – true for a plain decimal with optional minus and fraction.
+- `decimalScale(text)` – number of fraction digits; 0 for non-decimal text.
+- `toMinor(text)` – decimal string to `bigint` minor units (`"19.90"` → `1990n`); `0n` for non-decimal text.
+- `fromMinor(minor, scale)` – minor units back to a decimal string at a scale (`5n, 3` → `"0.005"`); handles negatives.
+- `sumDecimals(amounts)` – exact sum at the widest input scale; `"0"` for an empty list.
+- `multiplyDecimal(amount, quantity)` – exact product with a whole count, at the amount's scale.
+- `compareDecimals(a, b)` – value comparison returning -1/0/1, so `"71"` equals `"71.00"`.
+- `zeroDecimal(scale)` – zero written at a scale (`"0.00"`).
+- `padDecimal(text, scale)` – pads a typed value to the currency's places (`"12.5"` → `"12.50"`). It returns the text unchanged if it is not a decimal or has more places than `scale`, so the server's refusal reaches the user.
+- `normalizeAmount(text, locale?)` – reads a locale-formatted typed amount (e.g. Italian `"1.234,50"`) into a plain decimal. Group and decimal marks come from `Intl.NumberFormat(locale).formatToParts`.
+- `boundOf(text, locale?)` – turns a filter box into a non-negative plain decimal, or `undefined` if blank or invalid. It is not padded because a filter has no single currency.
 
-- **`DECIMAL`** (internal) — regex matching an optional sign, digits, optional fraction.
-- **`NON_NEGATIVE_DECIMAL`** (exported) — regex for a non-negative plain decimal; used by `boundOf`.
-- **`partsOf`** (internal) — splits a decimal string into `{ negative, whole, fraction }` or `undefined`.
-- **`isDecimal(text)`** — validates that a string is a plain decimal amount.
-- **`decimalScale(text)`** — returns the number of fraction digits (0 for integers or non-decimals).
-- **`toMinor(text)`** — converts a decimal string to a `BigInt` of minor units.
-- **`fromMinor(minor, scale)`** — writes a `BigInt` back to a decimal string at the given scale.
-- **`sumDecimals(amounts)`** — sums an array of decimal strings exactly; result carries the widest input scale.
-- **`multiplyDecimal(amount, quantity)`** — multiplies an amount by a whole count (unit price × quantity).
-- **`compareDecimals(a, b)`** — value-based comparison so `"71"` ≡ `"71.00"`; returns −1/0/1.
-- **`zeroDecimal(scale)`** — produces `"0"`, `"0.00"`, `"0.000"`, …
-- **`padDecimal(text, scale)`** — pads user input to a currency's scale; leaves text unchanged if it has *more* places than `scale` (preserves server-side rejection).
-- **`normalizeAmount(text, locale?)`** — reads a locale-formatted number (group/decimal marks from `Intl.NumberFormat`) back into a plain decimal. Appends `?` on refusal (group-mark misalignment, extra fraction segments).
-- **`boundOf(text, locale?)`** — extracts a valid non-negative plain decimal from a filter field, or `undefined`. Not padded (a filter has no single currency).
+Internal (not exported): `DECIMAL`, `partsOf`, `toMinorAt` (rescales to a larger scale), `escapeRegExp`.
 
 ## Relationships
-
-- **`src/infrastructure/utils/formatters.ts`** — sibling utility in the same `infrastructure/utils` layer; related via the dependency graph as a consumer of money-related formatting logic.
+`src/infrastructure/utils/formatters.ts` is a graph neighbor. This file does not import it, and the code shown here has no reference to it.
 
 ## Notes
-
-- **No floats, no imports.** The module is self-contained, pure, and has no Vue or runtime dependencies. Scale is carried in the string itself; there is no currency table on the client.
-- **Refusal convention.** `normalizeAmount` signals an unparseable or suspiciously-grouped input by appending `?`. That suffix will always fail the downstream `NON_NEGATIVE_DECIMAL` / `DECIMAL` check, so the field falls through to its normal invalid-state message and nothing is sent to the server.
-- **Locale detection trick.** `normalizeAmount` calls `formatToParts(1_234_567.5)` to discover the active locale's group and decimal marks rather than hard-coding them. The test value is chosen large enough that locales which only group from five digits (e.g. Italian) still emit a group mark.
-- **`padDecimal` vs `boundOf`.** `padDecimal` is for a known-currency input field and *does* pad. `boundOf` is for range filters (no single currency) and intentionally does *not* pad.
-- **`partsOf` fraction typing.** `match[3]` is typed `string` but is `undefined` at runtime when the optional group didn't participate; the code coerces with `?? ''`.
+- Non-decimal input degrades silently in most helpers (`toMinor` gives `0n`, `decimalScale` gives 0), so validate with `isDecimal` first where it matters.
+- `normalizeAmount` signals a refusal by appending `?` to the trimmed input. That string never matches the amount pattern, so the field shows its normal invalid-amount message and nothing is sent. A group mark must be followed by exactly three digits, so Italian `41.50` and English `41,50` are both refused rather than misread. If the input has more than one decimal mark, or the group marks are badly placed, it also refuses. Any other text that does not read as a decimal is returned trimmed and unchanged.
+- `multiplyDecimal` converts `quantity` with `BigInt(quantity)`, which throws for a non-integer number.
+- `toMinorAt` assumes the target scale is at least the text's own scale.

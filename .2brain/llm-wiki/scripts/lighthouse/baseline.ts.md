@@ -1,41 +1,36 @@
 ---
 source: scripts/lighthouse/baseline.ts
-sha256: 7df14315b8be3f547248ba02d8725d26a07646875ad9591d3a04075d440b10a6
-signature: 8b6ef66816f1c6bd10b10e2388338860ba2e5f702e005d16411184ac4aea038c
-generated_at: 2026-11-10T02:42:00.300429+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:42:39.360895+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/lighthouse/baseline.ts
 
 ## Purpose
-
-Defines the Lighthouse timing baseline data model and the **ratchet** function that merges a fresh run into the committed baseline, allowing metrics to only improve (or stay flat). It exists so that performance numbers are tracked as a ratchet over time—improvements are recorded automatically, regressions are silently ignored, and a human commit is the only way to raise a number. Nothing in the baseline gates a build; it is purely a report artifact that forks inherit as data, not a verdict.
+Defines the committed Lighthouse timing baseline and the "ratchet" that updates it. A number is recorded only when it improves, a new case is recorded at its first measurement, and cases no longer declared are dropped. Regressions are ignored, and raising a number is meant to be a person's commit. Nothing here gates (D3): timing is reported, not enforced.
 
 ## Key elements
-
-- **`LIGHTHOUSE_BASELINE_PATH`** – Repo-relative path (`lighthouse-baseline.json`) of the committed baseline file.
-- **`PROPOSED_BASELINE_PATH`** – Path (`reports/lighthouse/lighthouse-baseline.json`) where the runner writes a proposed baseline next to its reports.
-- **`CaseMetrics`** – Interface for per-case medians: `lcp`, `fcp`, `tbt`, `si`, `cls` (ms or unitless) and `performance` (0–100).
-- **`BaselineEnvironment`** – Identifies the measuring machine: `lighthouseVersion`, `chromeVersion`, `benchmarkIndex`.
-- **`LighthouseBaseline`** – Shape of the committed JSON: `generatedAt`, `environment`, and a `cases` map (case id → `CaseMetrics`).
-- **`RatchetResult`** – Return type of `ratchet`: the merged baseline plus `added`, `improved`, and `dropped` lists for human-readable summaries.
-- **`ratchet(current, measured, environment, declared, generatedAt)`** – Core merge logic. For each declared case: new cases are recorded as-is; existing cases adopt lower values for `lcp/fcp/tbt/si/cls` and a higher `performance` score; regressions are discarded. Cases in the old baseline but absent from `declared` are dropped. Returns the updated baseline and a change summary.
-- **`readBaseline(file?)`** – Reads and parses the committed baseline JSON; returns `undefined` if the file does not yet exist.
+- `LIGHTHOUSE_BASELINE_PATH` – `'lighthouse-baseline.json'`, the committed baseline location (relative to the repo root).
+- `PROPOSED_BASELINE_PATH` – `'reports/lighthouse/lighthouse-baseline.json'`, where the runner writes the proposed baseline next to its reports.
+- `CaseMetrics` – per-case medians: `lcp`, `fcp`, `tbt`, `si`, `cls`, `performance` (0–100).
+- `BaselineEnvironment` – `lighthouseVersion`, `chromeVersion`, `benchmarkIndex`, identifying the machine that took the numbers.
+- `LighthouseBaseline` – the file shape: `generatedAt`, `environment`, and `cases` keyed by `<module>/<name>`.
+- `RatchetResult` – `{ baseline, added, improved, dropped }`, used for the printed summary.
+- `ratchet(current, measured, environment, declared, generatedAt)` – builds the next baseline:
+  - Iterates only over `declared` ids that have a measurement.
+  - A case with no previous entry is added as measured.
+  - For existing cases, `lcp`, `fcp`, `tbt`, `si` and `cls` are lowered when the new value is smaller. `performance` is raised when the new value is larger. Each change is listed in `improved` as `case.metric`.
+  - Ids in the previous baseline that are not in `declared` go into `dropped` and are omitted from the new baseline.
+  - `environment` and `generatedAt` always come from the new run.
+- `readBaseline(file?)` – reads and parses the baseline JSON, returning `undefined` if the file does not exist. It does no validation.
 
 ## Relationships
-
-- **`scripts/lighthouse/update-baseline.ts`** – Consumes `ratchet` and `readBaseline` to produce and write the proposed baseline after a run.
-- **`scripts/lighthouse/pull-baseline.ts`** – Uses `LIGHTHOUSE_BASELINE_PATH` to fetch the committed baseline for comparison.
-- **`scripts/lighthouse/evaluate.ts`** – Produces the per-case `CaseMetrics` medians that feed into `ratchet`.
-- **`scripts/lighthouse/summary.ts`** – Reads `RatchetResult` (added/improved/dropped) to render the printed change summary.
-- **`scripts/lighthouse/run.ts`** – Orchestrates the pipeline: evaluate → ratchet → write proposed baseline.
-- **`tests/unit/scripts/lighthouse/baseline.spec.ts`** – Unit-tests `ratchet` and `readBaseline` directly.
-- **`tests/unit/scripts/lighthouse/evaluate.spec.ts`** – Tests the evaluation step that produces the `CaseMetrics` input to the ratchet.
+The neighbor files' contents were not provided, and this file imports only `node:fs`. The source states no relationships beyond the following:
+- Its path constants and the `PROPOSED_BASELINE_PATH` comment (the runner writes the proposed baseline) imply use by the runner and the baseline pull/update scripts (`run.ts`, `pull-baseline.ts`, `update-baseline.ts`). The code does not confirm this.
+- `ratchet` returns a `RatchetResult` meant for a printed summary, which suggests use by `summary.ts`. This is not confirmed by the code.
+- `baseline.spec.ts` presumably tests it.
 
 ## Notes
-
-- The ratchet is **asymmetric**: the `performance` score (0–100, higher-is-better) is handled separately from the five `LOWER_IS_BETTER` metrics. A regression in any metric is simply not recorded; the old value is kept.
-- `PROPOSED_BASELINE_PATH` is exported but **not written by this module**—it is a convention for the runner/`update-baseline.ts` to use. This file only reads the committed path.
-- The `declared` parameter to `ratchet` is the authoritative list of cases that currently exist. Any baseline case not in that list is dropped, so deleting a case file automatically cleans up the baseline on the next ratchet.
-- Numbers are machine-specific (see `BaselineEnvironment`); cross-machine comparison is explicitly discouraged in the module doc comment.
+- A case that is declared but not measured in a run is left out of the new baseline, even if it was recorded before. It is not listed in `dropped` either, because `dropped` only covers ids that are no longer declared.
+- A regression never changes the recorded value. The recorded number only ever improves.
+- The `environment` is overwritten on every run, but the per-case numbers are kept from earlier runs. Baselines from different machines are therefore mixed, even though the environment type notes that timings from different machines are not comparable.

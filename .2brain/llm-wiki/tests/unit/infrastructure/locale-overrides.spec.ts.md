@@ -1,37 +1,49 @@
 ---
 source: tests/unit/infrastructure/locale-overrides.spec.ts
-sha256: 10253eda15561e66dbd2bad70574e0fdd9c823f44b8bdfbbfe57c982fd8dc13b
-signature: 810523570ae620f56911fa8918777e8b9660285a121be1775df608c97b37f597
-generated_at: 2026-11-10T08:01:20.888307+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:21:54.860294+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/locale-overrides.spec.ts
 
 ## Purpose
-
-Unit tests for `src/infrastructure/locale-overrides.ts`, the runtime locale-discovery and message-override tier. Every test defends two invariants: (1) **no function here may be load-bearing** — the bundled `src/locales/*.json` is the floor and every call must resolve (never reject) so the app remains fully usable when the API is unreachable or silent; (2) **the merge is deep and per-key** — a shallow merge would silently delete sibling keys under an edited group, the most likely real-world regression this tier could ship with.
+Vitest unit tests for `src/infrastructure/locale-overrides.ts`, which handles runtime locale discovery and an override tier layered on the bundled `src/locales/*.json`. The tests defend two properties. First, none of this is load-bearing: every function must resolve and never reject, and the app must work when they all return nothing. Second, overrides win per key and the merge is deep, so one edited string can't wipe its siblings.
 
 ## Key elements
-
-- **`fetchRemoteLocales`** — returns the list of active language tags the API reports; filters out deactivated/`static`-only rows, keeps half-usable (single-app) languages, drops rows with empty `apps`, and resolves `[]` on network failure or missing endpoint. Must complete within ≤ 2 s (boot-blocking read awaited in `main.ts`).
-- **`fetchLocaleOverrides`** — returns the edited message dictionary for one locale (calls `getLocaleMessages` with `app: 'demo-fe'`); resolves `{}` on network failure or 404/undefined response.
-- **`mergeRemoteLocales`** — mutates the shared `supportedLanguages` array: adds API-offered languages not yet bundled, removes bundled languages the shop has deactivated, and is idempotent (no duplicates on repeated calls).
-- **`isDraftLanguage`** — checks whether a given tag is a draft language visible to staff but not to visitors.
-- **`withLocaleOverrides`** / **`refreshRunningLocale`** — runtime helpers for applying overrides to the live i18n instance and refreshing the currently active locale.
-- **`capability(tag, apps?, opts?)`** — local helper that builds a single `GET /locales` row (tag, `apps`, `active`, `source`, etc.) without running the Orval schema, allowing off-contract edge cases (e.g. `apps: []`).
-- **`manifest(withDraft)`** — wraps a full `ListLocalesResponse` body via `contractResponse` so the fixture is schema-validated.
-- **`getLocalesMock` / `getLocaleMessagesMock`** — untyped `vi.fn()` stubs injected into a `vi.mock('@api')` that preserves the real generated const objects via `importOriginal` while replacing only the two network calls.
+- **Mocks**: `getLocalesMock` and `getLocaleMessagesMock` are untyped `vi.fn()`s that stand in for the network calls. A fake source built with `registerFakeSource()` wraps them and is registered through `registerLocaleOverrides`. Calls to `listLocales` receive `{ timeout }`, and `getLocaleMessages(locale, app)` unwraps `response.messages`.
+- **Dynamic imports (after the mocks are set up)**:
+  - `fetchRemoteLocales`, `fetchLocaleOverrides`, `mergeRemoteLocales`, `isDraftLanguage`, `withLocaleOverrides`, `refreshRunningLocale` and `registerLocaleOverrides` come from `src/infrastructure/locale-overrides.ts` (imported as `@/infrastructure/locale-overrides.ts`).
+  - `i18n` and `supportedLanguages` come from `@/i18n`.
+  - `logger` comes from `src/infrastructure/utils/logger.ts` (imported as `@/infrastructure/utils/logger.ts`).
+- **`capability(tag, apps, {active, source})`**: builds a `GET /locales` capability row. The defaults are apps `['demo-be','demo-fe']`, `active: true` and `source: 'both'`.
+- **`manifest(withDraft)`**: builds a `ListLocalesResponse` that contains `en`, plus the draft language `es` when `withDraft` is true.
+- **`answeredWith(status)`**: builds a rejection shaped `{ status, errors: [] }`.
+- **`beforeEach`/`afterEach`**:
+  - `beforeEach` clears the mocks, spies on `logger.warn` (the spy is `warned`), registers the fake source, and snapshots `supportedLanguages`. It defaults the manifest to `en` and `it`, and the messages to `{ greeting: 'Ciao' }`.
+  - `afterEach` restores `supportedLanguages` from the snapshot.
+- **`describe('fetchRemoteLocales')`**:
+  - It returns the tags the API reports.
+  - It keeps a language that is downloadable only, answerable only, or both.
+  - It drops a deployed language the deployment switched off (`static`, inactive).
+  - It keeps a switched-off language that staff can preview (`both`).
+  - It drops a language with an empty `apps` list.
+  - On an unreachable API it returns `[]` and warns on every call.
+  - On a 404 it returns `[]` quietly.
+  - It uses a boot-specific timeout of at most 2000ms.
+  - It returns `[]` when the endpoint isn't implemented (the mock resolves `undefined`).
+- **`describe('with no registered source')`**: after `registerLocaleOverrides(undefined)`, `fetchRemoteLocales` returns `[]` and `fetchLocaleOverrides` returns `{}`. Neither makes any API call.
+- **`describe('fetchLocaleOverrides')`**: the visible cases check these behaviors.
+  - It returns the edited messages and requests them for app `demo-fe`.
+  - On failure it returns `{}` and warns with the language tag and the error.
+  - On a 404 it returns `{}` quietly.
+  - The rest of the file isn't shown in the prompt.
 
 ## Relationships
-
-- **`tests/support/unit/orval-fixture-schema.ts`** — supplies `contractResponse`, which validates a fixture body against the Orval-generated schema before returning it. Every happy-path fixture in this spec (`manifest(...)`, the `beforeEach` defaults) passes through `contractResponse` so the SUT receives a contract-conformant envelope; the one deliberate exception is the `apps: []` test, which bypasses it to simulate a broken counterpart.
+- Imports `contractResponse` from `tests/support/unit/orval-fixture-schema.ts`. It uses it with the generated `@api/schemas` (`ListLocalesResponse`, `GetLocaleMessagesResponse`) to build fixtures that match the API contract.
+- Fixtures that deliberately break the contract, such as `apps: []` and the `undefined` response, bypass `contractResponse`.
 
 ## Notes
-
-- Mocks are **deliberately untyped** (`vi.fn()` with no generic). They return partial fixture shapes that the real generated envelope types would reject; the looseness is intentional. ESLint suppressions document this.
-- `supportedLanguages` is **shared module state** (the same array the running app mutates). The test must snapshot it in `beforeEach` and splice-back in `afterEach`; forgetting the restore leaks state into other spec files in the same worker.
-- The `apps: []` test **intentionally bypasses `contractResponse`** (the schema enforces `minItems: 1`) to simulate a broken counterpart — it tests the SUT's defensive filtering, not schema compliance.
-- `fetchRemoteLocales` is **boot-blocking** (`main.ts` awaits it before mounting). The timeout assertion (`≤ 2000 ms`) guards against a regression to the client's default 10 s timeout stalling first paint.
-- The `@api` mock uses `importOriginal` to keep generated const objects (e.g. enum values) available for comparison inside the SUT while replacing only the two async network functions.
-- All "failure" paths assert `.resolves` (never `.rejects`): the contract is that these functions degrade to the bundled floor, not surface errors to the caller.
+- The `// requires-module: locales` header ties the spec to the optional `locales` module. That module registers the real source, and this file replaces it with a fake at the network boundary.
+- The mocks are imported before the code under test because the helpers are loaded with top-level `await import(...)`.
+- `supportedLanguages` is shared app-wide module state, so each test restores it.
+- A 404 is treated as "not supported or nothing edited" and logs nothing. Other failures log a warning each time, so a persistent outage stays visible.

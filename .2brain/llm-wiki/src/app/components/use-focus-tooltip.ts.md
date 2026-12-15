@@ -1,31 +1,29 @@
 ---
 source: src/app/components/use-focus-tooltip.ts
-sha256: 46f97718fb82e90204ac140374e9c9f152e613350fb2c3bb4cbbe5b70dd853d3
-signature: 40e7680996f4c20743ca7c85dd11164c235a8dc394c9caa7f669edc43be91357
-generated_at: 2026-11-10T02:53:47.199651+00:00
-model: ollama:qwen3.8:27b
+source_sha256: cb87d403c85fa418671a049a26c29bc3a9fda38e9d5715e9069cda439fe43d2d
+context_sha256: daf244baab6a3db989b24c19d684c3b9a792d1a7b615976d44fece7de1ff3797
+generated_at: 2026-12-14T09:50:13.582450+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/components/use-focus-tooltip.ts
 
 ## Purpose
-
-A small Vue composable that replaces Vuetify's built-in `open-on-focus` wiring for nav-button tooltips, giving the caller an explicit open state and two listeners. It exists because Vuetify's default focus handling has a 50 ms reopen lock and a synchronous close that creates a keyboard trap; both are problems here. Shared by the two nav-button components so they behave identically.
+A Vue composable that manages the open state of a nav button's tooltip using keyboard focus, instead of `v-tooltip`'s built-in `open-on-focus`. It is shared by the icon button and the pinned button, which differ in content but not in tooltip behavior.
 
 ## Key elements
-
-- **`FocusTooltip` (interface)** — the shape the composable returns: `tooltipOpen` (bind to `v-tooltip`'s `v-model`), `canHover` (bind to `open-on-hover`), `openTooltipOnRealFocus`, and `closeTooltip`.
-- **`useFocusTooltip()` (exported composable)** — creates the `tooltipOpen` ref, reads the `(hover: hover)` media query via `useMediaQuery`, and returns the two listeners.
-  - `openTooltipOnRealFocus` — opens the tooltip only if `event.target.matches(':focus-visible')`, replicating Vuetify's check without its reopen lock.
-  - `closeTooltip` — defers `tooltipOpen = false` by one macrotask (`setTimeout 0`) so focus has already moved to the next element before the overlay closes; prevents Vuetify from pulling focus back (keyboard trap).
-- **`canHover`** — `Readonly<Ref<boolean>>` sourced from `useMediaQuery('(hover: hover)')`; used to gate `open-on-hover` so tap-triggered compatibility mouse events on touch devices don't leave a stuck tooltip.
+- **`useFocusTooltip()`**: returns a `FocusTooltip` object.
+- **`FocusTooltip`** (interface):
+  - `tooltipOpen: Ref<boolean>`: bind to the `v-tooltip`'s `v-model`.
+  - `canHover: Readonly<Ref<boolean>>`: bind to `open-on-hover`. It comes from `useMediaQuery('(hover: hover)')`.
+  - `openTooltipOnRealFocus(event)`: `focus` listener. It sets `tooltipOpen` to `true` only if the event target is an `Element` matching `:focus-visible`.
+  - `closeTooltip()`: `blur` listener. It sets `tooltipOpen` to `false` inside a `setTimeout` of 0.
 
 ## Relationships
-
-- **`AppNavIconButton.vue`** and **`AppNavPinnedButton.vue`** are the two consumers. They differ in *what* the tooltip displays but both bind `tooltipOpen` to `v-tooltip`'s `v-model`, `canHover` to `open-on-hover`, and the two listeners to their `focus`/`blur` events.
+- Used by `AppNavIconButton.vue` and `AppNavPinnedButton.vue`, which share this tooltip behavior.
 
 ## Notes
-
-- The `setTimeout(0)` in `closeTooltip` is load-bearing, not cosmetic. A synchronous close while `document.activeElement` is `<body>` causes Vuetify's overlay to re-focus the activator, trapping the keyboard. One task later focus has already moved on.
-- `canHover` is exposed as `Readonly<Ref<boolean>>`; treat it as input-only in the consuming component.
-- The composable intentionally does **not** track mouse hover state itself — hover is still delegated to Vuetify's `open-on-hover`, which is simply disabled on touch via `canHover`.
+- **Hover only where the device can hover.** A tap fires compatibility mouse events. On a touch screen, a hover-opened tooltip would stay over the menu the tap just opened.
+- **The close is deferred on purpose.** During a `blur` event `document.activeElement` is the body. If Vuetify's overlay closes then, it returns focus to its activator, which traps keyboard focus on the button. Closing one task later lets focus reach its next stop first, so the overlay leaves it alone.
+- **Opening skips Vuetify's 50 ms "reopen lock".** Its own `open-on-focus` keeps that lock after the last close, and it would drop a Tab-away then Shift+Tab-back that happens inside the window. This is routine under e2e CPU contention. The `:focus-visible` check mirrors Vuetify's own.
+- The pending close timeout is not cancelled. The code does nothing to cancel it if focus returns before it fires.

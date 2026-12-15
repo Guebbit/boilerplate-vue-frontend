@@ -1,36 +1,34 @@
 ---
 source: tests/support/unit/expect-warning.ts
-sha256: d80af53f63ceb117395a0fd0a2307e61c0855068f6e6623de30813c394b3bc65
-signature: dec74d9854fcb68afb67015216345c94504ddcb97afc882bcfe609c1846495cb
-generated_at: 2026-11-10T07:40:58.101403+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5aee0836c589b5b1f0289f616dec7149f57b4a1ec9bb6e01aa71ba15f068a76f
+context_sha256: 1b917e0c89cee17669dd6ab37f84fe48ff751be49f58c8e472b2ec33a53f297e
+generated_at: 2026-12-14T12:03:26.549020+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/unit/expect-warning.ts
 
 ## Purpose
-
-Test-support utility that turns unannounced `[Vue warn]` messages into test failures. It wraps `console.warn` and `console.error` for the duration of each test, records any Vue-prefixed warning, and at teardown fails the test if a warning fired without being declared or a declared warning never fired. This prevents green runs from silently hiding Vue/Vuetify deprecation warnings.
+Makes a `[Vue warn]` fail the test that caused it, unless the test declared that it expects one. Vue and Vuetify report misuse as console warnings, which a green run would otherwise hide. The watcher is started and finished around every test by `setup.ts`, and specs interact with it only through `expectWarning`.
 
 ## Key elements
-
-- **`WarningMatcher`** (`string | RegExp`) — the shape of a declared warning: a substring or a pattern.
-- **`ConsoleTarget`** — `Pick<Console, 'warn' | 'error'>`, the minimal console surface the watcher needs; also the injection point for fakes in unit tests.
-- **`createWarningWatcher(target)`** — factory returning `{ start, expect, finish }`. `start` resets state and wraps the two console methods; `expect` records a matcher; `finish` restores originals and throws if there are unexpected warnings or unfired declarations.
-- **`warnings`** — singleton instance bound to the real `console`, used by the test runner.
-- **`expectWarning(matcher)`** — the public API a spec calls to declare "this test is expected to trigger this Vue warning."
-- **`matches(matcher, warning)`** — internal helper: substring check for strings, `.test()` for regexps.
+- `WarningMatcher` – type: a substring (`string`) or a `RegExp` that a declared warning is matched against.
+- `ConsoleTarget` – type: `Pick<Console, 'warn' | 'error'>`, the two console methods Vue warnings arrive through.
+- `createWarningWatcher(target)` – factory that returns `{ start, expect, finish }` for one console. The target is a parameter so the watcher can be tested against a fake.
+  - `start()` resets the seen and declared lists, saves the original `warn` and `error`, and wraps both. The wrappers record any call whose first argument is a string starting with `[Vue warn]`, then pass the call to the original so it still prints.
+  - `expect(matcher)` declares an expected warning.
+  - `finish()` restores the original console methods, then throws one `Error` if any seen warning matched no declaration (`Unexpected Vue warning: …`) or any declaration matched no warning (`Declared Vue warning never fired: …`).
+- `warnings` – the single watcher instance, bound to the global `console`, that `setup.ts` runs around every test.
+- `expectWarning(matcher)` – the public API for specs. It declares that the running test makes Vue warn. The warning must fire, so a stale declaration fails the test.
 
 ## Relationships
-
-- **`tests/support/unit/setup.ts`** — imports the `warnings` singleton and manages its lifecycle around every test, making the watcher active for the entire suite.
-- **`tests/unit/support/expect-warning.spec.ts`** — unit-tests `createWarningWatcher` against a fake `ConsoleTarget` to verify wrap/restore and match logic.
-- **`src/modules/notifications/tests/notifications-bell.spec.ts`** — consumer; calls `expectWarning(...)` to acknowledge Vue warnings emitted by the notification-bell component.
-- **`tests/unit/ui/use-media-query.spec.ts`** — consumer; calls `expectWarning(...)` for warnings raised by the media-query composable.
+- `tests/support/unit/setup.ts` drives the shared `warnings` watcher (`start` before and `finish` after each test).
+- `tests/unit/support/expect-warning.spec.ts` tests this module.
+- `src/modules/notes/tests/provided.spec.ts` and `tests/unit/ui/use-media-query.spec.ts` are specs in the neighbor graph that depend on it, so they presumably declare expected warnings with `expectWarning`.
 
 ## Notes
-
-- Only messages whose first `console` argument is a string starting with `[Vue warn]` are recorded. The app's own logger writing to `console.warn`/`error` is intentionally ignored, as are `[intlify]` messages.
-- `@vue/reactivity` bypasses Vue's `warnHandler` and writes straight to the console, so wrapping the console methods (rather than setting `warnHandler`) is the correct interception point.
-- The check is bidirectional: a declared warning that never fires also fails the test (`unfired` list), catching stale declarations after refactors.
-- `finish` restores the original methods before evaluating, so a failure in `finish` itself won't leave the console wrapped.
+- Only the `[Vue warn]` prefix counts. Other `console.warn`/`console.error` output is ignored, because the app's logger writes there and error-path specs would otherwise fail for doing their job. `[intlify]` messages are also excluded.
+- Console methods are wrapped, not just a Vue `warnHandler`, because `@vue/reactivity` warns straight to the console.
+- Only the first console argument is inspected, and only if it is a string.
+- A matcher is satisfied by any number of matching warnings. Several identical warnings need only one declaration.
+- Call `expectWarning` inside the test or its `beforeEach`. Declarations are cleared on every `start()`.

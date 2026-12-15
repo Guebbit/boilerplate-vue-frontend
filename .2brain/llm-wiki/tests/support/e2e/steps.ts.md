@@ -1,44 +1,52 @@
 ---
 source: tests/support/e2e/steps.ts
-sha256: 8075b773735203eb44dd864d97b56e16a09c9e3024b769f036a6cc6659e9e4d1
-signature: 33d725d3bb0bd062e78e7bfe83bb413fc7c0f4aa53b3e97239b3574954db4e28
-generated_at: 2026-11-10T07:35:58.578940+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 0641346c821462c33498ac927889f995cad8ee3e5bf183550231b7c500e4c01d
+context_sha256: 12ac41032147d97c561cae04c2a5e624f007f0d45c6a94f9760e418162c09935
+generated_at: 2026-12-14T12:00:14.184286+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/e2e/steps.ts
 
 ## Purpose
-
-Shared E2E step functions for Cypress journey specs. Contains plain `cy`-based helpers that multiple stories perform identically—reading money from the screen, driving the storefront cart flow, filling auth/address forms, placing checkouts via API, and polling for eventually-consistent side effects. Deliberately not custom commands, so a spec's call site makes the action explicit.
+A shared library of Cypress step helpers that several end-to-end journeys use identically: signing up, signing in, reading audit rows, solving the human check, and similar. They are plain functions over `cy`, not custom commands, so a journey's code shows what it is driving. A story's own steps stay in its spec. Only steps that two or more stories perform the same way live here.
 
 ## Key elements
-
-- **`centsOf` / `shouldShowCents`** — Read a `data-test` selector as cents (one-shot) or retry until a check passes (for debounced totals).
-- **`openProductCard` / `searchAndOpenProduct`** — Open a seeded product's card by guarantee name; the latter types the product's own title into the filter box first.
-- **`addOpenProductToCart`** — Clicks "add to cart" and waits on a `POST /cart/items` intercept. Uses a module-level counter to generate a unique alias per call (re-registered aliases would yield the first completed request).
-- **`shipTheOpenGroup`** — Opens the ship-items dialog, types a tracking code if given, submits, and asserts the dialog closed.
-- **`fillAddressDialog`** — Fills the five text inputs by positional index (no `data-test` per input) and handles the `v-autocomplete` country field.
-- **`fillSignupForm` / `signUp`** — Fill and submit the signup form; `signUp` visits `/en/signup` first.
-- **`submitLoginForm` / `signInWith`** — Fill and submit the login form; `signInWith` is for non-seeded (journey-created) accounts.
-- **`refuseALogin`** — Fires a wrong-password `POST /account/login` to seed an audit incident for operator-trail assertions.
-- **`addToCartFromStorefront`** — Full shopper flow: navigate to products, filter by category or search, open card, add to cart.
-- **`checkoutAs`** — Reads `GET /cart` for the current total, then `POST /cart/checkout` with that `expectedTotal`.
-- **`idFromLocation` / `orderNumberShown`** — Extract the order ID from the URL or the display number from the DOM.
-- **`eventually`** — Polls a read up to 20 times (500 ms apart) until a predicate is satisfied; yields the last read regardless.
-- **`GUEST_CART_KEY` / `GUEST_MERGE_ATTEMPT_KEY`** — `localStorage` keys for the guest cart and its merge attempt.
-- **Re-exports** — `cents` and `sumCents` from `scripts/e2e/cents.ts`.
+- **Account flows**
+  - `signUp(email, password)` visits `/en/signup`, calls `fillSignupForm`, and expects `#home-page`. The user is left signed in and unverified.
+  - `fillSignupForm` fills the signup form already on screen. It ticks the required terms checkbox, not the optional analytics one.
+  - `signInWith(email, password)` visits `/en/login` and calls `submitLoginForm`. Use it for accounts a journey created itself. `cy.loginAs` covers seeded accounts.
+  - `submitLoginForm` fills and submits the login form already on screen, then waits for the URL to leave `/login`.
+  - `refuseALogin()` posts a wrong password for the demo `user` account directly to `/account/login`. This creates an audit incident for the operator trail to show.
+- **Polling**
+  - `eventually(read, isDone, attemptsLeft = 20)` re-reads every 500 ms until `isDone` passes. It yields the last read either way, so the caller's own assertion reports the final state.
+  - `carriesAnotherLink(known)` is a predicate over `MailedEmail`. It is true when the mail has a `linkUrl: ` line different from `known`.
+- **Staff lists**
+  - `listedIds()` yields the row ids parsed from the `[data-test=row-view]` hrefs.
+  - `submitSearch()` and `resetSearch()` click search or reset, then wait for the network to settle.
+- **Antibot and admin**
+  - `solveHumanCheck()` ticks the altcha widget (`force: true`) and waits for `data-state=verified`.
+  - `adminMenuLinks()` opens the admin menu, yields its link hrefs, and closes it with Esc.
+  - `isTurnedBack(path)` asserts that the router redirects to `/en` with a `.v-alert` notice.
+- **API and downloads**
+  - `refusedWith(device, method, path, body, status, code?)` makes a call as a second device through `requestAsDevice`. It asserts the HTTP status and, optionally, `errors[0].code`.
+  - `servedFileName(header)` extracts the filename from a `content-disposition` header using the `content-disposition` package.
+- **Audit**
+  - `AuditRowLike` is the audit row shape the history journeys read.
+  - `auditRowsFor(targetId)` reads the admin audit API (`GET /audit?target=…&pageSize=100`) as the `admin` role and yields the items.
+  - `auditHas(targetId, action)` polls through `eventually` until a row with that `action` exists.
 
 ## Relationships
-
-- **Imports** `cents` / `sumCents` from `scripts/e2e/cents.ts`, `mailAbout` from `scripts/e2e/mail-filters.ts`, and the `MailedEmail` type from `scripts/e2e/mail-message.ts`.
-- **Imports** `requestAsDevice`, `Device`, `DeviceResponse` from `./harness` (local).
-- **Consumed by** the journey specs (`ac11`, `ac12`, `ac13`, `ac14`, `ac15`, `ac16`, `ac18`, `ac20`), `commerce.cy.ts`, and the a11y spec in `src/modules/observability/tests/e2e/a11y.cy.ts`.
+- **Imports**
+  - `./harness` supplies `requestAsDevice`, `Device`, and `DeviceResponse`.
+  - `scripts/e2e/mail-message` supplies the `MailedEmail` type.
+- **Consumers**
+  - The journey specs among the neighbors (ac5, ac6, ac13, ac14, ac16, ac18, ac20, ac21, at10) use these steps. `ac18` is the antibot journey and uses `solveHumanCheck`.
+  - The webhooks, a11y, and harness specs, and `scripts/e2e/device-session.ts` and `scripts/lighthouse/evaluate.ts`, are also linked in the dependency graph.
 
 ## Notes
-
-- Functions are intentionally **not** registered as `Cypress.Commands`; the file's own doc comment explains this is so a spec reads `addToCart('product.rich')` rather than an opaque command name.
-- `addToCartFromStorefront` requires the caller to already be on a page with the app bar (it does not visit first).
-- The address dialog's five text inputs carry **no** `data-test` attributes because the dialog is shared with the profile page; they are addressed by `input` tag and positional index.
-- The storefront search box filters **only on submit** (Enter); typing alone does not narrow the list.
-- `eventually` yields the last read even on timeout so the caller's own assertion reports the final observed state.
+- `submitSearch` and `resetSearch` need network tracking to have been set up before the visit.
+- `solveHumanCheck` only applies to the antibot run. Other runs have no human check to solve.
+- `eventually` exists because some consequences, such as refunds and audit writes, arrive through events after the request that caused them.
+- Selectors rely on `data-test` attributes and a few ids (`#home-page`, `#signup-page`).
+- The paths are hard-coded to the `/en` locale.

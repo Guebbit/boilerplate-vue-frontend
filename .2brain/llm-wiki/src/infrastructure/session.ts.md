@@ -1,43 +1,49 @@
 ---
 source: src/infrastructure/session.ts
-sha256: 5600b3936100c3ab5094a35d56d7e1fc69d7eee0ea65c78ffab9bca89c4e40b9
-signature: 244f3e7ee832c1180d4096c2a0d1732abf4711a8d941c6d9dfb73749c191990d
-generated_at: 2026-11-10T03:10:00.822856+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 276237b4a0c5ddfff78a6b398a8c99353e2e24336659b18fb82c444b8ff9487a
+context_sha256: 96796b21dfb2efa9cbf76092c1647e1ea8b42903b13fd469d758a8928232b6ff
+generated_at: 2026-12-14T10:00:45.844809+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/session.ts
 
 ## Purpose
-
-Pinia setup store that gates the entire application: it holds the session credential (in-memory JWT in `jwt` mode, a boolean flag over an HttpOnly cookie in `cookie` mode), a minimal viewer projection, and the two CASL ability scopes every screen is gated on. It also owns idle-timeout tracking, cross-tab logout broadcast, and the "remember me" cookie lifecycle. The step-up re-proof, verification-mail resend, and language preference live in sibling files and share no state with this store.
+Pinia store holding the minimal "who is signed in" projection for the app shell, plus the two CASL abilities (tenant and platform) that screens are gated on. It also defines the `SessionCredential` contract that a module implements to prove a session. How a session is proven (token, cookie, refresh, idle, sign-out) lives in that module, not here. With no credential registered, the app is a guest everywhere.
 
 ## Key elements
-
-- **`useSessionStore`** — the setup store (`defineStore('session', …)`). Exposes all state, computeds, and actions for the session/viewer pair.
-- **`SessionViewer`** (interface) — minimal projection `{ id, email, role?, imageUrl?, thumbnailUrl?, verified? }` the shell and route guards need. Deliberately not the domain `User`.
-- **`SessionAbility`** (type) — `MongoAbility<[PermissionAction, PermissionSubject]>`, narrowing CASL to the backend's closed action/subject lists.
-- **`isAuth`** (computed) — `hasSession && Boolean(viewer)`. A restored-but-unidentified session is *not* treated as authenticated.
-- **`hasSession`** (computed) — `Boolean(accessToken) || cookieSession`.
-- **`sessionEpoch`** (ref) — bumped on every `clearSession`; a refresh continuation that captured a stale epoch is dropped, preventing a late-resolving refresh from re-authenticating after logout.
-- **`expiredSignal`** (ref) — bumped only on a definitive 401/403 from the refresh endpoint (never on explicit logout); `LayoutDefault.vue` watches it to toast + redirect.
-- **`idle`** (ref) — `{ timeoutMs, lastActiveAt }` for the staff idle clock; `undefined` for shoppers.
-- **`isDefinitiveAuthFailure`** — classifies an axios rejection as a dead-session signal (401/403) vs. a transient network/5xx error. Handles both the raw AxiosError shape and the API envelope shape.
-- **`unpackAbilityRules`** — converts the packed `PackedRules` wire shape into CASL `RawRuleOf<SessionAbility>[]` via `unpackRules`, with a single named cast at the boundary.
-- **`applyRememberChoice`** — sets or deletes the `rememberMe` JS cookie based on the login's "remember me" choice; `Secure` follows `location.protocol`.
-- **`sessionChannel`** — `BroadcastChannel('session')` for cross-tab logout; `undefined` in environments without it (graceful degradation).
-- **Re-exports** — `ActionOn`, `PermissionAction`, `PermissionSubject` from `@api/permission-vocabulary`.
+- **`SessionCredential`** (interface): what a sign-in module declares as `AppModule.session`. Members:
+  - `authorize(headers)`: puts the credential on outgoing request headers.
+  - `hasSession()`: whether a session is held.
+  - `restore()`: rehydrates the session and loads the viewer. The route guard calls it on every navigation, so it must be cheap once the session is known.
+  - `onUnauthorized(error, body)`: handles a 401 (refresh and replay, end the session, or reject), and also a 403 that may mean the rules changed.
+  - `noteActivity()`: records that this tab made a request the server counts as the person acting.
+  - `persistLocale?(locale)`: optional. Saves the visitor's language to their account.
+- **`registerSessionCredential(credential?)`**: sets the single module-level `shallowRef` credential. It is called once at boot by the composition root, before the interceptors are installed. Specs register their own.
+- **`sessionCredential()`**: returns the registered credential, or `undefined`.
+- **`PackedAbilities`** (interface): the shape of an abilities answer. It has `tenant` and `platform` packed rule lists, `grantableRoles`, and `secondFactorRequired`.
+- **`SessionViewer`** (interface): `{ id, email, role?, imageUrl?, thumbnailUrl?, verified? }`. It is deliberately smaller than the domain `User`, which lives in `src/modules/account`.
+- **`useSessionStore`** (Pinia setup store, id `session`). Visible state:
+  - `viewer`
+  - `hasSession` (computed from the registered credential, `false` if none)
+  - `isAuth` (`hasSession && Boolean(viewer)`)
+  - `expiredSignal` (bumped only when a session dies on its own, not on explicit sign-out)
+  - `abilitiesSignal` (bumped when new rules land on a live session)
+  - `tenantAbility` and `platformAbility` (`shallowRef` CASL `MongoAbility`, empty by default)
+  - the grantable-roles state, which starts after `platformAbility`. The rest of the store is beyond what this page covers.
+- **Re-exported types**: `ActionOn`, `PermissionAction`, `PermissionSubject` from `@api/permission-vocabulary`.
+- **`unpackAbilityRules`** (module-private): casts the loose `unknown[][]` packed rules to CASL's `PackRule` and calls `unpackRules`.
 
 ## Relationships
-
-No graph neighbors are registered for this file.
+- Documented in `docs/reference/src-infrastructure.md`, the reference page for this layer.
 
 ## Notes
-
-- **`isAuth` is conjunctive, not disjunctive.** A session with no viewer (restored but not yet identified) must *not* be read as authenticated; guards rely on this.
-- **Mode defaults to `jwt`.** Until `loadSessionMode` resolves, `mode` is `undefined` and every branch treats it as `jwt`.
-- **`verified` is optional on `SessionViewer`.** Every real projection sets it, but the field is widened to optional so other modules' test doubles don't need to fabricate a value. `!viewer.verified` reads a missing value as unverified — the fail-safe direction.
-- **`role` is a render-only hint.** Route guards read it to decide what to *show*; the server re-evaluates every request, so a client that faked `role: 'admin'` would still be refused.
-- **`manage` action is intentionally absent** from the generated permission vocabulary — no key declares it and no wildcard expands into one, so any `can('manage', …)` always returns false.
-- **Cross-tab logout is best-effort.** If `BroadcastChannel` is unavailable, sync degrades silently; there is no retry or polyfill path.
-- **The `rememberMe` cookie is the only JS-written session cookie.** The refresh token itself is HttpOnly and never touches `document.cookie`.
+- `isAuth` requires both a session and a viewer. A restored but not-yet-identified session must not read as authenticated.
+- The abilities are for rendering only and have no authority. The server re-evaluates every request. An empty ability is the least-privileged answer, so a slow or failed fetch greys things out rather than opening them.
+- Abilities are `shallowRef` because Vue's deep proxy throws on CASL's frozen rule arrays. They are replaced wholesale rather than mutated.
+- `manage` is intentionally absent from `PermissionAction`, so asking for it always answers no.
+- `verified` is optional so test doubles need not set it. A missing value reads as unverified, which is the fail-safe direction.
+- `registeredCredential` is a `shallowRef`, so `hasSession` reacts to a later registration.
+- The `SessionCredential` interface is declared here rather than in the kernel because the interceptors and step-up are infrastructure, which may not import the kernel.
+- Per the file's comments, `LayoutDefault.vue` watches `expiredSignal` (toast and redirect to login) and `abilitiesSignal` (re-check the current page). Route guards read `viewer.role`, and `AppVerificationBanner` reads `viewer.verified`.
+- Security background is in `docs/understand/security.md`, and the layer split is in `docs/understand/layers.md`.

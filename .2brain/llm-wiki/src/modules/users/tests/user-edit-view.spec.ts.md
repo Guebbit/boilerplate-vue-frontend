@@ -1,39 +1,49 @@
 ---
 source: src/modules/users/tests/user-edit-view.spec.ts
-sha256: 19be4a5c7a269c2fb3ed0d7a307ced108114483bd1de093b88dd06f1dad553a9
-signature: 7872d1a8bc9bc6ba318d6d44897ff10a344bdb9970bd1843a3239b1c9e99fd0b
-generated_at: 2026-11-10T06:08:45.536561+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a7dbd0d7f81edc9e340179071ae859ef68766154381ae7464b6d39efda4a9b6b
+context_sha256: accad2779842dff10b38e38c71723b02cda8ada0216b3c169cc9c16f4478f1e5
+generated_at: 2026-12-14T11:16:11.775906+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/tests/user-edit-view.spec.ts
 
 ## Purpose
-
-Vitest suite that mounts the real `UserEdit.vue` page against a real memory-history router and verifies the PATCH/role-door request sequence the admin triggers when editing a user. It guards the contract shape of every outgoing mutation (via Zod `strictObject` schemas) and the confirm-gate flow that separates profile saves from role changes.
+Vitest suite that mounts the real admin `UserEdit` page against a real memory-history router and a mocked HTTP transport. It checks that the role is never part of the profile `PATCH`. A role change goes to its own endpoint only after the admin confirms, and a deactivation goes through a similar confirm gate. `UserAccessDialog` is stubbed here, and its own picker and confirm behaviour is tested in `user-access-dialog.spec.ts`.
 
 ## Key elements
-
-- **`mockTransport()`** — Re-wires `orvalMutator` so GETs (and role-door POSTs) resolve with `loadedUser` and everything else resolves with no body. Reset per test via `beforeEach`.
-- **`lastPatchBody()`** — Inspects the `orvalMutator` call log to extract the most recent PATCH payload.
-- **`mountPage()`** — Mounts `UserEdit` with props `{ id: 'u1' }`, the real router, Vuetify, i18n, and a `UserAccessDialog` stub.
-- **`contractRequest(schema, body)`** — Validates a payload against the API's Zod schema and returns the parsed object; used in assertions to prove the body is a shape the real endpoint accepts (catches stray keys, `minLength`, pattern violations that a plain `toEqual` would miss).
-- **`emitOn(component, event, payload)`** — Helper (from `mounted-vm.ts`) that emits a Vuetify component's custom event directly, bypassing the need to click through a real menu.
-- **Test cases** cover: profile-only save (no role, no dialog); omitting unset optional fields; clearing phone/website/locale to `null`; role change gated behind `UserAccessDialog` confirm; combined profile + role save (PATCH then role door); dialog cancel (no writes); and (truncated) additional role/deactivation scenarios.
+- `wireModulesIntoCore()`: called at module load to register the modules with the core.
+- `vi.mock('@/infrastructure/http')`: replaces the module with a bare `orvalMutator` mock.
+- `router`: a memory-history router with `/:locale` mounting `collectModuleRoutes(enabledModules)` as children.
+- `LOADED_USER` / `USER_WITH_CONTACT`: the fixture users. `LOADED_USER` is `u1`/`ada`, role `customer`, with `ALL_USER_ACTIONS`. `USER_WITH_CONTACT` adds phone, website and locale.
+- `loadedUser`: a mutable variable that selects which record `GET` returns. It is reset in `beforeEach`.
+- `mockTransport()`: makes `orvalMutator` answer every call through `parseOrvalFixture` with `loadedUser`. `DELETE` gets no body.
+- `lastPatchBody()`: returns the body of the first recorded `PATCH` call, or `undefined` if there was none.
+- `mountPage()`: mounts `UserEdit` with `props: { id: 'u1' }`, the router, vuetify and i18n plugins, and `UserAccessDialog` stubbed.
+- `beforeEach`: sets up a fresh Pinia, clears mocks, and gives the session store `grantableRoles` of `customer`, `manager` and `admin`. It then loads the `en` locale and navigates to `/en/users/u1/edit`.
+- Visible test cases:
+  - An unrelated field change sends only `{ username: 'ada2' }`, with no role and no dialog.
+  - `phone`, `website` and `locale` are omitted from the PATCH when the record has none set.
+  - Clearing phone or website sends `null`.
+  - Clearing locale sends `null`.
+  - A role change opens the dialog with `skipPicker: true` and `chosenRole`, and sends nothing until confirmed. After `confirm`, a role-only save makes no PATCH and exactly one POST to `/users/u1/assign-role`.
+  - A profile edit plus a cleared role, once confirmed with `{ role: null }`, produces `PATCH /users/u1` followed by `POST /users/u1/revoke-role`.
+  - Canceling the confirm dialog sends nothing. The file shown cuts off during this test.
 
 ## Relationships
-
-- **`src/modules/users/views/UserEdit.vue`** — The component under test; mounted directly.
-- **`src/modules/users/components/UserAccessDialog.vue`** — Stubbed at mount time; the suite asserts on its `target`/`options` props and emits its `confirm` event to drive the role-door path.
-- **`src/infrastructure/http/index.ts`** — Imported and replaced with a mock in the test; its `orvalMutator` export is the single transport the suite inspects and asserts against.
-- **`tests/support/unit/fixtures.ts`** — Supplies `aUser`, `ALL_USER_ACTIONS`, `NO_USER_ACTIONS`, `userActionsOf`, `aProblem` for building seed records.
-- **`tests/support/unit/mounted-vm.ts`** — Supplies `emitOn` and `nextRenderTick` for driving Vuetify components and awaiting re-renders.
-- **`tests/support/unit/orval-fixture-schema.ts`** — Supplies `contractRequest` (Zod validation in assertions) and `parseOrvalFixture` (decoding mock responses per method/URL).
-- **`tests/support/unit/wire-modules.ts`** — Calls `wireModulesIntoCore()` at module scope so `collectModuleRoutes(enabledModules)` resolves real route definitions for the memory router.
+- `src/modules/users/views/UserEdit.vue`: the component under test.
+- `src/modules/users/components/UserAccessDialog.vue`: stubbed. The tests find it to read its `target` and `options` props and to emit `confirm`.
+- `src/infrastructure/http/index.ts`: its `orvalMutator` is mocked, and every request assertion reads that mock's calls.
+- `tests/support/unit/wire-modules.ts`: provides `wireModulesIntoCore`.
+- `tests/support/unit/mounted-vm.ts`: provides `emitOn` and `nextRenderTick`, used to drive `VSelect` and the dialog.
+- `tests/support/unit/fixtures-users.ts`: provides `aUser`, `ALL_USER_ACTIONS`, `NO_USER_ACTIONS` and `userActionsOf`.
+- `tests/support/unit/fixtures.ts`: provides `aProblem`.
+- `tests/support/unit/orval-fixture-schema.ts`: provides `parseOrvalFixture`, which builds the mocked responses. It also provides `contractRequest`, which validates sent bodies against `@api/schemas` (`UpdateUserByIdBody`, `AssignUserRoleBody`).
 
 ## Notes
-
-- `UserAccessDialog` is **stubbed**, not spied on: its internal picker/confirm logic is tested separately in `user-access-dialog.spec.ts`. This suite only verifies the parent page's props and event handling.
-- The "omit unset optional fields" test is a regression guard for a real 422 bug (empty strings on `phone`/`website`/`locale` tripping `minLength`/pattern). The `contractRequest` assertion is deliberately stricter than `toMatchObject` here to catch any stray key.
-- Role changes never appear in the PATCH body; they go to a dedicated `assign-role` / `revoke-role` endpoint only after the dialog confirms. The suite asserts this separation explicitly.
-- The router is built once at module scope with `createMemoryHistory`; `beforeEach` pushes `/en/users/u1/edit` and waits for `router.isReady()` before each test.
+- `contractRequest` validates the PATCH body against a `strictObject` schema, so stray keys or empty strings fail. This guards against a bug that e2e caught: sending `''` for unset phone, website or locale returned a 422.
+- A request is only compared against the baseline loaded record, so the PATCH contains only the changed fields.
+- Tests emit `update:modelValue` directly on the `VSelect` found by `data-test`, because `setValue()` would need a real menu click.
+- The tests are written as returned promise chains, with `flushPromises` between steps.
+- The visible tests call `postsTo(...)`, which is not defined or imported in the shown part of the file. It is presumably defined further down.
+- Several imports (`NO_USER_ACTIONS`, `userActionsOf`, `aProblem`, `useDialogStore`) are not used in the visible tests. They are presumably used in the rest of the file.

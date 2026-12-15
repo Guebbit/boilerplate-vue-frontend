@@ -1,44 +1,50 @@
 ---
 source: tests/support/e2e/action-table.ts
-sha256: f6dc5647bc6dd51a9d829212cf95539912a7ed938f3b66d2eca865c264cee61a
-signature: 915d75f94be02466b9d6792ed93ab46d26387546b85f38bf07321a29a8adf532
-generated_at: 2026-11-10T07:27:00.875212+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T11:55:27.378388+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/e2e/action-table.ts
 
 ## Purpose
-
-A table-driven Cypress runner for single-control E2E scenarios where a UI action is answered with a failure envelope or an empty list. Unlike journey tests (one story per file), each row here is one control with no narrative arc; rows are defined per-module and executed by this shared runner. Supports six action kinds (`form`, `dialog`, `row`, `read`, `empty`, `slow`) and an optional design-capture mode that photographs the loading and terminal states instead of asserting them.
+A single Cypress runner for table-driven "this control, answered with a failure or an empty list" rows. Each row is one control with no story arc, so rows live beside their module (`src/modules/<m>/tests/e2e/actions.cy.ts`) and run through this runner. The file names no domain: callers supply rows, and it owns the steps and assertions. It runs under JWT only, because a stubbed answer never reaches the session layer. With `E2E_DESIGN_CAPTURE=true`, the same rows are photographed instead of asserted.
 
 ## Key elements
-
-- **`ActionKind`** — union type: `'form' | 'dialog' | 'row' | 'read' | 'empty' | 'slow'`; selects which runner path executes.
-- **`ActionIntercept`** — describes the request to stub: HTTP `method`, a `cy.intercept` `url` pattern, and the OpenAPI `operation` path used for contract status checking.
-- **`BodySchema`** — minimal `{ parse }` shape (Zod-compatible) used to validate `emptyBody` before it is served.
-- **`ActionRow`** — the main data structure: one control + the answer it receives. Fields include `persona`, `route`, `prepare`, `trigger`, `intercept`, `kind`, optional `status`/`code`/`message`, selectors for alert/control/dialog/row, `valuesNotCompared`, `emptyBody`/`emptySchema`/`empty`, and `field`/`typed` for slow reads.
-- **`apiRequest()`** — builds the intercept matcher, always scoping to `resourceType: 'xhr'` so the app's own page route is never stubbed.
-- **`typedValues()`** — snapshots all `input`/`textarea` values in document order.
-- **`stubFailure()`** — registers a `cy.intercept` that answers with `rejectEnvelope(status, code, message)`.
-- **`passThrough()`** — registers a counting pass-through intercept for the retry assertion.
-- **`expectFailureHandled()`** — asserts alert visible with correct text, URL unchanged, typed values preserved (unless `valuesNotCompared`), dialog/row still present, control re-enabled.
-- **`expectRetryWorks()`** — removes stub, re-triggers, asserts exactly one 2xx response and alert gone.
-- **`runActionFailure()`** — orchestrates the `form`/`dialog`/`row` flow: visit → prepare → stub → trigger → assert → retry.
-- **`runReadFailure()`** — orchestrates the `read` flow: stub before visit, assert alert + spinner dismissal, then reload with pass-through and verify page renders.
-- **`runEmpty()`** — orchestrates the `empty` flow: serve schema-checked empty body as 200, assert copy visible, rows/pager absent, CTA navigates.
-- **`runSlowRead()`** — orchestrates the `slow` flow: delay the page's own record read, verify typing is refused until record arrives and that a refetch does not clobber typed values. *(File content truncated here.)*
+- `ActionKind`: `'form' | 'dialog' | 'row' | 'read' | 'empty' | 'slow'`. It selects which part of the screen the row exercises and which runner handles it.
+- `ActionIntercept`: the stubbed request. `method` and `url` are the `cy.intercept` pattern. `operation` is the `openapi.yaml` path, which the declared status is checked against.
+- `BodySchema`: any object with `parse(value)`. A Zod schema fits. It validates `emptyBody` before it is served.
+- `ActionRow`: one control and its answer. Fields:
+  - Shared: `name`, `persona` (an `E2ERole`), `route` (a string or a function yielding a chain), optional `prepare` and `trigger`, `intercept`, `kind`.
+  - Failure answer: `status` (default 500), `code` (default `INTERNAL_SERVER_ERROR`), `message`.
+  - Failure assertions: `alert`, `control`, `valuesNotCompared`, `dialog`, `listed`.
+  - `slow`: `field`, `typed`.
+  - `empty`: `emptyBody`, `emptySchema`, `empty` (`copy`, `rows`, optional `pager`, optional `cta`).
+- Internal helpers (not exported in the visible portion):
+  - `apiRequest`: matches XHR only. A path like `/orders` is also an app page address, and a bare URL pattern would stub that page.
+  - `typedValues`: reads every input and textarea value.
+  - `visitRoute`: handles a string route or a function route.
+  - `stubFailure`: answers with `rejectEnvelope`, aliased `@failure`.
+  - `passThrough`: counts requests, aliased `@retry`.
+  - `expectFailureHandled`: checks the alert text, that the URL is unchanged, that typed values are preserved, that the dialog or row still exists, and that the control is enabled again.
+  - `expectRetryWorks`: checks exactly one 2xx request and that the alert is gone.
+- Per-kind runners:
+  - `runActionFailure` (form/dialog/row): visit, prepare, stub, trigger, assert, retry.
+  - `runReadFailure`: the page's own load fails. It checks the alert and that the activity indicator hides within 10s. It then removes the stub and reloads, and expects an `h1` and no alert.
+  - `runEmpty`: serves a 200 with `emptyBody` after schema parsing. It checks the empty copy is visible, rows and pager are absent, and any CTA navigates to its `path`. It throws if `empty` is missing.
+  - `runSlowRead`: holds the page's own read back for `SLOW_READ_MS` (2000 ms). It throws if `field` is missing. Typing is refused until the record is in, and a later refetch must not replace what was typed. The rest of this runner is outside the visible portion.
 
 ## Relationships
-
-- **`scripts/audit/design-manual/scripts/capture-matrix.ts`** — directly imports `expandActionRows` (turns a row into one or more `PlannedActionShot` for design-capture mode) and the `PlannedActionShot` type.
-- **Module `actions.cy.ts` files** (account, api-keys, cart, delivery, example, inventory, locales, orders, payments, products, returns, stats, stock-alerts) — each module defines its own `ActionRow[]` and invokes this runner; this file is the shared executor, analogous to how `sweepA11y` runs per-module routes.
-- **`contracts/rest/error-codes.ts`** — this file imports the `ErrorCode` type (via `./envelope`), which is defined in the REST error-code contract; it is used as the type for `ActionRow.code` and for the `DEFAULT_CODE` constant.
+- `./envelope`: provides `expectDeclaredStatus`, `rejectEnvelope` and the `ErrorCode` type. `rejectEnvelope` builds the stubbed failure response.
+- `./harness`: provides `skipUnlessSessionMode`.
+- `./apply-viewport`: provides `applyViewport`.
+- `../scenario-description`: provides the `E2ERole` type used for `persona`.
+- `scripts/audit/design-manual/scripts/capture-matrix.ts`: provides `expandActionRows` and `PlannedActionShot`. In capture mode this decides which shots a row becomes.
+- `src/modules/{api-keys,locales,notes,users,webhooks}/tests/e2e/actions.cy.ts`: the callers. Each passes its own rows to this runner.
+- The remaining neighbors (`scripts/lighthouse/summary.ts`, `tests/support/problem-stub.ts`, `tests/unit/scripts/audit/design-stitch.spec.ts`) have no interaction visible in the shown portion.
 
 ## Notes
-
-- **JWT-only by design.** A stubbed response never reaches the session/cookie layer, so the cookie auth leg would exercise identical code with no added coverage.
-- **`resourceType: 'xhr'` is load-bearing.** A path like `/orders` is both the app's page and its API endpoint; without the XHR filter a bare URL pattern would stub navigation into a JSON blob.
-- **`valuesNotCompared` is a documented escape hatch.** Use it when an autocomplete or similar control rewrites the raw `input` text on blur; the underlying value is still preserved.
-- **`emptyBody` is validated before serving.** If `emptySchema` is provided, `parse` is called synchronously; a throw fails the test before the browser ever sees the response.
-- **Design-capture mode** (`E2E_DESIGN_CAPTURE=true`) reuses the same rows but photographs instead of asserting; shot expansion is delegated to `expandActionRows` from the capture-matrix script.
+- `trigger` is required for `form`, `dialog` and `row`. `read`, `empty` and `slow` rows have no control to press.
+- `valuesNotCompared` is for forms whose controls rewrite their own text on blur, such as an autocomplete that clears its search box. Setting it skips the typed-values comparison, and its text should say what causes the rewrite.
+- The row's `status` must be declared by the contract for `intercept.operation`.
+- `alert` is a `data-test` name and is wrapped as `[data-test=...]`. By default any `[role=alert]` matches.
+- The failure message expected on the page is `message`, then `code`, then `INTERNAL_SERVER_ERROR`.

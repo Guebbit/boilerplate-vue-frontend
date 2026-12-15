@@ -1,28 +1,28 @@
 ---
 source: tests/unit/ui/use-server-sort.spec.ts
-sha256: e394e7d14916ba1f3f1f2ca747d76d6dce9c0eba2520be8d64c0c9536c994ce4
-signature: b71cc499ad0b73bcef39812e9bab536e9f406ac682ef847157b00be7a9051dc8
-generated_at: 2026-11-10T08:31:50.068626+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:48:15.390956+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/use-server-sort.spec.ts
 
 ## Purpose
-
-Unit tests for the `useServerSort` composable, verifying that a single `filters.sort` CSV is correctly exposed as two reactive editors (a table-header sort model and a select value) and that each editor writes back to the shared filter and triggers a re-search exactly once.
+Vitest unit tests for the `useServerSort` composable (`src/ui/composables/use-server-sort.ts`). The composable keeps a single `filters.sort` CSV string in sync with two editors, a table header and a select. Each editor re-searches from page 1 when it changes the sort.
 
 ## Key elements
+- `setup(sort?)`: test helper. It creates a `ref` of filters (`{ text: 'oak' }`, plus `sort` if given) and a `vi.fn()` `apply` spy. It calls `useServerSort({ filters, apply })` and returns `filters`, `apply` and the composable's return values.
+- `sortBy`: the table-header model. It is an array of `{ key, order }`, where `'-price'` becomes `{ key: 'price', order: 'desc' }`.
+- `choice`: the select-value model. It is the raw CSV string, or `null` when there is no sort.
+- Test cases:
+  - Reading a stored CSV as both a table model and a select value.
+  - Reading no sort as `[]` and `null`.
+  - Writing `sortBy` stores the sort, keeps other filters, and calls `apply` once.
+  - Clearing `sortBy` with `[]` deletes the `sort` key instead of storing an empty value, and calls `apply` once.
+  - Writing `choice` stores the value, and `null` removes the key. Two writes produce two `apply` calls.
 
-- **`setup(sort?)`** – Helper that creates a `filters` ref (with a fixed `text: 'oak'` and optional starting `sort`), a mocked `apply` function, and spreads the composable's return. Used by every test case.
-- **"reads the stored CSV…"** – Asserts `sortBy` decodes `'-price'` into `[{ key: 'price', order: 'desc' }]` and `choice` holds the raw string.
-- **"reads no sort as empty…"** – Asserts the zero-state: `sortBy` is `[]`, `choice` is `null`.
-- **"stores a header click…"** – Sets `sortBy` to a new array, checks `filters.sort` is written, other filter keys are preserved, and `apply` is called once.
-- **"removes the key…"** – Sets `sortBy` to `[]`; asserts the `sort` key is deleted from `filters` (not set to `''`) and `apply` fires.
-- **"stores a select choice…"** – Sets `choice` to `'-price'` then back to `null`; asserts `apply` is called twice total and the key is removed on null.
+## Relationships
+The dependency graph lists no neighbors for this file. It imports the composable under test (imported as `@/ui/composables/use-server-sort.ts`), plus `vitest` and Vue's `ref`.
 
 ## Notes
-
-- Clearing the sort (via either editor) **deletes** the `sort` key from `filters` rather than storing an empty string; tests assert `'sort' in filters.value` is `false`.
-- `apply` is always a `vi.fn()` mock; tests assert exact call counts to guard against double-firing.
-- Both `sortBy` and `choice` are reactive projections of the same underlying `filters.sort` CSV — mutating one updates the filter, the other reflects it on next read.
+- Clearing the sort removes the `sort` key from `filters`. The tests check this with `'sort' in filters.value`, not by comparing against `undefined`.
+- Each write to either editor calls `apply` exactly once.

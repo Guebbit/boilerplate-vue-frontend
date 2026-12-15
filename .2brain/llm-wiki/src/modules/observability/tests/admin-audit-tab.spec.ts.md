@@ -1,38 +1,44 @@
 ---
 source: src/modules/observability/tests/admin-audit-tab.spec.ts
-sha256: 474995087b9992b23f15b5892b981d4629282a3d03eb6df20be06468c1dc5522
-signature: c9cdbf4c4bd9c3c0be359e564502f1734cd164027b9aab9f53241a1009932f9f
-generated_at: 2026-11-10T04:53:05.737958+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e4c5fd1806b9d2ee6ac495369dcd85209cac485750db53be40d802d96ec32a01
+context_sha256: 698f1b9e47bce72b2eb636efc6cdf45c77cab5fb7d5c0f0810d76cc90126cc5a
+generated_at: 2026-12-14T11:04:50.862774+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/tests/admin-audit-tab.spec.ts
 
 ## Purpose
-
-Vitest spec for `AdminAuditTab.vue` that covers the component's self-fetching behavior — the initial load on mount, the `target` prop reaching the request, and the filter form's search re-fetching through the same endpoint. It exists as the companion to `use-audit-trail.spec.ts`, which tests the composable in isolation; this file tests the component-level wiring around it.
+Vitest spec for `AdminAuditTab.vue`, the self-fetching audit-trail tab. It covers what `use-audit-trail.spec.ts` does not: mounting fires the initial load, the `target` prop reaches the request, and the filter form's search re-fetches through the same `endpoint`. It also covers the target column and correlation ids rendering.
 
 ## Key elements
-
-- **`mountTab(props)`** — Mounts `AdminAuditTab` with an `endpoint` prop (`'platform' | 'shop'`) and optional `target`, wiring in Vuetify, i18n, Pinia, and a memory-history router.
-- **`mountWith(items)`** — Stubs `listAuditEntries` to resolve a specific item array, then mounts the shop trail.
-- **`rowOn(targetType?, targetId?)` / `refundRow(metadata)`** — Factories for single audit-row fixtures.
-- **`EMPTY_PAGE`** — The default empty paginated response both endpoints return in the base mock.
-- **`@api` mock** — Partially mocks `listObservabilityAuditEntries` and `listAuditEntries` via `vi.mock`, preserving other `@api` exports.
-- **`router`** — A memory-history router carrying real module routes (via `collectModuleRoutes(enabledModules)`), needed so target links resolve to real paths.
-- **Test suites** — `endpoint selection`, `the filter form`, `the target and own-order filters (shop trail)`, `the target column`, `the correlation ids`, `own money`, `list state in the URL`.
+- `wireModulesIntoCore()`: called at top level to wire modules into the core before the tests run.
+- `vi.mock('@api', ...)`: a partial mock. It keeps the real exports (the component also reads the `ListAuditEntriesOutcome` object at runtime) and replaces `listObservabilityAuditEntries` and `listAuditEntries`. Both resolve `EMPTY_PAGE` by default, built with `contractResponse` against the generated response schemas.
+- `router`: a memory-history router with the real module routes (`collectModuleRoutes(enabledModules)`) under `/:locale`, so target links resolve to real pages.
+- `mountTab({ endpoint, target? })`: creates and activates a fresh Pinia, since the copy buttons toast through the notifications store. It then mounts `AdminAuditTab` with the vuetify, i18n, pinia and router plugins.
+- `SAMPLE_FLAG` (`'sampleFlag'`): a flag no module owns. It is registered through `registerAuditFlags` and given the English label "Sample flag" under `audit-flag`.
+- `beforeEach`: clears mocks, registers the sample flag, pushes `/en/audit` (the tab writes its state into the route query), loads the `en` locale and merges the flag label.
+- `chooseFlag(wrapper)`: finds the `VSelect` labelled "Flag" and emits `update:modelValue` with the sample flag via `emitOn`, because Vuetify's select has no native control to drive.
+- `rowOn(...)` and `mountWith(items)`: build an audit row (optionally with target type/id and `actorCredentialId`) and mount the tenant trail with a one-shot `contractBody` response.
+- Test groups:
+  - **endpoint selection**: `platform` calls `listObservabilityAuditEntries` and `tenant` calls `listAuditEntries`, each once on mount. The tenant request starts with the given `target`. On the platform trail, `target` is ignored and neither the target nor the flag filter is shown.
+  - **the filter form**: submitting a search re-fetches with `actor` and `page: 1`.
+  - **the target and flag filters (tenant trail)**:
+    - The pre-filled target can be edited and then searched.
+    - A chosen flag is sent with the request.
+    - Reset clears both target and flag.
+    - The flag select only appears when a module declared a flag.
+    - A flag named in the URL (`audit-flag`) is sent only if a module declared it. Other URL params such as `audit-actor` still apply.
+  - **the target column**: a record with a page renders `type shortId` as a link (e.g. `user e46df72f` → `/en/users/<id>`). A type with no page renders a plain `SPAN`. A row with no target renders no `audit-target` cell.
+  - **the correlation ids**: begins at the end of the visible content and is not described here.
 
 ## Relationships
-
-- **`src/modules/observability/components/AdminAuditTab.vue`** — The component under test; all assertions target its rendered DOM and its calls into the API layer.
-- **`contracts/rest/index.ts`** — The source of the schema definitions imported as `@api/schemas`; the test uses those schemas with `contractResponse`/`contractBody` to build contract-valid fixture payloads the component can consume.
-- **`tests/support/unit/orval-fixture-schema.ts`** — Provides `contractResponse` and `contractBody` helpers that wrap plain objects into schema-shaped responses.
-- **`tests/support/unit/wire-modules.ts`** — Provides `wireModulesIntoCore()`, called at module top-level so the registry-based router has real module routes registered.
+- `src/modules/observability/components/AdminAuditTab.vue`: the component under test, mounted for both endpoints.
+- `tests/support/unit/mounted-vm.ts`: provides `emitOn`, used to drive the Vuetify select.
+- `tests/support/unit/orval-fixture-schema.ts`: provides `contractResponse` and `contractBody`, which build mock API responses validated against the generated schemas (`@api/schemas`).
+- `tests/support/unit/wire-modules.ts`: provides `wireModulesIntoCore`, which wires modules into the core before the tests run.
 
 ## Notes
-
-- The file's doc comment explicitly positions itself as covering what `use-audit-trail.spec.ts` does **not**: component mount, prop propagation, and form submission.
-- `wireModulesIntoCore()` is called once at module scope (not in `beforeEach`), so it runs before any test in this file.
-- `beforeEach` pushes the router to `/en/audit` and calls `loadLocale('en')`; tests that need a different query string (e.g., the "list state in the URL" suite) push again.
-- The platform endpoint's contract intentionally has no `target` or `ownOrder` filter; tests assert the UI hides those controls for `'platform'`.
-- The file is truncated in the dependency graph snapshot; the final `list state in the URL` suite is only partially visible.
+- It queries by `data-test` attributes (`filter-target`, `filter-flag`, `search-reset`, `audit-target`) plus `input[type=text]` and `form`.
+- The reset test checks that `flag` is absent by key (`not.toHaveProperty('flag')`), because `flag` is not in every build's contract.
+- Tests chain promises with `flushPromises()` rather than using `async`/`await`.

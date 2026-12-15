@@ -1,33 +1,33 @@
 ---
 source: src/modules/locales/module.ts
-sha256: ace55c6e35ba346254b88f774104e22748dde551ab23896afd55812af16ff009
-signature: ace55c6e35ba346254b88f774104e22748dde551ab23896afd55812af16ff009
-generated_at: 2026-11-10T04:40:41.061752+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T10:44:21.137669+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/module.ts
 
 ## Purpose
-
-Module manifest for the **locales** domain. It registers the translation-admin screens (the "author half" of the dynamic tier) with the kernel registry so the app can mount routes, a navigation entry, response schemas, and i18n dictionaries. The "consumer half" (per-visitor locale switching) lives in `infrastructure/locale-overrides.ts` and does not depend on this module.
+Module manifest for the `locales` domain (translation admin). It declares the module's routes, navigation entry, response-schema loader, bundled locale loaders, and the two API calls the locale-overrides infrastructure uses, all in the `AppModule` shape the kernel registry reads. It is the author side of the dynamic translation tier: the screens a translator edits through.
 
 ## Key elements
-
-- **`export default` (object satisfying `AppModule`)** — the sole export; the kernel registry reads this to wire up the locales module.
-  - `name: 'locales'` — module identifier.
-  - `loadingKeys: ['locales']` — keys the shell pre-loads before rendering.
-  - `routes` — re-exported from `./routes`; the page tree for `/locales/*`.
-  - `navigation` — a single `LocalesList` entry (admin section, order 43, `Languages` icon). The dictionary board is a sub-view reached from within the languages board, not a second header slot.
-  - `responseSchemas` — lazy loader returning `localesResponseSchemas` from `./response-schemas`.
-  - `locales` — per-locale lazy loaders (`en.json`, `it.json`) that pipe through the `dictionary` helper from the kernel registry.
+- **Default export** (`satisfies AppModule`): the manifest object, with these fields:
+  - `name: 'locales'` and `loadingKeys: ['locales']`.
+  - `routes`: imported from `./routes`.
+  - `navigation`: a single `LocalesList` entry (label `navigation.label-locales`, `plural: 2`, `order: 43`, `section: 'admin'`, `Languages` icon from `lucide-vue-next`).
+  - `responseSchemas`: lazy import of `localesResponseSchemas` from `./response-schemas`.
+  - `locales`: lazy loaders for the `en` and `it` dictionaries, wrapped with the registry's `dictionary` helper.
+  - `localeOverrides`: `listLocales(timeoutMs)` and `getLocaleMessages(locale, app)`, thin wrappers over the `@api` calls of the same names.
+  - `devBlocks`: development-only "Languages" help block, with lines linking to `LocalesList`, `LocalesDictionary` and `NotesList` (via `routeOf: 'notes'`), plus a `serverOnly` line. It is `undefined` outside `import.meta.env.DEV`.
 
 ## Relationships
-
-- **`src/modules/locales/routes.ts`** — imported directly and passed as the `routes` field. This is the only file-level dependency of the manifest; the routes file defines the concrete page components under `/locales/*`.
+- **`src/modules/locales/routes.ts`**: the route table is imported and passed through as `routes`. It defines the `LocalesList` and `LocalesDictionary` routes that the navigation entry and dev block refer to.
+- **`src/modules/locales/tests/locale-overrides-source.spec.ts`**: a spec in the module's `tests/` folder. Judging by its name, it covers the `localeOverrides` source, but its contents are not visible here.
 
 ## Notes
-
-- The module is intentionally self-contained for deletion: removing the entire `src/modules/locales/` folder eliminates the admin screens without affecting rendering, because the two infrastructure endpoints it shares with the boot path (`GET /locales`, `GET /locales/{tag}/messages`) are registered by the bottom tier, not by this folder.
-- `plural: 2` on the navigation entry controls how the label is resolved for a two-item list (vs. one or many).
-- The docstring explicitly notes that translation-management UI is a solved, generic problem; modelling effort is expected server-side, not in this front-end manifest.
+- The module has no dependencies on other modules and only talks to `/locales/*`. Removing it removes the screens and the overrides read. Languages already bundled keep rendering.
+- The consumer of `localeOverrides` is `infrastructure/locale-overrides.ts`, which reads it at boot and on every locale switch.
+- There is only one menu entry on purpose. The dictionary board is reached from the languages board's own button, so that other modules' header positions don't shift.
+- `getLocaleMessages` casts `response.messages` to `TranslationDictionaries`, because the generated type is an open object while the API serves a nested dictionary.
+- `listLocales` passes the timeout through as `{ timeout: timeoutMs }`.
+- Only `en` and `it` are bundled. Other languages come from the server through the overrides path.
+- Context map: `docs/modules/locales.md`. Subdomain: `generic`.

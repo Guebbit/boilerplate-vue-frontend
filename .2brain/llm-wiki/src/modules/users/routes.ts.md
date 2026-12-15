@@ -1,35 +1,29 @@
 ---
 source: src/modules/users/routes.ts
-sha256: 630f01a5535fae657f3f14d55a21f8f178f7c9fbb112b439617f79cd2cc6e3da
-signature: 630f01a5535fae657f3f14d55a21f8f178f7c9fbb112b439617f79cd2cc6e3da
-generated_at: 2026-11-10T06:04:45.342876+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 630f01a5535fae657f3f14d55a21f8f178f7c9fbb112b439617f79cd2cc6e3da
+context_sha256: 7cdbb7a19a4d4366daf05e35177e6ee8824e00bc525355affc2067e204ad3593
+generated_at: 2026-12-14T11:13:01.354607+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/routes.ts
 
 ## Purpose
-
-Declares the route table for the users module. Each record pairs a URL path with a lazy-loaded Vue component and the `meta` fields (access level, capability check, i18n title) that the router guard evaluates before allowing navigation.
+Route table for the users module. It declares the vue-router records for listing, creating, viewing and editing users. Each record pairs a path with a lazy-loaded view and a `meta.access` level that the router guard enforces.
 
 ## Key elements
-
-- **Default export** — an array satisfying `RouteRecordRaw[]` with four entries:
-  - `UsersList` (`users`) — list view; requires `read` capability on `User`.
-  - `UserCreate` (`users/create`) — creation form; requires `create` capability on `User`.
-  - `UserTarget` (`users/:id`) — detail view; `props: true` passes `:id` as a prop; requires `read` capability.
-  - `UserEdit` (`users/:id/edit`) — edit form; `props: true` passes `:id` as a prop; requires `update` capability.
-- All routes share `meta.access: 'auth'`, meaning they are gated behind authentication.
-- All `component` fields use dynamic `import()` for code-splitting.
-- `meta.title` values are i18n keys (e.g. `users-list-page.page-title`).
+- **Default export**: an array of `RouteRecordRaw` records, checked with `satisfies RouteRecordRaw[]`. The module registry mounts it.
+- **`UsersList`** (`users`): lazy-loads `src/modules/users/views/UsersList.vue`. It needs `read` on `User`.
+- **`UserCreate`** (`users/create`): lazy-loads `src/modules/users/views/UserCreate.vue`. It needs `create` on `User`.
+- **`UserTarget`** (`users/:id`): lazy-loads `src/modules/users/views/UserTarget.vue`. It needs `read` on `User`. It has `props: true`, so the `id` param is passed to the view as a prop.
+- **`UserEdit`** (`users/:id/edit`): lazy-loads `src/modules/users/views/UserEdit.vue`. It needs `update` on `User`. It also has `props: true`.
+- **`meta`** on every route: `access: 'auth'`, a `can: [action, 'User']` permission pair, and a `title` i18n key (e.g. `users-list-page.page-title`).
 
 ## Relationships
-
-- **`src/modules/users/module.ts`** — Registers this route array into the application's module registry so the router can resolve `/users*` paths.
-- **`src/modules/users/tests/routes.spec.ts`** — Unit-tests the exported route array (paths, names, meta fields, lazy imports).
+- `src/modules/users/module.ts`: the module definition in the same directory. The file comment says this table is "mounted under the app's module registry", so `module.ts` presumably supplies these routes to that registry. This file doesn't import it.
+- `src/modules/users/tests/routes.spec.ts`: the spec for this route table.
 
 ## Notes
-
-- Uses `satisfies RouteRecordRaw[]` (not a plain type annotation), so the inferred element type retains the specific `meta` shape rather than widening to the base `RouteRecordRaw` type.
-- Route ordering matters: `users/create` is listed before `users/:id` so the static segment wins over the parameterized one.
-- `props: true` is only set on the two `:id` routes; the list and create routes intentionally omit it.
+- Paths have no leading slash (`users`, not `/users`). They are relative, so the mount point determines the final URL.
+- `users/create` is declared before `users/:id`, so the static path is listed ahead of the dynamic one.
+- Views are loaded with dynamic `import()`, so each is split into its own chunk.

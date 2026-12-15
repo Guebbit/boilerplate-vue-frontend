@@ -1,32 +1,27 @@
 ---
 source: src/modules/account/views/EmailChangeConfirm.vue
-sha256: 1f11910d756b71fba2de2e4d8650357db40c3d38014553a2f9fa1a6a7c9d851d
-signature: f99e5e56c68b37400ff2ffffa7e39a65551b15d796eb445076ce8e325a07ee88
-generated_at: 2026-11-10T03:45:40.272578+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1f11910d756b71fba2de2e4d8650357db40c3d38014553a2f9fa1a6a7c9d851d
+context_sha256: 96efbf9492137afc9876b5095799ee3b0f6632806f8d6ca268117c13e2088047
+generated_at: 2026-12-14T10:33:29.469413+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/views/EmailChangeConfirm.vue
 
 ## Purpose
-
-Public confirmation page for a user-initiated email change. The user enters the one-time token that was mailed to the **new** address to complete the change. It is a thin page: all form logic lives in `LinkTokenConfirmCard`, and the API call comes from the profile store.
+Public confirm page for an email change. The token mailed to the new address is the credential. The page is a thin wrapper that configures a shared `LinkTokenConfirmCard` with this flow's translation keys, test hooks, and the store action that spends the token.
 
 ## Key elements
-
-- **`name: 'EmailChangeConfirmPage'`** (named `<script>` block) — gives the SFC a stable component name for devtools and `<KeepAlive>`; `<script setup>` cannot declare one, so it lives in a separate default-export block.
-- **`copy`** — object of i18n keys (`email-change-confirm-page.*`) for intro, label, submit, validation error, and success message. Passed into the card as a prop.
-- **`testIds`** — `data-test` attribute values (`email-change-token`, `email-change-submit`, `email-change-confirm-error`) for E2E selectors. Passed into the card.
-- **`confirmEmailChange`** — destructured from `useAccountProfileStore()`; passed as the card's `spend` prop (the async action that validates the token server-side).
-- **Template** — wraps `LinkTokenConfirmCard` with `success-route="Home"`, so a confirmed change navigates to the Home page where the new address is visible in a live session.
+- **Named script block**: a plain `<script>` exports `name: 'EmailChangeConfirmPage'`. This gives the component a stable name for devtools and `<KeepAlive>`, which `<script setup>` can't declare itself.
+- **`confirmEmailChange`**: destructured from `useAccountProfileStore()` and passed to the card as `spend`. It confirms the new address against the emailed token.
+- **`copy`**: translation keys under `email-change-confirm-page.*`: `intro`, `label-token`, `button-submit`, `token-required`, `success`.
+- **`testIds`**: `data-test` hooks `email-change-token`, `email-change-submit`, `email-change-confirm-error`.
+- **Template**: a `div#email-change-confirm-page` containing `LinkTokenConfirmCard` with `copy`, `test-ids`, `spend`, and `success-route="Home"`.
 
 ## Relationships
-
-- **`src/modules/account/components/LinkTokenConfirmCard.vue`** — the single form component this page renders. Receives `copy`, `test-ids`, `spend` (the confirm action), and `success-route`. All input/validation/success UI lives there; this page supplies only data and routing.
-- **`src/modules/account/stores/profile.ts`** — source of `confirmEmailChange`. This page calls no other store actions; the store handles the token-validation API call and any state updates.
+- **`src/modules/account/components/LinkTokenConfirmCard.vue`**: renders the token form. This page supplies `copy`, `test-ids`, `spend`, and `success-route` as props. The same card is also used by the verify-email confirm, per the module comment.
+- **`src/modules/account/stores/profile.ts`**: `useAccountProfileStore` provides `confirmEmailChange`.
 
 ## Notes
-
-- The token consumed here is a **different server-side token type** from the verify-email confirm token, even though both pages use the same `LinkTokenConfirmCard` form. The server never cross-validates them; the distinction is entirely in the action passed as `spend`.
-- The separate named-`<script>` block is intentional and required — it is not redundant with `<script setup>`.
-- `success-route` is the literal string `"Home"`, not a route object; navigation is delegated to the card component.
+- The server treats the email-change token as a different token type from the verify-email token. The two are never interchangeable, even though both pages use the same card.
+- On success the card routes to `Home`. A live session there shows the new address.

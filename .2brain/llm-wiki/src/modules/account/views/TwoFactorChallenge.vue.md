@@ -1,41 +1,48 @@
 ---
 source: src/modules/account/views/TwoFactorChallenge.vue
-sha256: a58fac0d5ac1ff6f5d3c0278851560a101df717e0475f8b6c7f7bd45cfd65fa5
-signature: a58fac0d5ac1ff6f5d3c0278851560a101df717e0475f8b6c7f7bd45cfd65fa5
-generated_at: 2026-11-10T03:49:02.518611+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 61181f4dee23034d1da202829d9a1135ae2c1f3c6a908ea62215de972ff3d549
+context_sha256: e880a16b789827da36e61eabc131c6a6ad80799ad943aba9ae90559e6550b1fb
+generated_at: 2026-12-14T10:36:07.489706+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/views/TwoFactorChallenge.vue
 
 ## Purpose
-
-The second step of the login flow: presents a code-entry form (or backup-code entry) against a two-factor challenge opened by `Login.vue`. Because the challenge token itself is the credential (not a session), the page is a public route that redirects back to `Login` if no live challenge is present. It also handles the terminal "locked out" state when the per-challenge guess budget (HTTP 429) is exhausted.
+The second step of the login flow. After `Login.vue` opens a two-factor challenge, this page lets the visitor request a code (for delivered methods) and submit it, or submit a backup code. It is a public route: the challenge token is the credential, not a session. A visitor who arrives with no live challenge (reload, bookmark) is redirected back to `Login`.
 
 ## Key elements
-
-- **`TwoFactorChallengePage`** (named component) — stable `name` for devtools / `<KeepAlive>`; required because `<script setup>` cannot declare one.
-- **`selectedMethod` / `activeMethod`** — the currently armed 2FA method (TOTP, SMS, email, …) chosen from `challenge.methods`; defaults to `challenge.defaultMethod` on mount.
-- **`handleSend`** — sends a fresh code via the selected delivered method; success shows a toast and starts the resend cooldown; failure is reported through a dedicated `useBlockingError` instance (`sendError`).
-- **`handleSubmit`** — submits the typed code against the live challenge. On success redirects via `redirectAfterLogin()`, or to `AccountRestoreChallenge` if the outcome is `'deletion-pending'`. On 429, sets `lockedOut` and clears the challenge. Other errors are reported via a second `useBlockingError` instance (`submitError`).
-- **`secondsUntilChallengeExpires`** (from `useExpiryCountdown`) — counts down the challenge's own `expiresAt`, which is what actually blocks further submissions.
-- **`challengeExpiryAnnouncement`** (from `useCountdownAnnouncement`) — screen-reader-only live region that speaks at 60/30/10 s and on expiry, avoiding per-second noise.
-- **`usingBackupCode`** — UI toggle that changes the label and `inputmode`; the server distinguishes backup from regular codes by shape, not by a separate field.
-- **`onUnmounted(twoFactor.clearChallenge)`** — ensures a spent or abandoned challenge does not persist into the next visit.
+- **Component name block**: a plain `<script>` block exporting `name: 'TwoFactorChallengePage'`, because `<script setup>` cannot declare a name.
+- **Store bindings**: `useAccountTwoFactorStore()` provides the actions. `storeToRefs` provides `challenge`, `delivery`, `secondsUntilResend` and `loading`.
+- **`selectedMethod` / `activeMethod`**: the method currently offered. `onMounted` sets it to the challenge's `defaultMethod`, or else the first method. `activeMethod` is that entry looked up in `challenge.methods`.
+- **`usingBackupCode`**: a UI-mode flag. The server tells a backup code from a normal code by its shape, so there is no separate field.
+- **`secondsUntilChallengeExpires` / `challengeExpiryAnnouncement`**: a countdown on the challenge's own `expiresAt`, plus a screen-reader announcement. It speaks only at 60, 30 and 10 seconds and on expiry, not every tick.
+- **`handleSend`**: calls `twoFactor.sendLoginCode(selectedMethod)`. On success it shows a toast. On failure it reports to `sendError`, which blocks the resend button in place.
+- **`handleSubmit`**: calls `twoFactor.submitLoginCode(code)`.
+  - An outcome of `'deletion-pending'` pushes to the `AccountRestoreChallenge` route. Any other success calls `redirectAfterLogin()`.
+  - Errors go to `submitError`. If `isTwoFactorOff(error)` is true, it switches to backup-code mode.
+  - A 429 is terminal. It sets `lockedOut`, picks `lockKind` from the rate-limit policy (`'mfa-challenge'` means `'budget'`, anything else means `'lock'`), and stores `lockMinutes` (the wait in seconds, rounded up to minutes). It then calls `clearChallenge()` and focuses the lock alert on the next tick.
+- **`lockedMessage`**: the lock text. A spent budget says to sign in again. An account lock says to wait, with the minutes when known and a generic wait message when not.
+- **`useBlockingError()` instances**: `sendError` for the resend button and `submitError` for the code form. They are separate instances.
+- **Template**:
+  - The page renders only when `challenge || lockedOut`.
+  - The locked state shows an `InlineErrorAlert` and a `RouterLink` back to `Login`.
+  - The normal state shows an intro line and a `v-select` that appears only with more than one method.
+  - For delivered methods it shows a send/resend `v-btn`, disabled while `secondsUntilResend > 0`. It also shows a `role="status"` line with the delivery target and the send error alert.
+  - It ends with the code form (`v-text-field`, `autocomplete="one-time-cod…"`).
 
 ## Relationships
-
-- **`src/modules/account/stores/two-factor.ts`** — primary data source. Provides `challenge`, `delivery`, `secondsUntilResend`, `loading` (via `storeToRefs`), and the actions `sendLoginCode`, `submitLoginCode`, `clearChallenge`.
-- **`src/modules/account/composables/use-countdown.ts`** — supplies `useExpiryCountdown` (challenge TTL) and `useCountdownAnnouncement` (ARIA live-region text) for the challenge countdown.
-- **`src/modules/account/composables/use-method-label.ts`** — translates a raw method identifier into a human-readable label for the `<v-select>` and intro text.
-- **`src/modules/account/composables/use-post-login-redirect.ts`** — provides `redirectAfterLogin()`, the same destination logic a plain login uses after the 2FA step succeeds.
-- **`src/modules/account/views/Login.vue`** — the page that *opens* the challenge this view answers. This view redirects back to `Login` on missing challenge, locked-out recovery, or the "back to login" links.
-- **`src/modules/account/tests/two-factor-challenge-view.spec.ts`** — unit/integration tests for this component.
+- **`src/modules/account/stores/two-factor.ts`**: the source of the challenge state and of the `sendLoginCode`, `submitLoginCode` and `clearChallenge` actions.
+- **`src/modules/account/composables/use-countdown.ts`**: `useExpiryCountdown` and `useCountdownAnnouncement` drive the challenge expiry countdown and its announcement.
+- **`src/modules/account/composables/use-method-label.ts`**: `methodLabel` provides the display names in the method selector.
+- **`src/modules/account/composables/use-post-login-redirect.ts`**: `redirectAfterLogin` sends the visitor to where they were headed after a successful submit.
+- **`src/modules/account/two-factor-off.ts`**: `isTwoFactorOff` detects the server's "off" answer.
+- **`src/modules/account/views/Login.vue`**: opens the challenge. It is the redirect target when none exists and the link target from the locked state.
+- **`src/modules/account/tests/two-factor-challenge-view.spec.ts`**: the view's spec file.
 
 ## Notes
-
-- Two **separate** `useBlockingError` instances are used: one for the send/resend button and one for the submit form. They are intentionally independent so each control's blocked state is scoped to its own UI region.
-- The visible ticking countdown (`secondsUntilChallengeExpires`) is **not** a live region; re-rendering `role="status"` every second was a prior source of screen-reader noise. The paired `<p role="status" class="sr-only">` element handles announcements at safe intervals only.
-- A 429 on submit is treated as terminal for the current challenge: `lockedOut` is set, the challenge is cleared, and the only exit is a fresh login. The page stays mounted in this state to explain *why* and offer the back-link.
-- The `autocomplete="one-time-code"` and `inputmode` swap (`numeric` → `text` for backup codes) are deliberate mobile/keyboard hints; the server does not care which mode was used.
-- The route is public by design — there is no session token at this point; the challenge ID in the store *is* the credential.
+- `onUnmounted` calls `twoFactor.clearChallenge`, so a spent or abandoned challenge does not survive to the next visit.
+- Wrong or expired codes show inline next to the submit button, not as field errors or toasts. The server names no field for them.
+- The lock message deliberately has no ticking countdown. A number that changes every second would not be announced.
+- Navigations use `routerLinkI18n({ name: ... })` for locale-aware route targets.
+- The in-place error state comes from `useBlockingError`, and the rate-limit checks from `isRateLimited`, `getRateLimitPolicy` and `getRateLimitWait`. These helpers are imported from shared infrastructure modules.

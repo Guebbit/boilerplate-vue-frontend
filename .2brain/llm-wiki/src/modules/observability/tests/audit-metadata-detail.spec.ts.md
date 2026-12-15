@@ -1,35 +1,31 @@
 ---
 source: src/modules/observability/tests/audit-metadata-detail.spec.ts
-sha256: 9446ea267fe0152f59ec217612c8de296241ea72f4509fa724f0fc73e3ea5460
-signature: 4b49f1e0fad01de25528ce43549a390c5cbff281a3d55053c4a3e44cd3da7f3f
-generated_at: 2026-11-10T04:53:54.521360+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d69e9a451334293b94a7ea545372ef6d0b392670bff250ce90eef32dfcf36fad
+context_sha256: 4f1189cb76adf85483063611da067760f2218f9086684ed3a34e216076279e0e
+generated_at: 2026-12-14T11:05:29.156583+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/tests/audit-metadata-detail.spec.ts
 
 ## Purpose
-
-Vitest unit tests for the `AuditMetadataDetail.vue` component. They verify the component's shape-handling contract: empty metadata renders nothing, the details panel toggles open/closed with correct ARIA state, scalar and composite values render as compact JSON, and a `changes` key is rendered as a before/after table rather than a plain key-value pair.
+Vitest unit spec for `AuditMetadataDetail.vue`, the generic "what changed" row of an audit entry. It renders every metadata key as a label/value pair and renders `changes` as a before/after table. The component reads no action name, so these tests pin the shape handling rather than any specific audited action.
 
 ## Key elements
-
-- **`mountDetail(metadata?)`** — helper that mounts `AuditMetadataDetail` with the given `metadata` prop, Vuetify, i18n, and `attachTo: document.body` (required for `isVisible()`).
-- **`beforeEach`** — clears `document.body` and loads the `en` locale before each test.
-- **`describe('AuditMetadataDetail')`** — five test cases:
-  - `it.each([undefined, {}])` — no toggle button rendered for empty/absent metadata.
-  - Toggle test — panel starts closed (`aria-expanded="false"`, not visible); clicking the toggle flips both.
-  - Key/value listing — arrays and scalars appear as their compact JSON / raw string in the detail text.
-  - `changes` table — renders a `<tbody>` row per field with `th` + two `td` cells; `null` values shown as `—`; the `<dl>` key-value list is suppressed when `changes` is a valid change set.
-  - Non-object `changes` — falls back to a plain key-value entry in the `<dl>`, no table element present.
+- `mountDetail(metadata?)` — mounts `AuditMetadataDetail` with `props: { metadata }`, attached to `document.body`, with the `vuetify` and `i18n` plugins.
+- `beforeEach` — empties `document.body` and awaits `loadLocale('en')`, so text assertions run against the English locale.
+- Test cases:
+  - **Empty input:** `undefined` and `{}` render no `[data-test=audit-details-toggle]`.
+  - **Toggle:** details start closed (`aria-expanded="false"`, `[data-test=audit-details]` not visible). A click opens them and sets `aria-expanded="true"`.
+  - **Key listing:** every key and its value appear in the details text. Arrays are shown as compact JSON, e.g. `["url","description"]`.
+  - **`changes` table:** `[data-test=audit-changes]` rows are `[field, before, after]`. An unset side (`null`) shows as `—`. Array values are shown as compact JSON. No `<dl>` is rendered, so the raw `changes` object is not printed twice.
+  - **Non-object `changes`:** a value like `'not an object'` gets no table and is printed as an ordinary key inside the `<dl>`.
 
 ## Relationships
-
-- **`src/modules/observability/components/AuditMetadataDetail.vue`** — the component under test; this spec mounts it and asserts on its rendered DOM.
-- **`tests/support/unit/wire-modules.ts`** — provides `wireModulesIntoCore()`, called once at module load to register stubs/aliases so the component's transitive imports resolve in the Vitest environment.
+- `src/modules/observability/components/AuditMetadataDetail.vue` — the component under test. The spec relies on its `data-test` hooks (`audit-details-toggle`, `audit-details`, `audit-changes`), its `aria-expanded` attribute, and its `dl` and `tbody tr` markup.
+- `tests/support/unit/wire-modules.ts` — `wireModulesIntoCore()` is called once at module load, before any mount. The spec imports it by a relative path with the `.ts` extension.
+- It also imports `i18n` and `loadLocale` from `@/i18n` and `vuetify` from `@/ui/vuetify`.
 
 ## Notes
-
-- `attachTo: document.body` plus the `beforeEach` clear is the pattern used to make `isVisible()` assertions work; omitting either will cause false visibility results.
-- The `changes` key is the only key the component treats specially: if it is a plain object with `from`/`to` entries it becomes a table; otherwise it is printed like any other metadata key. Tests cover both branches.
-- The component is intentionally action-agnostic (per the module doc comment), so these tests pin the *shape* handling, not the semantics of any particular audited event.
+- `wireModulesIntoCore()` runs at import time, so it is not repeated per test.
+- Text assertions depend on the `en` locale being loaded in `beforeEach`.

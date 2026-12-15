@@ -1,32 +1,26 @@
 ---
 source: scripts/tailwind-build.ts
-sha256: a6cfba79a8f8b8f07c7dd74cbe972c771e4c634f80c2aaad40ab1e2e43b01578
-signature: bbdd9f3429748f31524703b4d2aa1c978222f2c81a9dc747405e64f67d54a2dd
-generated_at: 2026-11-10T02:47:27.055144+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a6cfba79a8f8b8f07c7dd74cbe972c771e4c634f80c2aaad40ab1e2e43b01578
+context_sha256: b72b9efd87c63d9934ab3ccf0585d4a367966fc31262b6df67ce416c36bbb0c1
+generated_at: 2026-12-14T09:47:04.419769+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/tailwind-build.ts
 
 ## Purpose
-
-Provides a lightweight, Vite-free way to compile the project's entry stylesheet (`src/styles/main.css`) with Tailwind v4's `compile()` API and generate CSS for an arbitrary list of candidate class names. Exists so that scripts and tests can query "what CSS does Tailwind produce for these classes?" without spinning up a full build pipeline.
+Builds Tailwind classes from `src/styles/main.css` the way Vite would, but without Vite. It compiles the entry stylesheet once using Tailwind v4's public `compile()` API, then turns any list of candidate class names into the CSS Tailwind generates for them. Candidates Tailwind doesn't recognize produce no output.
 
 ## Key elements
-
-- **`tailwindBuilder`** (exported, async) — Compiles `main.css` once and returns a synchronous function `(candidates: string[]) => string`. The returned function calls the internal `compiler.build(candidates)` to produce the CSS Tailwind would emit for those class names. Unknown candidates yield no output.
-- **`requireFromRoot`** (module-private) — A `createRequire` instance anchored at `<ROOT>/package.json`, used to resolve `@import` targets (e.g. `tailwindcss/utilities.css`) from the repo's `node_modules`, mimicking Vite's resolution.
-- **`loadStylesheet` callback** — Passed to `compile()`; resolves an import id relative to the current base, reads the file, and returns its path, base, and content.
+- `tailwindBuilder()` (async export): reads `MAIN_CSS` under `ROOT`, calls `compile()` with `base` set to the entry's directory, and returns a function `(candidates: string[]) => string`. That function wraps `compiler.build(candidates)` and returns the generated CSS text.
+- `loadStylesheet` callback (inside `tailwindBuilder`): resolves each `@import` id (such as `tailwindcss/utilities.css`) via `requireFromRoot.resolve` against the importing file's base. It returns the resolved path, its directory as `base`, and the file contents.
+- `requireFromRoot` (module-private): a `createRequire` rooted at the `package.json` under `ROOT`, so imports resolve from the repo's `node_modules`.
 
 ## Relationships
-
-- **`scripts/css-sources.ts`** — Supplies the `ROOT` and `MAIN_CSS` constants that locate the project root and the entry stylesheet. Direct import.
-- **`scripts/audit/css-invasive/scan.ts`** — Consumes `tailwindBuilder` to generate CSS for candidate classes during invasive-CSS auditing.
-- **`tests/cross-cutting/utility-collisions.spec.ts`** — Uses `tailwindBuilder` to check whether specific utility class combinations produce conflicting rules.
-- **`tests/support/e2e/layout-checks.ts`** — Uses `tailwindBuilder` as a helper to assert expected CSS output in layout-related tests.
+- Imports `MAIN_CSS` and `ROOT` from `scripts/css-sources.ts`, which supply the entry stylesheet path and repo root.
+- The other graph neighbors are `scripts/audit/css-invasive/scan.ts`, `tests/cross-cutting/utility-collisions.spec.ts` and `tests/support/e2e/layout-checks.ts`. They are related through the dependency graph, but the file content shows no direct interaction with them. They are presumably consumers of `tailwindBuilder`.
 
 ## Notes
-
-- The compiler is created **once** per `tailwindBuilder()` call; the returned inner function is synchronous and cheap to invoke repeatedly. Callers should store the promise result rather than calling `tailwindBuilder()` in a loop.
-- Resolution relies on `createRequire` at the repo root, so it only works when `tailwindcss` is installed in the project's own `node_modules` (not a workspace hoist that changes the path layout).
-- The `base` option passed to `compile()` is the directory of `main.css`, matching how Vite would set the working context.
+- The stylesheet is compiled once per `tailwindBuilder()` call. Reuse the returned builder for multiple candidate lists.
+- `MAIN_CSS` is joined onto `ROOT`, so it is expected to be a repo-relative path.
+- `loadStylesheet` resolves through `requireFromRoot.resolve`, so only imports resolvable from `node_modules` or relative to the importing file's base will load.

@@ -1,34 +1,33 @@
 ---
 source: tests/support/problem-stub.ts
-sha256: 8ace0f4a8722c6fc03cc3bb00894738824921c6b19f62e003e9e6ef5168aba2a
-signature: 7558df4ba67b02a0aada954796ee7f0541dac91e6369cf271098257a4a0855ca
-generated_at: 2026-11-10T07:38:49.114472+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 70839081785696723c3aeef71f3c38f9bde9b3a17211205b77c2a6746a9f4c4a
+context_sha256: bd30206eee26e7e8c7da39df2dc4df956a758974855a2b96a0ac6b451798efe4
+generated_at: 2026-12-14T12:02:23.967182+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/problem-stub.ts
 
 ## Purpose
-
-Builds RFC 9457 Problem+JSON rejection responses for Cypress stubs. It centralises the shape (status, headers, body) and the `errors[]` array so every e2e stub matches exactly what `rejectResponse` on the backend produces, preventing hand-typed drift from going unnoticed.
+Builds stubbed failure responses for Cypress tests so they have the same shape as the backend's real refusals (RFC 9457 problem details). A hand-typed stub can drift from what the backend sends. A page could then pass against a shape the backend never produces. This file builds the stub from one place, typed on the contract's `ErrorCode` list.
 
 ## Key elements
-
-- **`REASON_PHRASES`** (private const) — Maps common HTTP status codes (400–503) to their RFC 9110 English phrases, used to fill the `title` field.
-- **`PROBLEM_MEDIA_TYPE`** (exported const) — The string `'application/problem+json'`, used in the `content-type` header of every stub response.
-- **`ProblemBody`** (exported interface) — Hand-written structural type for the Problem+JSON body: `type`, `title`, `status`, `detail`, and `errors: { code: ErrorCode; message: string }[]`.
-- **`RejectResponse`** (exported interface) — The subset of a static-response shape a rejection uses: `statusCode`, `headers`, `body: ProblemBody`.
-- **`rejectEnvelope(status, code, message?)`** (exported function) — Returns a fully-populated `RejectResponse`. `message` defaults to the `code` value if omitted. `code` is typed as `ErrorCode`, so a typo is a compile error.
+- `rejectEnvelope(status, code, message = code)` builds a `RejectResponse` with these parts:
+  - `statusCode` set to `status`.
+  - A `content-type` header of `application/problem+json`.
+  - A `ProblemBody`. Its `type` is `about:blank` and its `title` is the English reason phrase for the status. Its `detail` is `message`. Its `errors` holds one `{ code, message }` item.
+- `PROBLEM_MEDIA_TYPE` is the constant `'application/problem+json'`.
+- `ProblemBody` is a hand-written copy of the contract's `Problem` shape: `type`, `title`, `status`, `detail` and `errors`.
+- `RejectResponse` is the part of a `cy.intercept` static response that a reject uses: `statusCode`, `headers` and `body`.
+- `REASON_PHRASES` is a private map from status codes to RFC 9110 phrases. It covers 400, 401, 403, 404, 409, 412, 413, 422, 429, 500 and 503.
 
 ## Relationships
-
-- **`contracts/rest/error-codes.ts`** — Imports the `ErrorCode` union type; this is the sole compile-time dependency.
-- **`tests/unit/scripts/e2e/problem-stub.spec.ts`** — Unit-test spec that assigns a `rejectEnvelope` body to the generated `Problem` type, catching any member the contract adds later.
-- **`tests/support/e2e/action-table.ts`**, **`tests/support/e2e/envelope.ts`**, **`src/modules/account/tests/e2e/auth.cy.ts`**, **`tests/e2e/specs/journeys/fr6-too-many-attempts.cy.ts`**, **`tests/e2e/specs/journeys/vi3-a-guest-writes-to-the-shop.cy.ts`** — Consumers that call `rejectEnvelope` to build stub rejection responses.
+- Imports the `ErrorCode` type from the contract's generated error codes. A mistyped code therefore fails to compile.
+- The header comment says `declaredStatuses`, a Node task, is the other half of this check. It refuses a status the contract does not list for the operation.
+- The `ProblemBody` comment says the envelope unit spec assigns a stub's body to the generated `Problem`. A member added to the contract would fail there.
+- The listed neighbors are `tests/support/e2e/envelope.ts`, `tests/support/e2e/action-table.ts`, `tests/unit/scripts/e2e/problem-stub.spec.ts`, `src/modules/account/tests/e2e/auth.cy.ts` and `tests/e2e/specs/journeys/fr6-too-many-attempts.cy.ts`. They sit next to this file in the dependency graph. The file's own content does not say how each one uses it.
 
 ## Notes
-
-- `ProblemBody` is hand-typed rather than imported from the generated contract. Importing the generated type would drag the entire app through `contracts/rest/index.ts` into the Cypress bundle. The unit spec above closes the gap by cross-checking against the generated type.
-- `REASON_PHRASES` is not exported; callers always go through `rejectEnvelope`.
-- The `type` field is hard-coded to `'about:blank'` per the project's convention; it is not parameterised.
-- `message` parameter defaults to the `code` string, so a minimal call site is `rejectEnvelope(429, 'RATE_LIMITED')`.
+- `ProblemBody` is written out on purpose. Importing the generated `Problem` would pull the whole app in through the contract's generated index and into the Cypress project.
+- A status missing from `REASON_PHRASES` gets its number as a string for `title`, for example `"418"`.
+- `rejectEnvelope` does not check that `status` is declared for the operation. That check happens in the Node task.

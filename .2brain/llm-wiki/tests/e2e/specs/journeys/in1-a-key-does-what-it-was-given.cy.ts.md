@@ -1,38 +1,45 @@
 ---
 source: tests/e2e/specs/journeys/in1-a-key-does-what-it-was-given.cy.ts
-sha256: 6e013f1e4f9ca09436cdf3bb1013d58c99f5542131fcb8fca69e349e4c3c91b8
-signature: 724504d78d99d43988710bf861d5723f3c342b2f58ae5f1cb442c611d47d1c9f
-generated_at: 2026-11-10T07:08:34.536030+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e837cfb83f5c468dc99f38bb3be3ad171dee32960837ac657ca8a59a74b925fa
+context_sha256: 3e5092988133516a8ebdf8c1b89fd2c6c6ab3ad902fa0aece242c227b081f669
+generated_at: 2026-12-14T11:50:08.217209+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/in1-a-key-does-what-it-was-given.cy.ts
 
 ## Purpose
-
-E2E journey test (IN1) that verifies an API key's permission boundary end-to-end: the admin mints a read-only key (`read:WebhookSubscription`) with a one-day expiry, the secret is shown once and then never appears again, the key successfully reads but is refused a write it was not granted, and after revocation the key authenticates nothing. Also covers the notification mail (secret never leaked) and the "logout everywhere" action that bulk-revokes admin-minted keys.
+Cypress end-to-end journey "IN1" (tagged `@smoke`, requires the `api-keys` and `webhooks` modules). It checks the full lifecycle of a scoped API key. An admin mints a read-only key with an expiry. The secret is shown once. The integrator's script can read with the key but is refused a write. Revoking the key, or logging out everywhere, cuts off its access.
 
 ## Key elements
-
-- **`GIVEN`** — the single permission string `'read:WebhookSubscription'`; deliberately chosen because a guest *cannot* make this read, so a 200 proves the key was recognised.
-- **`DAY_MS`** — one day in milliseconds; used as the key's expiry window.
-- **`KEY_NAME`** — timestamp-suffixed name (`in1-reader-${Date.now()}`) so concurrent runs on one backend never collide.
-- **`A_WRITE`** — a minimal webhook-subscription payload the key is *not* allowed to create (tests the 403 path).
-- **`describe` / `it` block** — a single test that walks through: mint → secret shown once → guest denied → key read (200) → key write (403) → last-used updated → revoke → key read (401) → mint second key → logout-everywhere → second key read (401) → mail sent.
+- `GIVEN` is `read:WebhookSubscription`, the single permission the key gets. A guest can't make that read, so a successful call proves the key was recognised. The refused write fails for lack of `create:WebhookSubscription`, not for lack of a login.
+- `DAY_MS` is one day in milliseconds, used for the key's expiry.
+- `KEY_NAME` is `in1-reader-<Date.now()>`. It is unique per run so runs on one backend don't read each other's rows.
+- `A_WRITE` is a subscription body the key must not be allowed to create.
+- A single `it` runs inside a `beforeEach` that visits `/en`, calls `cy.restore()`, then visits `/en` again. The `it` is divided into `cy.step` stages:
+  1. **Mint:** the admin fills the `/en/api-keys/create` form (name, permission, expiry via `datetimeLocalIn`) and submits it.
+  2. **Reveal:**
+     - The secret must match `/^sk_/`.
+     - The curl line in the dialog is parsed. Its bearer must equal the secret, and its path must end in `/locales`.
+     - The curl line is not sent at this step, because a call would mark the key used before the list is asserted unused.
+     - After the user confirms and continues, the list row shows `active` status and `data-used="no"`. The secret does not appear in the body, including after a reload.
+  3. **Mint mail:** the admin is mailed a "key minted" message that mentions the key name and does not contain the secret.
+  4. **Read:** a guest gets 401 on `GET /webhooks/subscriptions`. The key gets 200.
+  5. **Curl-line key:** `GET /locales` returns 200 with the key and 401 with a one-character-altered key.
+  6. **Write:** `POST /webhooks/subscriptions` with the key returns 403.
+  7. **Used:** the test polls `GET /api-keys` through `eventually` until `lastUsedAt` is set. The list then shows `data-used="yes"`.
+  8. **Revoke:** the admin clicks revoke and confirms. The row shows `revoked` and no revoke button. Both `/webhooks/subscriptions` and `/locales` return 401.
+  9. **Logout everywhere:** a second key is minted and works. The admin uses "log out everywhere" on `/en/profile`, after which the key returns 401. A "key revoked" mail mentioning the second key's name arrives. After logging in again, the key's row shows `revoked`.
 
 ## Relationships
-
-- **`tests/support/e2e/harness.ts`** — imports `requestAsGuest` (unauthenticated API call, expects 401) and `requestWithKey` (authenticated-with-secret call, expects 200/403/401 depending on step).
-- **`tests/support/e2e/integrator.ts`** — imports `datetimeLocalIn` to compute a future `datetime-local` value for the expiry input field.
-- **`tests/support/e2e/steps.ts`** — imports `eventually` to poll the admin API until `lastUsedAt` is set on the key row.
-- **`scripts/e2e/mail-filters.ts`** — imports `byTemplate` to match incoming mail by a template identifier (used for both the mint and revoke notification checks).
-- **`scripts/e2e/mail-message.ts`** — imports `mailMentions` to assert the mail references the key name and to assert it does *not* contain the secret.
+- `tests/support/e2e/harness.ts` provides `requestAsGuest` and `requestWithKey`, the raw HTTP calls made without a session and with a bearer key.
+- `tests/support/e2e/integrator.ts` provides `datetimeLocalIn`, which formats the expiry value typed into the form.
+- `tests/support/e2e/steps.ts` provides `eventually`, which polls until the key's `lastUsedAt` appears.
+- `scripts/e2e/mail-filters.ts` provides `byTemplate`, which matches mail by template name.
+- `scripts/e2e/mail-message.ts` provides `mailMentions`, which checks a mail for the key name or the secret.
 
 ## Notes
-
-- **Requires modules** `api-keys` and `webhooks` (declared in the `requires-module` comment).
-- The permission choice is deliberate: `display:Product` would prove nothing because `GET /products/:id` is session-scoped and a key has no session; `read:WebhookSubscription` is a read only a keyed request can make.
-- Status codes are semantically distinct: **401** = no valid key (guest or revoked), **403** = valid key but missing the required write permission.
-- `beforeEach` runs `cy.visit → cy.restore → cy.visit` to guarantee a clean session before each test.
-- The "secret shown once" assertion includes a full page reload to confirm the secret is not persisted in DOM or local state.
-- After revocation the row's `[data-test=row-revoke]` button is removed from the DOM (no second revoke possible).
+- The test is one long chain. Every later step depends on `secret`, so it is nested inside a single `.then` callback.
+- The curl line is deliberately not sent from the reveal step. The first real use of the parsed key comes after the script's first read.
+- `display:Product` was rejected as the granted permission in the header comment. A guest reads a published product the same way, so it would prove less.
+- The file uses custom Cypress commands (`cy.step`, `cy.restore`, `cy.loginAs`, `cy.accountOf`, `cy.emailTo`, `cy.apiAs`, `cy.mintApiKey`) that are not defined here.

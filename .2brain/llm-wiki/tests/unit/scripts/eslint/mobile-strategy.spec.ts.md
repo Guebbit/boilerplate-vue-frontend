@@ -1,31 +1,31 @@
 ---
 source: tests/unit/scripts/eslint/mobile-strategy.spec.ts
-sha256: 6b583685ea955bb2f12e19bf3f028de45857787633b365ad6750ebe22655db41
-signature: 02acf0d640f68b40ea8cc87abed944803282675bf8c8d3601b9caee7d38ce663
-generated_at: 2026-11-10T08:19:47.081611+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:37:11.466308+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/eslint/mobile-strategy.spec.ts
 
 ## Purpose
-
-Unit tests for the `mobile-strategy` ESLint rule, which enforces mobile-friendly rendering strategies in Vue templates (fullscreen dialogs, restricted data-table usage, and named scroll directives). Every test case is a `.vue` SFC so the rule's template-aware logic is exercised through `vue-eslint-parser`.
+Unit tests for the `mobileStrategy` ESLint rule. The rule reports a dialog, a data table or a plain table that lacks its phone strategy. The rule reads the template, so every case runs through `vue-eslint-parser` on `.vue` filenames.
 
 ## Key elements
-
-- **`RuleTester.describe / RuleTester.it` statics** — bound to vitest's `describe`/`it` so ESLint's `RuleTester` can schedule cases without global `describe`/`it` in scope.
-- **`tester` (RuleTester instance)** — configured with `vue-eslint-parser` as the outer parser and `@typescript-eslint/parser` as the inner TS parser; `ecmaVersion: 'latest'`, `sourceType: 'module'`.
-- **`tester.run('mobile-strategy', mobileStrategy as never, {…})`** — the single assertion block.
-  - *Valid cases* — `<v-dialog>` with `:fullscreen` or literal `fullscreen`; `<v-table>` with `v-focusable-scroll="t('x')"`; `<v-data-table-server>` **only** when the file is `src/ui/organisms/DataTable.vue`; unrelated components like `<v-card>`.
-  - *Invalid cases* — `<v-dialog max-width>` (messageId `dialogNotFullscreen`); `<v-data-table>` outside the DataTable organism (messageId `tableOutsideDataTable`); `<v-table>` missing the `v-focusable-scroll` directive or using it without a string name (messageId `scrollWithoutName`).
+- **RuleTester wiring**: `RuleTester.describe` and `RuleTester.it` are set to vitest's `describe` and `it`, because vitest has no globals and RuleTester looks for its runner on those statics.
+- **`tester`**: a `RuleTester` configured with `vueParser` as the parser. `@typescript-eslint/parser` is the inner script parser, with `ecmaVersion: 'latest'` and `sourceType: 'module'`.
+- **`tester.run('mobile-strategy', mobileStrategy as never, …)`**: runs the rule against the cases below. The `as never` cast bypasses the rule's type against RuleTester's expected type.
+- **Valid cases**:
+  - `<v-dialog>` with a bound `:fullscreen` or a bare `fullscreen`.
+  - `<v-table v-focusable-scroll="t('x')">`, which has a named scroll directive.
+  - `<v-data-table-server>` in a file whose path ends in `ui/organisms/DataTable.vue`, the wrapper where a Vuetify data table may be rendered.
+  - A plain `<v-card>`.
+- **Invalid cases**, by `messageId`:
+  - `dialogNotFullscreen`: `<v-dialog max-width="420">` with no `fullscreen`.
+  - `tableOutsideDataTable`: `<v-data-table>` in a view file under a `modules/` path (not the wrapper).
+  - `scrollWithoutName`: `<v-table v-focusable-scroll>` with no value, and a bare `<v-table>`.
 
 ## Relationships
-
-- **`scripts/eslint/mobile-strategy.ts`** — the rule under test; imported directly and passed to `RuleTester.run`. All valid/invalid cases define the expected behavior of that rule.
+- Imports `mobileStrategy` from `scripts/eslint/mobile-strategy.ts`, the rule under test. The tests rely on its message IDs `dialogNotFullscreen`, `tableOutsideDataTable` and `scrollWithoutName`.
 
 ## Notes
-
-- The rule is filename-sensitive: `v-data-table-server` is only legal inside `src/ui/organisms/DataTable.vue`. Test cases encode that path to pin the contract.
-- `mobileStrategy as never` is a type-level escape hatch so the rule's shape satisfies `RuleTester.run` without changing the rule's public types.
-- Because the rule reads the Vue template AST, a plain `espree`-based `RuleTester` would not work; `vue-eslint-parser` (with a TS inner parser) is mandatory for every case.
+- The filename matters. The data-table exemption is keyed to the `ui/organisms/DataTable.vue` path, while other paths, such as a view file under `modules/`, are not exempt.
+- A bare `v-focusable-scroll` with no argument is treated the same as a missing directive. Both report `scrollWithoutName`.

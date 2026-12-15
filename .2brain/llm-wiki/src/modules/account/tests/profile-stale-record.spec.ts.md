@@ -1,38 +1,37 @@
 ---
 source: src/modules/account/tests/profile-stale-record.spec.ts
-sha256: 4c80c14630555bbf392e47cb93409c01457feb4fbe5772d20e404abae2e89ad8
-signature: f4559c796167a711416db1a02ad761a66ce55f6f80d7eb7fac3a9a67912cf4a1
-generated_at: 2026-11-10T03:40:23.026987+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d9ac9934911274424456a8086e536b6172d4fe6523bf3df57de5e741ccb7e58c
+context_sha256: 660ad83d8176d7e9d843c7a7366df7130d2f1b7a4f887bdf5e612ca69c693756
+generated_at: 2026-12-14T10:27:32.060485+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/profile-stale-record.spec.ts
 
 ## Purpose
-
-Tests the Profile page's reaction to a 412 (Precondition Failed) response on `PATCH /account` — the "record changed on another device or tab" conflict. It verifies the form displays an in-place warning with a "reload latest" action, and that pressing that action issues a fresh `GET /account` past any store-level cache and clears the warning. Lives in its own file because `profile-page.spec.ts` mocks every PATCH as a success and cannot express the refusal path.
+Vitest spec for the `Profile` view's behavior when a profile save is rejected with HTTP 412 (the record changed on another device or tab since the page loaded it). It checks that the form warns in place, offers a "reload latest" action, and re-reads `GET /account` when that action is pressed. It lives in its own file because `profile-page.spec.ts` uses an `orvalMutator` mock that answers every PATCH with a success and is shared by all of its cases.
 
 ## Key elements
-
-- **`submitRefused()`** — Mounts the real `Profile` component (all child panels stubbed), flips the analytics-consent input, submits the form, and returns the settled wrapper.
-- **`mockRefusedPatch()`** — Reconfigures `orvalMutator` so `PATCH` rejects with the 412 problem envelope and every other request resolves via `parseOrvalFixture`.
-- **`profileReads()`** — Counts prior `orvalMutator` calls matching `GET /account`, used to assert the reload actually issues a new read.
-- **`PRECONDITION_FAILED`** — The 412 problem envelope built with `aProblem(412, …)`.
-- **`USER`** — Minimal fixture record (`id`, `username`, `email`, `role`, `analyticsConsent`) handed to `accountView`.
-- **Two `it` cases** — (1) warning text + `warning` class + reload button presence; (2) reload increments read count by one and removes the button.
+- `router`: the real app router, built from `collectModuleRoutes(enabledModules)` under `/:locale`, so child panels can resolve links.
+- `USER`: the account record that `GET /account` returns.
+- `PRECONDITION_FAILED`: a 412 problem envelope built with `aProblem`, with code `PRECONDITION_FAILED`. It matches the reject envelope that `onResponseReject` builds.
+- `profileReads()`: counts mocked `orvalMutator` calls that were `GET /account`.
+- `mockRefusedPatch()`: makes `orvalMutator` reject every `PATCH` with the 412 and resolve every other request with a fixture of `accountView(USER, [])`, run through `parseOrvalFixture`.
+- `submitRefused()`: mounts the real `Profile` view with the seven sibling panels stubbed (avatar, password change, two-factor, connected accounts, sessions, export data, delete account). It ticks the `profile-analytics-consent` checkbox, submits the form and returns the wrapper after `flushPromises`.
+- `beforeEach`: sets up a fresh Pinia, resets the `orvalMutator` mock, loads the `en` locale and navigates to `/en/profile`.
+- Tests, under `describe('Profile — a save answered 412')`:
+  - The `profile-form-error` alert contains the `generic.error-stale-record` text and a `warning` class, and `profile-reload-latest` is present.
+  - Clicking `profile-reload-latest` adds exactly one more `GET /account` call and removes the reload button. The test title also says the warning is cleared and that the read goes past the store cache, but the assertions check only the extra read and the button's absence.
 
 ## Relationships
-
-- **`src/infrastructure/http/index.ts`** — Source of `orvalMutator`; the test mocks this module's export so the function's behavior is controlled per-test.
-- **`src/modules/account/views/Profile.vue`** — The component under test; imported directly and mounted with real router, Vuetify, and i18n plugins.
-- **`tests/support/unit/account-view.ts`** — Provides `accountView()` to shape the fixture response for GET requests.
-- **`tests/support/unit/fixtures.ts`** — Provides `aProblem()` to construct the 412 problem envelope.
-- **`tests/support/unit/orval-fixture-schema.ts`** — Provides `parseOrvalFixture()` to convert the raw fixture into the response shape `orvalMutator` is expected to resolve with.
-- **`tests/support/unit/wire-modules.ts`** — Provides `wireModulesIntoCore()` (called at module scope) to register module-level side effects the component depends on.
+- `src/modules/account/views/Profile.vue`: the component under test, mounted in full.
+- `src/infrastructure/http/index.ts`: its `orvalMutator` export is replaced with a mock function in the file's module mock of `@/infrastructure/http`. This mock is how requests are simulated.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` runs at import time, before the mock and router setup.
+- `tests/support/unit/orval-fixture-schema.ts`: `parseOrvalFixture` shapes the mocked read responses by method and URL.
+- `tests/support/unit/fixtures.ts`: supplies `aProblem` for the 412 envelope.
+- `tests/support/unit/account-view.ts`: `accountView` builds the account payload from `USER`.
 
 ## Notes
-
-- The `vi.mock('@/infrastructure/http')` is hoisted; after it, `orvalMutator` is a bare `vi.fn()` with no implementation until a test calls `mockRefusedPatch()` or the default reset in `beforeEach`.
-- All decorative sibling panels (`ProfileAvatar`, `ProfilePasswordChange`, etc.) are stubbed to `true` so only the profile form and its error region render.
-- The reload assertion specifically checks that the read count increased by exactly 1, confirming the request bypasses any Pinia-store cache rather than reading from it.
-- The eslint-disable comment on `Promise.reject` is intentional: the rejection payload is a structured problem envelope, not an `Error` instance, and that is the API's documented client-side rejection contract.
+- The mocked rejection is a plain envelope object, not an `Error`. An ESLint disable comment on the `Promise.reject` call notes that this envelope is the client's rejection contract.
+- The tests chain promises with `.then` and `flushPromises` instead of using `async`/`await`.
+- The submit step sets `analyticsConsent` to `true`, although the doc comment for `submitRefused` says it edits the username.

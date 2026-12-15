@@ -1,34 +1,31 @@
 ---
 source: scripts/mutation/overlay.ts
-sha256: b6894850d42fea33ab2f1d5c4212127fdaec3e1ac08152a420bfe8d575215263
-signature: df9f8487ba58d9d11889019e1129bdc02367046cef4be160367f3702ee04d729
-generated_at: 2026-11-10T02:45:36.043718+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1798b7fae486c7e281569c0c840b65ec53bb4c85f8cf71df60e88e8ec847c4c8
+context_sha256: 9ff7994698be984cff71da06be5f77a0baa769a7810fc1efb4028b356716d999
+generated_at: 2026-12-14T09:45:34.105516+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/mutation/overlay.ts
 
 ## Purpose
-
-Overlays a partial Stryker mutation run (e.g. `npm run test:mutation -- --mutate <file>`) onto the whole report already on disk, so `reports/mutation/` accumulates one report covering every file. Renumbers test and mutant IDs to resolve collisions between separately-generated reports, and renders the Stryker HTML viewer with the merged report inlined.
+Lays a partial Stryker run (`npm run test:mutation -- --mutate <file>`) over the whole mutation report already on disk, so `reports/mutation/` keeps one report covering every file. Because Stryker numbers tests and mutants per report, the two reports' ids would collide, so this file renumbers them. It also re-renders Stryker's HTML viewer with the merged report. The paired backend repo has a matching overlay beside its sweep merge.
 
 ## Key elements
-
-- **`StrykerReport`** (exported interface) — the subset of Stryker's `mutation-testing-report-schema` this file reads and writes: a `files` map with `mutants[]` per file, and an optional `testFiles` map with `tests[]` per test file.
-- **`ReportMutant` / `ReportTest`** (internal interfaces) — typed views of a single mutant or test entry; unknown fields pass through via index signatures.
-- **`mergeTests`** (internal) — deduplicates tests across N reports by `file|name|startLine`, assigns a single sequential ID to each canonical test, and returns a per-report old-ID → new-ID map. First report to name a test wins.
-- **`overlayReport(whole, partial)`** (exported) — merges `partial` over `whole`: files present in `partial` take their mutants; files only in `whole` are kept. All mutant IDs are renumbered 0, 1, 2… in a single sequence, and `coveredBy` / `killedBy` arrays are remapped through the merged test ID maps.
-- **`renderHtml(template, report)`** (exported) — finds the `app.report = …` line in Stryker's generated `index.html`, replaces it with the serialised report (with `<` escaped as `'<'+` to stay inside `<script>`), and returns the modified page. Throws if the line is missing.
+- `StrykerReport` (exported interface): the subset of Stryker's `mutation-testing-report-schema` this code reads and writes (`files`, optional `testFiles`). Unknown fields pass through.
+- `mergeTests` (internal): merges the tests of several reports into one list per test file. Tests are keyed by file + name + start line. It returns the merged `testFiles` and, for each report, an old-id → new-id map. The first report to name a test keeps its entry.
+- `overlayReport(whole, partial)`: returns the whole report with every file the partial run measured replaced by its new result. All other files keep the whole report's entry. It does three things:
+  - Calls `mergeTests([partial, whole])`, so the partial run's test entries win.
+  - Renumbers all mutant ids sequentially from 0.
+  - Remaps each mutant's `coveredBy` and `killedBy` through the matching report's id map. An id with no mapping is left as it was.
+- `renderHtml(template, report)`: takes the `index.html` Stryker just wrote and replaces its `app.report = …` line with the given report as JSON. It throws an `Error` if no such line exists, which would mean a Stryker upgrade changed the layout.
 
 ## Relationships
-
-- **`scripts/mutation/run-tests.ts`** — the runner that executes a partial Stryker invocation; consumes `overlayReport` to fold the new run into the on-disk report and `renderHtml` to produce the viewer page.
-- **`tests/unit/scripts/mutation/overlay.spec.ts`** — unit tests exercising `overlayReport`, the ID-remapping logic, and `renderHtml`.
-- **`tests/cross-cutting/module-map.spec.ts`** — verifies the public export surface (`StrykerReport`, `overlayReport`, `renderHtml`) matches the documented API.
+- `scripts/mutation/run-tests.ts`: a neighbor in the graph. By the file's own docs, the partial-run workflow (`npm run test:mutation -- --mutate <file>`) is what these functions serve.
+- `tests/unit/scripts/mutation/overlay.spec.ts`: the unit tests for this module.
+- `tests/cross-cutting/module-map.spec.ts` and `src/modules/locales/tests/use-dictionary-aggregation.spec.ts`: related through the dependency graph. Nothing in this file shows how they interact with it.
 
 ## Notes
-
-- Mutant IDs are **globally sequential** (0, 1, 2, …) across all files, not per-file. Anything that assumes per-file or stable IDs will break after an overlay.
-- In `overlayReport`, the partial report is passed **first** to `mergeTests`, so when both reports contain the same test, the partial's entry is the one that survives.
-- `renderHtml` is brittle by design: it does a line-level string swap and will throw on a Stryker upgrade that changes the HTML layout. The error message is the intended signal to update the pattern.
-- The file's header comment notes that `scripts/mutation/ci/merge.ts` implements a sibling overlay for the CI sweep merge.
+- The partial report is placed at index 0 and the whole report at index 1. The id-map index used in `remap` must match that order.
+- `renderHtml` escapes `<` as `<"+"` in the JSON so the report cannot close the surrounding `<script>` tag. This is the same escape Stryker uses.
+- `renderHtml` keeps the original indentation of the `app.report` line and relies on that line being found by `trimStart().startsWith('app.report = ')`.

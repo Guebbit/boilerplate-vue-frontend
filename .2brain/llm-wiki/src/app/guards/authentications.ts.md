@@ -1,40 +1,46 @@
 ---
 source: src/app/guards/authentications.ts
-sha256: 1a6b2a9342029edf2e5c8bad6c5162e73b2e153eba5b1a4d42d7d4f4bc0ed1ca
-signature: 6be61d9ea95718e8eb295858a16af20c8b2554b880d2f50e6a75e8d2dbfb03ba
-generated_at: 2026-11-10T02:54:31.525272+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 48ca23257db6125e1633f6a6cd534d8302707ee9e6df19cfc90728e0b22b77a1
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T09:51:12.273324+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/guards/authentications.ts
 
 ## Purpose
-
-Single source of truth for route access control. Provides the `canAccess` predicate (consumed by both the router guard and the navigation component so reachable pages and visible links can never disagree), a silent session-restore hook for post-reload hydration, and the global `beforeEach` guard that enforces `meta.access` + `meta.can` on every navigation.
+Route access control for the router. It defines the types a route uses to declare who may enter it (`meta.access`, `meta.can`), and provides two guard functions: one that silently restores the session, and one that enforces the route's requirement and redirects blocked visitors with a notification. The actual allow/deny decision is delegated to `canAccess`, which the router guard, the nav and the History link all share, so reachability and visibility cannot disagree.
 
 ## Key elements
-
-- **`RouteAccess`** (`'guest' | 'auth' | 'open'`) — the three standing levels a route may require. Anything more specific is expressed via `meta.can`, not a fourth level.
-- **`RoutePermission`** — a typed `[ActionOn<TSubject>, TSubject]` tuple (CASL pair) so permission checks are compile-time-checked against the generated vocabulary.
-- **`RouteMeta` augmentation** — declares `access`, `can`, `title`, `customHero`, `centered` on vue-router's `RouteMeta`. The value of `access` is type-checked; a misspelled *key* (e.g. `acces`) is not and is caught only by `tests/routes.spec.ts`.
-- **`canAccess(meta, visitor)`** — the single predicate. ANDs the standing (`access`) with the permission (`can`). `open` lets anonymous visitors through and only queries `can` for signed-in visitors.
-- **`restoreSessionIfNeeded()`** (internal) — no-op if already authenticated or no `isAuth` cookie; otherwise loads the deployment mode then restores from cookies. Always resolves.
-- **`tryRestoreAuth()`** — exported guard hook. Restores the session, then loads the viewer (abilities) if a session exists but the viewer is unknown. Always resolves to `void`; failures are swallowed.
-- **`enforceRouteAccess(to, router)`** — the global guard. Calls `canAccess`; on denial, notifies the visitor via the notifications store and redirects (Home for guests-only/forbidden, `signInLocation` for anonymous). Checks `router.hasRoute` before pushing a login route to avoid crashing on builds without an `account` module.
+- `RouteAccess` — `'guest' | 'auth' | 'open'`. Absent means public.
+  - `guest`: anonymous only (login, signup, password reset).
+  - `auth`: any authenticated visitor.
+  - `open`: anyone. `meta.can` is then checked only for signed-in visitors.
+- `RoutePermission` — a `[action, subject]` pair as CASL is asked. It is derived from `PermissionSubject` and `ActionOn`, so an invalid pair such as `['checkout', 'Order']` fails to compile.
+- `declare module 'vue-router'` — augments `RouteMeta` with:
+  - `access`: a `RouteAccess`.
+  - `can`: a `RoutePermission`.
+  - `title`: dictionary key for the page title. It feeds `document.title`, the route announcer and the `LayoutDefault` hero.
+  - `customHero`: set when a route renders its own hero.
+  - `centered`: centers the `LayoutDefault` content column.
+- `tryRestoreAuth()` — calls `sessionCredential()?.restore()`. It resolves to `void` and swallows any error. If no credential module is registered, the visitor stays a guest.
+- `enforceRouteAccess(to, router)` — reads `isAuth` and `can` from `useSessionStore()` and calls `canAccess(to.meta, visitor)`. It returns `undefined` if allowed. Otherwise it adds a notification and returns a redirect location:
+  - `meta.access === 'guest'` (an authenticated visitor): notifies `navigation.error-already-logged` and redirects to `Home`.
+  - Anonymous visitor: notifies `navigation.error-not-logged` and redirects via `signInLocation(router, to.fullPath, locale)`, which keeps the `continue` target.
+  - Authenticated but not permitted: notifies `navigation.error-forbidden` and redirects to `Home` with no `continue` target.
 
 ## Relationships
-
-- **`@/infrastructure/session`** (`useSessionStore`, `ActionOn`, `PermissionSubject`, `PermissionAction`) — reads `isAuth`, `hasSession`, `viewer`, and the `can` ability predicate; drives restore logic.
-- **`@/app/router/navigation`** (`signInLocation`) — resolves the login redirect target while preserving the intended destination as a `continue` param.
-- **`@guebbit/vue-toolkit`** (`useNotificationsStore`) — posts user-facing messages on redirect.
-- **`@/i18n`** (`translate`) — localizes redirect messages and page titles.
-- **`vue-router`** — augments `RouteMeta`; consumes `RouteLocationNormalized` in the guard.
-- **`AppNavigation`** (caller, not imported here) — invokes `canAccess` directly to filter the nav tree, keeping it in lockstep with the guard.
+- `@/kernel/route-access` (`canAccess`): the single predicate that makes the allow/deny decision.
+- `@/infrastructure/session`: supplies `useSessionStore`, `sessionCredential` and the `ActionOn` / `PermissionSubject` types.
+- `@/app/router/navigation`: supplies `readLocaleParameter` and `signInLocation`.
+- `@/i18n` (`translate`): provides the notification text.
+- `@guebbit/vue-toolkit` (`useNotificationsStore`): displays the redirect messages.
+- `vue-router`: `RouteMeta` is augmented here, and `RouteLocationNormalized` is used as the parameter type.
 
 ## Notes
-
-- `session.can` is a plain function, not a ref. It is read off the store instance (not via `storeToRefs`) so it stays bound to the live abilities array.
-- `tryRestoreAuth` is designed to run *before* `enforceRouteAccess` in the same `beforeEach`; the viewer is loaded only on first navigation (subsequent refreshes happen on login, token refresh, or 403 via `http/refresh.ts`).
-- The access model is deliberately flat: there is no role hierarchy. A translator is not "a lesser admin"; permission is always the `[action, subject]` pair evaluated against server-published CASL rules.
-- `meta.can` implies a session: an anonymous visitor is refused before abilities are consulted, *except* under `access: 'open'` where guests pass and only signed-in visitors are checked.
-- The guard is mounted globally (one `beforeEach`), not as per-route `beforeEnter`, so the route record is the single place a screen's requirement is declared.
+- `enforceRouteAccess` is meant to run after `tryRestoreAuth` in the same global `beforeEach`. It then reads already-loaded state instead of fetching it.
+- Requirements live only on the route record, since the guard is mounted globally rather than as a per-route `beforeEnter`.
+- `session.can` is read directly off the store because `storeToRefs` drops actions.
+- The router parameter only needs `hasRoute`. `signInLocation` uses it to check for a `Login` route, since a build without an `account` module has none and pushing an unresolvable name throws. In that case the redirect goes Home.
+- Types check the VALUE of `meta.access`, but a misspelled KEY (`acces`) still type-checks and reads as a public page. Each module's `<module>/tests/routes.spec.ts` pins every route's `meta.access` to catch this.
+- Permissions are rules over subjects, not a role ladder. The pair vocabulary comes from `@api/permission-vocabulary`, generated from `authorization-keys.generated.yaml`.

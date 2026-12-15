@@ -1,29 +1,25 @@
 ---
 source: src/infrastructure/query-client.ts
-sha256: 7132a5b03605e038609e1bac886299ecb9d3f93427b45d91b2a8290903e71609
-signature: d70f77267dd1bdfd86d2e829d593d45211268c4094ad42d9d649bb293c4dfb37
-generated_at: 2026-11-10T03:08:50.023903+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 7132a5b03605e038609e1bac886299ecb9d3f93427b45d91b2a8290903e71609
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T10:00:16.525755+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/query-client.ts
 
 ## Purpose
-
-Defines the single shared TanStack `QueryClient` instance for the entire application. All API stores (`useStructureRestApi`, `useStructureSearchApi`, `useStructureCrudApi`) reference this one client so that `resourceKey`-scoped cross-resource cache invalidation works. The instance is created here to centralise the non-default query/mutation options and to provide a stable import target that works both in the mounted app and in store unit tests.
+Defines the single shared TanStack `QueryClient` used by every `useStructureRestApi` / `useStructureSearchApi` / `useStructureCrudApi` store in the app. vue-toolkit 5 keeps no private client, so one shared instance is what enables cross-resource cache invalidation (scoped by `resourceKey`).
 
 ## Key elements
-
-- **`queryClient`** (exported constant) – The app's sole `QueryClient`. Configured with:
-  - `queries.retry: false` – disables TanStack's default 3-retry behaviour so each call issues exactly one request.
-  - `queries.networkMode: 'always'` / `mutations.networkMode: 'always'` – prevents the client from pausing work when the browser reports offline.
+- `queryClient` (exported const): a `QueryClient` from `@tanstack/vue-query` with these defaults:
+  - queries: `retry: false`, `networkMode: 'always'`
+  - mutations: `networkMode: 'always'`
 
 ## Relationships
-
-- No graph neighbors are recorded for this file.
+No graph neighbors. By the file's own documentation, every store call receives this client explicitly through its `queryClient` option.
 
 ## Notes
-
-- **Explicit injection over `useQueryClient()`.** The stores never call `useQueryClient()`. A Pinia store constructed outside a mounted component (unit test, early router guard) has no Vue injection context, so the client must be passed in as a plain option. `VueQueryPlugin` is installed in `main.ts` only as a safety net for any future direct `useQueryClient()` call in a component.
-- **No retries, no offline pause.** Any code that depends on TanStack's default retry or network-gating behaviour will *not* get it here. If a new store or component expects retries, it must opt in per-query.
-- **Single instance invariant.** Do not create additional `QueryClient` instances; a second instance would have a disconnected cache and would break the cross-resource invalidation contract.
+- The client is passed explicitly rather than injected through `VueQueryPlugin`. A Pinia store built outside a mounted component, such as a unit test or a router guard run before the app tree exists, has no Vue injection context for `useQueryClient()`. Pinia's `app.runWithContext` fallback only works after `app.use(pinia)` on a real, mounted app. The explicit option behaves the same in the app entry point and in store tests.
+- The file's documentation says `VueQueryPlugin` is also installed with this same instance, so a later direct `useQueryClient()` call (a one-off component read, devtools) finds the same client.
+- The defaults override TanStack's, which would retry 3 times and pause while the browser reports itself offline. Stores and their tests expect one request per call, with no retry loop to wait out.

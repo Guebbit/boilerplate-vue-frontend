@@ -1,37 +1,47 @@
 ---
 source: src/modules/account/components/ProfileExportData.vue
-sha256: ecddba55f7a8ec489380813ad446b9d8147a013941308758342ebe5565e5678c
-signature: ecddba55f7a8ec489380813ad446b9d8147a013941308758342ebe5565e5678c
-generated_at: 2026-11-10T03:20:58.445479+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d1980dccf760d1075e9faf1c501b0c482a79625feb6932c0b8ecbee247165d5f
+context_sha256: 8fe03cbccb84ec707fa4342257912e115a0d4821cc3ebe414b3c0a8f0db67444
+generated_at: 2026-12-14T10:09:03.161459+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/components/ProfileExportData.vue
 
 ## Purpose
-
-A self-service GDPR data-export card for the profile page. It exposes a single button that asks the server to build the visitor's data export, then polls the export status until it is ready, failed, or expired. The component never handles the data transfer itself — the server mails a download link separately.
+A card on the profile page that lets a user request a GDPR export of their own data. The component does not receive the data. The API builds it in the background and emails a link to a download page (`src/modules/account/views/AccountExportDownload.vue`). The card shows the export's current status: building, ready until a date, or failed. It reads the status on load, so a reload or another device shows the same state.
 
 ## Key elements
+- **Named script block**: a plain `<script>` exporting `name: 'ProfileExportData'`. This gives the SFC a stable name for devtools and `<KeepAlive>`, which `<script setup>` cannot declare.
+- **`exportStatus`**: a ref holding the `AccountExport`, or `undefined` when there is none.
+- **`handleExport`**: clears any previous error and calls `requestAccountExport()`. On success it bumps `epoch` and adopts the returned status. On failure it reports the error through `reportExportError`.
+- **`refresh`**: calls `fetchAccountExport()` and adopts the result only if `epoch` is unchanged since the read started. Otherwise the read is stale and is dropped.
+- **`adopt`**: stores the status, clears the pending timer, and schedules another `refresh` after `POLL_MS` (15 s) while the status is `building`.
+- **`epoch` and `poller`**: `epoch` guards against stale reads overwriting a newer request answer. `poller` is the pending timeout handle.
+- **Lifecycle**: `onMounted` runs an initial `refresh`. `onBeforeUnmount` clears the poll timer.
+- **Template**: a `data-test="profile-export-data"` card with an export button. Below it:
+  - an info alert for `building`
+  - a success alert for `ready`, which formats `expiresAt` with `formatDate`
+  - a warning alert for `failed`
+  - an `InlineErrorAlert` for request errors
 
-- **`handleExport`** — Calls `requestAccountExport()` from the profile store; on success bumps the epoch counter and adopts the returned status; on failure surfaces an inline blocking error next to the button.
-- **`refresh`** — Calls `fetchAccountExport()` once and adopts the result, guarding against stale responses via the `epoch` counter.
-- **`adopt`** — Stores the latest `AccountExport` status; if the status is `building`, schedules the next poll with `setTimeout` (15 s interval, `POLL_MS`).
-- **`epoch`** — Monotonically increasing guard so a slow in-flight poll cannot overwrite a newer response triggered by `handleExport`.
-- **`exportStatus`** — Reactive ref holding the current `AccountExport | undefined`; drives the template's three conditional alerts (building / ready / failed).
-- **`useBlockingError` / `useAmbientError`** — Inline (button-adjacent) error for the export request itself vs. toast for background poll failures, respectively.
-- **`onMounted` / `onBeforeUnmount`** — Initial status read on mount; cleanup of the pending poll timer on unmount.
+  Text comes from the `profile-page.*` i18n keys.
 
 ## Relationships
-
-- **`src/modules/account/stores/profile.ts`** — Source of the `requestAccountExport` and `fetchAccountExport` actions consumed via `useAccountProfileStore`.
-- **`src/modules/account/views/Profile.vue`** — Parent view that renders this card within the profile page layout.
-- **`src/modules/account/tests/profile-export-data.spec.ts`** — Unit/integration spec covering this component's export-request, polling, and error-display behavior.
-- **`src/infrastructure/utils/logger.ts`** — Transitive dependency reached through the `useBlockingError` / `useAmbientError` composables that report or log failures.
+- **`src/modules/account/stores/profile.ts`**: `useAccountProfileStore` supplies `requestAccountExport` and `fetchAccountExport`.
+- **`src/infrastructure/utils/logger.ts`**: it is a graph neighbor, but this file does not import it. Errors go through `useBlockingError` and `useAmbientError`.
+- **`src/modules/account/views/Profile.vue`**: the profile page hosts this card.
+- **`src/modules/account/index.ts`**: the account module entry is a graph neighbor. This file does not import it.
+- **`src/modules/account/tests/profile-export-data.spec.ts`**: the spec covers this component, and the `data-test` attributes serve as its selectors.
+- **Other imports**:
+  - `use-blocking-error` and `use-ambient-error` for error display
+  - `formatDate` from `formatters`
+  - `InlineErrorAlert` from `@/ui/molecules`
+  - `AccountExport` from `@types`
+  - `vue-i18n`
 
 ## Notes
-
-- Two `<script>` blocks are required: the plain block sets `name: 'ProfileExportData'` (needed for `<KeepAlive>` matching and devtools), while all logic lives in `<script setup>`.
-- The epoch guard means a poll that started *before* a user-triggered `handleExport` resolves will be silently dropped — this is intentional to prevent a stale "building" status from clobbering a newer "ready" or "failed" one.
-- No confirmation dialog: the action is non-destructive (unlike the sibling `ProfileDeleteAccount`), and re-authentication is handled transparently by a step-up interceptor, so the component does not prompt for credentials.
-- The `data-test` attributes on every state element are the contract the spec file asserts against; renaming them will break tests.
+- Failures from `handleExport` appear inline next to the button through `useBlockingError`, not as a toast. Failed background polls are toasted through `useAmbientError`, since there is no form to host an inline error. A failed poll is not fatal, because the next one may succeed.
+- There is no confirm dialog, because the action is non-destructive. This differs from the `ProfileDeleteAccount` sibling.
+- There is no reauth handling in this component. The server demands a fresh session and the step-up interceptor prompts for it transparently.
+- The `epoch` counter is incremented only in `handleExport`. A status read that began before the request's answer arrived cannot overwrite it.

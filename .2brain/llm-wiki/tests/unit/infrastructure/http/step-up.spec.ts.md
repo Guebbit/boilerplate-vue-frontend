@@ -1,35 +1,46 @@
 ---
 source: tests/unit/infrastructure/http/step-up.spec.ts
-sha256: 6670de976bd910849d80fbe1a69cf79a66030ba348517a005f6cdfbd257c6ed4
-signature: 7bc08c800accb81d1618d76a8ff25b136661b4fd1bf93eb9978187a565d2cee8
-generated_at: 2026-11-10T08:00:21.478499+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 4ef003c1fd3a1389ecc75ec8a51e4f94fd57bf1e08ffdf28848e1e370c79e929
+context_sha256: 182c8ff9fa52c9ff44b3250baacd68c054a1e1fe4c0a5193b94c2ce2234fcac9
+generated_at: 2026-12-14T12:21:32.032808+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/step-up.spec.ts
 
 ## Purpose
-
-Unit test for the `REAUTH_REQUIRED` step-up (park-and-retry) mechanics in the HTTP interceptor. It verifies that a 401 demanding fresh authentication parks the in-flight request, opens the reauth prompt, and replays the request exactly once on success — or rejects it on cancel / second failure. Uses MSW against a real axios instance (same pattern as `http-refresh.spec.ts`) because a broken replay silently leaves requests hanging rather than throwing.
+Unit tests for the `REAUTH_REQUIRED` step-up flow in the HTTP layer. The tests run through the real interceptor chain, with MSW standing in for a real server. This is the same approach `session-refresh.spec.ts` uses. A broken park-and-retry would not throw. It would leave a request hanging, or let an old-password request go through without step-up. The file belongs to the `account` module (`// requires-module: account`). `ReauthDialog.vue` is not mounted. The tests drive the dialog's outcome directly through `useReauthPromptStore()`.
 
 ## Key elements
-
-- **`loadHttp()`** — resets modules, stubs `VITE_API_URL`, and dynamically imports `@/infrastructure/http` so each test gets a fresh interceptor wired to the stub API.
-- **`reauthProblem()` / `reauthRequired()`** — build the 401 problem+json body (with optional `details.methods`) that `requireFreshAuth` would emit.
-- **`handlers`** (MSW) — stub `POST /checkout` (JSON) and `GET /export` (blob / CSV) routes; both flip between a 401 and a success based on the mutable `scenario.requiresReauth`.
-- **`waitForPrompt()`** — polls via `vi.waitFor` until `useReauthPromptStore().isOpen` is true (the interceptor's `requestStepUp()` runs ≥ 1 microtask after the 401).
-- **`routes()` / `timesRequested(route)`** — inspect the ordered `requestLog` to assert how many times each endpoint was hit.
-- **`describe` "REAUTH_REQUIRED step-up flow"** — 7 tests: park→prompt→replay, blob-mode replay, `details.methods` propagation, empty-methods case, shared prompt for concurrent 401s, cancel → rejection with no replay, and no second retry when the replay also 401s.
-- **`describe` "the step-up flow in cookie mode"** — 1 test verifying the prompt/replay path is taken instead of ending the cookie session; asserts no `authorization` header on either attempt and `expiredSignal` stays 0.
+- **Stub API (`http://api.test`)** with handlers registered on the shared MSW server in `beforeEach`:
+  - `POST /checkout` answers a `REAUTH_REQUIRED` 401 or success, depending on the scenario. It can hold its answer on a promise, or fail the replay (the second call) with a chosen status and a `REPLAY_FAILED` problem.
+  - `GET /orders` always returns a plain `UNAUTHORIZED` 401. It has nothing to step up and nothing to refresh.
+  - `GET /export` returns the `REAUTH_REQUIRED` problem JSON as a Blob body, or CSV bytes on success.
+- **State, reset before each test:**
+  - `requestLog` records each request's route and authorization header.
+  - `scenario` holds `requiresReauth`, `hold` and `replayStatus`.
+  - `demandedMethods` sets `details.methods` on the 401.
+- **`reauthProblem()` / `reauthRequired()`** build the `REAUTH_REQUIRED` 401 (`details.maxAge: 300`, plus optional `methods`) using `aProblem`.
+- **`loadHttp()`** calls `vi.resetModules()`, stubs `VITE_API_URL`, imports a fresh `@/infrastructure/http`, and runs `installInterceptors()`.
+- **`registerAccountCredential()`** registers the account module's session credential via `registerSessionCredential`. It is for the cookie-mode case, where `onUnauthorized` must not pre-empt the step-up.
+- **`routes()`, `timesRequested()`, `waitForPrompt()`** are helpers. `waitForPrompt` uses `vi.waitFor` until `useReauthPromptStore().isOpen` is true.
+- **Test cases visible:**
+  - Parks the request, opens the prompt, and replays after `resolveStepUp()`.
+  - Reads a Blob-bodied `REAUTH_REQUIRED` and replays the download.
+  - Exposes `requiredMethods` from the 401 (`['otp']`), or `[]` when none are named or no prompt is open.
+  - Two simultaneous 401s share one prompt: 4 requests in total, with both calls replayed.
+  - `rejectStepUp()` rejects the parked request with a `REAUTH_REQUIRED` error and no replay.
+  - A replay that fails for its own reason (422 or 503) rejects with that error, not the old `REAUTH_REQUIRED`.
+  - A replay that still demands reauth does not retry a second time.
 
 ## Relationships
-
-- **`tests/support/unit/msw-server.ts`** — provides the shared MSW `server` instance; this file registers its two route handlers (`/checkout`, `/export`) on it in `beforeEach`.
-- **`tests/support/unit/fixtures.ts`** — provides `aProblem()` which `reauthProblem()` uses to construct well-formed problem+json 401 bodies.
+- `tests/support/unit/install-interceptors.ts`: provides `installInterceptors()`, called after each fresh module load to attach the interceptor chain.
+- `tests/support/unit/msw-server.ts`: provides the shared MSW `server` that this file's handlers are registered on in `beforeEach`.
+- `tests/support/unit/fixtures.ts`: provides `aProblem(status, errors)`, used to build problem bodies.
+- It exercises `@/infrastructure/http` (`orvalMutator`), the `reauth-prompt` store, `@/infrastructure/session`, and the account module's credential store and module definition.
 
 ## Notes
-
-- The dialog component is **not** mounted; the test treats `useReauthPromptStore()` (imported from `@/infrastructure/http/reauth-prompt.ts`) as the seam, exactly as the real component would call it.
-- `waitForPrompt` is necessary because a bare microtask (`Promise.resolve().then`) is not reliably late enough for the interceptor's async prompt-open path.
-- The `/export` 401 is sent with `content-type: application/problem+json` (not the default JSON) to exercise the blob-response code path where axios hands the body to the interceptor as a `Blob`.
-- The "no double retry" test relies on an internal `_steppedUp` flag on the replayed config; if that flag is missing the test would see a third `/checkout` call.
+- Each test calls `loadHttp()` for a fresh module graph, and a fresh Pinia is set up in `beforeEach`.
+- Tests simulate a successful reauth by setting `scenario.requiresReauth = false` before calling `resolveStepUp()`.
+- `waitForPrompt()` is used because `requestStepUp()` runs after at least one microtask past the mocked 401. A bare `Promise.resolve().then()` is not late enough.
+- Replays are detected by counting `POST /checkout` calls. The second call counts as the replay.

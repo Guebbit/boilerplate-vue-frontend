@@ -1,40 +1,38 @@
 ---
 source: src/modules/locales/components/EntryFormDialog.vue
-sha256: 38aae378f8cf62edc03e51db64b9553edd1d7ef6064d3cebd3868776b697affc
-signature: a3488de01db324a34460d4a55c46b85d8ea4b0e31fd65978b1ced9b68139ed61
-generated_at: 2026-11-10T04:38:36.227234+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5b5c7de4ca35e91a9b7b6988d3c438120d66f32fd8f2c53665c0829f9ba22303
+context_sha256: c853b352bb72f7ff745bacabcac48d5101af5ba5a43474590219fdf9d1bf9315
+generated_at: 2026-12-14T10:42:16.294302+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/components/EntryFormDialog.vue
 
 ## Purpose
-
-A reusable "add one locale entry" dialog (app / key / value) that validates input against `localesEntrySchema`, resets all fields on every open, and emits the saved fields upward. It owns no store access and no error-handling policy of its own — the parent page decides how a blocked save is displayed. It is strictly add-only; edits to existing entries happen inline in the table.
+A dialog for adding a single locale entry (app, key, value). It holds a schema-validated form, resets its fields each time it opens, and emits the validated fields upward via `save`. It does no store access for saving and no error handling of its own. Only adding is supported: a stored entry's key is immutable and its value is edited inline in the table, so existing rows never come back through this dialog.
 
 ## Key elements
-
-- **Props** — `apps: LocaleAppDescriptor[]` (select options from the API registry), `initialApp?: string` (preselect matching the page filter), `saving?: boolean` (disables submit while a write is in flight).
-- **`defineModel<boolean>` (`isOpen`)** — two-way visibility binding; the dialog neither declares the prop nor re-emits the event manually.
-- **`emit('save', { app, key, value })`** — the single outward signal after successful validation.
-- **`useStructureFormValidation`** — provides `form`, `formErrors`, `showFormErrors`, `handleSubmit`, `setForm`, `applyServerErrors`; validates against `localesEntrySchema`; re-validates on locale change; fires a toast via `useNotificationsStore` on invalid submit.
-- **`watch(isOpen)`** — resets the form to `{ app: defaultApp, key: '', value: '' }` every time the dialog opens, preventing stale values from a prior use of the single shared instance.
-- **`appOptions` (computed)** — maps the `apps` prop into Vuetify select items (`value` / `title`).
-- **`handleSave`** — delegates to `handleSubmit`; on valid input, emits `save`.
-- **`defineExpose({ applyServerErrors })`** — lets the parent push a server-side rejection (e.g. duplicate key) onto the specific field that caused it.
-- **Slot `error`** — render point for the parent's `InlineErrorAlert`, positioned above the action buttons. The form's own validation errors do not use this slot.
+- **Props**: `apps` (`LocaleAppDescriptor[]`, populates the app select), `initialApp` (optional preselected app), `saving` (optional; disables and shows loading on the submit button while the parent's save is in flight).
+- **`v-model`** (`defineModel<boolean>`): open state, required.
+- **Emit `save`**: payload `{ app, key, value }`.
+- **`useStructureFormValidation`** (from `@guebbit/vue-toolkit`): supplies `form`, `formErrors`, `showFormErrors`, `handleSubmit`, `setForm` and `applyServerErrors`. It validates against `localesEntrySchema`, revalidates when the i18n `locale` changes, and on invalid submit shows a `generic.fix-errors` toast through `useNotificationsStore().addMessage`.
+- **`defaultApp`**: `initialApp`, else the first app in `apps`, else `''`.
+- **`watch(isOpen)`**: on each open, calls `setForm` with `defaultApp`, an empty key and an empty value.
+- **`appOptions`**: maps `apps` to `{ value: id, title: "label (id)" }`.
+- **`handleSave`**: runs `handleSubmit` and emits `save` when validation passes.
+- **`defineExpose({ applyServerErrors })`**: lets the parent attach a server-side refusal (e.g. a duplicate key) to a form field. The parent blocks the dialog only when this returns false.
+- **Slot `error`**: rendered above the buttons so the parent can show its own inline error alert when its save fails.
+- **Template**: `DialogShell` at `DIALOG_MAX_WIDTH.wide`, containing a `v-select` (app), a `v-text-field` (key, monospace, with a hint) and a `v-textarea` (value). Field errors go through `fieldErrorProps` and appear only when `showFormErrors` is set. Cancel and Save buttons are included. Test hooks: `data-test` values `entry-form`, `entry-app`, `entry-key`, `entry-value` and `entry-save`.
 
 ## Relationships
-
-- **`src/modules/locales/schemas.ts`** — imports `localesEntrySchema`, the Zod schema that drives all field validation in this dialog.
-- **`src/modules/locales/views/LocaleEntries.vue`** — the parent page. Supplies `apps` and `initialApp`, toggles `isOpen` via `v-model`, listens for `save`, passes `saving`, renders the `error` slot with its `InlineErrorAlert`, and calls the exposed `applyServerErrors` when the API rejects the write.
-- **`src/modules/locales/tests/form-dialogs.spec.ts`** — unit/integration tests exercising open-reset, validation, emit, and server-error passthrough behaviors.
-- **`tests/cross-cutting/module-map.spec.ts`** — asserts this component appears in the expected module graph / barrel structure.
+- **`src/modules/locales/schemas.ts`**: provides `localesEntrySchema`, the validation schema.
+- **`src/modules/locales/views/LocaleEntries.vue`**: the presumed parent. The comments describe a page that reuses a single instance, has an app filter, and performs the save. Check that view for the exact wiring.
+- **`src/modules/locales/tests/form-dialogs.spec.ts`**: tests for this dialog.
+- **`src/modules/locales/index.ts`** and **`tests/cross-cutting/module-map.spec.ts`**: module-level neighbors. The file content shows no direct interaction with them.
+- **`DialogShell`** (`@/ui/organisms`), **`DIALOG_MAX_WIDTH`** and **`fieldErrorProps`** (`@/ui/vuetify`): shared UI building blocks.
+- **`scripts/lighthouse/evaluate.ts`** and **`src/modules/account/views/TwoFactorChallenge.vue`**: appear as graph neighbors, but the file content shows no direct interaction.
 
 ## Notes
-
-- **Never disabled on validity.** The submit button stays enabled even when the form is invalid; clicking it triggers `handleSubmit`, which surfaces the field errors and toasts. A greyed-out button would explain nothing to the user.
-- **Single instance, not per-row.** The page keeps one dialog instance and reopens it; the `watch(isOpen)` reset is what prevents yesterday's values leaking into today's add.
-- **`saving` gates, not validates.** It exists purely to prevent a double-submit (Enter + click, or rapid double-click) while the parent's network write is in flight.
-- **Server vs. local errors.** Local schema errors are shown inline via `fieldErrorProps`. Server-side rejections that name a field are routed through `applyServerErrors`; rejections that don't name a field are shown by the parent in the `error` slot.
-- **`novalidate` on `<form>`** — all validation is delegated to the schema hook; the browser's native constraints are intentionally bypassed.
+- The submit button is deliberately never disabled on form validity. `handleSubmit` surfaces the error messages instead. It is disabled only while `saving`.
+- The form is refilled on open rather than on mount because the dialog is a single reused instance. Otherwise earlier values would leak into the next add.
+- The `error` slot and `applyServerErrors` exist because the parent's save can fail after local validation has passed.

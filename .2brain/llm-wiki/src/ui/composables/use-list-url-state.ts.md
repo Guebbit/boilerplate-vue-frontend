@@ -1,38 +1,48 @@
 ---
 source: src/ui/composables/use-list-url-state.ts
-sha256: 7f628412834bb4d31287eebdbc17b0c226bf90ee9b72231130f161c98fccffc6
-signature: 2206899fd2b3361db9da031dc62b7961a61bd693ded08915fb04148c8b6540c4
-generated_at: 2026-11-10T06:24:28.456753+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 13f5b126242d8b364b39f12a2b2bd1ec95d41b2062c26be3db42102e8fd2aece
+context_sha256: 6be23e3bfaa666b6f70ec9bb48c88b61ac392eecdf5754e49fcc87bba25ed34b
+generated_at: 2026-12-14T11:27:28.174333+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/composables/use-list-url-state.ts
 
 ## Purpose
-
-Vue composable that mirrors a list page's filters, page, and page-size into the URL query string (and back on load) so that a filtered view is bookmarkable and shareable. The store remains the single source of truth; this composable only reads from the URL once on mount and writes back via `router.replace` after each search or page/size change.
+A Vue composable that keeps a list page's filters, page number and (optionally) page size in the URL query string, so a filtered view can be bookmarked, reloaded or shared. The store still owns the state. The composable copies the URL into the store once on load, then writes the store back to the URL after searches and page changes.
 
 ## Key elements
-
-- **`UrlParameterKind`** (type) — Union describing how a filter serializes: `'string' | 'number' | 'boolean' | readonly string[]`.
-- **`ListUrlStateOptions<TFilters>`** (interface) — What a page passes in: `filters`, `page`, optional `pageSize`, the `params` map declaring which filter names travel in the URL and their kind, and an optional `prefix` to namespace keys when two lists share a page.
-- **`ListUrlState`** (interface) — The return type; exposes a single `sync()` method.
-- **`parseUrlParameter`** (exported function) — Converts a raw query-string value to its declared kind; returns `undefined` for values outside the allowed set (e.g. an enum hit that is not in the closed list).
-- **`useListUrlState`** (exported composable) — The main entry point. On call it hydrates the store's refs from `route.query` (only if at least one of the page's own keys is present), then watches `page`/`pageSize` to call `sync` automatically. Returns `{ sync }` for the page to invoke after a manual search.
-- **`hydrate`** (internal) — Reads the current `route.query`, parses declared params, sets `pageSize` before `page` (so the toolkit's size-change reset doesn't clobber the page), and assigns the resulting subset to `filters.value`.
-- **`sync`** (internal) — Serializes the current filter values, page, and page-size into a new query object, preserves any foreign query keys the page does not own, and calls `router.replace`.
-- **`firstOf` / `positiveInteger`** (internal helpers) — Normalise `LocationQueryValue` entries and validate positive integers for page/pageSize.
+- `useListUrlState(options)` is the main composable. It hydrates the refs from `route.query`, sets up a watcher, and returns `{ sync }`.
+- `ListUrlStateOptions<TFilters>` is the input shape:
+  - `filters`: the store's filters ref. Every field must be optional (`AllOptional`).
+  - `page`: the current page ref, 1-based.
+  - `pageSize`: optional page-size ref.
+  - `params`: the filters that travel in the URL, by name.
+  - `prefix`: optional. Query keys become `<prefix>-<name>`, so two lists can share one query string.
+- `ListUrlState` is the return type: `{ sync: () => void }`. `sync` writes the filters, page and page size into the URL.
+- `UrlParameterKind` is `'string' | 'number' | 'boolean' | readonly string[]`. The array form is a closed enum.
+- `ParametersOf<TFilters>` maps each filter name to the kind that fits its type. The helper type `KindsOf` enforces this:
+  - number → `'number'`
+  - boolean → `'boolean'`
+  - string → `'string'` or an enum
+  - `never` → an enum
+  - anything else → `never`
+- `parseUrlParameter(raw, kind)` is exported. It parses one query string as its kind and returns `undefined` when the value is invalid:
+  - An empty string is invalid for `'string'`.
+  - A blank or non-finite number is invalid.
+  - Only `'true'` and `'false'` are valid booleans.
+  - A value outside the enum is invalid.
+- Private helpers: `firstOf` takes the first value of an array-valued query entry. `positiveInteger` accepts integers ≥ 1.
 
 ## Relationships
-
-- **`scripts/lighthouse/evaluate.ts`** — The Lighthouse script exercises live pages; any page that calls `useListUrlState` will trigger a query-string write during evaluation runs, making URL-state behaviour observable in the Lighthouse flow.
-- **`tests/cross-cutting/module-map.spec.ts`** — This cross-cutting spec asserts the module map; `use-list-url-state.ts` appears as a node in that map, tying it to the project's structural tests.
+The listed neighbors, `scripts/lighthouse/evaluate.ts` and `tests/cross-cutting/module-map.spec.ts`, are not referenced in this file. Any link to them is through the dependency graph only, and the file shows no direct interaction.
 
 ## Notes
-
-- **Hydration is one-shot.** The composable reads the URL only on initial call. A client-side navigation to the same route with a different query (e.g. a sidebar link) will *not* re-apply filters. This is intentional and matches prior page behaviour.
-- **`router.replace`, not `router.push`.** Page and page-size changes are written with `replace` so they do not create discrete back-button stops. An eslint-disable comment notes that the returned promise is intentionally not awaited; navigation failures surface through the global `router.onError` handler in `app/router/index.ts`.
-- **Foreign query keys are preserved.** `sync` reads the current `route.query`, strips the page's own keys, and re-merges the rest before writing, so tracking parameters or external tags survive a filter change.
-- **`pageSize` is set before `page` during hydration** because the search toolkit resets the page to 1 whenever the size ref changes; ordering prevents the page value from being lost.
-- **Enum safety:** For `readonly string[]` kinds, a value not in the set is silently dropped rather than forwarded to the API.
-- **Default page-size suppression:** `sync` omits `pageSize` from the URL when it equals the initial value captured at composable creation, keeping the query string clean for the common case.
+- Hydration runs only if the URL contains at least one of the page's own keys (filters, `page` or `pageSize`, with the prefix applied). When it does, it replaces the store's filters entirely with what the URL holds. A bare URL leaves the store alone.
+- The URL is not watched after load, so navigating to the same page with a different query does not re-apply it.
+- Hydration sets page size before page, because the toolkit resets the page to 1 when the size changes. An absent or invalid `page` falls back to 1.
+- `sync` omits empty strings and non-primitive values. It omits `page` when it is 1. It omits `pageSize` when it equals the value captured at setup.
+- `sync` keeps query keys the page does not own, such as tracking tags.
+- `sync` uses `router.replace`, so page changes don't add back-button entries.
+- Only `page` and `pageSize` are watched, and a change to either calls `sync` automatically. After a filter search, the page must call `sync` itself.
+- `hydrate` and `sync` use casts (`next as TFilters`, `filters.value as Record<string, unknown>`). The code comment justifies them by the `ParametersOf` and `AllOptional` constraints.

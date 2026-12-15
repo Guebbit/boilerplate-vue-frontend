@@ -1,32 +1,27 @@
 ---
 source: src/app/vue-error-handler.ts
-sha256: b9b4996a7cf0447a261554365f0d03acfefd17c7c7847cd2cfb3e06c93c1f9c0
-signature: 4e8bb7bb40f0f0e15bf15dd5108dd39d036014b88952312a0388e6648c166cac
-generated_at: 2026-11-10T02:59:56.115326+00:00
-model: ollama:qwen3.8:27b
+source_sha256: bf26f3dacf9c7a43c147c3de18655f83577cb0019b1bfd10b2c5621dbf9cebe7
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T09:54:08.747575+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/vue-error-handler.ts
 
 ## Purpose
-
-Implements the Vue app's global `app.config.errorHandler` — the last-resort catch for errors thrown during a component's render, setup, or watcher that no local error boundary handles. Instead of leaving the user a blank page, it logs the error, reports it to Faro, and shows a generic notification.
+Provides the Vue app's last-resort error handler, intended for `app.config.errorHandler` (wired in `main.ts`). When a component's render, setup, or watcher throws and nothing downstream catches it, this logs the error, reports it to Faro through the observability store, and shows the visitor a generic error notification instead of leaving a blank page.
 
 ## Key elements
-
-- **`handleUncaughtVueError(error, instance, info)`** — The sole export. Matches Vue's `errorHandler` signature. On call it:
-  1. Logs the error via the project `logger` with the lifecycle-hook `info` string.
-  2. Wraps the reporting in a `try/catch` (to survive bootstrap-phase errors where Pinia stores aren't yet active).
-  3. Sends the error to Faro through `useObservabilityStore().captureException`.
-  4. Pushes a translated generic-error message via `useNotificationsStore().addMessage`.
+- **`handleUncaughtVueError(error, instance, info): void`** – the only export, matching Vue's `errorHandler` signature.
+  - Logs `'[Vue]'`, `info`, and `error` via `logger.error`.
+  - Calls `useObservabilityStore().captureException(...)`. Non-`Error` values are wrapped with `new Error(String(error))`.
+  - Calls `useNotificationsStore().addMessage(translate(GENERIC_ERROR_KEY))` to show a translated generic message.
+  - `instance` is unused. `info` is Vue's lifecycle-hook description (e.g. "render function").
 
 ## Relationships
-
-No graph neighbors recorded.
+- `@guebbit/vue-toolkit`: `useNotificationsStore` supplies `addMessage` for the user-facing notification.
+- `@/i18n`: `translate` localizes the message.
 
 ## Notes
-
-- The `instance` parameter is accepted for signature compatibility but **not used** in the implementation.
-- The `try/catch` around store access is deliberate: an error thrown *during* app bootstrap (before `setActivePinia`) would otherwise cause the handler itself to throw a second, masking error. The `eslint-disable-next-line no-restricted-syntax` comment documents why the bare `catch` (no binding) is intentional here.
-- Non-`Error` thrown values are coerced via `new Error(String(error))` before being passed to Faro.
-- This file is the single place the handler's behavior is described and tested; `main.ts` wires it in one line.
+- The store calls sit inside a `try/catch` that swallows any failure. The stores may not be initialised yet (e.g. an error during bootstrap, before `setActivePinia`), and reporting the original error must not throw a second error that replaces it. The ESLint `no-restricted-syntax` rule is disabled on that `try` for this reason.
+- Logging happens before the `try`, so the error is always logged even if reporting and notification fail.

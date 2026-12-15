@@ -1,36 +1,51 @@
 ---
 source: src/ui/organisms/DataTable.vue
-sha256: c84daed4036847df4e08991a3bda17f9a1c2ec8506791618234cd87463d0a87c
-signature: c84daed4036847df4e08991a3bda17f9a1c2ec8506791618234cd87463d0a87c
-generated_at: 2026-11-10T06:30:31.035134+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6c2d66737b43810a9273c5aee612dfa49955a344cb03755081dec9e256cb58ca
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T11:32:04.628973+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/organisms/DataTable.vue
 
 ## Purpose
-
-A generic Vue 3 wrapper (`<script setup generic="T extends object">`) over Vuetify's `v-data-table` that adapts the app's `CoreDataTableHeader<T>` shape into Vuetify's header format, conditionally forwards `header.*`/`item.*` slots, and layers two opt-in behaviours—single-row selection and sorting—on top, each activated only when the parent actually binds the corresponding `v-model`.
+A generic (`T extends object`) wrapper around Vuetify's `v-data-table`. It converts the app's `CoreDataTableHeader<T>` definitions into Vuetify headers and forwards the `header.*` and `item.*` slots that callers provide. It swaps in the accessible `TableLoadingBar` and adds two opt-in behaviours: single-row selection and sorting. Pagination is not handled here. The footer is always hidden and all items are shown (`items-per-page="-1"`).
 
 ## Key elements
-
-- **`defineProps`** — Accepts `headers`, `items`, `caption`, `itemValue`, `loading`, `loadingText`, `noDataText`, `rowTest`, and `serverSortKeys`. Pagination is always server-side (`items-per-page="-1"`, footer hidden).
-- **`modelValue` / `sortBy`** (`defineModel`) — Bound row ID and Vuetify sort state, respectively. Neither is "active" unless the parent attaches a listener.
-- **`isSelectable` / `isSortable`** (computed) — Detect whether the parent bound `onUpdate:modelValue` / `onUpdate:sortBy` by inspecting the vnode's props directly (bypassing `$attrs`, where declared-emit listeners are stripped).
-- **`vuetifyHeaders`** (computed) — Maps `CoreDataTableHeader[]` to Vuetify's column defs; forces `sortable: false` on `synthetic` columns; injects `sort: () => 0` comparator when `serverSortKeys` is set so Vuetify reports the click without reordering the local page.
-- **`customHeaders`** (computed) — Subset of headers for which the caller provided a `header.{key}` slot; only those get forwarded, so Vuetify's default header (with sort icon) is preserved elsewhere.
-- **`rowProps`** — Per-row attributes: `bg-surface-variant` highlight, `data-test`, `tabindex="0"`, `aria-selected`, and an `onKeydown` handler (Enter/Space) for keyboard selection.
-- **`handleRowClick`** / **`select`** — Click and keyboard entry points that write the row's `itemValue` into `modelValue`.
-- **Template** — Wraps the table in a `role="region"` div carrying `aria-label` (caption) and `aria-busy`; swaps Vuetify's loader slot for `TableLoadingBar`; sets `mobile-breakpoint="sm"` and `fixed-header` (prevents header dimming during load, WCAG 1.4.3).
+- **Props**:
+  - `headers`, `items` and `caption` are required.
+  - `itemValue` defaults to `'id'`.
+  - `loading`, `loadingText` and `noDataText` are optional. When unset, Vuetify's localised defaults apply.
+  - `rowTest` is the `data-test` value put on every row. It defaults to `list-row`, and a page showing two tables can override it.
+  - `serverSortKeys` switches sorting to server mode (see Notes).
+- **`modelValue`** (`defineModel`): the selected row's `itemValue`.
+- **`sortBy`** (`defineModel('sortBy')`): Vuetify's `{ key, order }[]`, passed through via `v-model:sort-by`.
+- **`isSelectable` / `isSortable`**: computed from whether `onUpdate:modelValue` or `onUpdate:sortBy` appears in the component's vnode props.
+- **`customHeaders`**: the headers for which the caller supplied a `header.<key>` slot.
+- **`vuetifyHeaders`**: maps the app headers to Vuetify's shape. It copies title, key, width, fixed, minWidth and maxWidth, and computes `sortable`.
+- **`getValue`**: reads an arbitrary key off a row.
+- **`select`**: writes the row's `itemValue` to `modelValue`, but only when selectable.
+- **`rowProps`**: gives each row its `data-test`. When selectable it also adds `tabindex=0`, `aria-selected`, a `bg-surface-variant` class on the selected row, and Enter/Space key handling.
+- **`handleRowClick`**: calls `select` on a row click.
+- **Template**:
+  - A `div role="region"` carries `aria-label` (from `caption`) and `aria-busy`.
+  - The `loader` slot renders `TableLoadingBar`.
+  - `header.*` slots are forwarded only for `customHeaders`.
+  - Every `item.*` slot is forwarded. Its default content is the cell value, or `EMPTY_VALUE` when null or undefined.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+- The dependency graph lists no neighbors for this file, so there are no graph-level interactions to report.
+- In the source it wraps Vuetify's `v-data-table`, which is not imported explicitly.
 
 ## Notes
-
-- **Bound-model detection:** `defineModel` cannot distinguish a parent-bound ref from an unbound local one. The component reads `getCurrentInstance()?.vnode.props` for the `onUpdate:*` key instead. Checking `$attrs` would always fail because Vue removes listeners for declared emits from attrs.
-- **Server sort semantics:** When `serverSortKeys` is present, only those columns render a sort affordance, and Vuetify's local row reorder is neutralised (`sort: () => 0`). The caller is expected to re-fetch with the new `sort-by` value.
-- **`caption` is not cosmetic:** it becomes the `aria-label` on the surrounding `role="region"` div, which is how a screen reader distinguishes two tables on the same page (e.g., the inventory board vs. the movement ledger).
-- **`rowTest`** defaults to `'list-row'` for single-table pages; multi-table pages override it so specs can target rows in a specific table.
-- **`loadingText` / `noDataText`** are optional overrides for Vuetify's i18n defaults; leaving them unset lets the app's locale file take precedence rather than a hardcoded English string.
+- Selection and sorting are detected from bound `update:*` listeners on the vnode, not from the model's value.
+  - Selection reads the vnode because Vue keeps listeners for declared emits out of `$attrs`, so a `useAttrs()` check never saw them.
+  - With no `v-model`, rows are not clickable, focusable or highlighted.
+- Sorting is off unless `v-model:sort-by` is bound.
+  - A header whose definition has a `synthetic` key is never sortable.
+  - With `serverSortKeys`, only the listed columns are sortable. Each gets a `sort: () => 0` comparator, so Vuetify does not reorder rows locally. The caller re-fetches on the `sort-by` update.
+  - Without `serverSortKeys`, sorting is client-side.
+- Keydown selection only fires when the event target is the row itself, so keys pressed inside row controls (buttons, inline fields) are ignored.
+- `fixed-header` is set so Vuetify does not dim header cells while loading (WCAG 1.4.3). The table has no height, so the header never actually sticks.
+- `mobile-breakpoint="sm"` is needed for the stacked card-per-row layout, because Vuetify's `mobile` defaults to `false`.
+- `header.*` slots are forwarded only when provided. Forwarding them all would remove Vuetify's default header, including the sort icon, on every table.

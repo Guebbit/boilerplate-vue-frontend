@@ -1,39 +1,44 @@
 ---
 source: tests/cross-cutting/form-idiom.spec.ts
-sha256: 59ceb92c5e8f3c77fd680eb3c37c3541c34d4c153de9491942e893ed95e2dc61
-signature: bc1b4dbb815c0d86e64ccd6bc882f623df1f513605946429d94a1692d022d2bc
-generated_at: 2026-11-10T06:37:09.084242+00:00
-model: ollama:qwen3.8:27b
+source_sha256: caba9e73e1988f9953a50a827c2dbee00b75fa482d50ffe24cf513ca010482a5
+context_sha256: e1390a3a89d4e334fab2f532c27607e25ec5ec6185832b5ea5dba1c5e4007e12
+generated_at: 2026-12-14T11:37:54.792732+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/form-idiom.spec.ts
 
 ## Purpose
-
-A cross-cutting enforcement test that scans every `.vue` file under `src/modules` and asserts a single form idiom: every `useStructureFormValidation(...)` call supplies `revalidateOn` and `onInvalid`, every page-level form supplies `formElement`, and every routed record-editing view calls `useLeaveGuard`. It exists because five forms shipped missing at least one of these, and the failures were invisible to unit tests (a screen-reader user gets no focus signal on failed submit).
+A static-analysis Vitest spec that enforces one wiring idiom across every form in `src/modules`. It reads `.vue` sources from disk and fails if a form omits answers that `useStructureFormValidation` deliberately leaves to the call site. The omissions it targets cause no hard failure, such as a page form that never moves focus to an invalid field. Other tests can't see that, so this file is the check.
 
 ## Key elements
+- `componentFiles()` lists every `.vue` file under `src/modules`, excluding anything in a `tests` directory.
+- `sourceOf(file)` reads a repo-relative file as text.
+- `formComponents()` returns the components whose source mentions `useStructureFormValidation`. This is the population the form rules apply to.
+- `formValidationCallsOf(source)` extracts each `useStructureFormValidation(...)` call by balanced-paren scanning, not regex. This handles generic arguments and ignores a stray template `ref="formElement"`.
+- `propertyNamesOf(objectLiteral)` and `optionKeysOf(call)` parse a call with the TypeScript compiler API and return the real keys of its last argument's object literal. They handle `key: value`, shorthand and method shorthand, and they skip spreads. `optionKeysOf` returns `[]` if the options are not an object literal, for example a bare variable.
+- `NO_LEAVE_GUARD` is a record of one-shot account views exempt from the leave-guard rule (Login, Signup, PasswordResetRequest, PasswordResetConfirm), each with a reason.
+- `formViews()` returns routed `views/` components that use `useStructureFormValidation`, `useTranslatedEntityForm` or `<TranslationTabs`.
 
-- **`componentFiles()`** — lists all `.vue` files in `src/modules` (recursive), excluding any path segment named `tests`.
-- **`formComponents()`** — filters `componentFiles()` to those whose source mentions `useStructureFormValidation`; this is the population the rules apply to.
-- **`formViews()`** — filters to files under a `views/` segment that reference the validation toolkit, `useTranslatedEntityForm`, or `<TranslationTabs`.
-- **`formValidationCallsOf(source)`** — extracts each `useStructureFormValidation(...)` call via balanced-paren scanning (handles generic type args like `<{ email?: string }>`).
-- **`optionKeysOf(call)`** — parses a call snippet with the TypeScript compiler API, reads the last argument as an `ObjectLiteralExpression`, and returns its real property names. Spreads are skipped; a bare variable yields `[]`.
-- **`propertyNamesOf(node)`** — extracts identifier names from property assignments, shorthand properties, and method declarations in an AST object literal.
-- **`NO_LEAVE_GUARD`** — explicit allowlist (with one-line reasons) of five one-shot views exempt from the `useLeaveGuard` requirement.
-- **`describe('one form idiom')`** — three assertions: both toolkit options present, `formElement` present on page forms, and the population is non-empty (guard-on-the-guard).
-- **`describe('leave guard on record-editing pages')`** — every non-exempt form view calls `useLeaveGuard`; population exceeds the allowlist size.
-- **`describe('optionKeysOf — real keys, not a substring match')`** — unit tests for the parser itself, proving it is not fooled by the word in a comment, a string, or a spread.
+### Tests
+- **"one form idiom"**
+  - Every form call supplies both `revalidateOn` and `onInvalid`.
+  - Every non-dialog form (any file outside a `components/` directory) supplies `formElement` in at least one call.
+  - A canary asserts at least one form exists, so an empty population can't pass the other tests.
+- **"leave guard on record-editing pages"**
+  - Every form view not in `NO_LEAVE_GUARD` must contain `useLeaveGuard(`.
+  - A check that the form-view population is larger than the exemption list.
+- **"optionKeysOf"** is a self-test confirming that:
+  - all key styles are read;
+  - the word `revalidateOn` in a comment or string is not counted as a key;
+  - a bare-variable options argument yields `[]`.
 
 ## Relationships
-
-- **`src/modules/shop-tasks/tests/notices.spec.ts`** — lives inside a `tests/` directory and is therefore explicitly excluded from `componentFiles()`; this spec's rules do not apply to it. It is a sibling test in the same cross-cutting suite.
-- **`tests/unit/kernel/use-badge-refresh.spec.ts`** — a unit test outside the `src/modules` scan scope; shares the repo's testing conventions but is not validated by this file.
+The listed neighbor, `tests/unit/kernel/use-badge-refresh.spec.ts`, has no import or call link to this file. Nothing in this file's content references it. The only external code it depends on is the `typescript`, `vitest` and Node `fs`/`path`/`url` modules, plus the `.vue` files it scans.
 
 ## Notes
-
-- **AST over regex.** `optionKeysOf` uses `ts.createSourceFile` on the isolated call snippet. A substring check like `call.includes('revalidateOn')` would pass if the word appeared in a comment or an unrelated string within the same call. The docblock and the dedicated `describe` block both call this out as a prior failure mode.
-- **Guard on the guard.** Two tests assert the populations are non-empty (or exceed the allowlist size) so that deleting every form module does not silently turn the rules into vacuous passes.
-- **Dialogs are exempt from `formElement`.** The second rule only filters out files under a `components/` segment (the assumed location of dialogs). Dialogs already trap focus, so moving focus into them is a different concern.
-- **Spreads are intentionally unresolvable.** If a call passes `...rest` as part of its options object, `optionKeysOf` returns only the statically named keys. A form that hides `revalidateOn` inside a spread will fail the rule — by design, the idiom requires the key to be visible at the call site.
-- **Filesystem scan, not import graph.** This test reads `.vue` files as text on disk. It does not execute them, build them, or resolve imports. A renamed composable or a moved file will change the population silently.
+- The "page vs dialog" distinction is path-based: a form counts as a dialog if its path contains a `components` segment. Dialogs are deliberately exempt from the `formElement` rule.
+- The leave-guard rule is a plain text check for `useLeaveGuard(`, not an AST check.
+- The `formElement` rule passes if any call in the file supplies it. The `revalidateOn`/`onInvalid` rule fails if any call lacks either one.
+- Options passed through a variable or a spread can't be resolved statically. A variable counts as missing keys, and a spread is ignored.
+- To exempt a new one-shot view, add it to `NO_LEAVE_GUARD` with a reason.

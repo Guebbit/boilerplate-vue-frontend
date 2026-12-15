@@ -1,31 +1,35 @@
 ---
 source: tests/unit/scripts/e2e/browser-launch.spec.ts
-sha256: e5d2b740878ee02b7ba68dd877e0aeb3022782a9ff3cad2f499668ed55b61050
-signature: 97167d6163b561a41376bb9a382a1ca5690a72b37f6ebd80989d32c550d9da29
-generated_at: 2026-11-10T08:14:56.046779+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5a703fc477370b5e415785584409e391ec499a3f71a5757de63d0dd6aea531a4
+context_sha256: 83aa7aa5bc0f36a3d93772e7e20138cc4adbf6f6c75efeeb806c94cf181a9cf2
+generated_at: 2026-12-14T12:32:39.278709+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/e2e/browser-launch.spec.ts
 
 ## Purpose
-Unit tests for the three browser-window helpers exported by `scripts/e2e/browser-launch.ts`. They verify how a headless Playwright run gets its window size (via Electron preferences or a `--window-size` flag) and its pointer-type emulation, and confirm that each helper is a no-op for browser targets it does not apply to.
+Vitest unit tests for `scripts/e2e/browser-launch.ts`, which decides the browser window size and pointer settings for headless e2e runs. The tests pin down how the window is derived from a viewport matrix and which browsers get launch-option changes.
 
 ## Key elements
-
-- **`SIZE`** — `{ width: 1280, height: 844 }`, the canonical desktop viewport used across most assertions.
-- **`EMPTY`** — minimal baseline options object (`args: ['--existing']`, `preferences: { keep: true }`) so tests can assert the exact shape after mutation.
-- **`describe('windowFor')`** — three cases: picking width from one entry and height from another in a two-entry matrix; returning the sole entry of a single-entry matrix; and resolving the full `VIEWPORTS` matrix to `SIZE`.
-- **`describe('withWindowSize')`** — four cases: Electron gets `width`/`height` written into `preferences`; plain Chromium gets `--window-size=1280,844` appended to `args`; a headed run returns the input object unchanged (`toBe`); Firefox returns the input unchanged.
-- **`describe('withDesktopPointer')`** — three cases: plain Chromium gets a `--blink-settings=…` hover/pointer arg; Electron and Firefox both return the input unchanged.
+- **`windowFor` tests**
+  - The width and the height are taken from different entries: the widest width and the tallest height.
+  - A single-entry matrix returns that entry unchanged.
+  - The real `VIEWPORTS` matrix yields `{ width: 1280, height: 844 }`, the desktop width with the phone height.
+- **`withWindowSize` tests**
+  - Electron: width and height are merged into `preferences`, and `args` is left unchanged.
+  - Chromium that is not Electron: `--window-size=1280,844` is appended to `args`.
+  - Headed runs and Firefox: the original options object is returned (`toBe(EMPTY)`).
+- **`withDesktopPointer` tests**
+  - Chromium that is not Electron: appends a `--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4` arg, giving a hovering, fine pointer.
+  - Electron and Firefox: the original options object is returned.
+- **Fixtures:** `SIZE` (1280×844) and `EMPTY` (`{ args: ['--existing'], preferences: { keep: true } }`).
 
 ## Relationships
-
-- **`scripts/e2e/browser-launch.ts`** — the module under test; this spec imports `windowFor`, `withDesktopPointer`, and `withWindowSize` and exercises their public behavior.
-- **`scripts/e2e/viewports.ts`** — provides the `VIEWPORTS` constant, used as real-world input data in the `windowFor` full-matrix test.
+- Tests `windowFor`, `withWindowSize` and `withDesktopPointer` from `scripts/e2e/browser-launch.ts`.
+- Imports `VIEWPORTS` from `scripts/e2e/viewports.ts` and passes it to `windowFor` to check the real matrix.
 
 ## Notes
-
-- The three "browser targets" are discriminated by the `{ name, family }` pair on the descriptor: `{ name: 'electron', family: 'chromium' }`, `{ name: 'chromium', family: 'chromium' }`, and `{ name: 'firefox', family: 'firefox' }`.
-- For no-op cases the tests assert **identity** (`toBe`) rather than deep equality, confirming the function returns the exact same object reference instead of a clone.
-- `windowFor` merges a viewport *matrix* (record of name → `{ width, height }`) by taking the maximum width and maximum height across all entries, not a simple union or last-wins.
+- Existing `args` and `preferences` are preserved. The new values are added alongside them.
+- The "leave alone" cases assert reference identity (`toBe`), so those functions must return the same options object, not a copy.
+- Browsers are described by `{ name, family, isHeadless }`. Electron is `name: 'electron'` with `family: 'chromium'`.

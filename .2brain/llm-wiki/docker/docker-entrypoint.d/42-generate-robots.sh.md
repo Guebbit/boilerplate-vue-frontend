@@ -1,34 +1,40 @@
 ---
 source: docker/docker-entrypoint.d/42-generate-robots.sh
-sha256: e562f297d43c6e9621fd80d25a541e6e782142250c25aafebf5b2191a729a7d2
-signature: e562f297d43c6e9621fd80d25a541e6e782142250c25aafebf5b2191a729a7d2
-generated_at: 2026-11-10T02:15:47.366365+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d35fe7a365fe2383d2c42c4c0caa19cca5466024f6acf53757cf4657faca9e06
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T09:22:49.283356+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # docker/docker-entrypoint.d/42-generate-robots.sh
 
 ## Purpose
-
-Runs at every container start to decide whether this deployment is eligible for search-engine indexing, then materialises that decision into two files the running nginx can serve: a `robots.txt` and an `nginx map` snippet that drives the `X-Robots-Tag` response header. The "off" path is the default and is deliberately designed so that even a crawler that can't fetch a page still sees a readable `noindex` signal.
+A container-start entrypoint script that decides whether the deployment may be indexed by search engines. It writes two files: `robots.txt` in the web root, and an nginx `map` config that supplies the value of the `X-Robots-Tag` response header. Indexing is off by default (staging, forks, previews) and on only when `VITE_ROBOTS_INDEX` is truthy. Design notes are referenced in `docs/operate/environment.md#robots-and-indexing`.
 
 ## Key elements
-
-- **`clean()`** – strips all control characters (`\000`–`\037`) from an environment value via `tr`, preventing newline-injection into generated config files.
-- **`INDEX`** – normalised, lowercased value of `VITE_ROBOTS_INDEX` (cleaned). Treated as "on" only for `true`, `1`, `yes`, or `on`.
-- **`API_URL`** – cleaned value of `VITE_API_URL`; used to emit a `Sitemap:` line when indexing is on.
-- **`write_map()`** – writes the `00-robots-tag.conf` nginx `map` block. A single `default` value means the header is identical for every host; an empty value causes nginx to omit the `add_header` entirely (no second code path needed).
-- **`ROBOTS_FILE`** (`$HTML_ROOT/robots.txt`) – the user-facing robots file.
-- **`MAP_FILE`** (`$CONF_DIR/00-robots-tag.conf`) – the nginx variable definition; the `00-` prefix guarantees it is parsed before `default.conf`, which references `$robots_tag`.
+- **Inputs (env):**
+  - `VITE_ROBOTS_INDEX` — the switch. `true`, `1`, `yes` or `on` (case-insensitive) enables indexing; anything else, including unset, disables it.
+  - `VITE_SITEMAP_URL` — optional; used only when indexing is on.
+  - `NGINX_HTML_ROOT` — defaults to `/usr/share/nginx/html`.
+  - `NGINX_CONF_DIR` — defaults to `/etc/nginx/conf.d`.
+- `clean()` — strips control characters (octal 0–037) so an env var cannot inject extra lines into `robots.txt`.
+- `write_map()` — writes `$CONF_DIR/00-robots-tag.conf`: `map $host $robots_tag { default "<value>"; }`.
+- **Indexing OFF:**
+  - The map value is `noindex, nofollow`.
+  - `robots.txt` is `User-agent: *` / `Allow: /`.
+- **Indexing ON:**
+  - The map value is empty.
+  - `robots.txt` is `User-agent: *` / `Allow: /`, plus a `Sitemap:` line if `VITE_SITEMAP_URL` is set.
+- Logs the chosen mode to stdout with `$0` as a prefix.
 
 ## Relationships
-
-No graph neighbours are recorded for this file. It is a leaf entrypoint script: it reads environment variables and writes two static files that the main nginx process picks up at its own (re)load.
+No graph neighbors; the script is standalone and does not import or call other files. It writes its output into the nginx web root and conf directory, where nginx reads it at runtime.
 
 ## Notes
-
-- **Off ≠ `Disallow: /`.** When indexing is off the robots file still says `Allow: /`. This is intentional: a `Disallow` would prevent the crawler from fetching the page and therefore from reading the `noindex` header. Google's documented site-wide exclusion relies on a readable `noindex`.
-- **Trailing-slash handling.** `VITE_API_URL` is stripped of any trailing `/` before appending `/sitemap/index.xml`, so both `https://api.example.com` and `https://api.example.com/` produce the same sitemap line.
-- **`set -eu`** – any unset variable or failed command aborts the script, which will block container startup (fail-closed).
-- **`mkdir -p`** on both directories ensures the script is idempotent and works even if the image layout changed.
-- The design rationale lives in `docs/tools/environment.md` under the "robots-and-indexing" section (referenced in the header comment).
+- OFF mode deliberately uses `Allow: /` rather than `Disallow: /`. A crawler blocked from fetching a page never sees its `noindex`, so the URL could still be listed via external links. See the Google block-indexing documentation linked in the script.
+- The map file is named `00-` so nginx loads it before `default.conf`, which the script's comments say uses the `$robots_tag` variable.
+- ON mode relies on nginx omitting an `add_header` whose value is empty, so no separate nginx code path is needed.
+- The `map` is keyed on `$host` with only a default, so the value is the same for every request.
+- The script runs on every container start and overwrites both files, so changes to the env vars take effect on restart.
+- It runs under `set -eu` and creates the target directories with `mkdir -p`.
+- `VITE_SITEMAP_URL` is written verbatim after control-character stripping. The script's comments say a backend with its `sitemap` module serves the sitemap, and that the `Sitemap:` line may point to another host.

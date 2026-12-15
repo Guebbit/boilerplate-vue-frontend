@@ -1,31 +1,25 @@
 ---
 source: tests/unit/scripts/lighthouse/audit-environment.spec.ts
-sha256: a6b9354bcfe6df9099db77701490a435c30ac1910383cfad5a7cb2e6b074f2b6
-signature: a6b9354bcfe6df9099db77701490a435c30ac1910383cfad5a7cb2e6b074f2b6
-generated_at: 2026-11-10T08:21:01.422531+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:38:57.945652+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/lighthouse/audit-environment.spec.ts
 
 ## Purpose
-
-Unit tests that guarantee the Lighthouse audit build runs entirely in a loopback environment: every baked URL resolves to `localhost` or `127.0.0.1`, analytics endpoints target the sink container's port, and the container's own generator scripts are discovered in the expected order.
+Vitest unit tests for `scripts/lighthouse/audit-environment.ts`. They check that the environment used for the Lighthouse audit build only points at loopback addresses. They also check that the generator scripts the audit runs are the container's own.
 
 ## Key elements
-
-- **`describe('auditEnvironment')`** — Two tests:
-  - *"points every URL at this machine"* — Calls `auditEnvironment(3190)`, filters keys matching `/URL$|SRC$/`, asserts all hostnames are `localhost` or `127.0.0.1`.
-  - *"sends analytics to the sink port"* — Asserts `VITE_FARO_URL` and `VITE_UMAMI_SRC` specifically hit `127.0.0.1:3190`.
-- **`describe('generatorScripts')`** — One test:
-  - *"finds the runtime-config and security.txt generators, in order"* — Calls `generatorScripts('docker/docker-entrypoint.d')`, extracts basenames, and asserts the first two entries are `40-generate-runtime-config.sh` and `41-generate-security-txt.sh`.
+- **`auditEnvironment` tests**
+  - *All URLs are local*: calls `auditEnvironment(3190)` and keeps every entry whose key matches the regex `/URL$|SRC$/` (that is, ends in `URL` or `SRC`). It parses each value with `new URL(...)` and requires the hostname to be `localhost` or `127.0.0.1`. It also asserts that at least one such entry exists, so the check can't pass on an empty set.
+  - *Analytics go to the sink port*: with port 3190, `VITE_FARO_URL` must equal `http://127.0.0.1:3190/collect`. `VITE_UMAMI_SRC` must equal `http://127.0.0.1:3190/script.js`.
+- **`generatorScripts` test**: calls `generatorScripts('docker/docker-entrypoint.d')`, takes the basename of each returned path, and expects the first two to be `40-generate-runtime-config.sh` and `41-generate-security-txt.sh`, in that order.
 
 ## Relationships
-
-- **`scripts/lighthouse/audit-environment.ts`** — The module under test. This spec imports `auditEnvironment` (accepts a port number, returns an env-object of baked URLs) and `generatorScripts` (accepts a directory path, returns an ordered list of script file paths).
+- Imports `auditEnvironment` and `generatorScripts` from `scripts/lighthouse/audit-environment.ts`, which is the only module under test.
+- The `generatorScripts` test passes it a directory path string and checks the names of the scripts it returns.
 
 ## Notes
-
-- The test uses a hard-coded port `3190` as the "sink" port; the assertions are tied to that specific value.
-- `generatorScripts` is tested with the literal path `docker/docker-entrypoint.d`, so the test assumes that directory (and its numbered scripts) exists in the repo at that relative location.
-- URL detection relies on a regex filter (`/URL$|SRC$/`) over the returned object's keys — if `auditEnvironment` adds a new URL-bearing key that doesn't match that suffix, it will silently escape the localhost assertion.
+- The URL check selects keys by regex (`/URL$|SRC$/`). A new environment variable whose name doesn't end in `URL` or `SRC` won't be covered by the loopback assertion.
+- The generator test only checks the first two names with `slice(0, 2)`, so extra scripts after them are allowed.
+- Port `3190` is an arbitrary test value passed to `auditEnvironment`.

@@ -1,35 +1,31 @@
 ---
 source: tests/unit/scripts/e2e/layout-findings.spec.ts
-sha256: 964f0b1d053dd82cafadeeba62a98fe0cc0ce7d92d61a96644988435375a748c
-signature: df98fb836aa5ca12cffeef26cf85902e8ee018d67f019e6ee238e6bf50eccad4
-generated_at: 2026-11-10T08:16:29.440227+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a02f32eedc6f0f546edbea6325aeb6d44cd0f0f4927cbad3feb45cfe8f422277
+context_sha256: d9cc7488a9905eda233efa9968276906b2981dd2f2e88e14afd3b12b42f01599
+generated_at: 2026-12-14T12:33:48.009078+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/e2e/layout-findings.spec.ts
 
 ## Purpose
-
-Unit test suite for the layout-finding rule engine in `scripts/e2e/layout-findings.ts`. It verifies the contract around a finding: how reasons are validated, how case-level options (viewport narrowing, per-finding allowances) are enforced, how findings are filtered to the blocking set, and what the failure message and size matrix look like.
+Vitest unit tests for `scripts/e2e/layout-findings.ts`, which holds the rules around a layout-sweep finding. The tests cover what blocks a run, how a case accepts a finding, which accept-reasons are refused, how a failure message reads, and which viewport sizes a case runs at.
 
 ## Key elements
-
-- **`finding(overrides?)`** – local factory that returns a pre-populated `LayoutFinding` (overflow / blocking / `main div.card`) so each `it` can override a single field.
-- **`assertReason` tests** – confirm that a reason must be a real sentence (rejects empty, single-char, "too short", TODO-style strings) and that the thrown message links to `layout-sweep.md#opting-out`.
-- **`assertCaseOptions` tests** – verify that `only.reason` and every `allow[].reason` are validated, that the case name appears in the error, and that `undefined` options pass silently.
-- **`applyAllowances` tests** – cover matching by (check + selector), ancestor-selector acceptance, sibling-prefix rejection, cross-check rejection, viewport scoping (`viewports` on the allowance), and that accepted findings remain in the returned array.
-- **`blockingFindings` tests** – confirm the filter keeps only blocking + unaccepted findings, dropping advisory and already-accepted ones.
-- **`gateMessage` tests** – assert the `[layout <case> @ <size>] N blocking finding(s):` header and the one-line-per-finding format (`check — selector — detail`).
-- **`sizesFor` tests** – verify the full matrix is returned when no `only` is set, and that named viewports are returned in matrix order (not input order).
+- **`finding(overrides)`**: local factory that builds a blocking `overflow` `LayoutFinding` on `main div.card`. Tests override individual fields.
+- **`assertReason`**: accepts a real argument. It refuses `''`, `'x'`, `'too short'` and a `TODO: ...` placeholder with a "not a reason" error. The error message also references a docs anchor (`#opting-out`).
+- **`assertCaseOptions`**: checks the reason of an `only` and of every `allow`. Errors name the case. Missing options pass.
+- **`applyAllowances`**: marks matching findings with `allowed` set to the reason. It matches on the same `check` plus the same selector or a descendant of it. A sibling that only shares a prefix (`div.card-wide`) does not match. An allowance never covers a whole check, so a different check on the same element still fails. An optional `viewports` list limits an allowance to those sizes. Accepted findings stay in the list for the report.
+- **`blockingFindings`**: keeps findings that are `blocking` and not `allowed`. It drops advisory and accepted ones.
+- **`gateMessage`**: builds the failure text. The header is `[layout <case> @ <size>] N blocking finding(s):`. It adds one line per finding, in the form `check (mode) — selector — detail`. The mode appears only when it isn't `normal`.
+- **`sizesFor(order, options)`**: returns the whole matrix when there is no `only`. Otherwise it returns the named sizes in matrix order.
+- **`focusVisibility(visible, total)`**: returns `hidden` for 0 visible points, `partly-hidden` for some, and `visible` for all.
+- **Focus findings**: `focus-indicator` findings are accepted by the same per-element allowances. A hidden `focus-obscured` finding blocks, and an advisory one does not.
 
 ## Relationships
-
-- **`scripts/e2e/layout-findings.ts`** – the module under test. This spec imports every public function (`applyAllowances`, `assertCaseOptions`, `assertReason`, `blockingFindings`, `gateMessage`, `sizesFor`) and the `LayoutFinding` type from it.
-- **`scripts/audit/css-invasive/report.ts`** – listed as a graph neighbor but has no direct import or interaction in this file.
+- Imports every function under test, plus the `LayoutFinding` type, from `scripts/e2e/layout-findings.ts`. The module doc comment says this spec covers that file.
+- `scripts/audit/css-invasive/report.ts` is a graph neighbor, but this spec doesn't reference it.
 
 ## Notes
-
-- The `finding()` helper is file-local; it is **not** exported and does not exist in the module under test.
-- `applyAllowances` matching is deliberately strict on the selector: it accepts descendants of the named element but not elements that merely share a string prefix (e.g. `div.card-wide` ≠ `div.card`). This is an intentional boundary tested explicitly.
-- `sizesFor` preserves the *matrix* order regardless of the order the case lists its viewports—tests rely on `['desktop', 'tablet', 'phone']` as the canonical order.
-- The test for `assertReason` uses `it.each` with a `%.repeat(25)` pattern for the valid-reason case in `sizesFor`, suggesting a minimum-length threshold around that value.
+- The tests cover only the pure rule logic. They run no browser.
+- Selector matching on descendants is tested against a prefix trap (`div.card` vs `div.card-wide`).

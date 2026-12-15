@@ -1,31 +1,25 @@
 ---
 source: src/modules/account/components/TermsAcceptanceCheckbox.vue
-sha256: 503597210a08839d726dcaaa33a632cdefd31ece1e04ed869c1825ad7494ecf6
-signature: 62eab4b6a578dc43b406d3818757fda04c23fc42fab0b654eb4f413e82a0f12d
-generated_at: 2026-11-10T03:22:47.189621+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T10:10:47.115572+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/components/TermsAcceptanceCheckbox.vue
 
 ## Purpose
-
-A presentational, two-way-bound checkbox for "I accept the Terms and have read the privacy notice." It exists so that both the signup flow and the password-reset flow can share the exact same UI (label, links, i18n) without duplicating markup.
+An unticked "I accept the Terms and have read the privacy notice" checkbox, shared by the signup page and the password-reset page. The password-reset page asks for it when the account has no Terms record, such as the setup page of a staff-created account. The holder's own tick is the record, so the component never pre-ticks the box.
 
 ## Key elements
-
-- **`accepted`** — `defineModel<boolean>({ default: false })`. The v-model binding the parent reads/writes to track acceptance. The component itself never modifies this value beyond the two-way binding.
-- **`v-checkbox` (Vuetify)** — The rendered widget. All non-declared attributes (`data-test`, `:error`, `:error-messages`, etc.) fall through to it via Vuetify's attribute passthrough.
-- **`i18n-t` with `#terms` / `#privacy` slots** — Interpolates two `RouterLink`s into the translated sentence `signup-page.text-terms`. Each link uses `routerLinkI18n` to resolve to the localized `StaticTerms` / `StaticPrivacy` routes.
-- **`@click.stop`** on both `RouterLink`s — Prevents a link navigation from also toggling the checkbox, since Vuetify makes the entire label clickable.
+- **`accepted`**: `defineModel<boolean>` with a default of `false`. This is the `v-model` for the checkbox state.
+- **`privacyLink`**: a computed that calls `localizedLinkIfRouted(router, 'StaticPrivacy')`. It returns `undefined` when the build has no `site` module.
+- **Template**: a `v-checkbox` whose label is an `i18n-t` using the keypath `signup-page.text-terms`. The `#terms` slot holds a `RouterLink` to `StaticTerms`, built with `routerLinkI18n`. The `#privacy` slot holds a `RouterLink` when `privacyLink` is set, and plain text otherwise. Link text comes from `static-pages.terms.title` and `static-pages.privacy.title`.
 
 ## Relationships
-
-- **`src/modules/account/views/Signup.vue`** — Parent that binds `v-model` to this component and reads `accepted` to gate form submission.
-- **`src/modules/account/views/PasswordResetConfirm.vue`** — Parent that conditionally renders this component when the account holds no existing Terms acceptance record (the setup page of a staff-created account).
+- **`src/modules/account/views/Signup.vue`** and **`src/modules/account/views/PasswordResetConfirm.vue`**: both use this component as a consumer.
+- **`src/modules/account/index.ts`**: the module entry point, a graph neighbor of this file. Nothing in this file shows how the two interact.
 
 ## Notes
-
-- The checkbox is **never pre-ticked**. The holder's own explicit tick is the only source of a "Terms accepted" record; there is no server-side or local-storage default.
-- Because the component is purely presentational (no business logic, no API calls), all validation and record-creation live in the two parent views.
-- The label text lives under the i18n key `signup-page.text-terms` despite being reused on the password-reset page as well; the key name is a legacy artifact of it originally existing only in the signup flow.
+- `site` is not a dependency of the account module. The privacy link is therefore looked up through the router at runtime instead of being hard-coded, and it degrades to plain text when the route is absent. The Terms link is not guarded this way.
+- The links use `@click.stop` so that clicking one doesn't also toggle the checkbox, because Vuetify makes the whole label clickable.
+- Attributes such as `data-test` and the field-error props fall through to the underlying `v-checkbox`.
+- Link building relies on the helpers `routerLinkI18n` (from `@/i18n/router-link.ts`) and `localizedLinkIfRouted` (from `@/kernel/route-link.ts`).

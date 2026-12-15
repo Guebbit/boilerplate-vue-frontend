@@ -1,35 +1,30 @@
 ---
 source: src/modules/users/tests/e2e/actions.cy.ts
-sha256: 48a5ea493ede9c66d3fd01d7527e32a1dbb0a989db59302552c922a1eea08310
-signature: cc10da89ff0d22b1d8a26d9bc00d2da87c96f8345b47aa669607c8621dee0344
-generated_at: 2026-11-10T06:05:28.049178+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 48a5ea493ede9c66d3fd01d7527e32a1dbb0a989db59302552c922a1eea08310
+context_sha256: 9e6cbfaae948277c920706cdffc6af58642077b053a7f25b755f85b0d8cbd1d2
+generated_at: 2026-12-14T11:13:54.765981+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/tests/e2e/actions.cy.ts
 
 ## Purpose
-
-End-to-end fault-tolerance tests for the users module. It feeds four scenario definitions into the shared `actionTable` runner, which drives each one through a scripted server failure and asserts that the UI shows the expected alert, preserves any typed input, and succeeds on retry once the stub is removed.
+Cypress e2e spec for the users module's failure paths. It feeds a table of cases to the shared `actionTable` runner. Each case answers a request with a server fault. The spec checks that the UI shows the alert, keeps what the user typed, and works again once the stub is removed.
 
 ## Key elements
-
-- **`unique()`** — local helper that returns a timestamp+random string so user fixtures don't collide across parallel spec runs on a shared backend.
-- **`actionTable('users', [...])`** — the single exported call (module has no named exports). Passes four case objects to the shared runner:
-  - *create* (`kind: 'form'`): types email/username, submits, expects alert `user-create-submit-error`.
-  - *edit* (`kind: 'form'`): creates a user via API in `route`, appends `-edited` to the username field, submits, expects `user-edit-submit-error`.
-  - *delete* (`kind: 'row'`): clicks the first row's delete button and confirms the dialog, expects `users-list-row-action-error`; asserts the row is still listed via `[data-test=list-row]`.
-  - *slow read* (`kind: 'slow'`): intercepts a `GET` with delay, types into the username field before the response lands, asserts the form stays closed until the record loads and the typed value survives a refetch.
-
-Each case specifies `persona`, `route` (static or factory), `prepare`, `trigger`, and `intercept` (method / url glob / OpenAPI operation path).
+- `unique()`: local helper that returns a per-run unique string (`Date.now()` plus a random number). It keeps usernames and emails from colliding when two specs share one backend.
+- `actionTable('users', [...])`: the only call. It registers four cases, all run as the `admin` persona:
+  - **Failed create** (`kind: 'form'`): opens `/en/users/create` and types a unique email and username. It submits the form, which intercepts `POST **/users`. It expects the alert `user-create-submit-error` with the message "The create failed".
+  - **Failed edit** (`kind: 'form'`): `route` is a function. It creates a user through `cy.apiAs('admin', 'POST', '/users', ...)` and returns `/en/users/<id>/edit`. It waits for the username field to be non-empty and appends `-edited`. It submits, which intercepts `PATCH **/users/*` (operation `/users/{id}`). It expects the alert `user-edit-submit-error` with the message "The save failed".
+  - **Failed delete** (`kind: 'row'`): opens `/en/users`. It clicks the first `row-delete` button, then `app-dialog-confirm`. It intercepts `DELETE **/users/*`. It expects the alert `users-list-row-action-error` with the message "The delete failed". The row selector `[data-test=list-row]` (`listed`) is used to check the row stays listed.
+  - **Slow record read** (`kind: 'slow'`): `route` is a function that uses `cy.accountInRole('user')` to build `/en/users/<id>/edit`. It intercepts `GET **/users/*` (operation `/users/{id}`). The field is `user-edit-username` and the typed text is `typed-before-the-switch`. The case name says the form stays closed until the read lands, and that a refetch keeps what was typed.
 
 ## Relationships
-
-- **`tests/support/e2e/action-table.ts`** — provides the `actionTable` function imported at the top. This file is purely a data definition; all orchestration (intercept wiring, assertion sequence, retry pass) lives in that runner.
+- Imports `actionTable` from `tests/support/e2e/action-table.ts`. That runner consumes the case fields used here: `name`, `persona`, `route`, `prepare`, `trigger`, `intercept`, `kind`, `alert`, `message`, `listed`, `field` and `typed`. It also does the stubbing and the assertions. This file only supplies data and the per-case steps.
 
 ## Notes
-
-- The file has no test runner of its own (`describe`/`it`); the `actionTable` runner expands each object into its own spec.
-- The **edit** case builds its route asynchronously (creates a user via `cy.apiAs`), so `route` is a function, not a string.
-- The **slow** case depends on `cy.accountInRole('user')` being available globally (defined elsewhere in the e2e support layer).
-- `intercept.url` values use Globs (`**/users`, `**/users/*`); `operation` records the OpenAPI operation path for traceability.
+- `route` can be a string or a function that returns a Cypress chain resolving to a path. The edit and slow cases use the function form to set up data first.
+- `intercept.operation` holds an API path template (e.g. `/users/{id}`), separate from the glob `url`.
+- Routes are hard-coded to the `/en` locale.
+- The delete case acts on the first row in the list. It does not create a dedicated user.
+- The edit and slow cases call the custom Cypress commands `cy.apiAs` and `cy.accountInRole`, which are not defined in this file.

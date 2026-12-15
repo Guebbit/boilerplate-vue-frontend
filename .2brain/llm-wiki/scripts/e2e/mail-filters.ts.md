@@ -1,31 +1,28 @@
 ---
 source: scripts/e2e/mail-filters.ts
-sha256: a134a418e9b3c097af5b155760511229671b231615cad52a3562ae785deec633
-signature: 9269b7d2b408cdb7d0efe097e1d6bd89b17cab0c97114d7aab93705a9ff870ea
-generated_at: 2026-11-10T02:34:02.180892+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:35:48.851009+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/e2e/mail-filters.ts
 
 ## Purpose
-
-Provides pure predicate functions that filter an address's mailbox down to the one email a spec is waiting for. Because the demo outbox records template and locale metadata while a live SMTP inbox records neither, every matcher explicitly defines its fallback when those fields are absent, so a single spec runs unchanged on both profiles. Kept outside `tests/support/e2e/` so the unit suite can assert matcher rules without a browser.
+Defines the matchers passed to `cy.emailTo(address, matches)` to pick which of an address's emails a spec means. The demo outbox records the template name and language of each send, while a live SMTP inbox only has the rendered message. Each matcher therefore defines a fallback for when the email lacks that metadata, so the same spec runs on both profiles. The file is pure and lives outside `tests/support/e2e/` so unit tests can cover it without a browser.
 
 ## Key elements
+- `byTemplate(name, liveSubject?)` matches an email by outbox template name. If the email has no `template`, it matches when `liveSubject` is omitted or the subject includes it.
+- `inLocale(tag, liveSubject?)` matches an email by the language it was sent in, using `email.locale`. With no `locale`, it falls back to the same `liveSubject` check on the subject.
+- `mailAbout(subject, reference)` matches an email whose subject contains `subject` (case-insensitive) and which mentions `reference`, via `mailMentions`. It behaves the same on both profiles and doesn't depend on a template key.
 
-- **`byTemplate(name: string)`** — Returns a `(email: MailedEmail) => boolean` that is true when the email's `template` equals `name`, *or* when `template` is `undefined` (live inbox has no template). Used to select an email by its outbox template key (e.g. `orders.order-confirm`).
-- **`inLocale(tag: string, liveSubject?: string)`** — Returns a matcher true when `email.locale === tag`. If `locale` is `undefined` (live inbox), falls back to checking that the subject contains `liveSubject`; if `liveSubject` is also omitted, the email passes unconditionally.
-- **`mailAbout(subject: string, orderNumber: string)`** — Returns a matcher true when the subject contains `subject` (case-insensitive) **and** the email body mentions `orderNumber` (via `mailMentions`). Designed to be stable across module refactors that change sender or template key.
+All three are curried: they take their arguments and return an `(email: MailedEmail) => boolean` predicate.
 
 ## Relationships
-
-- **`scripts/e2e/mail-message.ts`** — Direct import source: provides the `MailedEmail` type and the `mailMentions` helper used by `mailAbout`.
-- **`tests/e2e/specs/journeys/ac1-lost-my-phone.cy.ts`, `ac13-my-password-start-to-finish.cy.ts`, `ac21-it-was-not-me.cy.ts`, `ac22-i-disconnected-the-provider.cy.ts`, `ac24-someone-is-guessing-my-codes.cy.ts`, `cu16-a-whole-purchase-in-italian.cy.ts`, `fr17-switch-language-mid-checkout.cy.ts`, `in1-a-key-does-what-it-was-given.cy.ts`, `op1-fulfill-paid-order.cy.ts`, `op24-ship-in-two-goes.cy.ts`, `op30-correct-a-tracking-code.cy.ts`, `op31-a-refund-the-provider-refuses.cy.ts`, `op36-the-payments-pages-two-doors.cy.ts`, `op40-the-shop-in-two-languages.cy.ts`** — Consumer specs. Each imports one or more of the three matchers and passes the resulting predicate to the `emailTo` command to select the correct email among an address's messages.
+- Imports `mailMentions` and the `MailedEmail` type from `scripts/e2e/mail-message.ts`.
+- Used by the Cypress specs in the neighbor list: the profile and users module specs, and the journey specs (ac1, ac2, ac13, ac21, ac22, ac24, in1).
+- `tests/support/e2e/commands.ts` is a neighbor; the matchers are written for the `cy.emailTo` command, per the file's header comment.
+- `tests/unit/scripts/e2e/mail-filters.spec.ts` unit-tests the matching rules.
 
 ## Notes
-
-- All three matchers are **curried**: the outer call takes the spec's parameters and returns a plain `(email) => boolean`, which is what `cy.emailTo` expects as its second argument.
-- `byTemplate` and `inLocale` intentionally *pass* live-inbox emails that carry no metadata rather than rejecting them; tightening is left to the other matchers in the spec's filter chain (e.g. `mailAbout`).
-- `mailAbout` does the only case-insensitive comparison in the module (lowercases both sides of the subject check). The other two matchers compare exact strings.
-- The file is pure (no side effects, no Cypress imports), which is what allows the unit test suite to pin matcher semantics without a browser.
+- Without `liveSubject`, `byTemplate` and `inLocale` match every live email. Pass `liveSubject` whenever the mail is the proof, because the inbox may hold other mail to the same address.
+- On a live inbox the subject is the only template or language signal, so `liveSubject` must be in the language the mail was sent in.
+- `mailAbout`'s `subject` fragment must also be in the language the mail was sent in.

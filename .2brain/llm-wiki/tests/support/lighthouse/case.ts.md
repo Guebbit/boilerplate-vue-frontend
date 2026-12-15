@@ -1,40 +1,35 @@
 ---
 source: tests/support/lighthouse/case.ts
-sha256: 84c1fb297658c198025eb7a6987686927bc1e55c396e8d779ae67f34469f90fb
-signature: 067b7ee071b1b9fa27db8bde5dfb5cbd9066409bbe04abfd0eac4174c1accef6
-generated_at: 2026-11-10T07:38:22.108489+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 858e6185b91aa6fc9740390b7d4d59bed0f428af75b65203fc7c2a407fba9b39
+context_sha256: c5597ebe5e9248eb8aa0f820425447ee1c6b06d92f0ca33902bb48b4c0586490
+generated_at: 2026-12-14T12:02:09.419235+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/lighthouse/case.ts
 
 ## Purpose
-
-Defines the type-level contract for a single Lighthouse audit case — the route to load, the persona to sign in as, optional pre-audit interactions, SEO opt-in, and accepted audit exceptions. It lives in `tests/support/` so both module-local case files and the shared `tests/lighthouse/site.ts` can import the same shape without circular dependencies.
+Defines the TypeScript shape of one Lighthouse audit case: which route to load, who views it, and which audit failures are known and accepted. Cases live with their module (`src/modules/<name>/tests/lighthouse.ts`) so deleting a module removes its cases. Cases that belong to no module live in `tests/lighthouse/site.ts`. The file contains only types, with no runtime code.
 
 ## Key elements
-
-- **`AUDIT_APP_ORIGIN`** (`const`) — The fixed origin (`http://localhost:8085`) where the `vite preview` build is served; every e2e script uses this port.
-- **`PrepareContext`** (interface) — The object handed to a case's `prepare` callback: the app origin and a `subjects` map (guarantee name → row id) fetched from `/__test/scenario`.
-- **`LighthouseCase`** (interface) — The full case shape:
-  - `name` — `<module>/<name>` identifier used in reports and baselines.
-  - `route` — App path; supports `{subject:…}` placeholders resolved from the scenario.
-  - `persona` — Optional `E2ERole` to sign in as before audit.
-  - `prepare` — Optional async hook that drives the page (e.g. add to cart) once before the runs.
-  - `seo` — Optional flag opting in to SEO audits (default off to avoid crawling signed-in/cart pages).
-  - `exceptions` — Optional map of audit id → reason; a stale exception (audit that now passes) causes the run to fail.
-- **`CaseRules`** (type alias) — `Pick<LighthouseCase, 'name' | 'seo' | 'exceptions'>`; the subset the evaluation step reads, separating "what to assert" from "how to reach the page."
+- `PrepareContext`: the argument passed to a case's `prepare` hook.
+  - `origin`: the app origin, where the audit build is served. It comes from `appOrigin()` in `scripts/e2e/ports.ts`.
+  - `subjects`: a read-only map of guarantee name to row id, taken from the backend's `/__test/scenario`.
+- `LighthouseCase`: one page the audit loads.
+  - `name`: `<module>/<name>`, the id used in reports and in the baseline.
+  - `route`: the app path. `{subject:product.rich}` is replaced by that row's id from `/__test/scenario`.
+  - `persona?`: an `E2ERole` (seeded account) to sign in as through the real form first. When absent, the visitor is a guest.
+  - `prepare?`: `(page, context) => Promise<void>`. It drives the page like a person before the runs, for example adding to the cart. It runs once per case.
+  - `seo?`: opt-in flag to assert the SEO audits too. Private pages (signed-in pages, the cart) are never crawled, so they should not be SEO-audited by accident.
+  - `exceptions?`: a map of audit id to the reason it fails and is accepted. A stale exception (its audit passed in every run) fails the audit run itself.
+- `CaseRules`: `Pick<LighthouseCase, 'name' | 'seo' | 'exceptions'>`. These are the fields the evaluation reads: what to assert, not how to reach the page.
 
 ## Relationships
-
-- **`tests/support/scenario-description.ts`** — Provides the `E2ERole` type imported for use in `LighthouseCase`.
-- **`src/modules/cart/tests/lighthouse.ts`, `src/modules/example/tests/lighthouse.ts`, `src/modules/orders/tests/lighthouse.ts`, `src/modules/products/tests/lighthouse.ts`** — Each module's case file imports `LighthouseCase` (and often `PrepareContext`) to declare its audit cases alongside the module code.
-- **`tests/lighthouse/site.ts`** — Uses the same interfaces for cases that don't belong to a single module.
-- **`scripts/lighthouse/run.ts` / `collect.ts` / `evaluate.ts`** — The CLI scripts that consume `LighthouseCase` (to navigate, sign in, and prepare) and `CaseRules` (to assert results against the baseline and exceptions).
+- Imports the `E2ERole` type from `tests/support/scenario-description.ts` for `persona`, and the `Page` type from `puppeteer-core` for `prepare`.
+- `src/modules/notes/tests/lighthouse.ts` and `tests/lighthouse/site.ts` define cases that use these types (module-owned cases and the cases that belong to no module).
+- `scripts/lighthouse/run.ts`, `collect.ts` and `evaluate.ts` are the audit scripts that sit alongside this file in the dependency graph. The file's own comments point to the `CaseRules` subset as what the evaluation reads, and to `prepare`, `route` and `persona` as what is used to reach the page. They do not say which script uses which.
 
 ## Notes
-
-- Cases are deliberately co-located with their module so `npm run demo:remove` deletes them automatically; only truly cross-cutting cases live in `site.ts`.
-- `seo` is **opt-in by design**: a signed-in page or the cart is never SEO-audited unless the case explicitly sets `seo: true`.
-- An entry in `exceptions` that no longer fails in any run is treated as a **stale exception** and causes the audit run to fail — it must be removed rather than left as noise.
-- The `{subject:…}` placeholder in `route` is resolved at runtime from the `/__test/scenario` response, not at import time.
+- `CaseRules` separates "what to assert" from "how to reach the page", so evaluation code does not need the page-driving fields.
+- `seo` is opt-in on purpose. Leaving it out means SEO audits are not asserted.
+- The file's header comment refers to a "how to add one" doc, but I could not confirm that the path it names exists in this repository.

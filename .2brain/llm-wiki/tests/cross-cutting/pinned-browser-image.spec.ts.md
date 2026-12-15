@@ -1,33 +1,29 @@
 ---
 source: tests/cross-cutting/pinned-browser-image.spec.ts
-sha256: 63723d8d439d782a0cea23bbaf8dfab9b4d24f7b0033706553286f17c6fb73a0
-signature: f520d9b7deeddefb06212594cfcfdba2ead228cef4d9c8188e35eaaae5518cc8
-generated_at: 2026-11-10T06:39:45.895633+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 63723d8d439d782a0cea23bbaf8dfab9b4d24f7b0033706553286f17c6fb73a0
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T11:40:06.247576+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/pinned-browser-image.spec.ts
 
 ## Purpose
-
-A Vitest spec that guards CI consistency: it reads every YAML workflow in `.github/workflows`, extracts the pinned `cypress/included` image reference from each, and asserts that all of them pin the **same** image by both semver tag and `sha256` digest. This prevents a situation where one workflow silently runs a different (or newer) Chrome than another, which would invalidate cross-nightly timing and pixel comparisons.
+A Vitest guard that keeps every GitHub Actions workflow that runs a browser on the same pinned `cypress/included` container image (tag and digest). This way a timing or pixel change in a nightly run can't come from a silent Chrome upgrade, and bumping the image in one workflow without the others fails the test.
 
 ## Key elements
-
-- **`WORKFLOWS`** – Resolves the absolute path to `.github/workflows` relative to the test file.
-- **`pinnedImages(workflow: string): string[]`** – Regex helper that pulls every `image: cypress/included:<value>` token out of a single workflow's raw text.
-- **`describe('the pinned browser image')`** – Suite that, once at module-load time, reads all `.yml` files in `WORKFLOWS` and flattens their pinned images into a single array. Contains three assertions:
-  - *not vacuous* – at least 3 image references are found (the regex actually matched something).
-  - *digest + tag* – every reference matches `:<semver>@sha256:<64-hex>`, enforcing content-addressed pinning.
-  - *one and the same everywhere* – the set of all found references has cardinality 1.
+- `WORKFLOWS`: the path to the repository's `.github/workflows` folder, resolved relative to the test file.
+- `pinnedImages(workflow)`: takes a workflow's text and returns every value from lines matching `image: cypress/included:…`.
+- `describe('the pinned browser image')`: reads every `.yml` file in the workflows folder and collects all pinned images into `images`. It has three tests:
+  - **Non-vacuous check:** at least 3 pinned images must be found, so the test can't pass by finding nothing.
+  - **Digest pinning:** each image must match `:<major>.<minor>.<patch>@sha256:<64 hex chars>`, so it has a version tag and a digest.
+  - **Consistency:** the set of distinct image strings must have size 1, so every workflow uses the identical image.
 
 ## Relationships
-
-No dependency-graph neighbors are recorded for this file. It has no imports beyond `vitest`, `node:fs`, and `node:path`, and no other module imports it. Its only runtime "dependency" is the presence of the `.github/workflows/` directory.
+It has no dependency-graph neighbors. It reads the workflow `.yml` files from disk at runtime and uses only Vitest and Node built-ins (`fs`, `path`).
 
 ## Notes
-
-- This is a **cross-cutting / meta** test: it validates CI infrastructure rather than application code. It lives under `tests/cross-cutting/` to reflect that.
-- The "not vacuous" assertion is a guard against a silent regex regression (e.g., a workflow rename or a change in how the image is specified) making the other two tests pass on an empty array.
-- The regex only matches `cypress/included` images; if a workflow switches to a different base image, this test will no longer see it and the "not vacuous" check may fail first.
-- Because the image list is collected once at `describe`-setup time (module scope), the tests do not re-read the filesystem per case.
+- Only `.yml` files are scanned. A workflow named `.yaml` is ignored.
+- Detection is a regex on raw text, not a YAML parse. Only `image: cypress/included:…` lines are counted, so other browser images are not checked.
+- The `>= 3` threshold is hard-coded. If the number of workflows using the image drops below 3, the first test fails and the threshold must be changed deliberately.
+- To bump the image, update every workflow in the same change.

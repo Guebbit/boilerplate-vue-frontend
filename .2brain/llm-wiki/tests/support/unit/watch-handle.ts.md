@@ -1,28 +1,30 @@
 ---
 source: tests/support/unit/watch-handle.ts
-sha256: d64316fa50e547c5d2673c8a673b68ef0e91196b3d799a98cb6aa15df0e69cfd
-signature: 8d186e6a09b84282b12a752fdfcf7feb0f087d88a4785740489d9df51c040b93
-generated_at: 2026-11-10T07:43:14.058226+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d64316fa50e547c5d2673c8a673b68ef0e91196b3d799a98cb6aa15df0e69cfd
+context_sha256: 427c0f763dfce50443f81c9e4f02973fd0643e06ac3f5e7e62ee47ff05707d37
+generated_at: 2026-12-14T12:06:31.725403+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/unit/watch-handle.ts
 
 ## Purpose
-
-Provides a single reusable factory (`noopWatchHandle`) that returns a stand-in `IWatchHandle<T | undefined>` satisfying the vue-toolkit 5 watcher contract, so unit specs can mock a store's `watchTarget`/`watchOne` methods without wiring up a real TanStack watcher. It centralises the shape (data, isFetching, isPending, dataUpdatedAt, stop, refetch, suspense, error) so four separate spec files don't each hand-roll the same object.
+A shared test helper that provides a stand-in `IWatchHandle` for specs that mock a store's `watchTarget`/`watchOne` (e.g. `useX`, `watchProduct`). The mount under test then never sets up a real TanStack watcher. Under vue-toolkit 5, watchers return the watched `data` and its `isFetching`/`isPending`/`dataUpdatedAt` state alongside `{ stop, refetch, suspense, error }`. This file builds that shape once, so specs don't each hand-roll it.
 
 ## Key elements
-
-- **`noopWatchHandle<T>()`** — Generic factory (the sole export) returning an object typed as `IWatchHandle<T | undefined>`. The handle is inert: `data` is a `computed` resolving to `undefined`, `isFetching` is `false`, `isPending` is `true`, `dataUpdatedAt` is `0`, `stop` is a no-op, `refetch`/`suspense` return `Promise.resolve(undefined)`, and `error` is `null`.
+- `noopWatchHandle<T>()`: returns an `IWatchHandle<T | undefined>` for a handle that never fetched:
+  - `data`: a computed that is always `undefined`.
+  - `isFetching`: `ref(false)`.
+  - `isPending`: `ref(true)`.
+  - `dataUpdatedAt`: `ref(0)`.
+  - `stop`: a no-op function.
+  - `refetch` and `suspense`: both resolve `undefined`.
+  - `error`: `ref(null)`.
 
 ## Relationships
-
-- **Imported by** `order-edit-view.spec.ts`, `order-view.spec.ts`, `product-view.spec.ts`, and `user-view.spec.ts` to replace each module's store watch functions (`useX`, `watchProduct`, etc.) with a mock that never triggers a real fetch.
-- **Depends on** `@guebbit/vue-toolkit` (type-only import of `IWatchHandle`) and `vue` (`computed`, `ref`) to build the reactive shape.
+- `src/modules/users/tests/user-view.spec.ts` is a neighbor in the dependency graph. It is a spec of the kind this helper is written for, one that mocks a store watcher and needs a handle to return.
+- It imports `IWatchHandle` as a type from `@guebbit/vue-toolkit` and `computed`/`ref` from `vue`.
 
 ## Notes
-
-- The handle is intentionally "never fetched": `data` is always `undefined` and `isPending` stays `true`. Specs that need a resolved state must override the relevant fields after receiving the handle.
-- The function is generic over `T`, but because `data` is hardcoded to `undefined`, callers get `IWatchHandle<T | undefined>` — the `T` parameter only satisfies the type signature, it doesn't influence runtime behaviour.
-- This is a `@module` (no default export); consumers import the named `noopWatchHandle` symbol.
+- The handle stays in the pending, non-fetching, never-updated state. It cannot simulate loaded data, an in-flight fetch, or an error. A spec that needs those states must build its own handle.
+- A fresh handle is created on each call, so refs are not shared between calls.

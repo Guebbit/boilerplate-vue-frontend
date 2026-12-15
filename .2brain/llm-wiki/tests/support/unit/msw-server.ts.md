@@ -1,29 +1,29 @@
 ---
 source: tests/support/unit/msw-server.ts
-sha256: 671cd83773fdb7b51df7e3600d76ad99c7aee371c1cdca0b514ff5c9157c00e7
-signature: 6c47394aef440cbdf8c97491942a4c391631f1f6eee701fe9f88b9bb4b9470b4
-generated_at: 2026-11-10T07:42:16.453978+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 671cd83773fdb7b51df7e3600d76ad99c7aee371c1cdca0b514ff5c9157c00e7
+context_sha256: 83b833f737c945ecdd01e1cbc9f257d8ed8290f6f3dd630c12c53aa4b8f856c7
+generated_at: 2026-12-14T12:05:38.027179+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/unit/msw-server.ts
 
 ## Purpose
-
-Single shared MSW (Mock Service Worker) server instance for the unit-test suite. It provides a `fetch`/XHR/`node:http(s)` interceptor that refuses any request not explicitly mocked, ensuring tests never hit the network. It is intentionally created with zero handlers so that specs must declare their own expectations.
+Exports the single shared MSW (Mock Service Worker) server used by every unit spec. It is started by `setup.ts`. Individual specs add their own handlers with `server.use(...)`, and those handlers are dropped after each test. It imports only `msw/node`, which keeps the setup file free of the app graph.
 
 ## Key elements
-
-- **`server`** (exported const) — The MSW `setupServer()` instance. Specs import it and call `server.use(...)` inside a test to register handlers for that test only. Because it is instantiated with no handlers, any unmocked request is rejected rather than forwarded.
+- `server`: the result of `setupServer()` from `msw/node`. It intercepts `fetch`, XHR and `node:http(s)` inside the test process. It is created with no handlers, so a request nobody mocked is refused and never sent.
 
 ## Relationships
-
-- **`tests/support/unit/setup.ts`** — Starts the server before tests and resets it after each test (per the file's doc comment). This file owns the server's lifecycle (`.listen()`, `.resetHandlers()`, `.close()`).
-- **`src/modules/account/tests/account-export-download-view.spec.ts`**, **`src/modules/account/tests/profile-export-data.spec.ts`**, **`src/modules/shop-tasks/tests/work-feed.spec.ts`**, **`src/modules/tasks/tests/detail-view.spec.ts`**, **`src/modules/tasks/tests/inbox-view.spec.ts`**, **`src/modules/tasks/tests/task-badge.spec.ts`**, **`src/modules/users/tests/review-badge.spec.ts`**, **`src/modules/webhooks/tests/auto-disabled-badge.spec.ts`**, **`tests/unit/infrastructure/http/http-etag.spec.ts`**, **`tests/unit/infrastructure/http/http-refresh.spec.ts`**, **`tests/unit/infrastructure/http/http-validate-requests.spec.ts`**, **`tests/unit/infrastructure/http/http-validate-responses.spec.ts`**, **`tests/unit/infrastructure/http/step-up.spec.ts`**, **`tests/unit/scripts/e2e/webhook-tester.spec.ts`** — Import `server` from this module and register per-test handlers. They do not create their own MSW instances.
-- **`msw/node`** (external) — The only runtime dependency; keeping the import limited to this package prevents the app module graph from leaking into the test setup.
+- `tests/support/unit/setup.ts`: starts this server. It also depends on this file importing nothing from the app.
+- The following unit specs share this server and add their own per-test handlers to it:
+  - Account: `account-export-download-view`, `development-block`, `profile-export-data`, `session-refresh`.
+  - Antibot: `challenge`, `development-block`.
+  - Webhooks: `auto-disabled-badge`, `webhook-target-history`.
+  - App: `app-without-modules`, `development-panel`, `forget-viewer-queries-session`.
+  - HTTP infrastructure: `http-etag`, `http-validate-requests`, `http-validate-responses`.
 
 ## Notes
-
-- Do **not** register persistent handlers here. The no-handler default is a deliberate safety net: a missing mock fails the test loudly instead of silently calling a real endpoint.
-- The file is meant to be imported by specs only; the lifecycle is owned by `setup.ts`.
-- Because it imports only `msw/node`, it is safe to pull into the jest setup without pulling in application code.
+- Keep this file's imports limited to `msw/node`. Importing app code here would pull the app graph into `setup.ts`.
+- Don't add default handlers here. The empty server is deliberate, so unmocked requests are refused.
+- The per-test reset of handlers is described in the file's comment as happening after each test. The reset code itself is not in this file.

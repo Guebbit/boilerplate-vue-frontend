@@ -1,37 +1,40 @@
 ---
 source: tests/e2e/specs/journeys/at11-a-staff-member-walks-away.cy.ts
-sha256: 0b6510eb6cc8fd8b01f86d726a551c8ed98dba35d8f6ead1c32fef14bd5afaa3
-signature: 0b6510eb6cc8fd8b01f86d726a551c8ed98dba35d8f6ead1c32fef14bd5afaa3
-generated_at: 2026-11-10T06:50:08.893432+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8e4b42ea212faf988b87a40dd8870c84e15cbc98513eede724b2013a6dd3c9f1
+context_sha256: bad4e72431e22a76019b2e8f6716a7ce98306932ab12224c80a22234724585fd
+generated_at: 2026-12-14T11:48:01.486374+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/at11-a-staff-member-walks-away.cy.ts
 
 ## Purpose
-
-End-to-end test for acceptance test **AT11** (idle session timeout). Verifies that shopper sessions never idle out while staff sessions expire after 30 minutes, that the "Still there?" prompt appears in the final two minutes, that "Stay signed in" resets the clock, that ignoring the prompt signs the user out and redirects to login (remembering the originating page), and that the **server** enforces the limit independently of the tab (returning `SESSION_IDLE` / 401).
+Cypress journey test "AT11 · A staff member walks away". It checks idle-session behavior. Customer sessions never idle out. Staff sessions end after 30 minutes without a request, and the page asks "Still there?" two minutes before that. The server is the authority on idle timeouts, not the tab. The file is tagged `requires-module: account`, and each test skips unless the app is in demo mode (`cy.skipUnlessDemo()`).
 
 ## Key elements
-
-- **`PAST_IDLE_MS` (31 min), `BEFORE_WARNING_MS` (27 min), `INTO_WARNING_MS` (90 s)** – time-travel offsets chosen to land just past the 1800 s staff idle limit, inside the limit but outside the 2-min warning window, and long enough to cross into that window.
-- **`ENDED`** – the toast text shown when a session is force-ended by inactivity.
-- **`SIGN_IN`** – regex matching both the password step and the optional `/2fa` code step of the login POST.
-- **`DIALOG`** – `[data-test=idle-session-dialog]` selector for the "Still there?" prompt.
-- **Test: "a shopper is never asked"** – logs in as `user`, asserts `idleTimeoutSeconds` is `undefined`, travels past the idle window, confirms no dialog and the account page still loads.
-- **Test: "a staff member is asked, can stay, and is signed out"** – logs in as `warehouse` (two-step: password → TOTP), asserts `idleTimeoutSeconds === 1800`, triggers the dialog, clicks "Stay signed in" and verifies the clock resets, then lets the session idle out, verifies the redirect to `/login?continue=…`, re-authenticates (including TOTP via `answerChallengePage`), and confirms only one session is listed.
-- **Test: "the server decides"** – signs in on a second device (`loginDevice`), travels **only** the server clock (`cy.travel`), verifies the tab shows no dialog but the next navigation is refused with the `ENDED` toast and `#login-page`; then checks the second device is also refused (401 + `SESSION_IDLE`), branching on `sessionMode` (`jwt` → `refreshDevice`, `cookie` → `requestAsDevice`).
-- **Test: '"Sign out" in the prompt leaves at once'** – triggers the dialog and clicks "Leave", asserting immediate sign-out.
+- **Constants**
+  - `PAST_IDLE_MS` is 31 minutes.
+  - `BEFORE_WARNING_MS` is 27 minutes.
+  - `INTO_WARNING_MS` is 90 seconds.
+  - `ENDED` is the "session ended after a period of inactivity" toast text.
+  - `SIGN_IN` is a regex matching `/account/login` and `/account/login/2fa`.
+  - `DIALOG` is the `[data-test=idle-session-dialog]` selector.
+- **`beforeEach`**: visits `/en`, calls `cy.restore()`, then visits `/en` again.
+- **Test 1, customer**: the sign-in response's `account.activity.idleTimeoutSeconds` is `undefined`. After a 31-minute jump there is no dialog and the profile page still loads.
+- **Test 2, staff (manager)**:
+  - Sign-in reports `idleTimeoutSeconds` of 1800. It takes two `signIn` responses: the code challenge, then the session.
+  - One jump of 27 minutes plus 90 seconds shows the alertdialog with "Still there?" and "It ends in".
+  - "Stay signed in" (`idle-session-stay`) dismisses the dialog and restarts the clock.
+  - After ignoring the prompt, the toast appears and the URL goes to `/login` with a `continue` parameter.
+  - The test then signs in again, answering the TOTP challenge if the account has a secret. It lands back on `/en/profile`, where the sessions list shows exactly one item.
+- **Test 3, server authority**: only the server clock moves, so the tab shows no dialog. The next menu click is refused and the login page appears with the toast. A second device from `loginDevice` is then refused with 401 and `SESSION_IDLE`. In `jwt` session mode this happens at `refreshDevice`. In `cookie` mode it happens at `requestAsDevice(device, 'GET', '/account')`.
+- **Test 4**: "Sign out" (`idle-session-leave`) in the prompt leaves at once. The login link shows and the user menu is gone.
 
 ## Relationships
-
-- **`tests/support/e2e/harness.ts`** – provides `loginDevice` (create a second-device session), `refreshDevice` (refresh a JWT on that device), and `requestAsDevice` (issue a raw request as a cookie device). Used in the server-authority test to prove the limit is enforced per-device, not per-tab.
-- **`tests/support/e2e/login-challenge.ts`** – provides `answerChallengePage`, which solves the TOTP code step that a staff account requires after the password. Called in the re-authentication step of the "staff member is asked…" test.
+- `tests/support/e2e/harness.ts` provides `loginDevice`, `refreshDevice` and `requestAsDevice`. These sign in a second device and make API calls as that device, outside the browser tab.
+- `tests/support/e2e/login-challenge.ts` provides `answerChallengePage`. It answers the authenticator-code step when the test signs in again by hand.
 
 ## Notes
-
-- **Demo-only:** every test calls `cy.skipUnlessDemo()` in `beforeEach`; the file must not run in production or CI without the demo clock.
-- **Dual-clock travel:** the first two tests use `cy.travelEverywhere` (advances both browser `Date` and the server demo clock simultaneously). The server-authority test deliberately uses `cy.travel` (server clock only) so the tab never sees the timeout—proving the server is the real authority.
-- **Single-jump trick:** when entering the warning window, the test travels `BEFORE_WARNING_MS + INTO_WARNING_MS` in one step rather than two, because an intermediate request would count as activity and restart the idle clock.
-- **Staff login is two-step:** the `SIGN_IN` intercept fires twice for `warehouse` (password, then TOTP). Tests must `cy.wait('@signIn')` twice before asserting on the session response body.
-- **`sessionMode` branch:** in JWT mode the access token lapses at refresh time; in cookie mode the idle check hits on the request itself. The test asserts the same `SESSION_IDLE` outcome either way.
+- `cy.travelEverywhere` moves both the browser `Date` and the server demo clock. `cy.travel` moves only the server clock.
+- The warning is reached in a single jump on purpose. A request partway through would count as activity and restart the idle clock.
+- Passive polls and cross-tab activity sharing are not covered here. The header comment says unit and integration tests cover them.

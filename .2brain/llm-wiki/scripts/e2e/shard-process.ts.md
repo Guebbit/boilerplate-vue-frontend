@@ -1,32 +1,35 @@
 ---
 source: scripts/e2e/shard-process.ts
-sha256: 9323052984298832ca19a4bc113c91059c2408be26388b7aab69482d2efa59d3
-signature: 4c5b69c615f842f03e63defe6766eeede234a027b9c8d39438d4e6bef38759fa
-generated_at: 2026-11-10T02:36:09.052971+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 9323052984298832ca19a4bc113c91059c2408be26388b7aab69482d2efa59d3
+context_sha256: f960db014783e87591741bb4f793cb1343bb55ec2ab9b9f8533787c294301692
+generated_at: 2026-12-14T09:37:17.818125+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/e2e/shard-process.ts
 
 ## Purpose
-
-Spawns a single E2E shard's command (e.g. a Cypress run) in a detached process group and watches it for progress. If the child produces no stdout or stderr output for a configurable window, a watchdog SIGKILLs the entire process group, preventing a hung browser from blocking the CI gate for an hour.
+Runs a single E2E shard's process under a no-progress watchdog. It exists because a hung Cypress prints nothing and never exits, which once left the gate stuck for over an hour. The child is spawned in its own process group so a kill reaches Cypress and the browser, not just the `npx` wrapper.
 
 ## Key elements
-
-- **`WatchedResult`** (interface) — the shape of the resolved promise: `code`, `signal`, `hung` (whether the watchdog fired), and the accumulated `output`.
-- **`liveGroups`** (module-level `Set<number>`) — tracks PIDs of still-running process groups so the `process.on('exit')` handler can reap them when the runner itself exits.
-- **`killGroup(pid)`** (internal) — sends `SIGKILL` to the process group identified by negative PID; swallows errors for already-exited groups.
-- **`runWatched(command, commandArguments, options)`** (exported) — the sole public API. Spawns the command with `detached: true`, pipes stdout/stderr, starts an interval-based watchdog, and resolves with a `WatchedResult`. Never rejects; spawn errors are folded into the result (code 1, error text appended to `output`).
+- `WatchedResult` (interface): how a process ended. It has `code` (`null` if a signal ended it), `signal`, `hung` (true if the watchdog killed it for silence), and `output` (combined stdout and stderr).
+- `runWatched(command, commandArguments, options)`: spawns the command with `detached: true` and `stdio: ['ignore', 'pipe', 'pipe']`.
+  - `options` takes `cwd`, `env` and `quietMs` (the longest allowed silence).
+  - It buffers all output and records the time of the last chunk.
+  - A watchdog interval sets `hung = true` and SIGKILLs the process group once silence exceeds `quietMs`.
+  - It returns a Promise that never rejects. It resolves on `close` with the code, signal, `hung` flag and output.
+  - On a spawn `error` it resolves with `code: 1` and appends the error text to the output.
+- `liveGroups` (module-private): the set of pids of process groups still running.
+- `killGroup(pid)` (module-private): sends SIGKILL to `-pid`, the whole group, and ignores errors if the group is already gone.
+- A `process.on('exit')` handler kills every group still in `liveGroups`, so the runner's own exit takes the children down.
 
 ## Relationships
-
-- **`scripts/e2e/run-shards.ts`** — the caller/orchestrator. It invokes `runWatched` for each shard and relies on the module-level `liveGroups` cleanup so its own exit tears down any remaining child groups.
-- **`tests/unit/scripts/e2e/shard-process.spec.ts`** — unit tests exercising `runWatched` (spawn, watchdog kill, error handling, output capture).
+- `scripts/e2e/run-shards.ts` is the runner that consumes this module to run each shard. This page does not show how it calls `runWatched`.
+- `tests/unit/scripts/e2e/shard-process.spec.ts` is the unit test for this module.
+- `src/infrastructure/utils/logger.ts` is a graph neighbor, but this file does not import or use it.
 
 ## Notes
-
-- `detached: true` is load-bearing: without it the child shares the parent's process group and `killGroup` (negative PID) would not reach the Cypress process or its spawned browser—only the `npx` wrapper would die.
-- The watchdog interval is `max(50, min(15 000, quietMs / 4))`; for typical minute-scale timeouts this checks roughly every 25 % of the window.
-- `runWatched` is fire-and-forget with respect to errors: it always resolves. Callers must inspect `hung` and `code` rather than catching a rejection.
-- stdin is set to `'ignore'`; only stdout and stderr are captured. Any output on either stream resets the silence timer.
+- The watchdog polls every `max(50, min(15000, quietMs / 4))` ms. A hang is therefore detected up to roughly a quarter-window after `quietMs` elapses, not at exactly `quietMs`.
+- Any stdout or stderr output resets the silence timer. Stdin is ignored.
+- Killing uses SIGKILL with no graceful shutdown. `hung` is the reliable way to tell a watchdog kill from a normal exit, since a killed process reports `code: null` and `signal: 'SIGKILL'`.
+- If `pid` is undefined (spawn failure), the process is not tracked and the watchdog never kills.

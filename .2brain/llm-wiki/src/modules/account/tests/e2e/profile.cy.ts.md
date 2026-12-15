@@ -1,39 +1,36 @@
 ---
 source: src/modules/account/tests/e2e/profile.cy.ts
-sha256: 5cd02cf26df753ae7f39978880850215e35a7fc4ef4b25c8ac374a1d3475bfad
-signature: f3c89cb97f07490a3450b939934fafcb9ad9809aeb689f90d11d037aa9d17651
-generated_at: 2026-11-10T03:33:47.895569+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T10:20:24.108967+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/e2e/profile.cy.ts
 
 ## Purpose
-
-Cypress e2e specs for the self-service profile page (password change, active sessions, address book, email verification). They run against the real API in its demo profile so the invariants under test (one default address, a single `current` session flag, email change parked as `pendingEmail`) are the backend's own. The tests pin the *page honouring* those invariants, not the rules themselves.
+Cypress end-to-end specs for the self-service account surface (profile page): access control, about/permissions display, language preference, password change, sessions, email change and verification, and account deletion. It runs against the real API in its demo profile, so the specs check that the page honours backend invariants (a `current` session flag, an email change parked as `pendingEmail`). It does not re-test the backend's rules.
 
 ## Key elements
-
-- **`fillAddress(label, street)`** – Fills the six inputs in the address dialog (including the `v-autocomplete` country field, typed to "Italy") and clicks save. Positional `cy.get('input').eq(N)` indexing, not labels.
-- **`loginFromAnotherDevice()`** – Wraps `loginDevice('user')` from the harness to create a second real session server-side, so the page's own refresh cookie and `current` flag stay untouched.
-- **`describe('Profile access')`** – Guest-only cases: redirect to login with `continue=` remembered; rejection of a token the API never issued (stays on page, no success toast).
-- **`describe('Profile self-service')`** – Authenticated suite (shared `beforeEach` restores + `cy.loginAs('user')` + visits `/en/profile`):
-  - **language preference** – Switching to Italian updates the URL segment and persists across logout/re-login.
-  - **password change** – Happy path uses `seedAccount('user').password` for current; wrong-password case asserts an inline error (not a toast, not a logout, not the HTTP envelope's top-level message).
-  - **sessions** – Two sessions listed with exactly one `[data-test=session-current]`; revoking the other leaves one.
-  - **address book** – Seeded default present; adding preserves the single-default invariant; promoting moves the slot; removing the default auto-promotes the survivor.
-  - **email verification** – Verified seed shows no banner; an email change parks as `pendingEmail` (no banner, pending-notice names the new address); confirming the mailed link swaps the active email (truncated in view).
+- **`describe('Profile access')`**: a guest visiting `/en/profile` lands on `#login-page` with a `continue=` param. A made-up verify-email token submitted on the public confirm route is refused, and the page stays on `#verify-email-confirm-page` with no success toast.
+- **`loginFromAnotherDevice`**: helper that calls `loginDevice('user')` and asserts a token came back. It creates a second real server-side session without touching the page's own refresh cookie.
+- **`describe('Profile about and permissions')`**: a customer sees a creation date (a four-digit year) and a permissions block. An `editor` sees `Note` permission rows and no `permissions-platform` group.
+- **`describe('Profile self-service')`**: signs in as `user` and opens `/en/profile` before each test. Nested groups:
+  - *language preference*: saving Italian switches the URL to `/it/` and the UI text. After `cy.logout()` and `cy.loginAs('user')`, the new session still lands under `/it`.
+  - *password change*: a successful change through the current-password flow, using `seedAccount('user').password` and a new password that satisfies `usersPasswordSchema`. A wrong current password shows an inline `password-change-error` carrying the API's own message (not "Unprocessable Entity"), and the user stays on the profile.
+  - *sessions*: with a second device, the list has 2 items and exactly one is flagged current. Revoking the non-current one leaves 1.
+  - *email verification*: a verified seed account shows no `verify-banner`. An email change shows `pending-email-notice` with the new address and still no banner. A mailbox-gated test confirms the mailed link, then signs in with the new address and the unchanged password.
+  - *account deletion*: gated by `cy.skipUnlessMailbox()`. It confirms the deletion dialog, lands on `#home-page` with a "locked and will be erased on" message, then reads the emailed link. The file excerpt cuts off before the end of this test.
 
 ## Relationships
-
-- **`tests/support/e2e/scenario.ts`** – `seedAccount('user')` supplies the seeded password and email used in assertions and input.
-- **`tests/support/e2e/harness.ts`** – `loginDevice` creates the second server-side session without a browser login, preserving the page's refresh-cookie state.
-- **`tests/support/e2e/commands.ts`** – `expectMailTemplate` and `mailedLinkUrl` drive the email-verification flow (extracting the token URL from the API outbox and asserting on the template).
+- `tests/support/e2e/scenario.ts`: provides `seedAccount(...)`, used for the seeded `user` account's email and password.
+- `tests/support/e2e/harness.ts`: provides `loginDevice`, used for the second-session setup.
+- `tests/support/e2e/commands.ts`: provides `byTemplate`, `expectMailTemplate` and `mailedLinkUrl`. The `account.verify-request` template is checked with `expectMailTemplate`, and the emailed link is opened with `mailedLinkUrl`. Custom `cy.*` commands used in the file (`restore`, `loginAs`, `logout`, `skipUnlessMailbox`, `emailTo`) are presumably registered by the same support layer, though their definitions are not shown here.
+- `scripts/e2e/mail-filters.ts`: not imported directly. The excerpt shows no direct use, so any link is probably through the mailbox helpers.
 
 ## Notes
-
-- The country selector is a `v-autocomplete` with ~249 ISO 3166-1 codes; the list is virtualised, so the test **types** to filter rather than scrolling.
-- `fillAddress` identifies inputs by ordinal index (`eq(0)`–`eq(4)`) inside `[data-test=address-dialog]`, not by `name` or `label` — fragile if field order changes.
-- The app renders its own confirmation dialog (`[data-test=app-dialog-confirm]`); Cypress auto-accepts only the browser's native `confirm()`, so this one must be clicked explicitly.
-- The "unverified account shows banner until token is spent" arc is **deliberately absent** here — it belongs in `registration.cy.ts`, which owns the signup that creates that state.
-- The file targets the demo profile exclusively; credentials and seed data come from `seedAccount`, so tests are self-contained but coupled to that fixture's shape.
+- `byTemplate` is imported but not used in the visible portion of the file.
+- Mail-dependent tests call `cy.skipUnlessMailbox()` first, so they are skipped when no mailbox is available.
+- The password-change fixture must satisfy the schema, because an invalid form reveals errors rather than disabling submit.
+- Tests wait for the form to be ready (`should('not.be.disabled')`, or the email field showing the seed value) before typing.
+- Confirming an email change revokes all sessions on the backend, so the test proves the change by signing in again with the new address.
+- The language test matches `/\/it(\/|$)/` because the Home path is `/it` with nothing after it.
+- The signup-email verification flow and the "unverified account shows the banner" case are covered in a different spec, which the comments name as the owner, so they are not repeated here.

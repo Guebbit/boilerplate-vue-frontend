@@ -1,31 +1,30 @@
 ---
 source: tests/support/e2e/layout-task.ts
-sha256: db29de35c56845685f0889e64431ee452e9ba928b19333faccf4dfa6860a5a27
-signature: fa52837096394ac382282f5b5d6fa8f3bdad7cf7e9ad38caf86a3a7deb8b97ab
-generated_at: 2026-11-10T07:33:14.138115+00:00
-model: ollama:qwen3.8:27b
+source_sha256: db29de35c56845685f0889e64431ee452e9ba928b19333faccf4dfa6860a5a27
+context_sha256: 9d150b42a9f4c860eb665a6126b219318a66147ee32906e538ae1d6c58750fca
+generated_at: 2026-12-14T11:58:34.073784+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/e2e/layout-task.ts
 
 ## Purpose
-
-The Node.js-side task that persists layout findings to disk as JSON. It exists because `cypress run` discards the browser log, so advisory and accepted findings (which don't fail the spec) would otherwise be lost. The browser cannot write files, hence the task.
+The Node half of `cy.checkLayout()`. The browser half fails only on blocking findings, and nobody reads the Cypress log in `cypress run`. This file writes every layout finding, including the advisory and accepted ones, to `reports/a11y/<spec>.layout.json`. That sits beside the axe report CI already uploads. It has to be a `cy.task` because the browser can't write files.
 
 ## Key elements
-
-- **`LayoutRecordRequest`** (interface) — The payload shape the browser sends to this task: `spec` (relative spec path, used as the filename), `context` (state label / size / text-mode key), `url`, and `findings` (array of `LayoutFinding`).
-- **`recordLayoutFindings`** (exported function) — Writes one audited state's findings into `reports/a11y/<spec>.layout.json` by delegating to `recordSpecEntry`. Returns the absolute path of the written file.
+- **`LayoutRecordRequest`** is the payload sent for one audited state. Its fields are:
+  - `spec`: `Cypress.spec.relative`, which the report file is named after.
+  - `context`: the state's label, size and text mode. It is the report entry's key.
+  - `url`: where the page was when the checks ran.
+  - `findings`: a `LayoutFinding[]`.
+- **`recordLayoutFindings(request, directory)`** records one state's findings. It calls `recordSpecEntry` with the `.layout` suffix. The entry holds `url`, an ISO `recordedAt` timestamp and `findings`. It returns the absolute path of the report file.
 
 ## Relationships
-
-- **`cypress.config.ts`** — Registers `recordLayoutFindings` as a task so the browser can invoke it (per the module docblock).
-- **`scripts/e2e/layout-findings.ts`** — Source of the `LayoutFinding` type imported by this file.
-- **`tests/support/e2e/layout-checks.ts`** — The browser-side counterpart; this file is the "Node half" of the layout-check flow it implements.
-- **`tests/support/e2e/spec-report.ts`** — Provides `recordSpecEntry`, the shared file-I/O helper that this function delegates to.
+- `cypress.config.ts` registers this as a task. It passes `reports/a11y` as `directory`.
+- `scripts/e2e/layout-findings.ts` supplies the `LayoutFinding` type (type-only import).
+- `tests/support/e2e/spec-report.ts` supplies `recordSpecEntry`, which does the file writing and keying by spec and context.
+- `tests/support/e2e/layout-checks.ts` is a neighbor in the dependency graph. This file doesn't import it, and its content doesn't show how it relates to this file.
 
 ## Notes
-
-- The output file suffix is `.layout` (→ `<spec>.layout.json`), kept beside the axe report so CI uploads both from the same `reports/a11y` directory.
-- `recordedAt` is stamped at write time inside this file, not by the caller — the timestamp reflects when the Node process handled the task, not when the browser captured the state.
-- The `spec` field is expected to be `Cypress.spec.relative`; it becomes the base filename, so it must not contain path separators that would create unexpected subdirectories.
+- `recordedAt` is generated here at record time with `new Date().toISOString()`. The caller doesn't supply it.
+- The `.layout` suffix keeps these reports apart from the axe report for the same spec.

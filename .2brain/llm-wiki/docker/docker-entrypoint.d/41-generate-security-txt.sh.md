@@ -1,33 +1,33 @@
 ---
 source: docker/docker-entrypoint.d/41-generate-security-txt.sh
-sha256: cd7c9b2a04f15ce1569d5778974edfac993c794b956c52de4d1d34e5300bfed5
-signature: cd7c9b2a04f15ce1569d5778974edfac993c794b956c52de4d1d34e5300bfed5
-generated_at: 2026-11-10T02:15:37.553263+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:22:36.076365+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # docker/docker-entrypoint.d/41-generate-security-txt.sh
 
 ## Purpose
-
-Docker entrypoint hook that (re)generates `/.well-known/security.txt` (RFC 9116) from container environment variables at every startup. It is opt-in: if the required variables are absent, nothing is written and nginx returns 404, so a fork cannot accidentally publish an upstream's contact information.
+Container startup script that writes `/.well-known/security.txt` (RFC 9116) from environment variables each time the container starts. It is off by default: unless both a contact and an expiry are configured, no file is written and nginx answers 404. This means a fork never publishes someone else's security contact. It runs at container start, not at build time, like `config.js`.
 
 ## Key elements
-
-- **`clean()`** – strips all control characters (`\000`–`\037`) from a string via `tr`, preventing a newline or other control byte in an env var from injecting an extra header line.
-- **`VITE_SECURITY_CONTACT` / `VITE_SECURITY_EXPIRES`** – the two RFC-mandatory fields. Both must be non-empty (after cleaning) or the script exits 0 without writing.
-- **`VITE_SECURITY_POLICY_URL`** – optional; emitted as `Policy:` line only when set.
-- **`NGINX_HTML_ROOT`** – overrides the default `/usr/share/nginx/html` base directory.
-- **Stale-file removal** – `rm -f "$TARGET_FILE"` runs unconditionally before the conditional write, so unsetting the variables on a restart removes a previously generated file.
-- **`Preferred-Languages: en`** – hard-coded, always emitted when the file is written.
+- **`HTML_ROOT` / `TARGET_DIR` / `TARGET_FILE`**: the output path is `$NGINX_HTML_ROOT/.well-known/security.txt`. `NGINX_HTML_ROOT` defaults to `/usr/share/nginx/html`.
+- **`clean()`**: prints its argument with control characters (octal 0–37) stripped. This keeps each value on one line, so a newline in an env var can't inject an extra header line.
+- **Inputs**:
+  - `VITE_SECURITY_CONTACT`: becomes `Contact:` (required).
+  - `VITE_SECURITY_EXPIRES`: becomes `Expires:` (required). It is passed through as written; the operator supplies an ISO 8601 date-time.
+  - `VITE_SECURITY_POLICY_URL`: becomes `Policy:` (optional).
+- **Flow**:
+  1. Delete any existing `security.txt`.
+  2. If `CONTACT` or `EXPIRES` is empty, log a message and `exit 0`.
+  3. Otherwise `mkdir -p` the directory and write `Contact`, `Expires`, `Policy` (only if set) and a fixed `Preferred-Languages: en`.
+  4. Log the path written.
 
 ## Relationships
-
-No graph neighbors are recorded. The script is a leaf in the entrypoint sequence (ordered by the `41-` prefix) and does not import or source any other file at runtime.
+No graph neighbors. The script's header comment refers to an nginx `location = /.well-known/security.txt` block that returns 404 when the file is absent. That configuration is outside this file and is not a listed neighbor.
 
 ## Notes
-
-- **Silent no-op is success.** When the required variables are missing the script logs a message and `exit 0`s. A missing `security.txt` is not a startup failure.
-- **Control-character stripping is a security measure**, not just sanitisation: an env var containing `\n` could otherwise add arbitrary `Key: Value` lines to the file.
-- **`Expires` is passed through verbatim.** The operator is responsible for supplying a valid ISO 8601 date-time; the script does not validate the format.
-- **`set -eu`** is active, but the conditional `exit 0` path is explicit, so the missing-variable case is not treated as an error by the shell.
+- The script deletes the old file on every start, so a stale file never outlives the configuration that produced it.
+- It exits 0 when unconfigured, so the container still starts normally.
+- It runs under `set -eu` in POSIX `sh`.
+- The `Expires` value is not validated or reformatted.
+- `Preferred-Languages` is hard-coded to `en`.

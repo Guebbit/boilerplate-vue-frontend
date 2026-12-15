@@ -1,34 +1,33 @@
 ---
 source: scripts/lighthouse/chrome.ts
-sha256: ea34df29bdab0fdd7760879716f53d2925f71108033489b70254d2083b769501
-signature: dc5015271573f82f5cb253158ca1c43226efed3cb7dbf0ebfdb7b9fe76c941cd
-generated_at: 2026-11-10T02:42:20.163920+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 77472339ad11d9ad59bdba5ee2102f2998130576f7cca152eefe49d79c0dc66f
+context_sha256: 80be0c3d133739bc2c54efcc4e4752793c6342bf14d99b858965db6bc8d5a3a4
+generated_at: 2026-12-14T09:42:55.827883+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/lighthouse/chrome.ts
 
 ## Purpose
-
-Launches a headless Chrome instance with all network egress locked down (no external DNS resolution, no proxy escape) and attaches a Puppeteer connection, so that a subsequent Lighthouse audit runs in a fully isolated, loopback-only environment.
+Launches the Chrome instance used for Lighthouse audits with an "egress lock" so nothing leaves the machine during an audit. It combines `chrome-launcher`'s default flags with two extra flags that block all non-loopback hostnames and addresses, then attaches Puppeteer to the running browser.
 
 ## Key elements
-
-- **`LOOPBACK_HOSTS`** — const tuple of the three hostnames considered local (`localhost`, `127.0.0.1`, `[::1]`). Used by callers to verify a URL targets the local machine.
-- **`chromeFlags({ root })`** — Returns the array of Chrome CLI flags for an audit. Applies `--host-resolver-rules` (every hostname except loopback fails DNS) and `--proxy-server=127.0.0.1:9` (a closed port that catches any IP-literal traffic Chrome wouldn't route through the resolver). Conditionally adds `--no-sandbox` and `--disable-dev-shm-usage` when running as root.
-- **`AuditBrowser`** (interface) — Describes the result of a launch: the DevTools `port`, the attached Puppeteer `Browser`, and a `close()` that disconnects Puppeteer then kills the Chrome process.
-- **`launchAuditBrowser()`** — Calls `chrome-launcher`'s `launch()` with the flags above, then connects Puppeteer (`puppeteer.connect`) to the already-running Chrome over `127.0.0.1:<port>`. Returns a `Promise<AuditBrowser>`.
+- `LOOPBACK_HOSTS` — constant tuple `['localhost', '127.0.0.1', '[::1]']`: hosts a request may name and still count as local.
+- `chromeFlags({ root })` — returns the Chrome flag list:
+  - `--headless=new`.
+  - `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1`: every hostname except loopback fails to resolve.
+  - `--proxy-server=127.0.0.1:9`: everything else, including IP literals, goes to a closed port. Chrome bypasses the proxy for loopback by default.
+  - When `root` is true, adds `--no-sandbox` and `--disable-dev-shm-usage`.
+- `AuditBrowser` — interface with `port` (the DevTools port Lighthouse connects to), `browser` (the Puppeteer `Browser`) and `close()` (disconnects Puppeteer, then kills Chrome).
+- `launchAuditBrowser()` — launches Chrome via `chrome-launcher` and passes `root` as `process.getuid?.() === 0`. It uses `CHROME_PATH` if set, otherwise `chrome-launcher`'s own search. It then calls `puppeteer.connect` against `http://127.0.0.1:<port>` with `defaultViewport: null`, and resolves to an `AuditBrowser`.
 
 ## Relationships
-
-- **`scripts/lighthouse/evaluate.ts`** — Consumes the `AuditBrowser` (or the `port`) to run the Lighthouse audit and, per the module doc-comment, validates the `network-requests` audit to confirm no egress leaked.
-- **`scripts/lighthouse/collect.ts`** — Calls `launchAuditBrowser()` to obtain the isolated browser before running `evaluate.ts`, and calls `close()` when the audit is complete.
-- **`scripts/lighthouse/run.ts`** — Top-level orchestration that wires `collect.ts` → `evaluate.ts` and ultimately tears down the browser.
-- **`tests/unit/scripts/lighthouse/chrome.spec.ts`** — Unit-tests `chromeFlags` output (flag ordering, root vs. non-root) and the shape/contract of `launchAuditBrowser`.
+- `scripts/lighthouse/evaluate.ts` — the module header says the runner also checks the `network-requests` audit there, as a second layer of egress enforcement on top of these flags.
+- `scripts/lighthouse/collect.ts` and `scripts/lighthouse/run.ts` — neighbors in the dependency graph. The file's content doesn't show how they use it. The `AuditBrowser` `port` and `browser` fields are the natural hand-off to Lighthouse.
+- `tests/unit/scripts/lighthouse/chrome.spec.ts` — the unit test for this module.
 
 ## Notes
-
-- Puppeteer is imported as `puppeteer-core` and used in **connect** mode, not launch mode—Chrome is already running via `chrome-launcher`. Calling `puppeteer.launch()` here would start a second, unflagged browser.
-- `defaultViewport: null` is passed to `puppeteer.connect` so that Lighthouse's own viewport emulation is not overridden.
-- The proxy target is port **9** (discard), which is closed on virtually every system; this is the backstop for IP-literal requests that bypass the host-resolver rules.
-- `process.getuid?.()` is used with optional chaining so the code does not crash on platforms without `getuid` (e.g., Windows), where the root branch is simply never taken.
+- The flags are one of two layers. Flags block egress at launch, and the `network-requests` audit verifies it afterwards.
+- The code uses `connect`, not `launch`, because `puppeteer.launch` would start a second Chrome.
+- `defaultViewport: null` leaves sizing to Lighthouse's own emulation.
+- The root check exists because the CI container runs as root, and Chrome can't sandbox as root. The container's `/dev/shm` is also too small.

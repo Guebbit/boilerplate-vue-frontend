@@ -1,38 +1,33 @@
 ---
 source: src/modules/locales/dictionaries.ts
-sha256: 4d72e9fae0e4ca9f5c0a92ab5f4685194bcd91a021e67054228dde82e28a1eb2
-signature: f8047f4d264c6e644cc0613cdcb0cd3bcaeb736abf8b1248523a00a344645e52
-generated_at: 2026-11-10T04:40:17.355570+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 4d72e9fae0e4ca9f5c0a92ab5f4685194bcd91a021e67054228dde82e28a1eb2
+context_sha256: 9a877f067053ebcb78d6af6bb22b47a3064064cca7c108f1d2460bb6d00e02c9
+generated_at: 2026-12-14T10:43:41.496836+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/dictionaries.ts
 
 ## Purpose
-
-Pure, side-effect-free conversion functions between the two shapes a dictionary takes in this app: the **flat dotted-key rows** the entries API stores (e.g. `products.list.title`) and the **nested object** vue-i18n and bundled JSON files use. Both directions live here so the translation logic is testable without a browser.
+Pure, side-effect-free conversions between the two shapes a translation dictionary travels in. The API stores flat rows with dotted keys (e.g. `products.list.title`), while vue-i18n consumes nested dictionaries. This file converts in both directions and holds the only real logic in the locales module, so it can be unit-tested without a browser.
 
 ## Key elements
-
-- **`DictionaryRow`** — `{ key: string; value: string }`; the unit the API persists.
-- **`flattenDictionary(dictionary, prefix?)`** — Walks a nested dictionary (or array) and returns one `DictionaryRow` per leaf string. Non-string leaves (null, number, boolean) are skipped. Arrays become numeric segments (`list.0`, `list.1`).
-- **`findDuplicateKey(keys)`** — Returns the first key that appears twice in the array, or `undefined`. Used to surface collisions before they hit the API.
-- **`expandEntries(entries)`** — Inverse of `flattenDictionary`. Builds a nested `TranslationDictionaries` object from flat rows, then calls `foldNumericNodes` to collapse numeric-keyed objects back into arrays. On key collision (e.g. `a` is a string *and* `a.b` exists), the deeper key wins and the shallower string is silently dropped.
-- **`setLeaf`** (module-private) — Writes a leaf value into a node without overwriting an existing subtree.
-- **`foldNumericNodes`** (module-private) — Recursively replaces objects whose keys are all numeric (`/^\d+$/`) with arrays, sorting keys numerically.
+- `DictionaryRow` — interface for one flat row: `{ key, value }`.
+- `flattenDictionary(dictionary, prefix = '')` — recursively flattens a nested dictionary or array into dotted `DictionaryRow[]`. Array indices become numeric segments (`list.0`, `list.1`). Only string leaves are emitted. `null`, numbers and booleans are skipped. `prefix` is internal recursion state.
+- `findDuplicateKey(keys)` — returns the first key that appears more than once, or `undefined`. It guards against flattening collisions such as `{ "a.b": "x", "a": { "b": "y" } }`, because the entries API takes a key-to-text map that can hold only one value per key.
+- `expandEntries(entries)` — the inverse: builds a nested `TranslationDictionaries` from flat rows, then folds numeric-keyed nodes into arrays.
+- `setLeaf` (private) — writes a leaf only if the slot does not already hold an object, so existing subtrees are never overwritten.
+- `foldNumericNodes` (private) — recursively converts any non-empty node whose keys are all digits into an array, sorted numerically.
 
 ## Relationships
-
-- **`src/modules/locales/components/EntriesImportDialog.vue`** — Flattens a pasted/bundled nested JSON via `flattenDictionary` before submitting rows to the API.
-- **`src/modules/locales/views/LocaleEntries.vue`** — Reconstructs the nested shape from API rows via `expandEntries` for export/display.
-- **`src/modules/locales/store.ts`** — Orchestrates import/export flows; calls `findDuplicateKey` to validate batches before persisting.
-- **`src/modules/locales/tests/dictionaries.spec.ts`** — Unit-tests every public export (flatten, expand, duplicate detection, array round-trip, collision handling) without a DOM.
-- **`tests/cross-cutting/module-map.spec.ts`** — Asserts this file's public API surface matches the module map's declared exports.
+- Imports the `TranslationDictionaries` type from `@/i18n`.
+- The file's own docs say the import dialog accepts nested JSON (the shape of `src/locales/*.json`) and flattens it, and that the export rebuilds the nested shape from rows. The neighbors `EntriesImportDialog.vue`, `LocaleEntries.vue` and `store.ts` are probably the consumers; the visible source doesn't confirm which function each one calls.
+- `src/modules/locales/tests/dictionaries.spec.ts` is the unit test for these conversions.
+- `index.ts`, `scripts/lighthouse/evaluate.ts` and `tests/cross-cutting/module-map.spec.ts` are graph neighbors. Nothing in this file shows how they interact with it.
 
 ## Notes
-
-- All functions are pure; no imports beyond the `TranslationDictionaries` type from `@/i18n`. No side effects, no async work.
-- `flattenDictionary` accepts `Record<string, unknown> | unknown[]` — it will happily start from a top-level array.
-- `expandEntries` does **not** throw on key collisions; the server is expected to reject them at write time. The client simply drops the ambiguous shallower row.
-- Numeric-array folding is all-or-nothing per node: a single non-numeric key in an otherwise-numeric object keeps it as a plain object.
-- `findDuplicateKey` expects keys already trimmed the same way the API trims them; it does no normalisation itself.
+- Collision policy in `expandEntries`: if both `products.list` and `products.list.title` arrive, the deeper key wins and the shallower string is silently dropped. The API refuses such collisions at write time, so this is only a fallback. Refusing them is the server's job.
+- Round-tripping holds for arrays: `list.0` and `list.1` expand to `['a', 'b']`, not an object keyed `"0"` and `"1"`.
+- A node with only numeric keys always becomes an array, even if it was originally an object with numeric-looking keys.
+- `findDuplicateKey` expects keys already trimmed the way the API trims them. It does no normalization itself.
+- `findDuplicateKey` is O(n²) because it uses `indexOf` inside `find`.

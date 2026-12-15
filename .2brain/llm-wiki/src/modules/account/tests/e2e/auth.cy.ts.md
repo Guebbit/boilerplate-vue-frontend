@@ -1,40 +1,43 @@
 ---
 source: src/modules/account/tests/e2e/auth.cy.ts
-sha256: 1db44c8084e685661128ee7c82b3534fd9dc56a01ceb0702ef7e3cd5f67042d9
-signature: b0b74c0764d3d49947094c9c1fd6f27525cb412cb501d3ad9ef6c0517c45f6d0
-generated_at: 2026-11-10T03:32:30.031589+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 367b421d1d2b3587b08e2e84802afdccb07460656ab8a934c3a2812a3c2604a5
+context_sha256: 8f4c4811f90697046dcc7aa9e29986c1b0040213845466abc09c927021d9fb90
+generated_at: 2026-12-14T10:19:29.716421+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/e2e/auth.cy.ts
 
 ## Purpose
-
-Cypress end-to-end suite covering the full authentication lifecycle: login (form validation, TOTP challenge, remember-me cookie), signup (password match, unverified session start), route guards for `/cart`, `/orders`, `/admin`, `/users`, logout, in-tab user switching, and a live-profile-only session-refresh case that exercises the cross-origin (`:8085 → :3000`) refresh flow through a forced 401.
+Cypress end-to-end suite for the account module's authentication flows: login, signup, route guards for `/profile`, `/admin` and `/users`, logout and user switching, and a live-only session-refresh test that crosses the app/API origin boundary.
 
 ## Key elements
-
-- **`signInAsAdmin(remember?)`** — Module-private helper. Types the admin email/password into the login form, optionally checks "remember me", submits, then answers the TOTP challenge. Reads the account via `cy.accountOf('admin').then(…)` *after* the test's reset so the data is available.
-- **`describe('Login')`** — Form rendering, email/password validation, successful login redirect, and two cookie-expiry assertions on `__Host-session` (session vs. 30-day).
-- **`describe('Signup')`** — Form rendering, password-mismatch error, successful signup landing on home with a `verify-banner`.
-- **`describe('Route guards')`** — Unauthenticated access to guest vs. protected routes, authenticated-away-from-login, role-gated `/admin` and `/users`, and session survival across `cy.reload()`.
-- **`describe('Logout')`** — Redirect to home, and a user-switch test that plants a `window.__switchUserMarker` before `cy.switchUser('user')` to prove no page reload occurred.
-- **`describe('Live session refresh (live profile only)')`** — Single test (gated by `cy.skipUnlessLive()` and `skipUnlessSessionMode(this,'jwt')`) that intercepts `POST /orders/search` to reply a one-time 401 via `rejectEnvelope`, then asserts the interceptor's refresh path fires and the retry succeeds.
+- `signInAsAdmin(remember = false)`: helper that reads the admin account via `cy.accountOf('admin')` at command run time (after the per-test reset) and fills the login form. It optionally ticks "remember me", submits, then calls `answerChallengePage` with the account's TOTP secret, because the admin is staff.
+- `describe('Authentication')`: visits `/en` and calls `cy.restore()` before each test.
+- `Login` (tagged `@smoke`):
+  - Covers form rendering, validation errors for an invalid or empty email, and a successful login that redirects home.
+  - Checks the `__Host-session` cookie expiry. Without "remember me" it has no `expiry` (browser-session cookie). With it, the expiry is about 30 days, give or take an hour.
+- `Signup`:
+  - Covers form rendering and a password-mismatch error.
+  - A successful signup lands on the home page signed in but unverified, with `[data-test=verify-banner]` visible.
+- `Route guards`:
+  - Unauthenticated users are sent to login from `/profile` and `/users`.
+  - A deep link with its query (`/en/notes?page=2`) is restored after sign-in.
+  - Authenticated users are redirected away from `/login`.
+  - Non-admin users are redirected away from `/admin` and `/users`.
+  - Authentication survives a reload.
+- `Logout` (tagged `@smoke`): logs out and redirects home. A `cy.switchUser` test goes from admin to user in the same tab with no page reload. It plants a `__switchUserMarker` on `window`, checks it survives, and checks that `admin-menu` disappears while `user-menu` appears.
+- `Live session refresh (live profile only)`: forces one 401 on `POST {apiUrl}/users/search` and expects the interceptor to refresh via `POST /account/refresh` and retry successfully. It asserts a 401 then a 200 on `@usersSearch` and at least 2 refresh calls (boot refresh plus the refresh triggered by the 401).
 
 ## Relationships
-
-| Neighbor | Interaction |
-|---|---|
-| `tests/support/e2e/harness.ts` | Imports `skipUnlessSessionMode`; used in the live-refresh test to bail out when running under the `cookie` session mode (no cross-origin refresh to test). |
-| `tests/support/e2e/login-challenge.ts` | Imports `answerChallengePage`; called inside `signInAsAdmin` to resolve the TOTP prompt after form submission. |
-| `tests/support/e2e/envelope.ts` | Imports `rejectEnvelope`; used to craft the synthetic `401 UNAUTHORIZED` problem-envelope response that triggers the refresh interceptor. |
-
-`tests/support/problem-stub.ts` appears in the dependency graph but is **not** imported or referenced in this file.
+- `tests/support/e2e/harness.ts`: provides `skipUnlessSessionMode`, used with `this` to run the refresh test only in `jwt` session mode.
+- `tests/support/e2e/login-challenge.ts`: provides `answerChallengePage`, which completes the authenticator-code step after admin sign-in.
+- `tests/support/e2e/envelope.ts`: provides `rejectEnvelope(401, 'UNAUTHORIZED', 'Unauthorized')`, which builds the forced 401 reply body.
+- `tests/support/problem-stub.ts`: no direct use is visible in the shown portion of the file.
 
 ## Notes
-
-- `signInAsAdmin` defers the account read into a `.then()` because a live run has no seed data until `cy.restore()` (the `beforeEach` reset) completes; a synchronous read in the test body would be empty.
-- The remember-me assertions read `__Host-session` (httpOnly) via `cy.getCookie` rather than the JS-visible `isAuth` twin — Cypress can read httpOnly cookies, a page script cannot.
-- The live-refresh test uses a **function** declaration (not arrow) so Mocha's `this.skip()` works inside `skipUnlessSessionMode`.
-- The `cy.intercept` for `/orders/search` is pinned to `${apiUrl}/orders/search` (from `cy.env(['apiUrl'])`) to avoid matching the app's own `/en/orders` document route; the list page issues `POST /orders/search`, never `GET /orders`.
-- The user-switch test relies on `cy.switchUser` performing logout-then-login in the **same tab** (no `cy.visit`/`cy.reload`), so the planted `window` marker surviving is the proof of a single live document.
+- The refresh test uses a regular `function`, not an arrow function, so that Mocha's `this.skip()` is available. It also calls `cy.skipUnlessLive()`.
+- The intercepts are pinned to the API origin (`apiUrl` from `cy.env`). A bare glob would also match the app's own `/en/users` document route.
+- The extra `cy.wait` assertions in the refresh test stop it from passing on the ordinary boot refresh alone.
+- `__Host-session` is checked instead of the readable `isAuth` cookie because Cypress can read httpOnly cookies and a page script cannot.
+- The custom commands `cy.accountOf`, `cy.loginAs`, `cy.switchUser`, `cy.restore` and `cy.skipUnlessLive` are used but defined elsewhere.

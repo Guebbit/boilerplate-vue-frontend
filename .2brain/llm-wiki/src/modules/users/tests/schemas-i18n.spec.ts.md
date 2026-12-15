@@ -1,33 +1,27 @@
 ---
 source: src/modules/users/tests/schemas-i18n.spec.ts
-sha256: 93fb678a482f20aa6ff281983ae7e88680a27b25bc78f75c93bf14617010fa59
-signature: bbcc893b40cb9ae94067bb67ce46b22e62b79e1e5cd573f7698feff4e15fbe0e
-generated_at: 2026-11-10T06:07:00.867281+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T11:14:58.075297+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/tests/schemas-i18n.spec.ts
 
 ## Purpose
-
-Proves that the users module's Zod schemas resolve their validation messages into the active locale (English → Italian) using the **real** vue-i18n instance. The general mechanism (thunked Zod messages re-resolve at parse time) is covered by a cross-cutting test with an invented schema; this file verifies that *this module's* schemas and locale dictionaries actually agree.
+Vitest spec proving that the users module's Zod schemas and its locale dictionaries agree. Validation messages must follow the active locale and re-resolve at parse time. The general thunked-message mechanism is tested separately in `tests/cross-cutting/schemas-i18n.spec.ts`. This file covers only the users module's own schemas and messages, so it sits with the domain.
 
 ## Key elements
-
-- **`setLocale(locale)`** — Calls `loadLocale(locale)` then `nextTick()` so Vue reactivity settles before assertions run.
-- **`messagesOf(schema, value)`** — Runs `schema.safeParse(value)` and returns the array of `issue.message` strings (empty array on success).
-- **`describe('users schema messages')`** — Two tests:
-  - Asserts `usersSchema` produces the English `email-invalid` message, then switches to Italian and asserts the Italian `email-invalid` message from the *same* schema object.
-  - Asserts `usersPasswordSchema` produces the Italian `password-min` / `password-max` messages for short and long inputs.
+- `setLocale(locale)`: calls `loadLocale` from `@/i18n`, then waits for `nextTick`, so the locale is active and reactivity has settled.
+- `messagesOf(schema, value)`: runs `safeParse` and returns the issue messages, or `[]` if there is no error. The messages come out in whatever locale is active at that moment.
+- Test `resolves in English, then in Italian, from the same schema object`: parses `{ email: 'nope', username: 'a' }` with `usersSchema`. It expects the `users-form.email-invalid` message in English, then in Italian after switching locale. Both checks use the same schema instance.
+- Test `does the same for the password length bounds`: switches to Italian. It expects `users-form.password-min` for `'short'` and `users-form.password-max` for a 129-character string, both parsed with `usersPasswordSchema`.
+- Lifecycle hooks: `beforeAll` calls `wireModulesIntoCore()` and sets the locale to `en`. `afterEach` resets the locale to `en`.
 
 ## Relationships
-
-- **`src/modules/users/schemas.ts`** — Source of `usersSchema` and `usersPasswordSchema`, the objects under test.
-- **`tests/support/unit/wire-modules.ts`** — Provides `wireModulesIntoCore()`, called in `beforeAll` to register module locale dictionaries into the core i18n instance.
+- `src/modules/users/schemas.ts`: supplies `usersSchema` and `usersPasswordSchema`, the units under test.
+- `tests/support/unit/wire-modules.ts`: supplies `wireModulesIntoCore`, which wires the modules into the core. This registers the users messages with the real i18n instance.
 
 ## Notes
-
-- **No mocked `t`.** A mock would only prove a key was *looked up*; the tests assert the resolved *string* matches the JSON dictionary, catching a frozen/wrong-language message.
-- The cross-cutting mechanism test lives at `tests/cross-cutting/schemas-i18n.spec.ts` (referenced in the file header, not a graph neighbor here).
-- `afterEach` resets the locale to `'en'` to avoid cross-test contamination.
-- Locale JSON files (`../locales/en.json`, `../locales/it.json`) are imported directly to supply expected values, coupling the test to the dictionary shape.
+- It deliberately uses the real vue-i18n instance and does not mock `t`. A mock would only show that a key was looked up. It would still pass if the message were frozen in the wrong language.
+- Expected strings are read from the module's `en.json` and `it.json` locale dictionaries rather than hard-coded.
+- `afterEach` resets the locale to English, so tests that switch to Italian don't leak into later ones.
+- The assertions use `expect.arrayContaining`, so extra issues alongside the expected message are allowed.

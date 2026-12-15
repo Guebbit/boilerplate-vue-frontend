@@ -1,32 +1,31 @@
 ---
 source: tests/unit/app/analytics-consent-banner.spec.ts
-sha256: dfecc8e98838f5bb2f8273fbc5c29db743548d47c467e752e25e606cd7fdcc4b
-signature: 67c3faacce66d82f0192e51324aca31574453ccd7fad36e4d26224e56dcf2a3d
-generated_at: 2026-11-10T07:43:56.816449+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:07:01.155215+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/analytics-consent-banner.spec.ts
 
 ## Purpose
-
-Unit tests for the `AppAnalyticsConsentBanner` Vue component, verifying its visibility logic (hidden when Umami is unconfigured, visible while the guest's choice is `unknown`, hidden after a decision), the conditional wording (crash-report vs. usage-statistics copy depending on which backends are configured), and the Accept/Decline button behaviour and visual parity.
+Vitest unit spec for the `AppAnalyticsConsentBanner` Vue component. It covers the banner's three states: hidden when analytics isn't enabled or configured, shown while the visitor's consent choice is `unknown` (or the prompt is reopened), and hidden again once either button is pressed.
 
 ## Key elements
-
-- **`mountBanner()`** — Mounts the component with a real Pinia instance and the project Vuetify plugin.
-- **`vi.mock('@/infrastructure/analytics-consent.ts')`** — Replaces the consent Pinia store with a plain object whose `choice` and `promptOpen` are getters reading from module-scoped mutable objects (`consentChoice`, `promptOpen`), and `grant`/`deny` are `vi.fn()` spies. Also mocks `isAnalyticsConsentEnabled` to return the mutable `flagEnabled`.
-- **`vi.mock('@/infrastructure/observability/config.ts')`** — Mocks `readFaroConfig` and `readUmamiConfig` so tests can toggle whether a Faro receiver or Umami site-id is "configured".
-- **`vi.mock('vue-i18n')`** — Wraps the real module but overrides `useI18n` so `t(key)` simply returns the key string, letting tests assert on i18n keys directly.
-- **`beforeEach`** — Resets all mutable state variables and clears the `grant`/`deny` spies before each test.
-- **`describe('AppAnalyticsConsentBanner')`** — Eleven tests covering: no-render when disabled; Faro-only wording; Umami-only wording; no Faro wording; visibility for `unknown` choice; re-open after answered; hidden after grant; hidden after deny; Accept → `grant()`; Decline → `deny()`; visual parity between the two buttons (both `v-btn--variant-tonal`, no `bg-primary`).
+- **Mocked consent store** (`src/infrastructure/analytics-consent.ts`): `useAnalyticsConsentStore` returns getters for `choice` and `promptOpen`, plus the `grant` and `deny` spies. `isAnalyticsConsentEnabled` reads the `flagEnabled` variable.
+- **State holders**: `consentChoice` (`'unknown' | 'granted' | 'denied'`), `promptOpen`, `flagEnabled` and `faroConfigured`. `beforeEach` resets them and the spies.
+- **Mocked observability config** (`src/infrastructure/observability/config.ts`): `readFaroConfig` returns a collector URL only when `faroConfigured` is true. `readUmamiConfig` always returns `undefined`.
+- **Mocked `vue-i18n`**: `useI18n().t` returns the key, so assertions check i18n keys rather than translated text.
+- **`mountBanner()`**: mounts the component with a real Pinia and the real Vuetify instance.
+- **Test cases**:
+  - Visibility: the banner is not rendered when the feature flag is off. It is shown when the choice is `unknown`. It is shown again when reopened after an answer. It is hidden once granted or denied with the prompt closed.
+  - Text: `analytics-consent.crash-reports` appears only when Faro is configured. `analytics-consent.usage` appears regardless of Faro.
+  - Buttons: `analytics-consent-accept` calls `grant()` once and never `deny()`. `analytics-consent-decline` calls `deny()` once and never `grant()`.
+  - Equal weight: Accept and Decline share the same `v-btn--variant*` and `bg-*` classes. The variant is `tonal`, and Accept does not have `bg-primary`.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+No graph neighbors are listed. The spec imports and mounts the `AppAnalyticsConsentBanner.vue` component, mocks the consent store and the observability config module, and uses the shared Vuetify instance for rendering.
 
 ## Notes
-
-- State manipulation is done via plain module-scoped variables (`flagEnabled`, `faroConfigured`, `umamiConfigured`, `consentChoice.value`, `promptOpen.value`) rather than reactive refs; the mocked getters read them on access. This means the component sees the current value at render time, but no reactivity is exercised.
-- Because the i18n mock returns keys verbatim, test assertions check for literal strings like `analytics-consent.crash-reports` — not translated copy.
-- The "Decline gets the same weight" test is a design/UX assertion (equal visual treatment, `v-btn--variant-tonal` on both, no primary color) enforced at the test level rather than in a shared style constant.
+- The banner is located through `data-test` attributes: `analytics-consent-banner`, `analytics-consent-accept` and `analytics-consent-decline`.
+- Visibility is driven by the mocked `promptOpen` value, not by `choice` alone. A `granted` choice with `promptOpen = true` still shows the banner.
+- The test named "renders nothing when neither Umami nor Faro is configured" does this by setting `flagEnabled = false`. Umami is always unconfigured in this file.
+- The Decline button must not be visually weaker than Accept. The last test compares their variant and background classes.

@@ -1,34 +1,37 @@
 ---
 source: scripts/audit/design-manual/scripts/capture.ts
-sha256: e9e2566d3d154149ab5086033e33369e67c9a5451dbb14d7ca319dfd026fe3ba
-signature: 00db80cd86a7051adc0f704d48794496e196f5879698707b4313278506e67bf6
-generated_at: 2026-11-10T02:21:28.275304+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:27:17.799791+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/audit/design-manual/scripts/capture.ts
 
 ## Purpose
-CLI entry point (`npm run audit:design:capture -- [scope]`) that photographs the running app for design review. It resolves a scope (everything, `shell`, a module, a path, or `--diff`) to concrete e2e spec files, runs those specs in capture mode under the serial e2e runner, then merges the resulting shot rows into a single `manifest.json`. Each invocation replaces the previous capture entirely.
+CLI entry point (`npm run audit:design:capture -- [scope]`) that photographs the app for the design review. It resolves a scope into e2e spec paths, runs those accessibility sweeps in capture mode through `npm run test:e2e:serial`, and merges the rows each spec wrote into a single manifest file (`manifest.json`) in `CAPTURE_DIR`.
 
 ## Key elements
-- **`CHROME_SOURCES`** – List of shared-chrome files (layout, nav, Vuetify setup, global CSS). If any is dirty, the scope widens to every screen.
-- **`sweptModules()`** – Discovers which `src/modules/*` directories contain an `a11y.cy.ts` spec, giving the set of capturable modules.
-- **`changedFiles()`** – Returns working-tree modified paths from `git status --porcelain` (used for `--diff` scope and the manifest's `dirty` field).
-- **`runCapture(specs)`** – Spawns `npm run test:e2e:serial` with `E2E_DESIGN_CAPTURE=true`, `E2E_SPEC`, and `--hide-scrollbars` env; resolves/rejects on exit code.
-- **`readParts()`** – Reads all `.jsonl` part files under `CAPTURE_DIR/parts/` and parses them into `DesignShot[][]`.
-- **`viewportsOf(shots)`** – Derives the distinct viewport dimensions (width/height/touch) referenced by a shot set.
-- **`scopeToSpecs()`** (imported) – Translates the raw CLI scope string into spec paths; returns a `widened` flag when chrome invalidation forces full coverage.
-- **Main flow** – Resolves scope → wipes & recreates `CAPTURE_DIR` → runs capture → merges part files via `mergeManifests` → writes `manifest.json` → prints a summary line.
+- `CHROME_SOURCES` – list of shared-chrome files (layout, navigation, consent banner, Vuetify setup, `main.css`). It is recorded in the manifest header as `chromeSources`.
+- `git(...)` – runs git and returns trimmed output. Used for `rev-parse HEAD`.
+- `sweptModules()` – lists `src/modules/*` directories that contain an `a11y.cy.ts` spec under `tests/e2e/`.
+- `changedFiles()` – parses `git status --porcelain` into paths, dropping the 3-character status prefix. It deliberately avoids `git()` because trimming would eat the first line's leading space.
+- `runCapture(specs)` – spawns `npm run test:e2e:serial` with inherited stdio. It sets `E2E_SPEC` (comma-joined specs), `E2E_DESIGN_CAPTURE=true` and `ELECTRON_EXTRA_LAUNCH_ARGS=--hide-scrollbars`. It rejects on a non-zero exit code or a spawn error.
+- `readParts()` – reads every `*.jsonl` in `CAPTURE_DIR/parts`, one `DesignShot[]` per spec file.
+- `viewportsOf(shots)` – builds the manifest's `viewports` map (width, height, touch) from the viewport names the shots used.
+- Top-level script body:
+  - Reads the scope from `process.argv[2]`.
+  - Calls `scopeToSpecs`.
+  - Wipes and recreates `CAPTURE_DIR`.
+  - Builds the header (version 1, git HEAD, dirty files, timestamp, scope, chrome sources).
+  - Runs the capture, merges the parts, writes the manifest file, and prints the shot and tile counts.
+  - On failure, writes to stderr and exits with code 1.
 
 ## Relationships
-- **`scripts/audit/design-manual/scripts/capture-scope.ts`** – Supplies `scopeToSpecs`, which converts the user's scope argument (module name, path, `shell`, `--diff`) into an explicit list of spec file paths and signals whether the scope was widened.
-- **`scripts/audit/design-manual/scripts/manifest.ts`** – Provides `CAPTURE_DIR` (the output directory), `mergeManifests` (combines per-spec part files into one manifest), and the `DesignCaptureManifest` / `DesignShot` types that shape the JSON output.
-- **`scripts/e2e/viewports.ts`** – Exports the `VIEWPORTS` map and `ViewportName` type, used to resolve the pixel dimensions and touch flag for each viewport referenced in shots.
+- `capture-scope.ts` – supplies `scopeToSpecs`, which takes the scope, the swept modules, `existsSync` and the changed files (only for `--diff`). It returns `specs` and a `widened` flag. When `widened` is set, the script prints that shared chrome changed, so every screen is captured.
+- `manifest.ts` – supplies `CAPTURE_DIR`, `mergeManifests`, and the `DesignCaptureManifest` and `DesignShot` types. These define the per-spec parts and the merged manifest that is written.
+- `scripts/e2e/viewports.ts` – supplies `VIEWPORTS` and `ViewportName`, used to look up each viewport's width, height and touch flag for the manifest.
 
 ## Notes
-- **Mutually exclusive with Stryker** – The capture takes the same `flock /tmp/claude-e2e.lock` as any other e2e run; it must not run concurrently with mutation testing.
-- **Destructive on every run** – `CAPTURE_DIR` is `rmSync`'d before the run starts; there is no incremental capture.
-- **Scrollbars hidden** – `ELECTRON_EXTRA_LAUNCH_ARGS: '--hide-scrollbars'` is passed so the layout engine treats the viewport as full-width (phone-like), matching the visual regression suite.
-- **`git()` vs. `changedFiles()`** – The generic `git()` helper trims output; `changedFiles()` calls `execFileSync` directly to preserve the two-character status prefix that `trim()` would strip.
-- **Part files are JSONL** – Each spec writes one JSON object per line into `CAPTURE_DIR/parts/<spec>.jsonl`; the merge step concatenates all parts.
+- A capture is a live e2e run. It takes the e2e lock (`flock /tmp/claude-e2e.lock`) and must not run alongside Stryker. The script itself does not take the lock, so the header comment treats the lock as a convention.
+- Each run deletes `CAPTURE_DIR` entirely before starting, so the manifest describes only the current scope.
+- `--hide-scrollbars` makes scrolling pages lay out at the full viewport width, matching the visual suite.
+- Each part file gets the same header and its own viewports. `mergeManifests` then combines them.

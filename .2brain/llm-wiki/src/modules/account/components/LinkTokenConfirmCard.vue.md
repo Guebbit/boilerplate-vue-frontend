@@ -1,36 +1,50 @@
 ---
 source: src/modules/account/components/LinkTokenConfirmCard.vue
-sha256: 54193c24b5b94bb0c83dab8de63ec7c89fe29caedc4544fcf98642ea096a1869
-signature: 54193c24b5b94bb0c83dab8de63ec7c89fe29caedc4544fcf98642ea096a1869
-generated_at: 2026-11-10T03:19:15.699058+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2a5925576b31a9b0245894e94767339160d54c472a4278561e4b2396afe16469
+context_sha256: 264fb70c6b630eb9a0078f2b68963aab70e91a48d4c41cbda7c37582270d0c7f
+generated_at: 2026-12-14T10:07:25.772040+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/components/LinkTokenConfirmCard.vue
 
 ## Purpose
-
-A single reusable card for every "the email link is the credential" confirmation page. The owning page supplies its wording, `data-test` hooks, the store call that spends the token, and the post-success route; the card handles everything shared — reading the token from the URL `#fragment`, scrubbing it from the URL, Zod validation, the submit toast, in-place error display, and the redirect. It renders a submit button (not an auto-fire) so a mail scanner prefetching the URL cannot spend the token before a human acts.
+A shared card for "the link in your email is the credential" pages. It shows one token field prefilled from the URL `#token=` fragment, plus a submit button and an in-place error. The owning page supplies its wording, `data-test` hooks, the store call that spends the token, and the success route. The card handles the rest: reading and scrubbing the fragment, validation, the success toast and the redirect. Submission is deliberately a button press rather than an auto-fire on mount, so a mail scanner prefetching the URL cannot spend the token.
 
 ## Key elements
-
-- **Props (`copy`, `testIds`, `spend`, `successRoute`, `destructive?`)** — Full i18n translation keys for every string, e2e test selectors, the async token-spending callback, the named route to navigate to on success (`'Home'` or `'Login'`), and a flag that switches the submit button to a destructive (error) colour.
-- **`submitForm`** — Clears any prior blocking error, runs `useStructureFormValidation`'s `handleSubmit`, calls `props.spend(token)`, toasts on success and navigates via `routerLinkI18n`. On rejection, maps server errors to fields or falls back to `reportSpendError` (inline alert next to the button).
-- **`useLinkTokenCleanup(route, router)`** — Strips the `#token=` fragment from the URL after mount so it stops propagating into pageview/observability events (Umami, Faro) and browser history.
-- **`readLinkToken(route)`** — Extracts the token from the current route's hash fragment to prefill the form.
-- **`useBlockingError()`** — Provides `spendError` / `spendErrorType` / `report` / `clear` for token-spending rejections that name no form field (e.g. "token already used"), rendered as an `InlineErrorAlert` below the button.
-- **`<slot name="footer">`** — Page-owned escape hatch (e.g. a back link).
-- **Template** — Wraps everything in `FormCard` (size `md`); optional `v-alert` warning and intro paragraph above the field; single `v-text-field` bound to `form.token`; `InlineErrorAlert` in the `#after-submit` slot.
+- **Props**
+  - `copy`: full translation keys (`intro?`, `warning?`, `label`, `submit`, `tokenRequired`, `success`). They are full keys, not a prefix, so they stay greppable.
+  - `testIds`: `data-test` hooks for the `token` field, the `submit` button and the `error` alert.
+  - `spend(token)`: the store call that spends the token. Its rejection blocks the form in place.
+  - `successRoute`: `'Home'` or `'Login'`. Use `Home` when the session survives the action and `Login` when the server ended it.
+  - `destructive?`: makes the submit button `error`-coloured instead of `primary`.
+- **`useStructureFormValidation`** (from `@guebbit/vue-toolkit`):
+  - Provides `form`, `formErrors`, `showFormErrors`, `isSubmitting`, `handleSubmit` and `applyServerErrors`.
+  - The initial token comes from `readLinkToken(route)`.
+  - The zod schema requires a non-empty token and uses `copy.tokenRequired` as the message.
+  - It revalidates on locale change.
+  - An invalid submit toasts `generic.fix-errors`.
+- **`useLinkTokenCleanup(route, router)`**: removes the token fragment from the URL after mount.
+- **`useBlockingError`**: holds the in-place `spendError` and its type, with `report` and `clear`.
+- **`submitForm`**:
+  1. Clears the previous error.
+  2. Calls `spend(token)`.
+  3. On success, toasts `copy.success` and pushes `routerLinkI18n({ name: successRoute })`.
+  4. On failure, calls `applyServerErrors`. A server error that maps to a field lands on that field. Otherwise `reportSpendError` shows it in the alert.
+- **Template**: a `FormCard` (size `md`) with these slots:
+  - `#before`: an optional warning `v-alert` and an optional intro paragraph.
+  - The default slot: the `v-text-field` for the token.
+  - `#after-submit`: an `InlineErrorAlert`.
+  - `#footer`: exposes a `footer` slot to the page, e.g. for a back link.
 
 ## Relationships
-
-- **`AccountRestore.vue`, `EmailChangeConfirm.vue`, `EmailChangeUndo.vue`, `TwoFactorChallenge.vue`, `VerifyEmailConfirm.vue`** — All five consume this card, each passing its own `copy`, `testIds`, `spend` callback, and `successRoute`. They are the "email-link token" confirmation pages in the account module.
-- **`src/infrastructure/utils/logger.ts`** — Transitive dependency (reached through `use-blocking-error.ts` / `@guebbit/vue-toolkit` internals); not imported directly by this component.
+- `src/infrastructure/utils/logger.ts` is listed as a graph neighbor, but this file's code does not use it directly.
+- Consumed by the pages `AccountRestore.vue`, `EmailChangeConfirm.vue`, `EmailChangeUndo.vue`, `TwoFactorChallenge.vue` and `VerifyEmailConfirm.vue` in `src/modules/account/views/`. Each supplies its own copy, test IDs, `spend` call and success route.
+- Listed alongside `src/modules/account/index.ts` in the module graph.
+- Depends on `FormCard`, `InlineErrorAlert`, `fieldErrorProps`, `use-blocking-error`, `use-link-token` and `routerLinkI18n` for the form shell, error display, field-error props, blocking error state, token reading and cleanup, and i18n-aware route links.
 
 ## Notes
-
-- All i18n keys in `props.copy` are **full literal keys** (not prefixes) on purpose: the unused-key sweep and a plain `grep` must each find them without prefix matching.
-- The `spend` prop is typed `(token: string) => Promise<unknown>`. The component does not inspect the resolution value; any rejection is treated as a failure.
-- `router.push`'s resolved value is explicitly swallowed (`.then(() => undefined)`) because a failed navigation is the router's own `onError` concern, not this form's.
-- `formElement` is resolved through a template ref (`card.value?.formElement`); a TypeScript-ESLint disable is required because the SFC `InstanceType` cannot be fully resolved by the linter.
-- `revalidateOn: locale` means the Zod schema (and its error messages) re-run whenever the active locale changes.
+- The `spend` rejection only reaches the in-place alert when `applyServerErrors` cannot map it to a field (`onUnmapped`).
+- The `.then(() => undefined)` after `router.push` discards the push result on purpose. A failed navigation is the router's `onError` to report, not this form's.
+- The token is removed from the URL on mount, so it does not carry into analytics (Umami, Faro) or browser history.
+- The `eslint-disable` on `formElement` works around TypeScript-ESLint's difficulty resolving the `FormCard` instance type from a template ref.

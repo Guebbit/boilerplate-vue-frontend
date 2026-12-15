@@ -1,31 +1,27 @@
 ---
 source: src/modules/webhooks/composables/use-auto-disabled-badge.ts
-sha256: 332e72b70626fb5931d5434d784081f93994432363f71bf6e20302f558ee0575
-signature: ff6255f1cf1ead5137143a2321de1459cc512f58c87fcf8ba4ac0a714ce6c7c5
-generated_at: 2026-11-10T06:12:31.507566+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T11:19:11.879997+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/composables/use-auto-disabled-badge.ts
 
 ## Purpose
-
-Provides the reactive badge count shown on the Webhooks nav entry in the app shell. The count represents webhook subscriptions that the failure guard auto-disabled — subscriptions that only a human operator can re-enable. The composable wires the badge store to the shared badge-refresh lifecycle and exposes a single `Ref<number | undefined>` for the nav entry to display.
+Provides the count shown on the webhooks nav entry: the number of webhook subscriptions the failure guard has automatically disabled, which only a person can re-enable. The count comes from the subscriptions list's own total and is only loaded for a viewer who may read subscriptions. It refreshes on the shared badge triggers.
 
 ## Key elements
-
-- **`useAutoDisabledBadge`** (exported) — the sole export. Called once from the nav entry's `badge` accessor. Returns `Ref<number | undefined>`: the auto-disabled count, or `undefined` while nothing is loaded / there is nothing to show.
-- **`readerId`** (internal `computed`) — resolves to `session.viewer.id` only when the session has `can('read', 'WebhookSubscription')`; otherwise `undefined`, which suppresses the badge.
-- **`useBadgeRefresh`** — registers the store's `loadAutoDisabledTotal` (load) and a clear callback (reset to `undefined`) into the shared badge-refresh pipeline so the count stays current across the app.
-- **`storeToRefs(store)`** — extracts `autoDisabledTotal` as a reactive ref bound to the Pinia store, preserving reactivity across component instances.
+- `useAutoDisabledBadge(): Ref<number | undefined>` is the only export. Call it once, from the nav entry's `badge` accessor. It returns the store's `autoDisabledTotal` ref, which is `undefined` while there is nothing to show.
+  - It wires up `useBadgeRefresh` with these options:
+    - `readerId`: a computed that returns `session.viewer?.id` when `session.can('read', 'WebhookSubscription')`, and `undefined` otherwise.
+    - `read(forced)`: delegates to `store.loadAutoDisabledTotal(forced)`.
+    - `clear()`: resets `autoDisabledTotal` to `undefined`.
 
 ## Relationships
-
-- **`src/modules/webhooks/badge-store.ts`** — provides `useWebhooksBadgeStore`, the Pinia store whose `autoDisabledTotal` state and `loadAutoDisabledTotal` action this composable reads and invokes.
-- **`src/modules/webhooks/module.ts`** — module root that owns this composable; the nav entry (configured or registered at the module level) calls `useAutoDisabledBadge` to obtain the badge ref.
+- `badge-store.ts` (imported as `../badge-store`): supplies `useWebhooksBadgeStore`. The composable reads `autoDisabledTotal` from it via `storeToRefs` and calls its `loadAutoDisabledTotal` action.
+- `module.ts` and `index.ts` in the same module sit next to this file in the dependency graph. The doc comment says the nav entry's `badge` accessor calls this composable. This file does not import either of them.
 
 ## Notes
-
-- The return type is `number | undefined`, not `number | 0`. Consumers must treat `undefined` as "no badge," not zero.
-- `readerId` gates the entire refresh cycle: if the viewer lacks `WebhookSubscription` read permission, the badge never loads and stays `undefined`.
-- The JSDoc explicitly warns to call the composable **once**, from the `badge` accessor. Calling it multiple times would register duplicate refresh hooks.
+- The composable also depends on `useSessionStore` (from `@/infrastructure/session.ts`) for the permission check and viewer id, and on `useBadgeRefresh` (from `@/kernel/use-badge-refresh.ts`) for the shared refresh triggers. `useBadgeRefresh` calls back into `read` and `clear`.
+- The composable returns the store's ref directly, so `clear` writes to the store state.
+- The `readerId` value is `undefined` when the viewer lacks read permission. The file does not show how `useBadgeRefresh` handles that value, so it is only an inference that it disables or clears the badge.
+- The `forced` argument is passed straight through to the store's loader.

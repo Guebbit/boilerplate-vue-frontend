@@ -1,44 +1,42 @@
 ---
 source: src/infrastructure/utils/formatters.ts
-sha256: 7b6d7eb86e683ded595d2819779c9c1f4008b44bc55a9ac6125d7ec2529ed773
-signature: 969bc9d2659ab96fd256181b7a9aabf986d98b3a769351449eefca5d396fbef7
-generated_at: 2026-11-10T03:11:45.036245+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ff47600b9aa515dd17166e883f4649c495da587cdcec5356163db7eb85f9274c
+context_sha256: 9c55eeab0ffcf6d82bbc798e5577db31dd4fca846d1dd77fd4378679ac90baed
+generated_at: 2026-12-14T10:01:49.059279+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/utils/formatters.ts
 
 ## Purpose
-
-Locale-bound formatting wrappers that bind the pure `@guebbit/js-toolkit` `formatX` functions to this app's active locale and a shared empty-value glyph. Call sites never restate either, and cannot accidentally pick a different locale than the rest of the page.
+Locale-bound display formatters for the app. Each function wraps a pure formatter (mostly from `@guebbit/js-toolkit`, otherwise `Intl` directly) and binds the active locale and the shared empty-value glyph, so call sites never pass either. It also holds a few small presentation helpers (short ids, megabytes, addresses).
 
 ## Key elements
-
-- **`EMPTY_VALUE`** — Shared fallback glyph (em dash by default), overridable via `VITE_APP_EMPTY_VALUE` or `runtimeValue('APP_EMPTY_VALUE')`.
-- **`formatText(value?)`** — Pass-through text with nullish/empty → `EMPTY_VALUE`.
-- **`formatDateTime(value?)`** — Localized date + time from an ISO string.
-- **`formatDate(value?)`** — Date-only (no time), explicit numeric `y/m/d`.
-- **`formatDay(value?)`** — Date-only read as **UTC**; for server-resolved `YYYY-MM-DD` days that must not shift with the viewer's zone.
-- **`formatUtcDate(value?)`** — UTC day with month in words (e.g. "5 December 2026"); for deadlines fixed to a UTC calendar day.
-- **`formatBucketStart(value, timeZone, interval)`** — Short axis label for a stats bucket, read in the shop's IANA zone; month+year for monthly buckets, day+month otherwise.
-- **`formatCurrency(value, currency, format?)`** — Formats a decimal string as currency using the exact text (no float round-trip). No default currency. Malformed codes degrade to a plain number.
-- **`formatPercent(rate?)`** — Fraction → localized percentage, up to 2 decimal places.
-- **`formatTime(value?)`** — Time-of-day only (`h:m:s`).
-- **`formatMegabytes(bytes?)`** — Raw bytes → whole-MB string.
-- **`formatUptime(seconds?)`** — Seconds → compact duration; `undefined` → `EMPTY_VALUE`.
-- **`formatFlag(value, trueLabel, falseLabel)`** — Boolean → caller-supplied label; nullish → `EMPTY_VALUE`.
-- **`formatCountry(code?)`** — ISO 3166-1 alpha-2 → localized name via `countryLabel`.
-- **`formatAddressLine(address?)`** — Assembles `fullName, street, zip city, country` into one comma-separated line.
-- **`AddressLineParts`** (interface) — Shape for `formatAddressLine`.
+- `EMPTY_VALUE`: fallback glyph for missing values. It comes from `runtimeValue('APP_EMPTY_VALUE')`, then `VITE_APP_EMPTY_VALUE`, then `'—'`.
+- `shortRef(id)`: the last 8 characters of an id.
+- `formatText`, `formatFlag`: wrappers over the toolkit's `formatText` and `formatFlag` that supply `EMPTY_VALUE`.
+- Date and time formatters, all built on the toolkit's `formatDateTime` and all returning `EMPTY_VALUE` for nullish input:
+  - `formatDateTime`: localized date and time.
+  - `formatDate`: numeric date, in the browser's zone.
+  - `formatDeadline`: a short-month date with 24-hour time (`h23`) and a short zone name, in the reader's zone.
+  - `formatDay`: a numeric `YYYY-MM-DD` day read as UTC.
+  - `formatUtcDate`: a UTC date with the month spelled out.
+  - `formatTime`: time of day only.
+- `formatCurrency(value, currency, format?)`: formats a decimal string with `Intl.NumberFormat`. It returns `EMPTY_VALUE` if the value is not a decimal string.
+- `formatPercent(rate)`: formats a fraction as a percentage with up to 2 fraction digits.
+- `formatMegabytes(bytes)`: rounds bytes to whole megabytes, as `"42 MB"`.
+- `formatUptime(seconds)`: wraps the toolkit's `formatDuration`, and returns `EMPTY_VALUE` only for `undefined`.
+- `formatCountry(code)`: a country code as its localized name, via `countryLabel`. An absent code gives `''`, not `EMPTY_VALUE`.
+- `AddressLineParts` / `formatAddressLine(address)`: a one-line address in the form `Name, Street, Zip City, Country`. It returns `undefined` when the address is absent.
 
 ## Relationships
-
-- **`src/infrastructure/utils/money.ts`** — Provides `decimalScale` and `isDecimal`, used by `formatCurrency` to derive the fraction-digit count from the decimal string and to validate that a value is a well-formed decimal before formatting.
-- **`src/modules/notifications/store.ts`** — Consumes these formatters to render localized values (amounts, dates, flags, etc.) in notification displays.
+- `src/infrastructure/utils/money.ts`: `formatCurrency` uses `isDecimal` to validate the input and `decimalScale` to get the number of decimal places to show.
 
 ## Notes
-
-- **Time-zone discipline:** `formatDay` and `formatUtcDate` pin `timeZone: 'UTC'` to prevent the browser's zone from shifting a calendar day. `formatDate` deliberately does *not* pin a zone (viewer-local is the intent). `formatBucketStart` pins to the shop's zone.
-- **Exact-decimal formatting:** `formatCurrency` passes the decimal string directly to `Intl.NumberFormat.format()` (the string overload), so no `parseFloat` rounding occurs. The fraction-digit count is derived from the text itself (`decimalScale`), not from a per-currency table.
-- **No default currency:** `formatCurrency` requires the caller to supply the code; omitting it is a bug, not a case to paper over.
-- **`formatUptime`** is the only formatter that does *not* delegate to a toolkit `formatXBase`; it calls `formatDuration` directly and handles the `undefined` case itself, because the toolkit renders `0m` for a missing value and this app wants `EMPTY_VALUE`.
+- Choose the date formatter by the zone you want:
+  - `formatDate` and `formatDeadline` use the browser's zone.
+  - `formatDay` and `formatUtcDate` pin `timeZone: 'UTC'`, so the browser's zone cannot shift the day.
+- `formatCurrency` has no default currency. The digits shown match the decimal places in the input text (`"19.90"` shows 2, `"1000"` shows 0). The value is passed to `Intl` as a string, so no float rounding occurs.
+- A currency code that is not three letters is not passed to `Intl`, which would throw a `RangeError`. The amount is formatted as a plain number instead.
+- Not every formatter falls back to `EMPTY_VALUE`. `formatCountry` returns `''` and `formatAddressLine` returns `undefined`.
+- `getLocale()` returns `undefined` when there is no active locale, so `Intl` uses the runtime default. `formatCountry` falls back to `'en'` instead.

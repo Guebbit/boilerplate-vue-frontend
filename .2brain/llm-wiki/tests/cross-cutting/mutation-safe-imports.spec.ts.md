@@ -1,34 +1,36 @@
 ---
 source: tests/cross-cutting/mutation-safe-imports.spec.ts
-sha256: ef687f88760a6a776b00f8b848b28e9a9062d364d2da167636f2d64470f77d52
-signature: ed09af85fb6400a4566a07d146260e6e615aaf00bfefba5acecbc72d1b3b97d8
-generated_at: 2026-11-10T06:39:27.034724+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 9e4f1317963300834016e2aae3b5bf360252951d1e71677303a15a080989d482
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T11:39:44.582588+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/mutation-safe-imports.spec.ts
 
 ## Purpose
-
-Static guard that verifies every dynamic-import specifier (template-literal `import(…)` and `import.meta.glob(…)`) inside Stryker's `mutate` scope carries a `Stryker disable` directive. Without it, Stryker's template-literal mutator would corrupt the specifier string, the instrumented build would fail to transform, and the mutation dry-run would die with a sandbox-path error that misleads readers into thinking the setup is broken rather than a specific line is unguarded.
+A static guard test that makes sure every risky import specifier in Stryker's `mutate` scope carries a `Stryker disable` directive. Stryker's template-literal `StringLiteral` mutation can rewrite `` import(`...${x}`) `` to ``import(``)``. It can also mangle `import.meta.glob('...')` arguments. Vite then can't transform the instrumented build, so `npm run test:mutation` fails in the dry run. The error is `ERR_LOAD_URL` or a parse error that names a file that plainly exists, and it is easy to misread. This test catches the problem cheaply and names the exact line to fix.
 
 ## Key elements
-
-- **`readMutateScope()`** – Reads `stryker.config.json`, resolves the `mutate` globs (honouring `!` exclusions) via `globSync`, returns a sorted file list.
-- **`UNSAFE_SPECIFIERS`** – Two regexes: `import.meta.glob\s*\(` and a dynamic `import(` preceded by optional block comments followed by a backtick. The block-comment body uses a `(?:(?!\*/)[\S\s])*` lookahead form to avoid exponential backtracking (CodeQL js/redos).
-- **`withoutLineComments(source)`** – Blanks `//` to end-of-line while preserving line count and column offsets, so the scanner never matches code inside a comment.
-- **`isGuarded(lines, line)`** – Walks upward from the line (1-based) through contiguous comment lines (`//`, `*`, `/*`) looking for the text `Stryker disable`; stops at the first non-comment line.
-- **`findSpecifiers(file)`** – Returns `{ file, line, kind, guarded }` for every unsafe specifier found in one file.
-- **Two tests** – (1) A self-check asserting the scanner actually finds at least one `import.meta.glob` and one dynamic-import-template match (prevents a silently-passing broken regex). (2) Asserts the unguarded list is empty, printing `file:line (kind)` for each violation.
+- `PROJECT_ROOT`: `process.cwd()`. It is used instead of `import.meta.url` because Vite serves the module under vitest, so that URL isn't a `file:` URL.
+- `readMutateScope()`: reads `stryker.config.json`, splits `mutate` into include globs and `!`-prefixed excludes, and returns the sorted matching files via `globSync`.
+- `withoutLineComments(source)`: blanks out `//` comments but keeps line counts and columns. Comments that merely describe these shapes aren't matched.
+- `UNSAFE_SPECIFIERS`: two regexes.
+  - `import.meta.glob(`.
+  - `import(` followed by a template literal. It allows leading block-comment hints and line wrapping. The comment body uses a per-character negative lookahead instead of a lazy match to avoid ReDoS (CodeQL js/redos).
+- `Specifier`: an interface with `{file, line, kind, guarded}`.
+- `isGuarded(lines, line)`: walks upward through the contiguous comment lines (`//`, `*`, `/*`) directly above the line. It returns true if any contains `Stryker disable`, and false at the first non-comment line.
+- `findSpecifiers(file)`: finds all unsafe specifiers in one file and records their line, kind and guard state.
+- `mutateScope` / `specifiers`: computed once at module load across the whole scope.
+- Tests, in `describe('import specifiers inside the mutate scope')`:
+  - A sanity test that at least one specifier exists, with both kinds present. A broken matcher therefore can't pass silently.
+  - An assertion that the list of unguarded `file:line (kind)` entries is empty.
 
 ## Relationships
-
-No graph neighbors. The file is a leaf: it imports only `node:fs`, `node:path`, and `vitest`. At runtime it reads `stryker.config.json` (for the `mutate` scope) and the source files within that scope (to scan for specifiers), but neither appears in the dependency graph.
+This file has no graph neighbors and imports no project modules. It depends only on `node:fs`, `node:path` and `vitest`.
 
 ## Notes
-
-- Uses `process.cwd()` instead of `import.meta.url` because under Vitest/Vite the module is served over HTTP, not from a `file:` URL.
-- `withoutLineComments` is deliberately naive: it does not account for `//` inside string or template literals. Acceptable here because the patterns being scanned are unlikely to appear inside such strings in this codebase, and the self-check test would catch a regression.
-- The directive block must be **contiguous**: `isGuarded` stops walking at the first non-comment line, so a blank line between the comment and the code breaks the association.
-- The `Stryker disable` text match is case-sensitive and must appear within the contiguous comment block immediately above the specifier line.
-- Widening the `mutate` array in `stryker.config.json` automatically widens this check in the same commit, since the scope is read from the config rather than hardcoded.
+- The scope comes from the config, not a hardcoded list, so widening `mutate` widens this sweep automatically.
+- Plain `import('./x')` strings need no guard, because Stryker's string-literal mutator skips strings whose parent is an `import()` call.
+- Unguarded entries are listed rather than counted, so a failure message gives a fixable `file:line`.
+- A directive's comment block must be contiguous and end on the line directly before the code, which matches how Babel attaches leading comments.

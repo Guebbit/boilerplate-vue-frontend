@@ -1,37 +1,31 @@
 ---
 source: src/modules/account/tests/use-countdown.spec.ts
-sha256: 89533246063f6f8bc304a7c26355007d9c4879a0af71b50eef7cf5c52a7ac614
-signature: de2f7004fe37faff5c60b3e396e49d8d8afc9d087ed7ffb0b3bfd7ab876d2a52
-generated_at: 2026-11-10T03:43:49.442726+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2cd2d75832349e5b32dcf29f9a32871f45abe85617e12a34300be0967b85756a
+context_sha256: d93dc4d930f52bc4da785e49f4b5f319eccfa40dd83bcc2eae365f0117d7ebde
+generated_at: 2026-12-14T10:31:49.092199+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/use-countdown.spec.ts
 
 ## Purpose
-
-Unit tests for the `useCountdownAnnouncement` composable. While `two-factor-store.spec.ts` exercises `useCountdown`'s ticking through the store, this file verifies the announcement layer directly: a screen reader should hear 60s, 30s, 10s, and "expired" — never every individual tick across a five-minute countdown.
+Vitest spec for `useCountdownAnnouncement` from the countdown composable. It checks that a screen reader is told only at the 60s, 30s and 10s marks and at expiry, rather than on every one of the ~300 ticks of a five-minute challenge. The countdown's own ticking is not tested here. The file header says that is covered through the store, in `two-factor-store.spec.ts`.
 
 ## Key elements
-
-- **`message(seconds)`** — test helper that formats a threshold as `"expires in {n}s"`, standing in for a real i18n callback.
-- **`expiredMessage()`** — returns the literal string `"expired"`, standing in for translated copy.
-- **`scope: EffectScope`** — created in `beforeEach`, stopped in `afterEach`; each test runs the composable inside it to isolate reactive effects.
-- **`describe('useCountdownAnnouncement')`** — six test cases covering:
-  - No announcement above the highest threshold (300s).
-  - The 60s band: announced once at 60, held steady at 45 (no re-announcement).
-  - Ordered passage through 60 → 30 → 10, each announced exactly once.
-  - Expired state at 0: announced and held, does not flip back.
-  - Skipped ticks (e.g. 65 → 25) still announce the nearest crossed threshold (30s).
-  - Immediate announcement when the countdown starts already inside a band.
+- `message(seconds)`: test stand-in for a caller's i18n callback. It returns `expires in ${seconds}s`.
+- `expiredMessage()`: test stand-in for the translated "expired" text. It returns `'expired'`.
+- `scope` with `beforeEach`/`afterEach`: each test runs the composable inside a fresh Vue `effectScope()`, which is stopped afterwards.
+- Test cases, all calling `useCountdownAnnouncement(secondsLeft, message, expiredMessage)` and reading `announcement`:
+  - Nothing is announced (`undefined`) above the highest threshold.
+  - The 60s message appears when `secondsLeft` drops to 60. It is not shown at 61 and is not repeated for ticks inside the band (e.g. 45).
+  - Walking 65, 60, 45, 30, 15, 10, 5 yields `undefined`, then 60, 60, 30, 30, 10, 10.
+  - Reaching 0 gives `'expired'`, and it stays that way when 0 is set again.
+  - Jumping from 65 straight to 25 announces the 30s message. This covers a skipped tick from a stalled tab or GC pause.
+  - A countdown that starts at 30 announces the 30s message immediately.
 
 ## Relationships
-
-- **`src/modules/account/composables/use-countdown.ts`** — imports `useCountdownAnnouncement`, the sole production symbol under test. All assertions target its returned `announcement` ref.
+- Imports `useCountdownAnnouncement` from `src/modules/account/composables/use-countdown.ts`, the only unit under test. A plain `ref` stands in for the countdown's remaining seconds.
 
 ## Notes
-
-- The "band" semantics are the core contract: once a threshold is crossed, the announcement holds until the *next lower* threshold is crossed. Tests at 45s and 15s confirm no re-fire within a band.
-- The skipped-tick test (65 → 25) guards against real-world GC pauses or tab throttling where the exact value 60 or 30 is never observed; the composable must still announce the nearest crossed threshold.
-- `scope.run(...)` is used rather than a bare call so the composable's reactive effects are torn down deterministically in `afterEach`.
-- This file intentionally does not test `useCountdown`'s ticking logic; that responsibility lives in `two-factor-store.spec.ts`.
+- Each case sets `secondsLeft.value` and reads `announcement.value` synchronously, with no `await`/`nextTick`. The tests therefore assume the announcement updates synchronously.
+- The thresholds are band-based: the announcement is the nearest threshold already crossed, not an exact match on the value.

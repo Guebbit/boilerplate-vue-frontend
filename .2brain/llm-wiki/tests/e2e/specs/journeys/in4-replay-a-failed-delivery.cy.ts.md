@@ -1,35 +1,42 @@
 ---
 source: tests/e2e/specs/journeys/in4-replay-a-failed-delivery.cy.ts
-sha256: c49c02683da52efac0ce4c355cf9732bf5acd878e1a6d98e8657be4aa326cbb1
-signature: 306c85dbb8e54bb7b35f20b0f1896aac7e53d329317cf277ef3d129e9d30c1c3
-generated_at: 2026-11-10T07:09:11.369144+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ffe2a1a4c3d191a05a7e02f4550c42f0bb8cc4d834feca996ab0f3ed3f2a5d11
+context_sha256: eb4193125ecc8f7a9eddc7b6908dfe483594759a4a89290306d7f50ab6a2fc13
+generated_at: 2026-12-14T11:50:52.435498+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/in4-replay-a-failed-delivery.cy.ts
 
 ## Purpose
-
-End-to-end test for the "Replay a failed delivery" admin journey (IN4). Verifies two failure modes and their recovery: (1) an endpoint that is unreachable — each Replay is counted as an additional attempt and the row shows the error; (2) a subscription the shop has disabled — the Replay button is absent, the API returns 409, and re-enabling the subscription allows the same Replay to deliver successfully to the receiver.
+Cypress journey test "IN4 · Replay a failed delivery". It covers two ways a webhook delivery fails and what an admin can do about each from the delivery log. The first is a dead endpoint, where each Replay counts as one more attempt and the row explains the failure. The second is an endpoint the shop switched off, where the log offers no Replay, the server refuses one with 409, and once the subscription is switched back on, the same Replay delivers to the receiver. The file declares `requires-module: account, notes, webhooks`.
 
 ## Key elements
-
-- **`DEAD_PATH`** — constant `'/in4-dead'`; a path on the demo receiver's own origin that both sink implementations answer with 503, simulating a dead endpoint while bypassing the SSRF guard.
-- **`DOWN`** — regex matching either `ECONNREFUSED` (no receiver in single-process demo) or `Endpoint answered 5\d\d` (receiver present and returning 5xx).
-- **`replayButtonOf(deliveryId)`** — selector helper that finds the Replay button in the delivery log row for a given delivery ID.
-- **`replayInTheLog(deliveryId)`** — clicks the Replay button and asserts the `POST …/replay` call returns 200.
-- **`openTheLogOf(subscriptionId)`** — navigates to the delivery log filtered to one subscription and waits for the page to render.
-- **`describe('IN4 · Replay a failed delivery')`** — single test case covering both the dead-endpoint retry-counting scenario and the disabled-then-re-enabled subscription scenario, branching on the `liveProfile` env flag for broker timing differences.
+- `DEAD_PATH` (`/in4-dead`): a path on the receiver's own origin. The SSRF guard exempts that origin, and both sinks (demo and live) answer a path containing `dead` with 503.
+- `DOWN`: regex `/ECONNREFUSED|Endpoint answered 5\d\d/`. It matches what a delivery to the dead endpoint reports, either a refused connection or the receiver's 5xx.
+- `replayButtonOf(deliveryId)`: finds the `webhook-delivery-replay` button whose aria-label contains the delivery id.
+- `replayInTheLog(deliveryId)`: intercepts `POST **/webhooks/deliveries/*/replay`, clicks Replay, and asserts the response is 200.
+- `openTheLogOf(subscriptionId)`: visits `/en/webhooks/deliveries?subscriptionId=…` and waits for `#webhook-deliveries-page`.
+- The single `it` runs two phases:
+  1. **Dead endpoint:**
+     - An admin creates a subscription to the dead URL for `note.published`, publishes a note, and gets a delivery.
+     - In the live profile the test waits for the broker's first failed try. In demo it presses Replay for the first try.
+     - It checks `error` matches `DOWN` and `status` is `pending`. After a reload it checks the row shows `data-status="pending"` and the error text.
+     - A further Replay must raise `attempt` by exactly 1.
+  2. **Switched-off seeded subscription:**
+     - It publishes a note, and in live waits for the delivery to succeed first.
+     - It disables the subscription on its detail page and checks the row has no Replay button.
+     - A direct API Replay must be refused with 409 `WEBHOOK_SUBSCRIPTION_DISABLED`.
+     - It re-enables the subscription, presses Replay, and waits for the receiver to get one more request for that note. The row must show `succeeded` and no "Subscription is disabled" text.
 
 ## Relationships
-
-- **`tests/support/e2e/harness.ts`** — provides `loginDevice` (obtain an authenticated device token for the 409 assertion) and `webhooksReceived` (poll the receiver to confirm the payload actually arrived after re-enable).
-- **`tests/support/e2e/integrator.ts`** — supplies the bulk of the workflow helpers: `seededSubscription`, `sinkEndpoint`, `placeOrderAsCustomer`, `newDelivery`, `deliveryNow`, `deliveriesOf`, `eventOf`, `setEnabledOnTheDetailPage`.
-- **`tests/support/e2e/steps.ts`** — provides `eventually` (poll-until predicate) for broker-async waits and `refusedWith` (assert a specific HTTP status + error code on a rejected API call).
+- `harness.ts`: provides `loginDevice('admin')`, used for the raw API call that expects the 409, and `webhooksReceived(url)`, used to list requests the receiver got.
+- `integrator.ts`: provides the domain helpers `seededSubscription`, `sinkEndpoint`, `publishNote`, `newDelivery`, `deliveryNow`, `eventOf` and `setEnabledOnTheDetailPage`.
+- `steps.ts`: provides `eventually` (polling until a condition holds) and `refusedWith` (asserts an API call is refused with a given status and code).
 
 ## Notes
-
-- The test branches on `cy.env('liveProfile')`. In **demo** (single-process) mode the broker never fires, so the first Replay is the first attempt. In **live** mode the broker may already be mid-delivery; the test waits for the broker's own attempt (or a 409 lease conflict) before exercising Replay.
-- The 409 check on a disabled subscription uses a raw API call via `loginDevice` + `refusedWith` because the UI intentionally hides the Replay button — the assertion targets the server's contract, not the DOM.
-- `DEAD_PATH` must stay on the receiver's own origin; a foreign origin would be blocked by the SSRF guard and the subscription could not be created.
-- The test requires the backend, account, cart, orders, products, and webhooks modules (declared in the `requires-module` comment).
+- The test branches on the `liveProfile` env flag. In live, the broker has already tried the delivery and may hold a lease, so the test waits instead of replaying. The code comment says a Replay at that point could meet the lease and get a 409.
+- Replay is synchronous and re-sends against the subscription as it stands now, so no broker is needed in demo.
+- In a single-process demo run no receiver listens on the dead path, so the error is `ECONNREFUSED`. A live receiver gives a 5xx instead.
+- The disabled-endpoint case uses the backend's seeded `https://` subscription, so the enable switch is flipped in that subscription's own edit form.
+- `beforeEach` visits `/en`, calls `cy.restore()`, then visits `/en` again.

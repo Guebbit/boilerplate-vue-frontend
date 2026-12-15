@@ -1,39 +1,29 @@
 ---
 source: tests/unit/infrastructure/session.spec.ts
-sha256: 2238959320be965b63fcf8cc9f56326fa8896b2a8f828d32072b685b73b1b468
-signature: 7e13f656a489714d68d219f0f9300f0cb5d763f1150fab694fb8539735c28e12
-generated_at: 2026-11-10T08:03:40.536686+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6c8a518002c405c2b70c8dc2e419dcac090740ca02f274604b276144201be263
+context_sha256: f3aee53747232d7c18eceecf33421717fe382c64e130385a84bab846c6f174f4
+generated_at: 2026-12-14T12:23:13.421342+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/session.spec.ts
 
 ## Purpose
-
-Unit tests for the Pinia session store (`src/infrastructure/session.ts`). The store is exercised for real; only the `@api` network layer is mocked. Covers `setAccessToken` (rememberMe cookie, Secure flag, lifetime), `loadViewer` (projection fields, abilities, checkout), and related cookie/session behaviour. Step-up, verification-mail, and language-preference calls live in sibling spec files.
+Vitest unit spec for the core session store in `src/infrastructure/session.ts`, which tracks who is signed in and what they may do. It doesn't test how a session is proven, since that belongs to the registered credential's own specs (in `account`). It uses a test credential instead.
 
 ## Key elements
-
-- **`viewOf(tenant, overrides)`** — Builds a `GET /account` response validated against the Orval contract schema (`contractBody` + `schemas.GetAccountResponse`), wrapping an `anAccount`/`accountView` fixture with the given tenant rules.
-- **`vi.mock('@api', …)`** — Replaces the generated API client with five untyped `vi.fn()` stubs (`getAccount`, `getConfig`, `refreshToken`, `logout`, `logoutAll`) plus a real `touchSession` that resolves immediately. Deliberately untyped so fixtures can return partial shapes the generated envelope types would reject.
-- **`signedIn()`** — Returns a store instance with both a token and a viewer set (the two conditions `isAuth` requires).
-- **`cookieJar()`** — Reads `document.cookie` (real in jsdom) into a `{ name: value }` map for assertions.
-- **`describe('setAccessToken …')`** — Verifies rememberMe marker write/absence, cookie lifetime (14 days from `lifetimes.lifetimeSeconds.long`), persistence across refresh, and Secure-flag presence/absence per page protocol (via a `Document.prototype.cookie` setter spy that forwards to the native setter).
-- **`describe('loadViewer')`** — Verifies `thumbnailUrl` passthrough, `verified` projection from `verifiedAt`, tenant abilities loaded from the same `GET /account` response, `can('checkout', 'Cart')`, and staff `read`/`display` rule semantics.
+- `VIEWER` and `RULES`: fixtures for a customer viewer and packed rules (tenant may `read` `Translation`, no platform rules).
+- `beforeEach`: installs a fresh Pinia with `setActivePinia(createPinia())`.
+- **No credential registered**: after `setViewer`, `hasSession` and `isAuth` are `false` and `can('read', 'Translation')` is `false`. A viewer alone doesn't make a visitor signed in.
+- **Credential holding a session**:
+  - `isAuth` is `false` until a viewer is set, then `true`. `can` answers from the supplied rules (`read` is allowed, `update` is not).
+  - `hasSession` follows a credential registered later, and flips back to `false` after `registerSessionCredential(undefined)`. No new store is needed.
+  - `setViewer()` with no arguments clears the viewer and its rules together.
+  - `signalExpired()` and `signalAbilitiesChanged()` each bump `expiredSignal` and `abilitiesSignal` to `1`.
 
 ## Relationships
-
-- **`tests/support/unit/orval-fixture-schema.ts`** — Supplies `contractBody`, which `viewOf` uses to assert fixture payloads conform to the generated Orval schema before handing them to the mock.
-- **`tests/support/unit/fixtures.ts`** — Supplies `anAccount` (and `aProblem`, imported though not exercised in the visible portion) used to build account fixture data.
-- **`tests/support/unit/account-view.ts`** — Supplies `accountView`, which projects a raw account fixture into the `AccountView` shape the session store expects.
-- **`tests/support/unit/config-answer.ts`** — Supplies `configAnswer`, used to shape `getConfig` mock responses for the public config the session reads.
+- Imports `signInForTest` from `tests/support/unit/fake-session.ts` to register a test credential that holds a session.
 
 ## Notes
-
-- The store is imported via a top-level `await import(...)` **after** `vi.mock` is registered; do not convert to a static import or the mocks will not apply.
-- `jsdom` persists `document.cookie` across tests within a file, not per-test. The inner `beforeEach` in the `setAccessToken` block calls `useSessionStore().clearSession()` specifically to avoid cross-test cookie leakage.
-- Secure-flag assertions cannot read `document.cookie` directly (jsdom strips `Secure` on an `http:` origin). They spy on `Document.prototype.cookie`'s **setter** and forward to the native setter so the jar remains functional while capturing the raw string.
-- `vi.fn()` stubs are intentionally untyped (each `eslint-disable-next-line` is load-bearing); typing them against the full generated envelope shapes would reject the partial fixture objects these tests rely on.
-- `touchSession` is **not** stubbed with `vi.fn()`; it returns a resolved promise directly inside the mock factory.
-- `resetConfig()` from `@/infrastructure/config.ts` is called in every `beforeEach` to clear module-level config state between tests.
-- The file is truncated in the provided content; the staff `read`/`display` `.each` table and any subsequent describe blocks are not visible here.
+- `isAuth` means a held session and a viewer. Both are required, whichever module holds the session.
+- The credential registration is module-level state, not part of the Pinia store. The spec's `beforeEach` resets only Pinia. Some tests call `signInForTest()` and never unregister it, apart from the explicit `registerSessionCredential(undefined)` in one test. Any cleanup of the credential between tests isn't visible in this file.

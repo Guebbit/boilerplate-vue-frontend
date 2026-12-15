@@ -1,38 +1,40 @@
 ---
 source: tests/e2e/specs/journeys/in7-a-key-has-limits.cy.ts
-sha256: 5ad6f27b512e599803c18b3a043b1394603f4a34c02ffe9c3385786b0c2ad1e4
-signature: 5ad6f27b512e599803c18b3a043b1394603f4a34c02ffe9c3385786b0c2ad1e4
-generated_at: 2026-11-10T07:09:55.125831+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ce88ad93ab537b08476c8dc8c8c0590119b583ddba92ba3db260898ed7c84af7
+context_sha256: e6de6024e764a5fad89baba7a34ddbf29a742eda30b49e01fc01e15e99fae2fa
+generated_at: 2026-12-14T11:51:27.449963+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/in7-a-key-has-limits.cy.ts
 
 ## Purpose
-
-End-to-end journey test (IN7) verifying the full lifecycle of API-key limits: a key cannot hold permissions its minter lacks, it can perform only the single write it was granted (not even read it back), it cannot touch session-only routes, and it stops working once its expiry passes. The expiry assertions run only on the demo backend because they rely on `cy.travel` to advance the server clock.
+Cypress end-to-end journey "IN7 · A key has limits". It checks that an API key is bounded in four ways. The admin can't mint a key with a permission the admin lacks. A key with one write can make that write but can't read it back. A key can't reach session-only routes. A key stops working after it expires. It declares `requires-module: account, api-keys, observability, webhooks`.
 
 ## Key elements
-
-- **`requestWithKey`** (imported from harness) — issues authenticated API requests bearing the minted key's secret, used for every "key acts" assertion.
-- **`datetimeLocalIn`** (imported from integrator) — produces the `<input type="datetime-local">` string for the expiry field one hour out.
-- **`seededSubscription`** (imported from integrator) — resolves the demo receiver's origin so the test can build a valid webhook subscription URL.
-- **`HOUR_MS`** — the key's lifetime; the clock jumps `2 × HOUR_MS` to trigger expiry.
-- **`NOT_THE_ADMINS`** (`read:ObservabilitySnapshot`) — a platform-level permission no shop role carries, used to prove the mint is refused.
-- **`GIVEN`** (`create:WebhookSubscription`) — the single write permission the valid key receives.
-- **`KEY_NAME`** — timestamp-suffixed identifier so parallel runs on one backend don't collide.
-- **`subscribed`** — module-level mutable holding the concrete webhook URL derived from the seed; set once inside the test before the write step.
-- **Single `it` block** — walks through: refused mint → valid mint with one write → successful POST → denied GET / session routes → admin UI confirms usage → (demo only) `cy.travel` past expiry → 401 on write → `cy.clock` + reload shows "Expired" in the list.
+- **Single `it` test** is a linear story that uses `cy.step` markers:
+  1. As admin, try to mint a key with `read:ObservabilitySnapshot` (`NOT_THE_ADMINS`). The form shows the permission still on the page and no `secret-reveal` appears.
+  2. Mint a key with `create:WebhookSubscription` (`GIVEN`) and `read:User` (`READS_THE_EVENT`), expiring in one hour. Read the secret from `secret-reveal-value`, confirm it was saved, and continue.
+  3. With the key, `POST /webhooks/subscriptions` returns 201.
+  4. `GET /webhooks/subscriptions` returns 403. `GET /account` and `POST /api-keys` return 401.
+  5. The admin sees the created subscription in the webhooks list.
+  6. The revoke dialog's link opens in a new tab (`target=_blank`). Cancelling it leaves the key in place.
+  7. `/en/audit?audit-credential=<first 11 chars of secret>` shows an `admin.webhook_subscription.created` row whose `audit-credential` is that `sk_`+prefix name.
+  8. The key list shows `data-used="yes"` and `data-status="active"`.
+  9. Demo only: `cy.travel(2h)` makes the same POST return 401. Then `cy.clock` moves the browser's `Date`, the admin signs in again, and the status becomes `expired`.
+- **Constants**: `HOUR_MS`, `NOT_THE_ADMINS`, `GIVEN`, `READS_THE_EVENT`, and `KEY_NAME` (`in7-writer-<Date.now()>`).
+- **`subscribed`** is a module-level URL. It is built from the origin of the seeded subscription's URL plus a unique `/in7-<timestamp>` path.
+- **`beforeEach`** visits `/en`, calls `cy.restore()`, then visits `/en` again.
 
 ## Relationships
-
-- **`tests/support/e2e/harness.ts`** — provides `requestWithKey`, which the test calls with the key's secret, an HTTP method, a route path, and an optional body to assert status codes (201, 403, 401) on API routes without a browser session.
-- **`tests/support/e2e/integrator.ts`** — provides `datetimeLocalIn` (formats the expiry input value from a millisecond offset) and `seededSubscription` (resolves the demo webhook receiver's URL so the test can build an address the SSRF guard permits).
+- `tests/support/e2e/harness.ts` provides `requestWithKey(secret, method, path, body?)`. The test uses it for every call authenticated by the API key, and it chains `.its('status')` on the result.
+- `tests/support/e2e/integrator.ts` provides `seededSubscription()`, which yields a `url` whose origin is the demo receiver. It also provides `datetimeLocalIn(ms)`, which fills the expiry input.
 
 ## Notes
-
-- The file declares `requires-module: account, api-keys, webhooks`; the test will not pass if any of those backend modules are absent.
-- Expiry steps are gated on `liveProfile !== true`; in live the story ends at the session-only-route assertions.
-- After `cy.travel(2 * HOUR_MS)` the admin's 30-minute staff session has lapsed, so the test must call `cy.switchUser('admin')` before reloading the key list.
-- The "Expired" chip reads the **browser** clock, which `cy.travel` does not affect; the test therefore installs `cy.clock(Date.now() + 2 * HOUR_MS, ['Date'])` and reloads the page to get the UI to reflect expiry.
-- `subscribed` is a module-scoped `let`, not a closure variable—this is intentional so the write step and the "late" write step reference the same base URL without re-reading the seed.
+- The expiry steps are skipped when the `liveProfile` env value is `true`. `cy.travel` moves the demo backend's clock, so those steps are demo-only.
+- The test relies on custom Cypress commands (`cy.loginAs`, `cy.restore`, `cy.step`, `cy.travel`) that are not defined in this file.
+- The "Expired" chip reads the browser's clock, which `cy.travel` doesn't move. The test therefore uses `cy.clock(..., ['Date'])` to fake only `Date`.
+- Two hours idle exceeds the admin's 30-minute staff session. The test waits for `nav-login-link` and calls `loginAs('admin')` again before checking the list.
+- The key must also hold `read:User` because a webhook can only carry events its writer may read.
+- The audit credential is taken with `secret.slice(0, 11)`, not by splitting on `_`, because the base64url prefix may contain `_`.
+- The receiver's origin is used for the subscription URL because the SSRF guard allows a private address there.

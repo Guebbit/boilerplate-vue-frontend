@@ -1,35 +1,37 @@
 ---
 source: tests/e2e/specs/journeys/op32-people-and-keys-ask-a-fresh-session.cy.ts
-sha256: b87d6aed9d1980a3f7696dad3e90d97dda4a29d7e20d9cfc337d4cb6058f0c70
-signature: b9c482a4234c0d99ec8cb0d80a9616347a76c64bb99e8692a3850effff4f2863
-generated_at: 2026-11-10T07:16:38.903051+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ead9d889f7ee536806e5057eb9134fca278d838a484c19cede25c09c2d112e93
+context_sha256: f89226a99f37e8670a72c5a7fdb440d633ef928eadfbd469fefbd1421ad031df
+generated_at: 2026-12-14T11:52:39.267679+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/op32-people-and-keys-ask-a-fresh-session.cy.ts
 
 ## Purpose
-
-E2E journey (OP32) verifying that sensitive admin actions—role grant/removal, account creation with a role, and API-key minting—trigger a re-authentication password dialog once the sign-in exceeds the 5-minute critical window, while less sensitive actions (phone edit, key revocation) do not. It also confirms the dialog stays open on a wrong password and carries the action forward exactly once with the correct one.
+A Cypress end-to-end journey (OP32) that checks which actions ask the administrator for their password again once the sign-in is older than the five-minute critical window. Granting a role, taking a role away, creating an account with a role and minting an API key must ask. Editing a phone and revoking a key must not. It runs only on the demo backend, because it moves that backend's clock. The file declares `// requires-module: account, api-keys, users`.
 
 ## Key elements
-
-- **`PAST_CRITICAL_MS` (400 000)** – Time constant: past the 300 s critical window but inside the 600 s access-token lifetime; used with `cy.travel()`.
-- **`DAY_MS`** – One day in ms; sets the expiry for the minted API key.
-- **`UserLike`** – Minimal `{ role?: string }` shape for API response assertions.
-- **`wrongThenRight()`** – Drives the re-auth dialog: types a wrong password (verifies error + dialog persists), then types the admin's real password (fetched via `cy.accountOf('admin')`) and verifies the dialog dismisses.
-- **`pickRole(userId, label)`** – Visits a user page, opens the access dialog, selects a role by label, and confirms.
-- **`describe` / single `it`** – The full journey in one test: sign-in → stale → grant role (asks) → phone edit (does not ask) → remove role (asks) → create account with role (asks) → mint key (asks, secret shown once) → revoke key (does not ask).
+- `PAST_CRITICAL_MS` (400 000): each time jump. It is past the 300 s critical window and inside the access token's 600 s life.
+- `DAY_MS`: one day, used as the minted key's lifetime.
+- `UserLike`: a minimal `{ role?: string }` type for reading a user back through the API.
+- `wrongThenRight()`: drives the `reauth-dialog`. It types a wrong password and checks the dialog stays up with an error message. It then types the admin's real password (from `cy.accountOf('admin')`) and checks the dialog closes.
+- `pickRole(userId, label)`: visits `/en/users/:id`, opens manage-access, picks a role option, then clicks continue and confirm.
+- The `describe` block's `beforeEach` visits `/en`, calls `cy.restore()`, then visits `/en` again. Its single `it` calls `cy.skipUnlessDemo()` and runs these steps in order:
+  1. Sign in as admin and jump the clock.
+  2. Grant `manager` to an unverified account. A re-auth is required. The test then polls until the API shows the role.
+  3. Edit the phone. No re-auth is expected.
+  4. Remove the role ("No staff role"). A re-auth is required, and the test polls until the role is no longer `manager`.
+  5. Create an account with the `manager` role. A re-auth is required, and the page lands on `/en/users/<24-hex id>`.
+  6. Create an API key with `read:WebhookSubscription` and a one-day expiry. A re-auth is required. The test checks that the revealed secret starts with `sk_`, then confirms it is saved.
+  7. Revoke the key. No re-auth is expected, and the row's status becomes `revoked`.
 
 ## Relationships
-
-- **`tests/support/e2e/integrator.ts`** – Provides `datetimeLocalIn(ms)`, used to fill the API-key expiry date input as a local datetime string.
-- **`tests/support/e2e/steps.ts`** – Provides `eventually(fn, predicate)`, a retrying polling wrapper used to assert that role changes are reflected in the API before proceeding.
+- `tests/support/e2e/integrator.ts`: supplies `datetimeLocalIn`, which fills the key's expiry field.
+- `tests/support/e2e/steps.ts`: supplies `eventually`, which the test uses to poll until a predicate on the user's role holds.
+- The test also relies on custom Cypress commands defined elsewhere: `restore`, `skipUnlessDemo`, `accountInRole`, `accountOf`, `loginAs`, `travel`, `step`, `pickOption` and `apiAs`.
 
 ## Notes
-
-- **Demo-only:** the test calls `cy.skipUnlessDemo()`; time travel (`cy.travel`) is only available against the demo backend clock.
-- **Re-auth dialog contract:** a wrong password keeps the dialog open (no action taken); the correct password both closes the dialog *and* re-executes the pending action exactly once.
-- **No explicit `cy.travel()` before the role-removal step:** the comment explains the admin's last successful password is already >400 s old from the grant step, so the removal must still trigger re-auth without an additional clock jump.
-- **`cy.restore()` in `beforeEach`** resets demo state between runs; the journey is self-contained in a single `it`.
-- The `requires-module` directive at the top (`account, api-keys, users`) signals which feature modules this journey depends on.
+- The role removal in step 4 has no `travel` of its own. The password given for the grant is still about 400 s old, which is past the window, so the removal asks again.
+- Each jump must stay inside the staff idle limit, which the requests between jumps reset.
+- The grant, the removal and the revoke are checked through the UI. The role changes are also checked through the API.

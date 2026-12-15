@@ -1,34 +1,39 @@
 ---
 source: src/modules/locales/tests/use-dictionary-aggregation.spec.ts
-sha256: f832a9fc2188d784177968f0482f1a3fd7b4f5706fdfbfbe6ea0a1a972abca16
-signature: 140cad693ebba7527f651e6cb22f2cc1b2ce49bf02fc1ab70e7ff2939f75e895
-generated_at: 2026-11-10T04:45:39.530420+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T10:49:27.923067+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/tests/use-dictionary-aggregation.spec.ts
 
 ## Purpose
-
-Vitest suite that exercises the `useDictionaryAggregation` composable end-to-end at the store boundary. Instead of mocking the HTTP transport, it fakes the three fetch methods on `useLocalesStore` (entries, API baseline, bundled baseline) with plain mutable refs, so each test only sets the data it cares about and asserts on the composable's cell-state, key-union, and write-aftermath logic.
+Vitest unit tests for the `useDictionaryAggregation` composable. Rather than mocking the transport, they fake `useLocalesStore` (its three fetches resolve with per-test variables). This is because `fetchBundledDictionary` uses `import.meta.glob`, not `orvalMutator`, so faking the store is the boundary that avoids mocking two unrelated loaders.
 
 ## Key elements
-
-- **Module-level fixtures** — `OWN_APP` (`'demo-fe'`), `BACKEND_APP` (`'demo-be'`), `capabilities` (one dynamic, one static-only language), `apps` (frontend + backend registry rows).
-- **`entry(key, value, app?)`** — helper that builds a single `LocaleEntry` row for test data.
-- **`entriesAnswer` / `apiBaselineAnswer` / `appBaselineAnswer`** — mutable per-test variables that the faked store's fetch methods resolve with; reassigned inside each `it`.
-- **`vi.mock('../store.ts')`** — replaces `useLocalesStore` with an object whose `fetchAllEntries`, `fetchApiDictionary`, and `fetchBundledDictionary` return the above variables. This is the critical boundary because `fetchBundledDictionary` uses `import.meta.glob`, not the shared `orvalMutator` transport.
-- **`vi.mock('@/infrastructure/locale-overrides.ts')`** — replaces `refreshRunningLocale` with a module-level `vi.fn` so the `afterWrite` test can assert it was called with the correct locale tag.
-- **`beforeEach`** — creates a fresh Pinia instance and resets all three answer variables to empty.
-- **Test cases** (11 total) covering: cell-state triad (entry / baseline / missing), baseline source selection by app kind (frontend → bundled, backend → API, third-party → none), `allKeys` union, `resetPendingKeys`, `missingByTag` / `languages` filtering (skips static-only), `hasBaseline` per app, and `afterWrite` invoking `refreshRunningLocale`.
+- **Fixtures**: `OWN_APP` (`'demo-fe'`), `BACKEND_APP` (`'demo-be'`), a `capabilities` ref (one `dynamic` language `en`, one `static-only`), and an `apps` ref (frontend and backend).
+- **`entry(key, value)`**: builds a `LocaleEntry` row for the `en` locale and own app.
+- **Per-test answers**: `entriesAnswer`, `apiBaselineAnswer` and `appBaselineAnswer` feed the faked `fetchAllEntries`, `fetchApiDictionary` and `fetchBundledDictionary`. `fetchEntries` is swappable so a test can hold a read in flight.
+- **Store mock** (`vi.mock('../store.ts')`): returns the faked store (`ownApp`, `capabilities`, `apps`, `loading`, `fetchApps`, `fetchLanguages` and the three fetches above).
+- **Locale-overrides mock** (`vi.mock('@/infrastructure/locale-overrides.ts')`): stubs `refreshRunningLocale` with `refreshRunningLocaleMock`.
+- **`beforeEach`**: sets a fresh Pinia and resets all answers.
+- **Test cases**, covering:
+  - `cellState`: `entry` beats `baseline`, which beats `missing`.
+  - The baseline source: API for the backend app, bundled for the own app, and none for a third-party app.
+  - `allKeys`: the union of entry, baseline and pending keys.
+  - `addPendingKey` and `resetPendingKeys`.
+  - `missingByTag` and `languages`, which skip static-only languages.
+  - `hasBaseline`.
+  - `afterWrite`, which asks the running app to refresh its locale.
+  - `putEntry` (adds a row, or replaces one with the same id) and `dropEntry`.
+  - A stale `loadLanguage` read that resolves after a write is ignored, and the next load is accepted.
 
 ## Relationships
-
-- **`src/modules/locales/composables/use-dictionary-aggregation.ts`** — the unit under test; imported directly and driven via its public API (`loadLanguage`, `cellState`, `entryAt`, `baselineAt`, `isMissing`, `allKeys`, `addPendingKey`, `resetPendingKeys`, `missingByTag`, `languages`, `hasBaseline`, `afterWrite`). The store and locale-overrides modules it depends on are both mocked in this file, so this spec isolates the composable's own logic without exercising those neighbors.
+- Tests `src/modules/locales/composables/use-dictionary-aggregation.ts` directly, the only listed neighbor this file imports.
+- Uses `LocaleAppKind` from `@api` and the `LocaleEntry` type from `@types`.
+- The other listed neighbors (audit, demo, e2e, mutation and pairing scripts, the kernel registry, `use-dictionary-cell-editor.ts`, the cross-cutting specs, and the e2e support files) are not imported or referenced in this file.
 
 ## Notes
-
-- The mocking strategy is deliberate: `fetchBundledDictionary` resolves through `import.meta.glob` (a build-time concern), so mocking the transport layer would require faking two unrelated loaders. Faking the store methods is the narrowest sufficient boundary.
-- `refreshRunningLocaleMock` is a module-level `vi.fn` that is **not** cleared in `beforeEach`. The single test that asserts on it uses `toHaveBeenCalledWith` (existence check), which is safe even if the mock accumulates calls across tests, but it means the mock is not strictly per-test state.
-- The `afterWrite` test is intentionally a *contract* test — it proves the composable *requests* a running-locale refresh; the actual merge/re-derive logic lives in a separate spec (`locale-overrides.spec.ts`).
-- `capabilities` and `apps` are reactive refs shared across all tests but never mutated per-test; they are treated as static registry data for the fixture build.
+- Every test calls `useDictionaryAggregation` with a `ref` app id, so the baseline source follows that app: own app means bundled, backend app means API, anything else means no baseline.
+- The `afterWrite` test only proves the composable asks for a running-locale refresh. The file's comments say the bundle-plus-overrides merge is proven in a separate spec.
+- Tests return promises (`.then` chains) instead of using `async`/`await`.
+- The stale-read test uses `Promise.withResolvers` to hold a fetch open across a `putEntry` call.

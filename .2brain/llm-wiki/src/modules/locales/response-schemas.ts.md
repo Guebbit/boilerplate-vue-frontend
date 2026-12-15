@@ -1,27 +1,25 @@
 ---
 source: src/modules/locales/response-schemas.ts
-sha256: 7adefecd255c0629435a92365aff9aebec8a9cd6cec26d2e5710d7911a890283
-signature: 24149c9225d60ba0267ba4b4c31e0744de30f194675ac34b556c96277676980e
-generated_at: 2026-11-10T04:40:55.009706+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 311cb424e7a4cae63898aa5337fc47941d2d61116b424dfbf50bc5270625a5e4
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T10:44:29.110104+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/response-schemas.ts
 
 ## Purpose
-
-Declares the response-envelope schema registry for every HTTP endpoint the `locales` module consumes. It plugs the module into the shared response-schema-map system so that contract validation activates (or deactivates) automatically with the domain's manifest entry.
+Declares the response-schema rows for the `locales` backend module. These rows are every operation that the generated route table (built from `openapi.yaml`'s `x-module` stamps) attributes to `locales`. They let the HTTP layer validate response envelopes for this module's endpoints.
 
 ## Key elements
-
-- **`localesResponseSchemas: ResponseSchemaRoute[]`** — the sole export. Built by calling `routesForModules(schemas, ['locales'])`, which filters the full schema catalogue down to the routes stamped with `x-module: locales` in `openapi.yaml` and pairs each with its response-envelope shape from `@api/schemas`.
+- `localesResponseSchemas: ResponseSchemaRoute[]` — the module's only export. It is built by calling `routesForModules(schemas, ['locales'])`, where `schemas` is the whole `@api/schemas` namespace.
 
 ## Relationships
-
-No dependency-graph neighbors are recorded for this file. It is a leaf node: it imports `routesForModules` and the `ResponseSchemaRoute` type from `@/infrastructure/http/response-schema-map` and the schema namespace from `@api/schemas`, but no other tracked file depends on it by name.
+- Imports `routesForModules` and the `ResponseSchemaRoute` type from `@/infrastructure/http/response-schema-map`. That file's `ResponseSchemaRoute` docblock states the two rules every row obeys.
+- Imports `@api/schemas` as the source of the schema definitions.
+- Per the docblock, it is registered through the module manifest. No graph neighbors are listed, so the registration site isn't visible here.
 
 ## Notes
-
-- **Boot-path reads are excluded.** Four schema reads used during i18n bootstrap are intentionally *not* in this list; they are carved out upstream via `SESSION_AND_BOOT_SCHEMA_NAMES` in `response-schema-map.ts`. Do not add them here.
-- **Manifest-driven.** Because the array is registered through the module manifest, simply deleting this file (or the folder) disables locales contract validation without touching any central config.
-- **Source of truth is `openapi.yaml`.** The set of routes this array covers is generated from the `x-module` tags; if a route is missing, check the OpenAPI spec rather than this file.
+- Because registration goes through the manifest, enabling the domain turns its contract validation on, and deleting the module folder turns it off.
+- The i18n boot path's four reads are deliberately left out of this list. See `SESSION_AND_BOOT_SCHEMA_NAMES` in `response-schema-map.ts`.
+- The rows are derived, not hand-written. Changes to `x-module` stamps in `openapi.yaml` flow in through the generated routes table.

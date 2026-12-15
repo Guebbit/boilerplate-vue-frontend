@@ -1,30 +1,33 @@
 ---
 source: src/modules/observability/composables/use-admin-observability.ts
-sha256: 1559a7b8f928bcfc92b5c33c0daab242593df944719594e1adeec33ea001a0e1
-signature: 18a6400d259b8ca8bebe821d02d6243a58ae87864087fb0dfb002f21823f9cf2
-generated_at: 2026-11-10T04:51:56.171076+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 7ed05b055f21f0525010e25441609cad89be71264c5596664b984d8faf7e88d1
+context_sha256: e0ee955cf1160706c937a7fe0c1c44f1a9294fb75794cab585aeea3ee32c5807
+generated_at: 2026-12-14T11:03:31.290854+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/composables/use-admin-observability.ts
 
 ## Purpose
-
-Composable that wraps the two read-only endpoints behind the Admin observability dashboard's overview tab (health and metrics overview). It centralises per-panel loading/data/error state and guarantees that each fetch *resolves* (writing into a local error ref) rather than rejecting, so a partially available stack still renders whichever panel answered. Audit-trail fetching is deliberately excluded here; `AdminAuditTab.vue` uses its own `useAuditTrail` for that concern.
+Composable that wraps the admin dashboard's two read endpoints: health (`GET /observability/health`) and metrics overview (`GET /observability/metrics/overview`). Each call's loading, data and error state is handled by `useAsyncAction`, so a failure ends up in that panel's own error ref instead of rejecting. This lets a partially available stack still render the panel that responded. The audit trail is deliberately excluded: `AdminAuditTab.vue` fetches it through `useAuditTrail`, so that component can be reused for a record's history and the site-wide audit page.
 
 ## Key elements
-
-- **`UseAdminObservabilityReturn`** (interface) — the exact shape the composable hands back: two payload refs (`health`, `metrics`), two loading refs, two error-message refs, and three fetcher functions.
-- **`useAdminObservability()`** (function, sole runtime export) — creates two `useAsyncAction` instances (one per endpoint), exposes their `data`/`error`/`loading` refs, and wraps the `run` callbacks into `fetchHealth`, `fetchMetrics`, and `fetchAll` (parallel via `Promise.all`). All fetchers resolve to `void`; errors are swallowed into the respective error ref.
+- `useAdminObservability()`: the exported composable. It returns `UseAdminObservabilityReturn`.
+- `UseAdminObservabilityReturn`: the return interface.
+  - `health` / `metrics`: payload refs (`ObservabilityHealth` / `ObservabilityMetricsSummary`). They are `undefined` until the first successful call.
+  - `loadingHealth` / `loadingMetrics`: in-flight flags.
+  - `errorHealth` / `errorMetrics`: error message refs, set when the last attempt failed.
+  - `fetchHealth()` / `fetchMetrics()`: run one fetch. They resolve with `void`.
+  - `fetchAll()`: runs both fetches in parallel and resolves once both have settled.
+- Internally, each endpoint is wrapped in `useAsyncAction` (from `@guebbit/vue-toolkit`). The calls are `getObservabilityHealth` and `getObservabilityMetricsOverview` from `@api`. The fallback error messages come from the i18n keys `admin-page.error-load-health` and `admin-page.error-load-metrics`.
 
 ## Relationships
-
-- **`src/infrastructure/utils/errors.ts`** — provides `getErrorMessage`, passed as the `resolveError` option to both `useAsyncAction` calls to normalise thrown errors into a display string.
-- **`src/modules/observability/views/Admin.vue`** — the dashboard view that consumes this composable to render the health and metrics panels.
-- **`src/modules/observability/tests/use-admin-observability.spec.ts`** — unit tests covering the composable's state transitions and error-resolution behaviour.
+- `src/infrastructure/utils/errors.ts`: supplies `getErrorMessage`, passed as `resolveError` to both `useAsyncAction` calls to turn failures into message strings.
+- `src/modules/observability/views/Admin.vue`: the dashboard view, which consumes this composable's refs and fetchers for the overview tab.
+- `src/modules/observability/index.ts`: the module's index file, a neighbor in the dependency graph.
+- `src/modules/observability/tests/use-admin-observability.spec.ts`: the spec file for this composable.
 
 ## Notes
-
-- Each `useAsyncAction` is configured with a `fallbackErrorMessage` pulled through `translate()` (`admin-page.error-load-health` / `admin-page.error-load-metrics`), so the i18n key is the last-resort string if `getErrorMessage` returns nothing.
-- `fetchAll` is fire-and-forget for the initial render: callers should not `await` it expecting a payload; they read the state refs instead.
-- The composable is intentionally **not** a generic "fetch N endpoints" helper — it is hardcoded to exactly these two calls. Adding a third panel here would blur the boundary with `useAuditTrail`.
+- The fetchers never reject. Consumers should read the state refs (`health`, `errorHealth`, and so on) rather than catch errors.
+- `fetchAll` therefore never rejects either, and one panel failing does not affect the other.
+- The fallback error messages are translated once, when the composable is called (`translate(...)` is evaluated at setup time). They are not re-evaluated on a later locale change.

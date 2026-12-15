@@ -1,30 +1,29 @@
 ---
 source: src/modules/users/tests/e2e/keyboard.cy.ts
-sha256: 933590af78f9ea9363c5ac8865fa38e970fb579bcf47c65762d82f3bf7b7aef6
-signature: 933590af78f9ea9363c5ac8865fa38e970fb579bcf47c65762d82f3bf7b7aef6
-generated_at: 2026-11-10T06:05:35.868487+00:00
-model: ollama:qwen3.8:27b
+source_sha256: cd24d7bf552e50eab349563f7533989190b342ad710eb4b00c2f079540f1d3b6
+context_sha256: 448c1fc805167aeea2f0a17e4211af1ede0cb501c8bb3b02b5663c0e6cf453c8
+generated_at: 2026-12-14T11:14:03.807203+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/tests/e2e/keyboard.cy.ts
 
 ## Purpose
-
-End-to-end tests that verify the WAI-ARIA keyboard pattern for the users module's modal dialogs: focus moves in on open, Tab stays trapped inside, Escape closes without persisting changes, and focus returns to the triggering element.
+A Cypress end-to-end spec that checks the keyboard behavior of the users module's access dialog. The dialog is a modal that follows the WAI-ARIA Dialog pattern. Focus moves into the dialog on open, Tab stays inside it, Escape closes it without writing anything, and focus returns to the opener.
 
 ## Key elements
-
-- **`describe('users dialogs by keyboard')`** – Top-level suite. Its `beforeEach` visits `/en`, restores state, and logs in as `admin`.
-- **`it('the pause-checkout dialog traps Tab, closes on Escape and hands focus back')`** – Opens the user's page, then asserts the keyboard pattern on the `user-purchase-hold-dialog` (triggered via `[data-test=user-pause-checkout]`).
-- **`it('the manage-access dialog traps Tab, closes on Escape and hands focus back')`** – Same flow, but targets the `user-access-dialog` (triggered via `[data-test=user-manage-access]`).
-- Both tests fetch a `user`-role account with `cy.accountInRole('user')` and navigate to `/en/users/{id}` before invoking the helper.
+- `describe('users dialogs by keyboard')`: the single test suite.
+- `beforeEach`: visits `/en`, calls `cy.restore()`, then calls `cy.loginAs('admin')`. Each test therefore starts from restored state, logged in as admin.
+- `it('the manage-access dialog traps Tab, closes on Escape and hands focus back')`:
+  - Gets an account in the `user` role with `cy.accountInRole('user')`.
+  - Visits `/en/users/<account.id>`.
+  - Calls `expectDialogKeyboardPattern` with the opener `[data-test=user-manage-access]` and the dialog `[data-test=user-access-dialog]`.
 
 ## Relationships
-
-- **`tests/support/e2e/dialog-keyboard.ts`** – Provides `expectDialogKeyboardPattern(triggerSelector, dialogSelector)`, the shared assertion that both tests call. All keyboard-behavior logic (focus-in, Tab trap, Escape-close, focus-return) lives in that helper; this file only supplies the selectors and the setup/teardown context.
+- Imports `expectDialogKeyboardPattern` from `tests/support/e2e/dialog-keyboard.ts`. That shared helper runs the actual keyboard assertions. This spec only supplies the page, the opener selector and the dialog selector.
 
 ## Notes
-
-- Selectors are `data-test` attributes, not class names or ARIA roles, so renaming a CSS class won't break these tests—but removing or renaming the `data-test` attribute will.
-- The helper's first argument is the **trigger button** (what the user tabs into to open the dialog); the second is the **dialog container** itself. Confusing the two will cause false failures.
-- No assertions are written inline here; if a dialog misbehaves, the diagnostic detail is in the shared helper, not in this file.
+- The keyboard assertions are not in this file. To see exactly what is checked, read `dialog-keyboard.ts`.
+- The spec uses the custom Cypress commands `cy.restore`, `cy.loginAs` and `cy.accountInRole`. Their definitions are not in this file.
+- Elements are located with `data-test` attributes, so those attributes on the opener and the dialog must stay in place.
+- The test uses the `/en` locale prefix.

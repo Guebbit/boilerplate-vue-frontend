@@ -1,38 +1,37 @@
 ---
 source: src/ui/molecules/FormImageUpload.vue
-sha256: 2df7b6717e9ae5553220a4313c94d62c8993893ddb61e6ec9cddd852e4f27b50
-signature: 2df7b6717e9ae5553220a4313c94d62c8993893ddb61e6ec9cddd852e4f27b50
-generated_at: 2026-11-10T06:27:03.281796+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f467f6441998c4335cc7f8d0de33cd95fd39b25a19daac5256eed07411d9abc8
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T11:29:23.012699+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/molecules/FormImageUpload.vue
 
 ## Purpose
-
-A reusable image-picker form field combining a `v-file-input`, a live `<img>` preview (object URL or existing record image), and an optional upload-progress bar. It encapsulates the object-URL lifecycle so parent forms only deal with a single `File` model and a numeric `progress` prop.
+An image picker field for forms. It wraps Vuetify's `v-file-input` and adds a live preview of the picked file (or the record's existing image on an edit form). It also shows an optional upload-progress bar that the parent controls through a prop.
 
 ## Key elements
-
-- **`pickedFile`** (`defineModel<File | undefined>`) — two-way binding for the selected file; the component normalises array-shaped values back to a single `File`.
-- **`normaliseSelection(value)`** — collapses a possible `File[]` (Vuetify quirk) to the first `File`, or returns `undefined`.
-- **`objectUrl`** (`ref<string>`) — holds the blob object URL for the preview. Managed as a `ref` (not a computed) so `URL.revokeObjectURL` can be called deterministically on every replacement and on unmount, preventing blob-memory leaks.
-- **`releaseObjectUrl()`** — revokes and clears `objectUrl`; a safe no-op when nothing is held.
-- **`watch(pickedFile, …)`** — on every selection change: revokes the outgoing URL, mints a new one if a file was picked, and writes the normalised single-file value back into the model.
-- **`onBeforeUnmount(releaseObjectUrl)`** — final cleanup so the blob never outlives the component.
-- **`previewSource`** (computed) — `resolveImageUrl(objectUrl ?? currentImageUrl)`. Falls through to the record's existing image while nothing new is picked.
-- **`isUploading`** / **`progressPercent`** (computed) — derived from the `progress` prop; `undefined` hides the bar, `0` shows a just-started upload.
-- **`fieldErrorProps(errorMessages)`** — spreads shared validation-error props onto the `v-file-input`.
-- **Props** — `label`, `hint`, `currentImageUrl`, `errorMessages`, `progress`, `disabled`; all optional with sensible defaults (i18n strings, empty label).
+- **Props**
+  - `label` and `hint` override the default i18n copy.
+  - `currentImageUrl` is the stored image shown as the initial preview.
+  - `errorMessages` is the same validation prop other fields take. It is passed through `fieldErrorProps`.
+  - `progress` is a 0–100 value. `undefined` hides the bar, which is different from `0`.
+  - `disabled` disables the picker.
+- **`pickedFile`** is a `defineModel<File | undefined>()`. It holds the single picked file.
+- **`normaliseSelection(value)`** collapses an array selection to its first `File`. It returns `undefined` if nothing usable was picked.
+- **`objectUrl` / `releaseObjectUrl()`** hold the `URL.createObjectURL` blob URL in a ref and revoke it.
+  - The URL is revoked on every selection change before a new one is created, and on `onBeforeUnmount`.
+  - A ref is used instead of a computed so that old URLs are not leaked.
+- **`watch(pickedFile)`** keeps `objectUrl` in sync. If the model was set to an array, it writes the single file back into the model.
+- **`previewSource`** is `resolveImageUrl(objectUrl ?? currentImageUrl)`. The `<img>` is rendered only when it has a value.
+- **`isUploading` / `progressPercent`** drive the `v-progress-linear`, which has `data-testid="upload-progress"`. The percent is rounded.
 
 ## Relationships
-
-No graph neighbors.
+No graph neighbors are listed, so this file has no tracked dependency-graph relationships. The only runtime dependencies visible in the file are the `vue` and `vue-i18n` packages (the latter for the `image-upload-form.*` keys), plus Vuetify's global `v-file-input` and `v-progress-linear` components.
 
 ## Notes
-
-- `resolveImageUrl` is critical: the API returns paths relative to its own origin; a bare `/images/…` in `src` would 404 on any deployment where the app origin differs.
-- The progress bar carries `data-testid="upload-progress"` because Vuetify renders its own `.v-progress-linear` inside `v-file-input`'s loader; a class-based selector in tests would match that internal element instead.
-- `progress: undefined` (no upload) is intentionally distinct from `progress: 0` (upload started, no bytes yet).
-- The object-URL-as-ref decision is deliberate: a computed would re-evaluate and mint a fresh URL, orphaning every prior one.
-- `ACCEPTED_IMAGE_ACCEPT_ATTRIBUTE` and `MAX_UPLOAD_SIZE_LABEL` come from `@/infrastructure/utils/uploads.ts`, keeping the allowed-types and size-limit copy in one place.
+- `resolveImageUrl` is needed for the stored image. The API returns a path relative to itself, and a bare `/images/…` would resolve against the app's origin and 404.
+- The progress bar uses `data-testid` rather than a class. `v-file-input` renders its own internal `.v-progress-linear`, so a class selector would match even when this bar is absent.
+- The `prepend-icon` is blanked and `$upload` is used as the inner icon. The input is `clearable`, and the hint is always shown (`persistent-hint`).
+- The comments say the component is meant to work with `useStructureFormValidation`'s `formErrors` / `showFormErrors` pair.

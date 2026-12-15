@@ -1,31 +1,26 @@
 ---
 source: src/App.vue
-sha256: 522d351f8c1d13673caae25a1a69a7808447c7d4d0ad493e9991135b5d0cf65c
-signature: 522d351f8c1d13673caae25a1a69a7808447c7d4d0ad493e9991135b5d0cf65c
-generated_at: 2026-11-10T02:48:56.234521+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 522d351f8c1d13673caae25a1a69a7808447c7d4d0ad493e9991135b5d0cf65c
+context_sha256: abb71054f434ec63e243114daee6daa2fe451a54f857dc281506d4611d1ec689
+generated_at: 2026-12-14T09:48:18.650959+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/App.vue
 
 ## Purpose
-
-The composition root of the application. It renders the active route (`RouterView`) and two app-wide concerns that must live outside any individual page: an accessibility live region that announces route changes to screen readers, and the browser address-bar theme colour. It is deliberately kept minimal so that no domain-specific state outlives the feature folder it originally came from.
+The root Vue component and deliberately near-empty composition root. It renders the current route and a screen-reader live region that announces page changes, and it applies the app-wide theme-colour behaviour. Everything else the app needs is installed in `src/main.ts` or contributed by modules through `src/kernel/registry.ts`.
 
 ## Key elements
-
-- **`useThemeColorMeta()`** — called at setup; keeps the browser's address-bar colour in sync with the active Vuetify theme. Imported from `@/ui/composables/use-theme-color-meta.ts`.
-- **Route announcer (`routeAnnouncement`)** — a reactive value written by the router after each navigation; rendered into a `<p role="status" aria-live="polite">` element so assistive technology announces the new page title. Imported from `@/app/router/announcer.ts`.
-- **`<RouterView />`** — the single outlet where routed page components are mounted.
+- `<RouterView />`: renders the active route's page or layout.
+- Route announcer `<p>`: a visually hidden (`sr-only`) element with `role="status"`, `aria-live="polite"`, `aria-atomic="true"` and `data-test="route-announcer"`. It displays `routeAnnouncement`, imported from `src/app/router/announcer.ts`.
+- `useThemeColorMeta()`: called once in `<script setup>`. It keeps the browser's address-bar colour in step with the theme.
 
 ## Relationships
-
-- **`src/main.ts`** — installs the app-level dependencies (Pinia, router, i18n, Vuetify) *before* this component mounts. This file assumes those are already wired up; it does not import or configure them itself.
-- **`src/ui`** — provides `useThemeColorMeta`, the sole import from the UI layer. The composable is invoked here (not in a page) so the theme-colour side-effect applies globally and persists across route swaps.
-- **`README.md`** — project-level documentation; this file is the component it points to as the entry view. No runtime dependency.
+- `src/main.ts`: sets up pinia, the router, i18n and vuetify, per the file's own comments. `App.vue` is the component that setup mounts and relies on that setup. It does not install any of those itself.
 
 ## Notes
-
-- The doc comment is explicit: this is the **first file every derived project opens**, so any state parked here survives the deletion of the feature folder it originated from. Prefer putting state in the feature or in `src/kernel/registry.ts`.
-- The live region must exist *before* the first page mounts and *survive* the swap between two pages. Moving it into a layout or page component would cause screen readers to miss the announcement because the region is re-created with each page.
-- The `data-test="route-announcer"` attribute is the stable selector for e2e tests that assert the announcement text.
+- Keep domain-specific state and logic out of this file. Derived projects open it first, and state placed here outlives the folder it came from.
+- The announcer sits outside every layout so it exists before the first page mounts and survives swaps between pages. A region re-created with the page would not be announced.
+- The router writes the new page's title into `routeAnnouncement` after each navigation.
+- Tests can target the announcer through `data-test="route-announcer"`.

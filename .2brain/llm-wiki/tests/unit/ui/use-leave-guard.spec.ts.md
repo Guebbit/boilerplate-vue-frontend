@@ -1,39 +1,39 @@
 ---
 source: tests/unit/ui/use-leave-guard.spec.ts
-sha256: 2e31d89a8205d30de997e8a65d57cc87641934c181b98eea03aa67611948c0c2
-signature: beed5e076654de74a772aedb57f55b12291415ae27163cbe6ee208908c2973cb
-generated_at: 2026-11-10T08:30:34.400627+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:47:14.899842+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/use-leave-guard.spec.ts
 
 ## Purpose
-
-Unit tests for the `useLeaveGuard` composable. Verifies that navigation is blocked (via a confirmation dialog) when a staff form is dirty, allowed silently when the form is clean or has just been saved, and suppressed entirely when the user's session has ended. Also asserts correct `beforeunload` (browser-tab-close) behavior tied to dirty state.
+Vitest unit tests for the `useLeaveGuard` composable (`use-leave-guard.ts`, imported via the `@/ui/composables/` alias). The suite checks that a dirty staff form asks for confirmation before a navigation discards its work. It also checks that the guard stays silent when nothing would be lost: the form is clean, was just saved, or the session is already over.
 
 ## Key elements
-
-- **`registered.guard`** — captured via a `vi.hoisted` + `vi.mock('vue-router')` shim around `onBeforeRouteLeave`; gives tests direct access to the guard function the composable registers.
-- **`dirty` (ref)** — the reactive "form is dirty" signal passed into `useLeaveGuard`; flipped per test.
-- **`signedIn` (boolean)** — stand-in for session state, passed as the second argument to `useLeaveGuard`.
-- **`confirm` (vi.fn)** — spy replacing `useDialogStore().confirm`; resolves to a pre-set `answer` boolean.
-- **`scope` (effectScope)** — runs the composable in an isolated Vue effect scope, stopped in `afterEach` so no listeners leak between tests.
-- **Test cases (7 `it` blocks):**
-  - Clean form → guard returns `true`, no dialog.
-  - Dirty + user declines → guard returns `false`, dialog called once.
-  - Dirty + user accepts → guard returns `true`.
-  - `markSaved()` while dirty → guard returns `true`, no dialog.
-  - Re-dirty after `markSaved()` + clean → guard asks again.
-  - Session over (`signedIn = false`) → guard returns `true`, no dialog.
-  - `beforeunload` event: only `defaultPrevented` while dirty; silent when clean or after `markSaved()`.
+- **`registered`** (`vi.hoisted`): holds the guard function the composable registers. A mocked `vue-router` `onBeforeRouteLeave` writes it here, so tests can call the guard directly.
+- **Test setup**: each test gets a fresh Pinia and a shared `dirty` ref. Closures supply the `signedIn` and `answer` values. `useDialogStore().confirm` is replaced with a spy that resolves to `answer`. The composable runs inside an `effectScope`, which is stopped after each test so listeners don't leak.
+- **Top-level tests** cover these cases:
+  - A clean form leaves without a prompt.
+  - A dirty form prompts. The leave is cancelled (`false`) if the viewer stays and allowed (`true`) if they accept.
+  - A custom dialog `title` and `confirmLabel` (the fourth argument) are used, and the other labels fall back to defaults. `cancelLabel` is still any string.
+  - `markSaved()` silences the guard even while the form still reads dirty.
+  - A saved form that goes clean and is then edited again prompts again.
+  - A signed-out session leaves silently.
+  - The `beforeunload` event is default-prevented only while the form is dirty and unsaved.
+- **`with a commit step`** (third argument to `useLeaveGuard`): a mocked `commit` returns whether anything is still unsaved. It blurs a real attached `<input>`, as the real step blurs the focused cell. Tests cover these cases:
+  - The guard leaves without a prompt if `commit` reports nothing unsaved.
+  - It prompts once if something is unsaved.
+  - `commit` is not called when the form is clean or the session is over.
+  - `commit` is never called for `beforeunload`.
+  - Focus returns to the blurred field if the viewer stays.
+  - Focus is left alone if the viewer leaves.
 
 ## Relationships
-
-No graph-neighbor files are registered for this spec in the dependency graph. The file's imports (`useLeaveGuard`, `useDialogStore`, `vue-router`, Pinia, Vue reactivity primitives) are exercised here but do not appear as tracked neighbors.
+- The dependency graph lists no neighbors for this file.
+- Its imports are `useLeaveGuard` (from the `@/ui/composables/` alias) and `useDialogStore` (from the `@/ui/dialog.ts` alias), plus `vue`, `pinia` and `vue-router`.
+- `vue-router`'s `onBeforeRouteLeave` is mocked, and `useDialogStore().confirm` is overridden with a spy.
 
 ## Notes
-
-- The guard is invoked **synchronously** in most tests (expects `true`/`false` directly) but **asynchronously** in the dirty-and-asks cases (the guard is expected to return a Promise). Tests must `await` in those paths.
-- The `beforeunload` test dispatches real `Event` objects on `globalThis` and checks `defaultPrevented`; it relies on `await nextTick()` after flipping `dirty` so the composable's reactive listener has time to attach/detach.
-- `guard` is typed via `ReturnType<typeof useLeaveGuard>` but the `?? { markSaved: ... }` fallback in `beforeEach` suggests the composable *can* return `undefined` under some condition not exercised here.
+- The guard returns a plain boolean (synchronous) when no prompt is needed, and a promise when it asks. Tests use `toBe(true)` for the first case and `resolves` for the second.
+- `beforeunload` tests `await nextTick()` after changing `dirty`, so the listener is up to date. Dispatch happens on the global `window`.
+- The signature, as used here, is `useLeaveGuard(dirty, isSignedIn, commit?, dialogText?)`. It returns `{ markSaved }`.

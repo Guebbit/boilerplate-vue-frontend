@@ -1,35 +1,38 @@
 ---
 source: src/modules/locales/tests/use-dictionary-cell-editor.spec.ts
-sha256: 388ab601894277da945b0f0a9daba860f8ff8b9fdd974541b17d34e48b0c9cf2
-signature: 76495dddd58b931ba80bdb538d1a47e462fa7e057c5db8fc45a87907b4171a4a
-generated_at: 2026-11-10T04:45:54.854988+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T10:49:47.034294+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/tests/use-dictionary-cell-editor.spec.ts
 
 ## Purpose
-
-Vitest spec for the `useDictionaryCellEditor` composable. It isolates the per-cell decision logic (create vs. edit vs. no-op on blur, and the explicit remove path) by faking the store, dialog, notifications, i18n, and error-reporting at the module boundary, then asserts which store method is called with what arguments and what the composable's reactive state looks like afterward.
+Vitest spec for the `useDictionaryCellEditor` composable, which handles per-cell writes on the dictionary board. The store, dialog, notifications, i18n and blocking-error helper are faked at the module boundary, so the tests assert which of create / edit / remove a given cell state chooses and what state it leaves behind. The blur rules are the focus: three outcomes decided by comparing the draft with the stored value, with remove deliberately unreachable from a blur.
 
 ## Key elements
-
-- **`editorWith(stored, baselines)`** — test factory that wires `useDictionaryCellEditor` to a fixed lookup map and returns both the editor and an `afterWrite` spy.
-- **`entry(key, value)`** — builds a minimal `LocaleEntry` fixture for the stored-entry map.
-- **`describe('handleCellBlur')`** — the core block. Covers: no-op on untouched cell, no-op when draft equals stored value, no-op on empty draft with no entry, `null` input treated as empty, **create** path (`addEntry`), **edit** path (`editEntry`), the invariant that blur never removes, transient saved-mark expiry (1 500 ms via fake timers), and failure handling (error stays on the cell, Faro is still notified, `afterWrite` is not called).
-- **`describe('handleCellInput')`** — verifies the draft is recorded and that a prior `cellErrors` entry is cleared on the next keystroke.
-- **`describe('handleCellClear')`** — covers: confirmed removal (store call, named toast, `afterWrite`), declined confirmation (no mutation, draft restored), pending-guard (second call returns `undefined`), no-op when there is no stored entry, and focus restoration on cancel.
-- **`vi.mock` blocks** — stub out `../store.ts`, `@/ui/dialog.ts`, `@guebbit/vue-toolkit` (notifications), `vue-i18n` (echoes the i18n key as the "translated" string), and `@/infrastructure/utils/use-blocking-error.ts` (collects into `reportedErrors`).
-- **`confirmAnswer`, `messages`, `reportedErrors`** — mutable module-level variables reset in `beforeEach`; flipped/inspected per test to drive and assert dialog and toast behavior.
+- **`ENGLISH`, `OWN_APP`**: the fixed `en` column (built with `asStub<Language>`) and the app (`'demo-fe'`) that new entries are created in.
+- **`addEntry` / `editEntry` / `removeEntry`**: `vi.fn` stubs for the store's three writes. `addEntry` and `editEntry` resolve with a `LocaleEntry` (`editEntry` always uses the key `greeting`).
+- **`confirm` / `confirmAnswer`**: the faked dialog confirmation. The `confirmAnswer` flag is flipped per test to simulate confirm or cancel.
+- **`held<T>()`**: wraps `Promise.withResolvers`, for a write that settles only when the test says so.
+- **`messages`, `reportedErrors`**: collect toasts and errors passed to the faked `useBlockingError().report()`, so tests can assert on them.
+- **`vi.mock(...)` blocks**: replace the locales store module (`useLocalesStore`, imported as `../store.ts`), the dialog module (`useDialogStore`, imported as `@/ui/dialog.ts`), `@guebbit/vue-toolkit` (`useNotificationsStore`), `vue-i18n` (`t` echoes the key) and the blocking-error helper (`useBlockingError`, imported as `@/infrastructure/utils/use-blocking-error.ts`).
+- **`greetingEntry(value?)`**: builds the stored `greeting` entry (id `entry-greeting`, app `demo-fe`, default value `'Hello'`).
+- **`editorWith(stored, baselines)`**: builds the composable around an in-memory entry map. `putEntry` and `dropEntry` mutate that map, so `entryAt` answers as in the app. `afterWrite` is a spy, so "the column was reloaded" can be asserted.
+- **`beforeEach`**: installs a fresh Pinia, clears mocks, restores real timers, and resets `confirmAnswer`, `messages` and `reportedErrors`.
+- **`describe('handleCellBlur')`** covers:
+  - No write and an `undefined` return when the cell was never typed into, when the draft equals the stored value, when an empty draft meets an absent entry, and when the draft is `null`.
+  - Create in the chosen app when the cell was empty, and edit by the stored entry's id when it held one.
+  - An emptied cell never removes the entry; it only drops its draft.
+  - On success the draft is dropped, a "saved" mark shows, and the mark is cleared after 1500 ms (fake timers).
+  - On failure the error is stored on the cell as `locales-dictionary-page.error-save`, with no toast and no `afterWrite` reload. The error is still passed to the blocking-error `report()` ("Faro").
+- **`describe('handleCellInput')`**: records the draft, and clears a previous cell error.
+- **`describe('handleCellClear')`**: with confirmation, calls `removeEntry`, raises the `success-remove-named` toast and reloads the column. The visible part of the file ends partway through a cancel test, which concerns restoring the stored value and the focus.
 
 ## Relationships
-
-- **`src/modules/locales/composables/use-dictionary-cell-editor.ts`** — the SUT. The test imports `useDictionaryCellEditor` and exercises its `handleCellBlur`, `handleCellInput`, `handleCellClear`, `drafts`, `savedCells`, `cellErrors`, and `cellId` members. All other dependencies (store, dialog, notifications, i18n, blocking-error) are mocked so no real cross-module interaction occurs.
+- **`src/modules/locales/composables/use-dictionary-cell-editor.ts`**: the unit under test. The spec calls `useDictionaryCellEditor` with `app`, `entryAt`, `baselineAt`, `afterWrite`, `putEntry` and `dropEntry`. It exercises `handleCellInput`, `handleCellBlur`, `handleCellClear`, `cellId`, `drafts`, `savedCells` and `cellErrors`.
+- **`tests/support/stub.ts`**: supplies `asStub`, used to build the partial `Language` fixture.
 
 ## Notes
-
-- **i18n mock echoes the key.** Assertions compare against raw i18n keys (e.g. `'locales-dictionary-page.error-save'`, `'locales-dictionary-page.success-remove-named'`) rather than human-readable strings, so the test vocabulary is stable across locale changes.
-- **`afterWrite` is a spy, not a no-op.** The test treats "the column was reloaded" as part of the success contract; a mutation that silently drops the callback would be caught here.
-- **Fake timers** are activated only in the saved-mark expiry test; all other tests run on real timers (`vi.useRealTimers()` in `beforeEach`).
-- **Blur never removes.** This is a deliberate design rule called out in the file header and enforced by a dedicated test; removal is exclusive to `handleCellClear`.
-- **`confirmAnswer` is a plain `let`** (not a ref) flipped in specific tests to simulate user choosing Cancel on the confirmation dialog.
+- The mocks in `vi.mock` factories delegate to the module-level `vi.fn`s. The spy and state variables (`confirmAnswer`, `messages`, `reportedErrors`) are reset in `beforeEach`.
+- `afterWrite` is deliberately a spy: a mutation that drops the post-write reload would otherwise go unnoticed.
+- The i18n mock echoes keys, so assertions name the chosen message without depending on the translation text.

@@ -1,30 +1,30 @@
 ---
 source: src/infrastructure/utils/use-missing-record.ts
-sha256: 07ae29d3c7be0ff974fe6928b5948cbc37de7374c73eea11eaf493cd3dc5e75d
-signature: e12c2d88662b1f9dfc3b25b2124ddb3a888c7c7a01d730c093fd0fc84aadfbc0
-generated_at: 2026-11-10T03:15:12.751700+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T10:04:01.014860+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/utils/use-missing-record.ts
 
 ## Purpose
-
-Provides the `onError` handler that record detail pages attach to their data-fetching `watch*` calls. When the API responds with 404 or 403, it redirects the user to the app's single Error page (replacing the history entry so Back doesn't return to a dead page). All other failures fall through to an ambient toast, preserving the existing error-display behavior.
+A composable for record detail pages that decides what to do when the API reports a record as missing or forbidden. A 404 or 403 redirects the visitor to the shell's Error page, so they are not left on loading placeholders forever. Any other failure is shown as an ambient toast.
 
 ## Key elements
-
-- **`useMissingRecord()`** *(exported)* — Composable that returns a `(error: unknown) => void` handler. Inspects the rejected value via `absentIs`; on 404/403 it calls `router.replace` to the named `Error` route with a `status` param and a pre-set message key. On any other error it delegates to `notifyErrorMessages`.
-- **`NOT_FOUND_MESSAGE`** — I18n key (`error-page.not-found`) passed as the Error page's `message` param for 404s.
-- **`FORBIDDEN_MESSAGE`** — I18n key (`navigation.error-forbidden`) passed for 403s.
+- `useMissingRecord()`: the only export. It must be called in a setup context, because it calls `useRouter()` and `useNotificationsStore()`. It returns an `(error: unknown) => void` handler.
+- Returned handler:
+  - Checks the error against 404 and 403 with `absentIs`.
+  - If neither status matches, it calls `notifyErrorMessages(addMessage, error)` and returns.
+  - If one matches, it calls `router.replace` with route name `Error` and params `locale`, `status` and `message`. The locale is read from the current route's params.
+- `NOT_FOUND_MESSAGE` (`'error-page.not-found'`): the message used for a 404. It lives in the `error-page.*` namespace.
+- `FORBIDDEN_MESSAGE` (`'navigation.error-forbidden'`): the message used for a 403.
 
 ## Relationships
-
-- **`src/infrastructure/utils/logger.ts`** — Not imported directly. Reached indirectly: when the error is neither 404 nor 403, the handler delegates to `notifyErrorMessages` (from `errors.ts`), which in turn reports through the shared logger.
+- `src/infrastructure/utils/logger.ts` is listed as a graph neighbor, but this file does not import or call it directly. The docblock says non-matching errors are "toasted and reported", so any logging probably happens inside `notifyErrorMessages`, which this file does not show.
+- Otherwise the file depends only on external or helper modules: `useRouter` from `vue-router`, `useNotificationsStore` from `@guebbit/vue-toolkit`, and `absentIs` and `notifyErrorMessages` from the `errors.ts` helper.
 
 ## Notes
-
-- Uses `router.replace` (not `router.push`) so the dead record page is removed from history.
-- The `locale` param is read from `router.currentRoute.value.params` and forwarded to the Error route, so the Error page inherits the active locale.
-- The returned handler is intended to be passed into a `watch*` `onError` slot *and* into a forced-refetch `.catch()`; it is not a one-shot callback.
-- The `void` + `eslint-disable` before `router.replace` acknowledges that vue-router reports navigation failures asynchronously via its own `router.onError` hook (configured in `app/router/index.ts`) rather than through a returned promise.
+- The handler is meant to be passed as the `onError` of a page's `watch*` call and to the `catch` of a forced refetch.
+- `router.replace` is used instead of `push`, so Back does not return to the dead page.
+- The navigation promise is deliberately not awaited (`void`, with an ESLint disable comment). Per the comment, vue-router reports a failed navigation through the router's error hook.
+- The `locale` param is stringified with `String(...)`.
+- Only known message keys are allowed in the `error-page.*` namespace, according to the docblock.

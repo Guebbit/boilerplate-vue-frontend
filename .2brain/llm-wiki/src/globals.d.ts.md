@@ -1,26 +1,22 @@
 ---
 source: src/globals.d.ts
-sha256: 45006b3512aaf244cccf79afa7013693d2ec7d94e77b69a386005c9096c2e90c
-signature: 45006b3512aaf244cccf79afa7013693d2ec7d94e77b69a386005c9096c2e90c
-generated_at: 2026-11-10T03:00:08.405937+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 45006b3512aaf244cccf79afa7013693d2ec7d94e77b69a386005c9096c2e90c
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T09:54:14.166248+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/globals.d.ts
 
 ## Purpose
-
-Ambient TypeScript declarations for constants that Vite's `define` option replaces with a literal at build time. Because these identifiers never exist at runtime, they must be declared globally here rather than imported.
+Ambient type declarations for globals that Vite's `define` option replaces with literal values at build time. These identifiers don't exist at runtime, so they are declared here for the type checker instead of being imported.
 
 ## Key elements
-
-- **`__APP_VERSION__: string`** — The package's own version (sourced from `package.json` at build time). Consumed by the Faro `appVersion` telemetry tag in `src/infrastructure/observability/config.ts`. Deliberately *not* a `VITE_*` environment variable so an operator cannot accidentally override it with a mismatched value.
+- `__APP_VERSION__: string` — this package's own version from `package.json`. Per the file's comment, it supplies the default Faro `appVersion` telemetry tag in `src/infrastructure/observability/config.ts`.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+None. This file has no graph neighbors.
 
 ## Notes
-
-- Vite `define` substitutes the identifier with a string literal during bundling; the `declare const` exists purely to satisfy the TypeScript compiler. Do not import this file.
-- The name intentionally avoids the `VITE_` prefix. Treat it as a build-time constant, not a configurable environment variable.
+- `__APP_VERSION__` is deliberately not a `VITE_*` env var. It must always match what was actually built, so an operator can't override it by accident.
+- The file contains only `declare const` declarations and no runtime code. The actual value is injected by the Vite `define` config, which is not shown here.

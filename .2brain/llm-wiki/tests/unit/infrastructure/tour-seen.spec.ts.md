@@ -1,37 +1,33 @@
 ---
 source: tests/unit/infrastructure/tour-seen.spec.ts
-sha256: 4acf3ad6daacf5135a2a677d856884cacdfde0d2f412a194a89252a96ba7eb86
-signature: 4acf3ad6daacf5135a2a677d856884cacdfde0d2f412a194a89252a96ba7eb86
-generated_at: 2026-11-10T08:04:17.413212+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:23:33.482404+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/tour-seen.spec.ts
 
 ## Purpose
-
-Unit tests (Vitest) for the `tour-seen` infrastructure module. They verify the key-generation scheme, the localStorage-backed "already seen" record (capping, deduplication, expiry), and that malformed or damaged stored data degrades gracefully rather than throwing.
+Vitest unit tests for `src/infrastructure/tour-seen.ts`, which records that a browser has already shown a given product tour. The tests pin down the record's behavior: keys are scoped by account, tour and version; everything lives in one `localStorage` record; the list is capped; the record expires after about six months; and a damaged record is harmless.
 
 ## Key elements
-
-- **`tourSeenKey` tests** — confirm the key is a function of account id, tour name, and version; confirm a missing account (guest) produces the literal `'guest:…'` prefix instead of an account id.
-- **`markTourSeen` / `hasSeenTour` tests** — cover:
-  - Per-key isolation (marking one key doesn't affect others).
-  - Version bump resets "seen" state.
-  - Adding a new key preserves existing ones; re-adding the same key doesn't duplicate.
-  - Cap enforcement: after 45 inserts the oldest key is evicted (capacity = 44).
-  - Corrupted JSON in `localStorage` (`'toursSeen'`) is read as empty; subsequent writes work.
-  - Structurally invalid records (non-array `keys`, missing `savedAt`, non-object root) are ignored without throwing.
-  - Six-month (≈ 183-day) expiry measured from the record's `savedAt`; a new write resets the clock for *all* existing keys.
-- **`beforeEach`** — clears `localStorage` before every test for isolation.
+- `beforeEach` — clears `localStorage` so each test starts clean.
+- `tourSeenKey` tests:
+  - Keys differ by account, tour name and version.
+  - A guest (`undefined` account) gets the key `guest:welcome:1`, never an account id.
+- `markTourSeen` / `hasSeenTour` tests:
+  - A marked key is remembered, and other accounts' keys are not.
+  - A bumped version counts as unseen, so the tour shows once more.
+  - Adding a key keeps earlier ones, and repeating a key adds no duplicate.
+  - Past the cap, the oldest keys are dropped. After 45 marks, `a:tour0:1` is gone and `a:tour44:1` remains.
+  - A malformed JSON record under the `toursSeen` key reads as empty rather than throwing. Marking afterwards works.
+  - A parameterized `it.each` ignores structurally invalid records: a non-record object, a record with no `savedAt`, and a record whose `keys` is not a list.
+  - Expiry: a record is forgotten six months after its last change (true at 182 days, false at 184 days), and a new `markTourSeen` restarts the clock.
 
 ## Relationships
-
-No graph neighbors are registered for this file.
+It imports only `hasSeenTour`, `markTourSeen` and `tourSeenKey` from the module under test, `src/infrastructure/tour-seen.ts` (imported as `@/infrastructure/tour-seen.ts`). It has no other graph neighbors.
 
 ## Notes
-
-- The expiry test uses a raw millisecond offset (e.g. `182 * day`, `184 * day`) rather than mocking `Date`/`Date.now`; the module under test must accept a `now` parameter for this to work.
-- The cap test hard-codes 45 iterations to assert a capacity of 44 — if the cap constant changes upstream, this test breaks.
-- The `localStorage` key name `'toursSeen'` is asserted directly in the "damaged record" and "malformed record" tests, coupling the spec to that exact storage key.
-- Guest keys use the literal `'guest'` string as the account segment; any change to that sentinel will break the `tourSeenKey` guest test.
+- The stored record has the shape `{ savedAt, keys }` under the `localStorage` key `toursSeen`.
+- Both `markTourSeen` and `hasSeenTour` take an optional "now" timestamp as a last argument (in ms). This makes the expiry tests deterministic without fake timers.
+- The invalid-record cases pass a "now" of `2`, so a record without a time is rejected on its shape, not merely treated as expired.
+- The exact cap value is not stated in the tests. They only show that 45 marks push out the first key.

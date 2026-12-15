@@ -1,31 +1,24 @@
 ---
 source: src/infrastructure/http/antibot.ts
-sha256: 2d8e6f776886de1668591b8c4e2b331ee09cc5d3130a9a230b2435e989d157b0
-signature: 643c72cb412f261a35420a2af8b3fe795b40f2bd81be310d0f538489fd1d597a
-generated_at: 2026-11-10T03:02:33.674636+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:56:07.870608+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/http/antibot.ts
 
 ## Purpose
-
-Front-end glue for the backend's `humanChallengeGate` (ALTCHA anti-bot flow). It exists because no domain module owns this "rung 3" concern, and `no-restricted-imports` forbids `.vue` components from importing `@api` directly—so the two calls `HumanCheck.vue` needs live here.
+Frontend helpers for forms that submit to a backend route protected by `humanChallengeGate`. Vue components import this module instead of `@api` directly (enforced by the `no-restricted-imports` lint rule). It attaches a solved human-challenge token to a request and detects the 403 that means the challenge failed. The module doc points to the paired backend's human-challenge middleware (`src/infrastructure/http/middlewares/human-challenge.ts` in that backend repo).
 
 ## Key elements
-
-- **`ANTIBOT_TOKEN_HEADER`** — the literal header name (`antibot-challenge-token`) the backend middleware reads on every gated request.
-- **`withAntibotToken(token, options?)`** — shallow-copies an axios config and injects the solved token into `headers`; returns the original options unchanged when `token` is `undefined`.
-- **`isAntibotVerificationFailed(error)`** — type-guard that checks whether the first structured error's code is `ERROR_CODES.ANTIBOT_VERIFICATION_FAILED`; the signal to render `HumanCheck` inline and let the visitor retry the same submit.
-- **`fetchAntibotConfig()`** — loads the public config and returns its `antibot` member (provider name, widget settings); throws if the config is unreadable.
-- **`fetchAntibotChallenge()`** — wraps `getAntibotChallenge()` to fetch a fresh ALTCHA challenge; only meaningful when the active provider is `altcha` (all others 404).
+- `withAntibotToken(token, options?)`: takes the token emitted by `HumanCheck` and merges it into the request's axios headers under `antibot-challenge-token`.
+  - If `token` is falsy (the provider is `none`, or the visitor has not solved the challenge yet), it returns `options` unchanged.
+  - Otherwise it returns a shallow copy of `options` with the header added next to any existing headers.
+- `isAntibotVerificationFailed(error)`: returns `true` when the first structured API error on a rejected value has the `ANTIBOT_VERIFICATION_FAILED` error code. Callers use it to render `HumanCheck` inline and let the visitor retry the same submit.
+- `ANTIBOT_TOKEN_HEADER` (not exported): the header name `humanChallengeGate` reads.
 
 ## Relationships
-
-- **`src/infrastructure/http/envelope.ts`** — imports `getFirstApiError` to extract the first structured error from an unknown rejection value, which `isAntibotVerificationFailed` then compares against the error-code constant.
+- `envelope.ts`: `isAntibotVerificationFailed` uses its `getFirstApiError` to pull the first structured error out of the caught value.
 
 ## Notes
-
-- The header-spread in `withAntibotToken` carries an `eslint-disable` for `@typescript-eslint/no-misused-spread`: AxiosHeaders' enumerable entries are intentionally copied via object spread, mirroring how `orvalMutator` merges headers.
-- `fetchAntibotChallenge` is a thin re-export of `@api`'s `getAntibotChallenge`; callers should check `fetchAntibotConfig` first to confirm the `altcha` provider is active before invoking it.
-- The paired backend middleware lives at `src/infrastructure/http/middlewares/human-challenge.ts`.
+- The header merge spreads `options?.headers`, which may be an `AxiosHeaders` instance. An ESLint disable for `no-misused-spread` covers this, and the comment says `orvalMutator` merges headers the same way.
+- Existing options such as `onUploadProgress` are preserved in the returned config.

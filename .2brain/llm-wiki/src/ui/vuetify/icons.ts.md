@@ -1,29 +1,30 @@
 ---
 source: src/ui/vuetify/icons.ts
-sha256: d3bf5be3738d32b7962a9c9c99f90bd0744c2f645b79cac6f28f103196804864
-signature: 403e83c0f2ae7c1c90a72c633346f5e4ae2d9c9e56eb3b182538c417abf1ad44
-generated_at: 2026-11-10T06:33:52.211920+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 54b385d78a94ed7752bc44f9350c37ed109a54d8c4e8c59780e6b6fc1674c643
+context_sha256: 0a1df6cc43422f30ff78adfe5322ac5ded5fb61fa62be1d02747e11e2604dc9b
+generated_at: 2026-12-14T11:34:28.549205+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/vuetify/icons.ts
 
 ## Purpose
-
-Wires **lucide-vue-next** into Vuetify as its icon system, providing the alias map Vuetify internals look up and the render function Vuetify calls to produce icon vnodes. This keeps the app on a single icon library (already used in views) and avoids adding the `@mdi/font` icon-font payload.
+Makes `lucide-vue-next` the icon system for Vuetify. It avoids shipping the `@mdi/font` icon-font payload and keeps the app on one icon library, the one already used in views. It exports an alias map for the icon names Vuetify components use internally, and an icon-set renderer that turns an icon into a vnode.
 
 ## Key elements
-
-- **`lucideAliases: IconAliases`** — Maps every internal icon name Vuetify components reference (e.g. `collapse`, `checkboxOn`, `sortAsc`, hotkey glyphs like `ctrl`/`alt`) to a specific `lucide-vue-next` component.
-- **`lucideIconSet: IconSet`** — The object Vuetify consumes as its icon set. Its single `component` function receives `IconProps`, reads `props.icon` (the resolved lucide component), and returns `h(component, { size: '1.25em', strokeWidth: 2 })`.
+- **`lucideAliases` (`IconAliases`)** maps Vuetify's internal icon names to lucide components. It has three groups of entries:
+  - Component chrome: `close`, `cancel`, `clear`, `delete` (all `X`), `checkboxOn/Off/Indeterminate`, `radioOn/Off`, `sortAsc/Desc`, `expand`, `dropdown`, `subgroup`, `prev`, `next`, `first`, `last`, `unfold`, `loading`, `rating*`, `treeviewCollapse/Expand`, `calendar`, `clock`, `eyeDropper`, `upload`, and others.
+  - Status icons: `success`, `info`, `warning` and `error` (the last two both use `CircleAlert`).
+  - Hotkey glyphs, commented in the source as being for `v-hotkey` and similar: `color`, `command`, `ctrl`, `space`, `shift`, `alt`, `enter`, `arrowup/down/left/right`, `backspace`.
+- **`lucideIconSet` (`IconSet`)** exposes a single `component(props: IconProps)` function.
+  - It checks that `props.icon` is a function, meaning a lucide functional component. If it isn't, it throws `TypeError('lucide set got a non-component icon')`.
+  - Otherwise it returns `h(props.icon, { size: '1.25em', strokeWidth: 2 })`. The size is relative to the surrounding text and is chosen to match Vuetify's default icon-font metrics.
 
 ## Relationships
-
-- **`src/ui/vuetify/index.ts`** — Imports `lucideAliases` and `lucideIconSet` and registers them in Vuetify's configuration (`icons: { aliases, set }`), making them available to every Vuetify component in the app.
+- `src/ui/vuetify/index.ts` is the neighboring module in the dependency graph. It is the Vuetify setup entry point that would consume `lucideAliases` and `lucideIconSet` to register the icon system.
 
 ## Notes
-
-- `size: '1.25em'` and `strokeWidth: 2` are deliberate: they match Vuetify's default icon-font metrics so lucide icons sit at the same visual weight as the rest of the UI.
-- Both `success` and `error` map to `CircleAlert`; there is no distinct "error" glyph in this set.
-- `ratingEmpty` and `ratingFull` both map to `Star` (full vs. empty is presumably handled by Vuetify's opacity/color, not by a different component).
-- Hotkey aliases (`ctrl`, `alt`, `space`, `enter`, etc.) exist solely for `v-hotkey`-style components; they are not used by standard Vuetify widgets.
+- String and array `IconValue`s are not supported. Because of the `TypeError` check, an icon given as a string (e.g. an `mdi-*` class) or an array fails at render time.
+- Views can pass lucide components directly to any `icon` prop. Those components go through `lucideIconSet.component` without needing an alias.
+- Several aliases share one component: `ctrl` and `collapse` both use `ChevronUp`, and `ratingEmpty` and `ratingFull` both use `Star`. Lucide components rendered through this set cannot be told apart by alias.
+- Size and stroke are hard-coded in the renderer, and callers cannot override them through this path.

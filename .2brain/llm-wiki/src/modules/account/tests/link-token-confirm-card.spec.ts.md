@@ -1,34 +1,41 @@
 ---
 source: src/modules/account/tests/link-token-confirm-card.spec.ts
-sha256: ecb03b8838e28bc5a73a4becabeaa21ea68d157fc2d6950fd2352988a7fd4610
-signature: 8d2290eceb6acaca36c417fac82fcb65de2cc931e64ece0b13a8c295a84bb04b
-generated_at: 2026-11-10T03:34:45.573168+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2253ce2bc673d3be1ba785382911635bcd3edda4851bca319e5d0974cec062d8
+context_sha256: 049c9e8c1a72ffce1f710a875b307690232ccc2f7b6769e3211597e95b386052
+generated_at: 2026-12-14T10:21:38.513958+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/link-token-confirm-card.spec.ts
 
 ## Purpose
-
-Vitest spec that exercises the shared `LinkTokenConfirmCard` behavior across three account pages (verify-email, email-change-undo, account-restore). It verifies that the token is prefilled from the `#token=` fragment, scrubbed from the URL on mount, spent exactly once on submit via the profile store, and that refusal keeps the form blocked in place with the appropriate error surface.
+Vitest spec that mounts the real verify-email, email-change-undo and account-restore pages, which all share `LinkTokenConfirmCard`. It checks that the token is read from the `#token=` URL fragment and scrubbed from the URL, that nothing is spent on mount, that a submit spends exactly that token and navigates to the page's own route, and that a refusal blocks the form in place.
 
 ## Key elements
-
-- **`mountPage(page, action)`** — Mounts a routed view with Pinia, Vuetify, i18n, and the real app router. Spies the named store action *before* mount (the view destructures it in `setup`) and spies `router.push` *after* mount (so the fragment scrub via `router.replace` still runs for real). Returns `{ wrapper, spend, navigate }`.
-- **`submit(wrapper)`** — Triggers `submit` on the page's `<form>` and calls `flushPromises()` to let the async chain settle.
-- **`router`** — A `createMemoryHistory` router wired with `collectModuleRoutes(enabledModules)` under a `/:locale` parent. Success assertions check the `push` call argument (route name), not an actual navigation.
-- **`beforeEach`** — Resets Pinia and loads the `en` locale.
-- **Test cases** — Cover: token prefill + URL scrub, spend-on-submit + redirect target, empty-token validation, store rejection blocks the form, undo page redirects to `Login`, account-restore tone (no `.v-alert`, no `bg-error` button), account-restore spend + `Login` redirect, field-specific 422 error rendered under the input, and fieldless refusal rendered as a card-level error.
+- `router`: a memory-history router with a `/:locale` parent route whose children come from `collectModuleRoutes(enabledModules)`. Success navigation resolves route names through it.
+- `mountPage(page, action)`: spies the named profile-store action (`confirmEmailVerification`, `undoEmailChange` or `restoreAccount`) with `mockResolvedValue(undefined)` before mounting. It then mounts the page with the router, vuetify and i18n plugins. After mounting, it spies `router.push`. It returns `{ wrapper, spend, navigate }`.
+- `submit(wrapper)`: triggers `submit` on the form and awaits `flushPromises`.
+- `beforeEach`: sets a fresh active Pinia and loads the `en` locale.
+- Test cases in `describe('LinkTokenConfirmCard')`:
+  - Verify-email prefills the token from the fragment, empties `router.currentRoute.value.hash`, and does not call the store on mount.
+  - Submit calls the store exactly once with `abc123` and pushes `{ name: 'Home' }`.
+  - An empty token shows a field message and sends nothing.
+  - A rejected `TOKEN_INVALID` problem renders `[data-test=verify-email-confirm-error]` and does not navigate.
+  - Email-change undo spends `undo1` and pushes `{ name: 'Login' }`.
+- Nested `describe('the account-restore page')`:
+  - The page uses the ordinary tone, with no `.v-alert` and no `bg-error` on the submit button.
+  - A submit spends `res1` and pushes `Login`.
+  - A 422 error naming the `token` field shows under the field, not in the alert.
+  - A 422 error with no field renders `[data-test=account-restore-error]`.
 
 ## Relationships
-
-- **`src/modules/account/stores/profile.ts`** — The `useAccountProfileStore` is the sole store dependency; each page's action (`confirmEmailVerification`, `undoEmailChange`, `restoreAccount`) is spied and mocked per test.
-- **`src/modules/account/views/VerifyEmailConfirm.vue`**, **`EmailChangeUndo.vue`**, **`AccountRestore.vue`** — The three pages mounted and asserted against.
-- **`tests/support/unit/fixtures.ts`** — Provides `aProblem(status, errors[])` to construct Problem+style rejection fixtures for the "refusal" and "field-specific error" cases.
-- **`tests/support/unit/wire-modules.ts`** — `wireModulesIntoCore()` is called at module scope to register enabled modules into the core registry so `collectModuleRoutes` produces real routes.
+- Mounts `src/modules/account/views/VerifyEmailConfirm.vue`, `src/modules/account/views/EmailChangeUndo.vue` and `src/modules/account/views/AccountRestore.vue` as the units under test.
+- Spies the store actions on `useAccountProfileStore` from `src/modules/account/stores/profile.ts`, so the store is never really called.
+- Calls `wireModulesIntoCore()` from `tests/support/unit/wire-modules.ts` at import time, which sets up the module wiring the router and pages rely on.
+- Uses `aProblem(status, errors)` from `tests/support/unit/fixtures.ts` to build the rejected API problem values.
 
 ## Notes
-
-- The store spy is attached **before** `mount` (the view destructures the action in `setup`), while the `router.push` spy is attached **after** mount. This ordering is intentional: it lets the fragment scrub (`router.replace`) execute for real while still intercepting the success redirect.
-- `router.push` is mocked to resolve `undefined`, so the success navigation is never actually performed; correctness is asserted purely on the spy's call arguments.
-- `wireModulesIntoCore()` runs once at import time, outside any test block, and has no explicit teardown in this file.
+- The store action must be spied before mount, because the views destructure it at setup.
+- `router.push` is spied only after mount so the fragment scrub (a `replace`) still runs for real. Tests assert the push target, not where the test router can actually go.
+- Success destinations differ by page: verify-email goes to `Home`, while email-change undo and account restore go to `Login`. The spec notes that restoring signs nobody in.
+- Account-restore separates field-level server errors (shown under the input) from errors that name no field (shown in the page's error block).

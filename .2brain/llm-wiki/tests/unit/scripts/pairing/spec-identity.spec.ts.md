@@ -1,34 +1,46 @@
 ---
 source: tests/unit/scripts/pairing/spec-identity.spec.ts
-sha256: a81f9787758e8f70a6c48a04e481d648e49bf81f156a3d247d4456917652e36f
-signature: 76cec61fa4e0467dc173ca2ad74b93a49342519fbd7084547135962fbde3cfa9
-generated_at: 2026-11-10T08:22:53.571895+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 3c825a5f32e3b15796612540be54d48fd99e8e6eb21eef094278e38777bcc802
+context_sha256: 1164ed973f19bdb0a974deadb0716e08b7ad84cfbc0983b87a6a1d9b9d21bb9f
+generated_at: 2026-12-14T12:40:58.300254+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/pairing/spec-identity.spec.ts
 
 ## Purpose
-
-Vitest suite that exercises the cross-repo contract-check logic in `scripts/pairing/spec-identity.ts` against synthetic temp-directory fixtures. It verifies that `compareSharedFiles` correctly identifies matches, drifts, and missing files between a frontend and a backend copy of shared spec files, and that `fingerprint` normalises YAML so formatting-only differences (quoting, key order, block-scalar chomping) do not produce false drift reports. It deliberately does **not** require the sibling checkout to be present.
+Unit tests for `scripts/pairing/spec-identity.ts`, the cross-repo contract check that compares shared files (OpenAPI/AsyncAPI specs, contract YAMLs, e2e TLS fixtures) between this frontend repo and its paired backend. The suite runs against synthetic temp-directory roots, so it works when the sibling checkout is absent, as on CI runners and standalone clones. The live check that both repos agree today is a separate spec-identity CI job, not this suite. The file mirrors the backend's copy of the test, apart from the YAML fingerprint section, which exists only in this repo.
 
 ## Key elements
-
-- **`makeRoot` / `root`** – helpers that create a temp directory tree from a path→content map; every root is registered and cleaned up in `afterAll`.
-- **`sharedFiles(role, suffix?)`** – builds a fixture map keyed by the role-specific path for every entry in `SHARED_FILES`, with contents indexed by array position (not by filename) so both sides agree on content despite differing paths.
-- **`sharedFilesWith` / `withoutFile`** – single-entry mutation helpers; they use computed keys to sidestep a naming-convention lint rule that rejects string-literal filenames like `'openapi.yaml'` as object keys.
-- **`describe('SHARED_FILES')`** – asserts the list is complete (8 files, both `openapi.yaml` and `asyncapi.yaml` present), has no duplicates, excludes regenerated artifacts, includes at least one cross-path pair, and that `siblingRole(THIS_REPO)` resolves to `'backend'`.
-- **`describe('compareSharedFiles')`** – covers: identical copies all match; cross-path pair matches across different filenames; one-sided edit reports `drift`; empty sibling reports `missing-there` (never throws); deleted local file reports `missing-here`; both-empty does not throw.
-- **`describe('fingerprint')`** – verifies that for non-YAML files `fingerprint` equals `hashFile`; for YAML it is invariant under quoting differences, map key reordering, and `|` vs `|-` chomping; that genuinely different content still differs; and that list order is preserved (not sorted like maps).
+- `makeRoot` / `root`: `makeRoot` builds a temp repo root from a `{ path: contents }` map. `root` wraps it and registers the directory for removal in `afterAll`.
+- `sharedFiles(role)`: builds fixture contents for every `SHARED_FILES` entry, using that role's path spelling. Contents are keyed by pair index (`shared-<index> contents`), so pairs with different paths on each side still match.
+- `forkedOpenApi`, `withoutFile`: fixture helpers for a forked OpenAPI file and for a side with one file removed.
+- `HERE` (`'frontend'`), `THERE` (`'backend'`), `CROSS_PATH` (the first pair whose backend and frontend paths differ), `OPENAPI`, `ASYNCAPI`: constants shared by the cases.
+- `describe('SHARED_FILES')`:
+  - `siblingRole(THIS_REPO)` is `'backend'`.
+  - The frontend paths are exactly eight files: `openapi.yaml`, `asyncapi.yaml`, the `contracts/*` YAMLs (`authorization-keys.generated`, `frontend-links`, `cookies`) and three `scripts/e2e/tls/webhook-sink-*.pem` files.
+  - A file the repo regenerates from one already in the list (a generated AsyncAPI TypeScript file under `contracts/`) is asserted to be excluded.
+  - At least one pair has differing paths.
+  - No frontend path is listed twice.
+- `describe('compareSharedFiles')`:
+  - Identical copies give `match` for every file, and `sharedFileProblems` is empty.
+  - A cross-path pair matches across its two names, with `siblingFile` set to the backend path.
+  - A one-sided edit yields exactly one `drift`.
+  - An empty sibling gives `missing-there` for every file with `theirs` undefined, and does not throw.
+  - A file deleted locally gives `missing-here`.
+  - Two empty roots do not throw.
+- `describe('fingerprint')`:
+  - A non-YAML file gets the same digest as `hashFile`.
+  - YAML documents agree despite different quoting, different map key order, or `|` versus `|-` chomping.
+  - YAML documents with different content still disagree.
+  - A further case, whose body is cut off in the source I was given, is about list ordering versus map ordering.
 
 ## Relationships
-
-- **`scripts/pairing/spec-identity.ts`** – the module under test. This spec imports `SHARED_FILES`, `THIS_REPO`, `siblingRole`, `compareSharedFiles`, `formatSharedFileProblems`, `hashFile`, `fingerprint`, `sharedFileProblems`, and the `RepoRole` type from it.
+- Imports from `scripts/pairing/spec-identity.ts`: `SHARED_FILES`, `THIS_REPO`, `siblingRole`, `compareSharedFiles`, `formatSharedFileProblems`, `hashFile`, `fingerprint`, `sharedFileProblems` and the `RepoRole` type. This is the only module under test.
+- `tests/unit/ui/use-theme-color-meta.spec.ts` is listed as a graph neighbor. The visible content shows no direct interaction with it.
 
 ## Notes
-
-- Fixtures are driven from `SHARED_FILES` rather than a hardcoded path list, so any file added to the contract is automatically covered by every test case without editing this file.
-- Contents in fixtures are keyed by **index**, not by filename, because the two repos use different paths for the same logical file (e.g. seed identities live at different locations). Keying by path would make every pair appear forked.
-- The live assertion that the two repos actually agree in production is a dedicated CI job (`spec-identity`), not this suite. This suite only proves the comparison logic and the YAML fingerprint are correct.
-- `OPENAPI` and `ASYNCAPI` are declared as constants (rather than inline literals) to avoid tripping the project's naming-convention lint rule on string-literal object keys.
-- The YAML-fingerprint section is frontend-only: the backend never compares two differently-serialised YAML dumps, so its mirror of this suite omits that block.
+- Fixtures are derived from `SHARED_FILES` rather than a hardcoded list. A file added to the check is automatically covered, and cannot be added without being covered.
+- Filenames like `'openapi.yaml'` are held in constants and used as computed keys to avoid tripping the naming-convention lint rule on literal object keys.
+- Status values seen in the tests: `match`, `drift`, `missing-there`, `missing-here`. A missing sibling checkout is reported, not thrown.
+- The YAML-normalisation cases come from real mismatches: the PHP backend's `symfony/yaml` quotes values that redocly leaves bare, and one backend's `info.description` differed only in a trailing newline.

@@ -1,43 +1,40 @@
 ---
 source: src/modules/webhooks/tests/webhook-edit-view.spec.ts
-sha256: 800a5c80e0eb231447cde402960041d33646145cf9b0dc04f03b8ec62107663f
-signature: 9dab4f51aa5f03e198e3c62117117edf68c2970df7111fcb5ce01b941fa8ee5a
-generated_at: 2026-11-10T06:16:44.734422+00:00
-model: ollama:qwen3.8:27b
+source_sha256: fa051a21d837e07750158a8f9b32dafed323756eab88cf0c488893200a7ddfe5
+context_sha256: c687cabe6c53a877367b347bbbebfbdc21eefd58d7733f6564d77f008fbc8995
+generated_at: 2026-12-14T11:23:47.374421+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/tests/webhook-edit-view.spec.ts
 
 ## Purpose
-
-Vitest spec that mounts the real `WebhookEdit` page against a memory-history router to verify the PATCH payload the form actually sends: `null` when the visitor clears the description, the key omitted when the field is untouched, and the 412-conflict recovery path. It deliberately does **not** test the page's own load (`watchSubscription`); that belongs to `store.spec.ts`.
+A Vitest suite that mounts the real `WebhookEdit` page against a real memory-history router and checks what the page sends to `updateSubscription`. It covers the PATCH rule that a cleared `description` must become `null` (an empty string is invalid) and that an untouched field is omitted. The record comes from the store's cache, seeded by hand. The page's own load (`watchSubscription`) is tested in `store.spec.ts`.
 
 ## Key elements
-
-- **`router`** – A `createMemoryHistory` router scoped to `collectModuleRoutes(enabledModules)`, mirroring the real app's route tree under `/:locale`.
-- **`V_SELECT_STUB`** – Minimal template stub replacing Vuetify's multi-select (same shape used in `webhook-create-view.spec.ts`); always emits `['order.paid']`.
-- **`SUBSCRIPTION`** – The single fixture record every test edits; carries a non-empty `description` and an `actions` object that disables the enable/disable toggle.
-- **`mountPage()`** – Seeds the store cache via `store.addSubscriptionRecord`, mocks `watchSubscription` / `fetchEventCatalog`, spies on `updateSubscription` and `fetchSubscription`, then mounts `WebhookEdit` with the router, Vuetify, and i18n plugins. Returns `{ wrapper, update, fetch }` for assertions.
-- **`beforeEach`** – Resets Pinia, clears `document.body`, loads the `en` locale, and navigates to `/en/webhooks/subscriptions/sub-1/edit`.
-- **Test cases** (four):
-  1. Cleared description → payload `description: null` (validated via `contractRequest`).
-  2. Untouched description → payload is `{}` (key absent).
-  3. 412 rejection → page shows reload button; clicking it calls `fetchSubscription(id, { forced: true })`.
-  4. No enabled-toggle in DOM; `enabled` never appears in the sent payload.
+- **`router`**: a memory-history router. It has one `/:locale` route with `RouterView` and the child routes from `collectModuleRoutes(enabledModules)`.
+- **`V_SELECT_STUB`**: replaces Vuetify's `VSelect` with a native multi-select. On change it emits `['note.published']`. The comment says it is the same stub `webhook-create-view.spec.ts` uses.
+- **`SUBSCRIPTION`**: the `WebhookSubscription` fixture (`sub-1`, description `"Orders feed"`) that every test loads and edits.
+- **`mountPage()`**: prepares the store and mounts the page.
+  - It seeds the store with `addSubscriptionRecord` and sets `selectedSubscriptionId`.
+  - It spies on `watchSubscription` and `fetchEventCatalog`, which are mocked.
+  - It spies on `updateSubscription` and `fetchSubscription`, which are also mocked.
+  - It mounts `WebhookEdit` with the router, Vuetify and i18n plugins and the select stub.
+  - It returns `{ wrapper, update, fetch }`.
+- **`beforeEach`**: sets up a fresh Pinia, clears `document.body`, loads the `en` locale, and navigates to `/en/webhooks/subscriptions/sub-1/edit`.
+- **Tests**
+  - Clearing the description sends `{ description: null }`.
+  - Leaving the field alone sends `{}`.
+  - A 412 response (`aProblem(412, …)`) is followed by a click on `[data-test=webhook-reload-latest]`, which calls `fetchSubscription(id, { forced: true })`.
+  - The page has no `webhook-enabled` switch, and the payload never has an `enabled` property.
 
 ## Relationships
-
-| Neighbor | Interaction |
-|---|---|
-| `src/modules/webhooks/views/WebhookEdit.vue` | The component under test; mounted directly. |
-| `src/modules/webhooks/store.ts` | Imports `useWebhooksStore`; seeds the cache, then spies on `updateSubscription`, `fetchSubscription`, `watchSubscription`, and `fetchEventCatalog`. |
-| `tests/support/unit/wire-modules.ts` | Calls `wireModulesIntoCore()` at module top-level so the router can resolve module routes. |
-| `tests/support/unit/fixtures.ts` | Imports `aProblem` to build the 412 error response. |
-| `tests/support/unit/orval-fixture-schema.ts` | Imports `contractRequest` to assert the outgoing body conforms to the `UpdateWebhookSubscriptionBody` OpenAPI schema rather than a plain deep-equal. |
+- `src/modules/webhooks/views/WebhookEdit.vue`: the component under test.
+- `src/modules/webhooks/store.ts`: supplies `useWebhooksStore`. The test seeds it and spies on `watchSubscription`, `fetchEventCatalog`, `updateSubscription` and `fetchSubscription`.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` runs at import time to wire the enabled modules into the core.
+- `tests/support/unit/fixtures.ts`: `aProblem` builds the 412 rejection.
+- `tests/support/unit/orval-fixture-schema.ts`: `contractRequest` checks the payload sent to `updateSubscription` against the generated `UpdateWebhookSubscriptionBody` schema (imported from `@api/schemas`) before the `toEqual` assertion.
 
 ## Notes
-
-- `wireModulesIntoCore()` runs once at import time (module scope), not inside a test or `beforeEach`.
-- The description-clearing test asserts the *absence* of an empty string via the schema-validated payload, catching a subtle bug where a controlled input could emit `''` instead of `null`.
-- `SUBSCRIPTION.actions` encodes which toolbar buttons the page renders; the "no enabled toggle" test relies on `actions.enable` / `actions.disable` being the sole gate.
-- The `VSelect` stub is intentionally dumb (always emits one value); it exists only so the form can submit without a real Vuetify select.
+- The tests return promise chains instead of using `async`/`await`.
+- `updateSubscription` is mocked, so the tests check the request payload only, not any HTTP behavior.

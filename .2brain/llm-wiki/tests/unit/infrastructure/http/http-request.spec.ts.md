@@ -1,35 +1,44 @@
 ---
 source: tests/unit/infrastructure/http/http-request.spec.ts
-sha256: 6443578761a61bee9c65b776c33ca65f5d5a5a3cebcf2954f51e87a8bcb108a2
-signature: 30c0ed30cfd9cc81b705bded40841d80021ec95eb84d44354a21281ac9610ffd
-generated_at: 2026-11-10T07:57:35.810352+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:19:15.375837+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/http-request.spec.ts
 
 ## Purpose
-
-Unit tests for the `onRequest` and `onRequestReject` axios interceptors exported by `src/infrastructure/http/index.ts`. They verify header-attachment logic (Authorization, Accept-Language, Analytics-Consent) and the `noteActivity` signal under various session states (token, cookie, anonymous) and consent states, ensuring the interceptor neither mis-authenticates nor mis-localizes requests.
+Unit tests for the request interceptors (`onRequest`, `onRequestReject`) in `src/infrastructure/http/interceptors.ts`. They check that every outgoing request gets the bearer token (via the session credential), the active language, and, where it applies, the `Analytics-Consent` header. The file's header comment says a failure of the token or language would cause silent, hard-to-notice breakage. The refresh-exclusion list is covered elsewhere, in `src/modules/<name>/tests/session-refresh.spec.ts`.
 
 ## Key elements
-
-- **`accessToken`, `cookieSession`, `hasSession`** — reactive refs/computed that mimic the session store, injected via a `pinia` `storeToRefs` mock.
-- **`noteActivity`** (`vi.fn`) — spy on the session store method; asserted to fire exactly once per *active* (non-passive) signed-in request.
-- **`analyticsConsentChoice` / `analyticsGuestConsentEnabled`** — mutable per-test values backing the mocked analytics-consent store, driving the `Analytics-Consent` header tests.
-- **`makeConfig(headers?)`** — factory that returns a minimal `InternalAxiosRequestConfig` stub via `asStub`, the only shape `onRequest` mutates.
-- **`describe('onRequest')`** — main suite: bearer-token presence/absence, empty-string token, Accept-Language always set, same-object return, Analytics-Consent gating (flag, consent state, signed-in exclusion).
-- **`describe('onRequest in cookie mode')`** — confirms no Authorization header and no Analytics-Consent when the session is cookie-only.
-- **`describe('onRequestReject')`** — single test asserting a setup-phase `AxiosError` is re-rejected unchanged.
-- **`vi.mock('@/i18n')`** — provides `getCurrentLocale` (returns `'it'`), `translate`, and `i18n.global.t`; required because `onRequestReject` calls `translate` before reaching refresh logic.
+- **Mocks** (set up before the dynamic `await import` of the interceptors):
+  - `@/infrastructure/session` is mocked with `useSessionStore` (returns a controllable `viewer`) and `sessionCredential` (returns the `registered` credential).
+  - `pinia`'s `storeToRefs` is mocked to return the `hasSession` ref.
+  - `@/infrastructure/analytics-consent.ts` (`src/infrastructure/analytics-consent.ts`) is mocked with a per-test `choice` and an enabled flag.
+  - `@/i18n` is mocked with locale `'it'` plus `translate` and `i18n`.
+- **`signIn(token)`**: registers a fake `SessionCredential` that holds a session. It writes `Authorization: Bearer <token>` unless the token is empty, which simulates cookie mode. Its `noteActivity` is a `vi.fn()`.
+- **`makeConfig(headers)`**: builds a stub `InternalAxiosRequestConfig` with `asStub`.
+- **`beforeEach`**: resets session, viewer, consent state and mocks.
+- **`describe('onRequest')`** covers:
+  - Activity counting: a signed-in request counts as the person acting, and one with `Session-Passive: true` does not.
+  - Bearer token attached when authenticated, and no `Authorization` header when anonymous or when the credential has no token.
+  - `Accept-Language` is always `'it'`, including for anonymous callers.
+  - The same config object is returned.
+  - `_askedBy` is stamped with the viewer id on first send, kept on a replay, and absent for a guest.
+  - `Analytics-Consent` matrix:
+    - `true` only for an anonymous caller with the flag on and consent granted.
+    - `false` when the caller denied, signed in or not, in either credential mode.
+    - Omitted when the flag is off or consent is unknown.
+    - Never `true` for a signed-in caller, even with a stale granted cookie.
+- **`describe('onRequest in cookie mode')`**: no `Authorization` header, and still no consent "yes" for a signed-in caller.
+- **`describe('onRequestReject')`**: a setup error is rejected untouched, with the same error object.
 
 ## Relationships
-
-- **`tests/support/stub.ts`** — imports `asStub`, a typed assertion helper used to cast a plain object to `InternalAxiosRequestConfig<unknown>` without weakening the type at the call site.
+- Imports `asStub` from `tests/support/stub.ts` to build partial config and error stubs.
+- Tests `src/infrastructure/http/interceptors.ts`, along with the session, analytics-consent and i18n modules it depends on, which are all mocked here.
+- `src/infrastructure/utils/logger.ts` and `tests/unit/app/forget-viewer-queries.spec.ts` are graph neighbors. This file does not import or reference either one.
 
 ## Notes
-
-- The refresh-exclusion list (which endpoints skip the token) is intentionally **not** tested here; it lives in `http-refresh.spec.ts` and exercises the real interceptor chain against MSW.
-- `onRequest` is imported via a top-level `await import(...)` *after* all `vi.mock` calls, so the mocks are guaranteed to be active before the module evaluates its interceptors.
-- The `pinia` mock spreads the real module (`importOriginal`) and overrides only `storeToRefs`, keeping the rest of Pinia's API intact for any transitive imports.
-- Test expectations encode backend contract details (e.g. the `Bearer ` space-prefix is parsed positionally by the API; a missing header is preferred over `Bearer undefined`).
+- The interceptors module is loaded with a top-level `await import(...)` after the `vi.mock` calls, so the mocks are in place first.
+- The `@/i18n` mock must provide `translate`, because `onResponseReject` uses it to build the 401 message and would throw without it.
+- Several tests carry inline comments that explain the reasoning. Two examples: the `Bearer ` prefix is required because the backend splits on a space, and the header must be absent rather than `Bearer undefined`.
+- Despite the file name `http-request.spec.ts`, it tests only the request side.

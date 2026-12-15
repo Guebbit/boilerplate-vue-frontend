@@ -1,29 +1,28 @@
 ---
 source: src/modules/account/views/AccountRestore.vue
-sha256: b77db70bf82a39e122edbc496d6afdab75e2528c3e03fe66789d340848813724
-signature: 86eeffb0588135b29dd35da7cb899e0cc27d3d866a07e7c53132e054d73b7950
-generated_at: 2026-11-10T03:45:11.184963+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b77db70bf82a39e122edbc496d6afdab75e2528c3e03fe66789d340848813724
+context_sha256: 8da61f41d11264e0757ca4fdca26079348df3f4cc64d47216970441a82d206da
+generated_at: 2026-12-14T10:33:06.767718+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/views/AccountRestore.vue
 
 ## Purpose
-Landing page for the "your account is scheduled for deletion" email link. The one-time token in the URL is the sole credential, so the route requires no auth guard and is accessible to a signed-out visitor. Submitting the form cancels the pending deletion and redirects to the login page.
+Public page that the "your account is scheduled for deletion" email links to. The one-time token in the link is the credential, so the route has no auth guard and works for signed-out visitors. The page renders a `LinkTokenConfirmCard` configured to cancel the pending account deletion.
 
 ## Key elements
-- **`name: 'AccountRestorePage'`** (default export) — Gives the SFC a stable name for devtools and `<KeepAlive>`, since `<script setup>` cannot declare one.
-- **`restoreAccount`** — Destructured from `useAccountProfileStore()`; the action that cancels the scheduled deletion when the token form is submitted.
-- **`copy`** — Object of i18n keys (`account-restore-page.*`) for intro, token label, submit button, validation error, and success message. Passed as a `:copy` prop to the card.
-- **`testIds`** — Object of `data-test` attribute values (`account-restore-token`, `-submit`, `-error`) for e2e selectors. Passed as `:test-ids` to the card.
-- **Template** — Single wrapper `<div id="account-restore-page">` containing one `<LinkTokenConfirmCard>` with `:spend="restoreAccount"` and `success-route="Login"`.
+- **Named script block**: a plain `<script>` exporting `{ name: 'AccountRestorePage' }`. It gives the SFC a stable name for devtools and `<KeepAlive>`, which `<script setup>` cannot declare.
+- **`restoreAccount`**: destructured from `useAccountProfileStore()`. It is passed to the card as the `spend` callback and cancels the deletion the emailed link was sent for.
+- **`copy`**: translation keys for this page, under the `account-restore-page.*` namespace: `intro`, `label`, `submit`, `tokenRequired` and `success`.
+- **`testIds`**: `data-test` hooks `account-restore-token`, `account-restore-submit` and `account-restore-error`.
+- **Template**: a `div#account-restore-page` wrapping `LinkTokenConfirmCard`. It passes `copy`, `test-ids`, `spend` (`restoreAccount`) and `success-route="Login"`.
 
 ## Relationships
-- **`src/modules/account/components/LinkTokenConfirmCard.vue`** — Imported and rendered as the sole child in the template. Receives `copy`, `test-ids`, `spend` (the store action), and `success-route`. This page is the "restore" (non-destructive) consumer of that shared card.
-- **`src/modules/account/stores/profile.ts`** — `useAccountProfileStore()` is called to obtain `restoreAccount`, which is forwarded to the card as the `:spend` callback.
-- **`src/modules/account/tests/link-token-confirm-card.spec.ts`** — Tests `LinkTokenConfirmCard` in isolation; relevant here because this page's behavior (token validation, error/success messaging) is largely delegated to that component.
+- **`src/modules/account/components/LinkTokenConfirmCard.vue`**: renders the whole form. This page only supplies its copy keys, test IDs, the spend action and the success route. The card is used in its ordinary, non-destructive tone.
+- **`src/modules/account/stores/profile.ts`**: `useAccountProfileStore` provides `restoreAccount`.
+- **`src/modules/account/tests/link-token-confirm-card.spec.ts`**: tests the card component. This page has no direct link to it beyond using the same card.
 
 ## Notes
-- The component is deliberately minimal: all form logic, validation, and success handling live in `LinkTokenConfirmCard`. This file only supplies the store action, i18n keys, and the `Login` success route.
-- `success-route="Login"` means the user is **not** signed in after a successful restore; they must authenticate separately.
-- The `id="account-restore-page"` on the root `<div>` is the page-level anchor used for routing/testing at the view level, distinct from the component-level `testIds`.
+- Restoring an account does not sign the user in, so success routes to `Login`.
+- The page has no logic of its own. Token validation and submit behaviour live in `LinkTokenConfirmCard`.

@@ -1,29 +1,23 @@
 ---
 source: src/modules/account/response-schemas.ts
-sha256: 558cce952fbc8dd434dc15960d32060c1dbca1f23be5fc736ebd8b1e3a745853
-signature: bd7f0da817c4248655953fee65ade57deef4716b74e1fa9a78295a4b3244cc03
-generated_at: 2026-11-10T03:25:04.604201+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T10:13:14.243453+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/response-schemas.ts
 
 ## Purpose
-
-Declares the response-envelope schemas for every REST endpoint owned by the `account` and `addresses` backend modules, so that contract validation can be toggled per-domain via the module manifest. It is the wiring point that turns "this module is loaded" into "these HTTP response shapes are validated."
+Declares the response-schema rows for the `account` backend module. Each row is a route-to-response-envelope schema mapping used for contract validation of the account endpoints this module calls. The rows come from the generated route table (`contracts/rest.generated/routes.ts`, built from `openapi.yaml`'s `x-module` stamps).
 
 ## Key elements
-
-- **`accountResponseSchemas: ResponseSchemaRoute[]`** — the sole export. Built by calling `routesForModules(schemas, ['account', 'addresses'])`, which resolves the OpenAPI-derived schema map for those two backend module stamps. The `addresses` stamp is included here because address-book screens have no dedicated frontend module of their own.
-- **`routesForModules`** (imported from `@/infrastructure/http/response-schema-map`) — the generic helper that filters the global schema registry down to the requested module stamps.
-- **`ResponseSchemaRoute`** (type, same origin) — the shape of one row in the response-schema table; its own docblock defines the two invariants every row must satisfy.
+- `accountResponseSchemas: ResponseSchemaRoute[]` is the module's only export. It is built with `routesForModules(schemas, ['account'])`, which selects every operation the generated table attributes to `account` and pairs it with its schema from `@api/schemas`.
 
 ## Relationships
-
-No graph neighbors are recorded for this file. Its imports (`@api/schemas`, `@/infrastructure/http/response-schema-map`) are upstream dependencies only.
+- Imports `routesForModules` and the `ResponseSchemaRoute` type from `@/infrastructure/http/response-schema-map`. That file's `ResponseSchemaRoute` docblock defines the two rules every row obeys. Its `SESSION_AND_BOOT_SCHEMA_NAMES` is what excludes the session boot-path schemas.
+- Imports all schemas from `@api/schemas` as a namespace and passes them to `routesForModules`.
+- Registered through the module manifest, per the source docblock. The manifest is not shown here.
 
 ## Notes
-
-- Session and boot-path HTTP calls are deliberately **excluded** from this list; they are handled separately via `SESSION_AND_BOOT_SCHEMA_NAMES` in `response-schema-map.ts`.
-- The file is purely declarative (a single const). Enabling the `account` domain in the manifest activates validation for every row; deleting the module folder disables it — no imperative registration logic lives here.
-- `addresses` is not a standalone frontend module; it is bundled into this file because the generated route table (`contracts/rest/routes.ts`, derived from `openapi.yaml`'s `x-module` stamps) assigns those routes to the `account` frontend surface.
+- Because the export is registered through the manifest, enabling the account domain turns its contract validation on, and deleting the module folder turns it off.
+- The four boot-path calls made by `src/infrastructure/session.ts` are deliberately excluded from this list. They are handled via `SESSION_AND_BOOT_SCHEMA_NAMES` in `response-schema-map.ts`.
+- The list is derived, not hand-written. Changes go through `openapi.yaml`'s `x-module` stamps and regeneration, not through this file.

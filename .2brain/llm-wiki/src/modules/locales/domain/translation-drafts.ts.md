@@ -1,30 +1,31 @@
 ---
 source: src/modules/locales/domain/translation-drafts.ts
-sha256: b2c1a65c3f9e2560f2e70349743a3eca1392b20a1dab671db60c5eeca7ebb2d9
-signature: aaceb2c9a635866da6e44a35b0cac7d502a8bd8b38d62ecd545b374adf2d5074
-generated_at: 2026-11-10T04:40:33.428753+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c4827cd4c05acdd27685eddff0e29196aa7bc5e8e14de1c66a55d780ce0a836b
+context_sha256: 81495dc18917919f50569e86dec982223499df707b1dea9e3a66bd8807226378
+generated_at: 2026-12-14T10:43:58.190531+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/domain/translation-drafts.ts
 
 ## Purpose
-
-Pures the entity-translations editor's in-memory draft state into the PATCH request body sent to `PATCH /locales/translations/{entityType}/{id}`. It exists so the view layer never has to know the wire format.
+Converts the entity-translations editor's in-memory drafts into the merge-patch body sent to the API when saving. It keeps the "blank means clear" and "removed tab means delete" rules in one place.
 
 ## Key elements
-
-- **`TranslationDrafts`** (type export) — `Record<string, Record<string, string> | null>`: one entry per open locale; the inner object maps field names to string values, or `null` signals the locale tab is marked for removal.
-- **`toUpdateEntityTranslationsBody`** (const export) — Converts a `TranslationDrafts` value into an `UpdateEntityTranslationsRequest`. For each locale it emits `{ fields: {…}, origin: TranslationOrigin.human }` (or `null` for removed locales). Blank field values (`''`) are mapped to `null` so the API interprets them as "clear" rather than "keep."
+- `TranslationDrafts` (type): `Record<string, Record<string, string> | null>`. Each key is a locale tag. The value is an object of field values to save, or `null` for a tab marked for removal.
+- `toUpdateEntityTranslationsBody(drafts)`: returns an `UpdateEntityTranslationsRequest`, the body for `PATCH /locales/translations/{entityType}/{id}`.
+  - A `null` draft stays `null`.
+  - Otherwise the locale becomes `{ fields, origin: TranslationOrigin.human }`.
+  - Within `fields`, an empty string `''` becomes `null`.
 
 ## Relationships
-
-- **`src/modules/locales/domain/index.ts`** — Barrel file; re-exports `TranslationDrafts` and `toUpdateEntityTranslationsBody` for consumers outside the domain folder.
-- **`src/modules/locales/tests/translation-drafts.spec.ts`** — Unit tests for `toUpdateEntityTranslationsBody`, covering blank-value → `null` mapping and removed-locale passthrough.
-- **`src/modules/locales/views/EntityTranslations.vue`** — The editor view that collects drafts in a reactive ref and calls `toUpdateEntityTranslationsBody` when the user saves.
+- `src/modules/locales/domain/enums.ts`: supplies `TranslationOrigin`. Every non-removed locale is stamped with its `human` member.
+- `src/modules/locales/domain/index.ts`: a neighbor in the dependency graph, presumably the domain barrel for this module. The file itself does not show the re-export.
+- `src/modules/locales/views/EntityTranslations.vue`: the editor view that holds the drafts, a consumer per the graph.
+- `src/modules/locales/tests/translation-drafts.spec.ts`: the spec for this module.
 
 ## Notes
-
-- Blank string fields are intentionally serialized as `null` (not omitted) because the API's merge-patch semantics treat a missing key as "leave unchanged" and an explicit `null` as "clear." Dropping a key would cause a cleared description to silently persist.
-- The `origin` field is hardcoded to `TranslationOrigin.human`; there is no code path in this file that produces a different origin.
-- The type `UpdateEntityTranslationsRequest` comes from the shared `@types` package, not from a local domain type — keep that in mind when the API contract changes.
+- Blank values are sent as `null` rather than omitted. The API merges the patch, so an omitted field would keep its stored value and a cleared description would come back.
+- Only `''` is treated as blank. Whitespace-only strings are sent unchanged.
+- The function is pure and does no validation.
+- The origin is always `human`, because the drafts come from manual editing.

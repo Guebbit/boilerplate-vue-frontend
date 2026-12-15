@@ -1,36 +1,35 @@
 ---
 source: scripts/docs/document-facts.ts
-sha256: e9d28e7f13f1c2f392ea76ef83c47da5b6866122ac63fa6b44f92260ca39d006
-signature: ac548034e78f74a70dc4baae0e90f96594c700a8e9c6704405b18d48e70a2230
-generated_at: 2026-11-10T02:30:32.598560+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 562d490d4cf6b5d371bf4ef36e1e7890e65cdbeb5fc4e1fb3241ab60f57e7407
+context_sha256: 106866f5a7364f0fe84ace06a3101260800a29c76dc93bc7d877661d4072cbef
+generated_at: 2026-12-14T09:33:47.579448+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/docs/document-facts.ts
 
 ## Purpose
-
-Pure text-based fact checks for documentation pages. Each exported function takes a page's markdown (and a set of known names) and reports claims that do not hold — without touching the filesystem or git tree. This separation keeps every rule a plain, fixture-drivable function, distinct from the file-path sweep in `check-references.ts`.
+Pure, text-in/findings-out checks for facts a docs page states about `package.json` and the generated API contract. It needs no git tree, only a page's markdown and lists of known names, so each rule is a plain function that a spec can drive with fixtures. The caller supplies pages and name sets and reports the findings.
 
 ## Key elements
-
-- **`DocumentPage`** / **`PackageFacts`** / **`FactFinding`** — input/output shapes shared by all checks.
-- **`npmScriptsCited(text)`** — extracts distinct `npm run <name>` citations (inline or fenced) from a page.
-- **`missingScripts(pages, known)`** — flags cited script names absent from the `known` set (which covers both frontend and backend repos).
-- **`listedPackages(text)`** — reads package names from the "Packages" column of a markdown dependency table (second cell, backtick spans only).
-- **`staleListings(page, installed)`** — flags listed packages not present in the installed dependency set.
-- **`fencedContractImports(text)`** — extracts `{ from, name }` pairs for named imports from `@api` / `@api/schemas` inside code fences; strips `type` markers and `as` aliases.
-- **`unknownContractImports(pages, exportsOf)`** — flags imported names that the corresponding contract does not export.
-- **`exportedNames(source)`** — reads exported symbol names from a generated (orval) TypeScript file via a column-zero `export <kind> Name` pattern.
+- `DocumentPage` (`{ path, text }`) and `FactFinding` (`{ page, problem }`): the input and output shapes shared by every check.
+- `npmScriptsCited(text)`: distinct `npm run <name>` script names in a page, inline or fenced. A trailing `--` argument list is not part of the name.
+- `missingScripts(pages, known)`: findings for cited scripts absent from the `known` set.
+- `listedPackages(text)`: package names from code spans in the second cell of markdown table rows. Only `vue` or `@scope/name`-shaped spans count.
+- `staleListings(page, installed)`: findings for listed packages that are not in the `installed` set.
+- `fencedContractImports(text)`: `{ from, name }` for each name imported from `@api` or `@api/schemas` inside code fences. It drops `type` markers and `as` aliases.
+- `unknownContractImports(pages, exportsOf)`: findings for imported names that the contract does not export. `exportsOf` is a record of export-name sets keyed by specifier.
+- `exportedNames(source)`: reads a generated TS file by regex and returns names from `export [declare] const|function|type|interface|enum|class Name` at line start.
+- `missingFrontMatter(pages)`: requires a leading `---` block with a `type` from `concept`, `task`, `reference` or `troubleshooting`. It also requires `audience` to be a non-empty list drawn from `staff`, `owner`, `developer`, `architect`, `operator` or `anyone`. `docs/index.md` is exempt.
 
 ## Relationships
-
-- **`scripts/docs/check-references.ts`** — The orchestrator. It loads pages, assembles the `known` script set, the installed dependency set, and the contract export map, then calls the functions above and aggregates the resulting `FactFinding[]` into its report.
-- **`tests/unit/scripts/document-facts.spec.ts`** — Unit spec that drives each pure function with fixture text and expected `FactFinding` output.
+- `scripts/docs/check-references.ts`: the consumer. Its header names it as the supplier of pages, files, and known-name sets, and as the reporter of the findings returned here.
+- `tests/unit/scripts/document-facts.spec.ts`: the unit spec for these functions, driven by fixtures.
+- `scripts/lighthouse/evaluate.ts`: linked in the dependency graph. Nothing in this file shows a direct interaction.
+- Depends on the `yaml` package (`parse`) for front-matter.
 
 ## Notes
-
-- `listedPackages` intentionally reads only the **second table cell** and only backtick spans, so prose elsewhere on the page cannot be mistaken for a listing.
-- `npmScriptsCited` accepts `[\w.:-]+` in the name (dots, hyphens, colons) and deduplicates; a trailing `--` argument list is not part of the captured name.
-- `exportedNames` relies on orval's output convention (top-level `export <kind> Name` at column zero). It will miss barrel re-exports (`export * from …`) or non-conforming formats.
-- `fencedContractImports` matches single-quoted specifiers (`'@api'` / `'@api/schemas'`); double-quoted imports in fences will not be caught.
+- `exportedNames` assumes orval's output style (plain `export <kind> Name` at column zero). Exports written any other way would be missed, and imports of them would be flagged as unknown.
+- `unknownContractImports` indexes `exportsOf[from]` directly. The record must have entries for both `@api` and `@api/schemas`.
+- `listedPackages` reads only the second cell of each table row (`line.split('|', 3)[2]`), so prose or other columns cannot count as a package listing.
+- In front-matter, a block that parses to a non-mapping counts as `{}`, so it reports missing `type` and `audience`. A page with no block gets a single "no front-matter block" finding.

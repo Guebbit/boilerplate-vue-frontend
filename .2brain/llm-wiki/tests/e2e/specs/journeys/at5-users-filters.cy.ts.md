@@ -1,36 +1,40 @@
 ---
 source: tests/e2e/specs/journeys/at5-users-filters.cy.ts
-sha256: a2989c5e115d48646d279099b1a16fe34dbe33f8f694dfac243e2f8541bc03cb
-signature: 7b7e731a8970ec47606a8ab2d2dfa1ac1ca5a1246ba13b215f04cffb820fb740
-generated_at: 2026-11-10T06:52:21.361786+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 0949eaed5091d32d00290931ccb03362669af2a6aff1469df5098a8277e9b0bd
+context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
+generated_at: 2026-12-14T11:48:51.359829+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/at5-users-filters.cy.ts
 
 ## Purpose
-
-E2E journey test (AT5) that verifies every filter on the Users list page—email, ID, active/inactive, free-text, and deleted—narrows the table to the expected rows, and that "reset" restores the full list. It relies on two seeded users as witnesses: a normal customer (appears under its own email filter) and a banned account named `marcus` (appears only under "Inactive").
+Cypress end-to-end journey "AT5 · Users list filters". It checks that, on the admin Users list, the email, id, active, text and deleted filters each narrow the list to the matching rows, and that "reset" restores the full list. The seeded customer (looked up through `cy.accountOf('user')`) is the witness. The file header says the banned `marcus` account is another witness, one that appears only under "Inactive". The spec itself never references `marcus`.
 
 ## Key elements
-
-- **`UserLike`** – minimal `{ id: string }` shape used to type the API search response.
-- **`beforeEach`** – restores the DB, logs in as `admin`, visits `/en/users`, and waits for the network to settle before each test.
-- **`it('email, active, deleted and text narrow the list…')`** – the sole test case. It:
-  1. Looks up the seeded customer's ID via `cy.apiAs('admin', 'POST', '/users/search', { email })`.
-  2. Asserts each filter (email, ID, Active/Inactive, free-text, Deleted-only) in sequence, resetting between them.
-  3. Uses the banned `marcus` account implicitly: the "Inactive" filter must return a non-empty list that excludes the customer, while "Active" + the customer's ID returns exactly one row.
+- `// requires-module: account, users` — header comment declaring the modules this spec needs.
+- `UserLike` — local interface covering only the `id` field the story reads from API results.
+- `describe('AT5 · Users list filters')` — the suite. Its `beforeEach` does the following:
+  - visits `/en`;
+  - calls `cy.restore()`;
+  - logs in with `cy.loginAs('admin')`;
+  - starts `cy.trackNetwork()`;
+  - opens `/en/users`;
+  - waits with `cy.settleNetwork()`.
+- The single `it` runs these steps in order:
+  1. Gets the customer's email, then resolves their id by calling `cy.apiAs('admin', 'POST', '/users/search', { email })`.
+  2. Captures the unfiltered listing with `listedIds()`.
+  3. **email**: the list equals `[customerId]`. After reset it equals the original listing.
+  4. **id**: the list equals `[customerId]`, then reset.
+  5. **inactive**: with "Inactive" selected, the list excludes the customer and has at least one row. Combined with the id filter, "Active" gives `[customerId]` and "Inactive" gives `[]`.
+  6. **text**: using the email's local part, the result includes the customer and is shorter than the full list.
+  7. **deleted**: with "Deleted only", there are no `row-deleted` rows and the customer is absent.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** – source of the three helpers imported at the top:
-  - `listedIds()` – returns the array of `data-test=list-row` IDs currently visible.
-  - `submitSearch()` – clicks the search/apply button on the filter form.
-  - `resetSearch()` – clears all filters and restores the unfiltered list.
+- Imports `listedIds`, `resetSearch` and `submitSearch` from `tests/support/e2e/steps.ts`. These helpers read the ids of listed rows, submit the filter form and reset the filters.
+- Also relies on custom Cypress commands defined elsewhere (`restore`, `loginAs`, `trackNetwork`, `settleNetwork`, `accountOf`, `apiAs`, `step`, `pickOption`). Their definitions are not shown in this file.
 
 ## Notes
-
-- The `// requires-module: account, users` header comment signals that the seed data in `account` and `users` modules must be present; the test depends on `cy.accountOf('user')` and on `marcus` being in a "banned"/inactive state.
-- The free-text filter is expected to match the **local part** of the email (before `@`), not the full address.
-- The "Inactive" assertion deliberately checks `have.length.greaterThan 0` rather than looking for a specific ID, because the seeded list is paginated at ten rows and `marcus` is not guaranteed to land on page one.
-- The "Deleted only" filter is expected to return **zero** rows in the default seed (no soft-deleted users), which is an intentional negative check.
+- The list shows ten rows per page. The inactive check therefore pins the customer with the id filter instead of expecting them on page one (see the in-file comment).
+- Elements are targeted through `data-test` attributes: `filter-email`, `filter-id`, `filter-text`, `filter-active`, `filter-deleted`, `list-row` and `row-deleted`.
+- The deleted-filter check assumes the seed data has no soft-deleted users.

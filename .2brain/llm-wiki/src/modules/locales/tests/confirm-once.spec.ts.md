@@ -1,38 +1,33 @@
 ---
 source: src/modules/locales/tests/confirm-once.spec.ts
-sha256: 3258cee79ba440948f4c2b11430481ff7710774277af13921e4ac64dd3119caf
-signature: 02db559f7f09a6f15fcf50e06816855a6c530da86a47918b6c13a27b32d1fd2e
-generated_at: 2026-11-10T04:42:05.751373+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 55d56adb763be97dbbfaf4aa3b9b3ca3c86f4c86523926bc98a6b9fb96bb91c4
+context_sha256: 3d1999f6173dda749c4d6434d458fed6d833918f3d1dba3d2c07e99435b41929
+generated_at: 2026-12-14T10:45:25.689114+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/tests/confirm-once.spec.ts
 
 ## Purpose
-
-Verifies that the locale-admin delete buttons (language list and entry list) are idempotent under a rapid double-click: a second press arriving before the first confirmation resolves must neither re-open the dialog nor fire a second delete request. The file exists to guard against accidental double-deletion in the two Vuetify views.
+A Vitest spec verifying that the locale admin delete buttons guard against double presses. When a delete button is clicked twice before the first confirmation resolves, the confirmation dialog must be shown only once and the deletion must run only once. It covers both the languages list and the entries list.
 
 ## Key elements
-
-- **`describe('a double press on a locale delete')`** — top-level suite; contains two tests that each mount a view, double-click the delete button via `Promise.all([trigger('click'), trigger('click')])`, then assert `confirm` and the actual delete call each happened exactly once.
-- **`deletes a language once`** — mounts `LocalesList`, spies on `store.removeLanguage` and `useDialogStore().confirm`, clicks `[data-test=row-delete]` twice, expects one confirmation and one removal.
-- **`deletes an entry once`** — pushes the router to `/en/locales/es`, mounts `LocaleEntries`, clicks `[data-test=entry-delete]` twice, then filters `orvalMutator` calls for `DELETE` to assert only one wire request.
-- **`vi.mock('@/infrastructure/http', …)`** — replaces `orvalMutator` with a function that looks up the `responses` record by `"METHOD /url"` and wraps the result in `parseOrvalFixture`.
-- **`responses`** — maps the two expected endpoints (`GET /locales/es/entries`, `DELETE …/entries/locale-entry-1`) to their fixture payloads.
-- **`SPANISH`** — a single `Language` object injected into the store's state so the views render a deletable row.
-- **`router`** — a real Vue Router with `createMemoryHistory` and `collectModuleRoutes(enabledModules)` so in-view links resolve.
-- **`wireModulesIntoCore()`** — called once at module top-level (not in `beforeEach`) to register module wiring before any test runs.
+- `ENTRY`: fixture for one locale entry (`es`, app `demo-fe`, key `generic.search`).
+- `SPANISH`: a `Language` fixture with `actions.delete: true`, used as the language to delete.
+- `responses`: map of `METHOD /url` to canned payloads for the mocked transport. It includes entries, language, messages, and the `DELETE` entry endpoint.
+- `vi.mock('@/infrastructure/http')`: replaces `orvalMutator` with a mock that returns `parseOrvalFixture(method, url, responses[...])`.
+- `router`: a memory-history router whose `/:locale` route has the real module routes (`collectModuleRoutes(enabledModules)`) as children, so links in the views resolve.
+- `beforeEach`: sets a fresh Pinia, clears the `orvalMutator` mock, and awaits `loadLocale('en')`.
+- Test "deletes a language once": mounts `LocalesList`, with the store's `fetchLanguages`, `fetchApps` and `removeLanguage` and the dialog's `confirm` (resolving `true`) spied and mocked. It clicks `[data-test=row-delete]` twice at once and expects one `confirm` call and one `removeLanguage` call.
+- Test "deletes an entry once": navigates to `/en/locales/es` and mounts `LocaleEntries`. It clicks `[data-test=entry-delete]` twice and expects one `confirm` call and exactly one `DELETE` call on `orvalMutator`.
 
 ## Relationships
-
-- **`src/modules/locales/store.ts`** — `useLocalesStore` is imported and spied on (`fetchLanguages`, `fetchApps`, `removeLanguage`); its reactive state is set directly to drive view rendering.
-- **`src/modules/locales/views/LocalesList.vue`** — mounted in the language-delete test; the `[data-test=row-delete]` button is the click target.
-- **`src/modules/locales/views/LocaleEntries.vue`** — mounted in the entry-delete test; the `[data-test=entry-delete]` button is the click target.
-- **`tests/support/unit/orval-fixture-schema.ts`** — `parseOrvalFixture` is called inside the `orvalMutator` mock to shape/validate the resolved payload per method+URL.
-- **`tests/support/unit/wire-modules.ts`** — `wireModulesIntoCore` is invoked at import time to wire module registries so `collectModuleRoutes` and the stores work in the test environment.
+- `src/modules/locales/store.ts`: `useLocalesStore` is seeded (`capabilities = [SPANISH]`) and has methods spied on.
+- `src/modules/locales/views/LocalesList.vue` and `src/modules/locales/views/LocaleEntries.vue`: the components under test, located through the `row-delete` and `entry-delete` test ids.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called at import time to register the modules.
+- `tests/support/unit/orval-fixture-schema.ts`: `parseOrvalFixture` validates and shapes the mocked HTTP responses.
+- Other imports: the dialog store, i18n, Vuetify and the module registry.
 
 ## Notes
-
-- The "double press" is simulated by firing two `click` events inside a single `Promise.all`, i.e. both arrive before any microtask can resolve the first confirmation. This is an intentional race-window test, not a sequential double-click.
-- `wireModulesIntoCore()` runs at module scope, *before* `beforeEach` resets Pinia. If module wiring ever becomes stateful across tests, this ordering will matter.
-- The entry-delete test inspects the raw `orvalMutator` call log (filtered to `DELETE`) rather than spying on a store method, because the entry removal path goes straight through the HTTP layer without a dedicated store action.
+- The language test mocks `removeLanguage` on the store. The entry test lets the real store call run and counts `DELETE` calls on the mocked transport.
+- Both clicks are fired concurrently via `Promise.all`, which simulates a second press before the first confirmation answer.

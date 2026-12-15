@@ -1,31 +1,41 @@
 ---
 source: tests/e2e/specs/journeys/ac4-my-laptop-was-stolen.cy.ts
-sha256: 1ec4f5c1a318706a2e2515dd3cc1295d14299eb3dcf629472c7cf5c7f900c863
-signature: 1ec4f5c1a318706a2e2515dd3cc1295d14299eb3dcf629472c7cf5c7f900c863
-generated_at: 2026-11-10T06:48:22.970090+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5645136b79585222c726838f6011b3c67942b415f956d6f93e606f7d9c4a406d
+context_sha256: 5674bf93be168d45eabc78afb8bb056938dca1e2d28fc0deeaf859c431d04319
+generated_at: 2026-12-14T11:46:40.670894+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/ac4-my-laptop-was-stolen.cy.ts
 
 ## Purpose
-
-End-to-end acceptance test for AC4 ("My laptop was stolen"). Verifies three session-revocation flows: logging out everywhere from one device invalidates the other, a stolen tab's session is killed immediately (401 on refresh / cleared cookie), and revoking the current session logs the tab out cleanly.
+A Cypress end-to-end journey spec for scenario AC4, "My laptop was stolen". It checks that "log out everywhere" (or revoking a session) ends the other sessions, cuts the stolen tab's access token at once through the session epoch, and cleanly logs out the current tab. It is tagged `// requires-module: account`.
 
 ## Key elements
-
-- **`describe('AC4 · My laptop was stolen')`** — top-level suite; `beforeEach` visits `/en` and calls `cy.restore()` to reset fixtures.
-- **Test 1: "logging out everywhere from this tab ends the other device"** — UI-driven: clicks the logout-everywhere button and confirm dialog, then asserts `refreshDevice` returns 401 and the current tab is redirected to `/login`.
-- **Test 2: "the stolen device is cut at once and cannot renew its session"** — API-driven: calls `requestAsDevice(owner, 'DELETE', '/account/sessions')`, then asserts the local tab's next navigation either gets a 401 refresh (jwt mode) or loses the `__Host-session` cookie (cookie mode), and lands on the login page with a `continue` redirect.
-- **Test 3: "revoking the current session logs this tab out cleanly"** — clicks the revoke button on the current session item, asserts the nav shows the login link, the session cookie is gone, and a protected page redirects to `/login`.
+- **Two-device model**: Cypress has only one browser, so the page acts as one device. `loginDevice('user')` makes a real login that keeps its own refresh cookie, and that stands in for the second device.
+- **Test 1, "logging out everywhere from this tab ends the other device"**:
+  - Logs in on the tab and as a second device.
+  - On `/en/profile`, expects two `session-item` entries and one `session-current`.
+  - Checks that the other device's refresh returns 200.
+  - Clicks `sessions-logout-everywhere` and confirms in the dialog.
+  - Checks that the other device's refresh now returns 401.
+  - Checks that visiting `/en/profile` again redirects to `/login`.
+- **Test 2, "the stolen device is cut at once and cannot renew its session"**:
+  - The tab plays the stolen laptop.
+  - The owner's device calls `DELETE /account/sessions` through `requestAsDevice` and gets 204.
+  - The tab's next menu navigation to the profile page is refused.
+  - In `jwt` session mode, it waits for `POST **/account/refresh` and expects 401.
+  - In `cookie` mode, it waits for `#login-page`, then asserts that the `__Host-session` cookie is cleared.
+  - The tab shows "Your session has expired" and lands on `/login` with a `continue` parameter. The user menu is gone.
+- **Test 3, "revoking the current session logs this tab out cleanly"**:
+  - Clicks revoke on the current session item.
+  - Expects the login link to show and the `__Host-session` cookie to be gone.
+  - Checks that a protected page redirects to login.
 
 ## Relationships
-
-- **`tests/support/e2e/harness.ts`** — supplies the three helpers used to simulate a second browser: `loginDevice` (performs a real login and returns a device handle with its own refresh cookie), `refreshDevice` (issues a refresh call for that device), and `requestAsDevice` (issues an arbitrary HTTP call as that device).
+Imports `loginDevice`, `refreshDevice` and `requestAsDevice` from `tests/support/e2e/harness.ts`. These provide the second-device login, its refresh call, and authenticated API requests as that device.
 
 ## Notes
-
-- A second browser is not available in the test runner, so "two devices" are emulated: the Cypress page is one device; `loginDevice` stands in for the other.
-- Test 2 branches on `cy.env(['sessionMode'])`: in `jwt` mode the refresh POST returns 401; in `cookie` mode the session cookie is simply absent. Assertions differ accordingly.
-- The `requires-module: account` directive at the top of the file gates execution to environments where the account feature is enabled.
-- `cy.step(...)` calls are pure annotations (no assertions); they structure the test narrative for readability in reports.
+- The refresh behavior depends on the session mode. Only `jwt` mode attempts a renewal first. A `cookie` session has nothing to renew.
+- `cy.getCookie` does not retry, so the cookie assertion runs only after the login page has appeared.
+- Each test starts with `cy.visit('/en')` followed by `cy.restore()`.

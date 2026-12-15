@@ -1,30 +1,30 @@
 ---
 source: src/modules/users/tests/routes.spec.ts
-sha256: 08708725a51e991c090c73431c13af33add2f0a525fce1da8b3e54db0da331b5
-signature: 80ba74e07580eb1dd5344a530f266c81581b1ea72219e98615c81971bac7651d
-generated_at: 2026-11-10T06:06:46.215972+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8146117b9856a0c5dee7ec9635b3b508c0b6e1845714d08e3b2424074fca65d8
+context_sha256: 1aa824bd65dc04abe3cf51aee015a5faebe2080e0d1a44f465e8f30be74459bc
+generated_at: 2026-12-14T11:14:47.118632+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/tests/routes.spec.ts
 
 ## Purpose
-
-Pins the `meta.access` and `meta.can` values declared on every users route, verifying them by route name against the module's raw route records (not a resolved router). Its job is to catch a route that silently loses its access declaration—making it indistinguishable from a public route—by asserting each expected value explicitly rather than deriving it.
+A Vitest spec that pins the `meta.access` and `meta.can` declared on every route in the users module. A route that silently loses `meta.access` looks the same as a public one, so the expected values are written out explicitly rather than derived. The spec checks that the declarations exist. The router spec covers whether enforcement is actually attached.
 
 ## Key elements
-
-- **`byName(name: string): RouteRecordRaw | undefined`** — Lookup helper that finds a route record by its `name` property within the imported `routes` array.
-- **`describe('users route access')`** — Top-level suite. Contains an `it.each` table covering four routes (`UsersList`, `UserCreate`, `UserTarget`, `UserEdit`) asserting the expected `meta.access` string and `meta.can` tuple (`[action, subject]`) for each.
-- **Completeness test** (`'declares no route this file does not know about'`) — Asserts the sorted list of all route names matches the four known names, catching any new route added without an access decision.
+- `byName(name)`: a helper that finds a route record by `name` in the module's exported `routes` array. It returns `undefined` if no route has that name.
+- `users route access` / `it.each` table: for each route it checks that the record exists, that `meta.access` equals the expected value, and that `meta.can` equals `[action, subject]`.
+  - `UsersList`: `auth`, `read User`
+  - `UserCreate`: `auth`, `create User`
+  - `UserTarget`: `auth`, `read User`
+  - `UserEdit`: `auth`, `update User`
+- `declares no route this file does not know about`: compares the sorted list of route names against the four names above. A new route fails the test until someone decides its access.
 
 ## Relationships
-
-- **`src/modules/users/routes.ts`** — The sole subject under test. This spec imports its default export (the route array) and reads `name`, `meta.access`, and `meta.can` from each record. No mocking or router instance is involved.
+- Imports the default export of `../routes` (`src/modules/users/routes.ts`) and tests its raw `RouteRecordRaw[]` records directly. It does not use a resolved router, so it needs no locale prefix and no other app code.
+- Imports only the `RouteRecordRaw` type from `vue-router`, and `describe`, `expect` and `it` from `vitest`.
 
 ## Notes
-
-- This file proves declarations are *there*; a separate router spec (not in this directory) proves enforcement is *attached*. The two are complementary.
-- Every expected value is written out literally (not derived from the source) so that a missing or changed declaration fails the test visibly.
-- The completeness check means adding a new route to `routes.ts` without updating this table will break CI—intentional, to force an access decision.
-- Operates on the raw array of route records; no locale prefix, app bootstrap, or router instance is required.
+- The file sits in the module's own `tests` folder because the access rules are facts about the users domain (see `docs/understand/modules.md`).
+- When you add or rename a route, update both the `it.each` table and the name list in the last test.
+- The `action ? [action, subject] : undefined` branch in the `meta.can` assertion is never exercised. Every row currently supplies an action.

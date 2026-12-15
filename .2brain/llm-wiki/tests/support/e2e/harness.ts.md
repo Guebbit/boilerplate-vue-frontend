@@ -1,50 +1,43 @@
 ---
 source: tests/support/e2e/harness.ts
-sha256: 515f759c1d1eef6fdc00c36807d9fe0aede20cd5c8d5f8db97e1871bbf13c4ca
-signature: ca9dbd37518794b4b43bd741e5048f1353fd474eced8f0d8fb02909d5a1ed143
-generated_at: 2026-11-10T07:30:43.627264+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 318afcdaac8b417f0375dbc6815e7dae5e57fea0a589fae00ecbccaee0d9fb77
+context_sha256: 7ed5a35e2398966c1d903b5f3d876abd01a638e2915adba2e84c9f9fbf79aa52
+generated_at: 2026-12-14T11:57:20.778853+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/e2e/harness.ts
 
 ## Purpose
-
-Typed helper functions that let E2E specs drive the Node-side test harness — a second browser device, unauthenticated or API-key calls, payment-webhook delivery, webhook capture, TOTP generation, and simulated multi-tab sessions. Each function wraps a `cy.task` call (registered in `cypress.config.ts`) and returns a `Cypress.Chainable` with a concrete return type so specs stay fully typed without learning the task names.
+Typed wrappers around the Cypress harness's Node-side tasks (`cy.task`). They let specs act as a second device, call the API with an API key or no credential, read the webhook receiver, compute TOTP codes, and simulate another browser tab. The logic lives in `scripts/e2e/`. The tasks are registered in `cypress.config.ts`. These are plain functions, not Cypress commands, so each one has a typed return value (e.g. `loginDevice('user').then((device) => …)`).
 
 ## Key elements
-
-- **`skipUnlessSessionMode(context, mode)`** – Skips the current test via Mocha `context.skip()` unless `cy.env('sessionMode')` matches the given `SessionMode`. Requires the spec to be a regular `function` so `this` is the Mocha context.
-- **`loginDevice(role)` / `loginDeviceWith(email, password, totpSecret?)`** – Perform a server-side login that returns a `Device` object (token + cookie) without touching the page's own session cookie. `loginDevice` resolves credentials from the seeded role via `cy.accountOf`.
-- **`refreshDevice(device)`** – Calls the device's refresh endpoint (`POST /account/refresh` in JWT mode, `GET /account` in cookie mode). A 401 is a valid assertion target, not a test failure.
-- **`requestAsDevice(device, method, path, body?)`** – Single API call using the device's bearer token. Non-2xx statuses are returned, not thrown.
-- **`requestWithKey(credential, method, path, body?)`** – API-key (`sk_…`) call from Node, so no browser cookie is attached. Internally delegates to `requestAsDevice` with a synthetic device.
-- **`requestAsGuest(method, path)`** – Credential-less call; returns the HTTP status number.
-- **`postPaymentWebhook(event, timestamp?)`** – Signs a `PaymentWebhookEvent` and POSTs it to `/payments/webhook/fake`. Returns the backend's HTTP status.
-- **`webhookSink.clear()` / `.requests()`** – Demo-profile-only sink controls: reset captured requests and list them with `signatureValid` already computed.
-- **`forgetWebhooks()`** – Clears the demo sink or is a no-op on the live `webhook-tester` (which keeps per-session history).
-- **`webhooksReceived(subscriptionUrl)`** – Returns captured webhooks for one subscription. Branches on `cy.env('liveProfile')`: live reads from `webhook-tester` by session key; demo filters the sink by URL pathname.
-- **`signatureVerifies(received, secret)`** – Checks whether any `v1,` entry in the signature header matches the given `whsec_…` secret (supports rotation rings).
-- **`totpCodeFor(secret, stepsFromNow?)`** – Generates the TOTP code for a base32 secret at the given 30-second step offset. The backend accepts each step only once, so enrolment confirms at step 0 and subsequent codes must advance.
-- **`otherTab.post(message)` / `.signIn(role)`** – Simulates a second browser tab via `BroadcastChannel('session')`. `signIn` performs a real `POST /account/login` (cookies land in the shared jar) then posts a `{ type: 'login' }` message so the app re-reads the session without a reload.
-- **`failRefundsOf(orderId, reason)`** – Demo-only: steers all refunds for an order to fail with the given provider code, or passes them through when `reason` is `null`. Asserts a 204.
-- **Type re-exports** – `Device`, `DeviceResponse`, `SessionMode`, `PaymentWebhookDispute`, `PaymentWebhookEvent`, `SinkRequest`, `ReceivedWebhook` are re-exported so specs import them from this single module.
+- `skipUnlessSessionMode(context, mode)`: skips the running test unless `E2E_SESSION_MODE` (read through `cy.env(['sessionMode'])`) matches `mode`. The spec must be a regular `function` so it has a Mocha context.
+- `loginDeviceWith(email, password, totpSecret?)`: server-side login as a second device, using the `deviceLogin` task. It works for accounts the seed doesn't know.
+- `loginDevice(role = 'user')`: the same login for a seeded account, resolved through `cy.accountOf(role)`.
+- `refreshDevice(device)`: renews the device's session with the `deviceRefresh` task. In `jwt` mode this is `POST /account/refresh`. In `cookie` mode it is `GET /account`. A 401 is an answer, not a failure.
+- `requestAsDevice(device, method, path, body?)`: an API call with the device's bearer token. It uses the `deviceRequest` task and returns a `DeviceResponse`.
+- `requestWithKey(credential, method, path, body?)`: a call with an `sk_…` API key. It is built on `requestAsDevice` with a synthetic `jwt` device.
+- `requestAsGuest(method, path)`: a call with no credential, using the `guestApi` task. It yields only the status code.
+- `webhookSink.clear()` / `.requests()`: control the demo-profile sink (`webhookSinkClear`, `webhookSinkRequests`). It returns requests oldest first, each with `signatureValid`.
+- `forgetWebhooks()`: clears the sink on demo. On live it does nothing, because `webhook-tester` keeps its history.
+- `webhooksReceived(subscriptionUrl)`: returns the captured webhooks for one subscription on either profile. On live it calls the `webhookTesterRequests` task. On demo it filters sink requests by the URL's pathname.
+- `signatureVerifies(received, secret)`: calls the `webhookSignatureValid` task. Any matching `v1,` entry is enough.
+- `totpCodeFor(secret, stepsFromNow = 0)`: calls the `totpCode` task to get the code for a TOTP secret.
+- `otherTab.post(message)` / `.signIn(role)`: simulate another tab on the page's `session` `BroadcastChannel`. `signIn` logs in with `cy.request` so the cookies land in the shared browser jar, then posts a `login` message.
+- Re-exports the `Device`, `DeviceResponse`, `SessionMode`, `SinkRequest` and `ReceivedWebhook` types.
 
 ## Relationships
-
-- **`scripts/e2e/device-session.ts`** – Provides the `deviceLogin`, `deviceRefresh`, `deviceRequest` task implementations and the `Device`/`DeviceResponse`/`SessionMode` types.
-- **`scripts/e2e/payment-webhook.ts`** – Provides the `postPaymentWebhook` task logic and the `PaymentWebhookEvent`/`PaymentWebhookDispute` types.
-- **`scripts/e2e/webhook-sink.ts`** – Provides the demo sink (`webhookSinkClear`, `webhookSinkRequests`) and the `SinkRequest` type.
-- **`scripts/e2e/webhook-tester.ts`** – Provides the live receiver (`webhookTesterRequests`, `webhookSignatureValid`) and the `ReceivedWebhook` type.
-- **`tests/e2e/specs/harness.cy.ts`** – Exercises the harness helpers directly as a smoke test of the task wiring.
-- **`src/modules/account/tests/e2e/auth.cy.ts`**, **`src/modules/account/tests/e2e/profile.cy.ts`** – Account-module E2E specs that import these helpers (e.g. `loginDevice`, `otherTab`) to drive multi-device and multi-tab scenarios.
-- **`tests/e2e/specs/journeys/ac2-authenticator-app.cy.ts`**, **`ac4-my-laptop-was-stolen.cy.ts`**, **`ac12-my-privacy-choices-stick.cy.ts`**, **`ac13-my-password-start-to-finish.cy.ts`**, **`ac14-my-details-and-my-picture.cy.ts`**, **`ac17-copied-session-cookie.cy.ts`**, **`ac21-it-was-not-me.cy.ts`**, **`ac25-what-i-agreed-to.cy.ts`** – Journey specs that import the helpers (`loginDevice`, `requestAsDevice`, `webhooksReceived`, `skipUnlessSessionMode`, `failRefundsOf`, etc.) to script their respective end-to-end flows.
+- Imports types from `scripts/e2e/device-session.ts` (`Device`, `DeviceResponse`, `SessionMode`), `scripts/e2e/webhook-sink.ts` (`SinkRequest`) and `scripts/e2e/webhook-tester.ts` (`ReceivedWebhook`), and re-exports them. Those modules hold the logic behind the tasks.
+- Imports `E2ERole` from `../scenario-description`.
+- It is used by the specs in the neighbor list:
+  - `tests/e2e/specs/harness.cy.ts`.
+  - The journey specs `ac2`, `ac4`, `ac13`, `ac14`, `ac17`, `ac21`, `ac25`, `at10` and `at11`.
+  - The module specs `src/modules/account/tests/e2e/auth.cy.ts` and `profile.cy.ts`.
 
 ## Notes
-
-- All helpers are **plain functions returning `Cypress.Chainable<T>`**, not registered `cy` commands. Call them as `harness.loginDevice('user').then(…)`, not `cy.loginDevice(…)`.
-- A non-2xx HTTP response from `refreshDevice`, `requestAsDevice`, `requestWithKey`, or `requestAsGuest` is a **valid answer** the spec asserts against — it does not throw.
-- `webhookSink` is **demo-profile only**; guard with `cy.skipUnlessDemo()`. The `forgetWebhooks` / `webhooksReceived` helpers branch on `cy.env('liveProfile')` to transparently switch between the sink and the `webhook-tester`.
-- `otherTab` creates a **second** `BroadcastChannel` instance on the same `'session'` name. A `BroadcastChannel` never receives its own posts, so the app's instance (module-private) hears the message but the helper's instance does not.
-- `requestWithKey` reuses `requestAsDevice` under the hood by constructing a synthetic `{ mode: 'jwt', token: credential, cookie: '' }` device.
-- TOTP is **step-sensitive**: the backend rejects a repeated step, so consecutive codes must use increasing `stepsFromNow` values.
+- A non-2xx response is returned as data, not thrown, so specs can assert on refusals.
+- `webhookSink` is demo-only. Open the test with `cy.skipUnlessDemo()`. The live profile is detected through `cy.env(['liveProfile'])`.
+- The backend accepts each TOTP step only once. The code that confirms an enrolment is step 0, and later codes must use a larger `stepsFromNow`.
+- Device calls run from Node, so the page's own cookies and session are untouched. `otherTab.signIn` is the exception: it deliberately shares the browser's cookie jar.
+- `otherTab` creates a second `BroadcastChannel` in the same page, because a channel never hears its own posts and the app's instance is module-private.

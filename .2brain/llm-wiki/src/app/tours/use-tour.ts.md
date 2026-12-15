@@ -1,31 +1,33 @@
 ---
 source: src/app/tours/use-tour.ts
-sha256: f2495a782b3ee814c5bbfcf0abd5eaca54586a0dad5f53996b26576952a5f8b0
-signature: e8db07ac7f083b64ec86d5c7ca32ac946db857946e4e2c1932650d5a55a57b0c
-generated_at: 2026-11-10T02:57:44.551094+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:53:24.903276+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/tours/use-tour.ts
 
 ## Purpose
-
-The single integration point for the `driver.js` library. It exposes a `useTour()` composable that assembles, translates, and displays a tour identified by catalogue id—lazily loading driver.js and its stylesheet on first use so neither joins the boot bundle. It also handles anchor-waiting, seen-state tracking per account and tour version, and a single-active-tour guard.
+The single place that touches driver.js. It exposes a `useTour()` composable whose `startTour(id)` builds a tour's steps (dropping anchors not on screen), translates them, shows them, and records the tour as seen. driver.js and its stylesheet are dynamically imported on first use, so they stay out of the boot bundle. Further docs: `docs/understand/tours.md`.
 
 ## Key elements
+- `isAnchorVisible(target)`: exported. Looks up the `data-tour` anchor in the DOM and returns `true` if it exists and `checkVisibility()` passes. Where `checkVisibility` is unavailable (older engines, jsdom), being in the DOM is enough.
+- `useTour()`: exported composable returning `{ startTour, hasSeen }`. It uses `useI18n()` for `t` and `useSessionStore()` for the viewer.
+  - `hasSeen(tourId)`: `true` only for a known tour whose seen key (account id + tour id + tour version) is already recorded.
+  - `startTour(tourId)`: resolves `true` if a tour opened, `false` otherwise.
+  - Internal helpers:
+    - `seenKeyOf`: builds the seen key.
+    - `driveSteps`: maps visible catalogue steps to driver.js `DriveStep`s with translated title and description.
+    - `whenAnchored`: polls every `ANCHOR_POLL_MS` (100 ms) for up to `ANCHOR_WAIT_MS` (5000 ms) until at least one step has a visible anchor.
+- Module-level `active`: holds the currently shown tour (or a placeholder while waiting), so only one tour runs at a time.
 
-- **`isAnchorVisible(target)`** – Exposed helper. Returns `true` when the step's DOM element exists *and* is visually painted (uses `checkVisibility` when available, falls back to mere DOM presence for older engines / jsdom).
-- **`useTour()`** – The composable entry point. Binds the current i18n translator and session store, then returns:
-  - **`startTour(tourId)`** – Validates (tours enabled, known id, no tour already open), polls up to 5 s for at least one anchor to appear, dynamically imports `driver.js` + its CSS, records the tour as seen *on open* (not close), instantiates and drives the tour. Returns `false` (resolves, no throw) when any guard fails.
-  - **`hasSeen(tourId)`** – Checks localStorage (via `hasSeenTour`) with a key that includes the viewer id and the tour's version.
-- **`ANCHOR_POLL_MS` / `ANCHOR_WAIT_MS`** – Constants: 100 ms poll interval, 5 000 ms deadline before giving up on anchors silently.
-- **`active`** – Module-level singleton guard ensuring only one tour is open at a time. Set during the anchor-wait phase so a same-tick second request is dropped.
-- **`seenKeyOf(tourId)`** – Builds the persistence key from `session.viewer?.id`, the tour id, and `TOURS[tourId].version`.
+## Relationships
+This file has no graph neighbors, so there are no tracked file-level interactions. It does import from other modules (the tour catalogue, seen-state, runtime-config and session modules, plus `vue-i18n` and a lazily loaded `driver.js`), but none of these are recorded as dependency-graph neighbors.
 
 ## Notes
-
-- Seen-state is written **on open**, not on close. A page reload mid-tour will not re-trigger the tour.
-- The `active` guard is set *before* the anchor-poll begins, so two calls in the same tick (e.g. auto-open + `?tour=` param) won't stack.
-- `progressText` mixes driver.js template tokens (`{{current}}`, `{{total}}`) with a vue-i18n translation because vue-i18n cannot interpolate driver.js placeholders.
-- If no anchor ever appears within 5 s, `startTour` resolves `false` silently—no user-visible error.
-- The file is intentionally the sole driver.js consumer; other files should import from here (or from `catalogue.ts`) rather than from driver.js directly.
+- `startTour` resolves `false` without showing anything when tours are disabled, the id is unknown, another tour is open or pending, or no anchor appears within 5 s. In the timeout case the tour is dropped silently.
+- `active` is set before the anchor wait, so a second request in the same tick (the auto-open and a `?tour=` together) is dropped.
+- The tour is marked seen when it opens, not when it closes. This is deliberate: a reload mid-tour must not bring it straight back.
+- The documented intent is that finishing, skipping or pressing Esc all count as seen. The code achieves this because it marks the tour seen on open.
+- The progress text passes `'{{current}}'` and `'{{total}}'` as literal arguments to `t`, so driver.js can substitute them itself.
+- Any error in the chain clears `active` and is rethrown to the caller.
+- `active` is only cleared on a failure or an empty-steps result. This file never resets it when a tour closes. `active?.isActive()` is how a closed driver.js tour stops blocking the next one.

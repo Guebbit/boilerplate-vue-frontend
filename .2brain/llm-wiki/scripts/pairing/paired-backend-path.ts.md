@@ -1,39 +1,38 @@
 ---
 source: scripts/pairing/paired-backend-path.ts
-sha256: 78ef5291b8fbb02da7914d0bda2046f09f18d60810f1db1084db8e0d4bc3f804
-signature: 70de04bda5e847cbf0f1670a61c0e6d7fd813f00513403c4e31755726279b63c
-generated_at: 2026-11-10T02:46:51.302338+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a29d331f48481b7b733203fbb4b2a2efaca7e477e825ca7718152c794e26a9f2
+context_sha256: f314304e96c9900948ffe8c2b971186c0405149f1d25ffec544643a07cd4944e
+generated_at: 2026-12-14T09:46:28.425123+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/pairing/paired-backend-path.ts
 
 ## Purpose
-
-Centralizes how this repo locates and drives its paired backend checkout: resolving the backend's absolute path, the command to reset its database between live specs, the command to boot its demo profile, and the ceiling on concurrent demo backends. It exists so that every caller (Cypress config, shard runner, demo runner, spec-identity checker) derives the same answer from the same precedence rules and can never silently point at different backends.
+Single source of truth for how this frontend repo locates and drives its paired backend checkout. It resolves the backend path and reads the env-configured commands for resetting the live backend and booting the demo backend, so every caller agrees on which backend is meant. `npm run` does not load `.env`, so this file reads it itself.
 
 ## Key elements
-
-- **`DEFAULT_BACKEND_PATH`** (`../boilerplate-node-backend`) — fallback sibling-checkout location used when neither the environment nor `.env` overrides it.
-- **`backendPathFromEnvironmentFile()`** (internal) — reads `BACKEND_PATH` from `./.env` via `node:util` `parseEnv`; returns `undefined` when the file is absent.
-- **`resolveBackendPath()`** — returns the absolute backend path. Precedence: `process.env.BACKEND_PATH` → `.env` `BACKEND_PATH` → `DEFAULT_BACKEND_PATH`. Empty strings are treated as unset.
-- **`LIVE_SCENARIO_FILE`** (`reports/e2e/scenario.json`) — where the live-profile reset writes its seed description and where `cy.scenario()` reads it back.
-- **`resolveLiveResetCommand()`** — resolves the `LIVE_RESET_COMMAND` env var, substituting `{backend}` and `{describeTo}` placeholders; returns `undefined` if unset.
-- **`resolveBackendDemoCommand()`** — resolves `BACKEND_DEMO_COMMAND` into a `readonly string[]` argv (split on whitespace, no shell); returns `undefined` if unset.
-- **`resolveBackendDemoShardLimit()`** — reads `BACKEND_DEMO_SHARD_LIMIT` as a positive integer; returns `undefined` for any non-positive-integer or unset value.
+- `DEFAULT_BACKEND_PATH` — `'../boilerplate-node-backend'`, the sibling-checkout default (the repository name).
+- `resolveBackendPath()` — returns an absolute path. First non-empty value wins: `process.env.BACKEND_PATH`, then `BACKEND_PATH` from the `.env` file in the working directory, then the default.
+- `LIVE_SCENARIO_FILE` — absolute path of the scenario JSON under `reports/e2e/`. The live reset writes the seeded-scenario JSON there and `cy.scenario()` reads it back.
+- `resolveLiveResetCommand()` — returns `LIVE_RESET_COMMAND` with `{backend}` and `{describeTo}` substituted, or `undefined` if unset or empty. When it is `undefined`, the live profile does not reset between specs.
+- `resolveBackendDemoCommand()` — returns `BACKEND_DEMO_COMMAND` with `{backend}` substituted and split on whitespace into an argv array, or `undefined` if unset or empty.
+- `resolveBackendDemoShardLimit()` — returns `BACKEND_DEMO_SHARD_LIMIT` as a positive integer, or `undefined` (no ceiling) for unset or invalid values.
+- `backendPathFromEnvironmentFile()` (private) — reads `BACKEND_PATH` from the `.env` file via `parseEnv`, only if the file exists.
 
 ## Relationships
-
-- **`cypress.config.ts`** — calls `resolveBackendPath()` to build the `npm --prefix …` argument passed to the backend for the reset step, and consumes `resolveLiveResetCommand()` for the reset command.
-- **`scripts/pairing/check-spec-identity.ts`** — calls `resolveBackendPath()` to locate the backend checkout whose spec files it compares against.
-- **`scripts/demo/run-backend.ts`** — calls `resolveBackendDemoCommand()` to obtain the argv for spawning the paired backend's demo profile.
-- **`scripts/e2e/run-shards.ts`** — calls `resolveBackendDemoShardLimit()` to cap the number of concurrent demo backends it launches.
-- **`scripts/docs/check-references.ts`** — validates that documentation references to this module's exports remain accurate.
-- **`tests/unit/scripts/pairing/paired-backend-path.spec.ts`** — unit-tests the resolution logic, placeholder substitution, and empty-string handling.
+- `cypress.config.ts` — uses the shared default and the reset command for the `npm --prefix ...` reset command run behind the restore step.
+- `scripts/pairing/check-spec-identity.ts` — shares the backend path with Cypress, so the two cannot disagree about which backend they mean.
+- `scripts/demo/run-backend.ts` — the code behind `npm run backend:demo`. It boots the backend from the demo command.
+- `scripts/e2e/run-shards.ts` — the shard-limit value caps how many demo backends can run at once.
+- `tests/unit/scripts/pairing/paired-backend-path.spec.ts` — unit tests for this module.
+- `scripts/docs/check-references.ts` — a graph neighbor. No interaction is visible from this file's content.
 
 ## Notes
-
-- **Empty string ≠ set.** Every `.env` copied from `.env-example` defines variables with empty values. The code deliberately uses `||` (falsy check) rather than `??` so that `''` falls through to the next source. A bare `??` would resolve `path.resolve(cwd, '')` to the repo's own root, producing a confusing "backend missing" instead of "backend not configured."
-- **No shell in the demo command.** `resolveBackendDemoCommand()` splits on whitespace and returns an argv array. Callers spawn the process directly (`stdio: 'inherit'`, kill-by-signal); an intervening shell would absorb the signal instead of the server.
-- **`parseEnv` over `loadEnvFile`.** The module reads only `BACKEND_PATH` from `.env` so that no other variables leak into the environment of whatever child process is spawned next.
-- **Backend-agnostic by design.** Nothing here inspects *which* backend is on the other end. All backend-specific commands arrive through `.env` variables, keeping pairing rules out of this repo's source.
+- Empty values count as unset throughout. `.env-example` declares `BACKEND_PATH =` with no value, so `??` would resolve to the repo's own root and the sibling check would compare the frontend against itself.
+- `parseEnv` is used instead of `process.loadEnvFile()`, so nothing is merged into the environment of spawned processes.
+- A missing `.env` is normal (CI has none). It is checked with `existsSync`, not caught.
+- The demo command is split on whitespace instead of being run through a shell. A shell would receive the kill signal instead of the server it wrapped.
+- The reset and demo commands are deliberately not hardcoded. The Node and PHP backends use different runners (npm script vs `composer`), and both spellings live in `.env-example`.
+- `{backend}` and `{describeTo}` are substituted with function replacers, so special replacement patterns in a path are not interpreted.
+- `LIVE_SCENARIO_FILE` resolves against the cwd at import time.

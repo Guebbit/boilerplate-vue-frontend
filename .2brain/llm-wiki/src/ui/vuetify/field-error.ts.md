@@ -1,30 +1,25 @@
 ---
 source: src/ui/vuetify/field-error.ts
-sha256: 180c53642a6d0f3f35a8571b6bcbcb231a4733295bd72e3bffdbe3c746006025
-signature: 833be4589f6e42b3b0da76b77ac7fb7e0f97b204e4d236f99e8504c56c04d1ba
-generated_at: 2026-11-10T06:33:45.043714+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 180c53642a6d0f3f35a8571b6bcbcb231a4733295bd72e3bffdbe3c746006025
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T11:34:15.941307+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/vuetify/field-error.ts
 
 ## Purpose
-
-Provides a single helper that converts a field's error messages into the two props Vuetify (and assistive tech) need: the visible `error-messages` and the `aria-invalid` attribute. Centralizing this avoids repeating the same two-key object literal on every form field.
+Provides a single helper that binds a form field's error state in two ways at once. It sets Vuetify's `error-messages`, which is the visible message. It also sets `aria-invalid`, which screen readers announce and which the form toolkit's `revealErrors()` looks for when it focuses the first invalid field. Spread the result onto a field with `v-bind`.
 
 ## Key elements
-
-- **`fieldErrorProps(errors)`** — Accepts `string | readonly string[] | undefined`. Returns `{ 'error-messages', 'aria-invalid' }`:
-  - `'error-messages'` — the errors array (or `[]` when undefined).
-  - `'aria-invalid'` — `'true'` only when at least one message exists; otherwise `undefined` (attribute omitted).
-- Designed to be spread with `v-bind` on a Vuetify form-field component.
+- `fieldErrorProps(errors)` takes a string, a readonly string array, or `undefined`. It returns an object with two keys:
+  - `'error-messages'` is `errors ?? []`, so a missing value becomes an empty array.
+  - `'aria-invalid'` is `'true'` when `errors` is truthy and has a non-zero `length`. Otherwise it is `undefined`.
 
 ## Relationships
-
-No dependency-graph neighbors. The file is a leaf utility with no imports; it is consumed by whichever form-field components choose to bind its output.
+The graph lists no neighbors. The file has no imports. The only outside tie in the source is a comment saying that `revealErrors()` in the form toolkit relies on the `aria-invalid` attribute.
 
 ## Notes
-
-- `aria-invalid` is set to the string `'true'`, not a boolean, matching the ARIA attribute contract (any non-empty string value means "true").
-- An empty string `''` passed as `errors` is treated as **invalid** because `errors.length > 0` is false but the truthiness check `errors &&` passes — however, since `''` has length 0, `aria-invalid` will be `undefined`. In practice callers should pass `[]` or `undefined` for the valid case.
-- The return type pins `aria-invalid` to `'true' | undefined`; it is never the string `'false'`, which is the correct ARIA pattern (absence of the attribute means valid).
+- `aria-invalid` is `undefined`, not `'false'`, for valid fields. Under Vue's usual attribute handling, the attribute is then left off rather than rendered as `false`.
+- An empty string counts as no error, because its `length` is 0.
+- A list of strings counts as invalid whenever it is non-empty. The function does not check whether the strings themselves are empty.

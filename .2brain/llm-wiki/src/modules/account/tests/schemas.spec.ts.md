@@ -1,33 +1,28 @@
 ---
 source: src/modules/account/tests/schemas.spec.ts
-sha256: 18a1a403e4a786bc899fca2be3bf9a0f137e8a2747496e188f2112ee4a1bc521
-signature: 5346885534a6ff025183a0034b9f50970e520b24d57f35f7c0fb9b4345ae68ff
-generated_at: 2026-11-10T03:41:23.185471+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a176c41224bf923b02bb191c7194995e29e783e16bc499246b50c6b4a0007852
+context_sha256: 84a29143c4d41374fb48954b77878ef22f16add7e0ea0f8bda70e51d97fe54f7
+generated_at: 2026-12-14T10:29:06.101186+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/schemas.spec.ts
 
 ## Purpose
-
-Vitest spec that pins the validation boundaries of the account-module Zod schemas. It asserts that each string field accepts exactly its contractual maximum (and rejects one character more) and that required fields reject empty strings, keeping the test suite in lockstep with the shared API contract without retyping numeric limits.
+Vitest spec that checks the password field schema used by the account module's login form. It confirms the schema's length limits match the API contract exactly at the boundaries. The bounds are imported from `@api/schemas` rather than hardcoded, so a contract change updates the tests along with the form.
 
 ## Key elements
-
-- **`validAddress`** – shared fixture object representing a minimal passing entry; used as the base that individual tests mutate one field at a time.
-- **`describe('addressSchema')`** – tests `addressSchema` from `../schemas`:
-  - "accepts a minimal valid entry" – sanity check that the fixture passes.
-  - `it.each` "caps %s at the contract maximum" – for each of `label`, `fullName`, `street`, `zip`, `phone`, asserts `max` length passes and `max + 1` fails. Bounds are imported from `@api/schemas` (`createAddressBody*Max`).
-  - `it.each` "requires %s" – for `fullName`, `street`, `city`, `zip`, `country`, asserts an empty string is rejected.
-- **`describe('loginPasswordSchema')`** – single test that checks `loginPasswordSchema` from `../schemas` accepts exactly `loginBodyPasswordMin` and `loginBodyPasswordMax` (both from `@api/schemas`) and rejects `min − 1` and `max + 1`.
+- `describe('loginPasswordSchema')` — the only suite, with a single test.
+- `it('enforces the login operation bounds at their exact boundaries')` — runs `safeParse` on `'a'`-repeated strings of four lengths:
+  - `loginBodyPasswordMin` passes.
+  - `loginBodyPasswordMin - 1` fails.
+  - `loginBodyPasswordMax` passes.
+  - `loginBodyPasswordMax + 1` fails.
 
 ## Relationships
-
-- **`src/modules/account/schemas.ts`** – the module under test; provides `addressSchema` and `loginPasswordSchema`, whose parse behavior is exercised by every assertion in this file.
-- **`@api/schemas`** (external package) – source of the numeric bound constants (`createAddressBody*Max`, `loginBodyPasswordMin/Max`). Tests import these so that any contract change in the API package automatically shifts the expected boundaries in this file.
+- Tests `loginPasswordSchema`, imported from `../schemas` (`src/modules/account/schemas.ts`).
+- Imports `loginBodyPasswordMin` and `loginBodyPasswordMax` from `@api/schemas`. These are the source of truth for the expected bounds.
 
 ## Notes
-
-- Bounds are never hardcoded as literals; they come from `@api/schemas`. If that package's constants change, the tests break without any edit to this file.
-- `label` and `phone` have max-length bounds but are **not** in the "requires" list, meaning empty strings are permitted for those two fields by design.
-- The `it.each` for address caps skips `label` in the "requires" check but **includes** it in the max-length check, confirming `label` is optional but length-capped.
+- Only the boundary lengths are tested. Content rules, if the schema has any, are not covered.
+- Because the bounds come from `@api/schemas`, the test fails if the form schema and the API contract diverge.

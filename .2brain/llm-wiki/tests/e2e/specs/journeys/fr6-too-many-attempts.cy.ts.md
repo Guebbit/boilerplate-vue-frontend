@@ -1,32 +1,31 @@
 ---
 source: tests/e2e/specs/journeys/fr6-too-many-attempts.cy.ts
-sha256: 343a80b1c0763fa377f0fe49b6beaf7f3257a9e93005162a1cb7ef44277f9abf
-signature: 7e12a2eaa509c41c1cebd71cf464971013c513767b9c465d87769e25854359ea
-generated_at: 2026-11-10T07:07:36.955899+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 343a80b1c0763fa377f0fe49b6beaf7f3257a9e93005162a1cb7ef44277f9abf
+context_sha256: 2847e9b256a74efdad00769d1700151d32a0c8344a2854ebad556f1ab993f633
+generated_at: 2026-12-14T11:49:50.695133+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/fr6-too-many-attempts.cy.ts
 
 ## Purpose
-
-End-to-end spec for the FR6 requirement (rate-limiting on repeated wrong passwords). It verifies that when the backend returns a 429, the login form displays the rate-limit message instead of repeating "wrong password", stays on the login page with the email field preserved, and that the next correct attempt succeeds once the budget resets. The 429 is intentionally stubbed via `cy.intercept` so that a real budget is never consumed and does not leak into subsequent specs.
+Cypress journey spec for FR6: when a user keeps entering the wrong password and the backend's rate limit refuses them with a 429, the login form must say the budget is spent. It must not keep showing "wrong password". The user must stay on the login page with the email still typed, and a later honest attempt must succeed once the budget is back. It requires the `account` module (`// requires-module: account`).
 
 ## Key elements
-
-- **`RATE_LIMITED`** — Module-level constant. A 429 problem-details envelope (title, `RATE_LIMITED` error code, human-readable detail) built with `rejectEnvelope(429, 'RATE_LIMITED', …)`. Used as the stubbed response body.
-- **`attemptLogin(email, password)`** — Local helper. Clears and types the email/password inputs, then submits the form. Returns `void`; callers assert on the result.
-- **`describe('FR6 · Too many attempts', …)`** — Single `it` block that: (1) records the "wrong password" message, (2) intercepts the next `POST /account/login` to return `RATE_LIMITED` + `Retry-After: 60`, (3) asserts the error text changed, the URL and email field are unchanged, and (4) removes the intercept so the real backend handles a correct login.
+- `RATE_LIMITED`: a stubbed 429 response built with `rejectEnvelope(429, 'RATE_LIMITED', 'Too many requests. Try again shortly.')`. It mirrors the backend's `refuse` rate-limit middleware.
+- `attemptLogin(email, password)`: clears and fills the `[type=email]` and `[type=password]` fields, then submits the `form`. It doesn't expect a page change.
+- `describe('FR6 · Too many attempts')`: its `beforeEach` visits `/en`, calls `cy.restore()`, then visits `/en/login`.
+- The single test runs three steps:
+  1. A real wrong-password attempt. It captures the text of `[data-test=login-error]`.
+  2. An intercept of `POST **/account/login` returning `RATE_LIMITED` plus a `retry-after: 60` header. It asserts the error contains the rate-limit sentence and does not contain the earlier wrong-password text. It also asserts the path is still `/en/login`, the email is still filled, and `#login-page` exists.
+  3. A pass-through intercept (`request.continue()`) followed by a correct login. It asserts the URL no longer includes `/login` and `[data-test=nav-login-link]` is gone.
 
 ## Relationships
-
-- **`tests/support/e2e/envelope.ts`** — Direct import of `rejectEnvelope`, used to construct the `RATE_LIMITED` 429 response shape (headers, body) that matches what the real `express-rate-limit` middleware would emit.
-- **`tests/support/problem-stub.ts`** — Listed as a graph neighbor (likely an underlying dependency of `envelope.ts` for the problem-details shape), but not imported directly in this file.
+- `tests/support/e2e/envelope.ts`: supplies `rejectEnvelope`, which builds the stubbed 429 response. The spec spreads its result, including its `headers`, into the intercept response.
+- `tests/support/problem-stub.ts`: not imported here. The header comment names `rejectResponse` as the source of the problem-details shape (`title`, `detail`, `errors` with a `RATE_LIMITED` item) that the stub reproduces.
 
 ## Notes
-
-- The top-of-file comment `// requires-module: account` signals that this spec depends on the `account` backend module being available in the test environment.
-- `beforeEach` calls `cy.restore()` to reset application state before visiting `/en/login`; without this, a prior spec's session could interfere.
-- The 429 stub is a **deliberate design choice**: the real budget is exercised by backend unit/integration tests. Stubbing here avoids cross-spec contamination on a shared live backend.
-- The test reads the "wrong password" text on the first attempt and explicitly asserts that text is **not** present after the 429 — guarding against a regression where the form re-shows the stale error.
-- The final "honest attempt" step removes the intercept (`request.continue()`) so the request hits the real backend, confirming the form still functions normally after a 429.
+- The 429 is stubbed on purpose. The backend's own tests cover the real budget, and spending it for real would carry over to later specs on a live backend. Only the response shape is meant to be realistic.
+- The `Retry-After` header is added in the intercept because `express-rate-limit` sends it.
+- The pass-through intercept in the last step replaces the 429 stub, so the final login reaches the real backend.
+- The spec relies on custom Cypress commands defined elsewhere: `cy.restore()`, `cy.accountOf('user')` and `cy.step()`.

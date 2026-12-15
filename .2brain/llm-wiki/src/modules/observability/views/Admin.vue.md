@@ -1,31 +1,30 @@
 ---
 source: src/modules/observability/views/Admin.vue
-sha256: ba62b32dba826623604bb59bae9cd576dfdff66a21f7f1db7fdc28a7437b37c4
-signature: 60aead04b7dce925f137e9211d81473406e98dacabf54f14abd6369a2c165559
-generated_at: 2026-11-10T04:57:05.134284+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ba62b32dba826623604bb59bae9cd576dfdff66a21f7f1db7fdc28a7437b37c4
+context_sha256: dbc2977930a3de50b44d16d9d6c7739e8b8ecdbafb8bfa66e9e986af31c361c5
+generated_at: 2026-12-14T11:08:11.978198+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/views/Admin.vue
 
 ## Purpose
-Admin dashboard shell that owns the active-tab state (overview / audit) and routes shared observability data from the `useAdminObservability` composable down to the child tab components. It exists as the single entry-point view for the admin section of the observability module.
+Admin dashboard shell for the observability module. It owns which tab (overview or audit) is active and passes shared observability state from `useAdminObservability` down to the overview tab. The audit tab is rendered separately and handles its own data.
 
 ## Key elements
-- **`name: 'AdminPage'`** (named script block) — gives the SFC a stable component name for DevTools and `<KeepAlive>`; required because `<script setup>` cannot declare one.
-- **`activeTab`** (`ref<AdminTabKey>`) — tracks which tab is currently visible; defaults to `'overview'`.
-- **`useAdminObservability()` destructure** — pulls `health`, `metrics`, `loadingHealth`, `loadingMetrics`, `errorHealth`, `errorMetrics`, and `fetchAll` from the shared composable.
-- **`overviewLoading`** (computed) — `true` while either the health or metrics fetch is in flight; passed as the `loading` prop to the overview tab.
-- **`onMounted` → `fetchAll()`** — kicks off the initial data load; errors are swallowed into the composable's error refs rather than rejecting.
-- **Template** — Vuetify `v-tabs` / `v-tabs-window` pair driven by `activeTab`; renders `AdminOverviewTab` and `AdminAuditTab` in separate window items.
+- **Named script block**: exports `{ name: 'AdminPage' }` in a separate plain `<script>`. This gives the SFC a stable name for devtools and `<KeepAlive>`, since `<script setup>` can't declare one.
+- **`activeTab`**: `ref<AdminTabKey>` that starts as `'overview'` and is bound to `v-tabs` and `v-tabs-window` via `v-model`.
+- **`useAdminObservability()` destructuring**: provides `health`, `metrics`, `loadingHealth`, `loadingMetrics`, `errorHealth`, `errorMetrics` and `fetchAll`.
+- **`overviewLoading`**: computed that is `true` while either the health or the metrics request is loading.
+- **`onMounted`**: calls `fetchAll()` once, fire-and-forget (`void`).
+- **Template**: root `#admin-page`, containing a Vuetify `v-tabs` bar (`data-test="admin-tab-overview"` / `"admin-tab-audit"`) and a `v-tabs-window` with one item per tab. Labels come from the i18n keys `admin-page.tab-overview` and `admin-page.tab-audit`.
 
 ## Relationships
-- **`AdminOverviewTab.vue`** — receives `health`, `metrics`, `loading`, `health-error`, `metrics-error` as props; emits `refresh` which the view binds to `fetchAll`. All its data flows from this view.
-- **`AdminAuditTab.vue`** — rendered with a static `endpoint="platform"` prop only. Per its own docs it reads and fetches independently; this view does **not** pass the composable's state to it.
-- **`use-admin-observability.ts`** — sole provider of the shared state and `fetchAll` fetcher consumed here.
-- **`types.ts`** — source of the `AdminTabKey` union type used to type the `activeTab` ref.
+- **`AdminOverviewTab.vue`**: receives `health`, `metrics`, `loading` (from `overviewLoading`), `health-error` and `metrics-error` as props. Its `@refresh` event is wired to `fetchAll`.
+- **`AdminAuditTab.vue`**: rendered with `endpoint="platform"`. It gets no state from this view, and per the source comment it reads and fetches for itself.
+- **`use-admin-observability.ts`**: supplies all the shared state and the `fetchAll` fetcher used here.
+- **`types.ts`**: supplies the `AdminTabKey` type for `activeTab`.
 
 ## Notes
-- The audit tab is deliberately self-sufficient: it does not inherit the composable's health/metrics state. If you expect shared loading indicators on that tab, they won't be driven by this view.
-- The `void fetchAll()` in `onMounted` has an explicit eslint-disable for `no-floating-promises`; rejections are intentionally not awaited because the composable captures them into `errorHealth` / `errorMetrics`.
-- Tab keys are constrained by `AdminTabKey` from `types.ts`; adding a new tab requires updating that union as well as the template.
+- `fetchAll` is called without `await` and the floating-promise lint rule is disabled on that line. The comment gives the reason: failures land in the composable's error state rather than rejecting.
+- Only the overview tab's data is loaded on mount. The audit tab is responsible for its own fetching.

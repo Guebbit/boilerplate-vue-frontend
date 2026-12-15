@@ -1,36 +1,41 @@
 ---
 source: scripts/testing/report-results.ts
-sha256: 83fd4bffb0254b8419d49184ab7dcff61a09276caa116c76442cc418dcd25855
-signature: dc7ffe6ae9102ca1745be24081e310c989239aef961611f307123be70ffe674a
-generated_at: 2026-11-10T02:48:00.383323+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:47:38.151482+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/testing/report-results.ts
 
 ## Purpose
-
-Reads a runner JSON report (Jest `--json` or Vitest `json`, same shape) and prints a module-organised summary: per-bucket test counts and timing, the N slowest suites and individual tests, and a flat failure list attributed to its owning module. It exists because the codebase is organised by module but every other tool (CI jobs, mutation baseline, test scripts) is layer-shaped; this script is the cheapest way to answer "which module owns that red build" and "where did the time go" without changing how tests are run. Invoked via `npm run test:report`.
+A `tsx` script (`npm run test:report`) that reads a test runner's JSON report and prints two things a raw log doesn't show: which module each failure belongs to, and where the time went. It is a fork of the backend's `scripts/testing/report-results.ts`, not kept in sync. It works because Vitest's `json` reporter emits the same shape as Jest's `--json` (`testResults[]` with `assertionResults[]`). JSON was chosen over JUnit because it needs no extra dependency and carries per-assertion durations and full failure messages.
 
 ## Key elements
-
-- **`bucketOf(file)`** — Derives a bucket label from a test file's path. `src/modules/<name>/…` → `<name>`; `tests/<layer>/…` → `(<layer>)`; other `src/<area>/…` → `(<area>)`; fallback → `(other)`. No registration or config needed.
-- **`readReport(file)`** — Reads and parses the JSON report. If the file is missing, prints a hint (`npm run test:unit:ci`) and exits with code 2.
-- **`Report` / `SuiteResult` interfaces** — The minimum JSON shape this script consumes: `testResults[]` each with `assertionResults[]`, plus top-level `num*Tests` counters. Verified compatible across Jest and Vitest.
-- **`buckets: Map<string, Bucket>`** — Single-pass aggregation of suites, test counts, failures, and duration per bucket.
-- **`slowestSuites` / `slowestTests`** — Top `SLOWEST` (8) entries by duration, drawn from suite and assertion-level timings respectively.
-- **`failures`** — Flat list of every failed assertion with its bucket, relative file path, full test name, and the first line of the failure message.
-- **`REPO_ROOT`** — Set to `process.cwd()` (not `__dirname` or `import.meta.url`) so the file is byte-identical under CJS and ESM.
+- `REPO_ROOT` (`process.cwd()`) and `DEFAULT_REPORT`: the package root and the default report path (a `reports/test-report.json` location under it). The first CLI argument overrides the path.
+- `SLOWEST` (8): row count for the "slowest" sections.
+- `SuiteResult` / `Report`: the slice of the Jest/Vitest JSON shape the script reads.
+- `bucketOf(file)`: maps a test path to a bucket label.
+  - `src/modules/<name>/…` gives `<name>`.
+  - `tests/<layer>/…` gives `(<layer>)`.
+  - Other `src/<area>/…` gives `(<area>)`.
+  - Anything else gives `(other)`.
+- `seconds(ms)`: formats milliseconds as `1.2s`.
+- `readReport(file)`: parses the JSON. If the file is missing, it prints a hint to run `npm run test:unit:ci` and exits with code 2.
+- `Bucket` / `buckets`: per-bucket totals of suites, tests, failed tests and milliseconds.
+- `isLayer` and `rows`: sort modules alphabetically first, then the parenthesised layer buckets.
+- Output, in order:
+  - A headline with total, passed, failed and pending counts, plus summed suite time.
+  - A per-bucket table.
+  - The slowest suites.
+  - The slowest tests.
+  - A failures list showing bucket, file and the first line of the failure message. It prints only if there are failures.
 
 ## Relationships
-
-- **`tests/e2e/specs/journeys/op35-staff-sessions-idle-out.cy.ts`** — Indirect: this spec's results appear in the JSON report that this script reads. The script does not import or reference the spec directly; the connection is purely through the report artefact the runner produces.
+No graph neighbors. It reads only a JSON report file from disk, and it imports only `node:fs` and `node:path`.
 
 ## Notes
-
-- **Fork, not shared.** This is a copy of the backend's `scripts/testing/report-results.ts`. It is deliberately *not* in `SHARED_FILES` (`scripts/pairing/spec-identity.ts`) and the two copies are not kept in step.
-- **Always exits 0.** The script is a reader; the runner already gated on pass/fail. A non-zero exit here would either duplicate or contradict that verdict.
-- **Wall-clock caveat.** The "suite time" figure is the sum of per-suite durations. With parallel workers this exceeds real wall clock; it is a work-total, not a stopwatch reading.
-- **Crashed suites.** A suite that fails on import has no `startTime`/`endTime`; the script treats its duration as 0 rather than producing `NaN`.
-- **Sorting.** Modules (bare labels) sort before layer/area buckets (parenthesised labels), alphabetically within each group. This is intentional so domain modules are found first.
-- **JSON over JUnit is deliberate.** JUnit would require `jest-junit` on the backend and carries less per-assertion detail. If PR-line annotations are needed later, add a JUnit reporter *alongside* this one rather than replacing it.
+- It runs its logic at module top level, with no exported API.
+- It always exits 0 after a successful read. The runner already gated on pass/fail, so a second verdict here could duplicate or contradict it.
+- It uses `process.cwd()` rather than `__dirname` or `import.meta.url`, so the same file works unchanged in CommonJS and ESM repos. It therefore assumes it is run from the package root, as `npm run` does.
+- The "suite time" is the sum of per-suite `endTime - startTime`. With parallel workers this exceeds the real wall clock. Suites with no timings count as 0 ms.
+- Only assertions with status `'failed'` count as failures.
+- If a JUnit reporter is ever added for PR annotations, the file says to add it alongside this one rather than replace it.

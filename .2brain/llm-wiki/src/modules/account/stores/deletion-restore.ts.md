@@ -1,40 +1,44 @@
 ---
 source: src/modules/account/stores/deletion-restore.ts
-sha256: 8ddc2dfbfd7cf6b55c96e59909ca0bf3a410e1764f7a553e7a928654ec5649da
-signature: 62b56b78d8fe31cc84877c2cf137d2c0e19679579b092366cae5e8d7c4345284
-generated_at: 2026-11-10T03:26:56.106688+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 822c5336b26d95f3ff63d8b1517287b0e6b5315904902d5d86ee45deac74e238
+context_sha256: 7be1c45e03edb5c217ad12a0fb86a822379ebfc05d0e8aca444a5eb7268fa236
+generated_at: 2026-12-14T10:14:48.648733+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/stores/deletion-restore.ts
 
 ## Purpose
-
-Pinia store (Composition API) that backs the single screen shown when a user signs in to an account currently in its deletion grace period. The server returns a claim check instead of a session; this store holds that check, lets the user either redeem it (restore + sign in) or discard it (let the account be purged). It supports two entry paths: form-based sign-in (challenge in the response body) and OAuth redirect (challenge in an httpOnly cookie, dates in the query string).
+Pinia store for the screen shown when a sign-in succeeds for an account that is in its deletion grace period. Instead of a session, the server issues a claim check (challenge). The store holds that offer and lets the visitor either restore the account and sign in, or discard the offer and leave the account to be erased.
 
 ## Key elements
-
-- **`PendingRestore`** — internal interface describing the active offer: optional `challenge` string, `expiresAt`, `purgeAt`, optional `remember` boolean. Absent `challenge`/`remember` signals the OAuth path.
-- **`useAccountDeletionRestoreStore`** — the exported Pinia store.
-  - `pending: Ref<PendingRestore | undefined>` — the live offer; `undefined` means no active offer (page reload, spent check, etc.).
-  - `loading` — reactive flag from the toolkit's `useStructureRestApi` wrapper.
-  - `begin(outcome, remember)` — populates `pending` from the `deletion-pending` branch of a `LoginOutcome` (password or 2FA step).
-  - `beginOAuth({ purgeAt, expiresAt })` — populates `pending` for the OAuth path; no challenge or remember value is stored because the backend reads the cookie directly.
-  - `clear()` — sets `pending` back to `undefined`.
-  - `restoreAndSignIn()` — calls `POST /account/login/restore` with the challenge and optional remember tier, adopts the returned session via the session store, fetches the profile, then clears the offer. Rejects with `NO_ACTIVE_RESTORE` if no offer is active.
+- **`useAccountDeletionRestoreStore`**: the Pinia store (id `account-deletion-restore`, Composition API form).
+- **`pending`**: ref holding the live `PendingRestore`, or `undefined` when there is no offer (reload, bookmarked URL, spent offer). Fields:
+  - `challenge?`: the claim check from the sign-in.
+  - `expiresAt`: when the claim check stops being accepted.
+  - `purgeAt`: when the account is erased unless restored.
+  - `remember?`: the "remember me" choice.
+- **`loading`**: loading flag from the toolkit's `useStructureRestApi` (resource key `account-deletion-restore`, shared `queryClient`).
+- **`begin(outcome, remember)`**: opens the offer from the `deletion-pending` branch of a `LoginOutcome` (password or second-step sign-in), storing the challenge, dates, and remember flag.
+- **`beginOAuth({ purgeAt, expiresAt })`**: opens the offer for an OAuth sign-in. It stores only the dates, because the claim check stays in an httpOnly cookie.
+- **`clear()`**: drops the offer.
+- **`restoreAndSignIn()`**: calls `apiLoginRestore` with the challenge and, if `remember` is set, `RememberTier.long`. On success it:
+  1. calls `useCredentialStore().adoptSession(data, remember ?? false)`;
+  2. calls `useAccountProfileStore().fetchProfile(true, data.account)`;
+  3. calls `clear()`.
 
 ## Relationships
-
-- **`src/modules/account/stores/auth.ts`** — imports the `LoginOutcome` type; `begin()` consumes its `deletion-pending` branch.
-- **`src/modules/account/stores/profile.ts`** — imports `useAccountProfileStore`; `restoreAndSignIn()` calls `fetchProfile` after the session is adopted.
-- **`src/modules/account/views/Login.vue`** — calls `begin()` when the login response indicates the account is in deletion grace.
-- **`src/modules/account/views/OAuthCallback.vue`** — calls `beginOAuth()` after parsing `purgeAt`/`expiresAt` from the redirect query string.
-- **`src/modules/account/views/AccountRestoreChallenge.vue`** — the view rendered while `pending` is defined; calls `restoreAndSignIn()` or `clear()` based on the user's choice.
-- **Tests** (`src/modules/account/tests/account-restore-challenge-view.spec.ts`, `src/modules/account/tests/auth-login-restore.spec.ts`, `src/modules/account/tests/oauth-callback-view.spec.ts`, `src/modules/account/tests/two-factor-store.spec.ts`) — exercise the store's state transitions and the view interactions above.
+- **`src/modules/account/stores/auth.ts`**: provides the `LoginOutcome` type. `begin` accepts its `deletion-pending` variant.
+- **`src/modules/account/stores/credential.ts`**: `adoptSession` starts the session after a successful restore, the same way a plain login does.
+- **`src/modules/account/stores/profile.ts`**: `fetchProfile` loads the profile once the session is adopted.
+- **`src/modules/account/views/AccountRestoreChallenge.vue`**: the restore/leave screen that presents the offer.
+- **`src/modules/account/views/Login.vue`**: a sign-in entry point that opens the offer.
+- **`src/modules/account/views/OAuthCallback.vue`**: the OAuth entry point that opens the offer.
+- **`src/modules/account/stores/two-factor.ts`**: the second-step sign-in is another source of the offer.
+- **`src/modules/account/index.ts`** and the specs (`src/modules/account/tests/account-restore-challenge-view.spec.ts`, `src/modules/account/tests/auth-login-restore.spec.ts`, `src/modules/account/tests/oauth-callback-view.spec.ts`, `src/modules/account/tests/two-factor-store.spec.ts`) are related through the graph.
 
 ## Notes
-
-- The OAuth path intentionally stores **no** `challenge` or `remember` in `pending`; the backend reads the claim check from the httpOnly cookie on the `restoreAndSignIn` call, so the store only carries the two date fields.
-- `restoreAndSignIn` resolves only after **both** session adoption and profile fetch succeed; the offer is cleared inside that chain. A failure at either step leaves `pending` intact (the user can retry).
-- The `remember` boolean is mapped to `RememberTier.long` or `undefined` for the API call, but the raw boolean is also passed to `useSessionStore().adoptSession` — two different consumers of the same flag.
-- The store uses the toolkit's `useStructureRestApi` / `fetchAny` wrapper rather than calling the API module directly, which means `loading` reflects only in-flight restore requests, not other account mutations.
+- State is in memory only, so a reload loses the offer and `pending` is `undefined`.
+- `restoreAndSignIn()` rejects with `Error('NO_ACTIVE_RESTORE')` when there is no offer. A spent or expired claim check surfaces as the API's 401.
+- In the OAuth flow `challenge` and `remember` are undefined. The request is sent without a challenge, and the session is adopted with `remember` as `false`.
+- `clear()` runs only after the profile fetch succeeds. On failure the offer stays in place.

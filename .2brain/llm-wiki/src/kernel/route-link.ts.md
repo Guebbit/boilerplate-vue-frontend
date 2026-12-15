@@ -1,27 +1,23 @@
 ---
 source: src/kernel/route-link.ts
-sha256: aaeb16c0d8420493fd1720f44494a64a1854556e23258b34ee2824dd35a758f4
-signature: 8b597582399149ce4e7594c77e62f0d476d21867116cc90043b7c5994c3f7a96
-generated_at: 2026-11-10T03:16:54.492507+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T10:05:21.601461+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/kernel/route-link.ts
 
 ## Purpose
-
-Provides a single guard, `linkIfRouted`, that safely produces a `vue-router` location for a named route or returns `undefined` when the route is not registered in the current build. It exists to let one module reference a *sibling* module's route by name without triggering `vue-router`'s throw on an unresolved name — a dependency edge that `dependsOn` declarations do not capture.
+Provides module-system-generic helpers that build a route location only when the router actually has a route with that name. A module reaching a sibling module's route by name creates a dependency that `dependsOn` cannot see, and `router.hasRoute` guards against `vue-router` throwing on an unresolved name. It lives in `kernel` rather than `src/app` because it knows only the module system's `hasRoute` contract, not this app's routes. Modules may import kernel but never `src/app` (module-boundary rules in `eslint.config.ts`).
 
 ## Key elements
-
-- **`linkIfRouted(router, name, parameters?, query?)`** — The sole export. Calls `router.hasRoute(name)`; on success returns `{ name, params?, query? }` (omitting `params`/`query` keys when their arguments are undefined); on failure returns `undefined`. The caller decides what "nowhere to go" means (hide the link, fall back to a known route, etc.).
+- `linkIfRouted(router, name, parameters?, query?)` returns `{ name, params?, query? }` if `router.hasRoute(name)` is true, otherwise `undefined`. `params` and `query` are included only when supplied, and are left out along with `name` when the route doesn't resolve. The caller decides what `undefined` means, such as hiding the link or falling back to a route it knows exists (usually `Home`).
+- `localizedLinkIfRouted(router, name)` is `linkIfRouted` for a route with no parameters, passed through `routerLinkI18n` so it is under the visitor's locale. It returns a `RouteLocationRaw` suitable for `RouterLink`, or `undefined`. The doc comment gives the privacy notice as the example, since a build without `site` doesn't have that route.
 
 ## Relationships
-
-No graph neighbors are recorded. The function intentionally depends only on a structurally-typed `{ hasRoute: (name: string) => boolean }` interface and the `RouteParamsRawGeneric` / `LocationQueryRaw` types from `vue-router`, keeping it free of any app-specific imports.
+- The dependency graph lists no neighbors for this file.
+- Outside the graph, it imports `routerLinkI18n` from `@/i18n/router-link.ts` and only types from `vue-router` (`LocationQueryRaw`, `RouteLocationRaw`, `RouteParamsRawGeneric`).
+- Takes the router as a structural type `{ hasRoute: (name: string) => boolean }` rather than a concrete `Router`.
 
 ## Notes
-
-- **Kernel placement is deliberate.** It lives in `kernel` (not `src/app`) because it encodes only the module-system `hasRoute` contract, not this app's routes. Module-boundary rules in `eslint.config.ts` allow a module to import from `kernel` but never from `src/app`; placing the guard here makes it reachable by all modules.
-- **Not needed for `dependsOn`-declared routes.** When a coupling is already declared via `dependsOn`, a missing route is a reviewed deployment decision. This guard is specifically for the invisible sibling-reach case.
-- **Caller owns the `undefined` case.** The function never throws and never falls back to a default route; the caller chooses whether to hide the link or redirect.
+- Don't use these helpers for routes a module declares via `dependsOn` (e.g. `cart` → `products`'s `ProductsList`). That coupling is already reviewed and visible, so a missing route there is a deliberate deployment choice.
+- `query` exists for routes like `AuditLog`, which takes a query param (e.g. `{ target: id }`) and no path param.

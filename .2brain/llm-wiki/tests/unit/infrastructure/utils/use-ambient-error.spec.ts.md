@@ -1,32 +1,32 @@
 ---
 source: tests/unit/infrastructure/utils/use-ambient-error.spec.ts
-sha256: 062e652ad6ed7834393f7acab1b04b917a3c4f4c965d52670dd4e98d47c43af4
-signature: c90062a7552c8669a8714aba57b090bd0964e86eab91a056ea403a4bb13d4e25
-generated_at: 2026-11-10T08:08:01.864897+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 062e652ad6ed7834393f7acab1b04b917a3c4f4c965d52670dd4e98d47c43af4
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T12:26:26.299638+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/use-ambient-error.spec.ts
 
 ## Purpose
-
-Unit tests for the `useAmbientError` composable, which handles errors from fire-and-forget reads that have no dedicated view to display them in. The tests verify that a failure both surfaces a user-facing toast and reports the original error to the observability pipeline, including the case where no API response was ever received (e.g., network failure).
+Unit tests for `useAmbientError` from `src/infrastructure/utils/use-ambient-error.ts`. The tests document the behavior for a fire-and-forget read that fails and so has no view to show an error in. In that case the user gets a toast, and the real error still goes to the observability store.
 
 ## Key elements
-
-- **`addMessageMock`** — Vitest `vi.fn()` stub standing in for the toast dispatcher (`useNotificationsStore().addMessage`).
-- **`captureExceptionMock`** — Vitest `vi.fn()` stub standing in for the observability store's `captureException`.
-- **Module mocks (`vi.mock`)** — Replace `@guebbit/vue-toolkit` (toast store), `@/infrastructure/observability/store.ts` (observability store), and `@/i18n` (identity `translate`) so the SUT runs without real stores or i18n.
-- **`describe('useAmbientError')`** — Two test cases:
-  - *toasts the API message and reports the original error* — passes a structured `{ status: 500, errors: [{ message: 'boom' }] }` object and asserts the toast receives the human-readable message while observability receives the full original error.
-  - *toasts a failure that never got an answer* — passes a bare `Error('offline')` and asserts the toast is invoked once.
+- `addMessageMock`: stub for the toast dispatcher (`addMessage`).
+- `captureExceptionMock`: stub for the observability store's `captureException`.
+- `vi.mock` calls:
+  - `@guebbit/vue-toolkit` is mocked so `useNotificationsStore` returns `{ addMessage }`.
+  - `src/infrastructure/observability/store.ts` is mocked so `useObservabilityStore` returns `{ captureException }`.
+  - `@/i18n` is mocked so `translate` returns the key unchanged.
+- `beforeEach`: calls `vi.clearAllMocks()` so call counts don't leak between tests.
+- Test cases:
+  - Given an API-shaped error `{ status: 500, errors: [{ message: 'boom' }] }`, `addMessage` is called with `'boom'` and `captureException` is called with the original error.
+  - Given a plain `Error('offline')`, which never got an answer, `addMessage` is called exactly once.
 
 ## Relationships
-
-None — no graph neighbors are recorded for this file.
+No graph neighbors. The file depends only on its direct imports: the module under test and the three mocked modules listed above.
 
 ## Notes
-
-- The `i18n` mock is an identity function (`key → key`), so tests can assert on the raw message string without knowing the i18n key.
-- `vi.clearAllMocks()` runs in `beforeEach`; there is no `vi.restoreAllMocks()`, so the module-level mock functions are shared across both tests and rely on `clearAllMocks` for isolation.
-- The first test asserts the toast gets the *extracted* message (`'boom'`) while observability gets the *original* structured error object — the two consumers intentionally receive different shapes.
+- `useAmbientError()` returns a handler function that is invoked with the error, as in `useAmbientError()(error)`.
+- In the second test, only the toast count is asserted. The message text and the observability call are not checked for non-API errors.
+- Because `translate` is mocked as an identity function, any translated text would appear as its i18n key in these tests.

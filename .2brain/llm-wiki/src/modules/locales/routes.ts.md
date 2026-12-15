@@ -1,34 +1,33 @@
 ---
 source: src/modules/locales/routes.ts
-sha256: b3ab9cc6e0dfb1cb69e8eda5ee552bf5177ba036e25ad3be982abf9350ad9001
-signature: b3ab9cc6e0dfb1cb69e8eda5ee552bf5177ba036e25ad3be982abf9350ad9001
-generated_at: 2026-11-10T04:41:03.167952+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b3ab9cc6e0dfb1cb69e8eda5ee552bf5177ba036e25ad3be982abf9350ad9001
+context_sha256: 9a7dab59959dab3d13456adec93cebc49f37ba2576518554dfeca1363172dc6f
+generated_at: 2026-12-14T10:44:38.987715+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/routes.ts
 
 ## Purpose
-
-Defines the route table for the locale-management area of the app. It exports a plain array of `RouteRecordRaw` records (four routes) that the module registry splices into the Vue Router instance. Every view is lazy-loaded via dynamic `import()`.
+Route table for the locales module: a plain array of `RouteRecordRaw` entries, each lazy-loading its view. The module registry splices it into the app router. It covers locale management screens and the generic entity-translations screen.
 
 ## Key elements
-
-- **Default export (`RouteRecordRaw[]`)** — the four-route table, typed with `satisfies RouteRecordRaw[]`:
-  - `LocalesList` — `locales` → `LocalesList.vue`. Requires `update:Locale`.
-  - `LocalesDictionary` — `locales/dictionary` → `LocalesDictionary.vue`. Static segment placed before the param route so it wins in ranking and so no language can be literally tagged `"dictionary"`.
-  - `LocaleEntries` — `locales/:tag` → `LocaleEntries.vue`. Requires `update:Locale`.
-  - `EntityTranslations` — `locales/translations/:entityType/:id` → `EntityTranslations.vue`. Gated on `read:Translation` (not `update:Locale`), keeping the permission separable from the product-level edit key.
-
-- **`meta` on every route** — carries `access: 'auth'`, a `can` permission tuple, and an i18n `title` key. These are consumed by the global navigation guard / permission layer, not by the views themselves.
+- **Default export**: an array typed via `satisfies RouteRecordRaw[]`, with these routes:
+  - `locales` → `LocalesList`, the languages board (`src/modules/locales/views/LocalesList.vue`).
+  - `locales/dictionary` → `LocalesDictionary`, the all-languages dictionary.
+  - `locales/:tag` → `LocaleEntries`, one language's entries behind the board.
+  - `locales/translations/:entityType/:id` → `EntityTranslations`, the generic translation screen.
+- **Route meta**: every route sets `access: 'auth'`, a `can` permission tuple, and a `title` i18n key (for example `locales-list-page.page-title`).
+  - The first three routes require `['update', 'Locale']`.
+  - `EntityTranslations` requires `['read', 'Translation']`.
+- All components are loaded with dynamic `import('./views/...')`.
 
 ## Relationships
-
-- **`src/modules/locales/module.ts`** — the module registry imports this default array and registers the routes with the app-level router. This file is a pure data source; it does not create or mutate the router.
-- **`src/modules/locales/tests/routes.spec.ts`** — unit-tests the exported route array (paths, names, meta shape, component references).
+- `src/modules/locales/module.ts` is the module definition that supplies this route table to the module registry. This file doesn't import it.
+- `src/modules/locales/tests/routes.spec.ts` is the spec for this table.
 
 ## Notes
-
-- **`:tag` vs `:locale`.** The param is named `:tag` deliberately. A parent route above this subtree already owns `:locale` for the UI interface language; a nested duplicate would silently shadow it inside every navigation guard.
-- **Route ordering.** `locales/dictionary` is listed before `locales/:tag` not because vue-router requires it (statics rank higher regardless), but to make the intent visible and to reserve the tag `"dictionary"`.
-- **`EntityTranslations` permission.** It uses `read:Translation` rather than `update:Locale` so a hypothetical translations-only role could access it without also holding `update:Product`. No currently shipped role exercises that split, but the key is kept separable for that purpose.
+- The param is named `:tag`, not `:locale`. The parent route already owns `:locale` for the interface language, and a nested duplicate would silently shadow it in every guard.
+- `locales/dictionary` is declared before `locales/:tag`. vue-router ranks static segments higher anyway, so the order is for readers. A language can't be registered with the literal tag "dictionary".
+- `EntityTranslations` is gated on `read:Translation` rather than a product key. This keeps the permission separable, so a translations-only role could get in without `update:Product`. No shipped role has exactly that shape; `editor` carries both.
+- Paths are relative (no leading slash), so they resolve under the parent route.

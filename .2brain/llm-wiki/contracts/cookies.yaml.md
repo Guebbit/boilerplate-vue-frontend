@@ -1,35 +1,38 @@
 ---
 source: contracts/cookies.yaml
-sha256: f59594058df97f2df3f2543a6adef68ce185d1da24d586fb73fac49e1c1a23ff
-signature: f59594058df97f2df3f2543a6adef68ce185d1da24d586fb73fac49e1c1a23ff
-generated_at: 2026-11-10T02:10:49.197644+00:00
-model: ollama:qwen3.8:27b
+source_sha256: eba0ffe6be6732ea6bbde834cc754cc32b27ae9f59862c560f90cfa1c0f0e0aa
+context_sha256: 1b73d2b0fd9947ef3e8c8d13903bd8a33a870c41e97ffa4fbdf071ddcba0174e
+generated_at: 2026-12-14T09:21:08.236403+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # contracts/cookies.yaml
 
 ## Purpose
-
-Single source of truth for every cookie the backend sets. It defines each cookie's name, purpose, secrecy, and lifetime so that the setting code, the log scrubber, and the GDPR documentation all agree on the same set.
+A generated registry of every cookie the backend sets, each declared once. The code that sets a cookie reads its name and lifetime from here, and the log scrubber reads the `secret` entries to decide what to redact. This file holds only the rows no module owns: the session cookie, the sign-in hint, the device cookie, and the OAuth sign-in cookies.
 
 ## Key elements
+Each entry under `cookies:` is keyed by a camelCase id, which is also the frontend's translation key for its `purpose` text. Fields per row: `name`, `setter`, `kind`, `purpose`, `necessity`, `secret`, and either `lifetime` or `maxAgeMs`.
 
-- **`cookies` map** — keyed by camelCase id (which doubles as the frontend's i18n translation key for the purpose text). Each entry carries: `name` (the wire cookie name), `setter`, `kind`, `purpose`, `necessity`, `secret`, and either `lifetime` (a tier name like `sessionTier` or `challenge`) or an explicit `maxAgeMs`.
-- **`session`** — the credential cookie (`__Host-session`). Carries the refresh token in `jwt` mode or the session id in `cookie` mode. Its `name` must equal the contract's `cookieAuth.name` (guarded by a cross-cutting test).
-- **`isAuth`** — signed-in flag; frontend-only hint, not a credential.
-- **`device`** — up to five HMAC tokens (one per account), 180-day lifetime, renewed on each successful login.
-- **OAuth attempt cookies** (`oauthState`, `oauthVerifier`, `oauthContinue`, `oauthLocale`, `oauthLink`) — 5-minute window around a provider sign-in; cleared by the callback.
-- **Challenge cookies** (`oauthMfaChallenge`, `oauthDeletionChallenge`) — carry a login or deletion claim across a redirect; lifetime tied to the challenge itself (`lifetime: challenge`).
+- `session` (`__Host-session`, secret): the credential, httpOnly. It holds the refresh token in `jwt` mode and the session id in `cookie` mode. Lifetime is `sessionTier`.
+- `isAuth` (`isAuth`, not secret): a signed-in flag for the frontend. The frontend only reads it and clears it at sign-out. Same lifetime as the session.
+- `device` (`__Host-device`, secret): up to five HMAC tokens, one per account email. Lifetime is 180 days (`15552000000` ms), renewed by every successful login.
+- OAuth sign-in cookies, all with a 5-minute (`300000` ms) `maxAgeMs`:
+  - `oauthState` (secret): CSRF state.
+  - `oauthVerifier` (secret): PKCE verifier.
+  - `oauthContinue` (not secret): return page.
+  - `oauthLocale` (not secret): language code.
+  - `oauthLink` (secret): set only when a signed-in account links a provider.
+- `oauthMfaChallenge` and `oauthDeletionChallenge` (both secret): carry the second-factor and restore-pending-deletion steps of a provider sign-in across the redirect. Their lifetime is `challenge`, which is read off the challenge itself, not from this file.
 
 ## Relationships
-
-- **contracts/log-redaction.yaml** — The effective log-redaction set is that file's entries **union** the `secret: true` names here. The frontend twin must apply the same union.
-- **contracts/browser-storage.yaml** — The frontend's counterpart for client-side storage; uses the same entry format so the two files stay structurally parallel.
-- **docs/theory/data-protection.md** — The GDPR cookie table is generated/maintained from the `purpose`, `necessity`, and `secret` fields in this file.
+- **`docs/reference/contracts.md`:** documents the contracts in this directory. The `session` cookie's name is also the root contract's cookie-auth name, and a cross-cutting test keeps the two equal.
+- **`docs/modules/account.md`:** this module page is related in the graph. The file's content shows no direct interaction with it.
 
 ## Notes
-
-- The map key (camelCase) is **not** the wire cookie name — it is the i18n key the frontend uses to look up the purpose string.
-- `secret: true` does not only mean "httpOnly"; it is the signal that tells the log scrubber to redact that value.
-- `session` and `device` use `lifetime: sessionTier`; challenge cookies use `lifetime: challenge`; OAuth-attempt cookies use an explicit `maxAgeMs: 300000` (5 min).
-- All backend cookies carry the `__Host-` prefix (host-bound, no `Path` or `Domain` attribute), except `isAuth`.
+- Do not edit this file. It is generated by `npm run regenerate` from a root rules file and every module's own `cookies.yaml`; edit one of those and regenerate. Modules that set cookies declare them in their own files, not here.
+- The code that sets each cookie reads its name and lifetime from here. The log scrubber redacts the union of the separate log-redaction list and the `secret: true` names here, and the twin implementation must do the same.
+- The paired frontend's own browser-storage file uses the same format for what it stores itself, and the data-protection doc links to this file.
+- The `__Host-` prefix on most names means the cookies are host-bound. `isAuth` has no prefix.
+- `secret` controls log redaction. `oauthContinue` and `oauthLocale` are deliberately left unredacted because they hold only a path and a language code.
+- Lifetimes come in two forms: a symbolic `lifetime` (`sessionTier`, `challenge`) resolved elsewhere, or a fixed `maxAgeMs`.

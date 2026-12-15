@@ -1,34 +1,33 @@
 ---
 source: scripts/audit/unused-locale-keys/scan.ts
-sha256: 622bb5861b98c886d0f2a617f36b2b5654968461dccf401567855f34bf11cffc
-signature: 31cd0a4f9c56c2f578d9a70ff0e4756cd4e10144cb87aa07b92128b63dcf19b8
-generated_at: 2026-11-10T02:23:55.744491+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 66400fc069e7b0bddea1bd4cd1a90d04fa336fbadf6118131cebd54d60c5cba6
+context_sha256: c87b6f7c85e7cbdffba9d2967bc4797160c7fac869f602b81ebe258144306333
+generated_at: 2026-12-14T09:29:13.756656+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/audit/unused-locale-keys/scan.ts
 
 ## Purpose
-
-Scans the repository for locale dictionary keys that no source file ever reads, flagging them as dead leftovers or misplaced entries. Because locale JSON has no compiler, only a source-text scan can detect these. The module is strictly report-only — it never blocks a build.
+Report-only audit that finds locale keys nothing in the app reads. Locale JSON has no compiler, so dead or misplaced keys (leftovers from refactors, or never wired to a component) can only be found by scanning source text. `report.ts` prints the result; nothing here blocks anything, so the heuristics are deliberately permissive.
 
 ## Key elements
-
-- **`Dictionary`** (interface) — shape of a parsed locale file: nested objects whose leaves are strings, readonly arrays, or further `Dictionary` nodes.
-- **`leafPathsOf(dictionary, prefix?)`** — recursively collects every dot-separated leaf path in a dictionary. An array value counts as a single leaf (consumed whole by `tm()`/`rt()`), not per-element.
-- **`dynamicPrefixesOf(sourceText)`** — extracts key prefixes that the source builds at runtime: template-literal prefixes (`` `x.y.${…}` ``) and quoted strings ending in `.` or `-` (helpers that append a code).
-- **`unusedPaths(dictionary, haystack, prefixes)`** — returns leaf paths absent from the haystack and not under any dynamic prefix.
-- **`scanLocaleKeys()`** — main entry point. Globs `src/**/*.vue` and `src/**/*.ts` for source text, globs `src/locales/*.json` and `src/modules/*/locales/*.json` for dictionaries, builds a combined haystack (source + all dictionary JSON), and returns `{ unused: string[]; files: number }` where each unused entry is formatted `file: dot.path`.
-- **`readDictionary(file)`** (private) — `JSON.parse` a locale file into a `Dictionary`.
+- `Dictionary` — type for a parsed locale file: nested objects whose leaves are strings or arrays.
+- `leafPathsOf(dictionary, prefix?)` — returns dot-joined leaf paths. An array counts as a single leaf, since `tm()`/`rt()` read it whole.
+- `dynamicPrefixesOf(sourceText)` — extracts prefixes the source builds dynamically. It matches template literals up to `${`, and quoted strings that start with a lowercase letter and end in `.` or `-`.
+- `unusedPaths(dictionary, haystack, prefixes)` — keeps leaves whose path is not a substring of the haystack and does not start with any dynamic prefix.
+- `readDictionary(file)` — private; reads and parses one locale JSON file.
+- `scanLocaleKeys()` — entry point. It works from the current working directory and returns `{ unused, files }`: `unused` is `file: dot.path` lines, and `files` is the number of locale files read.
 
 ## Relationships
-
-- **`scripts/audit/unused-locale-keys/report.ts`** — consumes the result of `scanLocaleKeys()` and formats it for terminal output. `scan.ts` provides data; `report.ts` owns presentation.
-- **`tests/unit/scripts/audit/unused-locale-keys.spec.ts`** — unit-tests the exported functions (`leafPathsOf`, `dynamicPrefixesOf`, `unusedPaths`, `scanLocaleKeys`).
+- `report.ts` consumes `scanLocaleKeys()` and prints its output.
+- `tests/unit/scripts/audit/unused-locale-keys.spec.ts` is the unit test for this audit.
+- The other neighbors (`scripts/lighthouse/evaluate.ts`, `src/kernel/registry.ts`, `tests/unit/app/layout-default.spec.ts`, `tests/unit/i18n/locale-parity.spec.ts`) do not appear in this file's code, so no interaction is visible here.
 
 ## Notes
-
-- The haystack for "is this key read?" includes **all dictionary strings stringified**, not just source code. This catches linked messages (`@:a.b.c`) where one dictionary entry references another.
-- Dynamic-prefix exemption is intentionally permissive: any leaf that starts with a detected prefix is skipped, even if that specific sub-key is truly unused. The trade-off avoids false positives for runtime-built keys.
-- All file I/O is synchronous (`globSync`, `readFileSync`); the module is designed for a one-shot CLI invocation, not a long-running server.
-- Arrays in a dictionary are treated as atomic leaves. Do not expect per-element path detection (e.g., `a.b.0` will never appear as a leaf).
+- Source set: `src/**/*.vue` and `src/**/*.ts`, joined into one string.
+- Locale set: `src/locales/*.json` and `src/modules/*/locales/*.json`.
+- The haystack is the source text plus every dictionary stringified. A key therefore counts as used if another entry's string mentions its path, such as a linked message `@:a.b.c`.
+- A key's own dictionary is in the haystack, and the match is a plain substring `includes`. A key can therefore match inside the JSON-stringified dictionary or as a substring of a longer path. This is another way the audit errs toward calling keys "used".
+- Dynamic-prefix detection is broad. Any quoted string ending in `.` or `-` exempts every key beneath it.
+- Uses `globSync` from `node:fs`, so it needs a Node version that provides it.

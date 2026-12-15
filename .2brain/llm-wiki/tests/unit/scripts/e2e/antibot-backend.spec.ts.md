@@ -1,33 +1,28 @@
 ---
 source: tests/unit/scripts/e2e/antibot-backend.spec.ts
-sha256: d431b25450f9cdafd245ffb75dcb96b39d89ad6b95d448a146f56ce323cec722
-signature: 67876fefb7f8b4d82b15e2a35be3bd8fa2dc1ac32e24f8ef80498dc483d16040
-generated_at: 2026-11-10T08:14:44.474561+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d431b25450f9cdafd245ffb75dcb96b39d89ad6b95d448a146f56ce323cec722
+context_sha256: 1d607bb184f65fdc09fbfbfd3c7dea4dae1beb55d7d964755979cfe3991f17e3
+generated_at: 2026-12-14T12:32:33.800814+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/e2e/antibot-backend.spec.ts
 
 ## Purpose
-
-Unit tests for the antibot backend configuration and flag-detection helpers defined in `scripts/e2e/antibot-backend.ts`. It verifies that the environment constant is safe for spec execution (low altcha cost, small login budget) and that the live GitHub workflow actually boots with the same values, catching drift between the JS constant and the YAML that cannot import it.
+Vitest unit spec for `scripts/e2e/antibot-backend.ts`, which defines the one backend configuration an antibot e2e run boots. That configuration is needed in three places: the demo shard, `backend:demo --antibot`, and the live workflow's matrix entry. The workflow is YAML and cannot import the constant, so this spec reads it as text and checks that it matches the constant.
 
 ## Key elements
-
-- **`REPO_ROOT`** — Resolves the repository root by going four levels up from this file's directory. Used to locate the workflow YAML.
-- **`describe('ANTIBOT_BACKEND_ENV')`** — Three tests:
-  - Provider is `altcha`, secret is non-empty, cost < 100 000 (so a spec can solve it).
-  - `NODE_AUTH_RATE_LIMIT_MAX` ≤ 10 so the per-account login check is reachable within a spec.
-  - Reads `.github/workflows/e2e-live.yml` as plain text and asserts every `name: ${{ matrix.shard == 'antibot' && '<value>' || ` line produced from the constant actually appears in the workflow.
-- **`describe('wantsAntibotBackend')`** — One test covering `wantsAntibotBackend` with the flag present (alone and among other args) and absent (empty array, other args only).
+- **`REPO_ROOT`**: the repo root, resolved four levels above the spec file. It is used to locate the `e2e-live.yml` workflow file under the repo's workflows directory.
+- **`describe('ANTIBOT_BACKEND_ENV')`**:
+  - Checks that the provider is `altcha`, that a non-empty `NODE_ANTIBOT_ALTCHA_SECRET` is set, and that `NODE_ANTIBOT_ALTCHA_COST` is below the default of 100000. The cost has to be low enough for a spec to solve the challenge.
+  - Checks that `NODE_AUTH_RATE_LIMIT_MAX` is at most 10. The login check engages at half the budget, so it must be reachable after a handful of wrong passwords.
+  - Reads the `e2e-live.yml` workflow and checks that every `ANTIBOT_BACKEND_ENV` entry appears in it as `NAME: ${{ matrix.shard == 'antibot' && '<value>' || `. Any entries missing from the workflow fail the test.
+- **`describe('wantsAntibotBackend')`**: checks that the function returns true when `ANTIBOT_FLAG` is present, alone or among other arguments, and false when it is absent or the list is empty.
 
 ## Relationships
-
-- **Imports from `scripts/e2e/antibot-backend.ts`:** `ANTIBOT_BACKEND_ENV` (env-var record), `ANTIBOT_FLAG` (the CLI flag string), and `wantsAntibotBackend` (flag-detection predicate). These are the only cross-file dependencies.
+- Imports `ANTIBOT_BACKEND_ENV`, `ANTIBOT_FLAG` and `wantsAntibotBackend` from `scripts/e2e/antibot-backend.ts`, and tests them.
 
 ## Notes
-
-- The workflow test only checks the **left half** of the `||` expression (the antibot-specific branch). The right half is shared by all shards and is intentionally not asserted here.
-- The cost assertion is `< 100_000`, not `≤`, because the production default is exactly 100 000; the antibot override must be strictly lower.
-- `REPO_ROOT` is derived from `import.meta.url` (ESM) rather than a hardcoded relative path, so the test is location-independent within the repo layout.
-- The workflow file is read as text via `readFileSync` at test time because YAML in GitHub Actions cannot import a TS constant; the test enforces that the two stay in sync.
+- The workflow check matches only the left side of the `&& '<value>' || ...` expression. What follows `||` is what every other matrix entry boots with, so it is not part of the constant.
+- If `ANTIBOT_BACKEND_ENV` changes, the matching lines in the `e2e-live.yml` workflow must change too, or the third `ANTIBOT_BACKEND_ENV` test fails.
+- The check is a textual substring match, so changes to quoting or spacing in the workflow expression will also cause a failure.

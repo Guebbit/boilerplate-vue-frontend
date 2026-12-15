@@ -1,31 +1,29 @@
 ---
 source: tests/unit/app/use-focus-tooltip.spec.ts
-sha256: 79e921dce1ba59dcdaac49dbbc708cf277cd661d2011b8fc327d8301b1499739
-signature: 31614dc7f888053610f3f489fdfba6b5bf5675b994b50c2a297eb923498f895c
-generated_at: 2026-11-10T07:51:45.670708+00:00
-model: ollama:qwen3.8:27b
+source_sha256: dbbe6baec46acb4b87904ae7a9b9f5222c1aa6c7a833a8b89f64dd1f457095f5
+context_sha256: 159984057f9844fca37dbd6aaf7afaabc64d951a6c022b5635045f60decf94c8
+generated_at: 2026-12-14T12:14:24.313021+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/use-focus-tooltip.spec.ts
 
 ## Purpose
-
-Unit tests for the `useFocusTooltip` composable. Verifies three behavioral contracts: the tooltip opens only on keyboard (`:focus-visible`) focus, closes asynchronously *after* the blur task completes (not during it), and exposes a `canHover` flag driven by the `(hover: hover)` media query.
+Unit tests for the `useFocusTooltip` composable (`src/app/components/use-focus-tooltip.ts`). They pin down its contract: a nav tooltip opens on keyboard focus only, and closes one task *after* the blur rather than inside it. Closing inside the blur would make Vuetify hand focus back to the button, so Tab could not leave the top bar.
 
 ## Key elements
-
-- **`focusEvent(focusVisible: boolean)`** — local helper that returns a `FocusEvent` stub whose `target.matches` responds to the `:focus-visible` selector with the given boolean; used to simulate keyboard vs. pointer focus.
-- **"opens on a keyboard focus and stays shut on a pointer focus"** — asserts `tooltipOpen` is `false` for a pointer focus event and `true` for a keyboard focus event.
-- **"closes after the blur has finished, not during it"** — calls `closeTooltip()`, asserts `tooltipOpen` is still `true`, then advances fake timers and asserts it is `false`. Encodes the deferred-close contract.
-- **"lets hover open the tooltip only where the device can hover"** — stubs the global `matchMedia` via `vi.stubGlobal` to confirm `canHover` mirrors the `(hover: hover)` query result; un-stubs at test end.
-- **Fake timers** — `vi.useFakeTimers()` / `vi.useRealTimers()` in `beforeEach`/`afterEach` to control the deferred close.
+- `focusEvent(focusVisible)`: test helper that builds a `FocusEvent` stub. Its target is a real `<button>` whose `matches` is spied on so that only `:focus-visible` returns the given value.
+- `beforeEach` / `afterEach`: switch to fake timers and back to real timers.
+- Test cases:
+  - Opens on a keyboard focus (`:focus-visible` true) and stays shut on a pointer focus.
+  - Stays shut when the focus target is `document`, which has no `matches`.
+  - `closeTooltip()` leaves `tooltipOpen` true until the timers run (`vi.runAllTimers()`), then sets it false.
+  - `canHover` is true only when `matchMedia('(hover: hover)')` matches. The test stubs `matchMedia` globally with a stub that has no-op `addEventListener` and `removeEventListener`. It checks both the true and false outcomes, then calls `vi.unstubAllGlobals()`.
 
 ## Relationships
-
-- **`tests/support/stub.ts`** — provides `asStub<T>()`, a typed helper that marks an object as a stub (used for the `FocusEvent` and `MediaQueryList` fakes in these tests).
+- Tests `useFocusTooltip` and uses its returned `tooltipOpen`, `openTooltipOnRealFocus`, `closeTooltip` and `canHover`.
+- Uses `asStub` from `tests/support/stub.ts` to build partial `FocusEvent` and `MediaQueryList` objects without full implementations.
 
 ## Notes
-
-- The close-deferred test relies on the implementation scheduling the close with `setTimeout` (or equivalent one-macro-task delay); `vi.runAllTimers()` is what actually triggers it. If the implementation changes its deferral mechanism, this test will break silently.
-- The hover test stubs and un-stubs the global `matchMedia` *within* a single `it` block rather than in `afterEach`, so a later test adding its own stub could be affected if this test is reordered.
-- `focusEvent` only implements `matches` for the `:focus-visible` selector; any other selector returns `false`. This is intentional and keeps the stub minimal.
+- The deferred close is verified with Vitest fake timers, so the "one task after blur" behavior is asserted with `vi.runAllTimers()` and not with real waiting.
+- `vi.unstubAllGlobals()` runs at the end of the test body, not in `afterEach`. If an assertion in the `matchMedia` test fails first, the stub is not cleaned up.

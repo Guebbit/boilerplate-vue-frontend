@@ -1,37 +1,32 @@
 ---
 source: tests/cross-cutting/module-coupling.spec.ts
-sha256: f3f7ce32d4251907af036e858a477c5845de156e98685092d4dcf46f9f89b46e
-signature: 77aabae84bc4a2e4175bb10b2a824b94921ce76e5ac8d68238949bded82b6b7d
-generated_at: 2026-11-10T06:37:55.391455+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T11:38:41.607917+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/module-coupling.spec.ts
 
 ## Purpose
-
-Cross-cutting static-analysis test that enforces a module's `@api` (generated REST client) calls stay within the backend modules declared in its `dependsOn` coupling. It closes a gap left by the ESLint boundary rules: those rules prevent a module from importing a sibling's *source*, but say nothing about calling another module's *backend operation* through the shared `@api` barrel.
+A Vitest sweep that enforces module coupling at the backend-operation level. `dependsOn` and the ESLint boundary rules already stop a module importing a sibling's source (`@/modules/<x>`). This spec closes the remaining gap: a module calling another module's backend operation through `@api`. It reads the generated `OPERATION_MODULES` map (derived from `openapi.yaml`'s `x-module` stamps) and flags calls to modules the caller neither is nor has declared.
 
 ## Key elements
-
-- **`listFiles(directory)`** — recursively collects `.ts`/`.vue` files, skipping any path that contains a `tests/` segment.
-- **`clauseNames(clause)`** — parses a `{ … }` import clause into bare names, stripping `type` prefixes and `as` aliases.
-- **`moduleNames()`** — returns every subdirectory name under `src/modules`.
-- **`apiImportsOf(file)`** — regex-extracts every name a file imports from `@api`.
-- **`backendModulesCalledBy(moduleName)`** — for a module, returns the `Set` of backend modules whose operations it calls via `@api` (self-calls excluded). Uses `OPERATION_MODULES` to resolve an imported name to its owning module.
-- **Three `it` blocks:**
-  1. *Canary — module discovery:* asserts `moduleNames()` is non-empty so an empty sweep can't be mistaken for a clean pass.
-  2. *Canary — call discovery:* asserts at least one cross-module `@api` call exists, guarding against a silent regex/path regression.
-  3. *Violation check:* collects every `(module → owner)` pair not covered by `moduleDependsOn[module]` and expects the list to be empty.
+- `SOURCE_ROOT` / `MODULES_ROOT`: resolve `src` and `src/modules` relative to this file.
+- `listFiles(directory)`: recursively collects `.ts` and `.vue` files. It skips any path containing a `tests` directory segment (built from `path.sep`), so a module's own specs don't count as callers.
+- `clauseNames(clause)`: parses the names in a `{ … }` import clause, dropping `type` prefixes and `as` aliases.
+- `moduleNames()`: lists the folder names under `src/modules`.
+- `apiImportsOf(file)`: uses a regex to extract every name imported from `"@api"` or `'@api'` in a file. It handles `import type` too.
+- `backendModulesCalledBy(moduleName)`: looks up each imported name in `OPERATION_MODULES` and returns the set of owning modules other than the module itself. Names missing from the map, such as types and enums, are ignored. Only generated functions are in the map.
+- Tests, under the `describe` "a module calls only the backend modules its coupling declares":
+  - `finds modules to check`: a canary that at least one module exists.
+  - `actually finds cross-module calls to check against dependsOn`: a second canary that the total number of cross-module calls found is above zero. It stops the sweep passing vacuously if the regex, the map path or the module matching breaks.
+  - `flags a call to an undeclared backend module`: for each module, compares the called owners against `moduleDependsOn[moduleName]`. It expects an empty violation list, with messages like `X calls Y's contract operations, undeclared in dependsOn`.
 
 ## Relationships
-
-- **`contracts/rest/operation-modules.ts`** — imports `OPERATION_MODULES`, a generated map of operation function name → owning backend module. The test uses this map to resolve which backend module an `@api` import targets.
-- **`scripts/module-manifest.ts`** — imports `moduleDependsOn`, the per-module declared coupling list. The test's final assertion compares actual `@api` call targets against this set.
+- `scripts/module-manifest.ts`: supplies `moduleDependsOn`, the per-module declared dependencies the calls are checked against.
+- `src/modules/locales/tests/use-dictionary-aggregation.spec.ts`: a module spec under a `tests` folder. This sweep excludes such files from its scan, which matches the note that specs importing `@api` are exercising the contract.
 
 ## Notes
-
-- **Spec-file exemption:** `listFiles` filters out any path containing `/tests/`, mirroring the same convention in `published-language.spec.ts`. A spec importing `@api` is exercising the contract, not a runtime cross-module call.
-- **Types vs. functions:** `OPERATION_MODULES` maps only generated *functions* (operations). Types and enums re-exported from `@api` are absent from the map, so they are naturally ignored by the coupling check.
-- **Purely static:** the test reads source files and runs regexes; it never compiles or executes the imported modules.
-- **Vacuous-pass guards:** the two canary tests exist specifically because "no violations" is meaningless if the regex, file walk, or `OPERATION_MODULES` lookup silently fails.
+- Detection is static and regex-based. It matches only named imports from `@api` in the form `import { … } from "@api"`. Namespace or default imports, and re-exports, would not be seen.
+- An operation counts as a call because it is imported, not because it is invoked.
+- The `tests` exclusion uses `path.sep`, so it works with either path separator.
+- The generated `contracts/rest.generated/operation-modules.ts` is imported directly for `OPERATION_MODULES`.

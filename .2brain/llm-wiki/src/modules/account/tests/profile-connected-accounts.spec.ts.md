@@ -1,37 +1,39 @@
 ---
 source: src/modules/account/tests/profile-connected-accounts.spec.ts
-sha256: 01d8040f2d7bf7cc886d892cf07032b93ff3b2931b2277bfdbcee5408a3fdf52
-signature: afa10e3eb51d49bd6be15e7b1f37d176e39c1ea1e5f2b6d783a640f2241a02bf
-generated_at: 2026-11-10T03:39:09.474956+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T10:26:04.875310+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/profile-connected-accounts.spec.ts
 
 ## Purpose
-
-Vitest unit tests for the `ProfileConnectedAccounts.vue` panel. Verifies that linked providers render with correct labels, the empty state appears when none are connected, removal requires a confirmation dialog before calling the store, the connect flow filters already-linked providers and navigates to the server-issued consent URL, and error/refusal responses are surfaced in-place.
+Vitest unit tests for the `ProfileConnectedAccounts` panel. They cover the list of linked OAuth providers (label and date per row), the empty state, removal gated by a confirmation dialog, and connecting a new provider through a server-issued consent URL.
 
 ## Key elements
-
-- **`mountPanel`** — helper that mounts the component with Pinia, Vuetify, and i18n plugins.
-- **`unlinkProvider` / `startLink`** — `vi.fn()` spies standing in for the store's removal and connect actions.
-- **`links` / `offered`** — mutable arrays backing the mocked store state; reassigned in `beforeEach` and individual tests.
-- **`vi.mock('../stores/oauth-links.ts', …)`** — replaces the store with a plain object exposing `links`, `fetchLinks`, `unlinkProvider`, and `startProviderLink`.
-- **`vi.mock('../stores/oauth-providers.ts', …)`** — replaces `useAccountOAuthProvidersStore` to return `{ providers: offered, fetchProviders }`.
-- **`vi.mock('pinia', …)`** — overrides `storeToRefs` with an identity function (the mocked stores are plain objects, not real Pinia stores).
-- **`wireModulesIntoCore()`** — called once at module scope before any test runs.
-- **`describe('ProfileConnectedAccounts')`** — rendering, empty state, confirmation-declined, confirmation-accepted, and double-click idempotency tests.
-- **`describe('ProfileConnectedAccounts — connecting a provider')`** — provider filtering, consent-URL navigation (stubs `location`), and server-refusal error display.
+- **`unlinkProvider` / `startLink`**: `vi.fn()` mocks for the store's removal action and for `startProviderLink`, which resolves the consent URL.
+- **`links` / `offered`**: mutable module-level variables that the mocked stores read. Each test sets them to choose the linked providers and the providers the deployment offers.
+- **`vi.mock('../stores/oauth-links.ts')`**: replaces `useAccountOAuthLinksStore` with a plain object (`links`, `fetchLinks`, `unlinkProvider`) and replaces `startProviderLink`.
+- **`vi.mock('../stores/oauth-providers.ts')`**: keeps the original exports and overrides `useAccountOAuthProvidersStore` with `{ providers: offered, fetchProviders }`.
+- **`vi.mock('pinia')`**: overrides `storeToRefs` with an identity function, because the mocked stores are plain objects.
+- **`mountPanel()`**: mounts the component with `createPinia()`, `vuetify` and `i18n`.
+- **`beforeEach`**: clears mocks, resets `links` to one GitHub link and `offered` to `[]`, and awaits `loadLocale('en')`.
+- **`describe('ProfileConnectedAccounts')`** tests:
+  - The GitHub row is labelled "GitHub".
+  - The empty state (`connected-empty`) shows when there are no links.
+  - Declining the confirmation does not call `unlinkProvider`.
+  - Accepting it calls `unlinkProvider('github')`.
+  - Two rapid clicks on the remove button produce one `confirm` call and one `unlinkProvider` call.
+- **`describe('… — connecting a provider')`** tests:
+  - Only offered providers that are not already linked get a connect button. With `google` and `github` offered and GitHub linked, only `connected-connect-google` appears, with the text "Connect Google".
+  - Clicking connect calls `startLink('google', { continueTo: '/en/profile', locale: 'en' })`, then `location.assign` with the returned URL.
+  - If the server rejects the request, `location.assign` is not called and the error message ("No such provider.") shows in `connected-action-error`.
 
 ## Relationships
-
-- **`src/modules/account/components/ProfileConnectedAccounts.vue`** — the component under test; imported and mounted directly.
-- **`tests/support/unit/wire-modules.ts`** — provides `wireModulesIntoCore()`, called at module top-level to register shared test infrastructure before the component's own module-resolution mocks take effect.
+- **`src/modules/account/components/ProfileConnectedAccounts.vue`**: the component under test. Tests find its elements through `data-test` attributes: `connected-item`, `connected-empty`, `connected-remove`, `connected-connect-<provider>` and `connected-action-error`.
+- **`tests/support/unit/wire-modules.ts`**: `wireModulesIntoCore()` is called once at import time, before the tests run, to wire the modules into the core app.
 
 ## Notes
-
-- The Pinia `storeToRefs` mock is an **identity** function because the stores are plain objects, not real Pinia stores. Adding a real Pinia store to this file without adjusting that mock will break `storeToRefs` calls inside the component.
-- `wireModulesIntoCore()` runs at **module scope**, not inside a test or `beforeEach`. This is a project convention for unit tests that import component modules with mocked dependencies.
-- The "double-click" test asserts `confirm` and `unlinkProvider` are each called exactly once, guarding against a race where two rapid clicks both fire the store action.
-- Tests that stub `location` (`vi.stubGlobal`) must call `vi.unstubAllGlobals()` in the same test body; the global is not restored by `vi.clearAllMocks()` in `beforeEach`.
+- The stores are mocked as plain objects, so the component's reactivity to store changes is not exercised.
+- The two connect tests that stub `location` call `vi.unstubAllGlobals()` at the end of the test body. If an assertion fails first, the stub is not removed.
+- The "declined" test awaits `flushPromises()` and then asserts that nothing was called. The "accepted" test uses `vi.waitFor` instead.
+- The test spies on `confirm` of `useDialogStore` (from `@/ui/dialog.ts`) and uses `i18n`/`loadLocale` from `@/i18n` and `vuetify` from `@/ui/vuetify`.

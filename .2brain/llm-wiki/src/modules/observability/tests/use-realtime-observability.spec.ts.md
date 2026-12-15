@@ -1,36 +1,44 @@
 ---
 source: src/modules/observability/tests/use-realtime-observability.spec.ts
-sha256: 5194d33224125468f643074f44736b4f7a98b1d82507d83cbcd170f3c8da3cd5
-signature: ff4930c160264f98b3f1a588ab4b1134ca08e39997a725adc7031b1a04931db1
-generated_at: 2026-11-10T04:56:28.936881+00:00
-model: ollama:qwen3.8:27b
+source_sha256: de4dc1419bc0bf113a93508fbd3081f44a10b75b81fede37ccdef7c0135c3e83
+context_sha256: 9c9aa4e1cee478099d6914a02dd6558d461d6677e20859ab8fdbe8dd0d5b7ccc
+generated_at: 2026-12-14T11:07:36.609344+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/tests/use-realtime-observability.spec.ts
 
 ## Purpose
 
-Unit tests for the `useRealtimeObservability` SSE composable. The file verifies wiring only — which URL `connect()` opens, which store action each SSE event name dispatches to, and that the module-level singleton is torn down before a second connection replaces it. The SSE transport itself is exercised in `tests/unit/infrastructure/create-sse-client.spec.ts`; here `createSseClient` is fully mocked.
+Unit tests for the SSE composable `useRealtimeObservability` that feeds the observability dashboard. The transport is mocked (`createSseClient`), so the tests cover only the wiring. They check which URL is opened, which store action each event name reaches, and that the module-level singleton client is closed before a second connection replaces it. The transport itself is tested elsewhere, in `tests/unit/infrastructure/create-sse-client.*.spec.ts`.
 
 ## Key elements
 
-- **`createSseClient`** (`vi.fn`) — Mock factory returning `{ close }`. Declares `(url, eventNames, callbacks)` params (ignored in the body) so that `mock.calls` is typed with the real argument tuple, letting assertions on what the composable *passed* be type-checked.
-- **`close`** (`vi.fn`) — Shared close method every mocked SSE client instance returns; asserted to verify singleton teardown on re-connect.
-- **`makeEvent(timestamp)`** — Returns a minimal `MetricsSnapshotEvent` payload accepted by all three event kinds (snapshot, update, heartbeat).
-- **`loadComposable()`** — Calls `vi.resetModules()` then dynamically imports `../use-realtime-observability` and `../store` together, guaranteeing the module-scope `activeClient` starts `undefined` for each test.
-- **`lastCallbacks()`** — Shorthand for the callbacks argument of the most recent `createSseClient` call, used to drive `onOpen`, `onError`, and `onEvent`.
-- **`describe('connect')`** — Asserts URL resolution priority (env → runtime `__APP_CONFIG` → build-time `VITE_API_SSE`), event-name set, `connecting` status, and that a second `connect()` closes the first client.
-- **`describe('transport callbacks')`** — Drives `onOpen` / `onError` through the mocked callbacks and checks `store.status` and `store.lastError`.
-- **`describe('event routing')`** — Feeds each of the three SSE event names through `onEvent` and asserts the correct store action (`setSnapshot`, `setUpdate`, heartbeat) fires, the correct `entries` record is appended, and no cross-contamination between kinds.
+- **`close` / `createSseClient`**: shared `vi.fn` mocks. `vi.mock('@/infrastructure/create-sse-client')` routes the composable to `createSseClient`, which returns `{ close }`. The mock declares unused parameters so `mock.calls` is typed and the url, event names and callbacks can be asserted.
+- **`makeEvent(timestamp)`**: builds a minimal `MetricsSnapshotEvent` payload that is valid for every metrics event.
+- **`loadComposable()`**: calls `vi.resetModules()`, then dynamically imports `../use-realtime-observability` and `../store`. It returns `useRealtimeObservability` and `useObservabilityRealtimeStore` from the same fresh module graph.
+- **`lastCallbacks()`**: returns the `SseClientCallbacks` passed to the most recent `createSseClient` call, so tests can fire `onOpen`, `onError` and `onEvent` by hand.
+- **`connect` tests**:
+  - The URL comes from `VITE_API_SSE`, and the event-name set is asserted order-independently: `observability.heartbeat`, `observability.metrics.snapshot` and `observability.metrics.updated`.
+  - If `VITE_API_SSE` is unset, the URL falls back to `<VITE_API_URL>/observability/events`.
+  - It can also derive from a runtime `globalThis.__APP_CONFIG.API_URL`.
+  - A runtime `API_URL` beats a build-time `VITE_API_SSE`.
+  - A runtime `API_SSE` beats `VITE_API_SSE`.
+  - The store status is `connecting` right after `connect()`.
+  - A second `connect()` closes the previous client, so only one stream is open.
+- **Transport callback tests**: `onOpen` sets the status to `open`. `onError` sets the status to `error` and `lastError` to `'SSE connection error'`.
+- **Event routing tests**: `observability.metrics.snapshot` sets `latestSnapshot` and appends a `snapshot-<timestamp>` entry. `observability.metrics.updated` sets `latestUpdate` and appends an `update-<timestamp>` entry. `observability.heartbeat` is the fallthrough case. It sets `latestHeartbeatAt` and appends a `heartbeat-<timestamp>` entry. Each case also checks that the other two `latest*` fields stay `undefined`.
 
 ## Relationships
 
-- **`src/modules/observability/use-realtime-observability.ts`** — System under test. The composable's `connect()` is invoked and its returned transport callbacks are driven directly.
-- **`src/modules/observability/store.ts`** — The Pinia store whose state (`status`, `latestSnapshot`, `latestUpdate`, `latestHeartbeatAt`, `entries`, `lastError`) is the primary assertion target for every routing and lifecycle case.
+- **`src/modules/observability/use-realtime-observability.ts`**: the system under test. Its `useRealtimeObservability().connect()` is driven directly, and its module-level `activeClient` is the reason for the per-test module reset.
+- **`src/modules/observability/store.ts`**: `useObservabilityRealtimeStore` supplies the observable state (`status`, `lastError`, `latestSnapshot`, `latestUpdate`, `latestHeartbeatAt`, `entries`) that the assertions read. A fresh Pinia is set as active in `beforeEach`.
+- **`@/infrastructure/create-sse-client`**: fully mocked, with only its types imported.
 
 ## Notes
 
-- **`vi.resetModules()` is non-negotiable.** `activeClient` is a module-scope singleton in `use-realtime-observability.ts`. Skipping the reset lets a test inherit the previous test's open connection, making reconnect/close assertions pass for the wrong reason.
-- **URL priority is a regression guard, not just a unit detail.** The `__APP_CONFIG`-over-`VITE_API_SSE` test documents a real e2e-shard bug: every shard build bakes in the same `.env` value, and only the shard runner's `API_URL` override differentiates them. A fallback checked before that override would silently point all shards at one backend.
-- **The `createSseClient` mock ignores its parameters intentionally.** The underscore-prefixed args exist solely to widen the `mock.calls` type from `[]` to the real 3-tuple so assertions on the *passed* URL, event names, and callbacks are compile-time checked.
-- **Event-name ordering is irrelevant.** The test sorts the received names before comparing (`toSorted()`), reflecting that the contract defines a set, not an ordered list.
+- Every test must load the composable through `loadComposable()`. Without a fresh module, `activeClient` leaks between tests and the reconnect assertions can pass for the wrong reason.
+- URL resolution order, as tested: runtime `API_SSE`, then runtime `API_URL`, then `VITE_API_SSE`, then `VITE_API_URL`. The runtime `API_URL` over build-time `VITE_API_SSE` case matches a real e2e bug. All shards share one baked-in `VITE_API_SSE`, and only the runtime `API_URL` override says which backend a shard should use.
+- Tests that set `__APP_CONFIG` remove it with `Reflect.deleteProperty` in `.finally`.
+- Env values are set with `vi.stubEnv`. Tests are written as promise chains, because `loadComposable` is async.
+- The snapshot and update cases check that no other `latest*` field was set. This guards the routing's early returns, so a snapshot never falls into the heartbeat branch.

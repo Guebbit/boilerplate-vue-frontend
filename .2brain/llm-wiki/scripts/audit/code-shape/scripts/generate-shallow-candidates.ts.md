@@ -1,36 +1,31 @@
 ---
 source: scripts/audit/code-shape/scripts/generate-shallow-candidates.ts
-sha256: 93b5fed95fc5498f16ccb94a76282400c9c8682a23c72ae4ad0959361cc89c73
-signature: 7f009c61e0aeecf06ad5f2d03e5fea1b1bd604e2fe1d4fa0f25b207a341a1dda
-generated_at: 2026-11-10T02:18:56.745949+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6864df3653c15bddf82df487fbb38988e6f7f10a6c0aa7fe621179ec64dc3ae0
+context_sha256: a3a4d3d5765914fcb5107142d8357165272454da1d94ad0db90eef6a00e25779
+generated_at: 2026-12-14T09:25:35.520983+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/audit/code-shape/scripts/generate-shallow-candidates.ts
 
 ## Purpose
-
-CLI entry point for the `code-shape` audit's shallow-candidate report. It builds a full TypeScript program over the app, its Vitest project, and every `.vue` SFC (treated as a virtual `.vue.ts` source), then hands that program to `findShallowCandidates` and writes the resulting JSON to `reports/audit/code-shape/shallow.json`.
+CLI entry point (`npm run audit:shallow -- --out <dir> [path...]`) for the `code-shape` audit. It builds a single TypeScript program covering the app, the Vitest project, and every Vue SFC's script block, runs `findShallowCandidates` over it, and writes the result to `<out>/shallow.json`. It is kept separate from the shallow-candidates module so that module's unit test can import the counting logic without running this script.
 
 ## Key elements
-
-- **`scriptOf(text, file)`** – Parses an SFC with `vue/compiler-sfc`, places each `<script>` / `<script setup>` block on its original line numbers (blanking everything else), and appends `void [identifiers…]` so template-referenced names count as a use.
-- **`virtualFiles`** – Module-level `Map<string, string>`: absolute path `…​.vue.ts` → virtual TS source, populated at load time via `globSync('src/**/*.vue')`.
-- **`readConfig(name)`** – Reads and parses a tsconfig file into `ts.ParsedCommandLine`.
-- **`app` / `tests`** – Parsed `tsconfig.app.json` and `tsconfig.vitest.json`; their file lists are unioned as root names.
-- **`host`** – Created by `ts.createCompilerHost(app.options)`, then patched so `readFile`, `fileExists`, `getSourceFile`, and `resolveModuleNameLiterals` serve the virtual `.vue.ts` sources and resolve `@/…​.vue` / relative `.vue` imports to them.
-- **`program`** – Created by `ts.createProgram` from the combined root names, `app.options`, and the custom host.
-- **`scope`** – CLI args (`process.argv.slice(2)`) or the default `['src']`.
-- **Main flow** – Calls `findShallowCandidates(program, ROOT, scope)`, ensures the output directory exists, writes the JSON report, and logs a one-line summary.
+- `outDirectory` / `scopeArguments`: parse `--out <dir>` (required; throws a usage error if missing) and treat the remaining arguments as repo-relative scope prefixes.
+- `DEFAULT_SCOPE`: `src`, `scripts`, `tests/support`, used when no paths are given.
+- `scriptOf(text, file)`: turns an SFC into a virtual TypeScript source. Script and script-setup blocks stay at their original line numbers, all other lines are blanked, and a trailing `void [...]` lists every identifier found in the template. A function used only in the template therefore still counts as used.
+- `virtualFiles`: map of each SFC's absolute path plus a `.ts` suffix (a virtual source) to the `scriptOf` output for every `src/**/*.vue`.
+- `readConfig(name)`: parses a tsconfig into compiler options and its file list. It is used for `tsconfig.app.json` (`app`) and `tsconfig.vitest.json` (`tests`).
+- Custom compiler host: `readFile`, `fileExists` and `getSourceFile` serve the virtual SFC sources. `resolveModuleNameLiterals` maps relative `.vue` imports and `@/`-prefixed `.vue` imports (resolved under `src/`) to the virtual source and resolves everything else normally.
+- `program`: a `ts.createProgram` over the union of app files, test files and virtual files, using the app's compiler options.
+- Output: writes `{ scope, ...report }` as pretty JSON, creating the output directory if needed. It logs counts for `smallAndRare`, `passThroughs`, `optionalNeverPassed` and `lazyFiles`, plus the output path.
 
 ## Relationships
-
-- **`scripts/audit/code-shape/scripts/shallow-candidates.ts`** — Provides `findShallowCandidates`, the core counting logic. This file is the thin CLI wrapper: it assembles the TypeScript program and delegates all candidate detection to that module. The split is deliberate so the unit test can import the counting without executing this script's side-effects (glob, file I/O, program creation).
+- Imports `findShallowCandidates` from `shallow-candidates.ts` (same folder) and calls it with `(program, ROOT, scope)`. That module does the actual candidate detection, and this file only supplies the program and writes out the report.
 
 ## Notes
-
-- `virtualFiles` is built at **module top-level** (not inside a function), so the glob and SFC parsing happen once at import/execution time.
-- Template identifier extraction is a regex (`\b[$A-Z_a-z][\w$]*\b`) over the raw template content, not a full SFC template AST parse.
-- The `void […]` suffix makes TypeScript count template-only references as "one use," which feeds the `smallAndRare` heuristic downstream.
-- Output directory (`reports/audit/code-shape/`) is created with `mkdirSync({ recursive: true })` each run; the report file itself is gitignored.
-- Run via `npm run audit:shallow -- [path…]`; paths are repo-relative prefixes (default `src`).
+- It runs from the repo root (`process.cwd()`) and writes only to the `--out` folder, per `scripts/audit/RULES.md` rules 1 and 4.
+- Only `.vue` files under `src/` are virtualised. Their imports must end in `.vue` and resolve to a known virtual file to be redirected.
+- Template identifiers are collected with a regex, so they are an over-approximation. Any matching word counts as one use.
+- All top-level code runs on import, so the module is not meant to be imported.

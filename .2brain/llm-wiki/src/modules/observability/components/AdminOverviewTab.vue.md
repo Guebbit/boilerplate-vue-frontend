@@ -1,43 +1,41 @@
 ---
 source: src/modules/observability/components/AdminOverviewTab.vue
-sha256: e96ead3a522836ac36109056e5253a5a416755fd19be7eba35b7b69ac9424c5a
-signature: a4f00c2c8ea3d36eadb97b274b4a602df385990764899cbce7a5cc15212c0b98
-generated_at: 2026-11-10T04:51:38.028968+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T11:02:58.807859+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/components/AdminOverviewTab.vue
 
 ## Purpose
-
-Presentational "Overview" tab of the admin observability dashboard. It receives pre-fetched health and metrics payloads from the parent view, derives every KPI card's value, status colour, and accessible text via pure computed functions, and renders the grid of cards plus the auth / business / system info sections. It performs no data fetching of its own — it only emits `refresh` and lets the parent own the network calls.
+The "Overview" tab of the admin observability dashboard. It turns the health and metrics payloads fetched by the parent view into KPI cards (with status dots) and detail sections. It holds no state of its own: every status colour, glyph, and label is a pure function of its props.
 
 ## Key elements
-
-- **`props`** — `health`, `metrics`, `loading`, `healthError`, `metricsError`; all data ownership stays with the parent.
-- **`emit('refresh')`** — signals the parent to re-fetch; the component never fetches itself.
-- **`formatErrorRate(rate?)`** — converts a 0–1 ratio to a one-decimal percentage string, or `EMPTY_VALUE` when undefined.
-- **`healthStatus`** (computed) — priority chain: `loading` → `error` → `unknown` → `ok`/`warn`.
-- **`dependencyStatus(state?)`** — maps a single dependency's state string to a KPI status. `disabled` is intentionally treated as `ok`, not a warning.
-- **`DEPENDENCY_KEYS`** — ordered tuple `['database', 'cache', 'queue']`, also used as i18n key suffixes.
-- **`dependencyCards`** (computed) — one `AdminKpiCard` per dependency, built from `DEPENDENCY_KEYS`.
-- **`errorRateStatus`** (computed) — threshold logic: >10 % → `error`, >2 % → `warn`, else `ok`; `unknown` when no metrics.
-- **`kpiCards`** (computed) — the full ordered array of KPI cards (API status, three dependencies, uptime, requests, errors, error rate, p50/p95 latency).
-- **`KPI_DOT_CLASSES`** — `as const` object mapping each status to a **literal** Tailwind background class (e.g. `bg-success`), so Tailwind's static scanner picks them up.
-- **`kpiDotClass` / `kpiStatusText`** — resolve a card's status to its dot class and its screen-reader text respectively.
-- **`flag` / `flagText`** — boolean → `✓`/`✗` glyph and localised "Enabled"/"Disabled" text for integration rows.
-- **Template** — refresh button, responsive KPI card grid, and three conditional `<v-card>` sections (auth metrics, business metrics, system info) rendered with `DefinitionRow`.
+- **Props**: `health?: ObservabilityHealth`, `metrics?: ObservabilityMetricsSummary`, `loading`, `healthError?`, `metricsError?`. The parent owns fetching and the load/error state.
+- **Emit** `refresh`: raised by the Refresh button (`data-test="admin-overview-refresh"`), which is disabled while loading.
+- `figureLabel(key)`: returns `figure.<key>` from i18n if `te()` finds it, else the raw key. A total from a module that ships no label still shows.
+- `healthStatus`: computed status for the API card. It returns `loading`, then `error`, then `unknown` (no data), then `ok` if `health.status === 'ok'`, else `warn`.
+- `dependencyStatus(state)`: maps a dependency state to a card status. `ready` and `disabled` give `ok`, `connecting` gives `warn`, anything else gives `error`, and no state gives `unknown`.
+- `DEPENDENCY_KEYS` / `dependencyCards`: one card each for `database`, `cache`, `queue`. Titles come from `admin-page.kpi-<key>`.
+- `errorRateStatus`: `error` above a 10% error rate, `warn` above 2%, otherwise `ok`. It is `unknown` with no metrics.
+- `kpiCards`: the KPI row, in this order: API status, the dependency cards, uptime, requests, errors, error rate, p50 latency, p95 latency. Missing values show `EMPTY_VALUE`. Uptime falls back from `health.uptimeSeconds` to `metrics.process.uptimeSeconds`.
+- `KPI_DOT_CLASSES` / `kpiDotClass(status)`: status-to-Tailwind background class map (`bg-success`, `bg-warning`, `bg-error`, `bg-info`, `bg-secondary`).
+- `kpiStatusText(status)`: localised `admin-page.kpi-status-<status>` text, rendered as `sr-only` beside the dot.
+- `flag(value)` / `flagText(value)`: `✓`/`✗` glyph and its localised Enabled/Disabled text for boolean integration rows.
+- **Template**: a refresh button with a "last updated" time, a KPI card grid, and conditional cards:
+  - Auth: login success, login failure and signup success counts, defaulting to 0.
+  - Figures: one `figure-row` per entry in `metrics.figures`, showing a localised "unavailable" when `value` is undefined.
+  - System: environment, service, runtime version, and memory rows when `health.memory` is present. The rest of this section is not covered here.
 
 ## Relationships
-
-- **`src/modules/observability/types.ts`** — imports the `AdminKpiCard` interface used to type every computed card array in this component.
-- **`src/modules/observability/views/Admin.vue`** — parent view that supplies all props (`health`, `metrics`, `loading`, error strings) and handles the `refresh` emit by performing the actual fetch calls.
-- **`src/modules/observability/tests/admin-overview-tab.spec.ts`** — unit-test spec that exercises the status derivation logic (`healthStatus`, `dependencyStatus`, `errorRateStatus`) and template rendering.
+- **`src/modules/observability/types.ts`**: supplies `AdminKpiCard`, the card shape (title, value, hint, status).
+- **`src/modules/observability/views/Admin.vue`**: the parent view. It fetches the payloads, passes the props, and handles `refresh`.
+- **`src/modules/observability/tests/admin-overview-tab.spec.ts`**: the component's spec.
+- **`src/modules/observability/index.ts`** and **`src/kernel/registry.ts`**: graph neighbours. No direct interaction is visible in this file.
 
 ## Notes
-
-- **`disabled` ≠ warning.** A dependency reported as `disabled` is mapped to `ok` on purpose: a deployment that omits Redis or RabbitMQ is a valid configuration, and amber would permanently alarm those deployments.
-- **Tailwind class constraint.** `KPI_DOT_CLASSES` uses full literal class names (`bg-success`, `bg-warning`, …) rather than a template-literal like `bg-${status}`. Tailwind's scanner only generates utilities for class strings it can see verbatim in source, so dynamic names would produce no CSS. The `as const` top-level object also lets the Tailwind lint plugin detect the strings.
-- **Error-rate thresholds are hard-coded** at 10 % (error) and 2 % (warn) in `errorRateStatus`; there is no config or prop to override them.
-- **Uptime card** falls back from `health.uptimeSeconds` to `metrics.process.uptimeSeconds`, so it renders even when only one payload loaded.
-- The component is fully passive: every piece of data flows in through props and the only outward signal is the single `refresh` event.
+- The `disabled` dependency state maps to `ok` on purpose. Running without Redis or RabbitMQ is a supported configuration, and amber would leave the card permanently yellow on those deployments.
+- The dot classes are written out in full instead of built as `bg-${color}`. Tailwind's scanner cannot see interpolated class names. The map is a top-level `*_CLASSES` const so the Tailwind lint also reads it.
+- The status dot is `aria-hidden`. The `sr-only` status word is what assistive tech reads.
+- The Figures card is module-agnostic. Other modules contribute totals and label them through `figure.<key>` i18n messages.
+- The error-rate thresholds and the `ok` status of uptime and latency cards are hard-coded here.
+- Value formatting uses helpers from `@/infrastructure/utils/formatters.ts`, and label/value rows use the `DefinitionRow` molecule from `@/ui/molecules/DefinitionRow.vue`.

@@ -1,34 +1,39 @@
 ---
 source: src/modules/account/views/PasswordResetRequest.vue
-sha256: f6199d86272c010f70d57ec70be6a1a91963ccc7e70056fef0a4e4dabfd25ccb
-signature: f6199d86272c010f70d57ec70be6a1a91963ccc7e70056fef0a4e4dabfd25ccb
-generated_at: 2026-11-10T03:47:27.317465+00:00
-model: ollama:qwen3.8:27b
+source_sha256: cd96e5fb2c295148c4efcd2e2724e5974cf34f50aac6d5aa1e1957c204b461b9
+context_sha256: e005d033b5fad79f27876042c1855654f152e0b219305d63a577b3853501d04a
+generated_at: 2026-12-14T10:34:49.876211+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/views/PasswordResetRequest.vue
 
 ## Purpose
-
-Public-facing page where a visitor enters their email to request a password-reset token. The response is deliberately identical whether or not the account exists, to prevent username/email enumeration.
+Public page where a visitor enters an email address to request a password reset token. The view's own doc comment says it always shows the same acknowledgement whether or not the account exists, so it does not reveal which accounts are registered. The e2e test is cited for that assertion.
 
 ## Key elements
-
-- **`submitForm`** — entry point on submit; clears any prior blocking error, runs toolkit validation, then calls `requestPasswordReset` with the antibot token. Catches API errors: mapped field errors go to the field, unmapped errors land in the blocking-error alert under the button.
-- **`useStructureFormValidation`** (from `@guebbit/vue-toolkit`) — owns form state, per-field error surfacing, `isSubmitting`, `handleSubmit`, and `applyServerErrors`. Revalidates when `locale` changes.
-- **`useBlockingError`** — a small reactive block for API failures that name no specific field; rendered by `InlineErrorAlert` in the `#after-submit` slot.
-- **`requestPasswordReset`** (destructured from `useAccountAuthStore`) — the store action that actually POSTs to the backend.
-- **`humanCheck` / `withAntibotToken`** — the `HumanCheck` widget's token is attached unconditionally to every request because the endpoint is always behind `humanChallengeGate`.
-- **`card` ref / `formElement`** — passes the mounted `FormCard`'s `<form>` element into the toolkit's validation helpers via the `formElement` callback.
+- **Named component block** (`<script lang="ts">`): sets `name: 'PasswordResetRequestPage'`. This gives the SFC a stable name for devtools and `<KeepAlive>`, since `<script setup>` cannot declare one.
+- **`useStructureFormValidation`**: from `@guebbit/vue-toolkit`. It manages the `{ email }` form state, using `usersSchema.pick({ email: true })` as the validation schema. It returns `form`, `formErrors`, `showFormErrors`, `isSubmitting`, `handleSubmit` and `applyServerErrors`.
+  - It is bound to the `FormCard`'s `<form>` element via a template ref (`card.value?.formElement`).
+  - It revalidates when `locale` changes.
+  - On invalid input it toasts `generic.fix-errors`.
+- **`submitForm`**:
+  1. Clears any previous blocking error.
+  2. Runs `handleSubmit`, which calls `requestPasswordReset(email, withAntibotToken(antibotToken))` and then toasts `password-reset-request-page.success`.
+  3. On failure, calls `applyServerErrors`. Errors the server maps to a field show on that field. Unmapped errors go to `reportRequestError`.
+- **`useBlockingError`**: provides `message`, `type`, `report` and `clear` for an API failure that names no field. It is shown inline next to the submit button instead of as a toast.
+- **`humanChecks` / `antibotToken`**: `useSlot('human-check')` returns the human-challenge components. They are rendered with `<component :is>`, and each one's `solved` event stores its token in `antibotToken`.
+- **Template**: a `FormCard` (size `md`) containing a `v-text-field` for email (`data-test="password-reset-email"`) and the human-check widgets. The `#after-submit` slot holds an `InlineErrorAlert` (`data-test="password-reset-request-error"`). The card's back link points to the `Login` route via `routerLinkI18n`.
 
 ## Relationships
-
-- **`src/modules/account/stores/auth.ts`** — provides `useAccountAuthStore`, whose `requestPasswordReset` action is the sole API call this page makes.
-- **`src/modules/account/tests/password-reset-request-view.spec.ts`** — unit/e2e test suite that asserts the enumeration-safety behaviour (identical acknowledgement for known vs. unknown addresses) and form interaction.
+- **`src/modules/account/stores/auth.ts`**: `useAccountAuthStore().requestPasswordReset` sends the reset request.
+- **`src/infrastructure/utils/logger.ts`**: listed as a graph neighbor, but this file does not import or use it.
+- **`src/modules/account/tests/password-reset-request-view.spec.ts`**: the spec for this view.
+- **`src/modules/account/views/TwoFactorChallenge.vue`**: listed as a graph neighbor. This file has no direct reference to it.
 
 ## Notes
-
-- Component name is declared in a **separate** plain `<script>` block because `<script setup>` cannot set `name`; required for devtools and `<KeepAlive>`.
-- `HumanCheck` is mounted unconditionally (not conditionally after a bot-refusal), matching the server-side `humanChallengeGate` that guards the route at all times.
-- Two `eslint-disable` comments suppress `@typescript-eslint/no-unsafe-*` rules; they exist because ESLint cannot resolve the SFC instance type of `InstanceType<typeof FormCard>` / `InstanceType<typeof HumanCheck>` even though both components `defineExpose` the needed members.
-- The page has no `<style>` block; visual layout is entirely from `FormCard` and Vuetify.
+- The doc comment says `POST /account/password/reset` is always guarded by `humanChallengeGate`. The human-check widgets therefore attach unconditionally, rather than only after a first refusal.
+- `antibotToken` is `undefined` until the visitor solves a check. It is still passed to `withAntibotToken` on every submit.
+- Field errors are shown only when `showErrors` is true.
+- `form.value.email!` uses a non-null assertion, since the form type has an optional `email`.
+- An ESLint disable on the `formElement` getter works around TypeScript-ESLint not resolving the `FormCard` instance type.

@@ -1,28 +1,27 @@
 ---
 source: src/ui/composables/use-deleted-filter-options.ts
-sha256: 442be2152090e86a5eb0afdebecf24e1142e210decf5d3960b909ed2cb2102de
-signature: b162b0919de55b9f1e087459e9a02b37977f5a2e8a1357bdb188a95c14364c69
-generated_at: 2026-11-10T06:23:18.976448+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a864c327a4380a34432a451ca12341d40ec279fb7ee95ffcf01562fc82603077
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T11:26:39.732406+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/composables/use-deleted-filter-options.ts
 
 ## Purpose
-
-Defines the three choices for an admin list's "Deleted" filter (any / live / soft-deleted) and exposes them as a locale-reactive composable. It exists so that every list whose records can be soft-deleted (products, users, orders) shares a single, consistent set of filter options rather than each hard-coding its own.
+Provides the shared "Deleted" filter choices for admin lists whose records can be soft-deleted (products, users, orders). The values mirror the API's own `deleted` search filter: `exclude` (default, live records only), `include` (live and soft-deleted), and `only` (soft-deleted only). It also supplies a helper that keeps the default `exclude` out of the URL.
 
 ## Key elements
-
-- **`DeletedFilterOption`** (interface) — Shape of one select option: `value` is `boolean | null` (`null` meaning "no filter") and `label` is the localized display string.
-- **`useDeletedFilterOptions`** (composable, default export) — Returns a `ComputedRef<DeletedFilterOption[]>` containing the three options. Labels are pulled from `vue-i18n` via `t('generic.filter-deleted-*')`, so the array re-evaluates on locale change. Intended to be bound directly to a `v-select`'s `:items`.
+- `DeletedFilter`: type `'exclude' | 'include' | 'only'`. It is declared locally rather than imported from the API contract. The consuming lists pass it to their own contract-typed calls, so any drift fails `vue-tsc` there.
+- `DeletedFilterOption`: interface `{ value: DeletedFilter; label: string }` for one select option.
+- `useDeletedFilterOptions()`: returns a `ComputedRef<DeletedFilterOption[]>` of the three options. Labels come from vue-i18n keys `generic.filter-deleted-live`, `generic.filter-deleted-include` and `generic.filter-deleted-only`. They re-translate when the locale changes. Bind the result to a `v-select`'s `:items`.
+- `useDeletedFilterChoice(get, set)`: returns a `WritableComputedRef<DeletedFilter>` for `v-model` on the select.
+  - Reading returns `get() ?? 'exclude'`.
+  - Writing `'exclude'` calls `set(undefined)`. Any other value is passed through unchanged.
 
 ## Relationships
-
-No codebase graph neighbors are recorded for this file. It depends only on external packages (`vue`, `vue-i18n`).
+No graph neighbors. It depends only on `vue` (`computed`) and `vue-i18n` (`useI18n`). The call sites (product, user and order lists) are not part of the provided graph.
 
 ## Notes
-
-- The "any" option's value is **`null`**, not `undefined`. The JSDoc calls out pairing with `useAnyFilterChoice` at the call site, which maps `null` → `undefined` before the value reaches the store. Passing `null` straight to an API or store without that mapping will not clear the filter.
-- The three `value`s (`null`, `false`, `true`) map directly to the API's `deleted` search parameter: absent = all, `false` = live only, `true` = soft-deleted only.
-- Because the options live inside a `computed`, they are reactive to locale switches; caching the array outside the composable would break i18n.
+- Use the two composables together. The select displays `exclude` while the store's filter is `undefined`, and picking `exclude` clears the filter again, so the default never appears in the URL.
+- `useDeletedFilterOptions` calls `useI18n()`, so it must run inside a component `setup` (or an equivalent i18n-aware context).

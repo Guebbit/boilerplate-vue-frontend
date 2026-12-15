@@ -1,31 +1,33 @@
 ---
 source: tests/unit/ui/list-search-actions.spec.ts
-sha256: 61dc0e24d7506e0609d90477479455d19a347eccab39d5bc78c764e24cd67217
-signature: c372c63f6c4455300cf89bc5ccb438dbe1b7e284775e7292f06351ddd9a8ecf4
-generated_at: 2026-11-10T08:27:45.191431+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 61dc0e24d7506e0609d90477479455d19a347eccab39d5bc78c764e24cd67217
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T12:44:58.613171+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/list-search-actions.spec.ts
 
 ## Purpose
-
-Unit tests for the `ListSearchActions.vue` component — the Search/Reset button row that closes every admin list's filter form. Verifies button types, emit behavior, the `hookPrefix` namespacing mechanism, loading-state handling, and default-slot ordering.
+Vitest unit spec for `ListSearchActions.vue`, the Search/Reset row that closes every admin list's filter form. It pins the component's contract: Search submits the enclosing form, Reset emits, `loading` spins Search and locks Reset, and the default slot renders after both buttons.
 
 ## Key elements
-
-- **`mountRow`** — local helper that mounts `ListSearchActions` with optional `props` and a default slot, wiring in the `vuetify` and `i18n` plugins.
-- **`describe('…buttons')`** — asserts Search is a `type="submit"` button, Reset is `type="button"`; confirms Reset emits `reset` on click; confirms Search click does **not** trigger any emit (the enclosing form owns the search).
-- **`describe('…hook prefix')`** — passes `hookPrefix: 'refunds'` and verifies both `data-test` hooks are namespaced (`refunds-search-submit`, `refunds-search-reset`) while the un-prefixed hooks are absent.
-- **`describe('…loading')`** — with no `loading` prop, both buttons are active; with `loading: true`, Reset gains `disabled` and Search gains the `v-btn--loading` class.
-- **`describe('…the slot')`** — mounts with a default-slot `<a>` and asserts it renders *after* both buttons via the `data-test` attribute order.
+- `mountRow(props, slot)`: helper that mounts `ListSearchActions` with optional props and an optional default slot. It installs the `vuetify` and `i18n` plugins.
+- `beforeAll(() => loadLocale('en'))`: loads the English locale before any test runs.
+- **The buttons**:
+  - `search-submit` has `type="submit"` and `search-reset` has `type="button"`.
+  - Clicking Reset emits `reset` once.
+  - Clicking Search emits nothing, because the enclosing form owns the search.
+- **Hook prefix**: the `hookPrefix` prop turns the hooks into `refunds-search-submit` and `refunds-search-reset`. The unprefixed hooks are then absent, so two rows on one page stay distinct.
+- **Loading**:
+  - With no `loading` prop, Reset has no `disabled` attribute and Search lacks the `v-btn--loading` class.
+  - With `loading: true`, Reset is disabled and Search has `v-btn--loading`.
+- **The slot**: the default slot content renders after both buttons. The `data-test` order is `search-submit`, `search-reset`, `create-link`.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+- The graph lists no dependency neighbors for this file, so it has no tracked interactions with other files.
+- The spec's imports (the component under test, the Vuetify instance and the i18n setup) are not graph neighbors.
 
 ## Notes
-
-- The critical design contract tested here: **Search does not emit anything**. The parent form's own `@submit.prevent` is expected to handle the search; this component only provides the submit button.
-- `hookPrefix` is the mechanism that keeps multiple `ListSearchActions` instances on a single page from colliding in `data-test` selectors.
-- Slot ordering is asserted by collecting all `data-test` attributes in document order and comparing the array — a brittle but explicit check that the default slot lands after both buttons.
+- Tests find elements through `data-test` attributes, so renaming those hooks breaks the spec.
+- The "emits nothing on Search" test only asserts that no `reset` event is emitted. The form's `@submit.prevent` handler is not exercised here.

@@ -1,28 +1,30 @@
 ---
 source: src/infrastructure/utils/use-reset-on-viewer-change.ts
-sha256: dda974ce0b02c8d3ba65aadbc7998a00ae00262eee4c0028ff0f4b63f299ae1a
-signature: b2b6496becdc600bafd9f851cc3ff895c2f48eb0ad57637f822a5aead5a6321c
-generated_at: 2026-11-10T03:15:27.509870+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T10:04:09.138392+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/utils/use-reset-on-viewer-change.ts
 
 ## Purpose
-
-A small Vue composable that prevents per-person Pinia store data (cart, wishlist, etc.) from leaking into the next visitor's session on the same tab. It watches the signed-in viewer's ID and invokes a caller-supplied `reset` whenever the person changes or leaves.
+Provides a composable that stops one person's store data from surviving into the next person's session. Pinia stores last as long as the browser tab, so data such as a cart or wishlist could otherwise still show after a different user signs in, until a refetch replaces it. The hook watches the signed-in viewer and calls a store-supplied reset when the viewer changes or leaves.
 
 ## Key elements
-
-- **`useResetOnViewerChange(reset: () => void): void`** — The sole export. Subscribes (via Vue `watch`) to `session.viewer?.id` and calls `reset()` when the ID transitions from one defined value to a different one or to `undefined`. The first sign-in (previous is `undefined`) is intentionally skipped so no spurious reset fires on initial load.
+- `useResetOnViewerChange(reset: () => void): void`: the only export.
+  - It reads `useSessionStore()` and sets up a Vue `watch` on `session.viewer?.id`.
+  - The callback calls `reset()` only when the previous id was not `undefined`.
+  - `reset` is the store's own function for emptying its per-person state.
 
 ## Relationships
-
-No graph neighbors recorded.
+- No graph neighbors are listed for this file.
+- It imports `useSessionStore` from `@/infrastructure/session.ts` and reads `viewer?.id` from it, and imports `watch` from `vue`.
 
 ## Notes
-
-- The watch source is the *string/ID* `session.viewer?.id`, not the whole viewer object. Unrelated field mutations on the viewer will **not** trigger a reset.
-- A same-person record refresh (ID unchanged) is a no-op; the callback fires only on an actual ID transition.
-- The hook assumes the store's `reset` empties *per-person* state; it does not reset app-wide or server-side state.
-- Cross-tab logouts are covered implicitly: they clear the viewer in the shared session store, which drives the same `id → undefined` transition here.
+- The watch source is a getter on the id alone. Updates to other fields of the viewer record do not trigger it.
+- `reset` runs on these transitions:
+  - one account to another
+  - logout (id becomes `undefined`)
+  - a logout in another tab, which the file's comment says clears the viewer the same way
+- `reset` does not run for the first sign-in, because no previous id exists.
+- Because the check is `previous !== undefined`, a change from signed-out to signed-in never resets.
+- The watch is created when the hook is called, so call it during setup of a component or store, where Vue can scope the watcher to its owner.

@@ -1,38 +1,41 @@
 ---
 source: src/modules/account/views/OAuthCallback.vue
-sha256: 8ba6c9f5efd9e3d4aae743c50d9c64ffce517920d18036b93f41fe5181be54ac
-signature: ec306e6a9ed75e50e99204affb9848ae003f21bc680b8af5e088dfb31e238f06
-generated_at: 2026-11-10T03:46:41.813000+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 64207674c9322a7d65c8505d8c81c4ee34f01ff69fcbcd4ee754534d7fe568e4
+context_sha256: 87a2905ca74ec48d33463013fcc8dfa86251b34cc93bcf826e62bd6981122f69
+generated_at: 2026-12-14T10:34:15.066700+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/views/OAuthCallback.vue
 
 ## Purpose
-
-Landing view for the OAuth redirect chain. By the time it mounts, the router's global guard (`tryRestoreAuth`) has already restored or minted a session. This view's sole job is to read the query-string flags the backend set and dispatch the user to the correct next step: a plain success redirect, the 2FA challenge, the account-restore challenge, a "provider connected" toast, or a translated error card.
+Landing page for the OAuth redirect chain, covering both sign-in and a signed-in account connecting a provider (`?linked=<provider>`). The session has already been restored by `tryRestoreAuth` in the router's global guard before this view mounts. The view only decides where to go next, or shows a translated error with a link back to `/login`.
 
 ## Key elements
-
-- **`errorMessage` (computed)** – Maps `?error=<code>` against the closed set `OAUTH_CALLBACK_ERRORS`; unknown codes fall back to `provider_error`. Returns `undefined` on success.
-- **`oauthChallenge` (computed)** – Parses `?mfaRequired=1`, `?expiresAt`, `?methods` (JSON), and optional `?defaultMethod` into a typed object. Returns `undefined` if any field is missing or `methods` fails to parse.
-- **`oauthDeletion` (computed)** – Reads `?deletionPending=1`, `?purgeAt`, `?expiresAt` for the deletion-grace restore flow. Returns `undefined` if dates are absent.
-- **`onMounted`** – Sequential decision: error → linked-provider toast → deletion restore → 2FA challenge → plain success. Each non-success branch calls the relevant store method, then `router.push`es to the target route.
-- **`KNOWN_ERROR_CODES`** – Alias for `OAUTH_CALLBACK_ERRORS` from the oauth-providers store; guards against unknown/future error codes leaking raw strings into the UI.
-- **Named component block** – A plain `<script>` export declares `name: 'OAuthCallbackPage'` for devtools and `<KeepAlive>` compatibility (not possible inside `<script setup>`).
+- **Named script block**: `export default { name: 'OAuthCallbackPage' }` gives the SFC a stable name for devtools and `<KeepAlive>`. `<script setup>` cannot declare a name itself.
+- **`errorMessage`** (computed): reads `route.query.error`. Codes in `OAUTH_CALLBACK_ERRORS` map to `oauth.callback-page.error-<code>`. Unknown codes fall back to `provider_error`. It is `undefined` when there is no `error` query.
+- **`isMethodSummaryList`**: type guard for `TwoFactorMethodSummary[]`. It checks only the required fields `method` (string) and `delivers` (boolean).
+- **`oauthChallenge`** (computed): active when `?mfaRequired=1` and `expiresAt` and `methods` are strings. `methods` is parsed with `parseJsonSafe` and validated. `defaultMethod` is included if present. It is `undefined` if anything is malformed.
+- **`oauthDeletion`** (computed): active when `?deletionPending=1` with string `purgeAt` and `expiresAt`. Otherwise `undefined`.
+- **`onMounted`** routing, in order:
+  1. If there is an error, do nothing; the error card stays up.
+  2. If `?linked` is a string, show a toast via `addMessage` with `providerLabel(...)`, then call `redirectAfterLogin()`.
+  3. If `oauthDeletion` is set, call `useAccountDeletionRestoreStore().beginOAuth(...)` and push to `AccountRestoreChallenge`.
+  4. If `oauthChallenge` is set, call `useAccountTwoFactorStore().beginOAuthChallenge(...)` and push to `TwoFactorChallenge`.
+  5. Otherwise call `redirectAfterLogin()`.
+- **Template**: with an error, a `v-card` shows the message and a `RouterLink` to `Login`. Otherwise it shows an indeterminate `v-progress-circular` spinner.
 
 ## Relationships
-
-- **`src/modules/account/composables/use-post-login-redirect.ts`** – Provides `redirectAfterLogin()`, the final navigation helper used on plain success and after a linked-provider toast. Handles `?continue=` and saved-locale preferences.
-- **`src/modules/account/stores/oauth-providers.ts`** – Supplies the `OAUTH_CALLBACK_ERRORS` constant (error-code contract) and `providerLabel()` for the "provider connected" toast text.
-- **`src/modules/account/stores/two-factor.ts`** – `useAccountTwoFactorStore().beginOAuthChallenge()` stores the parsed challenge metadata before navigating to `TwoFactorChallenge`. The actual challenge token travels in an httpOnly cookie, not the query string.
-- **`src/modules/account/stores/deletion-restore.ts`** – `useAccountDeletionRestoreStore().beginOAuth()` stores the purge/expiry dates before navigating to `AccountRestoreChallenge`.
-- **`src/modules/account/tests/oauth-callback-view.spec.ts`** – Unit tests exercising the view's query-param branches and navigation calls.
+- `src/modules/account/stores/oauth-providers.ts`: supplies `OAUTH_CALLBACK_ERRORS` (the closed set of error codes) and `providerLabel` (display name for the linked-provider toast).
+- `src/modules/account/stores/two-factor.ts`: `beginOAuthChallenge` receives the challenge metadata parsed from the query before navigating to `TwoFactorChallenge`.
+- `src/modules/account/stores/deletion-restore.ts`: `beginOAuth` receives `{ purgeAt, expiresAt }` before navigating to `AccountRestoreChallenge`.
+- `src/modules/account/composables/use-post-login-redirect.ts`: `redirectAfterLogin` handles the plain-success and linked cases. It applies the same `?continue=` handling and saved-locale preference as the password login step.
+- `src/modules/account/tests/oauth-callback-view.spec.ts`: the spec for this view.
 
 ## Notes
-
-- The 2FA challenge **token** is deliberately absent from the query string; it lives in an httpOnly cookie read by the backend. `oauthChallenge` only carries metadata (expiry, method list, default).
-- `parseJsonSafe` is used for the `methods` query value: a hand-edited or truncated URL yields `undefined`, treated identically to "no challenge" (no partial recovery).
-- Error codes not present in `OAUTH_CALLBACK_ERRORS` never render as raw strings; they always fall back to the generic `provider_error` i18n key.
-- All `router.push` / `redirectAfterLogin` calls are fire-and-forget (`void`); navigation failures surface through the app-level `router.onError` handler, not here.
-- The template is minimal: a spinner while `onMounted` decides, or a single error card with a back-to-login link. No user interaction beyond that link.
+- The 2FA challenge token and the deletion claim check are not in the URL. They travel in httpOnly cookies that only the backend reads, so the follow-up `POST`s need no token from this view.
+- The query strings are written by the paired backend's OAuth config (`oauthFrontendMfaCallbackUrl`, `oauthFrontendDeletionCallbackUrl`), not by this repository.
+- A malformed `methods` value is treated as no challenge, so the view falls through to the plain success redirect.
+- The deletion check runs before the 2FA check, so `?deletionPending=1` takes precedence over `?mfaRequired=1`.
+- Navigations are fire-and-forget (`void`). Failures surface through `router.onError`.
+- Both challenge redirects forward `?continue=`. They build their targets with `routerLinkI18n`.

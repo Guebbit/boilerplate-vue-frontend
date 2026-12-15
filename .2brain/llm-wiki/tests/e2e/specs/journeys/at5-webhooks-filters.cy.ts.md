@@ -1,32 +1,35 @@
 ---
 source: tests/e2e/specs/journeys/at5-webhooks-filters.cy.ts
-sha256: 708df03f9cf3ae26cf21665cd43c975d27bdda56590c22e18746141a2b4fbccb
-signature: 708df03f9cf3ae26cf21665cd43c975d27bdda56590c22e18746141a2b4fbccb
-generated_at: 2026-11-10T06:52:31.966395+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 708df03f9cf3ae26cf21665cd43c975d27bdda56590c22e18746141a2b4fbccb
+context_sha256: f89226a99f37e8670a72c5a7fdb440d633ef928eadfbd469fefbd1421ad031df
+generated_at: 2026-12-14T11:48:57.959375+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/at5-webhooks-filters.cy.ts
 
 ## Purpose
-
-End-to-end journey test for the webhook subscriptions list "Status" filter. It seeds one enabled and one paused subscription, then verifies that filtering by Enabled / Paused each surfaces only the matching row, and that resetting the filter restores both.
+Cypress end-to-end journey "AT5 · Webhooks list filter". It creates one enabled and one paused webhook subscription, then checks that the "Status" filter on the subscriptions list shows only matching entries and that reset brings both back. It is gated by the `// requires-module: webhooks` header comment.
 
 ## Key elements
-
-- **`describe('AT5 · Webhooks list filter')`** – single test suite, gated by `// requires-module: webhooks`.
-- **`beforeEach`** – visits `/en` and calls `cy.restore()` to reset seeded state before each run.
-- **`it('enabled and paused each show only their own subscriptions, and reset shows both')`** – the only test case. Creates two subscriptions via `cy.createWebhookSubscription`, disables the second via a direct `cy.apiAs('admin', 'POST', …)` call, then exercises the UI filter in three steps: pick "Enabled", pick "Paused", reset.
-- **Assertions** – uses `listedIds()` to collect visible row IDs and checks membership (`include.members`, `include`, `not.include`, `deep.equal`) against the expected subscription IDs at each filter state.
+- `describe('AT5 · Webhooks list filter')`: the single suite. Its `beforeEach` visits `/en` and calls `cy.restore()`.
+- One `it` test, which does the following:
+  - Creates two subscriptions with `cy.createWebhookSubscription`, each pointing at a URL from `sinkEndpoint` (`/hook-at5-on` and `/hook-at5-off`).
+  - Pauses the second one via `cy.apiAs('admin', 'POST', '/webhooks/subscriptions/{id}/disable')`.
+  - Logs in as admin, enables network tracking (`cy.trackNetwork`, `cy.settleNetwork`) and opens `/en/webhooks/subscriptions`.
+  - Waits for at least 2 `[data-test=row-view]` rows and asserts both IDs are listed.
+  - Uses `cy.pickOption('[data-test=filter-enabled]', ...)` for each filter step:
+    - **Enabled:** the enabled ID is present and the paused ID is absent.
+    - **Paused:** the list equals exactly `[off.id]`.
+    - **Reset:** both IDs are included again.
+  - Each stage is labelled with `cy.step(...)`.
 
 ## Relationships
-
-- **`tests/support/e2e/integrator.ts`** – provides `sinkEndpoint(path)`, which allocates a throwaway webhook sink URL used as the target for the two created subscriptions.
-- **`tests/support/e2e/steps.ts`** – provides `listedIds()` (extracts row IDs from the current list view), `submitSearch()` (triggers the filter form submission), and `resetSearch()` (clears the filter). All three are called inside the test to drive and observe the filter UI.
+- `tests/support/e2e/integrator.ts`: provides `sinkEndpoint`, which supplies the webhook target URLs for the subscriptions.
+- `tests/support/e2e/steps.ts`: provides `listedIds` (reads the IDs currently listed), `submitSearch` (applies the filter) and `resetSearch` (clears it).
+- The `cy.*` custom commands (`restore`, `createWebhookSubscription`, `apiAs`, `loginAs`, `trackNetwork`, `settleNetwork`, `pickOption`, `step`) are used here but defined elsewhere, not in these neighbors.
 
 ## Notes
-
-- **Pagination caveat:** after resetting the filter the assertion uses `include.members` (subset) rather than `deep.equal` because the pager may cap how many rows render on one page. The "Paused" step, however, uses `deep.equal` because only one row is expected to be visible.
-- **Nested `.then()` chains:** subscriptions are created sequentially inside each other to guarantee both exist before any UI assertion runs.
-- **`cy.trackNetwork()` / `cy.settleNetwork()`** are used around the page visit to ensure all list requests complete before asserting row count.
-- **`cy.step('…')`** calls are pure narration (no assertion); they label the three filter states for test-run readability.
+- The "paused" assertion uses `deep.equal [off.id]`. The step label says this also excludes the seeded subscription, so the paused view is expected to contain only this test's paused subscription.
+- The reset assertion checks membership (`include.members`), not equality, because the pager decides how many items fit on one page.
+- The nested `.then` callbacks run in sequence: the first subscription is created before the second.

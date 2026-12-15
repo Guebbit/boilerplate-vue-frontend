@@ -1,31 +1,25 @@
 ---
 source: src/modules/observability/tests/e2e/realtime.visual.cy.ts
-sha256: 25d92887e08b8530013281fc9028abb7a519cfd76832cd7221e4e1ead000eaba
-signature: 25d92887e08b8530013281fc9028abb7a519cfd76832cd7221e4e1ead000eaba
-generated_at: 2026-11-10T04:54:55.872159+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 25d92887e08b8530013281fc9028abb7a519cfd76832cd7221e4e1ead000eaba
+context_sha256: 1dc013d72030c971afe80bf9cc359259eb0933741b0c49fe4960d8397bf25e10
+generated_at: 2026-12-14T11:06:23.243479+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/tests/e2e/realtime.visual.cy.ts
 
 ## Purpose
-
-Declares the **realtime** playground screen to the shared visual-sweep runner so that a screenshot can be captured and diffed against a stored baseline. It exists to catch unintended visual regressions in the realtime observability page without asserting specific DOM content.
+Cypress visual-regression spec for the observability module's realtime playground screen. It does not contain test logic itself. It declares the screen to the shared `sweepVisual` runner, which visits the page and diffs a screenshot against its stored baseline.
 
 ## Key elements
-
-- **`sweepVisual('realtime', …, 'admin')`** — single call that registers the screen with the visual-sweep harness. Arguments:
-  - Name: `'realtime'`
-  - Screen config: `[['realtime-playground', '/en/playground/realtime', '#realtime-playground-page']]` — test ID, target URL, and the ready-selector the runner waits for before capturing.
-  - Context: `'admin'` (auth/role variant used by the runner).
-- **Import:** `sweepVisual` from `tests/support/e2e/visual-sweep`.
+- `sweepVisual('realtime', [...], 'admin')` is the only call in the file. Its arguments are:
+  - `'realtime'`: the sweep name.
+  - A list with one screen entry, `['realtime-playground', '/en/playground/realtime', '#realtime-playground-page']`. The entries appear to be a screen name, a route, and a ready selector. The module doc comment confirms only that a screen and its ready selector are declared.
+  - `'admin'`: the third argument. The file does not say what it controls; it is presumably the user or role the sweep runs as.
 
 ## Relationships
-
-- **→ `tests/support/e2e/visual-sweep.ts`** — the only dependency; provides the `sweepVisual` function that handles navigation, ready-waiting, screenshot capture, and baseline diffing.
+- Imports `sweepVisual` from `tests/support/e2e/visual-sweep.ts`. That shared runner does the visiting and screenshot diffing against baselines.
 
 ## Notes
-
-- **Not included in `npm run complete`.** Run explicitly with `npm run test:e2e:visual`.
-- **Baseline re-recording** (`npm run test:e2e:visual:update`) should only happen after visually inspecting the diff image — the JSDoc calls this out explicitly.
-- The ready selector `#realtime-playground-page` gates the screenshot; if that element is renamed or removed, the test will hang or capture an unrendered page.
+- This spec is not part of `npm run complete`. Run it with `npm run test:e2e:visual`.
+- Re-record baselines with `npm run test:e2e:visual:update`, and only after looking at the diff image.

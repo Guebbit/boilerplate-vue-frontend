@@ -1,37 +1,31 @@
 ---
 source: src/modules/api-keys/tests/e2e/api-keys.cy.ts
-sha256: 1147127c79a408e9fa088527d6b5879665273e6b794257f00c92f75e18d0d1cc
-signature: 5c48990f214a1bb757af8e478844cf63fea73252f8e5980f8ca142f4c70b5544
-generated_at: 2026-11-10T03:50:54.360380+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a2e357e9dd94c58587cc0ec08fca2b874d448f7ebcc3381a9c999da851969c5b
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T10:40:15.016363+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/api-keys/tests/e2e/api-keys.cy.ts
 
 ## Purpose
-
-Cypress end-to-end spec for the admin-only API keys module. It verifies the functional mint/revoke lifecycle (create a credential through the real form, confirm the one-time secret reveal, then revoke it) and the basic list-page rendering. Accessibility coverage lives in a separate spec.
+Cypress end-to-end spec for the admin-only `api-keys` module. It drives the real app to cover the list page and the full mint-then-revoke flow. Accessibility checks live in a separate spec, so this file covers functional behavior only.
 
 ## Key elements
-
-- **`unique()`** – Returns a `${Date.now()}-${random}` string so two specs hitting the same backend concurrently cannot collide on a credential name.
-- **`weekAhead()`** – Produces a `datetime-local` string (ISO, first 16 chars) one week in the future; satisfies the mint form's required expiry field.
-- **`describe('API keys')`** – Top-level suite. `beforeEach` visits `/en`, calls `cy.restore()`, and logs in as `admin`.
-  - **`describe('List')`** – Navigates to `/en/api-keys`; asserts the page title (`h1` contains "API keys") and the presence of a "New credential" link/button.
-  - **`describe('Mint and revoke')`** – Single integration test:
-    1. Fills the create form (`[data-test=api-key-name]`, `[data-test=api-key-permissions]`, `[data-test=api-key-expires-at]`) and submits.
-    2. Verifies the one-time secret-reveal modal is visible, contains a non-empty value, and can be dismissed.
-    3. Confirms redirect back to the list and a "Credential minted" toast.
-    4. Bumps page size to 50, finds the new row by name, clicks revoke, confirms the dialog.
-    5. Asserts the revoked row no longer contains a `[data-test=row-revoke]` element.
+- `unique()`: returns a `Date.now()`-plus-random string, so credential names do not collide when specs run against the same backend.
+- `weekAhead()`: returns a `datetime-local` value one week in the future. The mint form requires an expiry.
+- `describe('API keys')`: the top-level suite. Its `beforeEach` visits `/en`, calls `cy.restore()`, then calls `cy.loginAs('admin')`.
+- `describe('List')`: visits `/en/api-keys`. It asserts that `#api-keys-list-page` exists, that the `h1` contains "API keys", and that a "New credential" link or button is present.
+- `describe('Mint and revoke')`: a single test that runs the whole flow.
+  - **Mint:** it fills the create form at `/en/api-keys/create`. The fields are name, a permission (`display:Locale`) and the expiry. It then submits the form.
+  - **Secret reveal:** the secret modal (`secret-reveal`) must be visible. The test captures the secret text and checks that the `api-key-curl` element contains it. It then ticks the "saved" confirmation and clicks continue.
+  - **Secret shown once:** after the redirect away from `/create`, the "Credential minted" message appears. `api-key-curl` no longer exists, and the secret is absent from the page body, including after a `cy.reload()`.
+  - **Revoke:** it sets the page size to 50 with `cy.pickOption`, because the list has no search. It then clicks `row-revoke` on the new row and checks that the dialog message contains "keeps running". After confirming, the row no longer has a revoke button.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+No graph neighbors. The spec runs against the live app through `data-test` selectors and the `/en/api-keys` routes, and it does not import any modules.
 
 ## Notes
-
-- The list page has **no built-in search**, so the test sets the page size to 50 to guarantee the freshly minted credential appears on the single fetched page.
-- After revocation the row is asserted with `should('not.exist')` on the revoke button (not merely `disabled`)—the UI removes the button entirely for revoked credentials.
-- `cy.restore()` in `beforeEach` implies a database or state fixture is reset between tests; the `unique()` helper is still used as a belt-and-suspenders guard against parallel spec runs.
-- The permissions field is typed with an explicit `{enter}` to trigger the tag/autocomplete widget.
+- The audit link in the revoke dialog belongs to the `observability` module, which this module's build may not include, so the test deliberately does not assert on it.
+- The test checks that the secret is shown once, and that nothing shows it after "Done" or after a reload.
+- The final assertion for a revoked credential is that the row has no revoke button. The row itself stays in the list.

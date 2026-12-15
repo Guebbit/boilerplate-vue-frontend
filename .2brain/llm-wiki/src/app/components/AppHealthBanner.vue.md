@@ -1,31 +1,28 @@
 ---
 source: src/app/components/AppHealthBanner.vue
-sha256: 554f91a34ef71bb90c2ea98792ce34f4d7766ee401b8948bc4209efb44f95e68
-signature: 6789082399d4d8d3dac31422dc485911a9065f8ede29f5c984e7f4eb0be6e010
-generated_at: 2026-11-10T02:49:13.377991+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 50c4bd7f66474c6fff38efbd4cd46bb91a2283e239833a6602179c180b6ab7cc
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T09:48:36.923072+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/components/AppHealthBanner.vue
 
 ## Purpose
-
-Presentational banner that appears only when the API health endpoint stops responding. It signals a **degraded** state (not a full outage) because the app continues to render from bundled dictionaries and cached pages without a live backend.
+A thin presentational banner that probes the API's liveness endpoint and shows a warning bar when the API is unreachable. It is deliberately framed as "degraded", not "broken", since the app can still render without a backend (bundled dictionaries, cached pages).
 
 ## Key elements
-
-- **`useLivenessProbe(() => getHealth())`** — polls the liveness endpoint and exposes a reactive `down` boolean that drives the banner's visibility.
-- **`getHealth` (from `@api`)** — the sole caller of `GET /` in the entire app. Deliberately imported here rather than routed through a composable or store.
-- **`useI18n()` / `t('generic.api-unreachable')`** — renders the localized "API unreachable" message.
-- **`<v-system-bar>`** — Vuetify bar shown when `down` is true; carries `data-test="health-banner"` for e2e selectors.
-- **Live-region wrapper** (`role="status" aria-live="polite" aria-atomic="true"`) — always mounted; only its inner content toggles so screen readers announce the change.
+- **`useLivenessProbe(() => getHealth())`** (from `@guebbit/vue-toolkit`): returns the reactive `down` flag, which is true when the API has stopped answering the health probe.
+- **`getHealth`** (from `@api`): the call that hits `GET /`. This component is documented as the only caller of that endpoint in the app.
+- **`useI18n` / `t('generic.api-unreachable')`**: supplies the banner message.
+- **Template**:
+  - A persistent `<div role="status" aria-live="polite" aria-atomic="true">` wrapper.
+  - Inside it, a `<v-system-bar>` (`color="warning"`, `data-test="health-banner"`) rendered with `v-if="down"`. It contains a decorative `CloudOff` icon from `lucide-vue-next` (`aria-hidden`) and the message text.
 
 ## Relationships
-
-No external dependency-graph neighbors are recorded for this file.
+No graph neighbors. The file's only dependencies are external or aliased imports: `vue-i18n`, `lucide-vue-next`, `@guebbit/vue-toolkit` and `@api`. `v-system-bar` is used as a globally or auto-registered Vuetify component, since it isn't imported here.
 
 ## Notes
-
-- The `eslint-disable-next-line @typescript-eslint/no-restricted-imports` on the `getHealth` import is **intentional**: the codebase rule "a component wires, it does not call the API" is waived here because extracting a single-line composable would add a file for no behavioral gain. The comment above the import documents the rationale.
-- The live region must stay mounted at all times. If the `<div role="status">` were wrapped in `v-if`, assistive technology would treat the region as new when it appears and would **not** announce the message.
-- `aria-atomic="true"` on the wrapper ensures the full message is read as one unit when the content changes.
+- **Live region stays mounted.** Only the content inside the wrapper comes and goes. A region created together with its message is not announced, because assistive technology only reports changes in regions it already knew about.
+- **Lint exception.** The `@api` import deliberately disables `@typescript-eslint/no-restricted-imports`. This breaks the "components wire, they don't call the API" rule. The code comment's reasoning is that a separate composable or store would be an extra file wrapping a single line.
+- **Test hook.** Use `data-test="health-banner"` to target the banner in tests.

@@ -1,29 +1,24 @@
 ---
 source: src/app/utils/error-messages.ts
-sha256: 1607e89a0dd0cd9d9e4ea7214945c0d3ca8f086764400ad838fa112337d49bbf
-signature: 6f425ab7eeee1bac022abfcbd5bdfa1a02eca261485b7d2e1e4ad798e45b07d3
-generated_at: 2026-11-10T02:58:13.125568+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1607e89a0dd0cd9d9e4ea7214945c0d3ca8f086764400ad838fa112337d49bbf
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T09:53:41.365638+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/utils/error-messages.ts
 
 ## Purpose
-
-Provides a single predicate that decides whether a router error message is a known, translatable dictionary key safe to display verbatim, or whether it should be replaced with a generic fallback. This prevents free-form strings (stale-chunk URLs, raw `Error.message` values) from leaking into the page body, the URL, and Umami pageview data. Both `Error.vue` and the router's `onError` hook rely on this one check so they never disagree.
+Decides which error-page messages may be shown as themselves and which must be replaced by one generic key. A router error's message can be free-form text, such as a stale chunk's URL or a caught `Error.message`. Showing it verbatim would leak implementation details into the page, the URL and Umami's pageview. This file holds the single predicate that its consumers use, so they cannot disagree about what counts as "known".
 
 ## Key elements
-
-- **`KNOWN_ERROR_MESSAGE_PREFIXES`** (module-private) — Array of dictionary prefixes (`'error-page.'`, `'navigation.'`) that mark a message as safe to show directly.
-- **`GENERIC_ERROR_KEY`** (exported) — The fallback i18n key (`'error-page.unexpected'`) substituted whenever a message fails the known-prefix check.
-- **`isKnownErrorMessage(message: string): boolean`** (exported) — Returns `true` only when `message` starts with one of the known prefixes; otherwise the message is not recognised (thrown messages, fetch failure text, stale-chunk URLs, or an empty string).
+- `GENERIC_ERROR_KEY` (exported const): `'error-page.unexpected'`. This is the fallback key for any message that isn't recognised, including a thrown message, a fetch failure's text, a stale chunk's URL, or no message at all.
+- `isKnownErrorMessage(message: string): boolean` (exported): returns `true` only if `message` starts with an allowed dictionary namespace prefix. The message can be a route's `:message` param or a caught error's `.message`.
+- `KNOWN_ERROR_MESSAGE_PREFIXES` (module-private): `['error-page.', 'navigation.']`, the dictionary namespaces whose keys may be shown directly.
 
 ## Relationships
-
-The dependency graph lists no neighbors for this module. The module doc comment names two intended consumers — `Error.vue` and the `onError` handler in `router/index.ts` — but neither appears in the graph as a linked file.
+No dependency-graph neighbors are listed, and the file has no imports of its own.
 
 ## Notes
-
-- The check is a **prefix** match, not an exact-key lookup. Any string beginning with `error-page.` or `navigation.` passes, even if the specific sub-key does not exist in the dictionary. Downstream i18n resolution will still fall back, but the predicate itself does not validate key existence.
-- The file intentionally exports **no** function that *returns* the display string; it only classifies. The caller chooses whether to render the raw message or `GENERIC_ERROR_KEY`.
-- Adding a new safe prefix requires updating `KNOWN_ERROR_MESSAGE_PREFIXES` here and adding the corresponding entries to the locale dictionaries; there is no runtime registration.
+- The check is only a `startsWith` test on the prefix. It doesn't verify that the key exists in the dictionary.
+- To allow a new namespace of keys to be shown directly, add its prefix to `KNOWN_ERROR_MESSAGE_PREFIXES`.

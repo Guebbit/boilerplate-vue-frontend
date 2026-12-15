@@ -1,33 +1,34 @@
 ---
 source: src/modules/locales/tests/locale-entries-url.spec.ts
-sha256: ffeee00826c814c121fa9e4c94557bb2f9c1094b9e3c1f05dcba597760127053
-signature: c65e69488772deba81c8c3c58ce7fcf570fccaed03eed91c3d1c525572e6a449
-generated_at: 2026-11-10T04:44:34.343614+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ffeee00826c814c121fa9e4c94557bb2f9c1094b9e3c1f05dcba597760127053
+context_sha256: 3bcbc44add35c9444018baa98fb70cee58d19ca70b7faba74e603287846998f7
+generated_at: 2026-12-14T10:47:42.802139+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/tests/locale-entries-url.spec.ts
 
 ## Purpose
-
-Verifies that the LocaleEntries view reads the `app`, `text`, and `page` query parameters from the URL and passes them through to the initial `listAppLocaleEntries` call. This ensures that a shared link reproducing a filtered, paginated state actually opens the list in that state.
+A Vitest unit test that checks the locale entries screen (`LocaleEntries.vue`) reads its filter and page state from the URL. A link that names an app, a text filter and a page should open the list there, and the first data read should request exactly those values.
 
 ## Key elements
-
-- **`wireModulesIntoCore()`** – imported from test support; registers module routes and stores into the core registry before any test runs.
-- **`emptyPage()`** – factory returning a resolved promise of an empty `{ items: [], meta: { totalItems: 0, totalPages: 0 } }` shape, used as the default API response.
-- **`vi.mock('@api', …)`** – spreads the real module via `importOriginal`, then overrides `listLocaleEntries`, `listAppLocaleEntries`, `listLocales`, and `listLocaleApps` with vi.fn stubs returning `emptyPage()` or a minimal locale/app list.
-- **`router`** – a `vue-router` instance using `createMemoryHistory` with a single `/:locale` route whose children come from `collectModuleRoutes(enabledModules)`, so real module paths resolve.
-- **`beforeEach`** – clears all mocks, installs a fresh Pinia instance, and loads the `'en'` locale.
-- **`it('reads the app, text and page its link names')`** – the single test: pushes `/en/locales/it?app=demo-fe&text=ciao&page=2`, mounts `LocaleEntries` with the router, flushes promises, then asserts `listAppLocaleEntries` was called with `'it'`, `'demo-fe'`, and an object containing `{ page: 2, text: 'ciao' }`.
+- `wireModulesIntoCore()`: called at module load, before the mocks and the router are set up. It wires the modules into the core.
+- `emptyPage`: helper that resolves an empty entries page (`items: []`, `totalItems: 0`, `totalPages: 0`).
+- `vi.mock('@api', ...)`: keeps the real `@api` exports and replaces `listLocaleEntries`, `listAppLocaleEntries`, `listLocales` and `listLocaleApps` with `vi.fn` stubs that return empty data.
+- `router`: a memory-history router with a `/:locale` parent route (component `RouterView`). Its children come from `collectModuleRoutes(enabledModules)`, so it uses the real route tree and the screen's links resolve.
+- `beforeEach`: clears the mocks, activates a fresh Pinia and loads the `en` locale.
+- Test `reads the app, text and page its link names`:
+  - Pushes `/en/locales/it?app=demo-fe&text=ciao&page=2`.
+  - Mounts `LocaleEntries` with the router, Vuetify and i18n plugins and `RouterLink` stubbed.
+  - Flushes promises.
+  - Asserts `listAppLocaleEntries` was called with `'it'`, `'demo-fe'` and an object containing `page: 2` and `text: 'ciao'`.
 
 ## Relationships
-
-- **`src/modules/locales/views/LocaleEntries.vue`** – the component under test; mounted directly in the single test case.
-- **`tests/support/unit/wire-modules.ts`** – provides `wireModulesIntoCore()`, called once at module scope to populate the module registry so `collectModuleRoutes(enabledModules)` yields real routes.
+- `src/modules/locales/views/LocaleEntries.vue`: the component under test. It must call `listAppLocaleEntries` from the route's locale and query.
+- `tests/support/unit/wire-modules.ts`: supplies `wireModulesIntoCore`. It is imported by relative path with a `.ts` extension.
+- It also uses `@/i18n`, `@/ui/vuetify`, `@/kernel/registry` and `@/modules` to build the mounting environment.
 
 ## Notes
-
-- The mock uses `importOriginal` so that any other `@api` exports consumed by the view (e.g. helper functions) remain functional; only the four list-fetching endpoints are stubbed.
-- Navigation is done via `router.push` *before* `mount`, not through an in-component link, so the `RouterLink: true` stub is irrelevant to the assertion path—it merely prevents Vue from warning about an unresolvable `<RouterLink>`.
-- `emptyPage` is an async function (returns a Promise), and the vi.fn stubs return it directly (`() => emptyPage()`), meaning the API layer contract (Promise-based) is preserved.
+- The `@api` mock is a partial mock. Only the four list functions are stubbed.
+- The assertion uses `expect.objectContaining`, so other options in the call are not checked.
+- The test only covers the app-scoped read (`listAppLocaleEntries`). It does not assert on `listLocaleEntries`.

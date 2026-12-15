@@ -1,34 +1,43 @@
 ---
 source: tests/unit/infrastructure/utils/errors.spec.ts
-sha256: 7cf78d96122c42fe4357a8fd8d48eed0510e39e5c4c7647fa8ad41e3a66bcc79
-signature: 65bbe8e1de323b306e590187fd2cfee8edeacc9b59aa4b4d69ac113050f67ab8
-generated_at: 2026-11-10T08:04:53.438392+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:24:01.491620+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/errors.spec.ts
 
 ## Purpose
-
-Unit tests for the error-handling utilities in `@/infrastructure/utils/errors.ts`. Verifies the classification logic (transport failure vs. answered response), the "absence" detection used by stores, the message-extraction priority chain, and the user-facing notification path (including its observability side-effect).
+Vitest unit tests for the error helpers in `src/infrastructure/utils/errors.ts`. They cover how errors are turned into user-facing messages, how they are reported to observability, and how HTTP/transport failures are classified (transport failure, unknown outcome, gateway failure, absence, precondition failure, and others).
 
 ## Key elements
-
-- **`describe('notifyErrorMessages')`** — Exercises the string/Error/error-like/unknown-input branches, the empty-message guards, and asserts that `captureException` (stubbed via `vi.mock` on the observability store) receives the *original* value, not the derived display string.
-- **`describe('isTransportFailure')`** — Table-driven checks: `undefined`, `null`, bare strings/numbers, and envelopes lacking a numeric non-zero `status` all classify as transport failures; any real HTTP status code classifies as an answered response. Specifically asserts `{ status: 0 }` is a transport failure.
-- **`describe('absentIs')`** — Confirms the function matches only the caller-supplied status(es) and never reads a transport failure as "resource absent."
-- **`describe('rethrowUnlessAbsent')`** — Verifies the function returns silently for named absence statuses but rethrows the *original* error object (not a wrapped one) for any other status, including transport failures.
-- **`describe('isPreconditionFailed')`** — True only for `status: 412`; false for other 4xx/5xx codes and all transport-failure shapes.
-- **`describe('getErrorMessage')`** — Priority chain: first `errors[].message` → `detail` → envelope `message` → caller-supplied fallback → translated generic (`enMessages['api-errors'].unknown`).
-- **`beforeAll` / `vi.mock` setup** — Loads the `en` locale dictionary so fallback assertions compare against real copy; replaces the observability store with a mock whose `captureException` is a `vi.fn()`, making the reporting path observable (the real store is a no-op until Faro is wired up).
+- **Test setup**
+  - `beforeAll(() => loadLocale('en'))` loads the English dictionary. The fallback copy is translated, so assertions compare against `enMessages['api-errors'].unknown` instead of a raw key.
+  - `vi.mock` of the observability store module (`src/infrastructure/observability/store.ts`) replaces `useObservabilityStore` with a stub that exposes `captureExceptionMock`. The real `captureException` is a no-op until Faro connects, so reporting assertions would otherwise pass vacuously.
+  - The `notifyErrorMessages` suite creates a fresh Pinia and clears the mocks in `beforeEach`.
+- **`notifyErrorMessages`**
+  - Shows string messages, `Error.message`, and an object's `message` string.
+  - Falls back to the generic `api-errors.unknown` message for non-error values (`42`), empty strings, empty `Error` messages, empty `message` properties, non-string `message` values, and `null`. The `null` case must not throw.
+  - Reports the original value, such as the `Error` instance or `42`, to `captureException`, not the derived message. It also reports when the message could not be derived.
+- **`isTransportFailure`**
+  - True for `undefined`, `null`, strings, numbers, envelopes with no status, envelopes with a non-numeric status, and `status: 0`.
+  - False for answered statuses (400, 401, 404, 422, 500, 503).
+  - The comments say the point is to avoid double-reporting to Umami, since both repos write to one Umami website and the server already records anything it answered. `status: 0` is what `onResponseReject` in `src/infrastructure/http/interceptors.ts` writes for offline, timeout, CORS or cancel.
+- **`isOutcomeUnknown`**: true only for status 409 with an error code `IDEMPOTENCY_OUTCOME_UNKNOWN`. False for other 409 codes (including `IDEMPOTENCY_IN_FLIGHT`), a 500, a 409 without errors, `status: 0`, and `undefined`.
+- **`hasErrorCode`**: true if any entry in `errors` has one of the given codes. False when `errors` is missing or not a list, an entry has no `code`, or the input is a lost connection or `undefined`.
+- **`isGatewayFailure`**: true for 502, 504 and 503 answers that lack the API's own occurrence id. False for a 500 carrying an `instance` urn:uuid, a 4xx, `status: 0`, and `undefined`.
+- **`absentIs`**: true when the status matches one of the named statuses. False for unnamed statuses, for transport failures however statuses are named, and when no status is named.
+- **`rethrowUnlessAbsent`**: returns quietly when the status is a named absence status. Otherwise it rethrows the original value unchanged, including transport failures.
+- **`isPreconditionFailed`**: tested for 412 being true. The visible tests also include non-412 statuses such as 409 and 422.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+- This file has no dependency-graph neighbors.
+- It imports and tests the helpers from the `@/infrastructure/utils/errors.ts` alias (source: `src/infrastructure/utils/errors.ts`).
+- It mocks the observability store module (`useObservabilityStore`).
+- It uses `loadLocale` from `@/i18n` and the English locale JSON for the expected fallback text.
+- It uses Pinia (`createPinia`, `setActivePinia`).
+- A comment mentions the HTTP interceptors as the source of `status: 0`. The file does not import them.
 
 ## Notes
-
-- The file contains several deliberate "invisible-in-review" guard tests (empty string, `Error('')`, `{ message: '' }`, `null`, non-string `message`). These exist because each falsy shape is individually easy to regress; they are intentionally separate cases rather than one combined test.
-- `status: 0` is a project-specific sentinel written by `onResponseReject` in `http/interceptors.ts` to mean "no HTTP answer at all" (offline, timeout, CORS, cancel). The tests pin that it must classify as a transport failure, not a real status code.
-- The observability store mock is required because the real `captureException` is currently a no-op; without it, every "was it reported?" assertion would pass vacuously.
-- The file was truncated in the provided content; the `getErrorMessage` block and any further `describe` blocks may contain additional cases not listed above.
+- Many comments explain why a case exists. Examples are guards against showing empty or `[object Object]` messages to users, `typeof null === 'object'`, and an outage rendering as an empty cart.
+- Several suites use `it.each` tables of falsy or malformed shapes, so each guard has its own case.
+- The `rethrowUnlessAbsent` comment says three stores call it. Its value is the rethrow, because swallowing a 500 would show an empty state during an outage.

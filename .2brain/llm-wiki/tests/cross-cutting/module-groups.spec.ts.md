@@ -1,31 +1,27 @@
 ---
 source: tests/cross-cutting/module-groups.spec.ts
-sha256: 225c4ddbf5787f529ba52ca06944e8d849d40131e1f924c29daf51c3f1e644ec
-signature: 225c4ddbf5787f529ba52ca06944e8d849d40131e1f924c29daf51c3f1e644ec
-generated_at: 2026-11-10T06:38:35.405787+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 3f340335339f9b4c7d6868da6c7c753907215c0eb3dcab6423daf03634b277e7
+context_sha256: cdd0d50eb76a4e0476c87db72519f98a7b7f92a9d8767bb9efb753458ea4bf5d
+generated_at: 2026-12-14T11:39:05.426010+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/module-groups.spec.ts
 
 ## Purpose
-
-Vitest spec that enforces every enabled module explicitly declares a valid `group` in its `src/modules/<name>/module.yaml` (the "foundation | shop" axis). A missing or invalid group fails the build rather than defaulting silently, making module categorization a deliberate choice. Together with `eslint.config.ts`'s `foundation-may-not-import-shop` rule (which enforces import *direction*), this spec enforces *completeness*: every module is accounted for on the axis.
+A Vitest spec that enforces every enabled module sits on the `core | shop` axis. The tier comes from the `tier:` tag in each module's own manifest file under `src/modules/<name>/`, which mirrors the backend's tier tag. A module with no manifest, or with tags that don't contain exactly one tier, fails here instead of defaulting silently, so adding a module is a deliberate choice. This is the completeness half of a guarantee. The other half is an ESLint rule (`core-may-not-import-shop`) that reads the same tiers and enforces import direction.
 
 ## Key elements
-
-- **`moduleManifestProblems` (imported)** — pre-computed list of `module.yaml` parse/validation errors; the spec asserts it is empty.
-- **`moduleGroups` (imported)** — map of module name → group string; the spec checks every enabled module appears as a key.
-- **`moduleFolderNames` (imported)** — set of folder names under `src/modules/`; the spec asserts a 1-to-1 match with `enabledModules`.
-- **`demoModuleNames()` (imported)** — returns the names of modules targeted by the `demo:remove` script; the spec asserts none belong to the `foundation` group.
-- **"Guard on the guard" test** — asserts `enabledModules.length ≥ 1` and `Object.keys(moduleGroups).length ≥ 1` so an accidentally empty registry can't satisfy the other tests vacuously.
+The `describe` block "every module sits on the core | shop axis" has four tests:
+- **Valid tier per folder:** asserts `moduleManifestProblems` is an empty array.
+- **Every enabled module has a tier:** filters `enabledModules` for names missing from `moduleTiers`. It expects no messages of the form `Module "<name>" has no tier in src/modules/<name>/...`.
+- **Folders match registry:** the sorted names from `enabledModules` must equal the sorted `moduleFolderNames`. This checks both directions.
+- **Non-empty guard (canary):** `enabledModules` and `moduleTiers` must each have at least one entry. Otherwise an empty registry or a manifest that was never read would pass the other checks by checking nothing.
 
 ## Relationships
-
-- **`scripts/module-manifest.ts`** — sole data source. This spec imports `demoModuleNames`, `moduleFolderNames`, `moduleGroups`, and `moduleManifestProblems` from it. That script performs the per-module configuration parsing and surfaces structural problems; this spec is the test-side consumer that turns those computed values into pass/fail assertions.
+- Imports `moduleFolderNames`, `moduleTiers` and `moduleManifestProblems` from `scripts/module-manifest.ts`. That script reads the per-module manifests, and this spec only asserts on its output.
+- Imports `enabledModules` from `@/modules`, the registry that is compared against the manifest data.
 
 ## Notes
-
-- The "non-empty" guard uses a floor of **1**, not the current demo module count, deliberately: deleting a domain module must not also remove the canary assertion.
-- `demo:remove` is documented to delete exactly the `shop` and `example` groups. The last test encodes that contract by asserting no returned name maps to `foundation`.
-- This spec does **not** validate import direction (that's the ESLint rule's job); it only validates that every module *has* a group assignment so the direction rule has complete input.
+- The canary's floor is 1, not the demo's current module count. Deleting a domain therefore doesn't also delete the canary.
+- The sort uses `toSorted()`, and `moduleFolderNames` is copied before sorting.

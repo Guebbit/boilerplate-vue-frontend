@@ -1,37 +1,29 @@
 ---
 source: tests/unit/scripts/audit/capture-scope.spec.ts
-sha256: 9ff8a8c5a76b40ac5d169212865b63c852c3af801c4532d9dc76b4ba38e76d4e
-signature: 9dfe8b8bb33a57e366059ea2fe524017ecd2d16111abe0ec0517ca49416c2af7
-generated_at: 2026-11-10T08:11:35.908703+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:29:03.432555+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/audit/capture-scope.spec.ts
 
 ## Purpose
-
-Unit tests for `scopeToSpecs`, verifying that a typed scope (empty string, module name, file path, `shell`, or `--diff`) resolves to the correct set of Cypress spec file paths, and that invalid inputs raise a `RangeError`.
+Vitest unit tests for `scopeToSpecs`, which turns a typed scope string (for the design-manual audit sweep) into a list of Cypress a11y spec files to run. It pins down how scopes map to specs, how `--diff` selects modules, and which inputs are rejected.
 
 ## Key elements
-
-- **`describe('scopeToSpecs', …)`** — single suite covering every public behavior of `scopeToSpecs`.
-- **`modules`** — shared fixture array `['cart', 'orders']` used across all cases.
-- **`none`** / **`onlyCartActions`** — stub `exists` predicates; the latter simulates a world where only `cart` has an `actions.cy.ts` file.
-- **Test cases** (one per `it`):
-  - Empty scope → shell + every module's `a11y.cy.ts`.
-  - Named module / `shell` → single spec path.
-  - File-path scope → resolves to the owning module via path inspection.
-  - `exists` predicate → conditionally includes `actions.cy.ts`.
-  - `--diff` with `changedFiles` → scopes to touched modules; `widened: false`.
-  - `--diff` touching shared chrome (`src/ui/vuetify/…`) → `widened: true`, full spec set.
-  - `--diff` with no module match, or an unknown scope name → throws `RangeError`.
+- **Fixtures**: `modules = ['cart', 'orders']`; `none` (an `exists` stub that always returns `false`); `onlyCartActions` (returns `true` only for the `cart` module's `tests/e2e/actions.cy.ts`).
+- **`scopeToSpecs({ scope, modules, exists, changedFiles? })`**: returns `{ specs, widened }`. Its behavior, as tested:
+  - Empty scope returns the shell spec `tests/e2e/specs/a11y.cy.ts` plus each module's `src/modules/<m>/tests/e2e/a11y.cy.ts`.
+  - A module name (`cart`) returns only that module's a11y spec. `shell` returns only the shell spec.
+  - A file path under a module's directory (the test uses a `.vue` view under `src/modules/orders/`) resolves to the module that owns it.
+  - A module's `actions.cy.ts` is added after its a11y spec only when `exists` says it's there. In the test, `orders` still gets just 1 spec.
+  - `--diff` uses `changedFiles` and takes the modules they touch. Non-module files such as `README.md` are ignored, and `widened` is `false`.
+  - A diff touching shared chrome (`src/ui/vuetify/index.ts`) sets `widened: true` and returns all 3 specs.
+  - It throws `RangeError` for a `--diff` that touches no module, and for a scope that names nothing (`'nope'`).
 
 ## Relationships
-
-- **imports** `scopeToSpecs` from `scripts/audit/design-manual/scripts/capture-scope.ts` — the sole production module under test. All assertions validate that module's public contract.
+Imports `scopeToSpecs` from `scripts/audit/design-manual/scripts/capture-scope.ts`, the only module under test. The tests inject `modules` and `exists` as parameters, so they don't touch the real filesystem or module list.
 
 ## Notes
-
-- The `exists` callback is injected as a pure function rather than mocked via `fs`, keeping tests synchronous and I/O-free.
-- `widened` is only asserted when it is `true`; when `false` the full object shape (`{ specs, widened: false }`) is checked explicitly to guard against accidental omission.
-- The `RangeError` cases use `expect(() → …).toThrow(RangeError)` — the test suite relies on the function *throwing*, not returning an empty array, for ambiguous inputs.
+- File existence is injected through the `exists` callback, which keeps the tests pure.
+- Spec order is stable: shell first, then modules in the order given. Within a module, a11y comes before actions.
+- The module names and paths in the fixtures (`cart`, `orders`) are illustrative test data, not real modules in the repository.

@@ -1,39 +1,46 @@
 ---
 source: src/modules/users/views/UserTarget.vue
-sha256: a3b158333ba45a6eb43b39718d9c7e8f14f336e0e1a5320ed2595525b72949d9
-signature: a3b158333ba45a6eb43b39718d9c7e8f14f336e0e1a5320ed2595525b72949d9
-generated_at: 2026-11-10T06:11:15.730852+00:00
-model: ollama:qwen3.8:27b
+source_sha256: be64603dc7b69001e6ad635e2010e43cdaa74dadd3b0a42435406ff075eadb90
+context_sha256: 93e8396344780f5a7e9ca46773fa6a91528de84de3dbe7b4fdb19b0b4f3051f1
+generated_at: 2026-12-14T11:17:57.709935+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/views/UserTarget.vue
 
 ## Purpose
-Read-only user detail page. Loads a single user by route `id`, renders identity fields, role, status, and purchase-hold state, and exposes two quick-action controls (manage access, pause/lift checkout) so staff can adjust permissions without opening the full edit form.
+Read-only user detail page. It loads one user by route `id` and shows the user's identity fields, role, status and timestamps. It also offers a "Manage access" shortcut that opens `UserAccessDialog`, so role and active status can be changed without the full edit form. Controls are driven by the row's server-provided `actions` for the current caller. There is deliberately no staff control for a password or second factor.
 
 ## Key elements
-- **`handleManageAccess`** – Opens `UserAccessDialog`; on confirm, calls `applyAccessChange` from the users store and reports success/failure via toast or inline blocking error.
-- **`handleSetHold(hold)`** – Receives the end-date + note from `UserPurchaseHoldDialog`, calls `setPurchaseHold`, closes the dialog.
-- **`handleLiftHold`** – Wrapped in `singleFlight`. Lifts an active hold *or*, when no hold is in force, acts as "mark as reviewed" (clears the flag, restarts cancellation count). Toast message differs per case.
-- **`holdSummary` / `reviewSummary`** – Computed display strings (or `undefined`) rendered under the hold section; read from `currentUser.purchaseHold` and `purchaseHoldFlaggedAt`.
-- **`asideFields`** – Computed `DetailFieldRow[]` for the aside card (created-at, updated-at with icons).
-- **`auditLogTo`** – Computed; uses `linkIfRouted` to produce a router link to the AuditLog view scoped to this user, or `undefined` if the `admin` module is absent from the build.
-- **`watchUser(() => id, { onError: onMissingRecord })`** – (Re)fetches the user whenever the route id changes; a 404/403 navigates to the Error page via `useMissingRecord`.
-- **`useUserAccessDialog`** destructure – Provides `isOpen`, `target`, `options`, `request`, `confirm`, `cancel` bound to the dialog in the template.
-- **`useUserSummary`** – Derives `heroTitle`, `heroDescription`, `userRole`, `userStatus` for the hero and stat cards.
+- **Named script block**: `export default { name: 'UserTargetPage' }` gives the SFC a stable name, because `<script setup>` cannot declare one.
+- **`id` prop** (optional string): the route user id. `watchUser(() => id, { onError: onMissingRecord })` selects and refetches the user whenever it changes.
+- **`currentUser`**: from `storeToRefs(useUsersStore())`. It is the user being displayed.
+- **`useUserSummary(currentUser, () => id, 'user-target-page.page-title')`**: supplies `heroTitle`, `heroDescription`, `userRole` and `userStatus`.
+- **`onMissingRecord`** (`useMissingRecord()`): on a 404 or 403 for the routed record, it shows the Error page instead of leaving placeholders.
+- **`auditLogTo`**: a computed link to the `AuditLog` route, with `target` set to the current user id. It is built with `linkIfRouted`, so it is `undefined` when the build has no `admin` module, and the history button is then hidden. The history button is also gated by `session.can('read', 'AuditLog')`.
+- **`useUserAccessDialog()`**: provides the dialog's open state, target, options, `request`, `confirm` and `cancel`.
+- **`handleManageAccess`**: calls `requestAccessChange` with the current user's id, name, role, active and actions. If the dialog is accepted, it clears the inline error and calls `applyAccessChange(target.id, result)`. On success it toasts `user-target-page.success-access-update`. On failure it calls `reportAccessError`.
+- **`useBlockingError()`**: `accessError`, `reportAccessError` and `clearAccessError`. A failed access change is shown inline, not as a toast.
+- **`analyticsConsentText`**: a computed answer (yes/no), with the date appended when `analyticsConsentAt` exists. It is `undefined` if the user has never answered, which hides the tile.
+- **`asideFields`**: `DetailFieldRow[]` with created-at and updated-at, formatted with `formatDateTime`, for the aside summary card.
+- **Template**: wraps everything in `#user-target` inside `ItemDetailLayout` (accent `secondary`).
+  - `#hero` slot: `ItemDetailHero`.
+  - `#stats` slot: `CardMaterialStat` tiles for email, role and active status.
+  - Main `CardDetail` with `ItemDetailField` rows: id, username, email, role chip, status chip, updated-at, then conditional rows.
+  - Conditional rows (each has a `data-test` attribute): verified (`user-verified`), locale (`user-locale`, via `languageLabel`), erases-on (`user-erases-on`, via `formatDeadline` on `purgeAt`), and a row that starts with `twoFactorEnabledAt`.
 
 ## Relationships
-- **`src/modules/users/store.ts` (`useUsersStore`)** – Primary data source: `currentUser`, `watchUser`, `applyAccessChange`, `setPurchaseHold`, `liftPurchaseHold`.
-- **`src/modules/users/components/UserAccessDialog.vue`** – Rendered in-template; driven by the `useUserAccessDialog` composable state; its confirmed result is passed to `applyAccessChange`.
-- **`src/modules/users/components/UserPurchaseHoldDialog.vue`** – Rendered in-template; its emit payload is consumed by `handleSetHold`.
-- **`src/modules/users/composables/use-user-access-dialog.ts`** – Encapsulates dialog open/target/options/request/confirm/cancel lifecycle.
-- **`src/modules/users/composables/use-user-summary.ts`** – Computes hero text, role label, and status label from the current user and route id.
-- **`src/modules/users/tests/user-target-view.spec.ts`** – Unit/component tests for this view.
-- **`src/modules/users/tests/user-view.spec.ts`** – Broader users-view test suite that includes this page.
+- `src/modules/users/store.ts`: `useUsersStore` provides `watchUser`, `currentUser` and `applyAccessChange`.
+- `src/modules/users/composables/use-user-summary.ts`: supplies the hero and chip labels.
+- `src/modules/users/composables/use-user-access-dialog.ts`: promise-based dialog state that `handleManageAccess` awaits.
+- `src/modules/users/components/UserAccessDialog.vue`: the confirmation dialog for role and active changes. The page binds it to the composable's state.
+- `src/infrastructure/utils/logger.ts`: listed as a graph neighbor. No use of it is visible in the shown portion of the file.
+- `src/modules/users/tests/user-target-view.spec.ts` and `user-view.spec.ts`: tests that cover this view.
+- The file also uses the session store, `useNotificationsStore` from `@guebbit/vue-toolkit`, `vue-router`, `vue-i18n`, and shared `@/ui` components (`ItemDetailLayout`, `CardDetail`, `ItemDetailField` and others).
 
 ## Notes
-- A separate `<script>` block exists solely to set `name: 'UserTargetPage'` for Vue devtools and `<KeepAlive>`; `<script setup>` cannot declare a name.
-- Permission gating is **per-row** (`user.actions` from the server), not a global admin flag. A 403 means the button should not be rendered at all.
-- The audit-log link is a soft dependency: `linkIfRouted` returns `undefined` in builds without the `admin` module, hiding the button without a hard import.
-- Credentials (password, second factor) are deliberately absent from this view — they are owner-only operations.
-- `handleLiftHold` is idempotent-safe via `singleFlight` (duplicate clicks are no-ops) but the business meaning shifts depending on whether a hold is currently in force.
+- The session's `can` check gates only the History button. Edit and access buttons are gated by the row's `actions`, so a button the backend would answer with 403 is not shown.
+- `verifiedAt` is only rendered when `updatedAt` is present. The list's partial row has no `updatedAt`, and without the guard a verified user would briefly show "Not verified".
+- `analyticsConsentAt` also changes on a refusal, so it is the date of the answer, not an "agreed on" date.
+- `te` is called inside an arrow (`i18n.te(key)`) rather than destructured, because it is an unbound method.
+- `handleManageAccess` is a no-op when no user is loaded. The comments say it sends only changed fields, since an unchanged `role` must never reach the role endpoint. That filtering is described in `UserAccessDialog.vue`.

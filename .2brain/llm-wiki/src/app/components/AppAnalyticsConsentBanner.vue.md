@@ -1,33 +1,27 @@
 ---
 source: src/app/components/AppAnalyticsConsentBanner.vue
-sha256: 5b6fd704450f765927ecfe661bf70fc0056db81998dc44029ebe56e2cb03da5c
-signature: afceba5e31917c4127fa15dcc2bbac36c871019aa8e2961e894af7d00b2ac1c8
-generated_at: 2026-11-10T02:49:05.987052+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:48:31.476048+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/components/AppAnalyticsConsentBanner.vue
 
 ## Purpose
-
-A fixed-bottom consent banner that asks visitors to accept or decline analytics tracking (Umami usage statistics, Faro crash reports and page-speed data). It is shown only while the consent choice is still `unknown` (or reopened via the footer "privacy choices" link) and only when at least one analytics backend is configured.
+The guest analytics-consent banner. It is pinned to the bottom edge of the viewport and asks anonymous visitors to accept or decline analytics. One answer covers usage statistics and, when Faro is configured, crash reports and page speed.
 
 ## Key elements
-
-- **`consent`** — the Pinia store (`useAnalyticsConsentStore`) read directly (not via `storeToRefs`). Exposes `promptOpen` (visibility gate) and the `grant()` / `deny()` actions that persist the choice.
-- **`isAnalyticsConsentEnabled()`** — imported guard that returns false when neither Umami nor Faro is configured; the banner renders nothing.
-- **`readUmamiConfig()` / `readFaroConfig()`** — imported config readers; each is called in the template to decide whether the corresponding purpose-specific sentence is shown.
-- **Template root `<div>`** — `fixed inset-x-0 bottom-0 z-banner` wrapper with an opaque surface so the tonal `v-alert` stays readable over scrolled content. Rendered only when `isAnalyticsConsentEnabled() && consent.promptOpen`.
-- **`v-alert`** — carries `role="region"`, an `aria-label` from i18n, and `data-test="analytics-consent-banner"` for e2e selectors.
-- **Accept / Decline buttons** — both use `variant="tonal" size="small"` for equal visual weight (CNIL / EDPB guidance); wired to `consent.grant()` and `consent.deny()` respectively.
+- **`consent`**: the `useAnalyticsConsentStore()` instance. The template reads `consent.promptOpen` to decide visibility. It is deliberately not wrapped in `storeToRefs`.
+- **`t`**: the `useI18n()` translation function. All banner text comes from `analytics-consent.*` keys: `banner-label`, `message`, `usage`, `crash-reports`, `button-decline` and `button-accept`.
+- **Visibility condition**: `isAnalyticsConsentEnabled() && consent.promptOpen`. The banner is shown while the choice is `unknown`, or after the footer's "privacy choices" link reopens it. It only renders when Umami or Faro is configured.
+- **Message body**: always shows the `message` and `usage` text. The `crash-reports` text is added only when `readFaroConfig() !== undefined`.
+- **Decline and Accept buttons**: call `consent.deny()` and `consent.grant()`. They are test-targeted via `data-test="analytics-consent-decline"` and `"analytics-consent-accept"`. The banner root has `data-test="analytics-consent-banner"`.
+- **Layout**: a `v-alert` (`info`, `tonal`, compact, `tile`, `role="region"` with an aria-label) inside an opaque `bg-surface elevation-8` wrapper. The wrapper is `fixed inset-x-0 bottom-0 z-banner`.
 
 ## Relationships
-
-No graph neighbors are listed. The component's runtime dependencies (`useAnalyticsConsentStore`, `isAnalyticsConsentEnabled`, `readUmamiConfig`, `readFaroConfig`, `useI18n`) are consumed via imports but are not tracked as graph edges here.
+This file has no graph neighbors. It imports `useAnalyticsConsentStore` and `isAnalyticsConsentEnabled` from `@/infrastructure/analytics-consent.ts`, `readFaroConfig` from `@/infrastructure/observability/config.ts`, and `useI18n` from `vue-i18n`. Per the module comment, the http layer's `onRequest` interceptor reads the consent store to decide whether an anonymous request carries the `Analytics-Consent` header, and the footer's "privacy choices" link reopens the banner. Neither of those is part of this file.
 
 ## Notes
-
-- The banner is **fixed-positioned**, not in normal page flow, specifically so it can be re-opened from the footer "privacy choices" link regardless of scroll position and so it isn't hidden behind the fixed app bar.
-- The store property is accessed directly in the template rather than through `storeToRefs`; the comment notes that a single reactive read is sufficient here.
-- Accept and Decline are intentionally styled identically (same `variant`, `size`) to satisfy regulatory guidance that a refusal must not be visually subordinate to acceptance.
-- Purpose-specific sentences are conditionally rendered: the Umami sentence appears only when an Umami config exists, the Faro sentence only when a Faro config exists. This prevents listing purposes for backends that won't actually receive data.
+- The banner is fixed to the bottom rather than placed in the page flow. A `v-alert` in the flow slides under the fixed app bar, and the footer link must reveal the banner wherever the visitor is on the page.
+- The opaque wrapper keeps the tonal alert readable over content scrolling beneath it.
+- Both buttons deliberately use the same style (`tonal`, `small`). A visibly weaker refusal would not count as freely given consent (CNIL and EDPB cookie-banner guidance, per the in-file comment).
+- The `usage` sentence is always shown because the answer also reaches the server, whose own statistics this page cannot see.

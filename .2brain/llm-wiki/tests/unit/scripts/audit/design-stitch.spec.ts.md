@@ -1,38 +1,57 @@
 ---
 source: tests/unit/scripts/audit/design-stitch.spec.ts
-sha256: 426717107b7e6d1ddf08456344612f6c910e566525607f476a818f7da022a0fd
-signature: ebafb8505d7df26f898adae23e86ec017cf09e022f1acc41bbdce9a60f0deabe
-generated_at: 2026-11-10T08:12:33.239807+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 426717107b7e6d1ddf08456344612f6c910e566525607f476a818f7da022a0fd
+context_sha256: 3ae4873502726ff0d6622cf337028c782e4b0157aa2f533c13e096f39560e61f
+generated_at: 2026-12-14T12:29:56.358423+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/audit/design-stitch.spec.ts
 
 ## Purpose
-
-Unit tests for the design-manual audit pipeline's page-capture logic: computing scroll steps, stitching viewport screenshots into a single full-page PNG, slicing that PNG into bounded tiles, and classifying fixed chrome (headers/footers) as bands. The tests use synthetic flat-colour PNGs so expected pixel values can be asserted without external fixtures.
+Vitest unit tests for the design-audit screenshot pipeline: turning a long page into a single stitched image and then cutting it into overlapping tiles. It covers scroll-step planning, segment stitching, tile cutting and sizing, and detection of fixed top and bottom bands. The tests build small synthetic PNGs whose pixel values encode their page row, so row placement can be checked directly.
 
 ## Key elements
-
-- **`flat(w, h, rgb)`** – helper that builds a solid-colour PNG; used as the base canvas for test images.
-- **`shot(scrollY, viewportHeight, bandTop, bandBottom)`** – simulates a browser viewport screenshot: red top band (blue=1), blue bottom band (blue=2), and a content region whose red channel encodes the absolute page row.
-- **`redAt` / `blueAt`** – read back a single channel from the first pixel of a given row.
-- **`counting(height)`** – builds a PNG whose red channel equals `row % 251`, so tile origins can be verified.
-- **`describe('stepsFor')`** – asserts step generation: first step 0, last step at max scroll, step size = viewport minus bands, single step for short pages, `RangeError` when bands fill the viewport, and full row coverage.
-- **`describe('stitchSegments')`** – stitches a multi-segment page and verifies canvas height, band placement (top/band once, bottom band once), correct content-row alignment, pass-through for a single segment, and `RangeError` for zero segments.
-- **`describe('cutTiles')`** – verifies tile height cap, exact overlap between neighbours, correct offset alignment, last tile reaches page bottom, single tile when page fits, and `RangeError` when overlap ≥ limit.
-- **`describe('tileHeightFor')`** – checks the pixel-budget cap (`MAX_TILE_EDGE` = 1560) and per-width budget for tablet/desktop.
-- **`describe('classifyFixed')`** – classifies fixed elements as `'band-top'`, `'band-bottom'`, or `'other'` based on edge position, width, and whether they are full-height overlays.
-- **`describe('bandsOf')`** – aggregates multiple fixed elements, taking the tallest on each edge, ignoring narrow/non-edge elements.
+- **Test helpers**
+  - `flat(width, height, rgb)` builds a single-colour PNG.
+  - `redAt` and `blueAt` read the red or blue channel at the start of a row.
+  - `shot(scrollY, viewportHeight, bandTop, bandBottom)` fakes a browser viewport capture. It has a red top band (blue channel 1) and a blue bottom band (blue channel 2). Content rows carry `floor((scrollY + row) / 4)` in the red channel.
+  - `counting(height)` builds a PNG whose red channel is `row % 251`.
+- **`stepsFor` tests**
+  - The last step lands exactly at the maximum scroll, `pageHeight - viewport`.
+  - Steps advance by the viewport minus both bands (for example `[0, 700, 1400]`).
+  - A page that fits gets the single step `[0]`.
+  - Bands that fill the viewport throw `RangeError`.
+  - Every page row is covered by some step.
+- **`stitchSegments` tests**
+  - The canvas height equals the page height.
+  - The top band appears once, at the top, and the bottom band once, at the bottom.
+  - Each content row sits at its true page position.
+  - A single segment is returned unchanged.
+  - An empty segment list throws `RangeError`.
+- **`cutTiles` tests**
+  - No tile is taller than the limit.
+  - Neighbouring tiles share exactly the overlap.
+  - Each tile starts at the page row named by its `offsetY`.
+  - The last tile ends at the page bottom.
+  - A page that fits becomes one tile.
+  - A limit that is not larger than the overlap throws `RangeError`.
+- **`tileHeightFor` tests**
+  - A 390-wide phone gets `MAX_TILE_EDGE` (1560).
+  - Widths 1024 and 1280 give 1123 and 898, which the test names as pixel-budget caps.
+- **`classifyFixed` tests**
+  - A wide element on the top edge gives `band-top`, and one on the bottom edge gives `band-bottom`.
+  - Narrow elements (a toast, a floating button), wide elements away from the edges, and full-height overlays give `other`.
+- **`bandsOf` tests**
+  - It takes the tallest band on each edge and ignores non-bands.
+  - It returns zeros when there is no fixed chrome.
 
 ## Relationships
-
-- **`scripts/audit/design-manual/scripts/bands.ts`** – source of `stepsFor`, `classifyFixed`, and `bandsOf`; this spec is its primary unit-test consumer.
-- **`scripts/audit/design-manual/scripts/stitch.ts`** – source of `stitchSegments`, `cutTiles`, `tileHeightFor`, and the `MAX_TILE_EDGE` constant; this spec exercises all four exports.
+- Imports `stepsFor`, `classifyFixed` and `bandsOf` from `scripts/audit/design-manual/scripts/bands.ts`.
+- Imports `stitchSegments`, `cutTiles`, `tileHeightFor` and `MAX_TILE_EDGE` from `scripts/audit/design-manual/scripts/stitch.ts`. The file header names `stitch.ts` as the module under test.
+- `plan-batches.ts`, `a11y-sweep.ts` and `action-table.ts` are graph neighbours, but this file does not import or exercise them.
 
 ## Notes
-
-- Tests encode expected pixel values arithmetically (e.g., `row / 4` for content rows, `row % 251` for counting pages) rather than using golden-image snapshots, keeping the suite self-contained.
-- `stitchSegments` is tested with a 530 px page in a 200 px viewport (bands 20/10), producing exactly 4 steps; the expected layout is derived entirely from the `shot` helper, not from an external image.
-- `MAX_TILE_EDGE` is asserted as the literal `1560` alongside the symbol, pinning the constant's value.
-- The `plan-batches.ts`, `a11y-sweep.ts`, and `action-table.ts` files appear in the dependency graph but are **not** imported or exercised by this spec.
+- It uses `pngjs` to build and compare images.
+- Pixel data is compared byte-wise (`data.equals`) for the single-segment case.
+- Content rows store `row / 4` so the value fits in one byte. The checks therefore compare `Math.floor(row / 4)`, not the row itself.

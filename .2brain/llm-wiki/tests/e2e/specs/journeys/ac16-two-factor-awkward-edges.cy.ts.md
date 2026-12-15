@@ -1,36 +1,43 @@
 ---
 source: tests/e2e/specs/journeys/ac16-two-factor-awkward-edges.cy.ts
-sha256: 92c6c28da681dbe6c8a9f8bd991eb61a7ec9071f9ea27e15b7b187aea288bd0a
-signature: 871704f1cec780579df611f79ae0b94833507eed78afe38c12624fe590ea9e47
-generated_at: 2026-11-10T06:45:54.932234+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 4147400e443d417934aa67323e81e1436b845ba9a116c433b525b6f4d1e96426
+context_sha256: d9f2d809bdd6ea8e5b8eeb40a8a3b1f08691766ccc53a1e3872b3fc90a2d1930
+generated_at: 2026-12-14T11:44:32.238466+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/ac16-two-factor-awkward-edges.cy.ts
 
 ## Purpose
-
-End-to-end journey test for AC16 covering the "awkward edge" cases of two-factor authentication: an unverified account being blocked from arming 2FA, replacing and cancelling a factor, login-challenge guess limits and expiry, and an email-only account disabling 2FA without spending a backup code. Requires a mailbox for verification links and all codes.
+A Cypress end-to-end journey (AC16) covering the awkward edges of two-factor authentication. These are an unverified account being refused 2FA setup, no Replace button on an armed email method, the login challenge's resend countdown and five-guess limit, an expired challenge, disabling email-only 2FA with a mailed code, and a step-up prompt that mails itself a code. The file is tagged `// requires-module: account` and needs a mailbox for the verification link and every code.
 
 ## Key elements
-
-- **`armEmailFromPanel(mintsBackupCodes)`** — Clicks through the panel to add email 2FA, reads the mailed code, confirms, and optionally dismisses newly-minted backup codes.
-- **`watchGuesses()`** — Registers a single `cy.intercept` on the 2FA login POST under alias `'guess'`. Deliberately called once before the first guess to avoid alias-collision bugs where multiple intercepts on the same alias cause `cy.wait('@guess')` to resolve to an earlier request.
-- **`guess(code, expectedStatus)`** — Types a code into the challenge input, submits, and asserts the HTTP status from the intercepted response.
-- **`expectChangeNoticeMailed(address)`** — Asserts a "two-factor changed" template email was sent; skips the template assertion when running against a live profile (no demo outbox).
-- **Constants** — `EMAIL`, `PASSWORD`, `PAST_RESEND_COOLDOWN_MS` (31 s, just over the server's `DELIVERED_CODE_RESEND_SECONDS`), `GUESSES_ALLOWED` (5, matching `NODE_MFA_CHALLENGE_MAX`), `PAST_CHALLENGE_MS` (11 min, just over the 10-min challenge TTL).
-- **`describe` / `it` block** — Single test that walks through: unverified → verify → arm → replace → cancel → re-arm → login resend countdown → five wrong + one refused guess → locked-out state → expired-challenge disabled submit (via `cy.clock`) → disable 2FA without backup code → change-notice email.
+- **Constants**: `EMAIL` and `PASSWORD` for the test customer. `PAST_RESEND_COOLDOWN_MS` (31 s), `GUESSES_ALLOWED` (5), `PAST_SENSITIVE_MS` (1,000,000 ms, past the 900 s sensitive window) and `PAST_CHALLENGE_MS` (11 min, past the challenge's 10-minute life).
+- **`armEmailFromPanel(mintsBackupCodes)`**: on the profile panel, adds email 2FA, types the mailed code and confirms. If the account has no backup codes yet, it dismisses the freshly revealed set. It then asserts the armed state.
+- **`verifyAndArmEmail()`**: logs out, opens the mailed verification link, submits verify, signs in again, visits `/en/profile` and arms email 2FA.
+- **`watchGuesses()`**: registers a single `cy.intercept` on `POST **/account/login/2fa` aliased `guess`. It is called once because re-registering under the same alias made `cy.wait` pick up an earlier guess's response.
+- **`guess(expectedStatus)`**: types `000000`, submits, and waits on `@guess` for the expected status.
+- **`expectChangeNoticeMailed(address)`**: checks the `account.two-factor-changed` mail. It skips the check when `liveProfile` is true, because only the demo outbox records templates.
+- **Test 1**: walks the flow in this order:
+  - The unverified account sees `two-factor-unavailable` and no add-email button.
+  - It verifies and arms email 2FA, and no Replace button appears.
+  - It lets the resend cooldown pass.
+  - At login it sends a code, and the resend button is disabled with an "s" countdown.
+  - Five guesses return 422 and the sixth returns 429.
+  - The locked-out page offers only a way back to login.
+  - A fresh login gets a challenge, and the browser clock is advanced past its life. Submit is then disabled and back-to-login is still offered.
+  - The account logs in with a mailed code and disables all 2FA through a code prompt that has "send".
+  - The change notice is checked.
+- **Test 2** (mailbox and demo only): after `cy.travel` past the sensitive window, an email change opens the reauth dialog. "Email me a code" stays disabled until the password is entered. The password plus the mailed code then completes the change, and a pending-email notice appears.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** — Provides `signUp` and `signInWith` used for account creation and re-authentication between steps.
-- **`tests/support/e2e/commands.ts`** — Provides `mailedLinkUrl` to extract the verification URL from a captured email.
-- **`tests/support/e2e/security-steps.ts`** — Provides `dismissBackupCodes` (dismissing the one-time backup-code reveal), `letTimePass` (advancing the resend cooldown), and `submitLoginForm` (filling and submitting the login form to reach the 2FA challenge page).
+- `tests/support/e2e/steps.ts`: provides `signUp` and `signInWith`.
+- `tests/support/e2e/commands.ts`: provides `mailedLinkUrl`, used to turn a mailed message into the verification URL.
+- `tests/support/e2e/security-steps.ts`: provides `dismissBackupCodes`, `letTimePass` and `submitLoginForm`.
 
 ## Notes
-
-- **Mailbox required.** The test calls `cy.skipUnlessMailbox()` and will skip in environments without a configured mailbox.
-- **`cy.clock` usage.** The expired-challenge step freezes the browser clock (`Date`) and ticks past the 10-minute TTL, then restores it. Any subsequent real sign-in in the same test depends on the restore having happened.
-- **Intercept alias discipline.** `watchGuesses` is intentionally called once, outside the `guess` loop. Registering a new intercept per guess under the same alias would make `cy.wait('@guess')` non-deterministic under load (the sixth guess could read the fifth's 422 instead of its own 429).
-- **Doc comment is partially stale.** The top-of-file comment states the "email-only user turning 2FA off without a backup code" journey is *not* covered (waiting on JB17), but the test body now includes that scenario as its final step. The comment should be updated if this is intentional.
-- **Live vs. demo profile.** `expectChangeNoticeMailed` checks `cy.env('liveProfile')` to skip the template assertion, since a real SMTP inbox only carries the rendered message, not the template name.
+- Not covered: an email-only user turning 2FA off without spending a backup code. The header says the prompt has no "send code" and no endpoint sends one to a signed-in session, so that journey waits on a contract change (JB17). Test 1 does cover disabling email-only 2FA through the prompt's send button.
+- The file also calls custom Cypress commands (`cy.emailTo`, `cy.typeMailedTwoFactorCode`, `cy.restore`, `cy.logout`, `cy.step`, `cy.travel`, `cy.skipUnlessMailbox`, `cy.skipUnlessDemo`). It doesn't import them or show where they are defined.
+- The browser clock is faked with `cy.clock(Date.now(), ['Date'])` inside `cy.then`. A bare `Date.now()` would be read at queue time and the tick would not pass the challenge. The clock is restored afterwards because later steps sign in for real.
+- `beforeEach` visits `/en`, calls `cy.restore()`, then visits `/en` again.
+- Test 2 is skipped unless both a mailbox and the demo profile are available.

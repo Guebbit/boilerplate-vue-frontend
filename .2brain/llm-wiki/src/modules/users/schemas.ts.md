@@ -1,35 +1,32 @@
 ---
 source: src/modules/users/schemas.ts
-sha256: aa6c464c27f26c710711504f4143709a012e71116898898d0b1715479baf70eb
-signature: ad4645bfd45b6d1e55b67f23ad8f2a2813afa851946e1d39c308975216be5515
-generated_at: 2026-11-10T06:04:53.500884+00:00
-model: ollama:qwen3.8:27b
+source_sha256: aa6c464c27f26c710711504f4143709a012e71116898898d0b1715479baf70eb
+context_sha256: aefbd56ade870f9afd06c6e7204c60f8ba216896956c56370b613324782d912a
+generated_at: 2026-12-14T11:13:06.857645+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/schemas.ts
 
 ## Purpose
-
-Defines Zod validation schemas for the user create/edit forms. Error messages are i18n-thunked (resolved at parse time via `translate()`) so they follow the active locale. Length bounds are imported from the API contract (`@api/schemas`) rather than hardcoded, keeping client and server constraints in sync.
+Defines the Zod validation schemas for the user forms (create/edit). Error messages are i18n thunks (`error: () => translate(...)`), so they resolve at parse time instead of at schema-definition time. Length limits come from the generated API contract in `@api/schemas`.
 
 ## Key elements
-
-- **`usersPasswordSchema`** *(exported)* — String with min/max length only. No composition rules by design (NIST SP 800-63B-4); breached-password checking is delegated to the server.
-- **`usersSchema`** *(exported)* — `z.object` combining email, username, and the password schema. `id`, `imageUrl`, `role`, `active`, `createdAt`, `updatedAt` are `.nullish()`; `phone` and `website` are `.optional()`. `imageUrl` additionally enforces `min(1)` so an empty string is rejected (use `null` to clear).
-- **`usersEmailSchema`** *(internal)* — Zod `.email()` plus `.max(createUserBodyEmailMax)`.
-- **`usersUsernameSchema`** *(internal)* — `.string().min(signupBodyUsernameMin).max(createUserBodyUsernameMax)`.
+- `usersPasswordSchema` (exported): a string with min and max length from the API contract (`signupBodyPasswordMin` and `signupBodyPasswordMax`). It has no composition rules.
+- `usersSchema` (exported): a `z.object` for a whole user form.
+  - `email` and `username` are required.
+  - `id`, `imageUrl`, `role`, `active`, `createdAt` and `updatedAt` are nullish.
+  - `phone` and `website` are optional strings.
+  - `imageUrl` is `z.string().min(1).nullish()`.
+- `usersEmailSchema` (internal): `z.email()` with a max of `createUserBodyEmailMax`.
+- `usersUsernameSchema` (internal): a string with a min of `signupBodyUsernameMin` and a max of `createUserBodyUsernameMax`.
 
 ## Relationships
-
-- **`src/modules/users/index.ts`** — Barrel file that re-exports `usersSchema` and `usersPasswordSchema` so consumers import from the module root.
-- **`src/modules/users/views/UserCreate.vue`** — Consumes the schemas to validate form input before submission.
-- **`src/modules/users/views/UserEdit.vue`** — Same usage for the edit form.
-- **`src/modules/users/tests/schemas.spec.ts`** — Unit tests for valid/invalid field values.
-- **`src/modules/users/tests/schemas-i18n.spec.ts`** — Verifies that error messages resolve through `translate()` at parse time.
-- **`src/modules/users/tests/schemas.property.spec.ts`** — Property-based tests confirming schema constraints match the API contract bounds.
+- Imports `translate` from `@/i18n` for the error messages. It imports the length constants from `@api/schemas`.
+- Consumers in the graph are `src/modules/users/index.ts` and the views `UserCreate.vue` and `UserEdit.vue`.
+- Tests: `schemas.spec.ts` (behavior), `schemas.property.spec.ts` (property-based) and `schemas-i18n.spec.ts` (translated messages).
 
 ## Notes
-
-- Error messages are **thunked** (`() => translate(…)`), not pre-resolved strings. This means the schema definition itself is locale-agnostic, but you must call `.parse()` after i18n is initialized to get translated messages.
-- `imageUrl` distinguishes `null` (clear the image) from `''` (invalid). Don't pass an empty string to mean "no image."
-- Password schema intentionally omits complexity rules. If a UX hint about breached passwords is added, keep it non-blocking (see the doc comment).
+- The password schema deliberately has no composition rules, following NIST SP 800-63B-4. Weak passwords are meant to be caught by the server's breached-password check, which the client mirrors as a non-blocking hint. That hint is not implemented in this file.
+- `imageUrl`: `null` clears the image. `''` is rejected because the contract requires `minLength: 1`.
+- The username minimum comes from the `signup` body constant, while the maximum and the email maximum come from the `createUser` body constants.

@@ -1,44 +1,47 @@
 ---
 source: src/modules/locales/composables/use-dictionary-cell-editor.ts
-sha256: dd0cdc8da492b0ad642336806320717f35ae8e3063871234f684a50dc54aedbd
-signature: e7561750b6d69feeaa9a558fb6f676506959b9f4b409d88bd485df683a8110d6
-generated_at: 2026-11-10T04:40:06.864652+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2f025a83f05f0bd3ed8498ef1da422a337b142340bd5a27fe2e4a3f10d3d6ed7
+context_sha256: 7480f7a5f5eb2362bf9f59ba2a82857d919d690eb1a0842688d36ca44d341d7e
+generated_at: 2026-12-14T10:43:28.081881+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/composables/use-dictionary-cell-editor.ts
 
 ## Purpose
-
-Vue composable that owns all per-cell editing state and event handlers for the locales dictionary board. It tracks a local draft per cell (so blur can distinguish a real change from a focus move), dispatches save/clear/enter to the locales store, and maintains transient per-cell feedback (a 1.5 s "saved" mark and a persistent inline error).
+Composable that owns per-cell writes on the locales dictionary board. It keeps a local draft per cell (so a blur can tell "changed" from "clicked through"), provides the save/clear/enter handlers that call the locales store, and tracks the transient saved-mark and inline error state each cell shows for its own last write.
 
 ## Key elements
-
-- **`useDictionaryCellEditor(app, entryAt, baselineAt, afterWrite)`** — the sole export. Wires together drafts, saved/error maps, and the five event handlers below; returns them plus `drafts`, `savedCells`, `cellErrors`, `boardElement`, and `cellId` for the consuming view to bind.
-- **`cellId(tag, key)`** — builds the composite key `` `${tag}|${key}` `` used to index every per-cell map (`|` is safe because BCP 47 tags never contain it).
-- **`handleCellBlur`** — on focus-out, compares the draft to the stored value. Changed → `addEntry` or `editEntry`; empty draft → silently drops the draft (no removal).
-- **`handleCellClear`** — explicit removal (Enter on empty cell or clear button). Opens a `dialogStore.confirm`, guards re-entry with the `clearing` Set, calls `removeEntry`, and toasts the result.
-- **`handleCellEnter`** — routes to `handleCellClear` when the draft is `''`, otherwise delegates to `handleCellBlur`.
-- **`handleCellInput`** — records the draft; clears any existing `cellErrors` entry for that cell on first keystroke.
-- **`handleBoardFocusin`** — scrolls the nearest horizontal scroller so a tabbed-into field isn't hidden under the pinned key column.
-- **`settleWrite`** — shared post-write pipeline: clears the draft, runs `afterWrite`, and on failure sets `cellErrors` + calls `reportCellFailure` (Faro).
-- **`cellLabel`** — builds the accessible `aria-label` using i18n, showing the baseline or a "missing" variant.
-- **`horizontalScrollerOf`** — walks parent elements until one has `overflow-x: auto|scroll`; no class-name coupling.
-- **`SAVED_MARK_MS`** (1500) — duration the ✓ mark stays visible before `setTimeout` removes it.
+- `useDictionaryCellEditor({ app, entryAt, baselineAt, afterWrite, putEntry, dropEntry })`: the exported composable. The board lends it:
+  - `app`: a ref of the app whose dictionary a new entry is created in.
+  - `entryAt` / `baselineAt`: lookups into the aggregation's current entries and baselines.
+  - `afterWrite`: runs once a write settles (reload the column, manifest, live app).
+  - `putEntry` / `dropEntry`: update the aggregation immediately, before the reload lands.
+- `cellId(tag, key)`: builds `app|tag|key`. The separator cannot appear in a BCP 47 tag, so two apps' cells for the same key never share state.
+- State:
+  - `drafts`: a ref of drafts keyed by cell id.
+  - `cells`: a plain map from cell id to `{ app, tag, key }`, since ids are never parsed.
+  - `savedCells`: the cells showing the saved mark.
+  - `cellErrors`: the inline error message per cell.
+  - `boardElement`: a ref to the board's element, used to find and focus a new row's cell.
+  - `clearing`: a set of cells whose removal is already asked or running.
+- `writeCell`: reads the draft and the stored entry fresh. It writes nothing if there is no draft, the draft is empty, or it equals the stored value. Otherwise it calls `localesStore.editEntry` (entry exists) or `addEntry` (new). On success it calls `putEntry`, drops the draft only if it is still the one written, marks the cell saved, then reloads the column.
+- `handleCellBlur(language, key)`: saves on blur only if the draft differs from the stored value (or a save is still running). An emptied draft is simply forgotten. It never triggers a removal. It delegates to `saves.save` with `write`, `again` and `onFailure`.
+- `handleCellClear(language, key, event)`: removes an entry on an explicit action (Enter on an emptied cell, or the clear button), after a confirmation through the dialog store. A cancel restores the stored value and the focus. The handler is guarded against repeats by `clearing`. Its body is cut off in the source shown here.
+- `failCell`: returns an error handler. If the screen was left (`saves.isGone()`), it toasts a named error, but only if the same viewer is still signed in. Otherwise it sets the inline cell error. Either way it reports to Faro.
+- `reloadColumn`: calls `afterWrite` and only reports its own failure, so a saved cell never shows an error.
+- Helpers: `forgetDraft`, `forgetError`, `markSaved` (the mark clears after `SAVED_MARK_MS` = 1500 ms), `inputOf` (finds the cell's `<input>` from an event) and `horizontalScrollerOf` (finds the nearest ancestor with `overflow-x` of `auto` or `scroll`).
 
 ## Relationships
-
-- **`src/modules/locales/store.ts`** — calls `addEntry`, `editEntry`, and `removeEntry` on the `useLocalesStore` instance; the composable is the UI-side caller of every entry mutation.
-- **`src/modules/locales/views/LocalesDictionary.vue`** — the view that invokes this composable and binds its returned handlers/refs to the board's inputs and buttons.
-- **`src/infrastructure/utils/logger.ts`** — Faro error reporting for failed writes flows through this utility (via `useBlockingError`, of which only the `report` half is consumed here).
-- **`src/modules/locales/tests/use-dictionary-cell-editor.spec.ts`** — unit test exercising the composable in isolation.
-- **`src/modules/locales/tests/languages-list-actions.spec.ts`** — integration-level test of store actions that this composable triggers.
-- **`tests/cross-cutting/module-map.spec.ts`** — structural test asserting this module's exports fit the expected module map.
+- `src/modules/locales/composables/use-cell-saves.ts`: supplies `saves`, which runs one write per cell at a time and exposes `running`, `save` and `isGone`.
+- `src/modules/locales/store.ts`: `useLocalesStore` provides `editEntry` and `addEntry`.
+- `src/infrastructure/utils/logger.ts` is a graph neighbor, but the visible code does not import it. Error reporting goes through `useBlockingError().report`.
+- `src/modules/locales/views/LocalesDictionary.vue` is the board that owns the aggregation and passes in the callbacks. This is inferred from the context parameters and the neighbor list.
+- `src/modules/locales/tests/use-dictionary-cell-editor.spec.ts` covers this composable. `tests/cross-cutting/module-map.spec.ts`, `src/modules/locales/tests/use-dictionary-aggregation.spec.ts`, `src/modules/locales/tests/languages-list-actions.spec.ts` and `src/modules/locales/index.ts` are related through the graph.
+- The file also imports the session store, the dialog store, `useBlockingError`, `vue-i18n` and `@guebbit/vue-toolkit` notifications. These supply the viewer id, confirmation dialogs, Faro reporting, translated messages and toasts.
 
 ## Notes
-
-- **Clear is never triggered by blur.** An emptied cell left by focus-out just re-reads the stored value; removal requires an explicit Enter or clear-button click. This is a deliberate UX decision documented in the `handleCellBlur` docblock.
-- **`clearing` is a plain `Set<string>`, not reactive.** It exists solely to suppress duplicate confirmation dialogs; it is not exposed to the template.
-- **`useBlockingError` is under-used here.** Only `report` (Faro) is consumed; the `message`/`type`/`warn`/`clear` UI mechanism is bypassed in favour of the composable's own per-cell `cellErrors` map, which can hold one message per cell simultaneously.
-- **`markSaved` uses `setTimeout`**, not a reactive timer. If the component unmounts before 1.5 s, the timeout callback mutates an orphaned ref (harmless but worth knowing).
-- **`entryAt` / `baselineAt` are injected as functions**, not as a reactive lookup, so the composable always reads the aggregation's *current* state at call time rather than holding a stale reference.
+- The draft is cleared only after the entry reaches the aggregation, so the cell never briefly shows the old text. A draft typed during the save is kept.
+- Blur never opens the removal confirmation, because a dialog that nobody asked for steals focus.
+- `useBlockingError` is used only for `report`. Cell errors use this file's own per-cell `cellErrors`.
+- Removing an entry uncovers the baseline text again. It never deletes the bundled text.

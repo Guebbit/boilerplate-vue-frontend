@@ -1,31 +1,40 @@
 ---
 source: orval.config.ts
-sha256: 3cba5e3a6c72a31751845097c268594e239c2b602da66ba0960ae4b1821b41f4
-signature: 4176a393815448134adf38e755907d91dc9420fe0b89b9390519e72c5cae9138
-generated_at: 2026-11-10T02:17:54.891944+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:24:43.295165+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # orval.config.ts
 
 ## Purpose
 
-Orval build configuration that generates a typed Axios API client and Zod schemas from `./openapi.yaml`. It exists so the runtime HTTP layer and the validation layer are both derived from a single OpenAPI spec, keeping them in sync automatically.
+Orval configuration that generates the project's API client from `./openapi.yaml`. It defines two outputs: typed axios functions plus TypeScript types (`api`), and Zod schemas (`zodSchemas`). Both are written under `contracts/rest.generated/` and are meant to stay in sync with the spec rather than be hand-written.
 
 ## Key elements
 
-- **`contentTypeOperationNames`** (local const) — Transformer applied after `splitByContentType`. Replaces the trailing `/WithJson$/` suffix (restoring the plain operation name) and replaces `/WithFormData$/` with `WithMultipart`. Single-content-type operations pass through untouched.
-- **`api`** (config target) — Emits plain exported Axios functions into `contracts/rest/index.ts`. Uses `mode: 'single'`, the default `axios-functions` client, and routes all calls through `orvalMutator` in `src/infrastructure/http/index.ts`. Enables `splitByContentType: true` plus the transformer above.
-- **`zodSchemas`** (config target) — Emits Zod schemas into `contracts/rest/schemas.zod.ts`. Sets `strict: true` on all five Zod positions (response, body, query, param, header), producing `zod.strictObject` so undeclared keys are rejected rather than stripped.
-- **`defineConfig`** (default export) — The top-level Orval configuration object tying both targets together.
+- **`contentTypeOperationNames`** is a `transformer` for the `api` output. Eight operations accept the same payload as JSON or multipart. The `splitByContentType` option generates one function per content type, with a `WithJson` or `WithFormData` name suffix. The transformer strips the `WithJson` suffix from JSON operations, so existing call sites keep the plain name. It renames the `WithFormData` suffix to `WithMultipart`. Any other content type passes through unchanged.
+- **`api` output**
+  - Reads `./openapi.yaml`.
+  - Uses `mode: 'single'` and writes to a single generated `index.ts` under `contracts/rest.generated/`.
+  - Leaves `client` at orval's default, `axios-functions` (plain exported functions).
+  - Sets `override.mutator` to `orvalMutator` from `./src/infrastructure/http/index.ts`.
+  - Enables `splitByContentType` and the transformer above.
+- **`zodSchemas` output**
+  - Reads the same spec.
+  - Uses `client: 'zod'` and writes a `schemas.zod.ts` file under `contracts/rest.generated/`.
+  - Sets `override.zod.strict` to `true` for response, body, query, param and header. This emits `zod.strictObject`, so undeclared keys are rejected rather than stripped.
+- **Default export** is `defineConfig({ api, zodSchemas })`.
 
 ## Relationships
 
-- **`github/workflows/ci.yml`** — The `api-freshness` job in CI uses a pathspec that must include every `target` path defined in this file. If a target is added or moved here without updating that pathspec, changes to the generated output ship without the freshness guard.
+No graph neighbors, so this file has no tracked dependencies on other files. It only refers to paths by string in its configuration:
+- `./openapi.yaml` is the input for both outputs.
+- `./src/infrastructure/http/index.ts` is named as the source of the `orvalMutator` function. The comments say it handles HTTP, auth headers and token refresh.
+- `contracts/rest.generated/` is the output location for generated code. The comments say the Zod schemas are imported through `@api/schemas`.
 
 ## Notes
 
-- **No `mocks` block is intentional.** Dev and e2e tests run against the paired backend's demo profile (real API, in-memory, seeded), so generated MSW/faker stubs would add no coverage. If a backend-less render-only mode is ever needed, the documented wiring is `mode: 'split'` + `mock: true`, emitting handlers into a separate `index.msw.ts` pulled in only via a flag-guarded dynamic import.
-- **`splitByContentType` is a workaround for an Orval limitation:** Orval only emits `FormData` encoding when an operation has a *single* request content type. Eight operations accept both JSON and multipart; without this split they would fall through with no encoding at all.
-- **Zod strictness is blanket by design.** 92 of the spec's object schemas declare `additionalProperties: false`; the two exceptions (`ErrorItem.details`, audit `metadata`) generate as `zod.record` and are unaffected. Do not disable strict mode — model any legitimate open shape as a free-form map in the spec instead.
-- **`orvalMutator` accepts a second `options` param** forwarded to Axios, which is what allows callers (e.g. image uploads) to pass `onUploadProgress` through the generated client rather than calling the mutator directly.
+- The mutator takes a second `options` parameter. Every generated function therefore accepts an optional `options?` argument forwarded to axios, which lets image uploads pass `onUploadProgress` through the generated client.
+- Orval only emits FormData encoding for operations with a single request content type. With two, it passes the body to the mutator unencoded, which is why `splitByContentType` is used.
+- Strict Zod mode is deliberate. The comments say all 92 object schemas in the spec are `additionalProperties: false`. The two free-form maps, `ErrorItem.details` and the audit `metadata`, generate as `zod.record` and are unaffected. The comments say not to turn it off. A schema that needs to accept unknown keys should be modelled as a free-form map in the spec.
+- There is intentionally no `mocks` block. Dev and e2e run against the backend's demo profile instead. The comment says that if a render-only mode is ever needed, the wiring would be `mode: 'split'` plus `mock: true`.

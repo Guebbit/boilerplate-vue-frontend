@@ -1,37 +1,40 @@
 ---
 source: src/modules/account/tests/profile-guest-consent-sync.spec.ts
-sha256: 0af6da1058814bc651d85727276f0754a475013f7f7a546d3255e9e4882ddbcf
-signature: 68171e9ab7390a21dca695463b819ae11aac8f7f8f33c65ea029adfcd89660e0
-generated_at: 2026-11-10T03:39:34.210137+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T10:26:34.501338+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/profile-guest-consent-sync.spec.ts
 
 ## Purpose
-
-Tests the login-time consent-sync flow: when a guest who already answered the analytics consent banner authenticates into an account that has never recorded its own `analyticsConsent` preference, that choice is persisted via `PATCH /account` exactly once. Only the HTTP transport is mocked; the consent store itself runs for real.
+Vitest suite for the login-time consent sync. When a guest has answered the analytics consent banner and then authenticates into an account with no `analyticsConsent` value, the guest's choice is saved with `PATCH /account`, once. Only the HTTP transport is mocked. The guest choice itself goes through the real `useAnalyticsConsentStore`.
 
 ## Key elements
-
-- **`NEVER_ASKED_USER`** – Minimal user fixture with no `analyticsConsent` key; the only shape that can trigger a sync.
-- **`responses`** – Mutable `Record<string, unknown>` keyed by `METHOD /url`; each test sets the canned server replies before acting.
-- **`vi.mock('@/infrastructure/http')`** – Replaces `orvalMutator` with a function that looks up `responses` and pipes the result through `parseOrvalFixture`.
-- **`patchBodies()`** – Helper that filters the mock's call log for `PATCH` requests and returns their `data` payloads in order.
-- **`beforeEach`** – Resets Pinia, clears mocks, deletes the `analyticsConsent` cookie (jsdom keeps cookies across tests within a file), and resets `responses` to the default GET/PATCH pair.
-- **`describe('the guest-consent sync')`** – Six cases covering: no analytics configured, guest never answered, account already has a preference, granted choice saved, denied choice saved, and single-fire across repeated `fetchProfile` calls.
+- `wireModulesIntoCore()`: called at module load to set up module wiring for the tests.
+- `NEVER_ASKED_USER`: fixture user with no `analyticsConsent` key, the only shape that can trigger a sync.
+- `responses`: record of canned responses keyed by `METHOD /url`. It is reset in `beforeEach` with `GET /account` returning `accountView(NEVER_ASKED_USER)` and `PATCH /account` returning the user with `analyticsConsent: true`.
+- `vi.mock('@/infrastructure/http')`: replaces `orvalMutator` with a mock that looks up `responses` and passes the result through `parseOrvalFixture`.
+- `patchBodies()`: returns the `data` of every `PATCH` call the mocked `orvalMutator` received, in order.
+- `beforeEach`: sets a fresh Pinia, clears mocks, and deletes the `analyticsConsent` cookie with `deleteCookie` from `@guebbit/js-toolkit`.
+- Test cases, all driven by `useAccountProfileStore().fetchProfile(true)`:
+  - No PATCH when neither Umami nor Faro is configured, even with a granted guest cookie.
+  - No PATCH when the guest never answered the banner.
+  - No PATCH when the account already has `analyticsConsent: false`.
+  - `grant()` produces a PATCH body of `{ analyticsConsent: true }`.
+  - `deny()` produces a PATCH body of `{ analyticsConsent: false }`.
+  - Two successive `fetchProfile(true)` calls on one store produce exactly one PATCH.
 
 ## Relationships
-
-- **`src/modules/account/stores/profile.ts`** – The system under test; `useAccountProfileStore().fetchProfile(true)` is the action that triggers the sync logic.
-- **`src/infrastructure/http/index.ts`** – Mocked at the transport level; its `orvalMutator` export is the single network boundary the suite intercepts.
-- **`tests/support/unit/wire-modules.ts`** – `wireModulesIntoCore()` is called once at module scope to register the stores/services needed by the test environment.
-- **`tests/support/unit/account-view.ts`** – `accountView()` shapes the `GET /account` fixture response.
-- **`tests/support/unit/orval-fixture-schema.ts`** – `parseOrvalFixture()` normalises the canned response into the shape `orvalMutator` would return in production.
+- `src/infrastructure/http/index.ts`: its `orvalMutator` export is mocked here. Tests inspect the calls it receives.
+- `src/modules/account/stores/profile.ts`: provides `useAccountProfileStore`, the unit under test.
+- `tests/support/unit/account-view.ts`: `accountView` builds the `GET /account` fixture.
+- `tests/support/unit/orval-fixture-schema.ts`: `parseOrvalFixture` parses the canned responses inside the mock.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore` is called once at import time.
 
 ## Notes
-
-- The consent store (`useAnalyticsConsentStore`) is **not** mocked; the suite exercises the real store logic against a real Pinia instance.
-- `deleteCookie('analyticsConsent')` in `beforeEach` is required because jsdom persists `document.cookie` for the entire file, not per-test (same rationale as `session.spec.ts`).
-- Each test stubs `VITE_UMAMI_WEBSITE_ID` and related env vars via `vi.stubEnv` to simulate "analytics configured" vs. "not configured" — the sync path is gated on at least one analytics provider being present.
-- The "fires only once" guarantee is verified by calling `fetchProfile(true)` twice sequentially and asserting `patchBodies().length === 1`.
+- The real `useAnalyticsConsentStore` (imported from `@/infrastructure/analytics-consent.ts`) sets the guest choice via `grant()` and `deny()`.
+- The tests turn the sync's configuration on or off with `vi.stubEnv`. `VITE_UMAMI_WEBSITE_ID` and `VITE_UMAMI_SRC` enable it. Empty `VITE_UMAMI_WEBSITE_ID` and `VITE_FARO_URL` disable it. The file does not unstub env vars itself.
+- jsdom keeps `document.cookie` for the whole file, not per test. That is why `beforeEach` clears the cookie explicitly.
+- The "never answered" test relies on the consent store's default choice being `'unknown'`, with no cookie set.
+- The transport mock builds its lookup key as `METHOD url` with the method uppercased. A test that needs a different response overrides the matching `responses` key before acting.
+- A comment inside the `responses` literal in `beforeEach` describes rules fetched by `setViewer`, but no such entry is defined there.

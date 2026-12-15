@@ -1,30 +1,34 @@
 ---
 source: tests/unit/docker/runtime-config-entrypoint.spec.ts
-sha256: d1ad0b4948b7ee57cfc73e84409a758b57171544398a2930646d129301769e03
-signature: 2c103b1e15c98a64060e7cfd27d78a3614ab1394a64b750e927581acbf84db59
-generated_at: 2026-11-10T07:52:40.772757+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:15:05.476528+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/docker/runtime-config-entrypoint.spec.ts
 
 ## Purpose
-
-Validates the two halves of the runtime-config contract: that `index.html` anchors its `config.js` `<script>` to the app base (so cold deep links boot correctly), and that the Docker entrypoint script `40-generate-runtime-config.sh` emits a well-formed `config.js` from `VITE_*` environment variables under the correct root.
+Vitest unit tests for the two halves of the app's runtime config. The first half is `index.html`, which loads `config.js` from the app's base URL, so a cold deep link such as `/en/products/42` still boots with the config. The second half is the Docker entrypoint script `docker/docker-entrypoint.d/40-generate-runtime-config.sh`, which writes `config.js` from environment variables.
 
 ## Key elements
-
-- **`generate(environment)`** — Test helper that `spawnSync`s the shell script with a given env map against a scratch `NGINX_HTML_ROOT`, asserts exit 0, and returns the generated `config.js` string.
-- **`describe('index.html runtime config script')`** — Two assertions on the Vite-built HTML template: the script tag uses `%BASE_URL%config.js`, and no document-relative `./config.js` path exists (which a deep link would misresolve).
-- **`describe('40-generate-runtime-config.sh')`** — Three behavioral tests on the shell script: (1) only set keys appear in the output, (2) blank values are omitted entirely, (3) quote characters are escaped and newlines stripped to prevent string breakout.
-- **`beforeEach` / `afterEach`** — Create a unique `mkdtempSync` directory under `os.tmpdir()` per case and remove it after, isolating each test's file output.
+- `indexHtml`: the contents of the repo-root `index.html`, read once at module load.
+- `script`: the resolved path to `docker/docker-entrypoint.d/40-generate-runtime-config.sh`.
+- `root`: a per-test scratch directory, created in `beforeEach` with `mkdtempSync` under the OS temp dir and removed in `afterEach`.
+- `generate(environment)`: runs the script with `sh` through `spawnSync`. The child gets only `PATH`, `NGINX_HTML_ROOT=root` and the variables passed in. It asserts exit status 0 and returns the contents of `<root>/config.js`.
+- `describe('index.html runtime config script')`:
+  - Asserts that `index.html` contains `<script src="%BASE_URL%config.js"></script>`.
+  - Asserts that it has no `src="./config.js"`, which a deep link would resolve under the route.
+- `describe('40-generate-runtime-config.sh')` checks that the script:
+  - Writes under `NGINX_HTML_ROOT` and emits only the keys that are set. With only `VITE_API_URL` set, `FARO_URL` is absent.
+  - Creates `NGINX_HTML_ROOT` if it is missing. The test comment says the image's web root is a tmpfs path that does not exist at first start.
+  - Maps `VITE_*` variables to runtime keys without the prefix. For example, `VITE_TOURS_ENABLED=false` becomes `"TOURS_ENABLED": "false",`.
+  - Omits a key whose value is blank.
+  - Escapes a double quote and drops a newline, so a value cannot break out of the string. `a"b\nc` becomes `"APP_NAME": "a\"bc",`.
 
 ## Relationships
-
-- **`tests/unit/scripts/pairing/spec-identity.spec.ts`** — No direct import or runtime interaction is visible in this file; the two specs cover unrelated subsystems (runtime-config entrypoint vs. pairing identity).
+- This file has no graph neighbors. It imports only Vitest and Node built-ins (`node:child_process`, `node:fs`, `node:os`, `node:path`).
+- It reads and executes files by path at run time, not through imports. These are the repo-root `index.html` and the `40-generate-runtime-config.sh` entrypoint script.
 
 ## Notes
-
-- The HTML assertions are static-string checks against the committed `index.html` source (not a built artifact), so they verify the Vite template, not a production bundle.
-- The shell-script tests shell out via `spawnSync('sh', …)` rather than mocking, making them integration-level within the "unit" directory. CI must have `sh` available.
-- The `generate` helper intentionally passes only `PATH` and `NGINX_HTML_ROOT` plus the test's variables—any extra env var would need to be added explicitly to the test's `environment` map.
+- The script runs with a minimal environment, so only the variables a test passes in are visible to it. The tests don't see ambient `VITE_*` values.
+- The `index.html` checks are plain string and regex matches on the file text. The `%BASE_URL%` placeholder is not resolved by Vite in these tests.
+- Each case must exit with status 0 and produce a `config.js`, or `generate` fails its assertion or the file read.

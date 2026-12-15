@@ -1,35 +1,35 @@
 ---
 source: src/modules/account/tests/password-change-sessions-refresh.spec.ts
-sha256: 2346740873a7aca1ef2f6ab3ecd20340211e0ba9f1d23eae946f58520bad8b58
-signature: ec87d079039f9fc5c274826b1949d6cfd5a654e626e9d335dc33040b19555dbd
-generated_at: 2026-11-10T03:36:54.098529+00:00
-model: ollama:qwen3.8:27b
+source_sha256: fd830d4e2dfd5438adacbdfe1a34e6a88bb93df9f1fd03ba7fcdeb544ebc82ad
+context_sha256: 5592be18df8cd244023da0a4ef961b820e115badb585fb2d75d0cd07ddda36a4
+generated_at: 2026-12-14T10:24:00.562112+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/password-change-sessions-refresh.spec.ts
 
 ## Purpose
-
-Verifies that a successful password change triggers a refetch of the device-sessions list. Because the backend (`postPasswordChange`) revokes every other session server-side, the sessions panel must update immediately; this test guards against the panel displaying stale, already-revoked sessions.
+Vitest spec for the `ProfilePasswordChange` form. It checks that a successful password change refetches the device-sessions list, because the backend revokes all other sessions on a live password change. It also checks that the form resets and stays silent when the signed-in person changes mid-use, for example through another tab's `login` broadcast.
 
 ## Key elements
-
-- **`changePassword`** (`vi.fn`) — Stub for the account-profile store's `changePassword` action; resolves successfully by default.
-- **`fetchSessions`** (`vi.fn`) — Stub for the sessions store's refetch method; the test's primary assertion target.
-- **`vi.mock('../stores/profile.ts')` / `vi.mock('../stores/sessions.ts')`** — Replace the real Pinia stores with the stubs above so the test isolates the component's orchestration logic.
-- **`NEW_PASSWORD`** — A password string that satisfies the form's validation rules.
-- **`mountForm()`** — Mounts `ProfilePasswordChange` with a real Pinia instance, Vuetify, and the app's i18n.
-- **`submitValidChange()`** — Drives the form through a realistic interaction sequence (toggle open → fill current/new/confirm → submit) and returns the mounted wrapper.
-- **`flushAll()`** — A single `setTimeout(0)` tick to let debounced breach checks and the submit promise chain settle.
-- **`describe('a successful password change')` → `it('refetches the device-sessions list')`** — The single test case: asserts `changePassword` was called with the three password values and `fetchSessions` was called exactly once.
+- `changePassword` / `fetchSessions`: `vi.fn` stubs. They stand in for the profile store's `changePassword` action and the sessions store's `fetchSessions`. Both stores are replaced with `vi.mock` (`src/modules/account/stores/profile.ts` and `src/modules/account/stores/sessions.ts`).
+- `mountForm()`: mounts `ProfilePasswordChange` attached to `document.body`, with a real Pinia, the app's Vuetify and the app's i18n. Attaching to the body makes focus real, so the tests can read `document.activeElement`.
+- `submitValidChange()`: opens the form, fills the current, new and confirm password fields, submits, and then flushes.
+- `flushAll()`: a `setTimeout(0)` tick that lets the debounced breach check and the submit chain finish.
+- `describe('a successful password change')`: asserts that `changePassword` is called with the three passwords and that `fetchSessions` is called once.
+- `describe('the person changes while the form is in use')`: uses viewers `A` and `B`, switched with `useSessionStore().setViewer`. Helpers are `openAsA` and `switchToB`. Cases:
+  - The form is emptied and closed (`aria-expanded` is `false`).
+  - Focus moves to the toggle only if it was inside the form, and is left alone otherwise.
+  - A's validation errors are not shown when B opens the form.
+  - A's server error is not shown when B opens the form.
+  - A's change being rejected with `REAUTH_VIEWER_CHANGED` after the switch shows B nothing.
+  - A's change resolving after the switch gives B no success toast and no sessions refetch. The check is that `useNotificationsStore().history` is empty and `fetchSessions` was not called.
 
 ## Relationships
-
-- **`src/modules/account/components/ProfilePasswordChange.vue`** — The component under test. Imported directly, mounted via `@vue/test-utils`, and driven through its `[data-test]`-annotated form controls.
-- **`tests/unit/scripts/e2e/cypress-spec-globs.spec.ts`** — No direct code interaction is visible in this file; it appears in the dependency graph likely because a glob-based spec-collection test enumerates this file's path.
+- `src/modules/account/components/ProfilePasswordChange.vue`: the component under test. The spec drives it through its `data-test` hooks (`toggle-change-password`, `current-password`, `new-password`, `new-password-confirm`, `password-change-error`).
+- `tests/unit/scripts/e2e/cypress-spec-globs.spec.ts`: this file only shares a graph link with it. Nothing in the content shows any interaction.
 
 ## Notes
-
-- The test uses `submit.prevent` rather than a real HTTP round-trip; it is a unit-level integration test, not an e2e test.
-- `flushAll` is a single tick — if a future change introduces additional async steps (e.g., a second debounce), the test may silently pass without exercising the new path.
-- The mock for `../stores/profile.ts` replaces the entire module export, so any other exports from that store are unavailable to the component during the test.
+- Wrappers are unmounted by the shared setup (`enableAutoUnmount`). `afterEach` only clears DOM that a case added by hand, using `document.body.replaceChildren()`.
+- Several cases call `loadLocale('en')`, directly or through `openAsA`. Mismatch errors are asserted by their i18n key (`users-form.password-dont-match`).
+- The late-resolution and late-rejection cases use `Promise.withResolvers` to hold A's request open across the viewer switch.

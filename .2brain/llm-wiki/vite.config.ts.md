@@ -1,42 +1,45 @@
 ---
 source: vite.config.ts
-sha256: 7c8c7d6088fd6b2eaf656c11575a7f1e50f550f71bb45d8950e4d035824dd485
-signature: 3764e89c9bf45c241aae630c03d69234d3aa423a78c7126bfe6120fdd066d26e
-generated_at: 2026-11-10T08:33:45.318762+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1259415ba63ca7b175a16329ee9e2448002c794707f6cb6d1721d5c771147916
+context_sha256: 927f3f003f8845989a52d4fe44c7ba3f9566b278d1bdece494e8343ee10be4fd
+generated_at: 2026-12-14T12:49:42.390868+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # vite.config.ts
 
 ## Purpose
-
-Vite configuration for the application's dev server, build, and plugin stack. It wires together Vue 3, Vuetify, Tailwind CSS, and custom HTML transformation, defines path aliases, controls chunk splitting, and coordinates the dev-server port with the Docker Compose setup.
+Vite configuration for the Vue 3 front-end app. It sets the base URL, dev-server port and warmup, a few small inline plugins, path aliases to generated API contracts, and production build options (hidden source maps, a dedicated toolkit chunk). The config is a function of `mode`.
 
 ## Key elements
-
-- **`defineConfig(({ mode }) => ({ … }))`** — single default export; a function form so every call reads the current mode and env.
-- **`base`** — resolves `VITE_APP_BASE_URL` via `loadEnv`, falling back to `/`. All asset URLs are generated relative to this at build time.
-- **`define.__APP_VERSION__`** — injects the package version at compile time. Read from `package.json` with `readFileSync` to avoid pulling the file into the type graph via `resolveJsonModule`.
-- **`server.port` / `strictPort`** — reads `VITE_APP_PORT` (default 8080); `strictPort` prevents a silent port hop that would leave the Compose publish pointing at nothing.
-- **`server.warmup.clientFiles`** — pre-transforms `main.ts`, all route layouts, and all view files so the first human click doesn't pay a compile. Only route-level entries, not every source file.
-- **`brand-index-html` plugin** — replaces the `%APP_NAME%` token in `index.html` with `VITE_APP_NAME` (default `"Guebbit"`), HTML-escaping the value. Unlike Vite's native `%VITE_X%`, an unset variable yields the default rather than literal text.
-- **`vue` plugin `isCustomElement`** — tells the template compiler that `<altcha-widget>` is a native custom element, suppressing the "failed to resolve component" warning.
-- **`vuetify({ autoImport: true })`** — on-demand component/directive imports with tree-shaking.
-- **`tailwindcss()`** — `@tailwindcss/vite` plugin.
-- **`vueDevTools`** — conditionally excluded when `mode === 'test'` (no dev server, and Stryker's sandboxed copy breaks its path resolution). Respects `LAUNCH_EDITOR` for the editor target.
-- **`resolve.alias`** — maps `@`, `@types`, and five `@api/*` sub-paths to `src/` and `contracts/`. Order matters: the specific `@api/*` keys are declared before the shorter `@api` key so Vite's prefix matching doesn't shadow them.
-- **`build.sourcemap: 'hidden'`** — source maps are written alongside chunks but no `//# sourceMappingURL` comment is emitted, so browsers never fetch them; only a tracker fed the file directly can symbolicate.
-- **`build.rollupOptions.output.manualChunks`** — splits `@guebbit/vue-toolkit` into its own chunk.
+- **`packageVersion`**: Reads `version` from `package.json` once with `readFileSync`. The code avoids `resolveJsonModule` so the whole file stays out of the type graph. It is exposed to app code as the `__APP_VERSION__` define.
+- **`base`**: Taken from `VITE_APP_BASE_URL` via `loadEnv`, defaulting to `/`.
+- **`server`**:
+  - `port` comes from `VITE_APP_PORT` (default `8080`). It lives here so the compose port publish and the dev server can't disagree. A `--port` CLI flag still overrides it, and the e2e scripts use that.
+  - `strictPort: true` makes Vite fail instead of hopping to another port.
+  - `warmup.clientFiles` pre-transforms `src/main.ts`, the layouts, the views, and the per-module views at startup.
+- **Inline plugin `brand-index-html`**: Replaces `%APP_NAME%` in the HTML with `VITE_APP_NAME` (default `Guebbit`). The value is HTML-escaped for `&`, `<` and `"`, and the replacer is a function so `$&`-style patterns aren't interpreted.
+- **Inline plugin `dev-empty-runtime-config`** (`apply: 'serve'`): Answers `GET <base>config.js` with an empty JS response in dev, ignoring any query string. Only the production image writes a real `config.js` (via `docker/docker-entrypoint.d/40-generate-runtime-config.sh`).
+- **Third-party plugins**:
+  - `vue`: treats `altcha-widget` as a custom element.
+  - `vuetify`: with `autoImport: true`.
+  - `tailwindcss`: via `@tailwindcss/vite`.
+  - `vueDevTools`: with `launchEditor` from `LAUNCH_EDITOR` (default `webstorm`). It is omitted when `mode === 'test'`.
+- **`resolve.alias`**:
+  - `@` maps to `src`, and `@types` maps to `src/types`.
+  - `@api/schemas`, `@api/error-codes`, `@api/routes`, `@api/upload-types` and `@api/permission-vocabulary` map into `contracts/`.
+  - `@api` maps to `contracts/rest.generated/index`.
+- **`build`**:
+  - `sourcemap: 'hidden'` writes maps without a `sourceMappingURL` reference.
+  - `rolldownOptions.treeshake.moduleSideEffects` marks `.vue` files as side-effect-free.
+  - `codeSplitting` puts `@guebbit/vue-toolkit` in its own `guebbit-vue-toolkit` chunk.
 
 ## Relationships
-
-- **`docker-compose.yml`** — Compose publishes `${VITE_APP_PORT}:${VITE_APP_PORT}` and injects `VITE_APP_PORT` into the container env. This file reads the same variable via `loadEnv` so the published port and the listening server always agree. `VITE_APP_BASE_URL` and `VITE_APP_NAME` follow the same env-var contract.
-- **`vitest.config.ts`** — Shares the `mode === 'test'` branch: when Vitest runs, `vueDevTools` is omitted from the plugin array to avoid its dev-server and sandbox path-resolution issues.
+- `vitest.config.ts` is the related test config. This file excludes `vueDevTools` when `mode === 'test'`. It also notes that Stryker's sandboxed copy breaks devtools path resolution. The code doesn't show how `vitest.config.ts` consumes this file.
 
 ## Notes
-
-- **Alias ordering is load-bearing.** Vite matches aliases in declaration order using both exact and `key + '/'` prefix matching. Moving `@api` above the `@api/*` entries will silently redirect all contract imports to `contracts/rest/index`.
-- **`loadEnv` is called repeatedly** (once per key in the config function body). This is intentional—each call is cheap and keeps the config readable without a shared helper.
-- **`strictPort` + Compose** means if the port is taken on the host, `vite dev` exits with an error instead of picking 8081. The `--port` CLI flag still overrides this (used by e2e scripts to pin 8085).
-- **`packageVersion` is read at config-evaluation time**, not at module scope of any app file. It is a string literal baked into the bundle via `define`; changing `package.json` version requires a rebuild.
-- The `warmup` glob patterns (`./src/app/layouts/*.vue`, `./src/modules/*/views/*.vue`) are relative to the project root and only cover route-level entry points; deep component trees are still compiled on first import.
+- Alias order matters. The specific `@api/*` aliases must be declared before `@api`, because Vite matches string aliases in declaration order as exact key or `key + '/'` prefix.
+- `loadEnv(mode, process.cwd(), 'VITE_')` reads both `.env` files and `process.env`, so the config works on the host and in the container.
+- Only `VITE_`-prefixed variables are read via `loadEnv`. `LAUNCH_EDITOR` is read directly from `process.env`.
+- The build uses Rolldown options (`rolldownOptions`) rather than Rollup options.
+- The e2e scripts pass `--port` (`E2E_APP_PORT`) and otherwise serve builds with `vite preview`.

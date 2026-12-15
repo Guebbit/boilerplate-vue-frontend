@@ -1,39 +1,45 @@
 ---
 source: src/modules/account/tests/account-export-download-view.spec.ts
-sha256: 8bfcd6bbb95d2f98ce4dad19e884c6bedcd67723041bbee0bc97dffa42403fea
-signature: 3f51037a3a43fe387739e2ba1971b25326a702a7a91d8520237034e34989c6ac
-generated_at: 2026-11-10T03:28:51.833229+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 4f595ca547c714effc1af43b3114a81587f43bd32e7e3ea890a3cbd9fda371a1
+context_sha256: cd97bfe5cee861c0acbbc285c8b0ecdf35e7e8000f5d5313e02f75ab460c3695
+generated_at: 2026-12-14T10:16:37.686525+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/account-export-download-view.spec.ts
 
 ## Purpose
-
-Vitest spec for the `AccountExportDownload.vue` page (the target of the "your data export is ready" email link). Verifies that the page displays the correct status state (ready, building, failed, none), only initiates a download on explicit user click, saves the file under the server-supplied name, distinguishes a 404 (expired) from a 500 (server error), and disables the button while a download is in flight.
+Vitest spec for the `AccountExportDownload` page, the page that the "your data export is ready" email links to. It checks that the page reads the export status over HTTP (via the shared MSW server) but downloads nothing until the user presses the button. It also checks that the page saves the file under the server-supplied name and shows a blocking error when the export is gone.
 
 ## Key elements
-
-- **`mountPage()`** – Mounts `AccountExportDownload` with router, Vuetify, and i18n plugins; spies on `useAccountProfileStore().downloadAccountExport` *before* mount (the view destructures it at setup) and returns the wrapper plus the spy.
-- **`statusIs(body?)`** – Registers an MSW handler for `GET */account/export`, returning either the given export object or a 404 problem+json.
-- **`READY`** – Fixture for a ready export (id, `status: 'ready'`, `actions`, `createdAt`, `expiresAt`).
-- **`EXPORT_FILE`** – A `File` instance representing the API's download payload, used to assert `downloadBlob` receives the server's filename.
-- **`router`** – Real app router (`createMemoryHistory`) with `collectModuleRoutes(enabledModules)` as children, so the page reads its export id off the route path.
-- **`vi.mock('@guebbit/js-toolkit')`** – Replaces `downloadBlob` with a spy (jsdom cannot perform a real throwaway-link save).
-- **`describe('AccountExportDownload status')`** – Four cases: ready (enabled button + "kept until"), building (disabled), failed (disabled), none/404 (disabled + "kept for a few days" hint appears only after async load).
-- **`describe('AccountExportDownload')`** – Six cases covering: no fetch on arrival, successful download (filename preserved), 404 error (hint shown), 500 error (hint *not* shown), empty-body response (no save, no error), and button disabled during in-flight download (double-click guard).
+- `mountPage()`: spies on `useAccountProfileStore().downloadAccountExport` before mounting, because the view destructures it at setup. It mounts `AccountExportDownload` with the router, Vuetify and i18n, and returns `{ wrapper, download }`.
+- `router`: a memory-history router built from `collectModuleRoutes(enabledModules)` under `/:locale`. The page reads its export id from the route.
+- `vi.mock('@guebbit/js-toolkit')`: replaces `downloadBlob` with a mock. jsdom can't save through a throwaway link, so the tests assert only what it receives.
+- `statusIs(body?)`: overrides the MSW `GET */account/export` handler. It returns the given body, or a 404 `application/problem+json` response (built with `aProblem`) when there is no body.
+- `READY` / `EXPORT_FILE`: fixtures for a ready export with an expiry date, and for a `File` with a dated `.json` name that the server is assumed to have chosen.
+- `beforeEach`: sets up a fresh Pinia, clears mocks, sets the status to `READY`, loads the `en` locale, and navigates to `/en/account-export`.
+- `describe('AccountExportDownload status')`: covers four states using `data-test` selectors:
+  - ready: shows "kept until" and an enabled button.
+  - building: shows the building state and a disabled button.
+  - failed: shows the failed state and a disabled button.
+  - none (404): shows the none state only after loading, with a disabled button.
+- `describe('AccountExportDownload')`: covers the download behaviour:
+  - no fetch on mount.
+  - a successful download calls `downloadBlob(file, serverName)` once and shows the "saved" state.
+  - a 404 shows the error and a "Request a new one from your profile" hint, and saves nothing.
+  - a 500 shows its message without the hint.
+  - an empty response saves nothing and shows neither "saved" nor an error.
+  - the button is disabled while a download is in flight, so a double click calls the store once.
 
 ## Relationships
-
-- **`src/modules/account/views/AccountExportDownload.vue`** – The component under test; all assertions target its DOM via `data-test` attributes.
-- **`src/modules/account/stores/profile.ts`** – Provides `useAccountProfileStore`; its `downloadAccountExport` action is spied to inject mock resolutions/rejections and to assert call counts and arguments.
-- **`tests/support/unit/msw-server.ts`** – Exports the shared MSW `server` instance; `statusIs()` registers per-test request handlers on it.
-- **`tests/support/unit/fixtures.ts`** – Exports `aProblem()`, used to build RFC-7807 problem+json error objects for 404 and 500 rejection cases.
-- **`tests/support/unit/wire-modules.ts`** – Exports `wireModulesIntoCore()`, called once at module load to register account-module routes and stores so the real router can resolve them.
+- `src/modules/account/views/AccountExportDownload.vue`: the component under test.
+- `src/modules/account/stores/profile.ts`: `useAccountProfileStore` supplies `downloadAccountExport`, which is spied on and mocked per test.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called at import time to register the modules before the router is built.
+- `tests/support/unit/msw-server.ts`: the shared `server`, whose handlers `statusIs` overrides.
+- `tests/support/unit/fixtures.ts`: `aProblem(status, errors)` builds the problem-details payloads for both the MSW 404 and the rejected store calls.
 
 ## Notes
-
-- The spy must be created **before** `mount()` because the view destructures `downloadAccountExport` during `setup()`; a post-mount spy would not intercept the reference the view captured.
-- The 404-vs-500 distinction is an intentional product rule: only a 404 triggers the "Request a new one from your profile" hint; a 500 (or any other error) shows the raw message without that guidance.
-- `downloadBlob` is mocked, not stubbed with a return value—the test only inspects its arguments to confirm the file and filename pass through unchanged.
-- `wireModulesIntoCore()` is a side-effect import (no `await`); it must run before the router is constructed at module scope.
+- The status read goes through real HTTP and MSW. The download itself is stubbed at the store, so no download request is made in these tests.
+- The spy must be created before `mount`.
+- The "no fetch on arrival" test guards against mail scanners that prefetch the link.
+- The "kept for a few days" hint appears only for a 404, not for other server errors.

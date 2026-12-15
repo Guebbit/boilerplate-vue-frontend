@@ -1,30 +1,25 @@
 ---
 source: src/ui/molecules/TourButton.vue
-sha256: a2eb3138d9e1f5c71621a6a9d40a77de70da0bbb6af0ff3161056edcb6fde0bd
-signature: c5b0ae64f28983c5fd172e659d1d961c0f28be6d6c83d25b08f7370dd7795461
-generated_at: 2026-11-10T06:29:16.149541+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a2eb3138d9e1f5c71621a6a9d40a77de70da0bbb6af0ff3161056edcb6fde0bd
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T11:31:17.292816+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/molecules/TourButton.vue
 
 ## Purpose
-
-A small "help" button rendered on pages that offer a guided tour. It carries no tour logic of its own — clicking it simply appends `?tour=<id>` to the current route's query string, which the app shell's `AppTourHost` watches and acts on. The button is entirely hidden when the deployment has tours disabled.
+The "?" help button that a page with a guided tour shows. It contains no tour logic. Clicking it adds `?tour=<id>` to the current route's query. The app shell's `AppTourHost` then opens the tour. The account menu and docs links use the same entry point. The button is hidden when the deployment has tours disabled.
 
 ## Key elements
-
-- **`props.tour`** (`string`) — Catalogue id of the tour this page offers; passed by the parent page.
-- **`enabled`** — Boolean derived from `readToursEnabled()` (`@/infrastructure/runtime-config.ts`); gates rendering via `v-if`.
-- **`open()`** — Calls `router.push({ query: { ...route.query, tour: props.tour } })`, preserving existing query params. The floating-promise is intentionally un-awaited (vue-router reports failures via `router.onError` in `app/router/index.ts`).
-- **Template** — A Vuetify `v-btn` (variant `"text"`, size `"small"`) with a `CircleHelp` icon (18 px) and i18n label. Exposes `data-test="tour-<id>"` for E2E selectors and an `aria-label` from `t('tours.button-label')`.
+- **Prop `tour: string`**: the catalogue id of the tour the page offers.
+- **`enabled`**: the result of `readToursEnabled()` from `src/infrastructure/runtime-config.ts`. It is read once, and the button renders only when it is true (`v-if`).
+- **`open()`**: calls `router.push({ query: { ...route.query, tour: props.tour } })`. Other query values are kept and `tour` is set or overwritten.
+- **Template**: a text-variant, small `v-btn` with a `CircleHelp` icon (lucide, size 18, `aria-hidden`) and a text label. It has an `aria-label` and `data-test="tour-<tour>"`.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+- `AppTourHost` (named in the file's doc comment, not imported): reacts to the `tour` query parameter and runs the tour.
 
 ## Notes
-
-- The button is a pure "door-opener": the actual tour lifecycle (mount, step navigation, close) lives elsewhere. Do not add tour state here.
-- `router.push` is called with `void` and an eslint-disable for `@typescript-eslint/no-floating-promises`. This is intentional — navigation errors surface through the global `router.onError` handler, not a local `.catch`.
-- Visibility is a deployment-level switch (`readToursEnabled`), not a per-user or per-route flag. If you need per-page opt-out, hide the component at the parent, not here.
+- `open` discards the `router.push` promise with `void`. The eslint no-floating-promises rule is disabled on that line, with the comment that failed navigations are reported through `router.onError` (`src/app/router/index.ts`).
+- The `tour` id is not validated here. Resolving it against the catalogue is left to the shell.

@@ -1,28 +1,35 @@
 ---
 source: tests/unit/ui/use-row-actions.spec.ts
-sha256: a83d82c3ccbfd4ead1fdafe42272a8254bb24b9d199adc530dae2873b2f9d46b
-signature: fdc625723e7a8ec9c34348a04429adde3ef30fc20f6b3fc9ffadafa374143aa3
-generated_at: 2026-11-10T08:31:36.103788+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:48:06.796303+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/use-row-actions.spec.ts
 
 ## Purpose
-Unit tests for the `useRowActions` composable. Verifies the `run` pipeline (clear alert → write → toast → follow-up), that failures are reported to the alert sink without rethrowing, and that `runConfirmed` gates the entire pipeline behind a confirm dialog (including a "no" short-circuit and concurrent-call deduplication).
+Vitest unit tests for the `useRowActions` composable (`src/ui/composables/use-row-actions.ts`). The composable is the single write pipeline for list rows: clear the alert, perform the write, toast, then follow up. Any failure goes to the alert and is never rethrown. The confirmed variant asks first and writes nothing on a "no".
 
 ## Key elements
-- **`addMessageMock`** — hoisted (`vi.hoisted`) spy standing in for `useNotificationsStore().addMessage`; reset in every `beforeEach`.
-- **`vi.mock('@guebbit/vue-toolkit')`** — partial mock that spreads the real module and replaces only `useNotificationsStore`.
-- **`makeSink(calls)`** — factory returning a spy-based alert object (`report`, `clear`) that also appends to a shared `calls` array so tests can assert exact step ordering.
-- **`describe('useRowActions — run')`** — three tests: happy-path order, failed write (no toast/follow-up, error reported), failed follow-up (toast still fires, then error reported).
-- **`describe('useRowActions — runConfirmed')`** — four tests: confirm dialog receives `{ message, color: 'error' }`; "no" skips even the alert clear; "yes" runs the full pipeline; two concurrent calls result in a single `confirm` and a single `action` invocation.
+- **`addMessageMock`**: created with `vi.hoisted` so the `vi.mock` factory can use it. It replaces `useNotificationsStore().addMessage` from `@guebbit/vue-toolkit`. The rest of the toolkit stays real through `importOriginal`.
+- **`makeSink(calls)`**: builds a fake alert with `report` and `clear` spies. Each spy pushes a string onto `calls`, so tests can assert the exact order of steps.
+- **`beforeEach`**: installs a fresh Pinia and resets `addMessageMock`.
+- **`describe('run')`**:
+  - The order is `clear`, `write`, `toast:Done`, `reload`.
+  - A failed write is reported to the alert, and the `run` promise resolves without rethrowing. No toast and no `afterwards` call follow.
+  - A failed `afterwards` is also reported, after the success toast has already fired.
+- **`describe('runConfirmed')`**:
+  - It calls `useDialogStore().confirm` with `{ message, color: 'error' }`.
+  - It passes `link` through when given and omits the property when not.
+  - On a "no", the action, the alert `clear` and the toast are all skipped.
+  - On a "yes", the whole pipeline runs (`clear`, `write`, `toast:Deleted`).
+  - Two calls made before the first answer result in one `confirm` and one `action`.
 
 ## Relationships
-- **`src/infrastructure/utils/logger.ts`** — listed as a graph neighbor but no import or reference to it is visible in this test file; any connection is indirect (likely through a transitive dependency of `use-row-actions` or `vue-toolkit`).
+- Tests `useRowActions` from the composable module `use-row-actions.ts` (imported as `@/ui/composables/use-row-actions.ts`).
+- Overrides `confirm` on `useDialogStore` and uses the `DialogRequest` type, both from the `@/ui/dialog.ts` module.
+- Mocks `useNotificationsStore` from `@guebbit/vue-toolkit`.
+- The graph lists `src/infrastructure/utils/logger.ts` as a neighbor. This file never imports or references it, so any link is indirect, through the code under test.
 
 ## Notes
-- `vi.hoisted` is required so `addMessageMock` exists before the `vi.mock` factory body executes (Vitest hoists `vi.mock` above imports).
-- Tests assert **exact array order** (`toEqual(['clear', 'write', 'toast:Done', 'reload'])`) rather than individual `toHaveBeenCalled` checks, making step-sequence regressions visible.
-- The concurrent-call deduplication test (`Promise.all` on two `runConfirmed` calls) pins a non-obvious guard: the composable must coalesce duplicate confirmations so the user is not double-prompted and the action is not executed twice.
-- `useDialogStore().confirm` is overwritten per-test rather than spied on, so each test controls the return value independently.
+- Each test stubs `confirm` by assigning directly to the Pinia store instance (`useDialogStore().confirm = ...`), not by mocking the module.
+- The double-call test shows that `runConfirmed` ignores a second call while the first is still pending.

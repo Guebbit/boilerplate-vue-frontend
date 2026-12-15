@@ -1,23 +1,29 @@
 ---
 source: src/ui/composables/use-copy-to-clipboard.ts
-sha256: c1cbc2706ca5e4dae6a6a4c083dbd93586c47075bd07ae30a27f8e84ca46000d
-signature: 6368904f25fa74ad58279eeb4811ae2cfa4024fd0ff19dd32e6560e1035db398
-generated_at: 2026-11-10T06:23:11.371092+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6ddb73ec2a3d2692a69c1365d3ef41b185ca11d62f98e35b328be8241ff06b4e
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T11:26:33.965701+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/composables/use-copy-to-clipboard.ts
 
 ## Purpose
-A small Vue composable that wraps a clipboard-copy operation with guaranteed user feedback: a success toast or a caller-customized danger toast. It exists so that any component copying sensitive values (secrets, bank references, request IDs) can treat "copied" vs. "not copied" as equally loud outcomes.
+A Vue composable that copies a text to the clipboard and always tells the user the outcome with a toast: a success message or a danger-styled failure message. A user who believes they copied something (a one-time secret, a bank reference, a long request id) and didn't has no way back, so failure is shown as visibly as success.
 
 ## Key elements
-- **`useCopyToClipboard(failureKey: string)`** — The sole export. A factory that captures the active i18n (`t`) and notifications store (`addMessage`) at setup time and returns a `(text: string) => Promise<void>` function. On success it toasts the fixed key `generic.copied`; on failure it toasts the caller-supplied `failureKey` with `EToastType.DANGER`.
+- `useCopyToClipboard(failureKey)` is the only export. It takes the locale key of the failure toast, which is worded for what is being copied. It returns `(text: string) => Promise<void>`.
+  - It calls `copyToClipboard(text)` from `@guebbit/js-toolkit`. That function tries the async Clipboard API first. If the API is missing, it falls back to a hidden textarea plus `execCommand('copy')`. It never rejects and resolves `false` on failure.
+  - On success it adds a toast with `t('generic.copied')`.
+  - On failure it adds a toast with `t(failureKey)` and `EToastType.DANGER`.
 
 ## Relationships
-No graph neighbors. The file depends on three external packages: `vue-i18n` (i18n context), `@guebbit/js-toolkit` (`copyToClipboard`), and `@guebbit/vue-toolkit` (`EToastType`, `useNotificationsStore`).
+No graph neighbors. It depends on external packages only:
+- `vue-i18n` provides `useI18n` for `t`.
+- `@guebbit/js-toolkit` provides `copyToClipboard`.
+- `@guebbit/vue-toolkit` provides `useNotificationsStore`, whose `addMessage` shows the toast, and `EToastType`.
 
 ## Notes
-- The composable reads `useI18n()` and `useNotificationsStore()` **at setup time**, not per call. It must be called inside a component's `setup` (or another composition-API context) where those provide-contexts are available.
-- `copyToClipboard` from the toolkit never rejects; it resolves `false` on failure (permission denied, non-secure context, missing API). The `.then` chain is safe but assumes this contract.
-- The success toast key is hardcoded to `generic.copied`; only the failure message is parameterised via `failureKey`, so callers can phrase the error specifically (e.g. "the reference ID was not copied").
+- Call it during a component's `setup`. It reads the i18n and notification contexts when it is called, so it won't work outside that context.
+- The success message is the shared key `generic.copied`. Only the failure key is chosen by the caller.
+- The browser can still refuse the async Clipboard API, for example with a denied permission or a non-secure embed. That case surfaces as `false` and so as the failure toast.

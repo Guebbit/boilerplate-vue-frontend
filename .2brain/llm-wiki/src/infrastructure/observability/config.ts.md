@@ -1,32 +1,37 @@
 ---
 source: src/infrastructure/observability/config.ts
-sha256: 497087be244403de7455ed18c88e4ac10fa9113c00ea297dbc9d857a96327451
-signature: 83f1693182a24d0aa4a87e9f10d12b5c5f5cd04d60d73b4fc34c04d59e10f56f
-generated_at: 2026-11-10T03:08:14.940615+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 7264ee1ee70d846da4ec72e81fcdcd3d06e9c5af5f3f0b496705866e576273cd
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T09:59:50.232497+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/observability/config.ts
 
 ## Purpose
-
-Pure environment-variable readers for the two telemetry back-ends (Grafana Faro and Umami). Each reader returns `undefined` when its required variable is unset, which serves as the single opt-in gate: a build with neither set ships the code but never calls out.
+Pure environment-variable readers for the two telemetry back-ends, Grafana Faro and Umami. Each reader returns `undefined` when its required variable is unset, which serves as the single opt-in switch. A build with neither back-end configured ships the code but makes no telemetry calls.
 
 ## Key elements
+- **`FaroConfig`**: the config shape passed to `initializeFaro()`. Fields are `url`, `appName`, `appVersion`, `environment`, `propagateTo: RegExp[]` and `ignoreUrls: (string | RegExp)[]`.
+- **`UmamiConfig`**: `{ src, websiteId }`, used to inject the tracker script.
+- **`originToRegExp(origin)`**: escapes regex metacharacters and returns a RegExp anchored at the start of the URL (`^<origin>`).
+- **`readUmamiConfig()`**: returns `UmamiConfig`, or `undefined` unless both `UMAMI_WEBSITE_ID` and `UMAMI_SRC` are set and non-blank.
+- **`readUmamiRequireConsent()`**: returns `false` only when the value is exactly `false` (case-insensitive, trimmed). Any other value, or unset, returns `true`. Mirrors the backend's `NODE_ANALYTICS_REQUIRE_CONSENT`.
+- **`readFaroConfig()`**: returns `FaroConfig`, or `undefined` when `FARO_URL` is unset or blank. Defaults:
+  - `appName` falls back to `'frontend'`.
+  - `appVersion` falls back to `__APP_VERSION__`.
+  - `environment` falls back to `import.meta.env.MODE`.
+- Private helpers:
+  - `umamiOriginPattern()` returns the Umami origin as a one-element RegExp array, or `[]`.
+  - `propagationTargets(apiUrl)` returns one origin pattern, or `[]` for a same-origin API.
 
-- **`FaroConfig`** (interface) — shape passed to `initializeFaro()`: collector `url`, identity fields, `propagateTo` (cross-origin trace-header targets), and `ignoreUrls` (endpoints Faro must not instrument).
-- **`UmamiConfig`** (interface) — tracker `src` and `websiteId`.
-- **`originToRegExp(origin)`** — escapes regex metacharacters in an origin string and anchors the result with `^` for use in `propagateTo` / `ignoreUrls`.
-- **`readUmamiConfig()`** — reads `VITE_UMAMI_WEBSITE_ID` + `VITE_UMAMI_SRC`; returns `undefined` if either is missing.
-- **`readUmamiRequireConsent()`** — reads `VITE_UMAMI_REQUIRE_CONSENT`; defaults to `true` (consent required) unless the value is exactly the string `"false"`.
-- **`readFaroConfig()`** — reads `VITE_FARO_URL` (required) plus optional `FARO_APP_NAME`, `FARO_APP_VERSION`, `FARO_ENVIRONMENT`; assembles `propagateTo` from the API URL and `ignoreUrls` from the collector URL + Umami origin.
-- **`umamiOriginPattern()`** (private) — extracts the origin from the Umami `src` via a simple regex (avoids `new URL()` throwing on a malformed value); returns `[]` when analytics is off.
-- **`propagationTargets(apiUrl)`** (private) — wraps a non-empty API URL into a single-element anchored-RegExp array; returns `[]` for same-origin (OpenTelemetry handles that by default).
+## Relationships
+- Imports `readApiUrl` and `runtimeValue` from `@/infrastructure/runtime-config`. `runtimeValue(name)` is checked first, with the build-time `VITE_*` value as the fallback. `readApiUrl()` supplies the API URL that `propagateTo` is built from.
+- No graph neighbors are listed for this file.
 
 ## Notes
-
-- **Dual-source env lookup.** Every value is read via `runtimeValue(key) ?? import.meta.env.VITE_<key>`. `runtimeValue` (imported from `@/infrastructure/runtime-config`) is the primary path; the `import.meta.env` access is the Vite-browser fallback.
-- **`ignoreUrls` semantics.** A *string* entry is compared for exact equality with the request URL — it is never treated as a prefix. Multi-path coverage requires a `RegExp` entry.
-- **`__APP_VERSION__`** is a Vite `define`-injected global, not an env var; it is used as the default `appVersion`.
-- **`umamiOriginPattern` deliberately avoids `new URL()`.** A half-filled `VITE_UMAMI_SRC` must degrade to "no exclusion" rather than throw and take Faro down.
-- **Consent default is strict.** Only the literal string `"false"` (case-insensitive) disables the consent gate; any other value, blank, or unset means consent is required.
+- Faro's `ignoreUrls` contains the collector URL as an exact-match string and the Umami origin as a RegExp. Faro compares string entries by exact equality, not as prefixes. Umami needs a pattern because its beacon goes to `/api/send` under the configured origin, not to the script URL. Excluding both stops telemetry traffic from being traced.
+- `propagateTo` is empty for a same-origin API, because OpenTelemetry already propagates `traceparent` to the page's own origin by default. The API links its span to the browser's rather than joining the trace.
+- `umamiOriginPattern()` extracts the origin with a regex (`/^https?:\/\/[^/]+/`) instead of `new URL()`. A half-filled `VITE_UMAMI_SRC` therefore can't throw and take Faro down.
+- Runtime values are checked with `??` for the Umami variables and the Faro URL, but with `||` for the optional Faro fields. An empty runtime value therefore falls through to the build-time value only for the optional Faro fields.
+- Umami consent is on by default. Only an explicit `false` disables it.

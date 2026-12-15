@@ -1,39 +1,40 @@
 ---
 source: tests/cross-cutting/design-tokens.spec.ts
-sha256: a9b68c8e0798d00812c80b99a95533293203650875d4dbf6187dd3ce944f4169
-signature: 989c36ab00926fc5f03bebfb7d54d26f2b56151a01d0b63685b568b9ea14f8b2
-generated_at: 2026-11-10T06:36:28.264760+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c354d7dcae5b6ded6b7fa929acefdd00caf5714419fa011e1efcb36a037f5490
+context_sha256: 5ff48bf2cf287416654e4d44ac756098bc085546eaacde398972d8af3d687a72
+generated_at: 2026-12-14T11:37:17.109481+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/design-tokens.spec.ts
 
 ## Purpose
-
-Vitest spec that enforces the "stylesheet half" of the design-token lint. Where the `local/theme-token` rule covers scripts and templates at the AST level, this file validates what that lint cannot read: raw CSS in `main.css`, SFC `<style>` blocks, Vuetify's computed theme, boot-surface files, and WCAG contrast for secondary text.
+The stylesheet half of the design lint, run as a Vitest spec. It checks that the colours the CSS uses are the colours the Vuetify theme defines, and that the names the lint derives match the names Vuetify generates. It covers what the AST lint rule `local/theme-token` can't read: `src/styles/main.css`, every `<style>` block (parsed with PostCSS), the boot surfaces, and Vuetify itself.
 
 ## Key elements
-
-- **`parsed`** — all CSS sources (from `cssSources()`) parsed into PostCSS ASTs at module load.
-- **`declarations()`** — flattens every `Declaration` across all sources, tagging each with its file path.
-- **`holdsColorLiteral(decl)`** — two-pass check: first `isColorLiteral` on the whole value, then a word-level scan for CSS named colours in colour-relevant properties.
-- **`COLOR_PROPERTY`** — regex matching properties that can carry a bare colour word (e.g. `border: 1px solid red`).
-- **`themeValues()`** — `Set` of every hex colour across `light.colors` and `dark.colors`, lower-cased.
-- **`hexColorsIn(text)`** — extracts all hex colour literals (3/4/6/8-digit) from an arbitrary string.
-- **`luminance` / `over` / `contrast`** — WCAG relative-luminance, alpha-compositing, and contrast-ratio helpers (pure functions, no DOM).
-- **`describe('design tokens, the stylesheet half')`** — six tests: no bare colour literals outside `@theme`, `var(--v-theme-*)` names must exist, light/dark key parity, Tailwind alias validity, breakpoint usage, and Vuetify computed-name agreement.
-- **`describe('design tokens, the boot surfaces')`** — validates `index.html`, the web manifest, and `browserconfig.xml` only reference theme colours; checks `theme-color` meta tags and splash styling.
-- **`describe('design tokens, secondary text')`** — parameterised AA contrast check for `on-surface` and `error` at `medium-emphasis-opacity` over every surface, in both themes.
+- **`parsed` / `declarations()`**: every CSS source from `cssSources()`, parsed with PostCSS, and a flat list of `{ file, decl }` for all declarations.
+- **`holdsColorLiteral`**: true if a value is a colour literal (`isColorLiteral`). It also flags bare CSS named colours (`CSS_NAMED_COLORS`), but only on properties matching `COLOR_PROPERTY` (color, background, border, outline, fill, stroke, shadow, caret, accent).
+- **Describe "the stylesheet half"**:
+  - Sanity check: at least 2 sources and more than 20 declarations, so the suite isn't vacuous.
+  - No colour literal in a declaration outside `@theme`.
+  - Every `var(--v-theme-X)` names a colour in `themeColorNames()`.
+  - `light` and `dark` declare the same colour keys.
+  - `--color-*` aliases in `@theme inline` point only at defined theme colours, and at least 10 such aliases must exist.
+  - Width media queries use only breakpoints declared as `--breakpoint-*` in the first parsed source (`main.css`). A `max-width` just under a breakpoint (599.98) is accepted via rounding.
+  - A real `createVuetify` instance, with `variations` and both themes, computes exactly the colour names `themeColorNames()` returns.
+  - `variations.lighten` and `variations.darken` are both `2`, matching the `1 | 2` levels spelled out in `ThemeColor` in `src/ui/types.ts`.
+- **Describe "the boot surfaces"**:
+  - `index.html`, `public/favicon/site.webmanifest` and `public/favicon/browserconfig.xml` contain at least one hex colour, and every hex colour is a value in either theme (`themeValues`, `hexColorsIn`).
+  - `index.html` has `theme-color` meta tags for `prefers-color-scheme` light and dark. Their content equals each theme's `surface`.
+  - The splash styles use each theme's `background` and `on-background`.
+- **Describe "secondary text"**: the helpers `luminance`, `over` (alpha compositing) and `contrast` implement WCAG maths. For light and dark, across the `surface`, `background` and `surface-variant` backgrounds, text in `on-surface` and `error` at `medium-emphasis-opacity` must reach a contrast ratio of at least 4.5 (AA).
 
 ## Relationships
-
-- **`scripts/css-sources.ts`** — supplies `cssSources()` (enumerates all CSS files), `insideTheme()` (checks whether a node is inside an `@theme` block), and `readRoot()` (reads a file from the repo root). The test's entire CSS-parsing pipeline depends on these.
-- **`scripts/design-policy.ts`** — supplies `isColorLiteral()`, `themeColorNames()` (the set of valid `--v-theme-*` names), and `CSS_NAMED_COLORS`. The test reuses these so its rules stay in lockstep with the lint rule's logic.
-- **`src/ui/vuetify/theme.ts`** — exports `light`, `dark`, and `variations`. The test reads these directly to build `themeValues()`, assert key parity, instantiate a real Vuetify instance for name comparison, and drive the contrast calculations.
+- **`scripts/css-sources.ts`**: supplies `cssSources()` (the CSS to parse), `insideTheme()` (whether a node is within `@theme`) and `readRoot()` (reads the boot files from the repo root).
+- **`scripts/design-policy.ts`**: supplies `isColorLiteral`, `themeColorNames` (the derived colour-name set) and `CSS_NAMED_COLORS`. The Vuetify test checks that `themeColorNames()` agrees with what Vuetify computes.
+- **`src/ui/vuetify/theme.ts`**: the source of truth. `light`, `dark` and `variations` are used for the Vuetify instance and every colour comparison, and for the contrast calculations through `colors` and `variables['medium-emphasis-opacity']`.
 
 ## Notes
-
-- The breakpoint test assumes `main.css` is `parsed[0]`; if `cssSources()` reorders its output, the `parsed[0]?.root` lookup silently yields `undefined` and the test passes vacuously.
-- `max-width` media queries are permitted to be 0.02 px below a declared breakpoint (e.g. `599.98` for `600`), so the check falls back to `Math.round(px)`.
-- The `variations` test hard-asserts `[2, 2]`. Adding a third lighten/darken step requires a matching change to the `ThemeColor` union in `src/ui/types.ts` *and* this literal.
-- `holdsColorLiteral` only flags CSS *named* colours in the word-level pass (e.g. `red`, `blue`); hex and `rgb()` literals are caught by the first `isColorLiteral` check from `design-policy`.
+- The media-query test reads breakpoints from `parsed[0]`, so it assumes `main.css` is the first source returned by `cssSources()`.
+- Contrast is only computed for `#rrggbb` values, because the helpers slice fixed hex positions.
+- The Vuetify test is meant to fail on a Vuetify upgrade that adds or renames a generated colour. This avoids false lint findings later.

@@ -1,37 +1,36 @@
 ---
 source: scripts/audit/design-manual/scripts/stitch.ts
-sha256: b9857349b9a0ca428cc034e2870cfe79d1bc88c455a65100feca846a6fadbaef
-signature: 59fedae27c091305d55529f90612cd11c0d7e4ba67929a77151705a20ad6d8ac
-generated_at: 2026-11-10T02:23:36.830025+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 33089ba4cfa75b914ec81dd89b8fdf4dce80dba9c067dd27795cc92979d1301c
+context_sha256: 4fece9b077280861744bf56141aed8972f56593baba7e6f993aa172d0acd765c
+generated_at: 2026-12-14T09:28:20.046999+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/audit/design-manual/scripts/stitch.ts
 
 ## Purpose
+The pure half of the design capture pipeline. A long page can't be shot in one frame, and a vision model shrinks images that are too large. This module therefore computes how the page is stitched from viewport shots and then cut into model-friendly tiles. It uses no Cypress, browser, or disk access. It only operates on `pngjs` `PNG` buffers.
 
-Pure image-geometry helpers for the design-capture pipeline: it stitches a sequence of viewport PNGs (shot at known scroll positions) into one tall canvas, then slices that canvas into model-sized tiles. It contains no Cypress, browser, or disk I/O — the calling Node tasks supply PNG buffers and receive PNG buffers back.
+Pipeline: `stepsFor` (offsets) → browser shoots each → `stitchSegments` → `cutTiles`.
 
 ## Key elements
-
-- **`MAX_TILE_EDGE`** (1560 px) and **`MAX_TILE_PIXELS`** (1 150 000) — hard caps on tile size so every Anthropic vision model reads the tile at full resolution without downscaling.
-- **`TILE_OVERLAP`** (40 px) — default shared rows between adjacent tiles so elements straddling a cut remain whole in at least one tile.
-- **`Segment`** — one viewport shot: a `PNG` plus the browser-reported `scrollY`.
-- **`StitchInput`** — `{ segments, bandTop, bandBottom, pageHeight }`; the fixed-chrome band sizes are trimmed from all but the first (top) / last (bottom) segment.
-- **`Tile`** — a slice `{ png, offsetY }` where `offsetY` is the row on the stitched page where the slice begins.
-- **`tileHeightFor(width)`** — returns the maximum tile height for a given width, the minimum of the edge cap and the pixel cap divided by width.
-- **`stitchSegments(input: StitchInput): PNG`** — lays segments onto a single `pageHeight`-tall canvas at their real scroll offsets, trimming the repeated app-bar / footer bands.
-- **`cutTiles(page, maxHeight, overlap?)`** — iterates a stitched page top-to-bottom, emitting overlapping tiles no taller than `maxHeight`. Throws `RangeError` if `maxHeight <= overlap`.
-- **`copyRows`** (private) — wraps `PNG.bitblt` to copy a row range between two images, clamping to canvas bounds.
+- `MAX_TILE_EDGE` (1560): the longest tile edge in px. It is deliberately kept at the lower vision-model limit so every model reads a tile at full size.
+- `MAX_TILE_PIXELS` (1,150,000): the pixel-area cap on a tile, the second limit of the same rule.
+- `TILE_OVERLAP` (40): rows shared by neighbouring tiles, so an element on a cut is whole in at least one tile.
+- `Segment`: one viewport `png` plus the `scrollY` the browser actually reported.
+- `StitchInput`: `segments`, `bandTop` and `bandBottom` (fixed-chrome rows), and `pageHeight` (the canvas height).
+- `Tile`: a sliced `png` plus its `offsetY` on the stitched page.
+- `tileHeightFor(width)`: `min(MAX_TILE_EDGE, floor(MAX_TILE_PIXELS / width))`. Examples from the docs: 390 → 1560, 1024 → 1123, 1280 → 898.
+- `stitchSegments(input)`: builds a canvas of the first segment's width and `pageHeight`, then copies each shot in at its `scrollY`. The top band is cut from every shot except the first, and the bottom band from every shot except the last. Throws `RangeError` if there are no segments.
+- `cutTiles(page, maxHeight, overlap = TILE_OVERLAP)`: slices the page top to bottom into tiles of at most `maxHeight` rows. Neighbours share exactly `overlap` rows, and a short page yields one tile. Throws `RangeError` if `maxHeight <= overlap`.
+- `copyRows` (internal): a `PNG.bitblt` wrapper that drops rows falling outside the canvas.
 
 ## Relationships
-
-- **`scripts/audit/design-manual/scripts/capture-task.ts`** — the Cypress Node-task layer that drives the browser, collects `Segment[]` buffers, and calls `stitchSegments` → `cutTiles` with the results. `stitch.ts` is the pure half; `capture-task.ts` is the I/O half.
-- **`tests/unit/scripts/audit/design-stitch.spec.ts`** — unit tests exercising `tileHeightFor`, `stitchSegments`, and `cutTiles` with synthetic PNG buffers.
+- `capture-task.ts`: the Cypress Node tasks call these functions with PNG buffers, per the module doc.
+- `tests/unit/scripts/audit/design-stitch.spec.ts`: the unit test for these pure functions.
+- `stepsFor` is named in the pipeline comment, but it is not defined in this file.
 
 ## Notes
-
-- The tile-size caps were validated against Anthropic's vision docs on 2026-10-18; changing them requires re-checking the current model limits (models before Opus 4.7 downscale past 1568 px, newer models past 2576 px).
-- `scrollY` on a `Segment` is the value the browser *actually* reported (it clamps at page bounds), not the value requested — `stitchSegments` trusts this value for placement.
-- `PNG.bitblt` is the only pixel-copy primitive used; its argument order is `(src, dst, srcX, srcY, width, height, deltaX, deltaY)` — easy to transpose by mistake.
-- `cutTiles` uses a `for (;;)` loop with an early `return`; the final tile is always exactly `page.height - offsetY` rows tall (possibly shorter than `maxHeight`).
+- The last segment may overlap the one before it, because the browser clamps the final scroll. Using the reported `scrollY` rather than the requested one places it correctly.
+- Rows beyond the canvas height are silently dropped when copying.
+- The tile limits were last checked on 2026-10-18. Newer models accept 2576 px, but the lower limit stays on purpose. Tokens follow area, so bigger tiles would only save Read calls.

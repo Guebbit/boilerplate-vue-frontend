@@ -1,33 +1,28 @@
 ---
 source: tests/unit/infrastructure/utils/use-reset-on-viewer-change.spec.ts
-sha256: 95cd7eae14528c792d8af2cbe9829a1be167d55ff8ff20661687bd903da53106
-signature: 7bc162634bac63ce7f7c30a1545b0a400ebd67bd262b33f642d84a9106e3b236
-generated_at: 2026-11-10T08:09:00.115079+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:27:08.528537+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/use-reset-on-viewer-change.spec.ts
 
 ## Purpose
-
-Unit tests for the `useResetOnViewerChange` composable, verifying that a store's per-person state is reset **only** when the viewer leaves (signs out) or is replaced by a different person — and explicitly **not** on first sign-in or on a same-person record refresh.
+Vitest unit tests for the `useResetOnViewerChange` composable. They check that a store's per-person state is reset only when the signed-in person leaves or is replaced. A first sign-in or a refresh of the same person's record must not trigger a reset.
 
 ## Key elements
-
-- **`viewerOf(id)`** — inline helper that fabricates a minimal viewer object (`id`, `email`, `role`, `verified`) for test fixtures.
-- **`reset`** — a `vi.fn()` stub registered as the reset callback passed to `useResetOnViewerChange` in `beforeEach`; all assertions target this spy.
-- **`describe('useResetOnViewerChange')`** — single suite with four cases:
-  - *stays quiet for the first sign-in* — sets `viewer`, expects no reset.
-  - *resets when the person signs out* — sets then clears `viewer`, expects one call.
-  - *resets when another account replaces the person* — swaps `viewerOf('a')` → `viewerOf('b')`, expects one call.
-  - *stays quiet when the same person's record is refreshed* — reassigns same `id` with a changed `email`, expects no call.
+- `viewerOf(id)`: helper that builds a viewer object (`id`, `email`, `role: 'customer'`, `verified: true`).
+- `beforeEach`: activates a fresh Pinia instance, creates `reset` as a `vi.fn()` stub, and registers it with `useResetOnViewerChange(reset)`.
+- Test cases, each changing `useSessionStore().viewer` and awaiting `nextTick()` before asserting:
+  - First sign-in (`undefined` → viewer `a`): `reset` is not called.
+  - Sign-out (viewer `a` → `undefined`): `reset` is called once.
+  - Replacement (viewer `a` → viewer `b`): `reset` is called once.
+  - Same-person refresh (viewer `a` → viewer `a` with a new email): `reset` is not called.
 
 ## Relationships
-
-No graph neighbors are listed for this file. It imports `useSessionStore` and `useResetOnViewerChange` but neither appears as a tracked neighbor in the dependency graph.
+- No graph neighbors are recorded for this file. It is a standalone spec.
+- It exercises `useResetOnViewerChange` (imported from the `use-reset-on-viewer-change` module under `@/infrastructure/utils/`) and drives it by assigning the `viewer` property of `useSessionStore` (from `@/infrastructure/session.ts`).
+- Uses `pinia` and Vue's `nextTick`.
 
 ## Notes
-
-- Every state mutation is followed by `await nextTick()` (from Vue) to let the composable's internal watcher flush before assertions run. Skipping this would cause false negatives.
-- The "same person refreshed" test distinguishes identity by `id` alone; it changes `email` to prove the composable isn't doing a shallow object-equality check.
-- Pinia is recreated fresh in `beforeEach` via `setActivePinia(createPinia())`, so there is no shared store state between tests.
+- The tests rely on `nextTick()` to let the composable's reactive reaction to `viewer` run. Each state change is followed by an await.
+- The tests imply that a viewer is treated as the same person when its `id` matches. A changed email alone does not count as a change.

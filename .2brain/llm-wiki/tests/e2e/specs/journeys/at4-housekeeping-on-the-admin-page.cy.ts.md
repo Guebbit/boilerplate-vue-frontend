@@ -1,34 +1,30 @@
 ---
 source: tests/e2e/specs/journeys/at4-housekeeping-on-the-admin-page.cy.ts
-sha256: db8e8a7cad0fceca531a08be5e75b0ee7e6f7bd984ecf74ec1a894b8f3f37b73
-signature: cedf2d75f94fa1e243f0035efc1601c29846a0cd35e814204e20a3d875aab00c
-generated_at: 2026-11-10T06:50:37.596813+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T11:48:30.954396+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/at4-housekeeping-on-the-admin-page.cy.ts
 
 ## Purpose
-
-Cypress e2e journey test for **AT4 · Housekeeping on the admin page**. It verifies that a shop administrator who is also the installation operator can (1) refresh the admin overview and confirm the parked-queue rows match the API response, (2) filter and reset the platform audit trail by action, and (3) connect, read, and disconnect the realtime event stream.
+Cypress end-to-end journey "AT4 · Housekeeping on the admin page". It covers an administrator who also holds the operator membership (the seeded `root`). The story refreshes the admin overview, filters the platform audit trail (incidents only), and opens, reads and closes the realtime stream. It requires the `account` and `observability` modules and the operator's platform key.
 
 ## Key elements
-
-- **`HealthLike`** (interface) — minimal shape of the `GET /observability/health` response used in assertions: an optional `queues` array of `{ name, parked }`.
-- **`beforeEach`** — visits `/en`, calls `cy.restore()`, then visits `/en` again to establish a clean session before each test.
-- **Single `it` block** with four `cy.step` segments:
-  - *Refresh* — intercepts `observability/health` and `observability/metrics/overview`, clicks the refresh button, asserts 200 responses, and checks that the number of `[data-test=parked-queue-row]` elements equals the queue count returned by the API.
-  - *Audit filter* — opens the audit tab, types `auth.login` into the action filter, submits, asserts all visible rows contain that text; then filters by `no.such.action` (expects zero rows) and resets (expects rows again).
-  - *Realtime stream* — navigates to `/en/playground/realtime`, connects, verifies status is "open" and the summary shows "snapshot"; toggles raw-events to see `uptimeSeconds` in the `<pre>` log; disconnects and verifies status is "closed".
+- `HealthLike` / `OverviewLike`: local interfaces for the slices of `GET /observability/health` (queues with `parked`, `jobs`, `outbox` with `pending`/`dead`) and `GET /observability/metrics/overview` (`figures` with `key`/`value`) that the test reads.
+- `beforeEach`: visits `/en`, calls `cy.restore()`, then visits `/en` again.
+- Single test, "refreshes, filters the platform audit trail and drives the stream", organised in `cy.step` blocks:
+  - **Overview refresh:** intercepts the health and overview calls, clicks `admin-overview-refresh`, expects 200 for both, and stores the queues, jobs, outbox and figures as Cypress aliases.
+  - **Figures:** a `figure-row` per figure, including `users.total`. No row's `dt` may still look like a raw key (a regex check for renamed labels).
+  - **Queues:** the number of `parked-queue-row` elements equals the number of queues sent.
+  - **Jobs:** `job-row` count equals the jobs sent. If there are none, `jobs-empty` must exist and no `job-row` may.
+  - **Outbox:** `outbox-pending` and `outbox-dead` text equals the API's counts.
+  - **Audit tab:** filters by action `auth.login` (all rows must contain it), then `no.such.action` (no rows), then resets and rows return.
+  - **Realtime:** goes to `/en/playground/realtime`, connects, expects status `open` and a `snapshot` summary, and checks that no raw `<pre>` log shows until the raw-events checkbox is ticked. The `pre` then contains `uptimeSeconds`. It disconnects and expects status `closed`.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** — imports and calls `refuseALogin()`, which triggers a failed login attempt to produce an incident entry in the platform audit trail. This gives the audit-filter step at least one row to assert against.
+- Imports `refuseALogin` from `tests/support/e2e/steps.ts`. It is called before `cy.loginAs('admin')` to create a failed login, so the incidents-only audit trail has an entry to show.
 
 ## Notes
-
-- Requires the `account` and `observability` modules (declared via `// requires-module`).
-- The seeded `root` user holds both admin and operator memberships; the test logs in as `admin`.
-- Parked-queue rows are rendered **only** when the broker is enabled (`NODE_RABBITMQ_ENABLED`). Both the demo backend and the live recipe leave it off, so the test asserts row count against whatever the API returned rather than assuming a fixed number.
-- The audit-filter assertion is written as a single `should()` with a callback to retry the whole check (length + every-row-contains) atomically, avoiding a race where the list refetch is in flight.
-- The realtime raw-events checkbox uses `{ force: true }` because it may not be in the standard visible/interactive state for `.check()`.
+- The page must match whatever the API sent, whichever way. Queues exist only when the broker is enabled (`NODE_RABBITMQ_ENABLED`), which the demo backend and live recipe leave off. Jobs depend on what has run on the stack, and a demo backend records none.
+- A figure row showing its raw key means a label was renamed in only one repo. The backend key and the frontend `figure.<key>` label must change together.
+- The audit list assertion after filtering is a single retried `should` callback, because the list refetches after the submit press and an immediate read could see the old page.

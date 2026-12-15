@@ -1,33 +1,40 @@
 ---
 source: tests/support/unit/config-answer.ts
-sha256: 93922f0b3f5bb6ff75c82a6b543c4055a8e98edb32e455fff31b9d5256963e2f
-signature: 91ad726dc3b4aac438ccb607ccbc17d7d4140bc9a6e8ecb34ac7483ebaf43134
-generated_at: 2026-11-10T07:40:04.395764+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e47800eb3154fc9a6c5eb59eda1eeebeac2c8c26729bf0d822630d25404f7772
+context_sha256: b72f76a30cbd45457ff25b47b30ceee9402556965bcfe5eacbd172cb75a0e106
+generated_at: 2026-12-14T12:03:01.544119+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/unit/config-answer.ts
 
 ## Purpose
-
-Shared unit-test fixture that builds a `GET /config` response conforming to the API contract. It gives every spec a realistic, fully-shaped answer with sensible "minimal" defaults (JWT session, no OAuth, no challenge) while allowing any single field to be overridden, so tests never re-declare the full object.
+A test fixture that builds a `GET /config` response body. It mirrors the public config contract (session mode, OAuth providers, human-check config, support address, operator, Terms version). Each part has a default and can be overridden, so a test only specifies what it cares about.
 
 ## Key elements
-
-- **`ConfigParts` (interface)** — describes the six overridable segments of the config answer: `session`, `oauthProviders`, `antibot`, `supportEmail`, `operator`, `termsVersion`. All fields are optional; omitted fields fall back to the defaults in `configAnswer`.
-- **`configAnswer` (function, exported)** — accepts a partial `ConfigParts` (defaults to `{}`) and returns a complete config-response object. Defaults: JWT mode with 1/7/30-day lifetimes, empty OAuth list, `provider: 'none'` antibot with identity-budgets on and email-policy off, a placeholder support email, a fictional Italian operator block, and `termsVersion: '1'`.
+- `ConfigParts` — optional overrides for each part of the answer:
+  - `session`
+  - `oauthProviders`
+  - `antibot`
+  - `supportEmail`
+  - `operator`
+  - `termsVersion`
+- `configAnswer(parts = {})` — returns the full config object. Each field uses the override if given, or else a default:
+  - `session`: `jwt` mode with lifetimes of 86,400 s (short), 604,800 s (medium) and 2,592,000 s (long).
+  - `oauthProviders`: `[]`.
+  - `antibot`: `provider: 'none'`, empty `parameters`, and `rungs` with `identityBudgets: true` and `emailPolicy: 'off'`.
+  - `supportEmail`: `support@example.com`.
+  - `operator`: an example Italian company, "Example S.r.l." (Milano, IT), with an email and a phone number.
+  - `termsVersion`: `'1'`.
 
 ## Relationships
-
-Consumed as a fixture by unit specs across the repo that need a `GET /config`-shaped object:
-
-- **Account module specs** (`auth-session`, `auth-signup`, `oauth-buttons`, `oauth-continue`, `oauth`, `password-breach-hint`, `signup-antibot`, `signup-continue`) — supply the config context their auth/signup/OUI flows read.
-- **App-level specs** (`layout-default`, `operator-identity-block`, `privacy-page`, `terms-page`) — provide the operator, terms-version, and support-email values the UI renders.
-- **Infrastructure spec** (`tests/unit/infrastructure/session.spec.ts`) — uses the `session` segment to exercise session-handling logic.
-- **Tasks spec** (`src/modules/tasks/tests/contact-view.spec.ts`) — reads `supportEmail` for the contact view.
+The listed neighbors are specs under `src/modules/account/tests/`, `src/modules/antibot/tests/` and `src/modules/site/tests/`. They use this fixture to stub the config answer, so each spec can set only the area it tests:
+- **Account specs** (auth session, signup, credential, OAuth, terms page and others) vary `session`, `oauthProviders`, `antibot` and `termsVersion`.
+- **Antibot spec** (`development-block`) varies `antibot`.
+- **Site specs** (footer operator, legal page, operator identity block) vary `operator` and `supportEmail`.
 
 ## Notes
-
-- The function is pure and side-effect-free; it is safe to call repeatedly in a single test file.
-- `antibot` defaults to `provider: 'none'` — tests that need a real challenge (e.g. Cloudflare Turnstile) must pass an explicit `antibot` override.
-- The operator default is a hardcoded fictional entity ("Guebbit Demo Shop Srl", Milano). Pages that render legal/identity blocks inherit these values unless overridden.
+- Overrides replace a part wholesale. They are not deep-merged, so an override of `operator` or `antibot` must supply every field it needs.
+- The `??` fallback applies only to `undefined` and `null`. Falsy values such as `[]` or `''` are kept.
+- The defaults are a deliberately minimal setup: JWT sessions, no OAuth, no challenge.
+- Values are typed loosely (`Record<string, unknown>`), so the fixture does not check that overrides match the real contract.

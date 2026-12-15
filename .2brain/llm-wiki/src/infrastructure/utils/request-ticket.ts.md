@@ -1,30 +1,29 @@
 ---
 source: src/infrastructure/utils/request-ticket.ts
-sha256: 53246d1ab1654506957b08c7bb7d1a96e4e7dcc5bdc7d6a0f4ba4dbacbea4c35
-signature: 5df1fe748bb056ab1dce8b9c602f24ad73bf2466baea0977a41ba628efa971e9
-generated_at: 2026-11-10T03:13:15.463606+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 53246d1ab1654506957b08c7bb7d1a96e4e7dcc5bdc7d6a0f4ba4dbacbea4c35
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T10:02:44.873008+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/utils/request-ticket.ts
 
 ## Purpose
-
-Provides a ticket-based ordering mechanism so that async answers which write to the same piece of state are applied in the correct sequence. A slow, stale answer can never overwrite a fresher one, and a `reset` call acts as a barrier that invalidates all prior tickets (e.g., a person change). The module is pure — no Vue, no timers — and is intended to be created once per state slot (a store's cart, a store's list, etc.).
+Orders the answers of concurrent requests that write the same state. Each request takes a ticket when it is sent, and its answer is applied only if no fresher answer has been applied since, so a slow old response cannot overwrite a newer one. A reset acts as a barrier that invalidates all earlier tickets, which keeps a late answer for a previous person out of the next person's store. The module is pure: no Vue, no timers.
 
 ## Key elements
-
-- **`RequestClaim`** (interface) — The token a request receives from `take()`. Calling it returns `true` exactly once if this answer is both the freshest and belongs to the current era, and in that case marks it as applied. The `isSameEra()` method reports whether no reset occurred since the ticket was taken, even if a newer answer already won.
-- **`RequestTickets`** (interface) — The public shape returned by the factory: `take()` hands out the next `RequestClaim`; `reset()` kills every outstanding ticket and starts a new era.
-- **`createRequestTickets()`** — Factory that returns a fresh `RequestTickets` instance. Internally tracks three counters (`issued`, `applied`, `era`) in a closure. The claim function is built with `Object.assign` so it is both callable and carries the `isSameEra` property.
+- `createRequestTickets()`: factory that returns a `RequestTickets` object. It keeps private counters `issued`, `applied` and `era`.
+- `RequestTickets`: one ordering for one piece of state, such as a store's cart or list.
+  - `take()`: issues the next ticket and returns a `RequestClaim`. Call it synchronously where the request is sent.
+  - `reset()`: kills every ticket taken so far. It bumps `era`, bumps `issued`, and sets `applied = issued`. The next ticket starts a new era.
+- `RequestClaim`: a callable that also carries a property.
+  - `claim()`: returns `true` only if no reset happened since the ticket was taken and the ticket is newer than the last applied one. A `true` result makes it the freshest applied ticket. Call it once per answer.
+  - `claim.isSameEra()`: returns `true` if no reset happened since the ticket was taken, even when a fresher answer has already been applied.
 
 ## Relationships
-
-No graph neighbors are recorded for this file. It is a self-contained utility with no imports; consumers simply call `createRequestTickets()` and use the returned interface.
+No graph neighbors. The file is self-contained and has no imports.
 
 ## Notes
-
-- **Call the claim exactly once per answer.** The first call that returns `true` advances the `applied` pointer; a second call on the same claim will return `false` because `mine <= applied` will now hold.
-- **`take()` must be called synchronously at request-send time.** The returned closure captures the current `era` and ticket number in a closure variable; deferring the call changes the semantic.
-- **`reset()` bumps `issued` in addition to `era`.** This guarantees that any ticket taken after the reset has a number greater than `applied`, so it can still win. Do not rely on `era` alone for ordering.
-- **One instance per state slot.** The module docstring notes that a single `RequestTickets` governs one piece of state; do not share one instance across unrelated state.
+- Calling a claim more than once is not idempotent. After a successful call, the same claim returns `false`, because its ticket is no longer greater than `applied`.
+- `isSameEra()` is for answers that are stale relative to a fresher one but still belong to the same person, so they can still be handled in some other way. The file does not say what that handling is.
+- The claim is built with `Object.assign` so that it is a single callable that also has the `isSameEra` property.

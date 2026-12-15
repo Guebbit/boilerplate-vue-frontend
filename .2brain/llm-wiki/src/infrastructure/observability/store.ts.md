@@ -1,37 +1,43 @@
 ---
 source: src/infrastructure/observability/store.ts
-sha256: a268df6af2fb4f5f062988e996abc9ccd776f8e3f9834c92a2ce2797d6f69ad8
-signature: 0b41021e8dd995b44b3bd492d00f55db222d1db7109cdfc88eeea07dd7541ff9
-generated_at: 2026-11-10T03:08:35.548717+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 13ab61f9a02f641232b1764af49134a154fb0558cf4db9016ed61385f6486736
+context_sha256: db7a32aaf1f6be7c4256e403080ed2dd6e74841295608cadecd7e337777ee129
+generated_at: 2026-12-14T10:00:09.060304+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/observability/store.ts
 
 ## Purpose
-
-Pinia store that wraps two lazily-initialized telemetry SDKs—Grafana Faro (errors, tracing, web-vitals) and Umami (product analytics)—behind a single consent-gated API. It exists so that neither SDK loads, no identifying data is transmitted, and no measurements occur until the visitor explicitly consents, satisfying ePrivacy Art. 5(3) and GDPR data-minimisation (Art. 5(1)(c), 25(2)).
+A Pinia store (`useObservabilityStore`) that puts two independent, lazily-initialized telemetry SDKs behind one API: Grafana Faro (errors, tracing, web-vitals) and Umami (product analytics). The browser talks only to Grafana Alloy's Faro receiver, which fans out to Loki, Tempo and Prometheus. A single store avoids init-order problems and can be called from components as well as non-setup contexts (stores, router), provided the call is inside a function. Both SDKs are consent-gated, and neither is ever told who the visitor is (`setUser` and `identify` are never called).
 
 ## Key elements
-
-- **`useObservabilityStore`** — The Pinia store. Exposes consent-gated initialisation, pause/resume (Faro), and load/unload (Umami). State includes `faroReady` and `umamiReady` refs; the Faro instance is a module-scoped non-reactive handle.
-- **`stripSensitiveUrlParts(url)`** (exported) — Strips the query string and fragment from a URL. Tolerates relative or malformed input by returning it unchanged rather than throwing.
-- **`stripTokensFromTelemetry(item)`** (exported) — Faro `beforeSend` hook that redacts one-time email tokens (carried as `#token=` fragments) from page URLs, OTLP span attributes (`url.full`, `http.url`), and event attributes (`fromUrl`, `toUrl`, performance `name`). Never drops an item.
-- **`spanAttributes` / `stripSpanUrlAttribute` / `stripEventUrls`** (internal) — Walk an OTLP payload or event payload and apply URL redaction in place.
-- **`asApiRejectEnvelope` / `describeApiRejectError`** (internal) — Narrow an unknown thrown value to the app's RFC 9457 problem-details shape and produce a stable, groupable error name (e.g. `HTTP 401 UNAUTHORIZED GET /account`) for Faro's error list.
-- **`setUmamiOptOut`** (internal) — Writes or removes the `localStorage` key Umami's tracker checks before every send.
-- **`faroInitPromise`** (internal) — Deduplicates concurrent `initFaro()` calls into a single boot.
+- `useObservabilityStore`: the Pinia setup store (id `observability`). Its visible state is:
+  - `faroReady` and `umamiReady`: reactive flags.
+  - `pending`: a non-reactive queue of Umami custom events requested after the tracker was injected but before its script ran.
+  - `queueClosed`: set once the script has loaded or failed, after which nothing is queued.
+  - `faro`: the Faro instance handle, kept outside reactive state.
+  - `faroInitPromise`: lets concurrent init calls share one boot.
+  - `faroConsent`: remembers the current consent so a change during loading is applied as soon as Faro exists.
+- `stripSensitiveUrlParts(url)`: drops the query string and fragment from a URL. If `new URL` cannot parse the value, it falls back to splitting on `#` and `?`.
+- `stripTokensFromTelemetry(item)`: Faro `beforeSend` hook. It redacts URLs in `meta.page.url`, in span `url.full` and `http.url` attributes, and in event attributes, and it never drops an item. This removes one-time email tokens passed as `#token=` fragments, and customer data such as a staff `?email=` filter.
+- `stripEventUrls` (internal): cleans the following event attributes:
+  - `fromUrl` and `toUrl`.
+  - `name` on `faro.performance.*` events.
+  - `blockedURI`, `documentURI`, `referrer` and `sourceFile` on `securitypolicyviolation` events. These are split on `#` or `?` instead of parsed, because they are often keywords or empty.
+- `spanAttributes` and `stripSpanUrlAttribute` (internal): walk the OTLP payload (resource → scope → span → attributes) and redact URL attributes in place.
+- `asApiRejectEnvelope` and `describeApiRejectError` (internal): recognise the RFC 9457 rejection shape that `onResponseReject` in `src/infrastructure/http/interceptors.ts` produces (numeric `status` plus an `errors` array). They name it like `HTTP 401 UNAUTHORIZED GET /account`, so Faro groups these errors instead of showing `[object Object]`.
+- `UmamiEventData`: exported type for flat string or number event properties.
+- A global `umami` declaration: the tracker object, absent before its script runs or when it is blocked.
+- `setUmamiOptOut`: writes or clears the `localStorage` key that the Umami tracker checks before each send, using `writeJson`.
 
 ## Relationships
-
-- **`scripts/lighthouse/evaluate.ts`** — Listed as a dependency-graph neighbor. The Lighthouse evaluation script interacts with this module (likely importing the store or its URL-stripping utilities) so that telemetry does not fire during automated performance audits.
+- `scripts/lighthouse/evaluate.ts` is a graph neighbor. No interaction with it is visible in the shown portion of the file.
 
 ## Notes
-
-- Both SDKs are dynamically imported (`import()`), keeping them out of the critical entry bundle.
-- Session tracking is explicitly disabled for Faro—no session id is generated or stored.
-- Consent changes mid-init are handled: the `faroConsent` flag is remembered and applied the moment the SDK finishes loading (a late withdrawal pauses the transport immediately).
-- `stripSensitiveUrlParts` uses `try/catch` around `new URL()` because `URL.canParse` is not universally available and relative/malformed URLs are expected input (e.g. a relative SPA route).
-- The `beforeSend` hook is additive (redacts in place); it never removes a telemetry item.
-- Umami records `PAGEVIEWS` itself, including SPA route changes. The only custom browser events are browsing events relayed through the backend; all business facts are reported server-side.
-- Neither SDK is ever told who the visitor is: `setUser` and `identify` are never called.
+- Consent rules:
+  - Before consent, Faro is not loaded at all. `setFaroConsent(true)` boots it with no session id. Withdrawal pauses its transport, and a later grant unpauses it.
+  - Umami loads after `setUmamiConsent`, or for a visitor never asked when the build sets `VITE_UMAMI_REQUIRE_CONSENT=false`. A "no" always silences it.
+  - The module doc gives ePrivacy Art. 5(3) and the WP29 and EDPB guidance as the reason Faro follows consent.
+- Umami records pageviews itself, including SPA route changes. The app sends only browser-side custom events through `trackBrowsing` and `trackUmamiEvent`, and only after consent. Business facts are reported by the backend.
+- The URL-stripping logic mutates telemetry items in place, so any new URL-bearing field must be added there to avoid leaking tokens or personal data.

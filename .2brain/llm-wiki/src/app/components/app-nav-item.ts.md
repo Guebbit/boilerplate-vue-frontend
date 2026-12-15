@@ -1,36 +1,30 @@
 ---
 source: src/app/components/app-nav-item.ts
-sha256: 7f06e52c23e12b33f36b566e349f9736de7a55a8954bf4549974667eaab97c72
-signature: d167d5eda66c01023b12051b48953a97db22c82b2d0818c4903188f6ce89619e
-generated_at: 2026-11-10T02:53:33.568832+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 7f06e52c23e12b33f36b566e349f9736de7a55a8954bf4549974667eaab97c72
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T09:50:03.545692+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/components/app-nav-item.ts
 
 ## Purpose
-
-Single-purpose type file that exports the `AppNavItem` interface. It was extracted from `AppNavMenu.vue` because TypeScript-ESLint's type-aware rules (`no-unsafe-*`) could not reliably resolve types exported from `.vue` SFCs, producing spurious lint errors. The shape is plain data with no SFC-specific logic, so it lives here as a `.ts` module both components can import.
+Defines the `AppNavItem` interface, the shape of one navigation entry already resolved for the current visitor (translated, locale-prefixed, counted). It lives in a plain `.ts` file, not inside a `.vue` SFC, because a type exported from an SFC can't always be resolved by TypeScript-ESLint's type-aware rules. That produced `no-unsafe-*` noise in the components that used it. The module comment says two components import it from here.
 
 ## Key elements
-
-- **`AppNavItem`** (exported interface) — the resolved shape of one navigation entry for the current visitor. Fields:
-  - `name` – stable route name; serves as the render `key`.
-  - `title` – translated label.
-  - `group?` – translated group heading; adjacent entries sharing the same `group` render one heading above the first.
-  - `to` – locale-prefixed destination (`RouteLocationRaw`).
-  - `icon?` – Lucide component rendered before the label; absent → no icon slot.
-  - `badge?` – live count; `undefined` → no badge.
-  - `detail?` – live text beside the icon of a pinned entry; `undefined` → none.
-  - `pinned?` – lifts the entry out of its section menu onto the main bar.
-- **Imports** – `Component` (vue) and `RouteLocationRaw` (vue-router), both type-only.
+- **`AppNavItem`** (interface, type-only module). Its fields:
+  - `name: string`: route name, stable across locales. It is the render `key`.
+  - `title: string`: translated label.
+  - `group?: string`: translated heading of the group within the entry's menu. Adjacent entries (by `order`) that share one get the heading once, above the first.
+  - `to: RouteLocationRaw`: locale-prefixed destination.
+  - `icon?: Component`: Lucide icon before the label. If absent, no icon slot is rendered.
+  - `badge?: number`: live count. If `undefined`, no badge is rendered.
+  - `detail?: string`: live text beside the icon of a pinned entry. If `undefined`, none is rendered.
+  - `pinned?: boolean`: the entry is lifted out of its section's menu onto the bar, beside the account menu.
 
 ## Relationships
-
-No graph neighbors are recorded for this file. The doc comment indicates it is imported by at least two SFC components, but those edges do not appear in the dependency graph data.
+No graph neighbors are listed, so there are no tracked interactions with other files. The file imports only the types `Component` (from `vue`) and `RouteLocationRaw` (from `vue-router`).
 
 ## Notes
-
-- The file is intentionally a pure type declaration with no runtime exports; it exists solely to give ESLint a `.ts` entry point it can resolve.
-- `name` is the stable identifier across locales—use it (not `title` or `to`) as the Vue `:key` when rendering lists of `AppNavItem`.
-- Optional fields use `undefined` (not `null`) as the "absent" sentinel; rendering logic checks for `undefined` to skip badges, icons, and detail text.
+- The file contains types only, with no runtime code.
+- The type is plain data and nothing in it is SFC-specific. Keep it in a `.ts` file rather than moving it back into a component.

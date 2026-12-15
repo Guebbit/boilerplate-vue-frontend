@@ -1,43 +1,39 @@
 ---
 source: src/modules/account/components/TwoFactorEnroll.vue
-sha256: e4f8c437a54a919e94ffa1f43c99f57483cb52bc34a15ce2c1bbac7f1457b5d1
-signature: b691c70d6aa24caa72577c3bfb32a65a2ca57f8838f03cc1746239757eed0dd8
-generated_at: 2026-11-10T03:23:21.458654+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 952f974199c842eb3b3f131fc22ae95456c6568a7a92412ec27f5fe943023a1e
+context_sha256: 828e1e9d7984cdf1fd256e4a4c7531df11dc400cd89ce985f73bafade22e3d6e
+generated_at: 2026-12-14T10:11:18.789011+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/components/TwoFactorEnroll.vue
 
 ## Purpose
-
-A single-method 2FA enrollment card. Renders the setup UI for one factor at a time — either a QR code + manual-entry secret (device method) or a "code sent to…" prompt with resend (delivered method) — plus a code-entry field to confirm. It is method-agnostic: it branches only on the `delivers` flag returned by the store, never on the method string itself.
+Enrollment card for arming one two-factor method. On mount it starts the setup (unless the parent already supplies one), then renders either a device-method half (QR code plus manual-entry secret) or a delivered-method half ("code sent to…", expiry countdown, resend button), plus a code field and Cancel/Confirm actions. It never branches on the method string, only on the setup's `delivers` flag.
 
 ## Key elements
-
-- **`TwoFactorEnroll`** (default export) — stable `name` for devtools / `<KeepAlive>`; the `<script setup>` block cannot declare one itself.
-- **Props: `method`, `initialSetup`** — `method` is the wire name to enroll; `initialSetup` (optional) lets a parent that already started setup (replace flow, second method) hand in the payload so this card skips its own mount call.
-- **Emit: `close(backupCodes?)`** — signals the parent to close the dialog; carries one-time backup codes only when this armed the *first* factor.
-- **`setup` (local ref)** — holds the `TwoFactorSetup` payload (TOTP secret, `otpauthUri`, `expiresAt`). Deliberately kept out of the store: it is shown once for the dialog's lifetime and never cached.
-- **`qrCodeDataUrl`** — generated client-side via `qrcode.toDataURL` from `otpauthUri`; a `watch` with `immediate: true` re-renders on URI change.
-- **`useExpiryCountdown` / `useCountdownAnnouncement`** — countdown for a delivered code's `expiresAt`; the announcement fires only at 60 / 30 / 10 s and on expiry (not every tick).
-- **`useBlockingError` (shared instance)** — single inline error state for both **resend** and **confirm**, since both act on the same code field and neither closes the dialog on failure.
-- **`handleResend`** — re-calls `setupMethod(method)`; the API contract treats "send" and "resend" identically.
-- **`handleConfirm`** — calls `confirmMethod(method, code)`; on success emits `close` with optional `backupCodes`.
-- **`closeAndClear`** — emits `close` then calls `abandonSetup()` to stop the resend-countdown `setInterval` that nothing else would clear.
-- **Template branches** — `setup?.delivers === false` → QR + secret; `=== true` → sent-to text, expiry countdown, resend button. Both paths show the code form and `InlineErrorAlert`.
+- **Props**: `method` (wire name of the method) and optional `initialSetup` (a `TwoFactorSetup` the parent already obtained, used when a wrong code must stay in the parent's prompt rather than close the dialog).
+- **Emit**: `close(backupCodes?)`. It fires on success (carrying the one-time backup codes only when the account held none as the method was armed) or on abandonment. Backup codes are never held in a store.
+- **`setup`** (local ref): the pending `TwoFactorSetup` (TOTP secret, `otpauthUri`, `delivers`, `sentTo`, `expiresAt`). It is kept out of the store on purpose.
+- **`onMounted`**: uses `initialSetup` if present. Otherwise it calls `twoFactor.setupMethod(method)`. On failure it shows a toast (`notifyErrorMessages`) and calls `closeAndClear`.
+- **`qrCodeDataUrl` + `watch`**: renders `setup.otpauthUri` into a data URL with `qrcode` (`immediate: true`). The image is generated client-side so the secret isn't sent twice. Errors go to `onAmbientError`.
+- **`useExpiryCountdown` / `useCountdownAnnouncement`**: count down to `setup.expiresAt`, and produce a screen-reader announcement.
+- **`handleResend`**: calls `twoFactor.sendMethodCode(method)` and replaces `setup` with `{ ...delivery, method, delivers: true }`.
+- **`handleConfirm`**: calls `twoFactor.confirmMethod(method, code)` and emits `close` with `result?.backupCodes`.
+- **`closeAndClear`**: emits `close`, then calls `twoFactor.abandonSetup()`. This stops the resend interval and re-reads the status. Errors go to `onAmbientError`.
+- **`useBlockingError`** (`codeError`, `reportCodeError`, `clearCodeError`): one instance shared by resend and confirm. It drives an inline `InlineErrorAlert` and is cleared when the code field changes.
+- **Template hooks**: `data-test` attributes `two-factor-enroll`, `-secret`, `-code`, `-error`, `-cancel`, `-confirm` and `two-factor-resend`.
 
 ## Relationships
-
-- **`ProfileTwoFactor.vue`** (parent) — renders this card per factor, passes `method` and (optionally) `initialSetup`, and listens for `close` to dismiss the dialog or advance to the backup-codes screen.
-- **`two-factor.ts` store** — supplies actions (`setupMethod`, `confirmMethod`, `abandonSetup`) and reactive refs (`delivery`, `secondsUntilResend`, `sendingCode`, `confirmingCode`) via `storeToRefs`.
-- **`use-countdown.ts`** — provides `useExpiryCountdown` (drives the visible ticking number) and `useCountdownAnnouncement` (drives the `role="status"` live-region text).
-- **`two-factor-enroll-countdown.spec.ts`** — unit-tests the countdown / announcement behaviour exercised by this component.
+- `src/modules/account/stores/two-factor.ts`: supplies the actions (`setupMethod`, `sendMethodCode`, `confirmMethod`, `abandonSetup`). Via `storeToRefs` it also supplies `delivery`, `secondsUntilResend`, `sendingCode` and `confirmingCode`.
+- `src/modules/account/composables/use-countdown.ts`: provides `useExpiryCountdown` and `useCountdownAnnouncement`. `src/modules/account/tests/two-factor-enroll-countdown.spec.ts` covers the countdown behavior.
+- `src/modules/account/components/ProfileTwoFactor.vue`: the parent that hosts this card in a dialog, passes `method` and `initialSetup`, and handles `close`. The wiring between the two is not visible in this file.
+- `src/infrastructure/utils/logger.ts` and `src/modules/account/index.ts` (the module entry): listed as graph neighbors, but this file contains no direct interaction with them.
+- Also uses `notifyErrorMessages`, `useBlockingError`, `useAmbientError`, `InlineErrorAlert`, and `useNotificationsStore` from `@guebbit/vue-toolkit`.
 
 ## Notes
-
-- **No method branching.** The component never inspects the `method` string; the `delivers` boolean from the store is the sole discriminant. Adding a new 2FA method requires no changes here.
-- **Client-side QR generation.** The `otpauthUri` is sent to the browser once; the QR image is produced locally via `qrcode`. Generating it server-side would put the secret on the wire twice.
-- **Countdown accessibility split.** The visible ticking number is intentionally *not* a live region (re-rendering `role="status"` every second floods screen readers). A separate `sr-only` `role="status"` element announces only at 60 / 30 / 10 s and on expiry.
-- **`closeAndClear` cleanup.** Without calling `abandonSetup`, a cancelled or failed delivery would leave the resend `setInterval` ticking in the store for the rest of the session. The same call also re-syncs the factor list after a replace (which disarms before the new code is proved).
-- **Setup-failure toast vs. inline error.** The initial `setupMethod` on mount uses a toast (the dialog closes immediately, leaving no surface for an inline alert). Resend and confirm failures use the shared `useBlockingError` inline alert because the card stays open.
-- **Backup codes** are emitted upward on close and are never persisted to the store.
+- A failed mount-time `setup` shows a toast. Resend and confirm failures show an inline alert instead, because the dialog stays open for those.
+- Resend uses `send`, not `setup`, because once any factor is armed `setup` requires a code itself.
+- The visible countdown is not a live region. A separate `sr-only` `role="status"` paragraph announces only at 60/30/10s and on expiry, to avoid flooding screen readers.
+- A second plain `<script>` block exists only to give the component a `name` (`TwoFactorEnroll`), which `<script setup>` cannot declare.
+- The confirm button is disabled while `code` is empty. Pressing Enter in the form also submits through `handleConfirm`.

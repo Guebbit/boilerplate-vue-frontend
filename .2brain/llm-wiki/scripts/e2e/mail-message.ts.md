@@ -1,35 +1,35 @@
 ---
 source: scripts/e2e/mail-message.ts
-sha256: 7426cfaeab69ed49911b36487623f6fbf27135ee2fe9fff7072be8c1b12567bc
-signature: e2ef6acf8e1401740215a98071c847185a7c70711586b41b5c4ffdf563284002
-generated_at: 2026-11-10T02:34:17.628903+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e768c869624bc2200b7c0727c516df00541003a14cf598430df02380f7b28a10
+context_sha256: 0baf6c872cf89be4f7535b7be1851904dbab3131f765faa536de11ef273cda40
+generated_at: 2026-12-14T09:35:56.245048+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/e2e/mail-message.ts
 
 ## Purpose
-
-Normalises a Mailpit (SMTP) email into the same `MailedEmail` shape the demo outbox produces, so e2e journey specs can assert against either backend without branching. It is a pure module kept outside `tests/support/e2e/` so the unit suite can pin the parsing logic without a browser.
+Converts a message fetched from Mailpit (the SMTP inbox used in CI with a live backend) into the same shape the demo backend's outbox already provides: `lines` (`code: …`, `linkUrl: …`) and a `token`. This lets one e2e spec run against both profiles. The module is pure and lives outside `tests/support/e2e/` so the unit suite can test the parsing without a browser.
 
 ## Key elements
-
-- **`MailedEmail`** (interface) – The unified email shape specs consume. `template` and `locale` are optional (demo-only); `token`, `lines`, `text`, `links`, and `attachments` are filled in by the parser.
-- **`MailpitMessage`** (interface) – The subset of Mailpit's `GET /api/v1/message/{ID}` response this module reads (`HTML`, `Text`, `Subject`, `Attachments`).
-- **`parseMailpitMessage`** (exported function) – Main entry point. Accepts a recipient address and a `MailpitMessage`, returns a `MailedEmail`. Extracts the 6-digit 2FA code, the first `#token=`-bearing link, all `href` values, attachment file names, and visible text.
-- **`mailMentions`** (exported function) – Whitespace-insensitive, case-insensitive check whether a `needle` appears anywhere in the email (lines, links, text, or subject). The single predicate specs use to ask "does this email carry X?" regardless of profile.
-- **`visibleText`** (internal) – Strips `<style>` blocks and HTML tags, decodes `&amp;`, folds whitespace.
-- **`actionLink`** (internal) – Returns the first `href` containing `#token=`, with `&amp;` decoded.
-- **`CODE_PATTERN` / `HREF_PATTERN`** (internal regexes) – Match a standalone six-digit code and every `href="…"` in HTML, respectively.
+- `MailedEmail` (interface): one received email in the demo outbox's shape. It has `to`, `subject`, and optional `template`, `locale`, `token`, `lines`, `text`, `links` and `attachments`. Only the demo profile knows `template` and `locale`. Inbox messages fill `text` and `links`, while the outbox fills `lines`.
+- `MailpitMessage` (interface): the Mailpit fields this module reads, from `GET /api/v1/message/{ID}`: `HTML`, `Text`, `Subject` and optional `Attachments[].FileName`.
+- `parseMailpitMessage(to, message)`: builds a `MailedEmail`.
+  - Text is `message.Text`, or the visible text of the HTML if `Text` is empty.
+  - A code is a standalone six-digit number in that text, emitted as `code: <digits>`.
+  - `linkUrl` is the first `href` containing `#token=`, with `&amp;` decoded.
+  - `token` is taken from that link's `#token=` value and URI-decoded.
+  - `links` holds every `href` in the HTML.
+  - `attachments` holds file names only, and is omitted when there are none.
+- `mailMentions(email, needle)`: returns whether `needle` appears in the email's `lines`, `links`, `text` or `subject`. Comparison ignores whitespace and case, so a spec can ask the same question of an inbox message or an outbox record.
+- Internal helpers: `CODE_PATTERN`, `HREF_PATTERN`, `visibleText` (drops `<style>` blocks and tags, decodes `&amp;`, folds whitespace), `actionLink` and `squash`.
 
 ## Relationships
-
-- **Journey spec files** (`ac21-it-was-not-me`, `ac22-i-disconnected-the-provider`, `ac6-give-me-my-data`, `cu1-first-purchase`, `cu16-a-whole-purchase-in-italian`, `cu3-bank-transfer`, `in1-a-key-does-what-it-was-given`, `n1-withdraw-before-dispatch`, `op1-fulfill-paid-order`, `op17-warehouse-shift`, `op22-defective-item-comes-back`, `op24-ship-in-two-goes`, `op25-hold-release`, `op30-correct-a-tracking-code`) – Import `mailMentions` (and the `MailedEmail` type) to assert on email content after triggering a send.
-- **`scripts/e2e/mail-filters.ts`** – Sibling module in the same e2e script directory; provides complementary mail-related helpers used alongside this file in the same specs.
+- `tests/support/e2e/commands.ts` holds the Cypress commands that fetch from Mailpit. The header comment says this module is where the fetched message gets parsed.
+- `scripts/e2e/mail-filters.ts`, `tests/support/e2e/steps.ts` and the journey specs (`ac2-authenticator-app`, `ac21-it-was-not-me`, `ac22-i-disconnected-the-provider`, `in1-a-key-does-what-it-was-given`) are graph neighbors of this module. They work with the resulting email shape.
+- `tests/unit/scripts/e2e/mail-message.spec.ts` unit-tests the parsing.
 
 ## Notes
-
-- `lines` uses the exact `code: <digits>` / `linkUrl: <url>` format the demo outbox records, so specs can index by position or pattern regardless of profile.
-- `token` is URI-decoded on output (`decodeURIComponent`), so specs compare against the raw token value.
-- `attachments` contains only file names, never bytes, and the key is omitted entirely when there are no attachments (vs. an empty array).
-- The module is intentionally pure — no I/O, no Cypress API calls. The actual Mailpit HTTP fetch lives in `tests/support/e2e/commands.ts`.
+- `visibleText` decodes only `&amp;`, even though its doc comment says "the few entities EJS escapes". Other entities stay encoded in `text`.
+- `CODE_PATTERN` matches only six digits surrounded by whitespace or the string boundaries, so digits embedded in other text are not treated as a code.
+- `template` and `locale` are never set by `parseMailpitMessage`.

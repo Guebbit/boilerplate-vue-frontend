@@ -1,33 +1,42 @@
 ---
 source: docker-compose.yml
-sha256: 9221008c9dbb9fe81c10ba08de1692bfc57eb9810763fe5a58aa87f074fda18e
-signature: 9221008c9dbb9fe81c10ba08de1692bfc57eb9810763fe5a58aa87f074fda18e
-generated_at: 2026-11-10T02:14:16.934286+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a6518316e70e1272be087892a7fc7ca573ffe64e09413a910d8cf350ff278159
+context_sha256: de6391684a4c731a361cbed8ecbf2b42c4f5316fcb0d19c0fbfbf554d3ce7d5a
+generated_at: 2026-12-14T09:22:13.715558+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # docker-compose.yml
 
 ## Purpose
 
-Development Docker Compose configuration for the frontend. It defines two services — the Vue/Vite dev server and the VitePress docs site — so the full frontend stack can be run in containers with a single `docker compose up`.
+Development Docker Compose configuration for the frontend repo. It defines two services: `app`, the Vue/Vite dev server, and `docs`, a VitePress static site served by Nginx.
 
 ## Key elements
 
-- **`app` service** — Builds from `docker/Dockerfile`, runs `npm run dev -- --host 0.0.0.0`. Exposes port `${VITE_APP_PORT:-8080}`. Injects only pairing-critical env vars (`VITE_APP_PORT`, `VITE_API_URL`, `VITE_API_SSE`); all other config flows through the bind-mounted `.env`.
-- **`docs` service** — Builds from `docker/Dockerfile.docs`, serves the VitePress static site via Nginx on port `${VITE_DOCS_PORT:-8090}`.
-- **Anonymous volume `/app/node_modules`** — Preserves the image's `node_modules` against the host bind mount (`.:/app:Z`).
-- **`.env` bind mount** — The `Z` flag and the `.:/app` mount let Vite read environment variables from the host `.env` file, matching host-side development behavior.
+- **`app` service**
+  - Built from `docker/Dockerfile` with the repo root as context, and set to `restart: unless-stopped`.
+  - Publishes `${VITE_APP_PORT:-8080}` on the same port inside and outside the container. `vite.config.ts` reads this value.
+  - The `environment:` block holds only `NODE_ENV=development`, `VITE_APP_PORT`, `VITE_API_URL` (default `http://localhost:3000`) and `VITE_API_SSE` (default `http://localhost:3000/observability/events`).
+  - Volumes:
+    - `.:/app:Z` bind-mounts the source, which also brings in the host `.env`.
+    - The anonymous volume `/app/node_modules` keeps the container's own dependency tree.
+  - Runs `npm run dev -- --host 0.0.0.0` through `sh -c`.
+- **`docs` service**
+  - Built from `docker/Dockerfile.docs`.
+  - Uses `additional_contexts: gitdir: .git`, so the build can read git history for each page's "last updated" date.
+  - Maps `${VITE_DOCS_PORT:-8090}` to container port 80.
 
 ## Relationships
 
-- **`docker/Dockerfile`** — Build target for the `app` service.
-- **`docker/Dockerfile.docs`** — Build target for the `docs` service.
-- **`docker-compose.production.yml`** — Production counterpart of this file (this file is explicitly the dev configuration).
-- **`vite.config.ts`** — Consumes `VITE_APP_PORT` from the environment at runtime to determine its listening port.
+- `docker-compose.production.yml` is the production counterpart to this dev configuration.
+- `github/workflows/image-scan.yml` is related through the dependency graph, most likely because it scans the images built from the Dockerfiles that these services reference. The file itself does not show this.
+- `CLAUDE.md` is a graph neighbor. This file contains no explicit reference to it.
 
 ## Notes
 
-- **Do not add non-pairing-critical vars to `environment:`.** Compose `environment:` entries become `process.env`, and Vite's `loadEnv` applies `process.env` *after* `.env` files. Listing a var here silently makes it un-overridable via `.env` edits.
-- **Stale `node_modules` gotcha.** The anonymous volume is populated from the image only on first creation. After adding a dependency and rebuilding the image, the volume still holds the old tree, causing `Cannot find package 'x'` errors. Fix: `npm run compose:rebuild` (which passes `down -v`). A plain `compose:restart` will *not* clear the volume.
-- **`--host 0.0.0.0` is mandatory.** Without it Vite binds to the loopback address, the published port forwards to a dead socket, and the app is unreachable. It is set in the compose `command` rather than the `dev` script so that host-side `npm run dev` does not expose the server to the LAN.
+- **Environment variables:** Do not move other variables, such as Faro, Umami, locales or debug flags, into `environment:`. Compose entries become `process.env`, and Vite's `loadEnv` applies `process.env` after the `.env` files, so they would override `.env` and stop responding to edits there. Those variables reach the app through the bind-mounted `.env`.
+- **Stale `node_modules`:** The anonymous `/app/node_modules` volume is populated from the image only once, when it is first created. After a dependency change, rebuilding the image alone leaves the old install in place. Vite then fails with errors like `Cannot find package 'x' imported from vite.config.ts`. Use `npm run compose:rebuild`, which passes `down -v`, rather than `compose:restart`.
+- **`--host 0.0.0.0`:** Vite binds to 127.0.0.1 by default, so the published port would not work inside the container. The flag is set in the compose `command` rather than the `dev` script, so running on the host does not expose the server to the LAN.
+- **Docs build:** Build from a checkout whose `.git` is a directory. A linked worktree has a pointer file instead, which breaks the `gitdir` context.
+- **Ports:** Port 8090 sits in this repo's 8080-8099 host-port block. The paired backend owns 3000-3099 and serves its own docs on 3090.

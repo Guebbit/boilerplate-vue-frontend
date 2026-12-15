@@ -1,32 +1,27 @@
 ---
 source: src/ui/composables/use-translation-tab-order.ts
-sha256: c8cf1dd38e0bcf0ef8be87ce9ee2a186c8fb0403a702718a1c9e5c1ba3f5bf0e
-signature: 29618f12d1872c574353245b817c23f3da066ff5b26ea80f7c792bc5c062a897
-generated_at: 2026-11-10T06:25:58.504333+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c8cf1dd38e0bcf0ef8be87ce9ee2a186c8fb0403a702718a1c9e5c1ba3f5bf0e
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T11:28:28.879202+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/composables/use-translation-tab-order.ts
 
 ## Purpose
-
-Derives the ordered list of "open" locale tabs for per-locale translation screens (ProductCreate, ProductEdit, EntityTranslations). It reads a locale→content record, drops `null` entries (tabs marked for removal), and moves the fallback tag to the front if it is already present. It exists so that the three screens sharing this ordering logic can read their *different* data sources (`form.translations`, `drafts`, etc.) through one small composable rather than duplicating the filter-and-reorder.
+A Vue composable that derives which per-locale language tabs are open, with the fallback locale first. Several translation screens each pass a different per-locale record but need the same ordering, so the logic lives here.
 
 ## Key elements
-
-- **`useTranslationTabOrder(translations, fallbackTag)`** – The sole export. Accepts a `MaybeRefOrGetter` of a `Record<string, unknown>` and a `MaybeRefOrGetter<string | undefined>`, and returns a `ComputedRef<string[]>`. Internally it:
-  1. Resolves both refs via `toValue`.
-  2. Collects keys whose value is **not** `null`.
-  3. If the resolved `fallbackTag` is among those keys, places it first and appends the rest in original order.
-  4. Otherwise returns the filtered list unchanged.
+- `useTranslationTabOrder(translations, fallbackTag)`: the only export. It returns a `ComputedRef<string[]>` of open locale tags.
+  - `translations` is a `MaybeRefOrGetter<Record<string, unknown>>`. Each key is a locale tag. A `null` value marks a tab for removal.
+  - `fallbackTag` is a `MaybeRefOrGetter<string | undefined>`, the deployment's fallback locale once it is known.
+  - It takes every key whose value is not `null`. If the fallback is among them, it moves to the front and the other tags keep their relative order.
 
 ## Relationships
-
-No graph neighbors are registered for this file.
+The dependency graph shows no neighbors. The file only imports `computed`, `toValue` and the `ComputedRef` and `MaybeRefOrGetter` types from `vue`.
 
 ## Notes
-
-- **It never manufactures a fallback entry.** If the fallback tag is absent from the record, it is simply not in the output. Screens that want an always-present fallback tab must seed the record themselves (e.g. `ProductCreate.vue`'s `watch(fallbackLocale, …)`), which also prevents an in-flight locale fetch from racing ahead of the entity's own data and producing an empty tab.
-- Both parameters are `MaybeRefOrGetter`, so callers can pass a plain object, a `Ref`, or a getter function without any wrapper.
-- The filter is `record[tag] !== null` (strict). `undefined`, empty strings, or other falsy-but-non-null values are treated as valid tab content.
-- Ordering of non-fallback tags is preserved as `Object.keys` insertion order.
+- This composable never adds a fallback tag that has no entry in the record. If a screen wants an always-open fallback tab, it must seed the record itself.
+- Seeding in the screen means a locale fetch that finishes before the entity's own data can't produce a tab with nothing behind it.
+- Only `null` entries are filtered out. Other values, including `undefined`, count as present.
+- If the fallback is undefined or empty, the result is just the filtered keys in record order.

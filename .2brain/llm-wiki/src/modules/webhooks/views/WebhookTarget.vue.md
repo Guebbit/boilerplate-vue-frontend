@@ -1,43 +1,48 @@
 ---
 source: src/modules/webhooks/views/WebhookTarget.vue
-sha256: 272c220bf8498b08a279fb8212ed0fb997a3ea30f99792c3eb40f4fde7a52024
-signature: 272c220bf8498b08a279fb8212ed0fb997a3ea30f99792c3eb40f4fde7a52024
-generated_at: 2026-11-10T06:18:06.005240+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ac120fd1adc85765f7458602c6d8fb94c791b4109f98fb14cf4c00c7df3ae045
+context_sha256: 93f40b27dd11db283c0a5d8be60590c7893ea701253fb4f5fc59ebbfe929f847
+generated_at: 2026-12-14T11:25:49.310349+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/views/WebhookTarget.vue
 
 ## Purpose
-
-Read-only webhook subscription detail page. Given a route `id`, it loads the subscription from the webhooks store, renders its identity fields (URL, description, event types, timestamps) in a standard detail layout, and exposes the four mutating actions (enable, disable, rotate secret, remove secret, delete) gated by the record's own `actions` flags.
+Read-only detail page for a single webhook subscription. It loads the record by route `id`, shows its fields, status and stats, and offers the actions the server would accept: enable/disable, rotate secret, remove secret, and delete. Each button shows only when the record's own `actions` flag allows it.
 
 ## Key elements
-
-- **Component name block** (`<script>` export) — sets `name: 'WebhookTargetPage'` for devtools / `<KeepAlive>`; required because `<script setup>` cannot declare a name.
-- **`id` prop** — the subscription identifier, passed from the route; drives every store call.
-- **`watchSubscription(() => id, { onError: useMissingRecord() })`** — reactive loader; a 404/403 bails out to the Error page via the `onError` handler.
-- **`heroTitle` / `heroDescription` / `subscriptionStatus`** — computed display values for the hero and the first stat card; fall back to `EMPTY_VALUE` or the raw `id` while loading.
-- **`retiresAtBySecret`** — a `Map<secretId, retiresAt>` built from `currentSubscription.retiringSecrets`, used to label which secret is current vs. superseded.
-- **`revealedSecret` ref** — holds the one-time secret value returned by `createSecret`; rendered in `SecretRevealModal` and cleared on dismissal.
-- **`handleEnable` / `handleDisable`** — toggle the subscription; disable goes through a `useDialogStore().confirm()` and is wrapped in `singleFlight` to prevent double-fires.
-- **`handleCreateSecret`** — calls `createSecret(id)`; on success stores `updated.newSecret` in `revealedSecret` to open the modal.
-- **`handleRemoveSecret(secretId)`** — confirm → `removeSecret(id, secretId)`; `singleFlight`-guarded; shared inline alert above the secrets table.
-- **`handleDelete`** — confirm → `deleteSubscription(id)` → toast → `router.push` to `WebhooksList`; `singleFlight`-guarded.
-- **`asideFields`** — computed `DetailFieldRow[]` for the created/updated timestamps in the aside card.
-- **Per-action `useBlockingError()` instances** — `statusError`, `createSecretError`, `removeSecretError`, `deleteError`; each renders an `InlineErrorAlert` adjacent to its own control area.
+- **Named script block**: `export default { name: 'WebhookTargetPage' }` gives the SFC a stable name for devtools and `<KeepAlive>`. `<script setup>` can't declare one.
+- **`id` prop**: the optional route subscription id.
+- **`watchSubscription(() => id, { staleTime: 0, onError: useMissingRecord() })`**: selects and loads the record whenever `id` changes. A 404 or 403 sends the user to the Error page. `staleTime: 0` is used because deliveries write the failure streak and the auto-disable, so a cached copy goes stale.
+- **`currentSubscription` / `writingSubscription`**: store refs, taken through `storeToRefs`.
+- **`historyTo`** (`useHistoryLink`): link to the audit log filtered on this subscription. It is hidden without `read:AuditLog` or on a build with no audit log.
+- **Computed display values**:
+  - `heroTitle` falls back from the URL to the route id to the generic page title.
+  - `heroDescription` shows the description via `formatText`.
+  - `subscriptionStatus` is the localized label for `subscriptionStatusOf(...)`.
+  - `retiresAtBySecret` is a map from secret id to `retiresAt`. A secret missing from it is the current one.
+  - `asideFields` holds the created-at and updated-at rows for the aside card.
+- **`revealedSecret`**: holds the newly minted secret only until the `SecretRevealModal` is dismissed. The store cache never sees it.
+- **Handlers**:
+  - `handleEnable` enables the subscription and shows a toast.
+  - `handleDisable` confirms through the dialog store, then disables. It is wrapped in `singleFlight`.
+  - `handleCreateSecret` calls `createSecret` and opens the reveal modal with `newSecret`.
+  - `handleRemoveSecret(secretId)` confirms with an error color, then removes the secret. It is wrapped in `singleFlight`.
+  - `handleDelete` confirms, deletes, toasts, and pushes to the `WebhooksList` route. It is wrapped in `singleFlight`.
+- **Blocking errors**: four separate `useBlockingError()` instances cover status, create-secret, remove-secret and delete. Each failure shows in place, near its control, instead of as a toast.
+- **Template**: it composes `ItemDetailLayout`, `ItemDetailHero`, `CardMaterialStat` (status, consecutive failures, event-type count), `CardDetail` with `ItemDetailField` rows, `SecretRevealModal` and `InlineErrorAlert`. Only the start of the template (the reveal modal, hero, stats and the opening of the details card) is covered here.
 
 ## Relationships
-
-- **`src/modules/webhooks/store.ts`** — Primary data source. Provides `watchSubscription`, `createSecret`, `removeSecret`, `deleteSubscription`, `enableSubscription`, `disableSubscription`, and the `currentSubscription` / `writingSubscription` refs via `storeToRefs`.
-- **`src/modules/webhooks/domain/subscription-status.ts`** — `subscriptionStatusOf(currentSubscription)` maps the raw status to a key used to look up the i18n label in the stat card.
-- **`src/modules/webhooks/components/SubscriptionStatusChip.vue`** — Imported for rendering the status chip in the detail body (template section).
-- **`src/modules/webhooks/tests/webhook-target-confirm-once.spec.ts`** — Unit spec that verifies the `singleFlight` confirm-once behaviour of the destructive actions (disable, remove-secret, delete).
+- `src/modules/webhooks/store.ts` (`useWebhooksStore`): supplies `watchSubscription`, `createSecret`, `removeSecret`, `deleteSubscription`, `enableSubscription` and `disableSubscription`. It also supplies the `currentSubscription` and `writingSubscription` state.
+- `src/modules/webhooks/domain/subscription-status.ts`: `subscriptionStatusOf` maps a subscription to the status key used for the `webhook-status.*` translations.
+- `src/modules/webhooks/components/SubscriptionStatusChip.vue`: imported for showing the status.
+- `src/infrastructure/utils/logger.ts`: a graph neighbor, but the visible part of the file doesn't use it.
+- `src/modules/webhooks/tests/webhook-target-confirm-once.spec.ts` and `src/modules/webhooks/tests/webhook-target-history.spec.ts`: tests for this page. By their names, they cover the once-only confirmation (consistent with `singleFlight`) and the History link.
+- Shared helpers: `useMissingRecord`, `singleFlight`, `useBlockingError`, `useHistoryLink`, `useDialogStore` and the formatters. The shared UI components are listed under Key elements.
 
 ## Notes
-
-- The `id` is a **prop**, not a `useRoute().params` read; the parent route wrapper is expected to pass it down. All store calls guard with `if (!id) return;`.
-- `revealedSecret` is intentionally **never written to the store** — the store's `createSecret` action returns it in the response payload, and this component is the sole consumer. Clear it (`revealedSecret = undefined`) only via the modal's `@done` event.
-- Destructive actions (disable, remove-secret, delete) are wrapped in `singleFlight` **outside** the confirm dialog, so a rapid double-click before the dialog even opens is coalesced. Non-destructive enable/create-secret are not wrapped (the server is expected to be idempotent or the UI blocks via the in-place alert).
-- After a successful delete the component navigates away with `void router.push(...)`; the `// eslint-disable-next-line` comment acknowledges that vue-router signals navigation failure asynchronously via `router.onError`, not through the returned promise.
-- The component uses `EMPTY_VALUE` (from `formatters.ts`) as the universal "not yet loaded / not applicable" display sentinel rather than empty strings or `null`.
+- The secret shown after rotation lives only in this component's `revealedSecret` ref. It is cleared on the modal's `done` event.
+- `singleFlight` guards the confirm-then-act handlers (disable, remove secret, delete). `handleEnable` and `handleCreateSecret` are not wrapped.
+- All handlers return early when `id` is missing.
+- Delete and secret removal use `color: 'error'` in their confirm dialogs. Disable uses the default color.

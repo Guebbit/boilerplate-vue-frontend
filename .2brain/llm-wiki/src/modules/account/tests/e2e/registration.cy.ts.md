@@ -1,32 +1,39 @@
 ---
 source: src/modules/account/tests/e2e/registration.cy.ts
-sha256: 147d2159e0c0398946fc75b559dfcafc9bad642b91e84e1dfccaa5de2d59edca
-signature: 147d2159e0c0398946fc75b559dfcafc9bad642b91e84e1dfccaa5de2d59edca
-generated_at: 2026-11-10T03:34:10.711155+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2561980248d19aa8908c0385e791446ebbaba2f60d28363b9c48b4d26be35121
+context_sha256: 0bb0c8910c1c245af69f409d0a715ae593690fc49f76f0d62c6b091e51a42c5b
+generated_at: 2026-12-14T10:20:36.191423+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/e2e/registration.cy.ts
 
 ## Purpose
-
-Cypress e2e suite that exercises the full registration arc — signup → unverified session → email-token spend as a *guest* → password-gate verification — while deliberately crossing real page reloads so the server-side account must genuinely persist between steps.
+Cypress end-to-end spec for the account registration flow. It covers signing up (landing signed in as `unverified`), spending the emailed verification token as a guest after logging out, and proving the password gate works (wrong password refused, right one accepted). It crosses real page reloads so the account must exist server-side.
 
 ## Key elements
-
-- **`describe('Registration')`** — top-level suite; `beforeEach` visits `/en`, runs `cy.restore()`, then re-visits to isolate state.
-- **Test: "a visitor signs up, spends the emailed token as a guest, and logs in verified"** — Full happy-path arc: fills the signup form, asserts the unverified banner, logs out, pulls the verification link from the demo outbox, spends the token as a guest, then proves the password gate rejects a wrong password and accepts the correct one, finally confirming the banner is gone on `/en/profile`.
-- **Test: "an unverified account shows the banner until the emailed token is spent"** — Verifies the banner persists across `/en/profile` *before* the inbox is touched, checks that clicking **Resend** disables the button (cooldown guard), then confirms the banner clears after the token is spent.
-- **`cy.skipUnlessMailbox()`** — Guards both tests; they only run when a mailbox (demo outbox or Mailpit) is available.
-- **Selector conventions** — Uses `[data-test=signup-terms-accepted]` to target *only* the required terms checkbox (a second optional `analyticsConsent` checkbox shares the form). Uses `.eq(0)` / `.eq(1)` to distinguish the two password inputs.
+- `describe('Registration')` with a `beforeEach` that visits `/en`, calls `cy.restore()`, then visits `/en` again to start from a restored state.
+- Test 1, "a visitor signs up, spends the emailed token as a guest, and logs in verified":
+  - Signs up as `new.customer@example.com` and expects Home (`#home-page`) plus `[data-test=verify-banner]`.
+  - Calls `cy.logout()`, then fetches the verification email with `cy.emailTo`.
+  - Asserts the `account.verify-request` template and visits the mailed link.
+  - Clicks `[data-test=verify-submit]` and expects the "Email address verified" text.
+  - Logs in with a wrong password (stays on `/login`), then the right one (leaves `/login`).
+  - Checks that `/en/profile` no longer shows the banner.
+- Test 2, "an unverified account shows the banner until the emailed token is spent":
+  - Signs up as `slow.reader@example.com`.
+  - Checks the banner on Home and on `/en/profile`.
+  - Clicks `[data-test=verify-resend]` and expects the button to become disabled, honoring the server's cooldown.
+  - Spends the emailed token and checks the banner is gone.
+- Both tests call `cy.skipUnlessMailbox()` first, so they are skipped when no mailbox is available.
 
 ## Relationships
-
-- **`tests/support/e2e/commands.ts`** — Source of the two imported helpers used in both tests: `expectMailTemplate(email, templateName)` (asserts the correct mail template was rendered) and `mailedLinkUrl(email)` (extracts the verification URL from the message body). The file calls `mailedLinkUrl` to get the URL to visit in the token-spend step, and `expectMailTemplate` to confirm the right template was rendered before following the link.
+- Imports `expectMailTemplate` and `mailedLinkUrl` from `tests/support/e2e/commands.ts`.
+  - `expectMailTemplate` checks an email's template id.
+  - `mailedLinkUrl` extracts the real URL from a mail.
 
 ## Notes
-
-- The mid-test `cy.logout()` is intentional: the verification link must be opened in a *guest* context to mirror the real "open from inbox on a different device" path. Without it, the token spend would be authenticated and the test would not prove the token is a sufficient credential on its own.
-- The resend-cooldown assertion (`should('be.disabled')`) is a UI-level check; the test does **not** verify the HTTP 429 directly.
-- Both tests hard-code distinct example.com addresses (`new.customer@…`, `slow.reader@…`) so `beforeEach`'s `cy.restore()` keeps them independent.
-- The file relies on `#signup-page`, `#home-page`, `#login-page`, `#profile-page` as page-level landmark IDs and `[data-test=…]` attributes for sub-elements — if those shift in the DOM, these tests break before the app logic is even reached.
+- The signup terms checkbox is selected with `[data-test=signup-terms-accepted] input[type=checkbox]`. A bare `[type=checkbox]` would also tick the optional `analyticsConsent` box on the same form.
+- The `cy.logout()` in test 1 is deliberate. It makes the token-spending half behave as a guest would, since a mailed link may be opened on a different device.
+- Signup sets session cookies via `POST /account/signup`, so there is no login step before the banner appears.
+- The spec relies on custom Cypress commands (`cy.restore`, `cy.logout`, `cy.emailTo`, `cy.skipUnlessMailbox`) that are not defined or imported in this file. `cy.emailTo` reads the demo outbox or, live, Mailpit.

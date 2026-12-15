@@ -1,32 +1,27 @@
 ---
 source: tests/unit/scripts/e2e/contract-mismatch.spec.ts
-sha256: d7e2f56e275a9eb91670165b8b0fb042e1f4028477a5da16c0aa80b54750dab9
-signature: d7e2f56e275a9eb91670165b8b0fb042e1f4028477a5da16c0aa80b54750dab9
-generated_at: 2026-11-10T08:15:13.336576+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d7e2f56e275a9eb91670165b8b0fb042e1f4028477a5da16c0aa80b54750dab9
+context_sha256: 43a5d8cc87040982bc27098c282cbf566ff4aa0b75e541cde1f133d349c50e6f
+generated_at: 2026-12-14T12:32:48.297926+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/e2e/contract-mismatch.spec.ts
 
 ## Purpose
-
-Vitest unit tests for the `isContractMismatch` predicate, which classifies `console.error` messages to distinguish genuine OpenAPI contract failures (logged by `validate.ts`) from unrelated noise. The tests exist to guard against both false positives (failing innocent tests) and false negatives (silently letting schema drift through).
+Vitest unit tests for `isContractMismatch`, the predicate behind the Cypress `[contract]` hook. The header comment states the stakes: a false positive fails an innocent test, and a false negative lets contract drift through silently.
 
 ## Key elements
-
-- **`DIAGNOSTIC` (const)** — A canned string matching the exact format `validate.ts` emits, including the `[contract]` prefix, HTTP method/path, and a field-level detail line. Used as the canonical true-positive input.
-- **`describe('isContractMismatch')`** — Four `it` blocks covering:
-  - True positive: the diagnostic string is classified as a mismatch.
-  - False-positive guard: an unrelated `TypeError` message is not.
-  - False-positive guard: a `[contract]` line that *skips* validation (not a mismatch) is not.
-  - Defensive: non-string first arg (`Error` instance) and empty array both return `false`.
+- `DIAGNOSTIC` — a sample message in the format `validate.ts` logs: `[contract] response for GET /account does not match the OpenAPI schema:` followed by a field list (`  - id: Required`).
+- `describe('isContractMismatch')` — four cases. Each passes an array of `console.error` arguments to the predicate.
+  - Returns `true` for the contract diagnostic.
+  - Returns `false` for an unrelated error string (`TypeError: x is undefined`).
+  - Returns `false` for a `[contract]` line that doesn't say the response does not match. The example is `no response schema mapped for GET /x — skipping validation`.
+  - Returns `false` when the first argument isn't a string. This covers an `Error` object whose message is the diagnostic, and an empty argument list.
 
 ## Relationships
-
-- **`scripts/e2e/contract-mismatch.ts`** — Sole import. Provides the `isContractMismatch` function under test; this spec is its only unit-test coverage.
+- Imports `isContractMismatch` from `scripts/e2e/contract-mismatch.ts`, the only module under test.
 
 ## Notes
-
-- The tests treat the first argument of the `console.error` call as the sole discriminator; any non-string value (including `Error` instances) must yield `false`.
-- The `[contract]` tag alone is insufficient — the predicate must also require a "does not match" phrase. The third test case pins this down explicitly.
-- No network, DOM, or Cypress fixtures are involved; this is a pure string-classification test despite living under a `scripts/e2e` path.
+- The predicate looks at the first argument of the call only. The `Error` case shows that a non-string first argument is not matched, even when its message contains the diagnostic text.
+- A line that starts with `[contract]` is not enough to match. The tests treat "does not match" wording as required.

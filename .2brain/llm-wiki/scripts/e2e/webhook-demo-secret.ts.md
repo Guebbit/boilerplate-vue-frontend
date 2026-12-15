@@ -1,28 +1,24 @@
 ---
 source: scripts/e2e/webhook-demo-secret.ts
-sha256: ca4c16a9f7adadd8033690760fd4a5b96aa92a742e745371bf11994b00e05a15
-signature: ca4c16a9f7adadd8033690760fd4a5b96aa92a742e745371bf11994b00e05a15
-generated_at: 2026-11-10T02:38:24.107240+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5fe2e04bbca83084edb09f7338947c3d6dc97a491b724f64f05c6194eb9832f4
+context_sha256: d657f057d479c2dfca212b5de0da20f6094317c5727c061365e7752bd0c5250d
+generated_at: 2026-12-14T09:38:39.509686+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/e2e/webhook-demo-secret.ts
 
 ## Purpose
-
-A single-constant file that exposes the fixed demo webhook signing secret (`DEMO_WEBHOOK_SECRET`) to browser-side journey tests. It exists as a separate module so that a Cypress journey can import the secret without pulling in Node-only dependencies that live in the neighboring `webhook-sink.ts`.
+Exports the signing secret of the seeded demo webhook subscription as a single constant. It mirrors the backend's `WEBHOOK_DEMO_SECRET` (defined in the paired backend's webhooks scenario), which is a fixed, public demo value. It sits in its own file so browser-run journeys can import it without pulling in Node-only code.
 
 ## Key elements
-
-- **`DEMO_WEBHOOK_SECRET`** (exported `const`) — The `whsec_`-prefixed signing key for the seeded demo subscription. Its base64 payload decodes to the human-readable string `demo-webhook-secret-do-not-use-in-production`. Mirrors the backend value defined as `WEBHOOK_DEMO_SECRET` in `scenarios/webhooks.ts`.
+- `DEMO_WEBHOOK_SECRET` — string constant in `whsec_<base64>` form. The base64 part decodes to `demo-webhook-secret-do-not-use-in-production`.
 
 ## Relationships
-
-- **`scripts/e2e/webhook-sink.ts`** — Sits in the same directory and provides the Node-side HTTP sink + signature-verification logic (imports `node:http`, `node:crypto`). The secret file is deliberately kept separate so that browser contexts can import the constant without triggering those Node imports.
-- **`tests/e2e/specs/journeys/in3-an-order-fires-a-signed-webhook.cy.ts`** — The journey that imports `DEMO_WEBHOOK_SECRET` to verify a signed webhook signature in the browser. Because this file runs client-side, it cannot import `webhook-sink.ts` directly and therefore depends on this standalone constant.
+- `scripts/e2e/webhook-sink.ts` — sits beside this file. It imports `node:http` and `node:crypto`, so it can't be loaded in the browser. That is the reason the secret lives in a separate file.
+- `tests/e2e/specs/journeys/in3-a-note-fires-a-signed-webhook.cy.ts` — the journey that imports this secret. Journeys run in the browser.
 
 ## Notes
-
-- The secret is intentionally a fixed, public demo value. Do not treat it as a real credential or copy it into production configuration.
-- If you need to change the demo secret, update **both** this file and `scenarios/webhooks.ts` (`WEBHOOK_DEMO_SECRET`) to keep the backend and the test journey in sync.
-- The file contains no logic — only the one `export const`. Any added import of a Node module will break browser-side journeys that consume it.
+- The value must stay in sync with the backend's `WEBHOOK_DEMO_SECRET`. Nothing in this file enforces that.
+- Keep the file free of Node-only imports, or the browser-side import breaks.
+- It is a public demo value and must not be used in production.

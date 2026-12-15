@@ -1,29 +1,23 @@
 ---
 source: tests/unit/infrastructure/http/single-flight.spec.ts
-sha256: 62d948c3fed4221535e6280b7b3bc3a1ce719454b2e613f8ef9760bad52d4644
-signature: 62d948c3fed4221535e6280b7b3bc3a1ce719454b2e613f8ef9760bad52d4644
-generated_at: 2026-11-10T07:59:59.886664+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:21:14.658469+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/single-flight.spec.ts
 
 ## Purpose
-Unit tests for the `singleFlight` and `exclusiveRunner` helpers exported by `@/infrastructure/http/single-flight.ts`. They verify the deduplication contract that `refresh.ts` and `step-up.ts` rely on when a 401 triggers a shared token-recovery flow: concurrent callers must collapse into one in-flight promise, while sequential calls (success or failure) must always produce a fresh attempt.
+Unit tests for `singleFlight()`. They verify that overlapping callers share one in-flight promise, and that a new call after settlement starts a fresh attempt. The module docstring says the session credential's `onUnauthorized` and `step-up.ts` both depend on this to de-duplicate 401 recovery.
 
 ## Key elements
-- **`describe('singleFlight')`** — three test cases:
-  - *Shares one in-flight promise between callers that overlap* — two concurrent invocations resolve to the same value and the underlying factory is called once.
-  - *Starts a genuinely new attempt once the previous one has settled* — sequential calls each invoke the factory (call count = 2).
-  - *Starts a new attempt after a failed one* — a rejected first call does not wedge the wrapper; the second call succeeds.
-- **`describe('exclusiveRunner')`** — two test cases:
-  - *Joins a second action started while the first runs* — the second caller receives the first action's result, not its own.
-  - *Lets the next action start once the previous one settled, failed or not* — after a rejection the runner accepts a new action.
+- **`shares one in-flight promise between callers that overlap`**: calls the wrapped function twice before the first settles. It expects `start` to have run once and both callers to resolve to `'ok'`.
+- **`starts a genuinely new attempt once the previous one has settled`**: awaits one call, then makes a second. It expects `start` to have been called twice.
+- **`starts a new attempt after a failed one`**: the first attempt rejects with `Error('nope')` and the second resolves `'ok'`. It confirms that a rejection does not leave the wrapper stuck, and that `attempt` ends at 2.
 
 ## Relationships
-No dependency-graph neighbors are recorded for this file.
+- No graph neighbors are listed for this file.
+- It imports and exercises `singleFlight` from `@/infrastructure/http/single-flight.ts`, the only code under test.
 
 ## Notes
-- Tests are written with raw `Promise`/`.then` chains rather than `async/await`, matching the project's test-style convention.
-- The "fresh attempt" guarantee is the critical behavioral contract: `singleFlight` must clear its in-flight slot on *both* resolve and reject paths. If this breaks, 401 recovery in `refresh.ts`/`step-up.ts` would silently drop retries after a failed refresh.
-- `exclusiveRunner` is *not* a simple `singleFlight` alias — it discards the caller's own action when a join occurs, always returning the first runner's result.
+- Uses Vitest (`describe`, `it`, `expect`, `vi`). `vi.fn` spies on the start function.
+- The tests return promise chains rather than using `async`/`await`.

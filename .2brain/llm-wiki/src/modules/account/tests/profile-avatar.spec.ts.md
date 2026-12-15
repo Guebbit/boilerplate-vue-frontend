@@ -1,40 +1,44 @@
 ---
 source: src/modules/account/tests/profile-avatar.spec.ts
-sha256: 9a0665fdf4771c1095bd0a57345647322bc027e831f0242c426a13006f401bc9
-signature: 22babf36733869276098e52b7ea530e0fad31266c62083a7df766ee63257ffeb
-generated_at: 2026-11-10T03:38:57.855004+00:00
-model: ollama:qwen3.8:27b
+source_sha256: da1de7c274eae20211d47891769accbfaa9cf865e5d92f17beb22c014dbba3b7
+context_sha256: 07e4b1d70726685874f840025be0aed89d1abed8ada99321aaaaf32e016ac9b3
+generated_at: 2026-12-14T10:25:49.363872+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/profile-avatar.spec.ts
 
 ## Purpose
-
-Unit tests for the avatar-specific branches of `useAccountProfileStore.updateProfile`: multipart file upload, `onUploadProgress` forwarding, the plain-JSON `imageUrl: null` removal path, and the per-path loading flags (`uploadingAvatar` / `removingAvatar`) that distinguish avatar writes from ordinary field saves. Split out from `profile.spec.ts` so the larger file can focus on every other field of the same action.
+Unit tests for the avatar branches of `updateProfile` in `src/modules/account/stores/profile.ts`. They cover the multipart upload used when `imageUpload` is passed, forwarding of upload progress to the transport, the plain-JSON `imageUrl: null` removal path, and the separate loading flags each avatar button uses. `profile.spec.ts` covers all other fields of `updateProfile`, so this file is split out to deal only with the picture.
 
 ## Key elements
-
-- **`USER`** – Canned signed-in user (`u1` / `ada`) used as the seed for `GET /account`.
-- **`responses`** – Per-test map of `METHOD /url` → canned body; each test overwrites it before acting.
-- **`vi.mock('@/infrastructure/http')`** – Replaces `orvalMutator` with a stub that routes through `parseOrvalFixture` and records every call.
-- **`calls()`** – Returns the recorded `orvalMutator` invocations (config + options) for assertion.
-- **`gateNextCall()`** – Swaps in a one-shot implementation that suspends the next transport call behind a manual `Promise`, letting tests read loading flags mid-flight.
-- **`describe('an imageUpload switches the call to multipart')`** – Verifies `Content-Type: multipart/form-data`, `FormData` payload, absence of stale `imageUrl`, the two-PATCH split when a field is also nulled, `onUploadProgress` passthrough, and the post-write `GET /account` refetch.
-- **`describe('removing the picture')`** – Confirms `imageUrl: null` travels as plain JSON (not multipart, not empty string).
-- **`describe('each avatar path owns its loading key')`** – Asserts `uploadingAvatar` / `removingAvatar` / `loading` are set exclusively per path while the call is in flight.
+- **`USER`**: the signed-in user fixture the store starts from.
+- **`responses`**: canned responses keyed by `METHOD /url`. `beforeEach` resets it with `GET /account` (built by `accountView(USER)`) and `PATCH /account`.
+- **`vi.mock('@/infrastructure/http')`**: replaces `orvalMutator`. It looks up the canned response and passes it through `parseOrvalFixture`.
+- **`calls()`**: returns the config of every `orvalMutator` call (url, method, headers, data).
+- **`gateNextCall()`**: holds the next transport call open and returns a `release` function. This lets tests read loading flags while a request is in flight.
+- **`describe('an imageUpload switches the call to multipart')`**:
+  - The PATCH uses `Content-Type: multipart/form-data` and a `FormData` body. The body holds `imageUpload` (the file) and has no `imageUrl`.
+  - `imageUpload` together with `phone: null` sends two PATCHes. The multipart one has no `phone`, and the second is JSON that must validate against `schemas.UpdateAccountBody` as `{ phone: null }`.
+  - `onUploadProgress` reaches `orvalMutator` in the per-call options (its second argument).
+  - A `GET /account` happens after the last PATCH.
+- **`describe('removing the picture')`**: `updateProfile({ imageUrl: null })` sends a non-multipart PATCH whose body, checked against `UpdateAccountBody`, contains `imageUrl: null`.
+- **`describe('each avatar path owns its loading key')`**:
+  - An upload sets `uploadingAvatar` only.
+  - A removal sets `removingAvatar` only.
+  - An ordinary save (`username`) sets only `loading`.
+  - Each flag is read mid-flight and then checked again after release.
 
 ## Relationships
-
-- **`src/modules/account/stores/profile.ts`** – The unit under test; imports `useAccountProfileStore` and exercises `fetchProfile`, `updateProfile`, `uploadingAvatar`, `removingAvatar`, `loading`.
-- **`src/infrastructure/http/index.ts`** – Mocked at module level; `orvalMutator` is the sole transport seam the tests observe.
-- **`tests/support/unit/wire-modules.ts`** – `wireModulesIntoCore()` is called at module scope to register the Orval-generated client modules in the DI container before any test runs.
-- **`tests/support/unit/orval-fixture-schema.ts`** – Provides `parseOrvalFixture` (used inside the mock to shape responses) and `contractRequest` (used to assert outgoing wire payloads against the API schema).
-- **`tests/support/unit/account-view.ts`** – `accountView(USER)` builds the `GET /account` response body, including the CASL rules the store unpacks.
+- **`src/modules/account/stores/profile.ts`**: the subject under test. The file uses `useAccountProfileStore`, `fetchProfile`, `updateProfile`, `uploadingAvatar`, `removingAvatar` and `loading`.
+- **`src/infrastructure/http/index.ts`**: `orvalMutator` is mocked here. Its calls and options are inspected.
+- **`tests/support/unit/wire-modules.ts`**: `wireModulesIntoCore()` is called at import time, before the mock and tests.
+- **`tests/support/unit/orval-fixture-schema.ts`**: `parseOrvalFixture` validates the canned responses. `contractRequest` checks request bodies against the generated `@api/schemas`.
+- **`tests/support/unit/account-view.ts`**: `accountView(USER)` builds the `GET /account` fixture.
 
 ## Notes
-
-- **PATCH, not PUT.** `updateProfile` sends only the fields it was handed, so the expected verb is `PATCH /account`.
-- **Two-PATCH split.** When an `imageUpload` is accompanied by a `null` field (e.g. `phone: null`), the store issues a multipart PATCH *and* a second plain-JSON PATCH for the null, because `FormData` cannot express JSON `null`.
-- **`imageUrl: null` is the only valid removal value.** The contract's `minLength: 1` rejects `''` with a 422; the test documents this explicitly.
-- **Loading flags are async.** The composable cancels in-flight queries *before* raising the flag, so the flag is not set synchronously with the `updateProfile` call—hence the `gateNextCall` + `vi.waitFor` pattern in the loading-key tests.
-- **`human-check.spec.ts`** appears in the dependency graph but has no direct import or interaction in this file.
+- The tests use promise chains and return the promise rather than using `async`/`await`.
+- The removal test comments that the contract's `minLength: 1` rejects `''` with a 422, so `null` is the only value that means "remove".
+- The in-flight flag tests use `vi.waitFor`. The comments say the composable cancels in-flight queries before raising the flag, so the flag is not set synchronously with the call.
+- The refetch test only asserts that a `GET /account` follows the last PATCH. Its comment says an idle-clock read may land after the re-read. The comment also says "GET, PUT, GET", although the requests are PATCHes.
+- Because the `PATCH /account` fixture is `{ ...USER, imageUrl: undefined }`, it passes the orval fixture schema check on the mocked response.

@@ -1,41 +1,36 @@
 ---
 source: scripts/e2e/touch-findings.ts
-sha256: 150144d4483b370a0d7624d1271388c9ff343f429c4fd6d5dc1e8fceeab60830
-signature: bc4d0be6162f6deaae94b1f62641641f220511a8dcf67a05a7b55c0b5e29cc90
-generated_at: 2026-11-10T02:37:53.523016+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 0ee7cbf827aa821de307bfac2e0ebd03023a603a04a02d07c7e7f8ef9d94ae95
+context_sha256: 5a25bca0ee038a6f647a6c16618f91bb9260fe374d3a53d06ecc214e7297ea50
+generated_at: 2026-12-14T09:38:21.506788+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/e2e/touch-findings.ts
 
 ## Purpose
-
-Pure classifier that turns `TouchProbe` records (plain data about page elements) into `TouchFinding` results describing what a finger cannot reach. It encodes four "touch-reachability" rules and groups repeated hits so a report doesn't repeat one issue a hundred times. Splitting classification from collection (in `tests/support/e2e/touch.ts`) keeps the rules unit-testable with no DOM.
+A pure, DOM-free classifier for touch reachability: it takes plain `TouchProbe` records describing a page's elements and returns findings for things a finger cannot reach (no hover on touch). The collector that reads the live page lives in `tests/support/e2e/touch.ts`. Splitting the two keeps the rules unit-testable.
 
 ## Key elements
+- `TouchProbe` (interface): data the collector reads per element. Fields are `selector`, `isControl`, `interactive`, `opacity`, `visibility`, `title`, `text`, `clipped`, `accessibleName`, `describedByTooltip`, plus three allowlist flags (`selectionControlInput`, `fileInput`, `fieldInput`).
+- `TouchFindingKind`: `'hidden-control' | 'title-only-data' | 'title-only-hint' | 'tooltip-on-non-control'`.
+- `TouchFinding` (interface): `kind`, `detail`, `count`, and up to three example `selectors`.
+- `GATED_KINDS`: the kinds that fail a test: `hidden-control`, `title-only-data` and `tooltip-on-non-control`. `title-only-hint` is recorded but not gated, so someone triages it.
+- `classifyTouchProbes(probes)`: applies the four rules to every probe. It groups hits by kind and detail and returns one finding per distinct pair, in first-seen order.
+- `gatedFindings(findings)`: filters findings to those whose kind is in `GATED_KINDS`.
 
-- **`TouchProbe`** (interface) — the data shape the collector reads off one element: selector, control/interactive flags, opacity, visibility, Vuetify-specific inputs, title, text, clipping, accessible name, tooltip reference.
-- **`TouchFindingKind`** (type) — the four rule categories: `hidden-control`, `title-only-data`, `title-only-hint`, `tooltip-on-non-control`.
-- **`TouchFinding`** (interface) — one grouped rule hit: kind, detail string, element count, up to 3 selectors.
-- **`GATED_KINDS`** (const) — the three kinds that fail a test. `title-only-hint` is excluded (recorded for triage, not gated).
-- **`classifyTouchProbes(probes)`** (exported) — main entry point; applies all rules to every probe and returns grouped findings in first-seen order.
-- **`gatedFindings(findings)`** (exported) — filters findings down to the gated kinds.
-- **`hitsOf(probe)`** (internal) — evaluates all four rules against a single probe, returns the list of hits.
-- **`titleKind(probe)`** (internal) — classifies a probe's `title` attribute as `title-only-data`, `title-only-hint`, or "no finding."
-- **`isAllowlisted(probe)`** (internal) — Vuetify patterns (selection-control input, file input, field input) that are intentionally invisible but tappable.
-- **`addHit`** (internal) — folds a hit into a `Map` keyed by `kind\u0000detail`, incrementing count and capping stored selectors at 3.
+Rules (internal helpers):
+- **hidden-control**: the probe is `interactive`, its opacity is below 0.1 or its visibility is `hidden`, and it is not allowlisted. `detail` is the selector.
+- **title-only-data / title-only-hint**: the probe has a `title` that its visible text does not contain. It is `title-only-data` if the element is `clipped`, or if its text is the title cut short with a trailing `...` or `…`. Otherwise it is `title-only-hint`, unless the element is a control whose accessible name already contains the title. `detail` is the title text.
+- **tooltip-on-non-control**: `describedByTooltip` is set on an element that is not a control. `detail` is the selector.
 
 ## Relationships
-
-- **`tests/support/e2e/touch.ts`** — produces the `TouchProbe` records via `collectTouchProbes`; this file is the consumer that turns those records into findings.
-- **`tests/e2e/specs/touch.cy.ts`** — the Cypress spec that drives the page and feeds probes through this classifier.
-- **`tests/support/e2e/touch-task.ts`** — Cypress task wrapper that calls into the collector/classifier pipeline.
-- **`tests/unit/scripts/e2e/touch-findings.spec.ts`** — unit tests that exercise `classifyTouchProbes` and `gatedFindings` with hand-built probes (no DOM).
+- `tests/support/e2e/touch.ts` provides `collectTouchProbes`, which builds the `TouchProbe` records this file consumes.
+- `tests/unit/scripts/e2e/touch-findings.spec.ts` unit-tests the classifier without a DOM.
+- `tests/e2e/specs/touch.cy.ts` and `tests/support/e2e/touch-task.ts` are graph neighbors. The file itself shows no direct interaction with them, but the gating exports (`gatedFindings`, `GATED_KINDS`) are the ones that decide test failure.
 
 ## Notes
-
-- `title-only-hint` is intentionally **not** gated; it surfaces in reports for human triage without failing CI.
-- The opacity threshold is **0.1**, not 0 — anything below 10% effective opacity is treated as invisible to a finger.
-- `title-only-data` detection has two paths: CSS clipping (`probe.clipped`) **or** a JS-side ellipsis cut (text is a truncated prefix of the title ending in `...` or `…`). The `TRAILING_ELLIPSIS` regex handles both the three-dot and single-codepoint forms.
-- Grouping key uses `\u0000` (NUL) as the separator between kind and detail to avoid collisions with any user-visible text.
-- A control whose `accessibleName` already contains the title text is excluded from `title-only-hint` (e.g., an icon button whose aria-label equals its title).
+- The allowlist exists for controls hidden on purpose, where a visible stand-in takes the tap. Examples are Vuetify selection-control inputs, file inputs, and field inputs under a resting label.
+- The ellipsis check exists because truncation done in JavaScript is invisible to CSS clipping detection.
+- Grouping avoids repeating the same hint for many identical elements, such as dictionary cells.
+- Per the module doc, the reason a finger cannot hover is explained in `docs/understand/design-system.md`.

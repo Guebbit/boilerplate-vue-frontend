@@ -1,50 +1,43 @@
 ---
 source: src/modules/account/stores/profile.ts
-sha256: 9a378339abc9c38e2ea40efceb3a691ba40a5f5e2148420b0607b5a557814c0f
-signature: f8fcd2f753d6071189d84ca6bf9bd49201060655273f8d4782dadf6354c1c621
-generated_at: 2026-11-10T03:27:51.988234+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T10:15:35.680850+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/stores/profile.ts
 
 ## Purpose
-
-Pinia store (Composition API) that owns the authenticated visitor's own `Account` record and every self-service operation on it: fetch/update, avatar upload/removal, live password change, email verification and email-change lifecycle, account deletion/restore, and data export. It wraps `useStructureRestApi` from `@guebbit/vue-toolkit` so all actions reuse shared `selectedIdentifier`/`fetchTarget`/`updateTarget` primitives instead of duplicating request and cache logic per action.
+Pinia store (`useAccountProfileStore`, id `account-profile`) that owns the visitor's own full `Account` record and every operation on it: fetch/update, avatar upload and removal, live password change, email verification and email change, account deletion/restore, and data export. It is built on the toolkit's `useStructureRestApi`, so all actions reuse the shared `selectedIdentifier`/`fetchTarget`/`updateTarget` primitives instead of duplicating request and cache logic. It is deliberately separate from the session store, which holds only the minimal viewer projection.
 
 ## Key elements
-
-- **`useAccountProfileStore`** — the exported Pinia store (`account-profile`). Exposes `profile`, `isLoading`, `fetchProfile`, `updateProfile`, `changePassword`, email-change functions, deletion/restore, export, and `resetAll`.
-- **`fetchProfile(forced?, known?)`** — Loads the account (or adopts a sign-in's `AccountView` directly to skip a second `GET`). Deconstructs `abilities`/`activity` out of the view (they belong to the session store, never to a write payload), sets the Umami/Faro consent flags, calls `publishViewer`, then runs `syncGuestAnalyticsConsent` *outside* the `fetchTarget` callback to avoid re-entering the in-flight loading state.
-- **`updateProfile(userData, options?)`** — Issues `PATCH /account` (merge semantics, not `PUT`). Accepts `imageUpload` (switches to multipart) or `imageUrl: null` (removal). Uses `optimisticPatch` + `omitNulls` to patch the local cache. Selects the loading bucket via `updateLoadingKey`.
-- **`publishViewer(user?, answer?)`** — Pushes the minimal `{ id, email, role, imageUrl, verified }` projection into the session store so guards and the shell stay in sync.
-- **`resetAll()`** — Clears the cached record *and* resets the analytics-consent account choice so the banner falls back to the guest cookie.
-- **`updateLoadingKey(imageUpload?, imageUrl?)`** — Returns the `isLoading` array key: `['avatar-upload']`, `['avatar-remove']`, or `['save']`.
-- **`syncGuestAnalyticsConsent`** — One-shot (guarded by `guestConsentSyncSettled`) sync of a pre-auth guest consent cookie onto the fresh account via a `PATCH`. The flag is set *before* the request to prevent a retry loop if a later `fetchProfile` fires.
-- **`ProfileWrite` type** — `Partial<Account>` widened so `locale`, `phone`, `website`, and `imageUrl` accept `null` (the write contract allows clearing; the read shape does not).
-- **Email / export / deletion actions** — Thin wrappers over the imported API functions (`requestEmailChange`, `confirmEmailChange`, `undoEmailChange`, `requestAccountExport`, `downloadAccountExport`, `requestAccountDelete`, `restoreAccount`, etc.).
+- **`useAccountProfileStore`**: the exported store (Composition API form).
+- **`useStructureRestApi` slice**: `selectedRecord` is renamed `profile`; also exposes `selectedIdentifier`, `loading`, `isLoading`, `fetchAny`, `fetchTarget`, `updateTarget`, and `resetAll` (aliased `resetRecord`).
+- **`resetAll`**: wraps the toolkit reset and also clears the account's analytics-consent choice (`setAccountChoice(undefined)`), so the banner goes back to following the guest cookie.
+- **`publishViewer(user, answer?)`**: pushes `id`, `email`, `role`, `imageUrl` and `verified` (derived from `verifiedAt`) into the session store via `setViewer`, along with `abilities`. If `answer` is given it also applies `activity` through `credential.applyActivity`.
+- **`fetchProfile(forced?, known?)`**:
+  - Calls `apiGetAccount`, or adopts an already-known `AccountView` from a sign-in so no extra `GET /account` is made.
+  - Drops a late answer if the signed-in viewer changed since the request went out.
+  - Strips `abilities` and `activity` from the cached record.
+  - Sets `selectedIdentifier`.
+  - Applies analytics consent to Umami and Faro through the observability store.
+  - Calls `publishViewer`.
+  - Afterwards runs `syncGuestAnalyticsConsent`, outside `fetchTarget`'s callback.
+- **`guestConsentSyncSettled`**: ref that guards the one-time sync of a guest's cookie consent onto the account.
+- **`refetchProfile`, `withFreshProfile`, `refetchProfileIfSignedIn`**: helpers for forced reloads after writes. The last one only runs when `session.isAuth`.
+- **`updateLoadingKey`**: module-level helper choosing the loading/mutation bucket: `['avatar-upload']`, `['avatar-remove']` (when `imageUrl` is `null`), or `['save']`.
+- **`ProfileWrite`** type and **`optimisticPatch`**: the shape of a profile write (it allows `null` for clearing `imageUrl`, `locale`, `phone`, `website`) and the local cache patch built from it, with `null` fields dropped.
+- Many `@api` functions are imported for account, email, password, deletion and export operations. Their wrapper actions are not visible in the part of the file shown here.
 
 ## Relationships
-
-- **`src/modules/account/stores/auth.ts`** — `publishViewer` writes the shell's `{ id, email, role, imageUrl, verified }` projection into the session store on every fetch/update so guards never lag behind the record.
-- **`src/modules/account/stores/two-factor.ts`** — Password-change and email-change flows coordinate with two-factor step-up (the store's doc comment notes email change sits "behind a step-up of its own").
-- **`src/modules/account/stores/deletion-restore.ts`** — Account deletion and restore API calls live here; the profile store delegates to the same `@api` functions (`requestAccountDelete`, `restoreAccount`).
-- **`src/modules/account/components/ProfileAvatar.vue`** — Sole caller that sets `imageUpload` or `imageUrl: null` on `updateProfile`; passes `onUploadProgress` via the axios options parameter.
-- **`src/modules/account/components/ProfilePasswordChange.vue`** — Calls `changePassword`.
-- **`src/modules/account/components/ProfileExportData.vue`** — Calls `requestAccountExport` / `downloadAccountExport`.
-- **`src/modules/account/components/ProfileDeleteAccount.vue`** — Calls the deletion/restore actions.
-- **`src/modules/account/composables/use-post-login-redirect.ts`** — Consumes `fetchProfile` (passing the sign-in's `AccountView` as `known`) to hydrate the record without a second `GET`.
-- **`src/modules/account/tests/profile-account-consent.spec.ts`** — Exercises the analytics-consent sync and `resetAll` clearing behavior.
-- **`src/modules/account/tests/delete-account-panel.spec.ts`** — Tests the deletion/restore flow through this store.
-- **`src/modules/account/tests/account-export-download-view.spec.ts`** — Tests the export request/download actions.
-- **`src/modules/account/tests/auth-session.spec.ts`** — Tests the `publishViewer` → session-store projection contract.
+- **`src/modules/account/stores/credential.ts`**: `useCredentialStore` receives the activity clock from profile answers via `applyActivity`; the store's comments also name it as owning the session's end.
+- **`src/modules/account/stores/auth.ts`**: referenced in comments as the owner of establishing and ending a session, which this store does not do. A sign-in can hand its `AccountView` to `fetchProfile` as `known`.
+- **Neighbor components and composables**: the Profile* components (About, Avatar, DeleteAccount, ExportData, PasswordChange) match this store's operations. The specs `auth-session.spec.ts`, `confirm-once.spec.ts` and `account-export-download-view.spec.ts` are neighbors. The visible code does not show how any of these interact with the store.
 
 ## Notes
-
-- **PATCH, not PUT.** `updateProfile` uses `PATCH /account` (RFC 9110 §9.3.4 merge). A `PUT` would clear every omitted field. This was a historical bug: self-service writes were originally routed through `PATCH /users/{id}` behind the admin guard, which 403'd every non-admin.
-- **`abilities` / `activity` are never sent back.** They are destructured out of the `AccountView` before the record is cached; a write must not include them.
-- **`imageUrl: null` vs `''`.** Removal sends `null`, not an empty string — the API contract's `minLength: 1` rejects `''` with a 422.
-- **`guestConsentSyncSettled` is set before the request resolves.** This prevents a slow or absent-consent response from being retried by a subsequent `fetchProfile` in the same session.
-- **`syncGuestAnalyticsConsent` runs outside the `fetchTarget` callback.** Nesting it inside would re-enter `fetchTarget`'s in-flight loading state before it settles.
-- **`Profile.vue`'s details form must not send `imageUrl` or `imageUpload`.** Re-sending an already-loaded `imageUrl` would overwrite a concurrent avatar change and orphan the uploaded file.
-- **Separation from `auth.ts`.** This store holds the full `Account`; `auth.ts` owns establishing/ending the session. The split is documented in `docs/theory/layers.md`.
+- The store also writes the viewer and token state to the session store (`@/infrastructure/session.ts`) and updates the analytics-consent and observability stores on each fetch. These are infrastructure imports, not graph neighbors.
+- Consent trackers are re-evaluated on every fetch, and the store refetches after a consent toggle. This is how a withdrawal becomes a pause.
+- `guestConsentSyncSettled` is set before the sync's `PATCH /account`, so a slow or non-updating response cannot cause a retry loop.
+- The consent sync runs after `fetchTarget` settles because `updateProfile` calls back into `fetchProfile`. Nesting it would re-enter the loading state.
+- A `PUT` must never send `abilities` or `activity`, which is why they are stripped from the cached record.
+- `/account` sub-actions drop the held ETag, so the refetch before a consent `PATCH` keeps it from going out without `If-Match`.
+- `''` is refused for the picture field (`minLength: 1`), so avatar removal uses `null`.

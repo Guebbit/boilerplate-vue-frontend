@@ -1,30 +1,31 @@
 ---
 source: tests/unit/infrastructure/utils/request-ticket.spec.ts
-sha256: 4882de0e318c05733dca09d15ffcb7226a6e4a3a9c74905afe455a1c9b3dda40
-signature: 4882de0e318c05733dca09d15ffcb7226a6e4a3a9c74905afe455a1c9b3dda40
-generated_at: 2026-11-10T08:06:55.043152+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:25:20.467995+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/request-ticket.spec.ts
 
 ## Purpose
-
-Unit tests for `createRequestTickets`, verifying that the ticket-based ordering guarantees hold regardless of network delivery order: the latest request's answer always wins, a reset invalidates all prior-era tickets, and the first answer of a new era applies cleanly.
+Unit tests for `createRequestTickets`, the request-ticket helper from `src/infrastructure/utils/request-ticket.ts`. They specify the ordering guarantees: a later request's answer wins however the network delivers responses, a reset invalidates anything still in flight, and the first answer of a new era is applied.
 
 ## Key elements
-
-- **`createRequestTickets`** (imported from `@/infrastructure/utils/request-ticket.ts`) — the factory under test; returns an object with `take()` and `reset()` methods.
-- **`take()`** — returns a *ticket* (a callable). Calling the ticket attempts to apply that request's answer; it returns `true` if applied, `false` if superseded or reset. Also exposes `isSameEra()` to check whether the ticket belongs to the current era.
-- **`reset()`** — invalidates every ticket issued before it, starting a new era.
-- **Property-based test** (via `fast-check`) — asserts that for any permutation of 5 tickets, the set of applied indices is strictly increasing and always includes the highest index, guaranteeing the freshest request wins.
+- **`createRequestTickets()`** (under test): returns an object with `take()` and `reset()`.
+- **`tickets.take()`**: issues a ticket, which is a callable "claim". Calling it returns `true` if the answer may be applied and `false` if it is stale. It also has an `isSameEra()` method.
+- **`tickets.reset()`**: starts a new era.
+- **Test cases:**
+  - Answers that arrive in request order are all applied.
+  - An older answer is refused once a newer one has been applied.
+  - A newer answer is applied even while an older request is still outstanding.
+  - A property test (`fast-check`, fixed seed `20_261_005`) delivers five tickets in every shuffled order. The applied indices must be strictly increasing, and the last applied must be ticket 4, the freshest.
+  - After `reset()`, tickets taken earlier return `false` and `isSameEra()` is `false`.
+  - The first ticket taken after a reset is applied, and its `isSameEra()` is `true`.
+  - A ticket that lost to a fresher answer returns `false` but keeps `isSameEra()` as `true`. Losing the race is different from being invalidated by a reset.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+No graph neighbors. The file imports only `vitest`, `fast-check`, and the module under test, `src/infrastructure/utils/request-ticket.ts` (imported through the `@/` alias).
 
 ## Notes
-
-- The deterministic tests use `seed: 20_261_005` in the `fc.assert` call; changing the seed may surface different permutations.
-- `isSameEra()` is intentionally still `true` for a ticket whose *answer* was superseded by a newer ticket in the same era — it only flips to `false` after a `reset()`. This distinction is easy to conflate.
-- The tests call tickets as plain functions (`ticket()`) rather than through an explicit `.apply()` method; the API surface is a callable object.
+- Claims have two separate signals: the call result says whether to apply the answer, and `isSameEra()` says whether a reset has happened since the ticket was taken.
+- The property test passes `{ seed }` to `fc.assert`, so failures are reproducible.
+- The property test uses `toSorted` and `Array.prototype.at`, so it needs a recent JS runtime.

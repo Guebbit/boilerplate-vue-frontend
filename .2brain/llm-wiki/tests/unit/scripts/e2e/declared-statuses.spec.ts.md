@@ -1,30 +1,25 @@
 ---
 source: tests/unit/scripts/e2e/declared-statuses.spec.ts
-sha256: 25ea0f63a4527dbd9d37ee7cebd72040efb3c4b2e5cc013d9015abb21d420586
-signature: 25ea0f63a4527dbd9d37ee7cebd72040efb3c4b2e5cc013d9015abb21d420586
-generated_at: 2026-11-10T08:15:52.629011+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 25ea0f63a4527dbd9d37ee7cebd72040efb3c4b2e5cc013d9015abb21d420586
+context_sha256: ec73ef1b5482bb2a38eb549d9305452c5a94f0de2e82e2fae677df88f2c4edb0
+generated_at: 2026-12-14T12:33:14.781282+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/e2e/declared-statuses.spec.ts
 
 ## Purpose
-
-Vitest unit test for the `declaredStatuses` helper, verifying that it correctly extracts the numeric HTTP status codes declared for a given method and path in an OpenAPI (YAML) spec, and that it safely returns an empty array when the operation or path is absent.
+Vitest unit tests for `declaredStatuses` from `scripts/e2e/declared-statuses.ts`. The function reports which HTTP statuses an API contract (an OpenAPI-style YAML string) lists for a single operation. These tests pin down its output format and its behavior for missing operations.
 
 ## Key elements
-
-- **`SPEC`** – Inline YAML string acting as the test fixture: a minimal OpenAPI document with a single `POST /orders/{id}/cancel` operation declaring `200`, `404`, `409`, and `default` responses.
-- **`describe('declaredStatuses')`** – Test suite containing two cases:
-  - *Ascending numeric list* – asserts `declaredStatuses` returns `[200, 404, 409]` (numeric, sorted, `default` excluded).
-  - *Empty for unknown operation/path* – asserts `[]` when the method (`GET`) or path (`/nope`) is not present in the spec.
+- `SPEC`: an inline YAML contract with one path, `/orders/{id}/cancel`. Its `post` operation declares responses `"200"`, `"409"`, `"404"` (deliberately out of order) and `default`.
+- Test "lists the numeric statuses of the operation, ascending": `declaredStatuses(SPEC, 'POST', '/orders/{id}/cancel')` must equal `[200, 404, 409]`. The result contains numbers only, sorted ascending. The `default` entry is excluded.
+- Test "is empty for an operation or a path the contract does not carry": it expects `[]` for a method the path doesn't define (`GET` on the cancel path) and for an unknown path (`/nope`).
 
 ## Relationships
-
-- **`scripts/e2e/declared-statuses.ts`** – The module under test. This spec imports its single export `declaredStatuses(spec, method, path)` and exercises its return value directly.
+- Imports `declaredStatuses` from `scripts/e2e/declared-statuses.ts`, which is the only module under test. Its signature, as the tests use it, is `(specText, method, path)` and it returns `number[]`.
 
 ## Notes
-
-- The `default` response key in the spec is intentionally present to confirm it is **not** included in the returned array (only numeric keys are).
-- Status codes are expected to be returned **sorted ascending** as numbers, not strings.
-- The spec is defined as a local constant rather than a fixture file, keeping the test self-contained and trivially readable.
+- The method is passed in upper case (`'POST'`), even though the spec keys it as lowercase `post`. The function therefore handles the case mapping.
+- The spec is passed as raw text, not a parsed object.
+- The path is matched literally, including the `{id}` template.

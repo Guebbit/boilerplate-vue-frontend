@@ -1,42 +1,35 @@
 ---
 source: tests/support/e2e/scenario.ts
-sha256: 9e4ce0c993575c03d669055f1959ef654670007686eceef67bc522208f537906
-signature: ea566147c849f328cfe69c1534f66f909872a90cec5756d4ed7ec6fae483586c
-generated_at: 2026-11-10T07:34:46.877745+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T11:59:33.260835+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/e2e/scenario.ts
 
 ## Purpose
-
-Support file that loads the running backend's scenario description (seeded account credentials and subject row ids) and exposes them to spec files. It exists because specs must reference backend-generated ids and per-deployment-overridable passwords without hardcoding them, and Cypress has no synchronous fetch—so the description is loaded once per spec file and read synchronously thereafter.
+Cypress support module that loads the backend's self-description (seeded account logins and named row ids) and exposes it to specs. Specs run against whichever backend the profile supplies, and ids are backend-private. Specs therefore ask for a guarantee name such as `order.paid` or `product.rich` and don't hard-code ids or passwords.
 
 ## Key elements
-
-- **`NOTHING_DESCRIBED`** — Constant `ScenarioDescription` with null scenario and empty maps; the sentinel for a backend that has not described itself.
-- **`current`** (module-level `let`) — The loaded `ScenarioDescription` for the currently-running spec file. Set by `loadScenario`; read by `seedAccount` and the `subjectId` command.
-- **`fetchScenario`** (internal) — Branches on `cy.env('liveProfile')`: live profile calls `cy.task('readScenarioFile')`, demo profile calls `GET /__test/scenario`.
-- **`loadScenario`** (exported) — Calls `fetchScenario`, stores the result in `current`. Invoked by `cy.restore()` and the `before` hook.
-- **`seedAccount(role)`** (exported, synchronous) — Returns the `ScenarioAccount` for the given `E2ERole` from `current.accounts`. Throws with a descriptive message if the role is absent.
-- **`cy.subjectId(name)`** (Cypress command) — Returns the row id the backend published under a guarantee name (e.g. `order.paid`). Throws listing available names when the key is missing.
-- **`cy.accountOf(role)`** (Cypress command) — Command-form of `seedAccount`; reads credentials when the command executes (after any mid-spec `cy.restore()`).
-- **`before` hook** — Calls `loadScenario()` once per spec file so `current` is populated before any synchronous read.
-- **Global `Chainable` augmentation** — Declares `subjectId` and `accountOf` on `Cypress.Chainable` for type safety.
+- `loadScenario()` re-fetches the description, stores it in the module-level `current`, and returns it. `cy.restore()` calls it, and the `before` hook calls it once per spec file.
+- `seedAccount(role)` is a synchronous lookup of a `ScenarioAccount` for an `E2ERole`. It throws an `Error` that lists the accounts the backend does describe. Under the live profile the message also hints at setting `LIVE_RESET_COMMAND`.
+- `cy.subjectId(name)` is a custom command that yields the id the backend promises under `name`. If the name is missing, it throws and lists every offered name. A mistyped name therefore fails at runtime, not at `tsc`.
+- `cy.accountOf(role)` is a custom command form of `seedAccount`. It reads the account when the command runs, after the test's reset.
+- `fetchScenario` (internal) picks the source by the `liveProfile` and `apiUrl` Cypress env values:
+  - **live:** the `readScenarioFile` task, which reads the file written by `LIVE_RESET_COMMAND`. It falls back to an empty description if the file is absent.
+  - **demo:** `GET {apiUrl}/__test/scenario`.
+- `NOTHING_DESCRIBED` is the empty description `{ scenario: null, accounts: {}, subjects: {} }`.
+- A `declare global` block adds `subjectId` and `accountOf` to `Cypress.Chainable`.
+- A top-level `before()` hook calls `loadScenario()`.
 
 ## Relationships
-
-- **`tests/support/scenario-description.ts`** — Source of the `E2ERole`, `ScenarioAccount`, and `ScenarioDescription` types imported here.
-- **`tests/support/e2e/e2e.ts`** — Primary support entry; loads this module so the `before` hook and command registrations are active for all specs.
-- **`tests/support/e2e/commands.ts`** — Uses the same "load-once, read-synchronously" pattern for `__APP_CONFIG`; this file follows that convention.
-- **`tests/support/e2e/fixtures.ts`** — Sibling support file in the same directory; specs consume its fixtures alongside scenario data.
-- **`src/modules/account/tests/e2e/a11y.cy.ts`**, **`account.visual.cy.ts`**, **`keyboard.cy.ts`**, **`password-reset.cy.ts`**, **`profile.cy.ts`**, **`two-factor.cy.ts`** — Account-module spec files that call `seedAccount` and/or `cy.subjectId` at runtime (loaded via the support-file copy of `current`, not a direct import).
-- **`src/modules/payments/tests/e2e/order-reference-search.cy.ts`** — Payments spec that calls `cy.subjectId` to resolve order row ids.
-- **`tests/e2e/specs/commerce.cy.ts`**, **`journey.cy.ts`**, **`locale.cy.ts`** — Top-level spec files that depend on `seedAccount` / `cy.subjectId` / `cy.accountOf` registered by this module.
+- It imports the types `E2ERole`, `ScenarioAccount` and `ScenarioDescription` from `tests/support/scenario-description.ts`, which holds the shared contract.
+- The file's comments say `loadScenario` is called by `cy.restore()` and compare its arrangement to how `commands.ts` handles `__APP_CONFIG`. `tests/support/e2e/commands.ts` is a neighbor in the same support directory.
+- The account, observability and locale specs listed as neighbors (for example `profile.cy.ts`, `two-factor.cy.ts`, `consultations.cy.ts`, `locale.cy.ts`) sit downstream of this support module.
+- `tests/support/e2e/e2e.ts` and `fixtures.ts` sit in the same support directory. The file doesn't say how they wire it in.
 
 ## Notes
-
-- **Synchronous vs. command split is intentional.** `seedAccount` is a plain function (synchronous read of `current`) because spec lines need it mid-chain without a `cy.then`. `subjectId` is a command because subject ids change after every `cy.restore()`. `accountOf` exists as a command for specs that import this module and would otherwise hold a stale copy of `current`.
-- **Importing this file from a spec creates a second `current`.** The support file's `before` hook refreshes the support copy on `cy.restore()`, but a spec's own module instance will not. That is harmless for accounts (logins never change) but wrong for `order.*` ids. The convention: specs use `cy.accountOf` / `cy.subjectId` and import nothing from this file.
-- **Live profile has no `/__test/*` surface.** The description arrives as a JSON file written by `LIVE_RESET_COMMAND --describe-to`; until a reset runs, `readScenarioFile` returns `null` and the spec sees `NOTHING_DESCRIBED`, causing `seedAccount` to throw with a hint to set `LIVE_RESET_COMMAND`.
-- **`Id` is deliberately format-free** in the shared contract; a spec referencing a specific id has adopted a backend-specific constraint. The name-based lookup (`subjectId`) is the intended indirection.
+- `current` is module state because `seedAccount()` is called synchronously from spec lines that type into login forms, and Cypress has no synchronous way to fetch anything.
+- **Specs should not import this file.** An import gives the spec its own copy of the description. That copy is loaded once and never refreshed by `cy.restore()`. It is harmless for account logins but stale for `order.*` ids, which change after every live reset. Importing also re-registers `subjectId` against the stale copy. Specs should use `cy.accountOf` instead.
+- `subjectId` is a command, unlike `seedAccount`, because subjects change with `cy.restore('blank')` mid-spec while accounts do not. It is named `subjectId` because Cypress reserves `subject`.
+- Passwords come from the backend rather than a literal, since they can be overridden per deployment (`NODE_SEED_*_PASSWORD`).
+- A live checkout that never runs a reset has no description, and the lookups say so when they throw.

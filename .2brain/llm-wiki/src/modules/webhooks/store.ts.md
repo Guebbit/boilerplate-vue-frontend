@@ -1,46 +1,43 @@
 ---
 source: src/modules/webhooks/store.ts
-sha256: c7fcf4b7c452c757094da5a08d3f5be7ccdb9f2a99e11e94f60d15aa5a1ac4bc
-signature: 0bfb23951050b986aa4fce3996facd147d8cce17043487677cdd4f0a354ea5b4
-generated_at: 2026-11-10T06:13:39.163556+00:00
-model: ollama:qwen3.8:27b
+source_sha256: cf352da98a29595e9ff9477a8de4d8a1e63212f09543eb34cdb8727f5af8dae9
+context_sha256: adb6f1c458205b608deb6a6da28367bf09188b25cac3018d44a0cbf6a0667f53
+generated_at: 2026-12-14T11:20:43.649566+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/store.ts
 
 ## Purpose
-
-Pinia store (`useWebhooksStore`) that manages webhook subscription CRUD and the delivery log. It wraps two `useStructureCrudApi` instances (subscriptions: full CRUD; deliveries: read + replay only) alongside hand-written actions for routes that the generic shape cannot cover without leaking one-time plaintext secrets into the cache.
+Pinia store (`useWebhooksStore`, id `'webhooks'`) for webhook subscriptions and their delivery log. It builds two `useStructureCrudApi` instances from `@guebbit/vue-toolkit`: subscriptions with CRUD minus the generic create, and deliveries with read and replay only. It also holds the hand-written actions that don't fit the generic shape, mainly the ones that handle one-time plaintext secrets.
 
 ## Key elements
-
-- **`useWebhooksStore`** – the exported Pinia store (setup-store syntax, key `'webhooks'`).
-- **`fetchAllSubscriptions`** – `fetchList` for subscriptions; uses `MAX_PAGE_SIZE` (the API's own ceiling) to backfill the cache for the deliveries filter dropdown.
-- **`watchSubscription` / `watchSubscriptionsSearch`** – `watchOne` / `watchList` for detail pages and the paginated list screen respectively.
-- **`createSubscription(data)`** – hand-written create; calls `createWebhookSubscription`, scrubs `secret`/`newSecret` before caching the remainder via `editSubscriptionRecord`, and returns the full response (secret included) for the one-time reveal modal.
-- **`createSecret(id)`** – mints a new secret on the ring; same scrub-and-cache pattern; returns `newSecret` to the caller.
-- **`removeSecret(id, secretId)`** – drops one ring entry via its dedicated action route; caches the (secret-free) response directly.
-- **`enableSubscription(id)` / `disableSubscription(id)`** – toggle status via their own action routes; responses carry no secret and are cached as-is.
-- **`writingSubscription`** – computed boolean; true while any `key: ['write']` action is in flight (disables target-page buttons).
-- **`WRITE_SETTINGS`** – `{ key: ['write'], forced: true }` shared by all write actions so they bypass the query cache.
-- **Deliveries block** – `deliveries`, `deliveriesList`, `deliveryFilters`, `watchDeliveriesSearch`, `updateTargetDelivery` (replay), `deliveriesTotalItems`, pagination state.
-- **`SubscriptionFilters`** – `{ enabled?, autoDisabled? }`.
-- **`DeliveryFilters`** – `{ subscriptionId?, status? }`.
+- **`useWebhooksStore`**: the only export. It is a setup-style `defineStore`.
+- **Subscriptions CRUD instance** (`resourceKey: 'webhooks-subscriptions'`, `staleTime: 0`)
+  - It exposes the dictionary and list, `getRecord`, `addRecord`, `editRecord`, the selected id and record, filters, loading state, and paging.
+  - It exposes `fetchList` (as `fetchAllSubscriptions`), `fetchOne`, `watchOne`, `watchList`, `updateOne`, `deleteOne` and `fetchAny`.
+  - `list` fetches with the API's max page size. `search` maps `enabled`, `autoDisabled` and `sort` (through `sortTokensOf`) to the list endpoint. `get`, `update` and `remove` call the matching API functions.
+- **`SubscriptionFilters` / `DeliveryFilters`**: filter shapes, not exported.
+  - Subscription filters: `enabled`, `autoDisabled`, and a CSV `sort`.
+  - Delivery filters: `subscriptionId` and `status`.
+- **`MAX_PAGE_SIZE`**: set to `listWebhookSubscriptionsQueryPageSizeMax`. It is the "fetch everything" size, because there is no unpaginated endpoint.
+- **`writeSettings()`**: returns `{ key: ['write', viewerId ?? 'guest'], forced: true }`. Writes get their own loading bucket, and `forced` bypasses the cache.
+- **`createSubscription(data)`**: calls `fetchAny` with no cache key. Inside the call it strips `secret` and `newSecret`, caches the rest with `editRecord`, and returns the full response so the caller can show the secret once.
+- **`createSecret(id)`**: does the same scrub-and-cache for rotation. It adds a secret to the subscription's ring and returns the response with the plaintext `newSecret`.
+- **`removeSecret(id, secretId)`**: calls the delete-secret route, which answers 204 with no body. It then re-fetches the subscription and caches it.
+- **`enableSubscription(id)` / `disableSubscription(id)`**: call dedicated status routes and cache the returned subscription.
+- **`writingSubscription`**: a computed that is true while any `['write']` call is in flight.
+- **Deliveries CRUD instance**: exposes the dictionary and list, filters, loading, and paging, plus a total-row count. The rest of that destructuring is not visible here. The file also imports `replayWebhookDelivery`, `listWebhookEvents`, `useAsyncAction`, `translate` and `getErrorMessage`.
 
 ## Relationships
-
-- **`WebhookCreate.vue`** – calls `createSubscription`, reads the returned secret for the reveal modal, then clears local state.
-- **`WebhookEdit.vue`** – binds `watchSubscription` for the record, calls `updateSubscription` for generic field edits.
-- **`WebhookTarget.vue`** – calls `createSecret`, `removeSecret`, `enableSubscription`, `disableSubscription`; reads `writingSubscription` to disable buttons.
-- **`WebhooksList.vue`** – drives `watchSubscriptionsSearch`, `subscriptionFilters`, pagination state.
-- **`WebhookDeliveries.vue`** – drives `watchDeliveriesSearch`, `deliveryFilters`, calls `updateTargetDelivery` (replay); uses `fetchAllSubscriptions`'s cached list to populate the subscription filter dropdown.
-- **`store.spec.ts`** – unit-tests the hand-written actions and cache behavior.
-- **`webhook-create-view.spec.ts` / `webhook-edit-view.spec.ts` / `webhook-target-confirm-once.spec.ts`** – component tests that mock or observe store interactions.
+- `src/modules/webhooks/index.ts` and the views (`src/modules/webhooks/views/WebhooksList.vue`, `WebhookCreate.vue`, `WebhookEdit.vue`, `WebhookTarget.vue`, `WebhookDeliveries.vue`) are the module's store consumers. `WebhookCreate.vue` is the one place the doc comments name explicitly: it shows the one-time secret modal from `createSubscription`'s return value.
+- `src/modules/webhooks/tests/store.spec.ts`, `webhook-create-view.spec.ts`, `webhook-edit-view.spec.ts` and `webhook-target-confirm-once.spec.ts` test the store and the views that use it.
+- It also imports from `@api` (the webhook endpoints and `WebhookSubscriptionSortItem`), `@api/schemas`, `@types`, `@/i18n`, and shared infrastructure modules for the session (the viewer id for write keys), the query client, sort-token parsing and error messages.
 
 ## Notes
-
-- **Secret scrubbing is intentional and load-bearing.** `createSubscription` and `createSecret` destructure out `secret`/`newSecret` before calling `editSubscriptionRecord`. The generic `createOne`/`updateOne` paths would cache the raw response, parking plaintext in store state indefinitely.
-- **`fetchAny` vs `fetchList`.** `fetchAllSubscriptions` (the `fetchList` alias) uses `MAX_PAGE_SIZE`, not `Infinity`—there is no unpaginated endpoint. Shops exceeding that ceiling will miss entries in the deliveries filter dropdown; this is a known, accepted trade-off.
-- **`WRITE_SETTINGS.forced: true`.** A keyed `fetchAny` without `forced` would be served from the query cache, so every write action must opt in.
-- **Replay is the one write action that uses the generic path.** `updateTargetDelivery` (backed by `replayWebhookDelivery`) returns a full replacement record with no secret, so `updateTarget` is safe and appropriate—no manual scrubbing needed.
-- **Detail pages resolve past page one.** `watchSubscription` (`watchOne`) fetches by id independently of the list's current page, so navigating to a record beyond the first page still works.
+- **Secrets must never be cached.** Create and rotate responses carry a plaintext secret. The generic `createOne`/`updateOne` would cache the raw response, so these actions are hand-written. The caller must not persist the returned secret beyond the reveal modal.
+- **Scrub inside the call.** The scrub-and-cache runs inside the function passed to `fetchAny`, not in a `.then` on its result. `fetchAny` widens its return to `| undefined` for the cached path, and the cache-free create call never takes that path.
+- **Viewer id in the write key.** It keeps an in-flight one-time secret from being shared with the next user's call.
+- **`staleTime: 0`.** A subscription's health (failure streak, auto-disable) changes through deliveries, not edits. Every open and list read therefore re-asks the API, which returns a 304 if nothing changed.
+- **Deliveries filter dropdown limit.** It is backed by `fetchAllSubscriptions`. A tenant with more subscriptions than the max page size will not see the rest there, and this is accepted as is.
+- The file's header comment points to a webhooks module doc for background.

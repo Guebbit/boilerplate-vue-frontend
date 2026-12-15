@@ -1,35 +1,30 @@
 ---
 source: src/modules/account/components/ProfileDeleteAccount.vue
-sha256: 7ec96798e10264f900df99d88ad3292b2195d733101969de42755622d0a36247
-signature: 7ec96798e10264f900df99d88ad3292b2195d733101969de42755622d0a36247
-generated_at: 2026-11-10T03:20:45.451072+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T10:08:48.129925+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/components/ProfileDeleteAccount.vue
 
 ## Purpose
-
-Single-action account-deletion trigger for the profile page. It chains a confirmation dialog → store request → redirect-with-notice, and surfaces failures as an in-place blocking alert next to the button rather than a toast.
+A self-contained card holding the profile page's "delete account" button. Clicking it asks for confirmation through the app's shared dialog, then requests account deletion from the profile store. The account is locked immediately and erased after a grace period. On success the local session is already gone, so the visitor is sent Home with a toast giving the erasure date. On failure the error is shown inline next to the button.
 
 ## Key elements
-
-- **`handleDeleteAccount`** — entry point wrapped in `singleFlight` (prevents double-fires). Opens the shared dialog, then calls `requestAccountDelete()` on success or reports the error via `useBlockingError`.
-- **`leaveWithNotice(schedule?)`** — after a successful deletion, navigates to the Home route and fires a toast (`profile-page.deletion-scheduled`) that includes the formatted `purgeAt` date.
-- **`useBlockingError`** (`deleteError`, `reportDeleteError`, `clearDeleteError`) — holds the failure message locally so the visitor sees it beside the button; cleared on the next attempt.
-- **`InlineErrorAlert`** — template-level component bound to `deleteError`; renders only when an error is present.
-- **Named component block** (`<script>` with `name: 'ProfileDeleteAccount'`) — provides a stable name for devtools and `<KeepAlive>` since `<script setup>` cannot set one.
+- **Named script block**: a separate `<script>` exporting `{ name: 'ProfileDeleteAccount' }`, because `<script setup>` cannot declare a component name. The name is used by devtools and `<KeepAlive>`.
+- **`handleDeleteAccount`**: the click handler, wrapped in `singleFlight`. It opens `useDialogStore().confirm(...)` with `profile-page.confirm-delete-account` and `color: 'error'`. If the visitor declines, it does nothing. If they accept, it clears any previous error and calls `requestAccountDelete()`, then `leaveWithNotice`, with failures going to `reportDeleteError`.
+- **`leaveWithNotice(schedule?)`**: pushes the `Home` route via `routerLinkI18n`, then calls `addMessage` with `profile-page.deletion-scheduled`. The date comes from `formatDeadline(schedule?.purgeAt)`.
+- **`useBlockingError()`**: supplies `deleteError`, `reportDeleteError` and `clearDeleteError`, the component's own blocked-state handling.
+- **Template**: a `v-card` (`data-test="profile-delete-account"`) containing an error-coloured tonal block `v-btn` and an `InlineErrorAlert` (`data-test="profile-delete-account-error"`) bound to `deleteError`.
 
 ## Relationships
-
-- **`src/modules/account/stores/profile.ts`** — calls `requestAccountDelete()` from `useAccountProfileStore`, which locks the account and schedules erasure server-side.
-- **`src/modules/account/views/Profile.vue`** — parent view that renders this component in the bottom grid alongside `ProfileSessions` and `ProfileAddresses`.
-- **`src/modules/account/tests/delete-account-panel.spec.ts`** — integration test covering the confirmation flow, success redirect, and error display.
-- **`src/modules/account/tests/confirm-once.spec.ts`** — verifies the confirmation-dialog interaction (accept/dismiss) before the store call fires.
+- **`src/modules/account/stores/profile.ts`**: provides `useAccountProfileStore().requestAccountDelete`, which locks the account, schedules erasure and ends the local session on success.
+- **`src/modules/account/views/Profile.vue`**: the page this card belongs to. The file's own comments describe it as one of the cards in the bottom grid, alongside `ProfileSessions` and the contributed panels.
+- **`src/modules/account/tests/delete-account-panel.spec.ts`** and **`src/modules/account/tests/confirm-once.spec.ts`**: the related specs in the dependency graph. The `data-test` attributes and the `singleFlight` confirm flow are the likely hooks for them.
+- **`src/modules/account/index.ts`**: the account module entry. The component file shows no direct interaction with it.
 
 ## Notes
-
-- **Self-wrapped card.** Unlike its sibling panels, this component renders its own `<v-card>` to visually separate the most destructive action from the read-only panels above.
-- **Blocking-error convention.** Failure is shown via `InlineErrorAlert` in-place, not a toast — consistent with `docs/theory/request-flow.md` for actions where the user has no other next step.
-- **`singleFlight` guard.** Prevents a rapid double-click from issuing two deletion requests; the wrapper resolves the first call before accepting further clicks.
-- **`purgeAt` is optional.** The API may or may not return a schedule; `leaveWithNotice` handles the undefined case gracefully via `schedule?.purgeAt`.
+- Failures are deliberately shown inline rather than as a toast. The confirmation dialog has already closed by the time the request answers, so the error appears next to the triggering button (see `docs/understand/request-flow.md`).
+- Success is the only case that uses a toast, and it is shown after the navigation to Home completes.
+- `singleFlight` guards the handler against repeated triggers.
+- The card wraps itself rather than sharing a card with other panels, which keeps the most destructive control visually separate.
+- Other imports: `useDialogStore` (`@/ui/dialog.ts`), `singleFlight`, `useBlockingError` and `formatDeadline` (`@/infrastructure/utils/`), `routerLinkI18n` (`@/i18n/router-link.ts`), `useNotificationsStore` (`@guebbit/vue-toolkit`) and `InlineErrorAlert` (`@/ui/molecules/`).

@@ -1,29 +1,26 @@
 ---
 source: scripts/fail-script.ts
-sha256: 595849b90e2319360fe87522ed5404462230b236655e474cdd7fe75e4c5cde1b
-signature: 0ce133414b05e25bbc74c74baae07dc251944ccfa567acdbc56c76809bda6ee9
-generated_at: 2026-11-10T02:41:28.256394+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b156b5263aabfd5fac59c4742e6b01e30c9af5fa5cf2cfc14fc13edc143a04b6
+context_sha256: e6b9f4c8f7f405cea06fdd37fca5e35a397b2923a0f72fb0bbc74ae56b30b0aa
+generated_at: 2026-12-14T09:42:04.724282+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/fail-script.ts
 
 ## Purpose
 
-A minimal, dependency-free exit handler for scripts that do not go through the shared `runScript` wrapper. It logs the rejection and sets a non-zero exit code. It lives in its own file with zero imports so that tooling (e.g. a docs generator) can pull it in without transitively loading the logger, config, or Mongoose the way `run-script.ts` does.
+A last-resort handler for a script's top-level promise. It reports that the script failed and sets a non-zero exit code. It has no imports, so a docs generator can use it without loading the logger, config, or Mongoose, which `<paired-backend>/scripts/run-script.ts` does load.
 
 ## Key elements
 
-- **`failScript(error: unknown): void`** — Logs `"Script failed."` followed by the error via `console.error`, then sets `process.exitCode = 1`. Intended to be used as `main().catch(failScript)`.
+- `failScript(error: unknown): void`: logs `'Script failed.'` plus the error with `console.error`, then sets `process.exitCode = 1`. It does not call `process.exit()` and does not rethrow.
 
 ## Relationships
 
-- **`scripts/contracts/generate-shared-rules.ts`** — Consumes `failScript` as the top-level rejection handler for its script entry point.
-- **`scripts/e2e/run-shards.ts`** — Consumes `failScript` as the top-level rejection handler for its script entry point.
-- **`scripts/mutation/run-tests.ts`** — Consumes `failScript` as the top-level rejection handler for its script entry point.
+The neighbors listed in the graph are `scripts/contracts/generate-shared-rules.ts`, `scripts/e2e/run-shards.ts`, `scripts/e2e/write-spec-seconds.ts` and `scripts/mutation/run-tests.ts`. They are the scripts that fit its documented use, `main().catch(failScript)`, for scripts that don't go through `runScript`. The file itself imports nothing and only exports `failScript`.
 
 ## Notes
 
-- Deliberately avoids `import` of any project module; keep it that way if you touch it, or the isolation guarantee stated in the doc comment breaks.
-- Sets `process.exitCode` rather than calling `process.exit()`, so pending I/O can flush before the process actually terminates.
-- Only logs to `stderr` via `console.error`; it does not use the project logger.
+- Setting `process.exitCode` instead of calling `process.exit()` lets pending output flush and the process end on its own.
+- It is meant for scripts that bypass `runScript`. Scripts using `runScript` get logging and config setup, which this file deliberately avoids.

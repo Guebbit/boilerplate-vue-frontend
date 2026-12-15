@@ -1,37 +1,49 @@
 ---
 source: src/modules/observability/types.ts
-sha256: 0018dadf8596db6e2bdd52bd8e78309b0e9a51be1db700a6c5435135c04ae277
-signature: b56d35d10e122202ce84b4d91d5eae45de9a0a270de1bdf40b06ef6ee089c377
-generated_at: 2026-11-10T04:56:44.665708+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5f7310c7a15915b837eab1d9b5a561a5f612d18accf2e862784d01e4c0069a79
+context_sha256: 8377281f2699e774c03fdbca0a75605757c1751443112c84858f7f8ae546a2a2
+generated_at: 2026-12-14T11:07:50.568771+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/types.ts
 
 ## Purpose
-
-Defines the view-layer type shapes for the observability domain—specifically the UI/composition types that the Admin dashboard and Realtime Playground assemble locally, plus the SSE feed-entry and connection-lifecycle types. It deliberately excludes contract types (e.g. `ObservabilityHealth`, `AuditEntryItem`) that live in `@types` (re-exported from the generated `@api` client), keeping this file scoped to what only the front-end layers need.
+View-layer types for the observability domain. It defines the shapes that the admin dashboard and the realtime playground assemble themselves, because no single endpoint returns them. These include the KPI card, the audit filter form state, the SSE feed entry, and the SSE connection lifecycle. Contract types (`ObservabilityHealth`, `AuditEntryItem`, etc.) come from `@types`, which re-exports the generated `@api` client types. Only UI and composition-specific types belong in this file.
 
 ## Key elements
-
-- **`AdminTabKey`** — Union (`'overview' | 'audit'`) identifying the two tabs in the Admin dashboard.
-- **`AdminKpiCard`** — Shape of a single KPI card (title, value, optional hint, optional status badge) used in the Overview tab.
-- **`AdminAuditFilters`** — Form-state shape for the Audit tab's filter bar (actor, action, outcome, since, target, ownOrder, pagination). Imports `ListAuditEntriesOutcome` from `@types` for the `outcome` field.
-- **`RealtimeMetricsEntry`** — Shape of one SSE event as rendered in the feed; includes a `kind` discriminator (`'snapshot' | 'update' | 'heartbeat'`) and the `ObservabilityMetricsPayload` (from `@types`).
-- **`RealtimeConnectionStatus`** — Five-state union (`'idle' | 'connecting' | 'open' | 'closed' | 'error'`) tracking the SSE lifecycle.
+- `AuditFlagParameter` – the type of the audit read's `flag` parameter. It resolves to the contract's `AuditFlag` union where a module adds a flag, and to `never` where none does (the parameter is then absent from the contract). It is derived by conditional inference on `ListAuditEntriesParams`.
+- `AdminTabKey` – `'overview' | 'audit'`, identifying the Admin dashboard tabs.
+- `AdminKpiCard` – a KPI card for the overview:
+  - `title`
+  - `value` (`string | number`, already formatted for display)
+  - optional `hint`
+  - optional `status` (`'ok' | 'warn' | 'error' | 'loading' | 'unknown'`), which drives the icon/colour. If omitted, no status badge is shown.
+- `AdminAuditFilters` – the audit filter form state:
+  - `actor`, `action`
+  - `outcome` (`ListAuditEntriesOutcome`)
+  - `since`/`until` ISO timestamp bounds
+  - `page` (1-based) and `pageSize`
+  - tenant-trail-only fields: `target`, `credential` (the API key's public name, `sk_` + 8), and `flag` (typed as `AuditFlagParameter`)
+- `RealtimeMetricsEntry` – one SSE event rendered as a feed entry:
+  - `id` (render key)
+  - `kind` (`'snapshot' | 'update' | 'heartbeat'`, the three named metrics events)
+  - `timestamp` (ISO, time received)
+  - `payload` (`ObservabilityMetricsPayload`)
+- `RealtimeConnectionStatus` – `'idle' | 'connecting' | 'open' | 'closed' | 'error'`.
 
 ## Relationships
-
-- **`src/modules/observability/views/Admin.vue`** — Consumes `AdminTabKey` to drive tab switching.
-- **`src/modules/observability/components/AdminOverviewTab.vue`** — Consumes `AdminKpiCard` to render KPI cards.
-- **`src/modules/observability/components/AdminAuditTab.vue`** — Consumes `AdminAuditFilters` as the local filter-form state.
-- **`src/modules/observability/composables/use-audit-trail.ts`** — Consumes `AdminAuditFilters` to build query parameters.
-- **`src/modules/observability/views/RealtimePlayground.vue`** — Consumes `RealtimeMetricsEntry` and `RealtimeConnectionStatus` to render the feed and connection indicator.
-- **`src/modules/observability/store.ts`** — Consumes `RealtimeConnectionStatus` (and/or `RealtimeMetricsEntry`) to track shared SSE state.
+- It imports only types from `@types` (`ListAuditEntriesOutcome`, `ListAuditEntriesParams`, `ObservabilityMetricsPayload`). It has no runtime code.
+- Its neighbors are the observability module's views, components, composable, store and index, which are the files that consume these types:
+  - `src/modules/observability/views/Admin.vue`
+  - `src/modules/observability/components/AdminOverviewTab.vue`
+  - `src/modules/observability/components/AdminAuditTab.vue`
+  - `src/modules/observability/composables/use-audit-trail.ts`
+  - `src/modules/observability/views/RealtimePlayground.vue`
+  - `src/modules/observability/store.ts`
+  - `src/modules/observability/index.ts`
+- The file itself does not show which neighbor uses which type.
 
 ## Notes
-
-- The file is types-only (`import type` / `export type` / `export interface`); it has no runtime code.
-- The split between this file and `@types` is intentional: add a type here only if it describes a **UI composition** concern (form state, render shape, local status) rather than a wire-format contract.
-- `AdminAuditFilters.target` and `AdminAuditFilters.ownOrder` are documented as "Shop trail only"—they are optional and should be ignored by non-shop contexts.
-- `AdminKpiCard.status` is optional; its absence means "no status badge," not an unknown state (use `'unknown'` explicitly for that).
+- The `target`, `credential` and `flag` fields in `AdminAuditFilters` apply to the tenant trail only.
+- Because `AuditFlagParameter` can be `never`, `AdminAuditFilters.flag` can effectively be unusable in a module where the contract defines no flag parameter.

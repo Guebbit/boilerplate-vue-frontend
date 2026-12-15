@@ -1,31 +1,38 @@
 ---
 source: src/app/components/AppLanguageSwitcher.vue
-sha256: 62570130306241e0af4622d7fd81fa66f3cccab0882e6d9cd9105a13b3819e0b
-signature: e996e5fe92b865b5c58a2a32876332932ec94b8ea481a8070eeb629f929d8f9a
-generated_at: 2026-11-10T02:49:30.596415+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e97f55165a9f26f840958c3f6fdc7673d96b09e07362916724ac932c4fa57a19
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T09:48:51.286686+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/components/AppLanguageSwitcher.vue
 
 ## Purpose
-
-Renders the language-switcher button and dropdown menu in the app bar. It delegates all language logic (available locales, active locale, label formatting, draft detection, and the switch action) to the shared `useLanguageSwitch` composable so that the phone drawer can present the same choices without duplicating state.
+App-bar language-switcher menu. It shows the current language as a button (globe icon plus the upper-cased locale code) and opens a dropdown listing the available languages. The switching logic and the choice labels live in `use-language-switch.ts`, which the phone drawer also uses for the same choices. This component only renders the menu.
 
 ## Key elements
-
-- **`focusFirstItemOnOpen()`** — WAI-ARIA APG menu-button fallback: after the menu finishes opening (`@after-enter`), moves keyboard focus to the first `[role="menuitem"]` inside the rendered `v-list`. Guards against the case where focus is already inside the list (e.g. arrow-key open).
-- **`menuOpen` (ref)** — Vuetify `v-menu` open/close state; also the gate for `focusFirstItemOnOpen`.
-- **`listElement` (ref)** — Component-instance ref pointing at the `v-list`; used to query its `$el` for the first menu item.
-- **Template** — A `v-btn` activator (hidden below `sm:` breakpoint) showing the current locale code, a draft-language cue, and an `aria-label` that includes both the visible text and the "Language" group label (WCAG 2.5.3). The dropdown is a `v-list` with `role="menu"`; each `v-list-item` carries `role="menuitem"`, its own `lang` attribute, `aria-current`, a check icon for the active locale, and an optional draft marker rendered in the *viewer's* locale (WCAG 3.1.2).
+- **`useI18n()` → `t`**: translates the labels this component owns (`navigation.label-language`, `navigation.label-language-current`, `navigation.label-language-current-draft`, `navigation.label-draft-language`).
+- **`useLanguageSwitch()`**: supplies `languages`, `locale`, `choiceLabel`, `isDraft` and `switchLanguage`.
+- **`menuOpen`**: a ref bound to `v-menu` with `v-model`. It tracks whether the menu is open.
+- **`listElement`**: a template ref to the `v-list`, used to find the first menu item.
+- **`focusFirstItemOnOpen`**: runs on `v-menu`'s `@after-enter`. Following the WAI-ARIA APG menu-button pattern, it focuses the first `[role="menuitem"]` after opening. It does nothing if the menu is no longer open, if the list's `$el` is not an `HTMLElement`, or if focus is already inside the list.
+- **Activator `v-btn`** (`data-test="language-switcher"`):
+  - It is hidden below the `sm` breakpoint (`hidden … sm:inline-flex`).
+  - Its `aria-label` contains the visible code. It uses the draft variant of the label when `isDraft(locale)` is true.
+  - When the current locale is a draft, it shows a draft cue (`data-test="language-draft-cue"`).
+- **`v-list` (`role="menu"`)**: one `v-list-item` (`role="menuitem"`) per language.
+  - Each item has `:lang` set to its locale.
+  - The active item gets `active` and `aria-current="true"`, plus a `Check` icon.
+  - Clicking an item calls `switchLanguage(sLocale)`.
+  - Items show `choiceLabel(sLocale)` and, for draft locales, a draft marker.
+  - Each item has `data-test="language-option-<locale>"`, and each draft marker has `data-test="language-draft-<locale>"`.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+No graph neighbors are listed for this file. In the file's own imports, it uses `vue-i18n` for its labels, `lucide-vue-next` for the `Languages` and `Check` icons, and Vuetify components (`v-menu`, `v-btn`, `v-list`, `v-list-item`). It also imports a language-switch composable that provides all language state and the switch action.
 
 ## Notes
-
-- The focus-management fallback is intentionally **not** shared with `AppNavMenu.vue`; the two menus are siblings with no common parent component, so each carries its own copy. The in-code comment cross-references the other for full reasoning.
-- The `aria-label` on the activator button is built as `"<Language label>: <CODE>"` so a voice-control user saying what they see ("EN") still matches the accessible name.
-- Draft-language markers appear in two places (button and list item) and always render in the *viewer's* current locale, while the surrounding list-item text renders in the *item's* locale (`:lang="sLocale"`).
-- The button is `hidden px-2 sm:inline-flex` — it is entirely absent on mobile where the phone drawer handles language switching.
+- The menu is deliberately a `role="menu"` of actions, not a listbox. Choosing an item switches the language and closes the menu.
+- The accessible name of the button includes its visible text (WCAG 2.5.3), so voice-control users can say what they see.
+- Each item carries its own `lang` (the item is in its own language). The draft marker uses the viewer's current `locale` as its `lang` (WCAG 3.1.2).
+- The comments say the menu-open guard and the focus fallback are duplicated in another nav menu component by design, because the two menus share no component to host one implementation.

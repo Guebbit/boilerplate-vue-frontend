@@ -1,32 +1,33 @@
 ---
 source: tsconfig.node.json
-sha256: 89848960d64a49a70b5f5525967c159ececaa42c44e576fdcf876ef57d3fd7ee
-signature: 89848960d64a49a70b5f5525967c159ececaa42c44e576fdcf876ef57d3fd7ee
-generated_at: 2026-11-10T08:33:22.333744+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:49:13.923107+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tsconfig.node.json
 
 ## Purpose
-
-A TypeScript project-reference config that type-checks the Node.js-side tooling and support files (build configs, scripts, e2e/lighthouse test helpers) against the Node 24 type definitions. It exists to isolate server/tooling code from the browser-facing `tsconfig.json`, allowing independent compilation settings (Bundler resolution, Node types) without polluting the app's type environment.
+TypeScript project configuration for Node-executed code in the repo: tool configs (Vite, Vitest, Orval, Knip, Cypress), scripts, and E2E/Lighthouse support tasks that run under Node rather than in the browser. It extends the shared Node 26 base config from the `@tsconfig/node26` package and is type-check only (`noEmit`).
 
 ## Key elements
-
-- **`extends: "@tsconfig/node24/tsconfig.json"`** — inherits Node 24 baseline compiler options (target, lib, strict flags).
-- **`include`** — explicit list of tooling and test-support files (config files for Vite, Vitest, Orval, Knip, Cypress, `scripts/**/*.ts`, a handful of UI/infra modules, and all e2e/lighthouse test support). Only these files are type-checked by this project.
-- **`composite: true` + `noEmit: true`** — marks this as a project reference (so other tsconfigs can depend on it) while suppressing JS output; the build is type-check-only.
-- **`tsBuildInfoFile`** — caches incremental build state in `node_modules/.tmp/` for faster repeated checks.
-- **`module: "ESNext"`, `moduleResolution: "Bundler"`** — lets the tooling files use ESM syntax while relying on the bundler (Vite) for resolution rather than Node's CJS/ESM lookup.
-- **`types: ["node"]`** — restricts global type augmentations to `@types/node` only, keeping browser globals out.
+- **`extends`**: `@tsconfig/node26/tsconfig.json` (from the `@tsconfig/node26` npm package) supplies the base compiler settings.
+- **`include`**: an explicit allowlist of Node-side files:
+  - Root configs: `vite.config.*`, `vitest.config.*`, `orval.config.*`, `knip.config.*`, `cypress.config.*`.
+  - `scripts/**/*.ts`.
+  - Shared UI and infrastructure files that config files import: `src/ui/vuetify/theme.ts`, `src/ui/vuetify/breakpoints.ts`, `src/infrastructure/http/contract-mismatch-text.ts`.
+  - E2E task helpers in `tests/support/e2e/`: `layout-task.ts`, `visual-task.ts`, `a11y-task.ts`, `touch-task.ts`, `spec-report.ts`, `admin-api-task.ts`.
+  - Lighthouse and scenario support: `tests/support/lighthouse/**/*.ts`, `tests/support/scenario-description.ts`, `tests/lighthouse/**/*.ts`.
+  - Per-module Node code: `src/modules/*/tests/lighthouse.ts`, `src/modules/*/tests/e2e/tasks.ts`, `src/modules/*/tests/node/**/*.ts`.
+- **`compilerOptions`**:
+  - `composite: true` and `noEmit: true`.
+  - `tsBuildInfoFile` is `./node_modules/.tmp/tsconfig.node.tsbuildinfo`.
+  - `module: ESNext` with `moduleResolution: Bundler`.
+  - `types: ["node"]`.
 
 ## Relationships
-
-- **`vitest.config.ts`** and **`vitest.config.mutation.ts`** — both fall under the `vitest.config.*` glob in this file's `include` array, so they are type-checked using this project's Node 24 / Bundler-resolution settings rather than the browser tsconfig.
+- `vitest.config.ts` and `vitest.config.mutation.ts` match the `vitest.config.*` include glob, so this project type-checks them.
+- `tsconfig.cypress.json` is a sibling config. The Node-side Cypress files (the `cypress.config.*` glob and the E2E task helpers in `tests/support/e2e/`) are included here rather than in the Cypress project.
 
 ## Notes
-
-- Despite `composite: true`, the `noEmit: true` setting means no `.js` files are ever produced; the "composite" flag is used purely to satisfy the project-references protocol so a parent or dependent tsconfig can list this as a `references` entry.
-- The `include` list is deliberately narrow and hand-maintained. Adding a new script or e2e helper that needs Node types requires adding it here; forgetting to do so will cause that file to fall under the browser tsconfig and likely produce `Cannot find module 'node:…'` errors.
-- `moduleResolution: "Bundler"` means extensionless relative imports work (Vite resolves them), but running any of these files directly under plain `node` will fail at runtime if the extension is omitted.
+- `composite: true` requires every file a source file imports to be covered by `include`. That is why individual `src/` and `tests/support/` files are listed. A new file imported by a config or task must be added here.
+- `types` is limited to `node`, so browser and Cypress globals are not available in these files.

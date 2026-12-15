@@ -1,34 +1,32 @@
 ---
 source: src/modules/webhooks/schemas.ts
-sha256: abe27d51e884390a3ea379eea14bcafc883ea4d956fe7c1bf5d49a2726b145f9
-signature: 22300e349b46fc257eb3b599744afa9d6b2bb11cd347bad35c67cb744dce840b
-generated_at: 2026-11-10T06:13:24.090013+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 913d23a5b4d3a71b52024970b3904ae1547f74f8fa309ecd744939c76c370434
+context_sha256: 57bf2ff3253da00f7af824c4e2cf27f8433ee56ebc7930439d9a01dc77b81a60
+generated_at: 2026-12-14T11:20:21.879501+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/schemas.ts
 
 ## Purpose
-
-Zod validation schemas for the webhook subscription form (create and edit). Error messages are i18n thunks resolved at parse time, and URL constraints (max length, `https://` pattern) are pulled from the generated API contract rather than re-declared.
+Zod validation schemas for the webhook subscription form. Error messages are i18n thunks (`error: () => translate(...)`), so they resolve when the schema is parsed rather than when it is defined. Length limits and the `https://` pattern come from the generated API contract (`@api/schemas`).
 
 ## Key elements
-
-- **`webhookUrlSchema`** (private) — `z.url` + `.max()` + `.regex()`; validates syntactic URL, enforces `https://` scheme, and caps length. Reuses `createWebhookSubscriptionBodyUrlMax` and `createWebhookSubscriptionBodyUrlRegExp` from `@api/schemas`.
-- **`webhookEventTypesSchema`** (private) — `z.array(z.string()).min(1)`; requires at least one event type.
-- **`webhookCreateSchema`** (exported) — object: `url` (required), `description` (optional, max length from contract), `eventTypes` (required). No `enabled` field.
-- **`webhookEditSchema`** (exported) — identical reference to `webhookCreateSchema`; the edit form validates the same fields.
+- `webhookCreateSchema` (exported): a `z.object` with these fields:
+  - `url`: required.
+  - `description`: optional string with a max length.
+  - `eventTypes`: required.
+- `webhookEditSchema` (exported): an alias of `webhookCreateSchema`, with the same fields.
+- `webhookUrlSchema` (module-private): `z.url()` plus a max length and a regex that enforces `https://`. Each rule has its own translated message (`url-invalid`, `url-too-long`, `url-must-be-https`).
+- `webhookEventTypesSchema` (module-private): `z.array(z.string())` with `.min(1)`. It uses the `event-types-required` message for both the type error and the minimum.
 
 ## Relationships
-
-- **`src/modules/webhooks/tests/schemas.spec.ts`** — unit-tests the validation rules and pass/fail cases for both exported schemas.
-- **`src/modules/webhooks/tests/schemas-i18n.spec.ts`** — verifies that error messages resolve through the i18n thunk to the correct localized strings.
-- **`src/modules/webhooks/views/WebhookCreate.vue`** — imports `webhookCreateSchema` to validate the create form before submission.
-- **`src/modules/webhooks/views/WebhookEdit.vue`** — imports `webhookEditSchema` to validate the edit form.
+- Imports `createWebhookSubscriptionBodyUrlMax`, `createWebhookSubscriptionBodyUrlRegExp` and `createWebhookSubscriptionBodyDescriptionMax` from `@api/schemas`. It imports `translate` from `@/i18n`.
+- `src/modules/webhooks/views/WebhookCreate.vue` and `src/modules/webhooks/views/WebhookEdit.vue` are the form views. They are the neighbors that use these schemas.
+- `src/modules/webhooks/tests/schemas.spec.ts` and `src/modules/webhooks/tests/schemas-i18n.spec.ts` test the schemas. The second spec's name suggests it covers the translated messages.
 
 ## Notes
-
-- All `error` values are **thunks** (`() => translate(…)`), not static strings. They are called at `.parse()` time, so the active locale at the moment of validation determines the message. Tests that assert error text must trigger a parse, not inspect the schema object.
-- `webhookEditSchema` is the *same object* as `webhookCreateSchema` (not a derived or extended schema). Mutating one would mutate the other.
-- `enabled` is deliberately absent from both schemas; toggling a subscription is a separate API action, not a form field.
-- The `https://` check uses the contract's bound regex (`createWebhookSubscriptionBodyUrlRegExp`), not a `.refine()`. If the contract changes the pattern, the form validation follows automatically.
+- The create and update bodies share one contract regex and max, so the `create`-named constants serve both schemas.
+- The `eventTypes` minimum of 1 is hard-coded inline, because the generated bodies have no bound constant for it.
+- There is no `enabled` field. Subscriptions are always created enabled, and enable/disable are separate actions.
+- The `https://` check is client-side only. The comments say the backend re-validates the URL against the resolved IP on every delivery.

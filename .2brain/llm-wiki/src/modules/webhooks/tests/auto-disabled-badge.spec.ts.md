@@ -1,38 +1,35 @@
 ---
 source: src/modules/webhooks/tests/auto-disabled-badge.spec.ts
-sha256: d07fa86404971be59d85c5810477a8660332c2cdae5156035c7d778396e08522
-signature: 08f66abe23ff700cc3993f0da2f3ffadd14b7d9a09d8b900ca8593444304ce01
-generated_at: 2026-11-10T06:14:00.216420+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d16e5f1e2fea201249fd68324fb9555d5c84fd34ff978dc3d75019fc1533ea40
+context_sha256: bef74060adc2122ed6a99c132fee0111b5776185d0a98d3f0bc83daa4abac154
+generated_at: 2026-12-14T11:20:56.213697+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/tests/auto-disabled-badge.spec.ts
 
 ## Purpose
-
-Vitest spec for the webhooks navigation badge (`composables/use-auto-disabled-badge.ts`). Verifies that the badge displays the total count of auto-disabled subscriptions (fetched passively with `pageSize=1`), renders nothing when the viewer lacks the `read:WebhookSubscription` ability, and clears on sign-out.
+Vitest unit spec for the webhooks nav badge (`src/modules/webhooks/composables/use-auto-disabled-badge.ts`). It checks that the badge shows the total of subscriptions the failure guard auto-disabled. It also checks that the badge is read passively, only for a session that may read subscriptions, and that it clears on sign-out.
 
 ## Key elements
-
-- **`wireBadge()`** — Locates the `WebhooksList` entry in `webhooksModule.navigation` and mounts its `badge` accessor via `mountBadge`, mirroring how the app shell consumes it.
-- **`signIn(can)`** — Seeds the Pinia session store with a stub viewer (`staff-1`) and a set of tenant ability rules, so tests can control permission state.
-- **MSW handler (`beforeEach`)** — Intercepts `GET */webhooks/subscriptions`, records the query params and the `Session-Passive` header into `asked[]`, and returns a canned `{ totalItems: total }` envelope.
-- **Three `it` blocks** under `describe('the webhooks badge')`:
-  - *Wears the total, asked passively* — asserts badge value equals `total`, exactly one request was made, `Session-Passive: true`, `autoDisabled=true`, `pageSize=1`.
-  - *Wears nothing without permission* — grants only `read:Order`; asserts badge is `undefined` and **zero** HTTP requests were made.
-  - *Wears nothing after sign-out* — signs in, reads the badge, then clears `accessToken`; asserts badge becomes `undefined`.
+- `wireModulesIntoCore()`: called at module load to register the modules before the tests run.
+- `asked` / `total`: module-level state reset in `beforeEach`. `asked` records each request to the list endpoint (query params and whether the `Session-Passive` header was `'true'`). `total` (default `2`) is the `totalItems` and `totalPages` the fake response returns.
+- `beforeEach`: sets a fresh Pinia, clears `queryClient`, and installs an MSW handler for `GET */webhooks/subscriptions`. The handler records the request and returns an empty `items` list with `meta` built from `total`.
+- `wireBadge()`: finds the `WebhooksList` entry in the webhooks module's `navigation` and mounts its `badge()` accessor with `mountBadge`, like the shell does.
+- `signIn(can)`: puts a stub viewer in the session store, calls `signInForTest()`, and sets tenant abilities to `can`.
+- Tests:
+  - With `['read', 'WebhookSubscription']`, the badge value equals `total`. Exactly one request is made, it is passive, and it carries `autoDisabled=true` and `pageSize=1`.
+  - With only `['read', 'Locale']`, the badge value is `toBeUndefined` (no value) and no request is made.
+  - After `signOutForTest()`, the badge value is again `toBeUndefined`.
 
 ## Relationships
-
-- **`src/modules/webhooks/module.ts`** — Imports `webhooksModule` to access the real navigation array and the badge function under test.
-- **`tests/support/unit/wire-modules.ts`** — Calls `wireModulesIntoCore()` once at module scope so the registry that `mountBadge` and the session store resolve against is populated.
-- **`tests/support/unit/badge-host.ts`** — Provides `mountBadge`, a minimal Vue mount harness that returns a reactive `result` ref for the badge's computed value.
-- **`tests/support/unit/msw-server.ts`** — Provides the shared MSW `server` instance imported by this spec; the spec registers a per-test route handler on it inside `beforeEach`.
-- **`tests/support/stub.ts`** — Provides `asStub` to cast a plain object to a `SessionViewer` type without a full mock.
+- `src/modules/webhooks/module.ts`: its default export (`webhooksModule`) supplies the `navigation` list, whose `WebhooksList` entry's `badge` accessor is the code under test.
+- `tests/support/unit/msw-server.ts`: provides the MSW `server` that gets the per-test handler.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore` sets up module wiring.
+- `tests/support/unit/badge-host.ts`: `mountBadge` runs the accessor in a host component and returns its `result`.
+- `tests/support/unit/fake-session.ts`: `signInForTest` and `signOutForTest` simulate session state.
+- `tests/support/stub.ts`: `asStub` casts the partial viewer object to `SessionViewer`.
 
 ## Notes
-
-- `wireModulesIntoCore()` runs at **module top level** (outside `beforeEach`), so the registry is wired once per file load rather than per test.
-- The MSW handler is registered inside `beforeEach` via a `.use()` call on the shared `server` instance, layering on top of any base routes and resetting between tests.
-- `queryClient.clear()` in `beforeEach` prevents cross-test contamination of TanStack Query caches.
-- The test asserts the badge requests `pageSize=1` with `items: []` in the response — the badge only needs `meta.totalItems`, not actual rows.
+- The badge is a single-row query (`pageSize=1`). The count comes from the response's `meta.totalItems`, not from `items`, which is always empty here.
+- The "may not read" test only asserts that no request was made, so the permission check has to happen before the fetch.

@@ -1,37 +1,47 @@
 ---
 source: scripts/mutation/check-baseline.ts
-sha256: 50af15ac4fa09d6d9f57f6d5fff52c8ab24e5bbdb38caa35bcf334bbdca7815a
-signature: 1ab324b37e62a2546d6b9f88671a04df711b71af5377ba011f3995348eedfccb
-generated_at: 2026-11-10T02:45:22.719948+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 35225ff3bc7ceaf643c63a26956a440b265d3a9a667cf70d3490ff096802e4cc
+context_sha256: 04bc6b0817d9512788363332c31c549ec9a2c3c148c4d5815ac9445ef18302d5
+generated_at: 2026-12-14T09:45:21.697872+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/mutation/check-baseline.ts
 
 ## Purpose
+CLI for the per-file mutation-testing ratchet. It reads the last Stryker run's JSON report and either checks it against the committed baseline file or, with `--update`, records improvements and new files. It does not run Stryker itself, so the check is cheap and a CI job can run the mutation step and the gate separately.
 
-CLI entry point for the per-file mutation-score ratchet. It reads the latest Stryker JSON report, compares each file's score against the committed `mutation-baseline.json`, and either gates the run (exit 1 on regression or unrecorded file) or records improvements/new files (`--update`). It deliberately does **not** invoke Stryker itself so a CI pipeline can split the expensive run and the cheap gate into separate steps.
+Invoked via `npm run test:mutation:check` (check) and `npm run test:mutation:baseline` (`--update`).
 
 ## Key elements
+This is a top-level script with no exports. Its flow:
 
-- **`--update` flag** – toggles between check-only mode (default) and record mode (writes the baseline).
-- **`readReport()` / `readBaseline()`** – load `reports/mutation/mutation.json` and `mutation-baseline.json` respectively (both from `./baseline`).
-- **`compareToBaseline(current, baseline)`** – returns a per-file array of verdicts: `held`, `improved`, `new`, `removed`, `regressed`.
-- **`missingFromReport(current, baseline)`** – identifies files present in the baseline but absent from the report (partial-run detection).
-- **`formatRegressions()` / `formatUnrecorded()`** – build human-readable failure messages; `formatUnrecorded` is suppressed under `--update`.
-- **`nextBaseline(current, baseline)`** – merges the two score maps, keeping the **higher** score per file so the ratchet never moves down.
-- **`writeBaseline()`** – persists the new baseline JSON.
-- **`MUTATION_BASELINE_PATH`** – constant holding the baseline file path, reused in log messages.
-- **Exit codes** – `0` pass, `1` regression or unrecorded file, `2` no report found (usage error).
+- **`update` flag**: `process.argv.includes('--update')`.
+- **Report loading**: `readReport()` yields the current per-file scores. If it throws, the script prints the message and exits 2.
+- **No baseline yet**:
+  - A plain check prints a notice and exits 0, writing nothing.
+  - `--update` writes the first baseline from `nextBaseline(current)` and exits 0.
+- **Partial-run guard**: with `--update`, if `missingFromReport` finds baseline files absent from the report, the script refuses to write and exits 1. It lists up to 5 of the missing files.
+- **Comparison and output**:
+  - `compareToBaseline` gives a verdict per file: `held`, `improved`, `new` or `removed`.
+  - Improved files and removed files are always printed, even on a passing run.
+  - New files are announced as "recorded" only under `--update`.
+- **Failure handling**:
+  - `formatRegressions` builds the text for files that fell below baseline.
+  - `formatUnrecorded` builds the text for files with no baseline entry. It is skipped under `--update`.
+  - If either text is non-empty, the script prints it to stderr and exits 1.
+- **Success path**: with `--update`, it writes `nextBaseline(current, baseline)`. It then prints a summary line of held, improved, new and removed counts, with 0 regressed.
 
 ## Relationships
-
-- **`scripts/mutation/baseline.ts`** – sole import source. All domain logic (reading/writing the report and baseline, comparison, formatting, the ratchet merge in `nextBaseline`) lives there; this file is a thin CLI orchestrator that drives the call sequence, prints output, and sets the exit code.
+All logic comes from `./baseline` (`scripts/mutation/baseline.ts`). This file imports `compareToBaseline`, `missingFromReport`, `formatRegressions`, `formatUnrecorded`, `nextBaseline`, `readBaseline`, `readReport`, `writeBaseline` and `MUTATION_BASELINE_PATH`. It handles only argument parsing, ordering, console output and exit codes.
 
 ## Notes
-
-- **Partial-report guard.** Under `--update`, if the report covers fewer files than the baseline, the script refuses to write (exit 1) to prevent silently dropping files from the ratchet.
-- **Ratchet only goes up.** `nextBaseline` keeps `max(baseline, current)` per file, so a regressed file retains its old (higher) score and keeps failing until fixed.
-- **Silent pass is a failure mode.** Improved and removed files are always printed, even on a passing run, so a no-op check is visually distinguishable from a real gate.
-- **New files.** In check mode a file with no baseline entry is treated as a failure (`formatUnrecorded`). Under `--update` it is recorded and the run succeeds.
-- **First-run bootstrap.** If no baseline file exists yet, the script writes one from the current report and exits 0, regardless of `--update`.
+- **Exit codes**:
+  - 0: fine, including a plain check with no baseline file.
+  - 1: a regression, a file with no baseline entry (without `--update`), or a refused partial update.
+  - 2: no report to read.
+- **First baseline is deliberate.** It is only written with `--update`. Otherwise a one-file `--mutate` run on a fresh clone could record a one-file baseline that every later full run fails against.
+- **Regressions under `--update`.** The script still rewrites the baseline but exits 1. `nextBaseline(current, baseline)` keeps the higher of the two scores, so a regressed file keeps its old baseline and stays failing until fixed.
+- **New files fail a plain check.** A file with no baseline entry fails until it is recorded with `--update`.
+- **Partial runs.** To re-baseline a narrower scope, run a full `npm run test:mutation` first, or deliberately delete the baseline file.
+- **Report source.** The report is written by the `json` reporter in `stryker.config.json`.

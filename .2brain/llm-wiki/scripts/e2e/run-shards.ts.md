@@ -1,54 +1,52 @@
 ---
 source: scripts/e2e/run-shards.ts
-sha256: 23db59c5fe701c03ab20892d9d6253ba89278de5ec153c3ce9e3b2a01d88f687
-signature: 66d6243a04b80235d7b7683f1b40429d25d203152b1dce4781467e3c7e0502e8
-generated_at: 2026-11-10T02:35:46.410955+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 4eea821315e4f80f919a5eae075c839d1cb3a5e062da12bb60013a1683cbbf56
+context_sha256: 36af030f55f53d4df45ddde951aa6f90779b4f20755c51a33a302afa3372283c
+generated_at: 2026-12-14T09:37:04.396745+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/e2e/run-shards.ts
 
 ## Purpose
-
-CLI orchestrator behind `npm run test:e2e`: discovers all functional and antibot Cypress specs, balances them into N shards (default 4) using a longest-processing-time heuristic weighted by measured spec durations, boots one demo backend per shard, and spawns a parallel `cypress run` per shard against a single `vite preview` (built) server. It exists to cut the ~13-minute sequential gate to roughly the duration of the longest single spec, while keeping the demo profile safe (each shard isolates its own in-memory Mongo) and refusing to run under the live profile where sharding would be destructive.
+Worker behind `npm run test:e2e`. It runs the Cypress e2e specs in parallel shards against one built (`vite preview`) bundle instead of a dev server, so shard count doesn't affect timing. Each shard gets its own demo backend with an in-memory Mongo, so shards can't reset each other's data. Specs are balanced across shards by measured durations to cut wall-clock time.
 
 ## Key elements
-
-- **`REPO_ROOT`** – Resolved two levels up from this file; base path for all spec globs.
-- **Live-profile guard** – Exits with code 2 if `CYPRESS_liveProfile === 'true'`, because `cy.restore()` would reset one shared database under every shard.
-- **`shardCount`** – Read from `E2E_SHARDS` env var (positive integer), defaults to 4.
-- **Spec discovery** – `globSync(FUNCTIONAL_SPEC_GLOBS, …)` keyed by full posix relative path (not basename, since every module ships its own `a11y.cy.ts`). Sorted for stable shard assignment. Fails loudly (exit 2) if the glob matches zero files.
-- **Duration resolution** – Merges `readSpecDurations()` (auto-appended by the `after:spec` hook) with the hand-written `SECONDS` table as a fallback; specs in neither are left for `weighSpecs` to schedule at the mean.
-- **`weighSpecs` / `balanceShards`** – LPT balancing into `shardCount` groups.
-- **Antibot shard** – Separately globbed via `ANTIBOT_SPEC_GLOBS`; appended as its own shard when specs exist, running with `ANTIBOT_BACKEND_ENV`.
-- **`E2E_SLICE` support** – `parseSliceRequest` + `liveShardFiles` let a CI matrix job run one slice of the same balanced split; `antibot` selects only the antibot shard. An empty selection exits 2.
-- **Spawn staggering** – Delays between shard spawns to avoid a cold-cache bundling race in Cypress (observed as `Unexpected end of input` / `cy.restore is not a function` on first run after a support-file edit).
-- **`runWatched`** – Spawns and monitors each shard's Cypress process.
-- **`judgeShard` / `countFinishedSpecs`** – Determines pass/fail verdict per shard after completion.
-- **`failScript`** – Forces a non-zero process exit on any shard failure.
-- **Flaky reporting** – `resetFlakyReport` before the run, `printFlakyReport` after.
+- **`REPO_ROOT`**: the repo root, resolved two levels up from this file. A single `..` would match no specs.
+- **`.env` loading**: calls `process.loadEnvFile()` and ignores a missing file, since CI has none.
+- **Live-profile guard**: exits with code 2 if `CYPRESS_liveProfile === 'true'`. Live uses one real shared database, so `test:e2e:live` stays sequential.
+- **`positiveInteger` / `shardCount`**: `E2E_SHARDS` parsed as a positive integer, defaulting to 4.
+- **`specs`**: functional specs found by globbing `FUNCTIONAL_SPEC_GLOBS`. Paths are converted to posix separators, sorted, and keyed by full relative path, not basename.
+- **Duration resolution**: `resolveSpecSeconds` returns measured seconds and a list of unmeasured specs. A warning is printed for the unmeasured ones, and they are weighed at the mean.
+- **Empty-suite guard**: exits with code 2 if no specs are found, so the gate can't go green having run nothing.
+- **`weighted` / `shards` / `functionalShards`**: `weighSpecs` then `balanceShards` (longest-first onto the least-loaded shard), keeping only non-empty shards.
+- **`antibotSpecs`**: specs matched by `ANTIBOT_SPEC_GLOBS`. They run as one extra shard against a backend with the human-challenge provider on.
+- **`sliceRequest` / `sliceShard`**: `E2E_SLICE=<i>/<N>` or `antibot` makes this process run only one slice, as a single local shard, for a CI matrix job. `sliceShard` uses `liveShardFiles` and sums the weights to get its predicted load.
+- **`ownedFunctionalShards` / `active`**: the shards this process actually runs. Exits with code 2 if none are selected or any is empty.
+- **Summary log**: prints the spec and shard counts, the predicted wall-clock time, and the sequential estimate.
+- **Cold-cache stagger**: a comment explains that each shard waits behind the previous one before spawning Cypress. Concurrent cold-cache bundling was observed to cause load-time failures. The rest of that logic is beyond the visible portion.
 
 ## Relationships
-
-- **`scripts/e2e/cypress-spec-globs.ts`** – Source of `FUNCTIONAL_SPEC_GLOBS` and `ANTIBOT_SPEC_GLOBS`; determines which files are discovered.
-- **`scripts/e2e/shard-balancer.ts`** – Provides `SECONDS` (baseline durations), `weighSpecs`, and `balanceShards` used to partition the spec list.
-- **`scripts/e2e/spec-durations.ts`** – Supplies `readSpecDurations()` (measured durations auto-recorded by the Cypress `after:spec` hook).
-- **`scripts/e2e/shard-process.ts`** – Provides `runWatched` to spawn and supervise each shard's `cypress run` child process.
-- **`scripts/e2e/shard-verdict.ts`** – Provides `countFinishedSpecs` and `judgeShard` to evaluate results per shard.
-- **`scripts/e2e/live-shard.ts`** – Provides `parseSliceRequest` and `liveShardFiles` for CI slice partitioning (`E2E_SLICE=i/N`).
-- **`scripts/e2e/antibot-backend.ts`** – Provides `ANTIBOT_BACKEND_ENV` applied when booting the antibot shard's backend.
-- **`scripts/e2e/webhook-sink.ts`** – Provides `SHARD_SINK_PORT_BASE` and `sinkUrlForPort` for per-shard webhook endpoint assignment.
-- **`scripts/e2e/flaky-report.ts`** – Provides `resetFlakyReport` / `printFlakyReport` for before/after reporting.
-- **`scripts/pairing/paired-backend-path.ts`** – Provides `resolveBackendDemoCommand` and `resolveBackendDemoShardLimit` to locate and launch the paired demo backend.
-- **`scripts/demo/scratch-directory.ts`** – Provides `createDemoScratchDirectory` / `removeDemoScratchDirectory` for per-shard temp directories.
-- **`scripts/fail-script.ts`** – Provides `failScript` to exit non-zero on failure.
+- `scripts/e2e/cypress-spec-globs.ts` supplies `FUNCTIONAL_SPEC_GLOBS` and `ANTIBOT_SPEC_GLOBS`. `tests/unit/scripts/e2e/cypress-spec-globs.spec.ts` is its unit test.
+- `scripts/e2e/shard-balancer.ts` supplies `weighSpecs` and `balanceShards`.
+- `scripts/e2e/spec-durations.ts` supplies `resolveSpecSeconds`. Its report is appended to by a Cypress `after:spec` hook on every run, so the numbers improve over time.
+- `scripts/e2e/live-shard.ts` supplies `liveShardFiles` and `parseSliceRequest`. It uses the same split as the nightly live matrix.
+- `scripts/pairing/paired-backend-path.ts` supplies `resolveBackendDemoCommand` and `resolveBackendDemoShardLimit`, used to boot the paired repo's demo backend.
+- `scripts/demo/scratch-directory.ts` supplies `createDemoScratchDirectory` and `removeDemoScratchDirectory`.
+- `scripts/e2e/ports.ts` supplies `appOriginEnvironment`, `shardBackendPortBase` and `shardSinkPortBase`.
+- `scripts/e2e/webhook-sink.ts` supplies `sinkUrlForPort`.
+- `scripts/e2e/antibot-backend.ts` supplies `ANTIBOT_BACKEND_ENV`.
+- `scripts/e2e/shard-process.ts` supplies `runWatched`.
+- `scripts/e2e/shard-verdict.ts` supplies `countFinishedSpecs` and `judgeShard`.
+- `scripts/e2e/flaky-report.ts` supplies `printFlakyReport` and `resetFlakyReport`.
+- `scripts/fail-script.ts` supplies `failScript`.
+- All of these are imported at the top of the file. The visible portion doesn't show how most of them are used. This applies to the backend, scratch-directory, port, sink, process, verdict, flaky-report and `failScript` helpers.
+- `src/infrastructure/utils/logger.ts` is a graph neighbor, but no use of it is visible in the shown portion.
 
 ## Notes
-
-- **Built bundle, not dev server.** The script explicitly targets `vite preview` output, not `vite dev`. Four concurrent browsers on a dev server trigger on-demand compilation that lands inside Cypress timeouts, producing spurious flakes. This is the single most important operational constraint.
-- **Spec key is the full relative path, not the basename.** Every module ships its own `a11y.cy.ts`; keying by basename would apply one module's measured duration to all of them.
-- **Zero-spec guard is deliberate.** A broken `REPO_ROOT` or a glob that matches nothing would otherwise let every shard "pass" having run nothing, turning a broken CI gate green. The script exits 2 instead.
-- **Live profile is structurally unsafe for sharding**, not merely discouraged. The guard is a hard `process.exit(2)`, not a warning.
-- **`E2E_SLICE` must produce a non-empty shard** or the run exits 2 — same silent-green defense.
-- **Durations self-improve.** Each `cypress run` appends measured times via the `after:spec` hook; the `SECONDS` table is only a cold-start fallback.
-- **Antibot shard is conditional.** If no spec matches `ANTIBOT_SPEC_GLOBS`, no extra backend is booted and no antibot shard appears in the plan.
+- Wall-clock can't drop below the longest single spec, whatever the shard count.
+- Weights come from measured durations, not file size. A spec whose cases are all `cy.skipUnlessLive()` is nearly free under the demo profile.
+- Each shard's Cypress carries `CYPRESS_apiUrl`, which the page picks up as a runtime `__E2E_API_URL` override.
+- The warning for unmeasured specs suggests refreshing the recorded seconds with `npm run e2e:spec-seconds -- --mode <jwt|cookie> <file>`.
+- The script runs top-level code with no exported API. All guards call `process.exit(2)`.
+- CI runners have 4 vCPUs, so CI uses one `E2E_SLICE` per runner.

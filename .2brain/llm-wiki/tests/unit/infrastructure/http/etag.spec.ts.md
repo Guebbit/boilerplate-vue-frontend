@@ -1,35 +1,46 @@
 ---
 source: tests/unit/infrastructure/http/etag.spec.ts
-sha256: d03c6984dec320a7f9cb73a4d77d902f6907e543cd24076a5780be92547f7635
-signature: 17871bcafcf2e37030a35c35bd0e858b3178b12ab0e81a18758d8714e6fe502c
-generated_at: 2026-11-10T07:56:31.754584+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:18:42.259509+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/etag.spec.ts
 
 ## Purpose
-
-Unit-test suite for the ETag tracking module (`@/infrastructure/http/etag.ts`). Verifies the full conditional-write lifecycle: capturing an `ETag` from a response, replaying it as `If-Match` on subsequent write requests, evicting stale tags, and the boundary conditions (which methods participate, which URLs map to the same resource, caller override, and global reset).
+Vitest unit tests for the `etag.ts` module under `src/infrastructure/http/`, imported as `@/infrastructure/http/etag.ts`. That module is the client half of conditional writes. It remembers the `ETag` that a read or write returned, sends it back as `If-Match` on later writes to the same resource, and forgets it when a response without a tag makes it stale. The tests guard against two failures: a write that omits the guard (lost update) and a write that sends a tag certain to be refused (an unwanted 412).
 
 ## Key elements
+- `answered(method, url, etag?, location?)`: builds a stubbed `AxiosResponse` with `config.method`/`config.url` and optional `etag` and `content-location` headers.
+- `outgoing(method, url, headers?)`: builds a stubbed `InternalAxiosRequestConfig` with real `AxiosHeaders`, so `has`/`set`/`get` behave as in production.
+- `ifMatchOf(config)`: reads the `If-Match` header from a request config.
+- `beforeEach(clearEtags)`: resets the tag store before each test.
+- Tested exports: `forgetEtag`, `knownEtag`, `onEtagResponse`, `onEtagRequest`, `clearEtags`.
 
-- **`answered(method, url, etag?)`** – local helper; builds a minimal `AxiosResponse` stub via `asStub` so interceptor logic can be exercised without a live HTTP call.
-- **`outgoing(method, url, headers?)`** – local helper; builds an `InternalAxiosRequestConfig` stub with a real `AxiosHeaders` instance so header access behaves exactly as in production.
-- **`ifMatchOf(config)`** – convenience reader: extracts the `If-Match` header from a request config.
-- **`describe('onEtagResponse')`** – covers tag capture on reads, tag replacement on writes, `/hard`-suffix aliasing, ignoring tag-less responses, eviction on action/delete responses, path-prefix disambiguation (`/o1` vs `/o10`), and the "observe-only" contract (returns the response unchanged).
-- **`describe('onEtagRequest')`** – covers `If-Match` injection on PUT/PATCH/DELETE (case-insensitive verb matching), absence on GET/POST, absence when no tag is known, preservation of a caller-supplied `If-Match`, absolute-URL path matching, and the `/hard`-suffix write case.
-- **`describe('clearEtags')`** – confirms the store is fully emptied so no tag leaks across users/sessions.
-- **`beforeEach(clearEtags)`** – resets module-level state before every test.
+Behaviors covered, by group:
+- **`forgetEtag`**: drops one resource's tag and leaves the others.
+- **`onEtagResponse`**:
+  - Stores a tag keyed by the resource path with the query stripped.
+  - A PATCH response replaces the stored tag.
+  - Returns the same response object untouched.
+  - Ignores a read with no tag.
+  - A tagless action (POST), or a DELETE, on a held resource drops that resource's tag. Matching is by path prefix at a segment boundary, so `/orders/o10` survives an action on `/orders/o1/...`.
+  - An action response's tag is ignored unless `Content-Location` names a record already held. In that case the new tag is kept. An absolute `Content-Location` is read by its path.
+  - An action that returns a `Content-Location` but no tag drops the held tag.
+  - A PUT or DELETE never takes a tag from `Content-Location`, and the held tag is dropped.
+- **Tagless writes that move a held record** (`it.each`: address PUTs, payment, notes, secret DELETE, account sub-action): each drops the tag. The next PATCH then goes out without `If-Match`, and a fresh GET restores it.
+- **`onEtagRequest`**:
+  - Sends the known tag as `If-Match` on `put`/`patch`, case-insensitive.
+  - Sends nothing on DELETE, GET, or POST.
+  - Sends nothing for an unknown resource.
+  - Keeps an `If-Match` the caller already set.
+  - Matches an absolute request URL by its path.
+- **`clearEtags`**: empties the store, so the next person on the same browser inherits no tags.
 
 ## Relationships
-
-- **`tests/support/stub.ts`** — supplies `asStub`, which wraps a plain object in a read-only stub. Used here to construct the `AxiosResponse` and `InternalAxiosRequestConfig` fixtures without instantiating full axios classes, keeping the test setup lightweight while remaining structurally compatible with the interceptor code under test.
+- Uses `asStub` from `tests/support/stub.ts` to cast partial objects to `AxiosResponse` and `InternalAxiosRequestConfig`.
+- Exercises the `etag.ts` module under test, which is not a graph neighbor of this file.
+- Uses `axios` only for the `AxiosHeaders` class and the types.
 
 ## Notes
-
-- The module under test is **stateful** (an in-memory map keyed by resource path). The `beforeEach(clearEtags)` line is essential; omitting it causes cross-test leakage.
-- `/products/p1/hard` is intentionally treated as the **same resource** as `/products/p1` for both read and write sides. This is a domain convention, not a URL-normalisation accident.
-- Tags are only **recorded** from read-style responses (GET, PATCH) and only **sent** on write-style requests (PUT, PATCH, DELETE). POST responses are never consulted for a tag, even if they carry an `ETag` header.
-- A caller-provided `If-Match` always **wins** over the module's stored tag; the module never overrides an explicit header.
-- URL matching is by **path only**: query strings are stripped on the response side, and absolute URLs are reduced to their path on the request side.
+- The tag store is module-global state, so the `clearEtags` reset in `beforeEach` is what keeps tests independent.
+- The tagless-write group's comment says the store re-reads the record after such a write, and that a plain GET then supplies the new tag.

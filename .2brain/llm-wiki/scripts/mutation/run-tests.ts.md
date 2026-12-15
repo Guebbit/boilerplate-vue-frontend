@@ -1,38 +1,43 @@
 ---
 source: scripts/mutation/run-tests.ts
-sha256: 7d6beaae6917b8f6be98d22abe2ee2ea2cdeb561ee1813fc776e96e530e0c3dc
-signature: 1ecdf4eb75d5f04506e51d132f0b4f5ce2347951790baa17751f1e008b372dc9
-generated_at: 2026-11-10T02:46:10.185350+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d299bbe3d75763dd5a5921e28a79f5c512419873d4d4f2805443cf87d1837d17
+context_sha256: ac39acb4d826560c5cebfc3644538dfa8806eed2ee49140391825222feecbd85
+generated_at: 2026-12-14T09:46:01.310609+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/mutation/run-tests.ts
 
 ## Purpose
-
-Wrapper around `stryker run` (invoked via `npm run test:mutation`) that handles four things a static `stryker.config.json` cannot: deriving machine-appropriate concurrency and heap from `.env`, clearing Stryker's sandbox directory before each run, aborting early when an OOM-restart loop is detected, and preserving a full mutation report when only a subset of files is mutated.
+Wrapper behind `npm run test:mutation` that launches Stryker (`npx stryker run`) instead of calling it bare. It adds four things a JSON config can't do: machine-specific settings from `.env`, clearing leftover sandboxes, aborting an out-of-memory restart loop early, and keeping the mutation report whole after partial (`--mutate`) runs.
 
 ## Key elements
-
-- **`main()`** — Entry point. Removes `.stryker-tmp/`, spawns `npx stryker run …`, streams stdout (counting OOM restarts), and on exit either aborts, calls `keepReportWhole()`, and mirrors Stryker's exit code.
-- **`resolveConcurrency()`** — Returns `STRYKER_CONCURRENCY` if set; otherwise computes `min(CPUs − 1, free-RAM / STRYKER_WORKER_PEAK_MB_ESTIMATE)`, floored at 1.
-- **`keepReportWhole()`** — When the run was partial (`--mutate`/`-m` present) and the report's mtime changed, merges the new report over the previous one via `overlayReport` and re-renders `index.html`.
-- **`positiveInteger()`** — Parses an env-var value into a positive int or returns `undefined`.
-- **`STRYKER_WORKER_PEAK_MB_ESTIMATE` (2500)** — Per-worker RSS estimate used in the RAM cap; explicitly an estimate, not a measurement.
-- **`OOM_LIMIT` / `OOM_WINDOW_MS`** — 6 restarts within 10 minutes triggers a `SIGTERM` abort with a diagnostic message.
-- **`childEnvironment`** — Forwards `--max-old-space-size` into `NODE_OPTIONS` when `STRYKER_WORKER_HEAP_MB` is set.
-- **`passthrough` / `strykerArguments`** — CLI args after the script name; `--concurrency` is injected only if the caller didn't supply one.
+- `REPO_ROOT` / `SANDBOX_ROOT`: the repo root (two levels above the file) and `.stryker-tmp/`, Stryker's per-run project copy.
+- `process.loadEnvFile()`: loads `.env` into `process.env`. A missing file is ignored, which is the normal case in CI.
+- `positiveInteger`: parses an env value to a positive integer, or returns `undefined`.
+- `resolveConcurrency()`: returns `STRYKER_CONCURRENCY` if set. Otherwise it returns `max(1, min(CPUs − 1, (totalRAM − OS_RESERVE_MB) / STRYKER_WORKER_PEAK_MB_ESTIMATE))`.
+- `STRYKER_WORKER_PEAK_MB_ESTIMATE` (2500) and `OS_RESERVE_MB` (2048): inputs to the RAM cap. The 2500 figure is an estimate, not a measurement.
+- `heapMb` / `childEnvironment`: `STRYKER_WORKER_HEAP_MB` is appended to `NODE_OPTIONS` as `--max-old-space-size`. When unset, Node's default applies.
+- `strykerArguments`: `run`, then a computed `--concurrency` (only if the caller didn't pass one), then all passthrough CLI args.
+- `partial` / `previous`: detect `--mutate`, `-m` or `--mutate=`. For such runs they snapshot the existing report and its mtime.
+- `keepReportWhole()`: if Stryker wrote a new report, merges it over the previous one with `overlayReport`, writes the JSON, and redraws `index.html` with `renderHtml`.
+- `OOM_LIMIT` (6) / `OOM_WINDOW_MS` (10 min): the abort thresholds.
+- `main()`:
+  - Removes `.stryker-tmp`.
+  - Logs the chosen concurrency and heap.
+  - Spawns Stryker with stdout piped, forwarded unchanged, and scanned for `ran out of memory`.
+  - If the limit is hit inside the window, prints a diagnostic and sends SIGTERM.
+  - On exit, mirrors Stryker's exit code, or exits 1 after an OOM abort.
 
 ## Relationships
-
-- **`scripts/mutation/baseline.ts`** — Exports `MUTATION_REPORT_PATH`, which this file uses to construct the absolute path to the Stryker JSON report and the adjacent HTML page it reads and writes.
-- **`scripts/mutation/overlay.ts`** — Exports `overlayReport` (merges a partial Stryker report into a previous full one), `renderHtml` (re-renders the HTML page from merged data), and the `StrykerReport` type. All three are called by `keepReportWhole()`.
-- **`scripts/fail-script.ts`** — Exports `failScript`, used as the `.catch()` handler on `main()` to produce a clean non-zero exit with a message.
+- `./baseline`: supplies `MUTATION_REPORT_PATH`, the location of the report that is read, overlaid and rewritten.
+- `./overlay`: supplies `overlayReport`, `renderHtml` and the `StrykerReport` type, which implement the partial-run merge.
+- `../fail-script`: `failScript` is the rejection handler for `main()`.
 
 ## Notes
-
-- Uses `import.meta.dirname` (ESM / Node ≥ 20.11) rather than `__dirname`; the file is at `scripts/mutation/`, so REPO_ROOT is two levels up.
-- `process.loadEnvFile()` (built-in, not dotenv) loads `.env`; CI has no `.env` and that is the expected case — the `try/catch` swallows the error silently.
-- The OOM counter matches the literal string `ran out of memory` in Stryker's stdout. A single restart is tolerated; the guard fires only at ≥ 6 within the window.
-- `STRYKER_WORKER_PEAK_MB_ESTIMATE` is a guess sized above Stryker's own 2048 MB default. The comment directs re-measurement with `npx stryker run --mutate <file> --concurrency 1` if OOM restarts ever appear.
-- This file is intentionally a sibling (same shape, different bytes) to the backend repo's equivalent script; it cleans a different scratch root because the backend runner starts an in-memory MongoDB while this one does not.
+- An explicit `--concurrency` flag overrides the environment and the computed value. This keeps the CI workflow's `--concurrency 3` authoritative.
+- The OOM guard only counts restarts in the first 10 minutes. After that window it never triggers.
+- Only stdout is piped. The `ran out of memory` text is counted per chunk, so it is only seen if Stryker prints it to stdout.
+- A run aborted for OOM skips `keepReportWhole()`.
+- The guard is precautionary. Per the comments, this repo hasn't hit the loop, and the main risk would be enabling vitest's `typecheck` option.
+- The backend has a similar but not identical wrapper at the same path. It cleans a different scratch root and has its own OOM hint and CommonJS `__dirname`.

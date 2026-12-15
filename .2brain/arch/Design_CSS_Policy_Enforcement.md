@@ -1,0 +1,452 @@
+---
+tags:
+  - 2brain
+  - 2brain/arch
+  - project/target-repo
+type: architecture
+component: Design_CSS_Policy_Enforcement
+---
+
+```mermaid
+graph LR
+    CSS_Source_Collection_Invasive_CSS_Scanner_Core["CSS Source Collection & Invasive-CSS Scanner Core"]
+    UI_Interaction_Composables_Dialog_Store["UI Interaction Composables & Dialog Store"]
+    Design_Policy_Data_Lighthouse_Audit_Environment["Design Policy Data & Lighthouse Audit Environment"]
+    CSS_Source_Collection_Invasive_CSS_Scanner_Core -- "Inspects the UI surface as its static-analysis corpus (SFC templates/styles + shipped scripts)" --> UI_Interaction_Composables_Dialog_Store
+    CSS_Source_Collection_Invasive_CSS_Scanner_Core -- "Consumes the shared design policy to parameterize its checks" --> Design_Policy_Data_Lighthouse_Audit_Environment
+    Design_Policy_Data_Lighthouse_Audit_Environment -- "Derives policy knobs from the live Vuetify theme (theme is the upstream source)" --> UI_Interaction_Composables_Dialog_Store
+```
+
+## Details
+
+The design-system rule engine that owns the single source of truth for what a template, SFC <style> block, or main.css rule may contain: the theme-colour name set derived from the live Vuetify theme, the restricted/ambiguous utility-class lists, the severity table, and the CSS source collector that feeds every CSS-aware check. It is consumed by the custom ESLint design rules, the invasive-CSS scanner, and the Lighthouse/audit environment, so that a single policy change propagates to editor, CI, and the cross-cutting design specs.
+
+### CSS Source Collection & Invasive-CSS Scanner Core
+The collection-and-scan heart of the subsystem. It gathers every CSS source the app ships (the main.css entry, each SFC <style> block, and the index.html splash) with per-source line provenance so PostCSS nodes map back to real file lines, then feeds that corpus into the invasive-CSS scanner (scanApp/CHECKS) and the theme-token ESLint rule. The scanner's findings are rendered by the report CLI (human or --json) and gated by the css-invasiveness cross-cutting spec.
+
+**Related Classes/Methods**:
+
+- `scripts.css-sources.cssSources`:77-80
+- `scripts.audit.css-invasive.scan.scanApp`:1086-1098
+- `scripts.audit.css-invasive.report.print`:39-52
+
+**Source Files:**
+
+- `scripts/audit/css-invasive/report.ts`
+  - `scripts.audit.css-invasive.report.countsByCheck.counts.map() callback` (L18-L18) - Function
+  - `scripts.audit.css-invasive.report.countsByCheck.counts` (L18-L21) - Class
+  - `scripts.audit.css-invasive.report.print` (L39-L52) - Class
+  - `scripts.audit.css-invasive.report.print.findings.map() callback` (L47-L47) - Function
+  - `scripts.audit.css-invasive.report.then() callback` (L55-L57) - Function
+  - `scripts.audit.css-invasive.report.catch() callback` (L58-L63) - Function
+- `scripts/audit/css-invasive/scan.ts`
+  - `scripts.audit.css-invasive.scan.CheckInfo` (L41-L46) - Interface
+  - `scripts.audit.css-invasive.scan.CssFinding` (L114-L127) - Interface
+  - `scripts.audit.css-invasive.scan.RawHit` (L132-L135) - Interface
+  - `scripts.audit.css-invasive.scan.Allowance` (L140-L153) - Interface
+  - `scripts.audit.css-invasive.scan.Scan` (L156-L161) - Interface
+  - `scripts.audit.css-invasive.scan.compoundsOf.compounds.compounds.filter() callback` (L231-L231) - Function
+  - `scripts.audit.css-invasive.scan.isBareElement` (L235-L237) - Class
+  - `scripts.audit.css-invasive.scan.isBareElement.compound.some() callback` (L236-L236) - Function
+  - `scripts.audit.css-invasive.scan.isBareElement.compound.every() callback` (L237-L237) - Function
+  - `scripts.audit.css-invasive.scan.deepReachesElement` (L243-L248) - Class
+  - `scripts.audit.css-invasive.scan.deepReachesElement.deeps.some() callback` (L244-L247) - Function
+  - `scripts.audit.css-invasive.scan.deepReachesElement.deeps.some() callback.deep.nodes.some() callback` (L245-L246) - Function
+  - `scripts.audit.css-invasive.scan.deepReachesElement.deeps.some() callback.deep.nodes.some() callback.compounds.some() callback` (L246-L246) - Function
+  - `scripts.audit.css-invasive.scan.classesOf` (L251-L257) - Class
+  - `scripts.audit.css-invasive.scan.classesOf.selector.walkClasses() callback` (L253-L255) - Function
+  - `scripts.audit.css-invasive.scan.usesDeep` (L260-L267) - Class
+  - `scripts.audit.css-invasive.scan.usesDeep.selector.walk() callback` (L262-L265) - Function
+  - `scripts.audit.css-invasive.scan.RuleContext` (L272-L277) - Interface
+  - `scripts.audit.css-invasive.scan.declarationsOf` (L287-L288) - Class
+  - `scripts.audit.css-invasive.scan.declarationsOf.rule.nodes.filter() callback` (L288-L288) - Function
+  - `scripts.audit.css-invasive.scan.RULE_CHECKS` (L313-L370) - Class
+  - `scripts.audit.css-invasive.scan.<function>.selectors.filter() callback` (L319-L321) - Function
+  - `scripts.audit.css-invasive.scan.<function>.selectors.filter() callback.some() callback` (L320-L320) - Function
+  - `scripts.audit.css-invasive.scan.RULE_CHECKS.<function>.selectors.filter() callback` (L341-L341) - Function
+  - `scripts.audit.css-invasive.scan.RULE_CHECKS.<function>.selectors.filter() callback.some() callback` (L341-L341) - Function
+  - `scripts.audit.css-invasive.scan.RULE_CHECKS.<function>` (L363-L368) - Function
+  - `scripts.audit.css-invasive.scan.RULE_CHECKS.<function>.filter() callback` (L365-L366) - Function
+  - `scripts.audit.css-invasive.scan.RULE_CHECKS.<function>.filter() callback.KNOBS.disallowedUnits.some() callback` (L366-L366) - Function
+  - `scripts.audit.css-invasive.scan.RULE_CHECKS.<function>.map() callback` (L368-L368) - Function
+  - `scripts.audit.css-invasive.scan.ruleHits` (L391-L407) - Class
+  - `scripts.audit.css-invasive.scan.ruleHits.RULE_CHECKS.flatMap() callback` (L393-L406) - Function
+  - `scripts.audit.css-invasive.scan.ruleHits.RULE_CHECKS.flatMap() callback.pieces` (L394-L394) - Class
+  - `scripts.audit.css-invasive.scan.ruleHits.RULE_CHECKS.flatMap() callback.pieces.map() callback` (L394-L394) - Function
+  - `scripts.audit.css-invasive.scan.cssAllowances` (L423-L438) - Class
+  - `scripts.audit.css-invasive.scan.cssAllowances.root.walkComments() callback` (L425-L436) - Function
+  - `scripts.audit.css-invasive.scan.classesIn` (L441-L451) - Class
+  - `scripts.audit.css-invasive.scan.classesIn.container.walkRules() callback` (L443-L449) - Function
+  - `scripts.audit.css-invasive.scan.classesIn.container.walkRules() callback.nodes.flatMap() callback` (L447-L447) - Function
+  - `scripts.audit.css-invasive.scan.tailwindUtilities` (L460-L468) - Class
+  - `scripts.audit.css-invasive.scan.tailwindUtilities.candidates` (L461-L461) - Class
+  - `scripts.audit.css-invasive.scan.tailwindUtilities.candidates.parsed.flatMap() callback` (L461-L461) - Function
+  - `scripts.audit.css-invasive.scan.tailwindUtilities.walkAtRules('layer') callback` (L464-L466) - Function
+  - `scripts.audit.css-invasive.scan.scanCss.parsed` (L479-L479) - Class
+  - `scripts.audit.css-invasive.scan.scanCss.parsed.sources.map() callback` (L479-L479) - Function
+  - `scripts.audit.css-invasive.scan.scanCss.hits.parsed.flatMap() callback` (L481-L487) - Function
+  - `scripts.audit.css-invasive.scan.scanCss.hits.parsed.flatMap() callback.root.walkRules() callback` (L483-L485) - Function
+  - `scripts.audit.css-invasive.scan.scanCss.allowances.parsed.flatMap() callback` (L490-L490) - Function
+  - `scripts.audit.css-invasive.scan.TemplateNode` (L502-L517) - Interface
+  - `scripts.audit.css-invasive.scan.TemplateProp` (L522-L535) - Interface
+  - `scripts.audit.css-invasive.scan.childrenOf` (L542-L543) - Class
+  - `scripts.audit.css-invasive.scan.childrenOf.filter() callback` (L543-L543) - Function
+  - `scripts.audit.css-invasive.scan.vuetifyComponent` (L559-L563) - Class
+  - `scripts.audit.css-invasive.scan.vuetifyComponent.tag.replaceAll() callback` (L562-L562) - Function
+  - `scripts.audit.css-invasive.scan.TemplateContext` (L579-L582) - Interface
+  - `scripts.audit.css-invasive.scan.staticAttribute` (L585-L586) - Class
+  - `scripts.audit.css-invasive.scan.staticAttribute.node.props.find() callback` (L586-L586) - Function
+  - `scripts.audit.css-invasive.scan.titleAttribute` (L589-L594) - Class
+  - `scripts.audit.css-invasive.scan.titleAttribute.node.props.find() callback` (L591-L593) - Function
+  - `scripts.audit.css-invasive.scan.ClassSource` (L606-L611) - Interface
+  - `scripts.audit.css-invasive.scan.tokensOf` (L640-L641) - Class
+  - `scripts.audit.css-invasive.scan.tokensOf.strings.flatMap() callback` (L641-L641) - Function
+  - `scripts.audit.css-invasive.scan.dynamicClassTokens` (L671-L691) - Class
+  - `scripts.audit.css-invasive.scan.dynamicClassTokens.expression` (L675-L678) - Class
+  - `scripts.audit.css-invasive.scan.dynamicClassTokens.expression.node.props.find() callback` (L676-L677) - Function
+  - `scripts.audit.css-invasive.scan.dynamicClassTokens.first` (L686-L686) - Class
+  - `scripts.audit.css-invasive.scan.dynamicClassTokens.first.source.names.flatMap() callback` (L686-L686) - Function
+  - `scripts.audit.css-invasive.scan.dynamicClassTokens.second.first.flatMap() callback` (L687-L688) - Function
+  - `scripts.audit.css-invasive.scan.dynamicClassTokens.second` (L687-L689) - Class
+  - `scripts.audit.css-invasive.scan.dynamicClassTokens.second.first.flatMap() callback.binding.names.flatMap() callback` (L688-L688) - Function
+  - `scripts.audit.css-invasive.scan.dynamicClassTokens.flatMap() callback` (L690-L690) - Function
+  - `scripts.audit.css-invasive.scan.ElementOffence` (L706-L715) - Interface
+  - `scripts.audit.css-invasive.scan.ELEMENT_CHECKS` (L724-L772) - Class
+  - `scripts.audit.css-invasive.scan.<function>` (L727-L733) - Function
+  - `scripts.audit.css-invasive.scan.<function>.filter() callback` (L729-L729) - Function
+  - `scripts.audit.css-invasive.scan.<function>.map() callback` (L730-L733) - Function
+  - `scripts.audit.css-invasive.scan.ELEMENT_CHECKS.<function>.filter() callback` (L751-L751) - Function
+  - `scripts.audit.css-invasive.scan.ELEMENT_CHECKS.<function>.map() callback` (L752-L755) - Function
+  - `scripts.audit.css-invasive.scan.ELEMENT_CHECKS.<function>` (L759-L770) - Function
+  - `scripts.audit.css-invasive.scan.elementsOf` (L775-L781) - Class
+  - `scripts.audit.css-invasive.scan.elementsOf.nodes.flatMap() callback` (L776-L781) - Function
+  - `scripts.audit.css-invasive.scan.templateAllowances` (L794-L807) - Class
+  - `scripts.audit.css-invasive.scan.templateAllowances.nodes.flatMap() callback` (L795-L807) - Function
+  - `scripts.audit.css-invasive.scan.templateAllowances.nodes.flatMap() callback.next` (L796-L796) - Class
+  - `scripts.audit.css-invasive.scan.templateAllowances.nodes.flatMap() callback.next.find() callback` (L796-L796) - Function
+  - `scripts.audit.css-invasive.scan.rootOverrideHits` (L819-L855) - Class
+  - `scripts.audit.css-invasive.scan.rootOverrideHits.onVuetify` (L824-L828) - Class
+  - `scripts.audit.css-invasive.scan.rootOverrideHits.onVuetify.elements.filter() callback` (L826-L826) - Function
+  - `scripts.audit.css-invasive.scan.rootOverrideHits.onVuetify.flatMap() callback` (L827-L827) - Function
+  - `scripts.audit.css-invasive.scan.rootOverrideHits.descriptor.styles.flatMap() callback` (L830-L854) - Function
+  - `scripts.audit.css-invasive.scan.rootOverrideHits.descriptor.styles.flatMap() callback.walkRules() callback` (L832-L852) - Function
+  - `scripts.audit.css-invasive.scan.rootOverrideHits.descriptor.styles.flatMap() callback.walkRules() callback.named` (L833-L836) - Class
+  - `scripts.audit.css-invasive.scan.rootOverrideHits.descriptor.styles.flatMap() callback.walkRules() callback.named.nodes.flatMap() callback` (L835-L835) - Function
+  - `scripts.audit.css-invasive.scan.rootOverrideHits.descriptor.styles.flatMap() callback.walkRules() callback.named.filter() callback` (L836-L836) - Function
+  - `scripts.audit.css-invasive.scan.rootOverrideHits.descriptor.styles.flatMap() callback.walkRules() callback.real` (L837-L839) - Class
+  - `scripts.audit.css-invasive.scan.rootOverrideHits.descriptor.styles.flatMap() callback.walkRules() callback.real.filter() callback` (L838-L838) - Function
+  - `scripts.audit.css-invasive.scan.rootOverrideHits.descriptor.styles.flatMap() callback.walkRules() callback.snippet.real.map() callback` (L848-L848) - Function
+  - `scripts.audit.css-invasive.scan.scanTemplate.elements` (L874-L877) - Class
+  - `scripts.audit.css-invasive.scan.scanTemplate.elements.map() callback` (L874-L877) - Function
+  - `scripts.audit.css-invasive.scan.scanTemplate.hits.elements.flatMap() callback` (L879-L890) - Function
+  - `scripts.audit.css-invasive.scan.scanTemplate.hits.elements.flatMap() callback.ELEMENT_CHECKS.flatMap() callback` (L880-L889) - Function
+  - `scripts.audit.css-invasive.scan.scanTemplate.hits.elements.flatMap() callback.ELEMENT_CHECKS.flatMap() callback.map() callback` (L881-L888) - Function
+  - `scripts.audit.css-invasive.scan.vuetifyClasses` (L917-L926) - Class
+  - `scripts.audit.css-invasive.scan.vuetifyClasses.flatMap() callback` (L920-L922) - Function
+  - `scripts.audit.css-invasive.scan.vuetifyClasses.map() callback` (L923-L923) - Function
+  - `scripts.audit.css-invasive.scan.scriptsOf` (L968-L974) - Class
+  - `scripts.audit.css-invasive.scan.scriptsOf.flatMap() callback` (L971-L972) - Function
+  - `scripts.audit.css-invasive.scan.scanScript.hits.flatMap() callback` (L987-L1007) - Function
+  - `scripts.audit.css-invasive.scan.scanScript.hits.flatMap() callback.filter() callback` (L989-L989) - Function
+  - `scripts.audit.css-invasive.scan.scanScript.hits.flatMap() callback.flatMap() callback` (L990-L1007) - Function
+  - `scripts.audit.css-invasive.scan.scanScript.hits.flatMap() callback.flatMap() callback.unknown` (L998-L1000) - Class
+  - `scripts.audit.css-invasive.scan.scanScript.hits.flatMap() callback.flatMap() callback.unknown.map() callback` (L999-L999) - Function
+  - `scripts.audit.css-invasive.scan.scanScript.hits.flatMap() callback.flatMap() callback.unknown.filter() callback` (L1000-L1000) - Function
+  - `scripts.audit.css-invasive.scan.scanScript.allowances.lines.flatMap() callback` (L1009-L1016) - Function
+  - `scripts.audit.css-invasive.scan.shippedScripts` (L1021-L1024) - Class
+  - `scripts.audit.css-invasive.scan.shippedScripts.filter() callback` (L1023-L1023) - Function
+  - `scripts.audit.css-invasive.scan.vuetifyParts` (L1029-L1034) - Class
+  - `scripts.audit.css-invasive.scan.vuetifyParts.map() callback` (L1032-L1032) - Function
+  - `scripts.audit.css-invasive.scan.vuetifyParts.filter() callback` (L1033-L1033) - Function
+  - `scripts.audit.css-invasive.scan.applyAllowances` (L1049-L1079) - Class
+  - `scripts.audit.css-invasive.scan.applyAllowances.kept` (L1050-L1050) - Class
+  - `scripts.audit.css-invasive.scan.applyAllowances.kept.hits.filter() callback` (L1050-L1050) - Function
+  - `scripts.audit.css-invasive.scan.applyAllowances.kept.hits.filter() callback.allowances.every() callback` (L1050-L1050) - Function
+  - `scripts.audit.css-invasive.scan.applyAllowances.own` (L1051-L1077) - Class
+  - `scripts.audit.css-invasive.scan.applyAllowances.own.allowances.flatMap() callback` (L1051-L1077) - Function
+  - `scripts.audit.css-invasive.scan.applyAllowances.own.allowances.flatMap() callback.covered` (L1052-L1052) - Class
+  - `scripts.audit.css-invasive.scan.applyAllowances.own.allowances.flatMap() callback.covered.hits.filter() callback` (L1052-L1052) - Function
+  - `scripts.audit.css-invasive.scan.applyAllowances.own.allowances.flatMap() callback.broad` (L1053-L1055) - Class
+  - `scripts.audit.css-invasive.scan.applyAllowances.own.allowances.flatMap() callback.broad.covered.some() callback` (L1054-L1054) - Function
+  - `scripts.audit.css-invasive.scan.applyAllowances.kept.map() callback` (L1078-L1078) - Function
+  - `scripts.audit.css-invasive.scan.scanApp` (L1086-L1098) - Class
+  - `scripts.audit.css-invasive.scan.scanApp.templates` (L1089-L1089) - Class
+  - `scripts.audit.css-invasive.scan.scanApp.templates.map() callback` (L1089-L1089) - Function
+  - `scripts.audit.css-invasive.scan.scanApp.scripts` (L1090-L1090) - Class
+  - `scripts.audit.css-invasive.scan.scanApp.scripts.map() callback` (L1090-L1090) - Function
+  - `scripts.audit.css-invasive.scan.scanApp.hits.all.flatMap() callback` (L1093-L1093) - Function
+  - `scripts.audit.css-invasive.scan.scanApp.allowances.all.flatMap() callback` (L1094-L1094) - Function
+  - `scripts.audit.css-invasive.scan.scanApp.toSorted() callback` (L1096-L1096) - Function
+- `scripts/audit/design-manual/scripts/bands.ts`
+  - `scripts.audit.design-manual.scripts.bands.FixedBox` (L43-L52) - Interface
+- `scripts/css-sources.ts`
+  - `scripts.css-sources.vueFiles` (L42-L47) - Class
+  - `scripts.css-sources.vueFiles.flatMap() callback` (L43-L47) - Function
+  - `scripts.css-sources.sfcStyles` (L63-L70) - Class
+  - `scripts.css-sources.sfcStyles.descriptor.styles.map() callback` (L64-L70) - Function
+  - `scripts.css-sources.cssSources` (L77-L80) - Class
+  - `scripts.css-sources.cssSources.flatMap() callback` (L79-L79) - Function
+- `scripts/eslint/theme-token.ts`
+  - `scripts.eslint.theme-token.TemplateNode` (L31-L35) - Interface
+  - `scripts.eslint.theme-token.TemplateAttribute` (L38-L47) - Interface
+- `scripts/mutation/check-baseline.ts`
+  - `scripts.mutation.check-baseline.map() callback` (L88-L88) - Function
+  - `scripts.mutation.check-baseline.counts.held.comparisons.filter() callback` (L100-L100) - Function
+  - `scripts.mutation.check-baseline.counts.improved.comparisons.filter() callback` (L101-L101) - Function
+  - `scripts.mutation.check-baseline.counts.added.comparisons.filter() callback` (L102-L102) - Function
+  - `scripts.mutation.check-baseline.counts.removed.comparisons.filter() callback` (L103-L103) - Function
+  - `scripts.mutation.check-baseline.comparisons.filter() callback` (L126-L126) - Function
+- `src/infrastructure/utils/single-flight.ts`
+  - `src.infrastructure.utils.single-flight.singleFlight` (L15-L33) - Class
+  - `src.infrastructure.utils.single-flight.singleFlight.<function>` (L19-L32) - Function
+- `src/modules/notes/composables/use-note-transition.ts`
+  - `src.modules.notes.composables.use-note-transition.changeStatus` (L53-L70) - Class
+
+### UI Interaction Composables & Dialog Store
+The runtime UI surface the design policy constrains — the reusable interaction composables (filter choice, copy-to-clipboard, deleted-filter options, hold-while-submitting, leave-guard, list search, list URL state, return-focus) plus the shared dialog store (useDialogStore, DialogEntry, DialogRequest). These are the behavioural building blocks whose templates and styles are the targets of the design rules.
+
+**Related Classes/Methods**:
+
+- `src.ui.dialog.useDialogStore`:83-123
+- `src.ui.composables.use-any-filter-choice.useAnyFilterChoice`:23-30
+- `src.ui.composables.use-leave-guard.useLeaveGuard`:50-130
+- `src.ui.composables.use-copy-to-clipboard.useCopyToClipboard`:25-35
+
+**Source Files:**
+
+- `src/ui/composables/use-any-filter-choice.ts`
+  - `src.ui.composables.use-any-filter-choice.useAnyFilterChoice` (L23-L30) - Class
+  - `src.ui.composables.use-any-filter-choice.useAnyFilterChoice.get` (L28-L28) - Method
+  - `src.ui.composables.use-any-filter-choice.useAnyFilterChoice.set` (L29-L29) - Method
+- `src/ui/composables/use-copy-to-clipboard.ts`
+  - `src.ui.composables.use-copy-to-clipboard.useCopyToClipboard` (L25-L35) - Class
+  - `src.ui.composables.use-copy-to-clipboard.useCopyToClipboard.<function>` (L30-L34) - Function
+  - `src.ui.composables.use-copy-to-clipboard.useCopyToClipboard.<function>.then() callback` (L31-L34) - Function
+- `src/ui/composables/use-deleted-filter-options.ts`
+  - `src.ui.composables.use-deleted-filter-options.DeletedFilterOption` (L22-L27) - Interface
+  - `src.ui.composables.use-deleted-filter-options.useDeletedFilterOptions` (L34-L42) - Class
+  - `src.ui.composables.use-deleted-filter-options.useDeletedFilterOptions.computed() callback` (L37-L41) - Function
+  - `src.ui.composables.use-deleted-filter-options.useDeletedFilterChoice` (L52-L61) - Class
+  - `src.ui.composables.use-deleted-filter-options.useDeletedFilterChoice.get` (L57-L57) - Method
+  - `src.ui.composables.use-deleted-filter-options.useDeletedFilterChoice.set` (L58-L60) - Method
+- `src/ui/composables/use-hold-while-submitting.ts`
+  - `src.ui.composables.use-hold-while-submitting.holdWhileSubmitting` (L20-L32) - Class
+  - `src.ui.composables.use-hold-while-submitting.holdWhileSubmitting.computed() callback` (L25-L31) - Function
+- `src/ui/composables/use-leave-guard.ts`
+  - `src.ui.composables.use-leave-guard.UseLeaveGuardReturn` (L16-L22) - Interface
+  - `src.ui.composables.use-leave-guard.LeaveGuardWords` (L28-L37) - Interface
+  - `src.ui.composables.use-leave-guard.useLeaveGuard` (L50-L130) - Class
+  - `src.ui.composables.use-leave-guard.watch() callback` (L68-L70) - Function
+  - `src.ui.composables.use-leave-guard.useLeaveGuard.onBeforeRouteLeave() callback` (L76-L97) - Function
+  - `src.ui.composables.use-leave-guard.useLeaveGuard.onBeforeRouteLeave() callback.then() callback` (L89-L96) - Function
+  - `src.ui.composables.use-leave-guard.useLeaveGuard.onBeforeRouteLeave() callback.then() callback.then() callback` (L92-L95) - Function
+  - `src.ui.composables.use-leave-guard.useLeaveGuard.watch() callback` (L117-L120) - Function
+  - `src.ui.composables.use-leave-guard.useLeaveGuard.onScopeDispose() callback` (L123-L123) - Function
+  - `src.ui.composables.use-leave-guard.useLeaveGuard.markSaved` (L126-L128) - Method
+- `src/ui/composables/use-list-search.ts`
+  - `src.ui.composables.use-list-search.ListSearchOptions` (L12-L29) - Interface
+  - `src.ui.composables.use-list-search.ListSearchHandlers` (L34-L39) - Interface
+  - `src.ui.composables.use-list-search.useListSearch` (L47-L63) - Class
+  - `src.ui.composables.use-list-search.useListSearch.handleSearch` (L50-L54) - Method
+  - `src.ui.composables.use-list-search.useListSearch.handleReset` (L55-L62) - Method
+- `src/ui/composables/use-list-url-state.ts`
+  - `src.ui.composables.use-list-url-state.ListUrlStateOptions` (L49-L66) - Interface
+  - `src.ui.composables.use-list-url-state.ListUrlState` (L71-L77) - Interface
+  - `src.ui.composables.use-list-url-state.useListUrlState.ownKeys` (L143-L143) - Class
+  - `src.ui.composables.use-list-url-state.useListUrlState.ownKeys.map() callback` (L143-L143) - Function
+  - `src.ui.composables.use-list-url-state.useListUrlState.hydrate.present` (L151-L151) - Class
+  - `src.ui.composables.use-list-url-state.useListUrlState.hydrate.present.ownKeys.some() callback` (L151-L151) - Function
+  - `src.ui.composables.use-list-url-state.useListUrlState.sync.foreign` (L190-L192) - Class
+  - `src.ui.composables.use-list-url-state.useListUrlState.sync.foreign.filter() callback` (L191-L191) - Function
+- `src/ui/composables/use-return-focus.ts`
+  - `src.ui.composables.use-return-focus.useReturnFocus` (L17-L68) - Class
+  - `src.ui.composables.use-return-focus.useReturnFocus.watch() callback` (L46-L56) - Function
+  - `src.ui.composables.use-return-focus.useReturnFocus.watch() callback.nextTick() callback` (L55-L55) - Function
+  - `src.ui.composables.use-return-focus.useReturnFocus.onScopeDispose() callback` (L62-L67) - Function
+  - `src.ui.composables.use-return-focus.useReturnFocus.onScopeDispose() callback.nextTick() callback` (L66-L66) - Function
+- `src/ui/composables/use-row-actions.ts`
+  - `src.ui.composables.use-row-actions.RowActionErrorSink` (L18-L27) - Interface
+  - `src.ui.composables.use-row-actions.RowActionRequest` (L32-L45) - Interface
+  - `src.ui.composables.use-row-actions.ConfirmedRowActionRequest` (L50-L59) - Interface
+  - `src.ui.composables.use-row-actions.UseRowActionsReturn` (L64-L74) - Interface
+  - `src.ui.composables.use-row-actions.run` (L94-L101) - Class
+  - `src.ui.composables.use-row-actions.run.then() callback` (L97-L97) - Function
+  - `src.ui.composables.use-row-actions.useRowActions.run.then() callback` (L99-L99) - Function
+  - `src.ui.composables.use-row-actions.useRowActions.run.catch() callback` (L100-L100) - Function
+  - `src.ui.composables.use-row-actions.runConfirmed` (L109-L114) - Class
+  - `src.ui.composables.use-row-actions.useRowActions.runConfirmed.singleFlight() callback` (L110-L113) - Function
+  - `src.ui.composables.use-row-actions.useRowActions.runConfirmed.singleFlight() callback.then() callback` (L113-L113) - Function
+- `src/ui/composables/use-theme-color-meta.ts`
+  - `src.ui.composables.use-theme-color-meta.useThemeColorMeta` (L18-L37) - Class
+  - `src.ui.composables.use-theme-color-meta.watch() callback` (L27-L27) - Function
+  - `src.ui.composables.use-theme-color-meta.useThemeColorMeta.watch() callback` (L28-L34) - Function
+- `src/ui/composables/use-translation-tab-order.ts`
+  - `src.ui.composables.use-translation-tab-order.useTranslationTabOrder` (L23-L34) - Class
+  - `src.ui.composables.use-translation-tab-order.useTranslationTabOrder.computed() callback` (L27-L34) - Function
+  - `src.ui.composables.use-translation-tab-order.computed() callback.tags.filter() callback` (L30-L30) - Function
+  - `src.ui.composables.use-translation-tab-order.useTranslationTabOrder.computed() callback.tags` (L30-L30) - Class
+  - `src.ui.composables.use-translation-tab-order.useTranslationTabOrder.computed() callback.tags.filter() callback` (L32-L32) - Function
+- `src/ui/dialog.ts`
+  - `src.ui.dialog.DialogRequest` (L17-L51) - Interface
+  - `src.ui.dialog.DialogEntry` (L56-L65) - Interface
+  - `src.ui.dialog.useDialogStore` (L83-L123) - Class
+  - `src.ui.dialog.useDialogStore.defineStore('dialog') callback` (L83-L123) - Function
+  - `src.ui.dialog.defineStore('dialog') callback.confirm` (L100-L103) - Class
+  - `src.ui.dialog.useDialogStore.defineStore('dialog') callback.confirm.<function>` (L101-L103) - Function
+- `src/ui/directives/focusable-scroll.ts`
+  - `src.ui.directives.focusable-scroll.vFocusableScroll` (L20-L36) - Class
+  - `src.ui.directives.focusable-scroll.vFocusableScroll.mounted` (L22-L29) - Method
+  - `src.ui.directives.focusable-scroll.vFocusableScroll.updated` (L31-L35) - Method
+- `src/ui/vuetify/icons.ts`
+  - `src.ui.vuetify.icons.lucideIconSet` (L122-L138) - Class
+  - `src.ui.vuetify.icons.lucideIconSet.component` (L132-L137) - Method
+
+### Design Policy Data & Lighthouse Audit Environment
+The single source of truth and the audit harness. scripts/design-policy.ts holds the pure-data policy object — themeColorNames (derived from the live Vuetify theme), the ambiguousUtilities/restrictedClasses lists, and the per-check severity table — read by eslint.config.ts, the local/* design rules, and the design specs. The Lighthouse audit environment (audit-environment, analytics-sink, baseline, evaluate) consumes the same policy to run and ratchet performance audits, so a policy change propagates to both the lint gate and the audit baseline.
+
+**Related Classes/Methods**:
+
+- `scripts.lighthouse.baseline.LighthouseBaseline`:45-52
+- `scripts.lighthouse.analytics-sink.startAnalyticsSink`:35-61
+- `scripts.lighthouse.audit-environment.generatorScripts`:39-43
+
+**Source Files:**
+
+- `scripts/audit/code-shape/scripts/shallow-candidates.ts`
+  - `scripts.audit.code-shape.scripts.shallow-candidates.forwardTarget.passed` (L415-L420) - Class
+  - `scripts.audit.code-shape.scripts.shallow-candidates.forwardTarget.passed.call.arguments.map() callback` (L415-L420) - Function
+  - `scripts.audit.code-shape.scripts.shallow-candidates.publishedFiles.queue` (L566-L566) - Class
+  - `scripts.audit.code-shape.scripts.shallow-candidates.publishedFiles.queue.filter() callback` (L566-L566) - Function
+  - `scripts.audit.code-shape.scripts.shallow-candidates.carriedFunctions.objects` (L671-L679) - Class
+  - `scripts.audit.code-shape.scripts.shallow-candidates.carriedFunctions.objects.sourceFile.statements.filter() callback` (L672-L672) - Function
+  - `scripts.audit.code-shape.scripts.shallow-candidates.carriedFunctions.objects.flatMap() callback` (L673-L673) - Function
+  - `scripts.audit.code-shape.scripts.shallow-candidates.carriedFunctions.objects.filter() callback` (L675-L678) - Function
+- `scripts/audit/design-manual/scripts/manifest.ts`
+  - `scripts.audit.design-manual.scripts.manifest.InputFact` (L24-L35) - Interface
+  - `scripts.audit.design-manual.scripts.manifest.PageGeometry` (L40-L53) - Interface
+  - `scripts.audit.design-manual.scripts.manifest.DesignTile` (L58-L69) - Interface
+  - `scripts.audit.design-manual.scripts.manifest.DesignShot` (L74-L109) - Interface
+  - `scripts.audit.design-manual.scripts.manifest.DesignCaptureManifest` (L114-L131) - Interface
+  - `scripts.audit.design-manual.scripts.manifest.mergeManifests.shots.parts.flatMap() callback` (L147-L147) - Function
+  - `scripts.audit.design-manual.scripts.manifest.mergeManifests.viewports.parts.flatMap() callback` (L155-L155) - Function
+  - `scripts.audit.design-manual.scripts.manifest.mergeManifests.chromeSources.parts.flatMap() callback` (L156-L156) - Function
+- `scripts/audit/design-manual/scripts/plan-batches.ts`
+  - `scripts.audit.design-manual.scripts.plan-batches.BatchBudget` (L25-L30) - Interface
+  - `scripts.audit.design-manual.scripts.plan-batches.Batch` (L38-L49) - Interface
+  - `scripts.audit.design-manual.scripts.plan-batches.BatchPlan` (L54-L59) - Interface
+  - `scripts.audit.design-manual.scripts.plan-batches.CaseGroup` (L65-L70) - Interface
+  - `scripts.audit.design-manual.scripts.plan-batches.groupByCase` (L75-L93) - Class
+  - `scripts.audit.design-manual.scripts.plan-batches.groupByCase.shot.tiles.reduce() callback` (L88-L88) - Function
+  - `scripts.audit.design-manual.scripts.plan-batches.planBatches` (L99-L141) - Class
+  - `scripts.audit.design-manual.scripts.plan-batches.planBatches.group.shots.map() callback` (L126-L126) - Function
+  - `scripts.audit.design-manual.scripts.plan-batches.planBatches.planned.flatMap() callback` (L132-L138) - Function
+  - `scripts.audit.design-manual.scripts.plan-batches.planBatches.planned` (L132-L139) - Class
+  - `scripts.audit.design-manual.scripts.plan-batches.planBatches.planned.flatMap() callback.batches.map() callback` (L135-L138) - Function
+- `scripts/audit/design-manual/scripts/stitch.ts`
+  - `scripts.audit.design-manual.scripts.stitch.Segment` (L35-L40) - Interface
+  - `scripts.audit.design-manual.scripts.stitch.StitchInput` (L45-L54) - Interface
+  - `scripts.audit.design-manual.scripts.stitch.Tile` (L59-L64) - Interface
+- `scripts/audit/unused-locale-keys/scan.ts`
+  - `scripts.audit.unused-locale-keys.scan.scanLocaleKeys.sourceText` (L81-L83) - Class
+  - `scripts.audit.unused-locale-keys.scan.scanLocaleKeys.sourceText.map() callback` (L82-L82) - Function
+  - `scripts.audit.unused-locale-keys.scan.scanLocaleKeys.dictionaries` (L86-L86) - Class
+  - `scripts.audit.unused-locale-keys.scan.scanLocaleKeys.dictionaries.files.map() callback` (L86-L86) - Function
+- `scripts/design-policy.ts`
+  - `scripts.design-policy.themeColorNames.base` (L38-L41) - Class
+  - `scripts.design-policy.themeColorNames.base.filter() callback` (L39-L39) - Function
+- `scripts/lighthouse/analytics-sink.ts`
+  - `scripts.lighthouse.analytics-sink.startAnalyticsSink` (L35-L61) - Class
+  - `scripts.lighthouse.analytics-sink.startAnalyticsSink.<function>` (L36-L61) - Function
+- `scripts/lighthouse/audit-environment.ts`
+  - `scripts.lighthouse.audit-environment.generatorScripts` (L39-L43) - Class
+  - `scripts.lighthouse.audit-environment.generatorScripts.filter() callback` (L41-L41) - Function
+  - `scripts.lighthouse.audit-environment.generatorScripts.map() callback` (L43-L43) - Function
+- `scripts/lighthouse/baseline.ts`
+  - `scripts.lighthouse.baseline.CaseMetrics` (L19-L32) - Interface
+  - `scripts.lighthouse.baseline.BaselineEnvironment` (L35-L42) - Interface
+  - `scripts.lighthouse.baseline.LighthouseBaseline` (L45-L52) - Interface
+  - `scripts.lighthouse.baseline.RatchetResult` (L58-L67) - Interface
+  - `scripts.lighthouse.baseline.dropped` (L111-L111) - Class
+  - `scripts.lighthouse.baseline.ratchet.dropped.filter() callback` (L111-L111) - Function
+- `scripts/lighthouse/evaluate.ts`
+  - `scripts.lighthouse.evaluate.AuditResult` (L13-L22) - Interface
+  - `scripts.lighthouse.evaluate.Report` (L25-L41) - Interface
+  - `scripts.lighthouse.evaluate.CaseRuns` (L44-L49) - Interface
+  - `scripts.lighthouse.evaluate.Evaluation` (L55-L62) - Interface
+  - `scripts.lighthouse.evaluate.median.sorted` (L102-L102) - Class
+  - `scripts.lighthouse.evaluate.median.sorted.values.toSorted() callback` (L102-L102) - Function
+  - `scripts.lighthouse.evaluate.mediansOf.lcp.runs.map() callback` (L128-L128) - Function
+  - `scripts.lighthouse.evaluate.mediansOf.fcp.runs.map() callback` (L129-L129) - Function
+  - `scripts.lighthouse.evaluate.mediansOf.tbt.runs.map() callback` (L130-L130) - Function
+  - `scripts.lighthouse.evaluate.mediansOf.si.runs.map() callback` (L131-L131) - Function
+  - `scripts.lighthouse.evaluate.mediansOf.cls.runs.map() callback` (L132-L132) - Function
+  - `scripts.lighthouse.evaluate.mediansOf.performance.runs.map() callback` (L133-L133) - Function
+  - `scripts.lighthouse.evaluate.foreignRequests` (L165-L173) - Class
+  - `scripts.lighthouse.evaluate.foreignRequests.map() callback` (L167-L167) - Function
+  - `scripts.lighthouse.evaluate.foreignRequests.filter() callback` (L168-L173) - Function
+  - `scripts.lighthouse.evaluate.timingWarnings.warnings` (L238-L243) - Class
+  - `scripts.lighthouse.evaluate.timingWarnings.warnings.filter() callback` (L239-L239) - Function
+  - `scripts.lighthouse.evaluate.timingWarnings.warnings.map() callback` (L241-L242) - Function
+  - `scripts.lighthouse.evaluate.benchmarkWarning.now` (L257-L259) - Class
+  - `scripts.lighthouse.evaluate.benchmarkWarning.now.runs.flatMap() callback` (L258-L258) - Function
+  - `scripts.lighthouse.evaluate.benchmarkWarning.now.runs.flatMap() callback.entry.runs.map() callback` (L258-L258) - Function
+  - `scripts.lighthouse.evaluate.closestToMedian.lcps` (L318-L318) - Class
+  - `scripts.lighthouse.evaluate.closestToMedian.lcps.runs.map() callback` (L318-L318) - Function
+- `scripts/lighthouse/run.ts`
+  - `scripts.lighthouse.run.readScenario` (L65-L75) - Class
+  - `scripts.lighthouse.run.readScenario.then() callback` (L67-L67) - Function
+  - `scripts.lighthouse.run.readScenario.catch() callback` (L68-L75) - Function
+  - `scripts.lighthouse.run.writeReports` (L78-L90) - Class
+  - `scripts.lighthouse.run.writeReports.measured.map() callback` (L88-L88) - Function
+  - `scripts.lighthouse.run.then() callback.then() callback.then() callback` (L114-L148) - Function
+- `scripts/lighthouse/summary.ts`
+  - `scripts.lighthouse.summary.renderSummary` (L32-L51) - Class
+  - `scripts.lighthouse.summary.renderSummary.map() callback` (L43-L43) - Function
+  - `scripts.lighthouse.summary.renderSummary.evaluation.failures.map() callback` (L46-L46) - Function
+  - `scripts.lighthouse.summary.renderSummary.evaluation.warnings.map() callback` (L49-L49) - Function
+- `scripts/module-registry.ts`
+  - `scripts.module-registry.renderModuleRegistry.identifiers.names.map() callback` (L25-L26) - Function
+  - `scripts.module-registry.renderModuleRegistry.identifiers` (L25-L27) - Class
+  - `scripts.module-registry.renderModuleRegistry.identifiers.names.map() callback.name.replaceAll() callback` (L26-L26) - Function
+  - `scripts.module-registry.renderModuleRegistry.identifiers.map() callback` (L43-L43) - Function
+- `scripts/mutation/baseline.ts`
+  - `scripts.mutation.baseline.MutationReport` (L60-L62) - Interface
+  - `scripts.mutation.baseline.MutationBaseline` (L65-L70) - Interface
+  - `scripts.mutation.baseline.FileComparison` (L76-L81) - Interface
+  - `scripts.mutation.baseline.scoresFromReport.killed` (L111-L111) - Class
+  - `scripts.mutation.baseline.scoresFromReport.killed.scored.filter() callback` (L111-L111) - Function
+  - `scripts.mutation.baseline.compareToBaseline` (L152-L171) - Class
+  - `scripts.mutation.baseline.compareToBaseline.files.map() callback` (L159-L170) - Function
+  - `scripts.mutation.baseline.formatUnrecorded.unrecorded` (L224-L224) - Class
+  - `scripts.mutation.baseline.formatUnrecorded.unrecorded.comparisons.filter() callback` (L224-L224) - Function
+  - `scripts.mutation.baseline.formatRegressions.regressed` (L240-L240) - Class
+  - `scripts.mutation.baseline.formatRegressions.regressed.comparisons.filter() callback` (L240-L240) - Function
+- `scripts/mutation/overlay.ts`
+  - `scripts.mutation.overlay.ReportMutant` (L13-L18) - Interface
+  - `scripts.mutation.overlay.ReportTest` (L21-L26) - Interface
+  - `scripts.mutation.overlay.StrykerReport` (L29-L33) - Interface
+  - `scripts.mutation.overlay.mergeTests.idMaps.reports.map() callback` (L45-L61) - Function
+  - `scripts.mutation.overlay.overlayReport.remap` (L76-L76) - Class
+  - `scripts.mutation.overlay.overlayReport.remap.ids.map() callback` (L76-L76) - Function
+  - `scripts.mutation.overlay.files` (L80-L96) - Class
+  - `scripts.mutation.overlay.overlayReport.files.kept.map() callback` (L82-L82) - Function
+  - `scripts.mutation.overlay.files.map() callback` (L83-L83) - Function
+  - `scripts.mutation.overlay.overlayReport.files.map() callback` (L84-L95) - Function
+  - `scripts.mutation.overlay.overlayReport.files.map() callback.mutants.entry.mutants.map() callback` (L88-L93) - Function
+- `scripts/mutation/pull-report.ts`
+  - `scripts.mutation.pull-report.files.map() callback` (L38-L41) - Function
+  - `scripts.mutation.pull-report.then() callback` (L45-L50) - Function
+  - `scripts.mutation.pull-report.catch() callback` (L51-L54) - Function
+- `scripts/mutation/run-tests.ts`
+  - `scripts.mutation.run-tests.strykerArguments` (L132-L138) - Class
+  - `scripts.mutation.run-tests.strykerArguments.passthrough.some() callback` (L134-L134) - Function
+  - `scripts.mutation.run-tests.main` (L194-L243) - Class
+  - `scripts.mutation.run-tests.main.stryker.stdout.on('data') callback` (L216-L236) - Function
+  - `scripts.mutation.run-tests.main.stryker.on('exit') callback` (L238-L242) - Function
+- `scripts/pairing/spec-identity.ts`
+  - `scripts.pairing.spec-identity.SharedFile` (L29-L34) - Interface
+  - `scripts.pairing.spec-identity.SpecComparison` (L132-L142) - Interface
+  - `scripts.pairing.spec-identity.compareSharedFiles` (L211-L241) - Class
+  - `scripts.pairing.spec-identity.compareSharedFiles.SHARED_FILES.map() callback` (L216-L241) - Function
+  - `scripts.pairing.spec-identity.sharedFileProblems` (L244-L245) - Class
+  - `scripts.pairing.spec-identity.sharedFileProblems.comparisons.filter() callback` (L245-L245) - Function

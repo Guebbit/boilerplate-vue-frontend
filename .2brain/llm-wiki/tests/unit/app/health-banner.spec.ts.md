@@ -1,32 +1,31 @@
 ---
 source: tests/unit/app/health-banner.spec.ts
-sha256: aeb900c4483cfbebbb052ace4eba3539ee326ca68a0373db4414c4a61b7ae97d
-signature: a5526a180e8fb871f46ccd1bd4b0a35f17739fa708f7c9da053acd43b5962e73
-generated_at: 2026-11-10T07:46:24.722586+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:10:42.836012+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/health-banner.spec.ts
 
 ## Purpose
-
-Unit-test suite for the `AppHealthBanner` Vue component. It verifies the component's contract: the banner is hidden while the API is reachable, appears the instant the liveness probe reports a failure, and disappears on recovery. It also asserts that the `aria-live` status region remains mounted at all times so screen readers can announce the state change.
+Unit tests for `AppHealthBanner`, the banner that tells users the API is unreachable. They check that the banner is hidden while the API answers, appears when the liveness probe reports it down, and disappears when the probe recovers. They also check that the `aria-live` region stays mounted at all times.
 
 ## Key elements
-
-- **`AppHealthBannerInLayout`** – Inline `defineComponent` wrapper that registers `VApp` + `AppHealthBanner` and renders `<v-app><app-health-banner /></v-app>`. Exists solely to satisfy `VSystemBar`'s requirement for a `VApp`/`VLayout` ancestor.
-- **`down`** – Module-level `ref(false)` shared with the mock; flipping it simulates the probe going down/up without re-mounting.
-- **`vi.mock('@guebbit/vue-toolkit')`** – Replaces `useLivenessProbe` with a stub returning `{ down, check: vi.fn(), stop: vi.fn() }`.
-- **`vi.mock('vue-i18n')`** – Spreads the real module but overrides `useI18n` to return `{ t: (key) => key }`, so assertions can check the raw i18n key.
-- **`mountBanner()`** – Helper that mounts `AppHealthBannerInLayout` with the app's Vuetify plugin.
-- **Four `it` blocks** – (1) banner absent when `down = false`; (2) banner present and text contains `generic.api-unreachable` when `down = true`; (3) banner removed after `down` flips back to `false` (via `$nextTick`); (4) `[role="status"]` with `aria-live="polite"` always exists.
+- **`AppHealthBannerInLayout`**: a wrapper component that renders `<app-health-banner />` inside a `VApp`. `VSystemBar` needs a layout ancestor and throws without one. `VApp` is registered explicitly because `createVuetify()` here registers no components globally. The app relies on `vite-plugin-vuetify` auto-import instead.
+- **`down`**: a shared `ref(false)` that stands in for the probe's down state. Each test sets it before mounting.
+- **`vi.mock('@guebbit/vue-toolkit')`**: replaces `useLivenessProbe` with a stub that returns `{ down, check, stop }`. `check` and `stop` are `vi.fn()` mocks.
+- **`vi.mock('vue-i18n')`**: keeps the real module but overrides `useI18n` so `t(key)` returns the key itself.
+- **`mountBanner()`**: mounts the wrapper with the `@/ui/vuetify` plugin.
+- **Test cases**:
+  - Nothing renders (`[data-test="health-banner"]`) when `down` is false.
+  - The banner renders and its text contains `generic.api-unreachable` when `down` is true.
+  - The banner disappears after `down` flips from true to false and `$nextTick` resolves.
+  - The `[role="status"]` element exists with `aria-live="polite"` even when `down` is false.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+This file has no graph neighbors, so it has no tracked dependency-graph interactions. It imports `@/app/components/AppHealthBanner.vue` (the component under test), `@/ui/vuetify`, `@guebbit/vue-toolkit` (mocked) and `vue-i18n` (partially mocked) directly, but none of these are listed as graph neighbors.
 
 ## Notes
-
-- The `VApp` wrapper is non-optional: `VSystemBar` (rendered inside the banner) throws at runtime without an ancestor `VApp`/`VLayout`. The app relies on `vite-plugin-vuetify` per-SFC auto-import, so a bare `<v-app>` tag in the inline template would not resolve; the component must be imported and registered explicitly.
-- The third test wraps its async body in `Promise.resolve().then()` inside a synchronously-declared `it` callback — a Vitest pattern to avoid a top-level `async` while still awaiting `$nextTick`.
-- The suite intentionally does **not** exercise the real `getHealth()` call or the toolkit's retry loop; that behavior belongs to `@guebbit/vue-toolkit`'s own test suite.
+- The retry loop inside `useLivenessProbe` is deliberately not tested here. The mock means this suite covers only the `down` to banner wiring. The toolkit's own tests cover the loop.
+- Because `down` is module-level shared state, each test must set it explicitly. The tests do this, and none resets it afterwards.
+- The live region stays mounted and only its content changes. The test comment explains that a region created together with its message is never announced by assistive technology. It points to the component's own docblock for details.
+- The recovery test wraps its body in `Promise.resolve().then(...)` and returns the promise instead of using `async`/`await`.

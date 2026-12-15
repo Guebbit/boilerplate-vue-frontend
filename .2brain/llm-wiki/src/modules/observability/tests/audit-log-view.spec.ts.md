@@ -1,33 +1,28 @@
 ---
 source: src/modules/observability/tests/audit-log-view.spec.ts
-sha256: 17d3900516b2abce3087832a3dac2dd7a84742fc3b75155181a910e25cb13768
-signature: 8fef0eb91ded071b4cc0e473727efa76311f4910d40d3226c532d00be34d74c7
-generated_at: 2026-11-10T04:53:44.800708+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T11:05:18.256620+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/tests/audit-log-view.spec.ts
 
 ## Purpose
-
-Vitest spec that proves one contract: `AuditLog.vue` reads the `target` value from its own query string and passes it straight through to `AdminAuditTab`. This ensures both a record-specific "History" link (e.g. `?target=o1`) and the plain `/audit` nav entry land on the same page scoped correctly.
+Unit spec for the `AuditLog.vue` page. It checks one behavior: the page reads `target` from its own query string and passes it directly to `AdminAuditTab`. This means a "History" link (from `UserTarget.vue`) and the plain `/audit` nav entry both land on the same page, scoped correctly. `AdminAuditTab` is stubbed here, and its own fetching is covered by `admin-audit-tab.spec.ts`.
 
 ## Key elements
-
-- **`wireModulesIntoCore()`** — called at module load; registers module routes so the test router can resolve them.
-- **`router`** — a `createMemoryHistory` Vue router carrying the real collected module routes under `/:locale`.
-- **`mountAuditLog()`** — helper that mounts `AuditLog.vue` with the router, Vuetify, and i18n plugins; stubs `AdminAuditTab`.
-- **`beforeEach`** — loads the `'en'` locale via `loadLocale`.
-- **`describe('with no target query param')`** — pushes `/en/audit`, asserts `endpoint` is `'shop'` and `target` via `toBeUndefined()`.
-- **`describe('with a target query param')`** — pushes `/en/audit?target=o1`, asserts `target` prop equals `'o1'`.
+- `router`: a `vue-router` instance with memory history. It has a `/:locale` route (component `RouterView`) whose children come from `collectModuleRoutes(enabledModules)`, so the real module routes are used.
+- `mountAuditLog()`: mounts `AuditLog` with the router, Vuetify and i18n plugins, and `AdminAuditTab` stubbed.
+- `beforeEach`: calls `loadLocale('en')`.
+- Test "with no target query param": navigates to `/en/audit`. It expects `AdminAuditTab` to get `endpoint` = `'tenant'` and the `target` prop to satisfy `toBeUndefined`, which is the site's whole trail.
+- Test "with a target query param": navigates to `/en/audit?target=o1`. It expects `AdminAuditTab`'s `target` prop to be `'o1'`.
 
 ## Relationships
-
-- **`src/modules/observability/components/AdminAuditTab.vue`** — declared as a stub (`stubs: { AdminAuditTab: true }`); only its received props are asserted, not its internal behavior.
-- **`tests/support/unit/wire-modules.ts`** — provides `wireModulesIntoCore`, which this spec calls once at import time to make module routes available to the test router.
+- `src/modules/observability/views/AuditLog.vue`: the component under test (imported as `../views/AuditLog.vue`).
+- `src/modules/observability/components/AdminAuditTab.vue`: the child that is stubbed. The spec imports it only to locate it with `getComponent` and to assert on its props.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called at module load, before the router is built. It wires the modules into the core so `collectModuleRoutes(enabledModules)` can resolve the real routes.
+- It also depends on `@/i18n`, `@/ui/vuetify`, `@/kernel/registry` and `@/modules`.
 
 ## Notes
-
-- `AdminAuditTab` is fully stubbed — no fetching or rendering logic from that component runs here.
-- The test relies on `router.push` resolving before `mountAuditLog()` is called, so the component reads its query string from the already-navigated router state rather than from a direct prop injection.
-- The module-level JSDoc explicitly scopes this file to the single pass-through contract; internal `AdminAuditTab` behavior is out of scope here.
+- The tests return the `router.push(...)` promise, so the route is settled before mounting.
+- `wire-modules.ts` is imported with an explicit `.ts` extension and a relative path (`../../../../tests/support/unit/`).
+- The router is shared across both tests. The second test's `router.push` replaces the first route.

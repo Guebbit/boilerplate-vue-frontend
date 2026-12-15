@@ -1,39 +1,42 @@
 ---
 source: tests/e2e/specs/journeys/ac21-it-was-not-me.cy.ts
-sha256: b1141264b870cf5f4797f38816a39c7efcde1fe17467bee3e545e0d37f2a7086
-signature: f4ddea2c2b793fc3e703d4039ed4598cb3891ef7bff23780f5e9b9b1247f3814
-generated_at: 2026-11-10T06:47:09.828053+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b1141264b870cf5f4797f38816a39c7efcde1fe17467bee3e545e0d37f2a7086
+context_sha256: c4a8f420ab89daa749483dd64d1a568fe90f00c8b802d2358728ea8945885d5b
+generated_at: 2026-12-14T11:45:36.609028+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/ac21-it-was-not-me.cy.ts
 
 ## Purpose
-
-E2E journey test for Acceptance Criterion 21: a thief with a stolen session changes the account's email address, and the old (legitimate) address can undo the change whether it is still pending or already confirmed. Verifies that only the newest undo link is valid, a spent link is dead, and undoing severs any session authenticated under the thief's address.
+Cypress end-to-end journey "AC21 · It was not me". It walks the account email-change undo flow. Someone with a stolen session changes the account's address, the old address is mailed an undo link, and that link restores the account both while the change is pending and after it was confirmed. The file is tagged `// requires-module: account` and needs a mailbox, so the test calls `cy.skipUnlessMailbox()`.
 
 ## Key elements
-
-- **`requestChangeTo(address)`** – Navigates to `/en/profile`, types the new address, submits, and asserts the pending-change banner appears.
-- **`newUndoLink(oldAddress, known)`** – Fetches the next notice email for the old address that is *not* already in `known`, and extracts its undo link.
-- **`confirmLinkOf(address)`** – Fetches the verification email sent to the new address and returns its confirmation link.
-- **`spendUndo(link)`** – Visits `/en` first (to force a full page load past the `#token=` fragment), then opens the undo link and clicks the undo button.
-- **`spendConfirm(link)`** – Same fragment-workaround, then clicks the confirmation button.
-- **Constants** – `FIRST`, `SECOND`, `THIEF` (test email addresses), `ONE_CHANGE_APART_MS` (61 s, the backend minimum between two change requests), `NOTICE` (email template name).
-- **`describe` / `it` block** – A single test that walks the full scenario: request → notice → supersede → undo pending → confirm-undone fails → sign in as old address → confirm as thief → undo-after-confirm → thief session revoked → double-spend is inert.
+- **Constants** `FIRST`, `SECOND`, `THIEF`: the three target addresses.
+  - `ONE_CHANGE_APART_MS` is 61 s, because the backend refuses two changes within a minute (`EMAIL_CHANGE_TOO_SOON`).
+  - `NOTICE` is the template id `account.email-change-notice`.
+- **`requestChangeTo(address)`**: visits `/en/profile`, types the new address, submits, and waits for the `pending-email-notice` to show it.
+- **`newUndoLink(oldAddress, known)`**: waits for the newest notice mail to the old address whose link is not among `known`, asserts its template, and yields the mailed link.
+- **`confirmLinkOf(address)`**: yields the link in the `account.verify-request` mail sent to the new address.
+- **`spendUndo(link)` / `spendConfirm(link)`**: visit `/en` first, then the link, then click the undo or confirm button. Visiting home first matters because two links differing only in the `#token=` fragment would not reload the page.
+- **The single `it`**: runs the whole story in order:
+  1. Request a change to `FIRST`, then check the notice subject and that it names the new address.
+  2. Request `SECOND` a minute later. The older undo link must now fail.
+  3. Undo the pending change in a signed-in tab. That tab is logged out and the second device's refresh returns 401.
+  4. Neither confirm link works any more, and the old address signs in with nothing pending.
+  5. Request `THIEF` and confirm it. The old address can no longer log in, while the thief's device works (`/account` returns 200).
+  6. Spend the undo after the confirm. The address returns to the seed address, the thief can't log in, and the thief's session gets 401.
+  7. Spend the same undo link again. It errors and nothing changes.
 
 ## Relationships
-
-- **`tests/support/e2e/harness.ts`** – Provides `loginDevice`, `refreshDevice` (401 check on the thief's token), and `requestAsDevice` (API call to verify session liveness).
-- **`tests/support/e2e/commands.ts`** – Supplies `byTemplate` (email filter by template), `expectMailTemplate` (assertion), and `mailedLinkUrl` (extracts the URL from an email).
-- **`tests/support/e2e/security-steps.ts`** – Provides `letTimePass` (waits the one-minute gap the backend enforces), `loginDeviceWith` (logs in under the thief address), and `submitLoginForm` (UI login as the original user).
-- **`tests/support/e2e/steps.ts`** – Provides `carriesAnotherLink`, used by `newUndoLink` to exclude already-seen undo links from the mailbox query.
-- **`scripts/e2e/mail-message.ts`** – Provides `mailMentions`, used to assert the notice email names the new address.
+- `tests/support/e2e/harness`: `loginDevice`, `refreshDevice` and `requestAsDevice` give second-device and thief sessions that call the API directly.
+- `tests/support/e2e/commands`: `byTemplate`, `expectMailTemplate` and `mailedLinkUrl` filter and read mails.
+- `tests/support/e2e/security-steps`: `letTimePass`, `loginDeviceWith` and `submitLoginForm`.
+- `tests/support/e2e/steps`: `carriesAnotherLink` excludes already-seen links.
+- `scripts/e2e/mail-message`: `mailMentions` checks that the notice mentions the new address.
+- `scripts/e2e/mail-filters.ts` is a graph neighbor, but this file doesn't import it directly.
 
 ## Notes
-
-- **Fragment-URL gotcha:** `spendUndo`/`spendConfirm` must `cy.visit('/en')` before `cy.visit(link)` because consecutive undo/confirm links share the same path and differ only in a `#token=` hash; a same-path navigation with a new hash does not trigger a full page reload in the browser.
-- **Mailbox dependency:** The test calls `cy.skipUnlessMailbox()` and will be skipped in environments without a mail-capture service.
-- **Timing:** `letTimePass(ONE_CHANGE_APART_MS)` (61 s) is required between two change requests; the backend rejects closer intervals with `EMAIL_CHANGE_TOO_SOON`. A live run actually waits this long.
-- **Out of scope:** The seven-day undo-link expiry and the freed-address race are deliberately *not* covered here; they are pinned by backend integration tests. Jumping a week in time would also invalidate every session on the test shard.
-- **`beforeEach`** restores state via `cy.restore()` (from `harness.ts`) and re-visits `/en` to clear any SPA route state between runs.
+- The seven-day undo-link expiry and the freed-address race are deliberately not covered here. Backend integration tests pin them, and a week-long time jump would end every session in the shard.
+- `letTimePass` is needed because two changes must be a minute apart, and a live run actually waits it out.
+- `beforeEach` visits `/en`, calls `cy.restore()`, then visits `/en` again.

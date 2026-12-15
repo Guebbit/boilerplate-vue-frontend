@@ -1,43 +1,43 @@
 ---
 source: src/app/components/AppNavigation.vue
-sha256: e611e2db0108bd38544dd609a48b1d4050e797d6b4f19e3ef6eacb43ad121c59
-signature: b5ed50fb609569ba32e72d43099c1c8eaf38d9d9a2d640ecd7649e82b0de2ea1
-generated_at: 2026-11-10T02:50:53.124461+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ecd460876dfcc71c0b7f48cbb8303ed960d00b04ed0d9e7348d3106ff2d9112a
+context_sha256: 2432c1cab85807e82accd10ae11676fa13e38353152032c575375c1b001dd3e6
+generated_at: 2026-12-14T09:49:55.090331+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/components/AppNavigation.vue
 
 ## Purpose
-
-Renders the application shell's navigation chrome: the desktop app bar (logo, nav links, account/admin menus, pinned buttons) and the mobile phone drawer. It merges the shell's own two entries (Home, About) with whatever entries enabled modules contribute through the kernel registry, filters them through the `canAccess` guard so the UI mirrors exactly what the router would allow, and presents the result across three sections (`main`, `account`, `admin`).
+The app shell's navigation bar and phone drawer. It merges the shell's own nav entries with those contributed by enabled modules through the kernel registry, filters each section by the visitor's access, and renders the desktop bar, the account and admin menus, the `pinned` buttons beside the account menu, and the right-hand drawer. The shell does not know which domains exist, so removing a module removes its menu entry too.
 
 ## Key elements
-
-- **`shellNavEntries`** — The two nav items the shell owns (Home, StaticAbout), spaced by `order` tens so module entries can interleave.
-- **`navSections`** — Shell entries + `collectModuleNavigation(enabledModules)`, grouped into `main` / `account` / `admin` via `groupNavigation`.
-- **`badgeCounts` / `badgeDetails`** — Maps of entry name → reactive ref, materialised once at setup time (not inside a computed) to avoid re-arming watchers/fetches on every recompute.
-- **`visibleSections`** — Per-section filtered + localized `AppNavItem[]`; each entry is checked against `canAccess` using the resolved route's `meta`, and badged entries are unwrapped (zero is coerced to `undefined` so no chip renders).
-- **`pinnedItems` / `menuItems`** — Splits account/admin entries into bar-level buttons (`pinned: true`) and dropdown rows (the rest).
-- **`accountBadge`** — The single count shown on the closed account-menu activator (first badged entry wins).
-- **`hasSignIn` / `hasSignUp`** — `router.hasRoute` checks so auth buttons appear only when the account module's routes actually exist.
-- **`logout`** — Navigates to the `Logout` route if present, otherwise falls back to `Home`.
-- **`toggleTheme`** — Flips Vuetify's light/dark mode, persists via `writeThemePreference`, and logs failures through `logger.error`.
-- **`showWelcomeTour`** — Pushes `?tour=WELCOME_TOUR_ID` onto the current query; `AppTourHost` picks it up.
-- **Drawer focus management** — A `watch` on the `drawer` ref moves focus into the drawer on open and back to the hamburger on close (next-tick, per WCAG 2.4.3).
-- **`appBarSlot`** — A kernel slot (`useSlot('app-bar')`) where modules inject extra bar items (e.g. a notifications bell).
+- **`shellNavEntries`**: the shell's own entries. Only `Home` is visible in this excerpt (label `navigation.label-home`, order 10, `House` icon).
+- **`navSections`**: `groupNavigation([...shellNavEntries, ...collectModuleNavigation(enabledModules)])`. Entries are grouped into `main`, `account` and `admin` sections.
+- **`badgeCounts` / `badgeDetails`**: Maps built once, outside any computed, by calling each entry's `badge()` and `detail()` accessor. Accessors may start watchers or fetches, so running them inside a computed would re-arm them on every recompute.
+- **`visibleSections`**: computed. For each section it keeps entries where `canAccess(router.resolve({ name }).meta, { isAuth, can })` passes. It maps them to `AppNavItem` objects with:
+  - a translated `title` (`t(label, plural ?? 1)`) and an optional translated `group`;
+  - `to`, built with `routerLinkI18n`;
+  - `icon` and `pinned`;
+  - `badge` and `detail`, where a falsy value (including `0`) becomes `undefined`.
+- **`pinnedItems`**: the pinned entries from the account and admin sections.
+- **`menuItems`**: the account and admin sections without their pinned entries, so nothing is shown twice.
+- **`accountBadge`**: the first badge found among the unpinned account entries, shown on the account menu while it is closed.
+- **`hasSignIn` / `hasSignUp`**: computed from `router.hasRoute(SIGN_IN_ROUTE_NAME)` and `router.hasRoute(SIGN_UP_ROUTE_NAME)`. A build without the account module shows no auth buttons.
+- **`logout`**: pushes the `Logout` route if it exists, otherwise `Home`.
+- **`showWelcomeTour`**: pushes the current query plus `tour=WELCOME_TOUR_ID`. `toursEnabled` (from `readToursEnabled()`, read once) controls whether the menu entry exists.
+- **`toggleTheme`**: switches the Vuetify theme between light and dark, then persists the choice with `writeThemePreference`. A failed theme change is logged with `logger.error`.
+- **Drawer state**: `drawer`, the `hamburger` ref and `DRAWER_ID` (`app-drawer`). A watcher on `drawer` focuses the drawer's first focusable element when it opens and the hamburger when it closes, using `nextTick` (WCAG 2.4.3).
+- **`appBarSlot`**: `useSlot('app-bar')`, the place modules mount components such as the notifications bell.
+- **`useLanguageSwitch()`**: supplies the language choices (`languages`, `locale`, `choiceLabel`, `isDraft`, `switchLanguage`) for the phone drawer.
+- **`logoSource`**: from `brandLogoSource(baseUrl)`.
+- **Template**: starts with a `v-app-bar` whose prepend slot holds a `RouterLink` logo to `Home`. The rest is outside this excerpt.
 
 ## Relationships
-
-- Consumes the kernel registry (`collectModuleNavigation`, `groupNavigation`, `NAVIGATION_SECTIONS`) and the session store (`useSessionStore`) to build and filter the nav model.
-- Renders child components: `AppNavMenu`, `AppNavBarLink`, `AppNavPinnedButton`, `AppLanguageSwitcher`.
-- Reads branding (`brandLogoSource`), i18n routing (`routerLinkI18n`), runtime config (`readToursEnabled`), and tour catalogue (`WELCOME_TOUR_ID`).
+- `src/infrastructure/utils/logger.ts`: imported as `* as logger`. The component uses it only in `toggleTheme`, to log a failed theme change.
 
 ## Notes
-
-- **Badge unwrapping uses `||` not `??`**: a zero count must render as *no* badge; `??` would pin a "0" chip on the menu.
-- **`badgeCounts` / `badgeDetails` are `Map`s, not computeds**, specifically so the accessor (which may start watchers or fetches, e.g. a cart count) runs exactly once at setup.
-- **No visibility flag on entries**: access is derived entirely from the resolved route's `meta` + the visitor's capabilities. A section whose every entry is filtered out simply renders no chrome for it.
-- **`order` spacing by tens** (10, 99 for shell; modules pick their own) lets shell and module entries interleave without renumbering.
-- **Drawer focus uses a query-selector** (`#${DRAWER_ID} a[href], ...`) rather than a template ref, because the drawer's content is rendered by a child component after the flag flips.
-- **Theme toggle is optimistic**: if `theme.change()` rejects, the page stays on the old theme but the preference is already persisted for the next reload.
+- Visibility has no flag on the entries. It is derived from each resolved route's `meta.access` through `canAccess`, so the menu matches what the router would allow. A section with no visible entries comes back empty, and its chrome does not render.
+- `order` is shared between shell and module entries and spaced by tens, so the two can interleave.
+- `badgeCounts` and `badgeDetails` are keyed by entry `name`, and the accessors are called once at setup.
+- Route names such as `Logout` and the sign-in and sign-up routes are plain strings that nothing type-checks. The component checks them with `router.hasRoute` because an unresolvable name throws in vue-router.

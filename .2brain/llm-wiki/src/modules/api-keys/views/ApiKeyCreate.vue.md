@@ -1,38 +1,39 @@
 ---
 source: src/modules/api-keys/views/ApiKeyCreate.vue
-sha256: 26e3ca01c3a78c71bf78633aefc391543a3ee142c1c6c0f88937e655ed44d176
-signature: 26e3ca01c3a78c71bf78633aefc391543a3ee142c1c6c0f88937e655ed44d176
-generated_at: 2026-11-10T03:52:18.679385+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b9df72da9d1c954a30f52edf06567de2d4616955822790ad9841813f3cd554fe
+context_sha256: ebadc27a4f7197a159fcda18977cca7b880ed43054227d1fe94e09a235750f53
+generated_at: 2026-12-14T10:41:21.880308+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/api-keys/views/ApiKeyCreate.vue
 
 ## Purpose
-
-Single-page form for minting a new API key. Collects a name, a set of permissions, and an optional expiry, validates them against a Zod schema, submits via the Pinia store, and—on success—displays the one-time secret in a modal. There is no detail page for an API key, so after the modal the user is routed back to the list.
+Page for minting a new API credential. It renders a form (name, permissions, expiry), calls the store's `mintCredential`, and shows the returned one-time secret in a reveal modal. There is no detail page to land on afterward, so dismissing the modal returns the user to the list.
 
 ## Key elements
-
-- **`submitForm`** — Orchestrates validation → `mintCredential` call → error triage. On success stores the returned secret in `revealedSecret`.
-- **`permissionsRefused`** *(local helper)* — Extracts the list of refused permission keys from a 422 `details.permissions` payload so each can be rendered as a per-key error on the combobox, instead of a single generic message.
-- **`latestExpiry`** *(computed)* — Converts the server-supplied `maxExpiresAt` ISO string into a `datetime-local`-compatible string (local wall-clock) to cap the date picker; `undefined` when the list hasn't loaded yet.
-- **`handleSecretDone`** — Dismisses the reveal modal, fires a success toast, clears `revealedSecret`, and navigates to `ApiKeysList`.
-- **`revealedSecret`** — Local `ref<string | undefined>` holding the one-time secret. Never persisted to the store or anywhere else.
-- **`useStructureFormValidation`** — Shared composable that wires form state, `formErrors`, `isDirty`, `handleSubmit`, and `applyServerErrors` against `apiKeyCreateSchema`.
-- **`useBlockingError`** / **`InlineErrorAlert`** — In-place error banner shown when the mint call fails with a shape that `applyServerErrors` cannot map to a field.
-- **`useLeaveGuard`** — Prompts before navigation if the form is dirty; `markSaved()` suppresses the prompt after a successful mint.
+- **Component name block**: a separate `<script>` block sets `name: 'ApiKeyCreatePage'`, which `<script setup>` cannot declare itself.
+- **`useStructureFormValidation`** (from `@guebbit/vue-toolkit`): form state, validation against `apiKeyCreateSchema`, submission, and server-error mapping. It shows a `generic.fix-errors` toast on invalid input and revalidates when the locale changes.
+- **`latestExpiry`** (computed): converts the store's `maxExpiresAt` into local `datetime-local` format for the picker's `max`. If `maxExpiresAt` is unset, the picker is unbounded and the server's 422 is the only guard.
+- **`submitForm`**: clears the submit error, then runs `handleSubmit`. It builds a `CreateApiKeyRequest` with `expiresAt` converted to an ISO instant, calls `mintCredential`, and stores `created.secret` in `revealedSecret`.
+- **`permissionsRefused`**: reads the refused permission keys from `details.permissions` of the first API error. It returns `[]` if the shape doesn't match.
+- **Error handling**: refused keys are set as per-key errors on the `permissions` field. Any other error goes to `applyServerErrors`, and unmapped errors go to `reportSubmitError`. This blocks the form in place through `useBlockingError` and renders an `InlineErrorAlert`.
+- **`revealedSecret`**: local ref holding the secret only while the modal is shown.
+- **`curlCommand`** (computed): a `curl` command against `GET /locales` with the secret as a Bearer token, built from `readApiUrl()` and `location.origin`. It is shown in the modal with a `CopyButton`.
+- **`handleSecretDone`**: calls `markSaved()` (from the leave guard), shows a success toast, clears the secret, and pushes the `ApiKeysList` route without awaiting it.
+- **Template**: `SecretRevealModal` plus a `FormCard` containing a `v-text-field` (name), a `v-combobox` (permissions, as chips) and a `v-text-field` of type `datetime-local` (expiry). Errors are bound through `fieldErrorProps`.
 
 ## Relationships
-
-- **`src/modules/api-keys/store.ts`** — Consumes `useApiKeysStore()` for the `mintCredential` action and the reactive `maxExpiresAt` (used to cap the expiry picker).
-- **`src/modules/api-keys/schemas.ts`** — Imports `apiKeyCreateSchema` (Zod) as the validation contract passed to `useStructureFormValidation`.
-- **`tests/cross-cutting/module-map.spec.ts`** — Cross-cutting test that asserts this view is wired into the api-keys module's route map.
+- **`src/modules/api-keys/store.ts` (`useApiKeysStore`)**: supplies `mintCredential` and the `maxExpiresAt` ref.
+- **`src/modules/api-keys/schemas.ts`**: `apiKeyCreateSchema` validates the form.
+- **`src/infrastructure/utils/logger.ts`**: a graph neighbor, but this file doesn't import it.
+- **`src/modules/account/views/TwoFactorChallenge.vue`**: a graph neighbor, with no direct interaction visible here.
+- **`src/modules/api-keys/tests/api-key-create-view.spec.ts`**: the view's spec.
+- **`tests/cross-cutting/module-map.spec.ts`**: a cross-cutting spec that lists the module.
 
 ## Notes
-
-- The file uses a dual-script pattern: a plain `<script>` block solely to set `name: 'ApiKeyCreatePage'` (required for `<KeepAlive>` / devtools since `<script setup>` cannot declare it).
-- `expiresAt` is sent as a true ISO instant (`new Date(...).toISOString()`), not the raw `datetime-local` value, because the HTML input carries no timezone.
-- The secret is deliberately kept out of the Pinia store's cache (`mintCredential` in `store.ts` strips it before caching the record).
-- A failed mint is surfaced in-place via `InlineErrorAlert` rather than a toast, so a user who has scrolled past the form still sees the failure.
-- `void router.push(...)` in `handleSecretDone` is intentional: a `NavigationFailure` (e.g. double-press) must not convert a completed mint into an error toast.
+- The secret is never stored in the store, logged or put in a URL. The `curl` string is computed from the held secret and exists only in the reveal dialog.
+- The router push is deliberately fire-and-forget, so a `NavigationFailure` can't turn a completed mint into an error toast. Router errors are handled by `router.onError`.
+- A server-set permissions error is kept until the permissions themselves change, because of the live re-check.
+- `form.value.*` fields are non-null asserted in `submitForm`, so this relies on schema validation having already passed.
+- The page differs from the webhooks flow, which redirects to the new subscription's own page.

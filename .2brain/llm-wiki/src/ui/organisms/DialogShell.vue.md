@@ -1,33 +1,27 @@
 ---
 source: src/ui/organisms/DialogShell.vue
-sha256: 7e20919239a19c16b0b1173d3003c8886c01770e0b478401af6dec587f3cd0a7
-signature: 4a5180b9e1fa89a12d7219a3cdab14724dc9825f9f8abc8fbe9d916f8c61cc17
-generated_at: 2026-11-10T06:31:11.130937+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 7e20919239a19c16b0b1173d3003c8886c01770e0b478401af6dec587f3cd0a7
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T11:32:26.914752+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/organisms/DialogShell.vue
 
 ## Purpose
-
-A thin, presentational wrapper around Vuetify's `v-dialog` that standardises three cross-cutting concerns for every form/step dialog: fullscreen sizing on small screens, accessible naming via an auto-generated `titleId`, and focus return to the opener on close. It renders no content of its own — the caller supplies the `v-card` and everything inside it through a single slot.
+A thin wrapper around `v-dialog` that every form or step dialog sits in. It makes the dialog fullscreen on phones, labels it by its own heading for screen readers, and returns focus to the opener when it closes. It renders no markup of its own: the caller supplies the `v-card` and its content.
 
 ## Key elements
-
-- **`isOpen` (`defineModel<boolean>`, required)** — two-way binding controlling whether the dialog is open; passed straight to `v-dialog`'s `v-model`.
-- **Default slot (`{ titleId: string }`)** — the only slot. The caller renders the `v-card` and all inner content; `titleId` must be placed on the heading so the dialog is announced by its title.
-- **`titleId`** — generated with Vue's `useId()`; bound to `aria-labelledby` on the `v-dialog` and exposed to the slot.
-- **`fullscreen`** — reactive boolean from `useFullscreenDialog()`; bound to `v-dialog :fullscreen` so the dialog fills the viewport on a phone.
-- **`useReturnFocus(() => isOpen.value)`** — composable that restores focus to the triggering element once the dialog closes.
-- **Attribute fall-through** — undeclared attributes (`max-width`, `data-test`, `role`, `persistent`, `aria-describedby`, …) pass through to the underlying `v-dialog`.
+- **`v-model` (`isOpen`)**: a required two-way boolean (`defineModel<boolean>`) that controls whether the dialog is open. It is bound to the inner `v-dialog`.
+- **Default slot**: receives `{ titleId }`. The caller should put this id on the dialog's heading.
+- **`titleId`**: generated with Vue's `useId()`. It is passed to the `v-dialog` as `aria-labelledby` and to the slot.
+- **`fullscreen`**: comes from `useFullscreenDialog()` (`src/ui/composables/use-fullscreen-dialog.ts`) and is bound to `v-dialog`'s `fullscreen` prop. Per the module doc, it is true on a phone.
+- **`useReturnFocus(() => isOpen.value)`**: from `src/ui/composables/use-return-focus.ts`. It hands focus back to the opening control once the dialog closes.
 
 ## Relationships
-
-No graph neighbors are registered for this file.
+- It imports the `useFullscreenDialog` and `useReturnFocus` composables and uses them as described above.
+- No other files appear as graph neighbors. The file's own docs say callers render the `v-card` inside the slot.
 
 ## Notes
-
-- The component intentionally has **no `v-card` of its own**; the DOM inside the dialog belongs entirely to the caller. Do not add markup here.
-- The slot consumer **must** apply `titleId` to the heading element; without it the dialog is announced generically as "dialog" by screen readers.
-- `defineModel` is marked `required: true` — passing no `v-model` is a type error.
-- Because only undeclared attributes fall through, any prop the caller *does* want on the `v-dialog` (e.g. `persistent`, `max-width`) is passed as an HTML attribute, not a prop, from the call-site perspective.
+- Attributes the component doesn't declare (e.g. `max-width`, `data-test`, `role`, `persistent`, `aria-describedby`) fall through to the `v-dialog`.
+- The heading only labels the dialog if the caller puts the slot's `titleId` on it. Otherwise `aria-labelledby` points at a nonexistent id.

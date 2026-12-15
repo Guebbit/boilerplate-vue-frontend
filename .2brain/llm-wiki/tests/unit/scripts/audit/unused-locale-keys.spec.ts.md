@@ -1,29 +1,23 @@
 ---
 source: tests/unit/scripts/audit/unused-locale-keys.spec.ts
-sha256: 6263c64fe3efab7240b58329239854fbcf28adf66aa46b44b69ee62de5db5132
-signature: 6263c64fe3efab7240b58329239854fbcf28adf66aa46b44b69ee62de5db5132
-generated_at: 2026-11-10T08:12:49.382335+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6263c64fe3efab7240b58329239854fbcf28adf66aa46b44b69ee62de5db5132
+context_sha256: 390540eb6e160d1a2dcce04070fb46f0eb2ece56eefc76c471d5449116b03069
+generated_at: 2026-12-14T12:30:44.847368+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/audit/unused-locale-keys.spec.ts
 
 ## Purpose
-
-Unit tests for the three core helpers in the unused-locale-keys audit script. Verifies that leaf-path extraction, dynamic-prefix detection, and the final "unused" diff all behave correctly against small inline fixtures, so the audit script can be trusted before it runs against real locale files.
+Vitest unit tests for the helper functions used by the unused-locale-keys audit script. They pin down how locale dictionaries are flattened into key paths, how dynamic key prefixes are detected in source text, and how unused keys are determined.
 
 ## Key elements
-
-- **`describe('leafPathsOf')`** — asserts that nested object keys are joined with dots (`a.b`, `a.c`) and that an array value counts as a single leaf rather than being expanded.
-- **`describe('dynamicPrefixesOf')`** — asserts that both template-literal prefixes (`` t(`generic.${code}`) ``) and quoted string prefixes passed to a helper (`'order-timeline.by-'`) are extracted and returned.
-- **`describe('unusedPaths')`** — asserts the end-to-end diff: a key named literally in source is kept, a key under a dynamic prefix is kept, and a key with no reference is returned as unused.
+- `describe('leafPathsOf')` — checks that nested objects are flattened into dot-joined paths and that an array counts as a single leaf (`{ a: { b, c: [...] }, d }` → `['a.b', 'a.c', 'd']`).
+- `describe('dynamicPrefixesOf')` — checks that a prefix is extracted from a template literal (`` t(`generic.${code}`) `` → `generic.`) and from a quoted string passed to a helper (`build('order-timeline.by-')` → `order-timeline.by-`).
+- `describe('unusedPaths')` — checks that, given a dictionary, a source "haystack" string, and a list of dynamic prefixes, a key is reported only if it is not named literally (`a.used`) and does not fall under a dynamic prefix (`generic.admin` under `generic.`). The expected result is `['a.dead']`.
 
 ## Relationships
-
-- **`scripts/audit/unused-locale-keys/scan.ts`** — sole import target; provides the three functions under test (`dynamicPrefixesOf`, `leafPathsOf`, `unusedPaths`). This spec is the only known consumer in the test tree.
+- Imports `leafPathsOf`, `dynamicPrefixesOf`, and `unusedPaths` from `scripts/audit/unused-locale-keys/scan.ts`, and is the only thing visible here that exercises them. The tests use inline fixtures and do not touch real locale files.
 
 ## Notes
-
-- Tests operate on inline string literals as the "source haystack" rather than reading project files, so they isolate parsing/diffing logic from I/O.
-- The `unusedPaths` signature is `(dictionary, haystack, dynamicPrefixes[])` — the third argument is a pre-extracted prefix list, not raw source; callers (the audit CLI) are expected to run `dynamicPrefixesOf` first.
-- Arrays in the dictionary are opaque leaves; the audit will never flag individual array indices as unused.
+- Each function has a single test case, so edge cases beyond those shown are not covered here.

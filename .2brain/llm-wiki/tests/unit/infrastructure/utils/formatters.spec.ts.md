@@ -1,37 +1,43 @@
 ---
 source: tests/unit/infrastructure/utils/formatters.spec.ts
-sha256: 167cc9129d75049bdc1c0e2dc78d36a1c8ad8ffbad178ef3138bb5e5adf27ce2
-signature: 81b7ef64cd2616d4be77fa1cc499b4845cfbe3c77126d9217c31d12b7f9e50e1
-generated_at: 2026-11-10T08:05:29.817529+00:00
-model: ollama:qwen3.8:27b
+source_sha256: fade1356bbbedd9e92a13bacfda8992de89e1a421bdaf4032aaed8225f9d10b1
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T12:24:25.341323+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/formatters.spec.ts
 
 ## Purpose
-
-Vitest test suite for the display-formatter utilities in `@/infrastructure/utils/formatters`. Written specifically because a Stryker mutation run scored the formatters file at 0 %—every mutant survived because no test exercised the fallback branches (missing/empty data) that users only encounter when a field is null. Each formatter gets coverage of its "happy path" *and* its empty-value fallback.
+Vitest unit tests for the display formatters in `@/infrastructure/utils/formatters`. The file was written after a mutation run scored the formatters 0%, because nothing in the suite exercised them. These functions render every detail page, and each has a fallback branch that only runs when data is missing. That is the case nobody checks by hand.
 
 ## Key elements
-
-- **`pretendBrowserZone(zone)`** – helper that spies on `Intl.DateTimeFormat` and `Date.prototype.toLocaleString`, injecting a `timeZone` option. Exists because `process.env.TZ` is ineffective under Stryker's worker-thread Vitest execution.
-- **`formatText` tests** – passthrough, `EMPTY_VALUE` fallback for `undefined`/`null`/`''`, whitespace-only treated as empty, surrounding whitespace preserved on non-blank strings.
-- **`formatDateTime` / `formatDate` tests** – ISO input → localized output; `formatDate` verified to drop the time component that `formatDateTime` keeps.
-- **`formatUtcDate` tests** – pins output to UTC regardless of simulated browser zone; asserts month word and absence of a clock time.
-- **`formatBucketStart` tests** – verifies bucket start is read in the *shop* zone (not browser zone) for `day` and `month` granularities; fallback on unparseable input.
-- **`formatCurrency` tests** – decimal-place preservation (incl. zero-exponent JPY, three-exponent KWD, HUF/IDR/IQD via `it.each`), invalid/empty currency code degrades to plain number, zero rendered, locale-tolerant decimal/thousands separator matching, large-number precision.
-- **`formatPercent` tests** – whole-number rates, fractional rate kept (5.5 % not rounded to 6 %), zero rendered, non-number fallback.
-- **`formatTime` / `formatMegabytes` / `formatFlag` / `formatUptime` tests** – single-concern formatting checks plus `EMPTY_VALUE` fallback for `undefined`/`null`; `formatUptime` verifies minute vs. hour+minute rendering.
-- **`"the app-shaped bindings"` block** – asserts the `||`/`??` fallback expressions in the formatters module (e.g. locale lookup, empty-value constant) resolve correctly at their edge. *(Truncated in source.)*
+- **`formatText`**: returns the text unchanged. Undefined, null, empty and whitespace-only input give `EMPTY_VALUE`. Surrounding whitespace on non-blank text is preserved.
+- **`formatDateTime` / `formatDate`**: localized output that contains the year. `formatDate` drops the time part. Both fall back for undefined, null and `''`.
+- **`formatUtcDate`**: prints the UTC calendar day, with the month in words and no time of day, whatever zone the browser is in. For example, `2026-10-30T23:59:59.999Z` shows as 30 while `formatDate` shows 31 in Auckland.
+- **`formatDeadline`**: a date with time and zone, in the browser's zone. Midnight UTC prints as "May 4 … 20:00 EDT" in New York and "May 5 … 12:00" in Auckland. The month follows the active language, and the test checks Italian ("mag").
+- **`formatCurrency(amount, code, options?)`**:
+  - Takes the amount as a string.
+  - Keeps the decimal places written in the string, including HUF, IDR and IQD, where `Intl` would drop them.
+  - Supports zero-exponent (JPY) and three-exponent (KWD) amounts.
+  - Does not lose precision on `'9007199254740993.01'`.
+  - Honours explicit `Intl` options.
+  - Degrades to a plain number format for an invalid or empty currency code.
+  - Treats zero as a real value.
+- **`formatPercent`**: takes a rate. `0.22` gives 22%, and `0.055` gives "5.5%" rather than the old `Math.round` result of "6%". Zero is not treated as missing.
+- **`formatTime`**: time of day only, with no year. Falls back for undefined and null.
+- **`formatMegabytes`**: converts bytes to a rounded "N MB". Rounds rather than truncates, and `0` gives `'0 MB'`.
+- **`formatFlag(value, trueLabel, falseLabel)`**: picks a label. Undefined and null give `EMPTY_VALUE`, not the false label.
+- **`formatUptime`**: seconds become `'5m'` or `'2h 5m'`. `0` gives `'0m'` and undefined gives `EMPTY_VALUE`.
+- **`pretendBrowserZone(zone)`**: local test helper. It spies on `Intl.DateTimeFormat` and `Date.prototype.toLocaleString` to inject a `timeZone`.
+- The imports also include `formatAddressLine` and `formatCountry`. The visible part of the file also mentions a final section on module bindings that use `||`/`??` fallbacks, but its content is not shown here.
 
 ## Relationships
-
-- Imports the SUT from `@/infrastructure/utils/formatters` (the module under test). No other runtime dependencies beyond `vitest`.
+- Tests `@/infrastructure/utils/formatters`, including the `EMPTY_VALUE` constant.
+- Uses `loadLocale` from `@/i18n` to switch to Italian and back to English for the `formatDeadline` test.
 
 ## Notes
-
-- **Why the file exists:** every test targets a branch that manual QA never hits (missing data). Without these tests, Stryker reports 0 % mutation coverage on the formatters.
-- **Timezone mocking constraint:** `process.env.TZ` is a no-op in Stryker's worker threads (it copies `process.env` before workers start). The `pretendBrowserZone` spy is the only reliable way to shift the effective zone inside a test.
-- **Locale tolerance:** assertions use regexes that accept both `.` and `,` as decimal/thousands separators so the suite passes under any locale the CI runner happens to select.
-- **`formatPercent` motivation:** the module exists to fix a prior `Math.round(rate * 100)` bug that collapsed 5.5 % into 6 %.
-- **`it.each` for HUF/IDR/IQD:** `Intl.NumberFormat` rounds these currencies to 0 decimals; the formatters preserve the caller's decimal places instead. Tests pin that behavior explicitly.
+- Time-zone tests use `vi.spyOn`, not `process.env.TZ`. Stryker runs Vitest in worker threads, where `process.env` is a copy and a zone change has no effect.
+- Locale-sensitive assertions use tolerant regexes, such as `[,.]` for the decimal mark and `€|EUR` for the symbol. They do not assume one locale's output.
+- The Italian `formatDeadline` test restores `'en'` in a `finally` block so the locale does not leak into other tests.
+- Several tests assert that zero is formatted rather than treated as missing. The tests distinguish falsy-but-valid values from undefined and null.

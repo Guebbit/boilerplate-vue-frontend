@@ -1,36 +1,35 @@
 ---
 source: src/modules/account/tests/account-restore-challenge-view.spec.ts
-sha256: 72b56791a7e83280f6429a9f15cfaa1212ae55cddfc38b0db3b548aed5ec0ebe
-signature: 342a194870e7dada40ce7ee3503f4c97deb3ab35b6e44f91c4e2562afc98e582
-generated_at: 2026-11-10T03:29:04.286259+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 76f2b4dedd2332b438bd88cf365eb33f02adc4afc24868471bceb45d90a8fb0f
+context_sha256: fb304087a010a92076443176b42fde18f6156c5609bf68ec9accceb7a8f03a23
+generated_at: 2026-12-14T10:16:50.552118+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/account-restore-challenge-view.spec.ts
 
 ## Purpose
-
-Vitest unit test for the `AccountRestoreChallenge.vue` view. Verifies the five visitor flows on the restore-offer page: displaying the scheduled erasure date, restoring through the store and redirecting post-login, showing an inline error when the claim is refused, discarding the offer and navigating Home when the visitor walks away, and redirecting to `Login` when no offer is pending.
+Vitest component spec for the `AccountRestoreChallenge` view, the page that offers a visitor whose account is scheduled for deletion the chance to restore it. It checks that the page shows the erasure date, restores through the store and redirects like a normal login, lets the visitor decline, shows a refused claim check inline, and redirects to `Login` when there is no offer.
 
 ## Key elements
-
-- **`wireModulesIntoCore()`** — called once at module scope to register module wiring required by the app's composition API before any test runs.
-- **Hoisted mocks (`push`, `replace`, `redirectAfterLogin`)** — shared `vi.fn()` instances created inside `vi.hoisted` so the `vue-router` and `use-post-login-redirect` mocks reference the same spies that assertions inspect.
-- **`vi.mock('vue-router')`** — stubs `useRoute` (empty `query`) and `useRouter` (returns the hoisted `push`/`replace`).
-- **`vi.mock('../composables/use-post-login-redirect.ts')`** — stubs `usePostLoginRedirect` to expose the hoisted `redirectAfterLogin` spy.
-- **`mountPage(offer = true)`** — helper that optionally seeds the restore store via `beginOAuth({ purgeAt, expiresAt })` and mounts the component with `vuetify` and `i18n` plugins.
-- **`beforeEach`** — resets Pinia, clears all mocks, sets resolved return values on `push`/`redirectAfterLogin`, and loads the `en` locale.
-- **Five `it` blocks** covering: date display, successful restore + redirect, 401 refusal showing an inline error, "leave it deleted" clearing `pending` and pushing to `Home`, and no-offer redirect to `Login`.
+- **`mountPage(offer = true)`**: Helper that, when `offer` is true, seeds the restore store via `beginOAuth({ purgeAt, expiresAt })`, then mounts `AccountRestoreChallenge` with the Vuetify and i18n plugins. Passing `false` mounts with no offer.
+- **`vi.hoisted` mocks (`push`, `replace`, `redirectAfterLogin`)**: Shared spies so tests can see where the page navigated.
+- **`vue-router` mock**: `useRoute` returns an empty query, and `useRouter` returns `{ push, replace }`.
+- **`usePostLoginRedirect` mock** (`src/modules/account/composables/use-post-login-redirect.ts`): Provides `redirectAfterLogin`.
+- **`beforeEach`**: Creates a fresh Pinia, clears mocks, resolves `push` and `redirectAfterLogin`, and awaits `loadLocale('en')`.
+- **Test cases**:
+  - Shows the year, a time (`\d{1,2}:\d{2}`) and the text "scheduled for deletion".
+  - Clicking `[data-test=account-restore-challenge-restore]` calls `restoreAndSignIn` once, then `redirectAfterLogin` once.
+  - A rejected `restoreAndSignIn` (401 `UNAUTHORIZED`, "expired") renders the message in `[data-test=account-restore-challenge-error]` and does not call `redirectAfterLogin`.
+  - Clicking `[data-test=account-restore-challenge-leave]` clears `pending` in the store and calls `push` once with a route named `Home`.
+  - With no offer, `replace` is called once with a route named `Login`.
 
 ## Relationships
-
-- **`src/modules/account/views/AccountRestoreChallenge.vue`** — the component under test; imported and mounted via `@vue/test-utils`.
-- **`src/modules/account/stores/deletion-restore.ts`** — provides `useAccountDeletionRestoreStore`; tests call `beginOAuth` to seed state, spy on `restoreAndSignIn`, and assert on `.pending`.
-- **`tests/support/unit/wire-modules.ts`** — provides `wireModulesIntoCore`, a one-time setup call that ensures shared module registrations are in place before the component's dependencies resolve.
+- **`src/modules/account/views/AccountRestoreChallenge.vue`**: The component under test, driven through its `data-test` selectors.
+- **`src/modules/account/stores/deletion-restore.ts`**: `useAccountDeletionRestoreStore` supplies the offer state (`beginOAuth`, `pending`). `restoreAndSignIn` is spied on to simulate success or failure.
+- **`tests/support/unit/wire-modules.ts`**: `wireModulesIntoCore()` is called at module load, before the mocks and tests, to wire modules into the core app.
 
 ## Notes
-
-- `wireModulesIntoCore()` runs once at import time, not inside `beforeEach`; adding tests that depend on it don't need to call it again.
-- The "no offer" test does not interact with any button — it asserts that the component itself calls `router.replace` to `Login` on mount when the store has no pending offer.
-- Element queries use `data-test` attributes (e.g. `account-restore-challenge-restore`, `account-restore-challenge-leave`, `account-restore-challenge-error`), not CSS classes.
-- The refusal test simulates a 401 with a structured `errors` array; the component is expected to surface the `message` string rather than navigating.
+- The test mocks `vue-router` and the post-login redirect composable, so navigation is only observed through spies and no real router runs.
+- `restoreAndSignIn` is spied on after the page is mounted. This works because the spy is installed on the store instance before the click.
+- Tests that need an offer rely on the store's `pending` state. The no-offer test does not seed it.

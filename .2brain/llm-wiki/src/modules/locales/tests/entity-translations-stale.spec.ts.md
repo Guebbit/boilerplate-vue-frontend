@@ -1,32 +1,35 @@
 ---
 source: src/modules/locales/tests/entity-translations-stale.spec.ts
-sha256: 7273e14c8e23438102827cedd9670638f30c481d201a983dd93fa437e76f3555
-signature: fb75460528ba894dc4b7898b62ee85a7e0477c0c979a50081e301969d17c97a1
-generated_at: 2026-11-10T04:43:43.146007+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T10:46:41.897275+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/tests/entity-translations-stale.spec.ts
 
 ## Purpose
-
-Unit test for the `EntityTranslations` screen's handling of a **412 Precondition Failed** response on save. It verifies that, when the entity has been edited since the screen loaded, the UI shows an in-place warning, offers a "reload latest" action, and that activating that action re-fetches the rows (`fetchEntityTranslations`) rather than re-attempting the save (`saveEntityTranslations`).
+A Vitest spec for the `EntityTranslations` screen. It checks the stale-save path. When saving translations returns HTTP 412 (the entity was edited after the screen loaded), the screen shows the conflict in place and offers a "reload latest" action. Reloading must re-read the rows and must not resend the save.
 
 ## Key elements
-
-- **`store`** (hoisted mock object) — `fetchEntityTranslations` and `saveEntityTranslations` spies shared across the test; lets assertions count exact call numbers.
-- **`vi.mock` blocks** — stub `vue-router` (fixed `entityType: 'product'`, `id: 'p1'` params), `useSessionStore` (always authenticated with permissions), and the real `../store.ts` Pinia store (returns `capabilities: []`, `fallbackLocale: 'en'`, resolves `fetchLanguages`, and spreads the `store` spies).
-- **`TabsStub`** — a no-prop, no-child `defineComponent` used to replace the `TranslationTabs` component so the test focuses on the save/reload flow.
-- **`beforeEach`** — resets both spies; `fetchEntityTranslations` resolves a single-row fixture (`fields: ['name']`, one `'en'` translation); `saveEntityTranslations` rejects with `aProblem(412, …)`. Also loads the `'en'` locale for i18n.
-- **Single `it` block** ("warns on a 412 and reloads the rows on request, without resending the save") — mounts the component, clicks `[data-test=entity-translations-save]`, then `[data-test=entity-translations-reload-latest]`, and asserts `saveEntityTranslations` was called exactly **1** time while `fetchEntityTranslations` was called exactly **2** times (initial load + reload).
+- `store` (`vi.hoisted`): spies for `fetchEntityTranslations` and `saveEntityTranslations`, so the tests can count calls.
+- `vi.mock` blocks:
+  - `vue-router`: `useRoute` returns `{ entityType: 'product', id: 'p1' }`.
+  - `src/infrastructure/session.ts` (imported as `@/infrastructure/session.ts`): `useSessionStore` returns `can: () => true` and `isAuth: true`.
+  - The locales module's `store.ts` (`src/modules/locales/store.ts`, imported as `../store.ts`): `useLocalesStore` returns `capabilities` and `fallbackLocale` (`'en'`) as real `ref`s, because the screen reads them via `storeToRefs`. It also returns a stub `fetchLanguages` and the spied store methods.
+- `TabsStub`: an inert component (renders an empty `div`) that replaces `TranslationTabs`.
+- `beforeEach`:
+  - Sets a fresh Pinia.
+  - Makes fetch resolve with field `name`, source `Shoe` (digest `d1`), and an `it` translation `Scarpa` that is not outdated.
+  - Makes save reject with `aProblem(412, [{ code: 'PRECONDITION_FAILED', ... }])`.
+  - Awaits `loadLocale('en')`.
+- Test `warns on a 412 and reloads the rows on request, without resending the save`:
+  - Mounts the view with the `vuetify` and `i18n` plugins, `TranslationTabs` stubbed to `TabsStub` and `RouterLink` stubbed.
+  - Clicks `[data-test=entity-translations-save]`, then `[data-test=entity-translations-reload-latest]`.
+  - Asserts save was called once and fetch twice.
 
 ## Relationships
-
-- **`src/modules/locales/views/EntityTranslations.vue`** — the component under test; mounted via `mount()` with Vuetify and i18n plugins. The test interacts with it exclusively through data-test attribute selectors and the mocked store methods.
-- **`tests/support/unit/fixtures.ts`** — provides the `aProblem(412, […])` helper used to construct a realistic RFC 7807-style rejection value for the `saveEntityTranslations` mock.
+- `src/modules/locales/views/EntityTranslations.vue`: the component under test. The spec relies on its `data-test` hooks (`entity-translations-save`, `entity-translations-reload-latest`) and its use of the store, router and session.
+- `tests/support/unit/fixtures.ts`: supplies `aProblem`, which builds the 412 problem response that the mocked save rejects with.
 
 ## Notes
-
-- The test relies on `vi.hoisted` for the store spies so the `vi.mock` factory (which runs before imports) can reference them.
-- `saveEntityTranslations` is expected to be called **once** total — the initial save attempt. The "reload latest" click must trigger a *fetch*, not a second save; that is the invariant this test guards.
-- `fetchEntityTranslations` is expected **twice**: once on initial mount and once after the reload action. Any extra call would signal a spurious re-fetch.
+- The test asserts only call counts. It does not check that a warning message is rendered, even though the module doc says the screen "says so in place".
+- The mocked `useRoute` and session store fix the route params and permissions, so the test does not exercise permission-denied or other-route cases.

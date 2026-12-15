@@ -1,32 +1,42 @@
 ---
 source: src/modules/webhooks/tests/webhook-deliveries-rows.spec.ts
-sha256: 4e03c8b31eb2eca0cab9263ea5e5f2151584a2f98ec0793ca82c3fe0df0ae520
-signature: 51f549c16ff5f639280426d23ddbb6fa71b17166b0c878bfa910780ac8155c4d
-generated_at: 2026-11-10T06:16:30.372399+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 0f03ab6f672b27837b5e4d8dde129c7c76c29ef50c35b6ff82731a6fca697f59
+context_sha256: 9134669c762f3d9a4ff2d3ce6cb238b9dc185e7b96dd2a48db81208d97e23d2e
+generated_at: 2026-12-14T11:23:33.730236+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/tests/webhook-deliveries-rows.spec.ts
 
 ## Purpose
-
-Vitest spec that verifies the delivery-row contract of `WebhookDeliveriesFilters.vue`: every rendered row exposes a stable `data-test` hook, displays its event type in accessible text, and respects the per-row `actions.replay` flag for the Replay control.
+Vitest spec for the row rendering of the webhook delivery log. It mounts `WebhookDeliveriesFilters` and checks the `data-test` hooks on each row, so other specs can assert that a delivery for an event type exists without depending on its status. The status stays `pending` where no broker runs. The spec also covers the Replay and Refresh controls and the per-row link to the delivery's subject record.
 
 ## Key elements
+- **`router`**: a memory-history vue-router with `Home`, `NoteTarget` (`/:locale?/notes/:id`) and `UserTarget` (`/:locale?/users/:id`). The two target routes carry `meta.access: 'auth'` and `meta.can` (`['read','Note']` and `['read','User']`).
+- **`signInWith(rules)`**: signs in a test viewer (`staff@example.com`, role `manager`) and sets tenant abilities to the given `['read', 'Note' | 'User']` rules, with empty platform abilities.
+- **`beforeEach`**: creates a fresh Pinia and registers event targets (`note` → `NoteTarget`, `user` → `UserTarget`, `user.erased` → `false`). It then signs in with only `read Note`.
+- **`delivery(id, eventType)`**: builds a minimal `WebhookDelivery`. It uses status `pending`, `actions.replay: true`, `eventId` of `evt-<id>` and `subscriptionId` of `sub-1`.
+- **`subjectOf(row)`**: mounts the component with one row and returns the `[data-test=webhook-delivery-subject]` wrapper.
+- **Row tests**:
+  - Every row has `webhook-delivery-row` and shows its event type.
+  - `webhook-delivery-event-id` shows the event id, which the receiver sees as `webhook-id`.
+  - The Refresh button emits `refresh` and not `search`.
+  - Replay is offered on an `in_flight` row and emits `replay` with the delivery id.
+  - Replay is hidden when `actions.replay` is false.
+- **Record link tests** (`describe('the record link')`): the link appears only when all of these hold:
+  - The row has a `subjectId`.
+  - The viewer may read the target type.
+  - The event family is registered.
+  - The family is not mapped to `false` (`user.erased`).
 
-- **`delivery(id, eventType)`** – local factory that builds a minimal `WebhookDelivery` object (fixed `subscriptionId`, `attempt: 1`, `status: 'pending'`, `actions: { replay: true }`) so each test only overrides what it cares about.
-- **`describe('WebhookDeliveriesFilters rows')`** – three `it` blocks:
-  - *row data-test + event type in text*: mounts with two deliveries and asserts two `[data-test=webhook-delivery-row]` elements whose text contains the respective event name.
-  - *Replay available on `in_flight`*: mounts a single in-flight delivery, confirms the Replay button is **not** disabled, clicks it, and asserts the `replay` emit carries the delivery id.
-  - *Replay hidden when `actions.replay === false`*: mounts two deliveries (one replayable, one not) and asserts the button exists on row 0 but is absent on row 1.
+  A `note.*` row links to `/notes/note-7`, and `webhook-delivery-event` inside the link shows the event type. A `user.updated` row links to `/users/user-3` only after `signInWith([['read','User']])`.
 
 ## Relationships
-
-- **`WebhookDeliveriesFilters.vue`** – the SUT mounted directly via `@vue/test-utils`. The spec reads its rendered DOM (`[data-test=…]` selectors) and listens for its `replay` emit.
-- **`tests/support/unit/mounted-vm.ts`** – provides `nextRenderTick`, awaited after each `mount` to flush Vue's render cycle before querying the DOM.
+- **`WebhookDeliveriesFilters.vue`**: the component under test. It is mounted with the props `deliveries`, `total`, `pages`, `loading`, `subscriptions` and `replayingIds`, and it emits `refresh`, `search` and `replay`.
+- **`tests/support/unit/mounted-vm.ts`**: supplies `nextRenderTick`, which is awaited after each mount.
+- **`tests/support/unit/fake-session.ts`**: supplies `signInForTest`, which `signInWith` calls before it fills in the viewer and abilities on the session store.
 
 ## Notes
-
-- The spec intentionally keeps delivery status at `'pending'` (or `'in_flight'`) because no broker runs in the unit-test environment; status is not the assertion target—row identity and replay availability are.
-- `replayingIds` is always passed as an empty `Set<string>()`; the spec does not cover the "already replaying" state.
-- The `data-test` attributes (`webhook-delivery-row`, `webhook-delivery-replay`) are the stable contract other specs and E2E tests rely on—renaming them in the component will break this file and any external consumers.
+- The spec file is named "rows", but the component is `WebhookDeliveriesFilters`. The describe block uses the component name.
+- Most tests repeat the same mount props inline. Only the record-link tests go through `subjectOf`.
+- The router's `access`/`can` meta mirrors the rules declared in `src/modules/notes/routes.ts` and `src/modules/users/routes.ts`, and the link tests rely on it. A visitor without the ability sees no link even for a known family.

@@ -1,33 +1,28 @@
 ---
 source: src/modules/observability/tests/e2e/roles.cy.ts
-sha256: d8aba8fe22b9083f9bae61e219025e47f5628e89cda543e0de708251a3e30bd6
-signature: d8aba8fe22b9083f9bae61e219025e47f5628e89cda543e0de708251a3e30bd6
-generated_at: 2026-11-10T04:55:06.059403+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d8aba8fe22b9083f9bae61e219025e47f5628e89cda543e0de708251a3e30bd6
+context_sha256: d3b9fdbd1aaf4586ad3d85087598aa4466738aa4261861580ddc6cf9e8ae15e2
+generated_at: 2026-12-14T11:06:27.650744+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/tests/e2e/roles.cy.ts
 
 ## Purpose
-
-End-to-end role-sweep case list for the observability module. It declares which personas must be able to reach each platform page (administration, realtime playground, audit trail) and which permissions they need, then hands that list to a shared helper that drives the browser and asserts the UI matches the persona's rules. The file is deliberately co-located with the module so that deleting observability also deletes its sweep.
+Cypress end-to-end spec that checks which personas may open the observability module's pages (admin, realtime playground, audit trail). For each persona, the browser's behavior must match what that persona's own rules say. The spec is co-located with the module, so deleting the module deletes its sweep.
 
 ## Key elements
-
-- **`sweepRoles`** (imported from `tests/support/e2e/role-sweep.ts`) — the single function called with the module name `'observability'` and an array of role-case objects. All navigation, login-as-persona, and permission-assertion logic lives in the helper.
-- **Case array** — three entries, each specifying:
-  - `name` — persona label (`administration`, `realtime`, `audit trail`)
-  - `route` — the URL the browser navigates to
-  - `can` — the permission pair the persona is expected to hold (e.g. `['read', 'ObservabilitySnapshot']` or `['read', 'AuditLog']`)
-  - `menuHref` — the in-app menu link to verify is present/clickable
-  - `pageRoot` — a DOM selector (`#admin-page`, `#realtime-playground-page`, `#audit-log-page`) the helper uses to confirm the correct page rendered
+- `sweepRoles('observability', [...])`: the only call in the file. It takes the module name and a list of cases.
+- Case fields: `name`, `route`, `can`, `menuHref`, `pageRoot`.
+- Cases defined:
+  - `administration`: route `/en/admin`, permission `['read', 'ObservabilitySnapshot']`, page root `#admin-page`.
+  - `realtime`: route `/en/playground/realtime`, permission `['read', 'ObservabilitySnapshot']`, page root `#realtime-playground-page`.
+  - `audit trail`: route `/en/audit`, permission `['read', 'AuditLog']`, page root `#audit-log-page`.
+- In each case, `route` and `menuHref` are the same path.
 
 ## Relationships
-
-- **`tests/support/e2e/role-sweep.ts`** — sole dependency. This file is purely a declarative data list; it imports `sweepRoles` and calls it once. No other imports or exports exist.
+- Imports `sweepRoles` from `tests/support/e2e/role-sweep.ts`. That helper holds the sweep logic, and this file only supplies the case list (per the module doc comment).
 
 ## Notes
-
-- The file is marked `@module` and has **no exports**; it runs for side effects when the Cypress runner loads it. It is safe to delete without breaking any import graph.
-- Co-location under `src/modules/observability/tests/e2e/` is intentional (stated in the file's doc comment): the lifecycle of the test is tied to the module's lifecycle.
-- Only the `read` permission is asserted per case; write/modify permissions are not exercised here.
+- The file holds data only. The checking behavior lives in the helper, so changes to how pages and buttons are verified belong there.
+- The `administration` and `realtime` cases share the `ObservabilitySnapshot` read permission. The audit page uses `AuditLog`.

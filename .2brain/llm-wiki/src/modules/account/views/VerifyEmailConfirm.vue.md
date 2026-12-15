@@ -1,33 +1,28 @@
 ---
 source: src/modules/account/views/VerifyEmailConfirm.vue
-sha256: ca94453849ec00cafad3b89592bd1ada89e4e267fbc70329f99e09ee5abbd7aa
-signature: 1a097bfa98ab152d4f6c85b00b99cad7e2e4329c2cc3fcb2e53d40db27659274
-generated_at: 2026-11-10T03:49:12.706721+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ca94453849ec00cafad3b89592bd1ada89e4e267fbc70329f99e09ee5abbd7aa
+context_sha256: 8da61f41d11264e0757ca4fdca26079348df3f4cc64d47216970441a82d206da
+generated_at: 2026-12-14T10:36:17.187914+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/views/VerifyEmailConfirm.vue
 
 ## Purpose
-
-Thin page-level wrapper for the email-verification confirmation flow. The visitor arrives via a one-time token link (not necessarily signed in); this file supplies the store call, the i18n copy keys, and the `data-test` hooks, then delegates all rendering to `LinkTokenConfirmCard`. On success the user is routed to **Home** so the "verify your email" banner disappears.
+Public page that confirms an email address using a token from an emailed link. The visitor is not necessarily signed in, since the token is the credential. The page is a thin wrapper. It supplies the store action, translation keys, test IDs and success route to a shared confirm-card component.
 
 ## Key elements
-
-- **`export default { name: 'VerifyEmailConfirmPage' }`** – Named-component block required because `<script setup>` cannot set a component name; used by devtools and `<KeepAlive>`.
-- **`useAccountProfileStore()` → `confirmEmailVerification`** – The single store action that validates the emailed token and marks the address confirmed. Passed as the `:spend` prop to the card.
-- **`copy`** – Object of five i18n keys (`intro`, `label`, `submit`, `tokenRequired`, `success`) scoped under the `verify-email-confirm-page.*` namespace.
-- **`testIds`** – Three `data-test` attribute values (`verify-token`, `verify-submit`, `verify-email-confirm-error`) consumed by the card's inputs and error slot.
-- **Template** – A single `<div id="verify-email-confirm-page">` wrapping `<LinkTokenConfirmCard>` with `:copy`, `:test-ids`, `:spend`, and `success-route="Home"`.
+- **Named script block**: a plain `<script>` exporting `name: 'VerifyEmailConfirmPage'`. It gives the SFC a stable name for devtools and `<KeepAlive>`, because `<script setup>` cannot declare one.
+- **`confirmEmailVerification`**: destructured from `useAccountProfileStore()` and passed to the card as the `spend` callback that submits the token.
+- **`copy`**: translation keys under the `verify-email-confirm-page.*` prefix: `intro`, `label-token`, `button-submit`, `token-required` and `success`.
+- **`testIds`**: `data-test` hooks `verify-token`, `verify-submit` and `verify-email-confirm-error`.
+- **Template**: a `<div id="verify-email-confirm-page">` wrapping one `LinkTokenConfirmCard`. It receives `copy`, `test-ids`, `spend` and `success-route="Home"`.
 
 ## Relationships
-
-- **`src/modules/account/components/LinkTokenConfirmCard.vue`** – The sole child component rendered by this page. The page owns *what* the card displays (copy, test IDs) and *what happens on submit* (`:spend`); the card owns the form layout and validation UI.
-- **`src/modules/account/stores/profile.ts`** – Provides `confirmEmailVerification`, the async action the card calls when the user submits. This page is the composition point that binds that action to the card's `:spend` prop.
-- **`src/modules/account/tests/link-token-confirm-card.spec.ts`** – Unit tests target `LinkTokenConfirmCard` in isolation (copy, test-ids, and `spend` prop contract). This page is a primary consumer of that contract; breaking prop names here would surface in that spec.
+- **`src/modules/account/components/LinkTokenConfirmCard.vue`**: renders the token form and handles submission. This page configures it through props only.
+- **`src/modules/account/stores/profile.ts`**: `useAccountProfileStore` provides `confirmEmailVerification`.
+- **`src/modules/account/tests/link-token-confirm-card.spec.ts`**: tests the card component. It does not test this page directly, as far as the visible code shows.
 
 ## Notes
-
-- The page deliberately carries **no** local reactive state, validation logic, or API calls—everything is pushed into the card. If you need to change wording, edit the i18n keys in `copy`; if you need to change *what* gets submitted, swap the store action.
-- `success-route` is the literal string `"Home"`, resolved by the card's router. There is no `route()` helper or path constant here.
-- The dual `<script>` / `<script setup>` split exists solely for the component `name`; the plain `<script>` block contains nothing else.
+- On success the card navigates to the `Home` route. The source comment says a live session will show the verification banner gone there.
+- `confirmEmailVerification` is destructured from the store once at setup. This is fine if it is an action, but would lose reactivity if it were state.

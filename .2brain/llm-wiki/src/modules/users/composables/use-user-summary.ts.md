@@ -1,32 +1,29 @@
 ---
 source: src/modules/users/composables/use-user-summary.ts
-sha256: 9865565b58ed1ce2191a5233734a78e7e10cbe3edebf480295188d7c3991fca2
-signature: ee28334780ff0c388cb7c2eb91a8c8a5b7691b98b3d592378844356f59c26cf0
-generated_at: 2026-11-10T06:04:10.030097+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T11:12:24.166957+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/composables/use-user-summary.ts
 
 ## Purpose
-
-Shared composable that derives the four read-only labels (hero heading, hero subheading, role chip, status chip) shown about the routed user record on both user pages. It centralises the wording logic in one place so each consuming view only manages its own store read.
+Provides the four read-only labels that both user pages (`UserTarget.vue` and `UserEdit.vue`) show about the routed user: hero heading, hero subheading, role chip and status chip. Each page keeps its own store read, and only the wording logic lives here so it is defined once.
 
 ## Key elements
-
-- **`useUserSummary(user, id, fallbackTitleKey)`** — the sole export. Accepts a reactive `Ref<User | undefined>`, a getter for the route id, and an i18n key for the page title. Returns four `computed` refs:
-  - `heroTitle` — username → route id → translated page title (fallback chain).
-  - `heroDescription` — user email via `formatText`, or the empty-value glyph.
-  - `userRole` — raw role name via `formatText` (deliberately **not** translated).
-  - `userStatus` — localised "enabled"/"disabled" via `formatFlag`, or the empty-value glyph.
-- Depends on `useI18n` (`t`) and the `formatFlag` / `formatText` helpers from `@/infrastructure/utils/formatters.ts`.
+- `useUserSummary(user, id, fallbackTitleKey)`: composable that returns `{ heroTitle, heroDescription, userRole, userStatus }`, all `computed` refs.
+  - `user`: `Ref<User | undefined>`, which is `undefined` while the user loads.
+  - `id`: getter for the route id. It is a getter so a destructured prop stays reactive.
+  - `fallbackTitleKey`: translation key of the page's own title, used as the heading's last resort.
+- `heroTitle`: the username, then the route id (while loading), then `t(fallbackTitleKey)`.
+- `heroDescription`: the user's email via `formatText`, which gives the empty-value glyph when unknown.
+- `userRole`: the user's role via `formatText`, shown untranslated.
+- `userStatus`: `formatFlag(user.active, t('generic.enabled'), t('generic.disabled'))`, localized, or the empty-value glyph while unknown.
 
 ## Relationships
-
-- **Consumed by** `UserEdit.vue` and `UserTarget.vue` — each view calls `useUserSummary` with its own loaded-user ref, route-id getter, and page-title key, then binds the four returned refs in its hero section.
+- `src/modules/users/views/UserTarget.vue` and `src/modules/users/views/UserEdit.vue`: the two pages this composable is written for. They pass in their loaded user, the route id and their own title key.
+- `src/modules/users/index.ts`: listed as a graph neighbor of this file. The file's content shows no interaction with it.
 
 ## Notes
-
-- `id` is a **getter function**, not a `Ref`, so that a destructured route prop passed from a view stays reactive inside the composable.
-- `userRole` is intentionally left untranslated: roles are deployment-specific data, and only the permission rules (not the label) matter to the app.
-- All four returns are pure `computed`s — no watchers, no side-effects, no async work. Safe to call once per component setup.
+- Role names are deliberately not translated. Roles are data a deployment may add to, and only the rules define what each one may do.
+- The composable takes no store input. Callers supply the user ref.
+- External dependencies: `useI18n` from `vue-i18n`, the `User` type from `@types`, and `formatFlag` / `formatText` from `@/infrastructure/utils/formatters.ts`.

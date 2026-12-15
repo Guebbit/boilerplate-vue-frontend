@@ -1,31 +1,31 @@
 ---
 source: tests/support/e2e/e2e.ts
-sha256: 82ca4a66e84b64f381f951721002bec7a46d31dc3b28d6755e3fddb07ea9a4bf
-signature: 82ca4a66e84b64f381f951721002bec7a46d31dc3b28d6755e3fddb07ea9a4bf
-generated_at: 2026-11-10T07:29:21.315840+00:00
-model: ollama:qwen3.8:27b
+source_sha256: eac98d77c7d0c467d560406fb23ef8c712f6f22378d508853015d44f5838bb62
+context_sha256: 8d929e7de378bb13dcf172b6829e23f7d3d7ff9b3a2b467bbf236373551bbe2a
+generated_at: 2026-12-14T11:56:45.848643+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/e2e/e2e.ts
 
 ## Purpose
-
-Cypress support entry point for the e2e suite. It is auto-loaded before every spec file and is responsible for registering third-party plugins, importing all local test-helper modules, configuring global error handling, and establishing a clean per-test starting state.
+Cypress E2E support entry point. It loads the plugins and support modules every spec needs, registers tag filtering, and installs global hooks: an exception filter and a per-test reset of cookies and session storage.
 
 ## Key elements
-
-- **Plugin imports** — `cypress-axe` (accessibility assertions), `cypress-real-events` (real CDP-driven keystrokes/touch), `@cypress/grep` (tag-based test filtering via `it(…, { tags: '@smoke' })`).
-- **Local module imports** — `./scenario`, `./commands`, `./fixtures`, `./journey`, `./touch`, `./design-capture`, `./layout-checks`; importing each file registers its custom `cy.*` commands or side-effects globally.
-- **`registerCypressGrep()`** — activates tag filtering; the config is exposed in `cypress.config.ts`.
-- **`Cypress.on('uncaught:exception')` handler** — swallows only the benign `ResizeObserver loop completed with undelivered notifications` error (triggered by Vuetify menus inside dialogs); all other uncaught errors still fail the test.
-- **`beforeEach` hook** — clears cookies, sets `analyticsConsent` to `'denied'` (prevents the Umami consent banner from shifting layout and visual baselines), and clears all session storage.
+- **Plugin imports**
+  - `cypress-axe` adds accessibility checks.
+  - `cypress-real-events` adds `cy.realPress()` and related commands, which send keystrokes through the Chrome DevTools Protocol. A real Tab moves focus the way a visitor's Tab does. Cypress' simulated `.type('{tab}')` does not, and `keyboard.cy.ts` depends on this.
+- **`registerCypressGrep()`** (from `@cypress/grep`) enables tag filtering such as `it('…', { tags: '@smoke' }, …)`. The comment points to `cypress.config.ts` `expose` for the setup.
+- **Side-effect imports** of `./scenario`, `./commands`, `./fixtures`, `./journey`, `./touch`, `./design-capture` and `./layout-checks`. They register the project's custom commands and helpers.
+- **`Cypress.on('uncaught:exception')`** returns `false` only when the error message contains `ResizeObserver loop`. This is Chromium's harmless "undelivered notifications" error, which can appear when a Vuetify menu opens inside a dialog. All other uncaught errors still fail the test.
+- **Global `beforeEach`**:
+  - clears cookies;
+  - sets `analyticsConsent=denied`;
+  - clears all session storage.
 
 ## Relationships
-
-- Imports (and therefore initialises) every other file in `tests/support/e2e/`: `commands.ts`, `design-capture.ts`, `fixtures.ts`, `journey.ts`, `layout-checks.ts`, `scenario.ts`, `touch.ts`. This file is the single wiring point; none of those modules are imported directly by spec files.
+- It imports each of `scenario.ts`, `commands.ts`, `fixtures.ts`, `journey.ts`, `touch.ts`, `design-capture.ts` and `layout-checks.ts` for side effects, so those modules load before any spec runs. It exports nothing and holds no logic from them.
 
 ## Notes
-
-- `cypress-real-events` is imported specifically so that `cy.realPress('Tab')` moves DOM focus the same way a user's Tab does; Cypress's native `.type('{tab}')` does not.
-- The `analyticsConsent` cookie is set to `'denied'` by default so visual-regression baselines stay stable. A spec that tests the consent flow itself is expected to clear or override this cookie.
-- The ResizeObserver suppression is narrow: the handler checks the error *message string*, so any other `ResizeObserver`-related failure would still propagate.
+- The `analyticsConsent=denied` cookie keeps the Umami consent banner from shifting pages and visual baselines. The comment says it means no tracker and `Analytics-Consent: false` on every request. A spec that tests consent must clear or override the cookie itself.
+- The ResizeObserver exemption is deliberately narrow, so don't broaden it.

@@ -1,32 +1,37 @@
 ---
 source: src/ui/organisms/SecretRevealModal.vue
-sha256: 6ef405814222a06bf4256ec924c2c608675908bd9fadd883451f4098d12281e6
-signature: b46f72a358444450c18380beafbc90272b410ec7ad75e659d65f2741728683d6
-generated_at: 2026-11-10T06:32:43.784343+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5907aeb7dd7c0391fb617f01d7bc2da020146e178383db8537e0ba6905f53a4b
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T11:33:24.961491+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/organisms/SecretRevealModal.vue
 
 ## Purpose
-
-A one-time, blocking dialog that displays a plaintext secret (e.g. a webhook subscription secret or a minted API key) in the clear for the sole chance it will ever be shown to the user. It enforces an explicit "I saved this" checkbox before the user can dismiss it, preventing accidental loss of a credential that cannot be recovered.
+A blocking dialog that shows a plaintext secret exactly once, for credentials that can't be retrieved again. Examples are a webhook subscription secret and a minted API key. The mechanism is shared across modules, and each call site supplies its own wording. It is modeled on `src/modules/account/components/TwoFactorBackupCodes.vue`.
 
 ## Key elements
-
-- **Props** — `secret` (the one-time value; dialog is open while set), `title` and `intro` (optional wording overrides; default to generic i18n strings).
-- **`done` emit** — fired once the user confirms they saved the secret and clicks Continue.
-- **`confirmedSaved` ref** — gates the Continue button; reset to `false` via a `watch` on `secret` so a stale tick from a previous reveal cannot authorize the next one.
-- **`DIALOG_MAX_WIDTH.wide`** — passed to `DialogShell` for the wide layout.
-- **`data-test` attributes** — `secret-reveal`, `secret-reveal-value`, `secret-reveal-confirm-saved`, `secret-reveal-continue` for E2E selectors.
+- **Named script block**: a plain `<script>` that exports `name: 'SecretRevealModal'`. This gives devtools and `<KeepAlive>` a stable name, because `<script setup>` can't declare one.
+- **Props**:
+  - `secret?: string`: the plaintext to display. The dialog is open exactly while it is not `undefined`.
+  - `title?: string`: overrides the default title `generic.secret-reveal-title`.
+  - `intro?: string`: overrides the default intro `generic.secret-reveal-intro`.
+- **Emit `done`**: fired when the user clicks Continue.
+- **Default slot**: extra caller content, rendered between the secret row and the checkbox.
+- **`confirmedSaved` ref**: backs the "I have saved this secret" checkbox. A `watch` on `secret` resets it to `false` whenever the secret changes.
+- **Template**:
+  - A `DialogShell` that is `persistent`, uses `DIALOG_MAX_WIDTH.wide`, and passes `titleId` to the card title.
+  - The secret in a `<code>` block, with a `CopyButton` next to it.
+  - A checkbox.
+  - A primary Continue button that is disabled until the checkbox is ticked.
+- **`data-test` hooks**: `secret-reveal`, `secret-reveal-value`, `secret-reveal-confirm-saved` and `secret-reveal-continue`.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+The dependency graph lists no neighbors for this file. In the source, it imports `DialogShell`, `CopyButton`, `DIALOG_MAX_WIDTH` and `vue-i18n`, but none of these are graph neighbors.
 
 ## Notes
-
-- The component uses the two-block pattern (a plain `<script>` for `name` + `<script setup>` for logic) because `<script setup>` alone cannot declare a component name needed by `<KeepAlive>` / devtools.
-- The dialog is **persistent** (`persistent` prop on `DialogShell`): it cannot be dismissed by clicking outside or pressing Escape. The only exit path is the checkbox + Continue button.
-- Modeled after `account/components/TwoFactorBackupCodes.vue`; the interaction pattern (blocking, checkbox-gated) is intentionally identical across all secret-reveal surfaces.
-- Every current caller passes `title` and `intro` because the wording differs per credential kind, but the props remain optional with neutral i18n fallbacks.
+- The dialog is open whenever `secret !== undefined`. The parent closes it by clearing `secret`, usually in response to `done`.
+- The dialog is persistent, so the checkbox and Continue are the only way out.
+- The checkbox reset on `secret` change stops a leftover tick from a previous reveal from approving a new secret unread.
+- `title` and `intro` have generic defaults, but the source says every current caller overrides them.

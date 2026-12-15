@@ -1,31 +1,27 @@
 ---
 source: src/infrastructure/http/problem.ts
-sha256: 40607392506af09b4d1d6e1854d4e76c6a105840d9e1bace24d2b67ea8441a9d
-signature: d424fecf29c26dac43ed548c29e98362e194b488172d6be19bc9af18706fc689
-generated_at: 2026-11-10T03:05:26.890096+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:58:02.837505+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/http/problem.ts
 
 ## Purpose
-
-Builds and reads RFC 9457 Problem Details objects on the client side, so that every rejection a caller catches has the same shape regardless of whether the server sent one or the client synthesised it (dropped connection, proxy error, contract violation). Also handles the edge case where a problem JSON body arrived as a raw string or Blob because axios was configured with a non-JSON `responseType`.
+Builds RFC 9457 problem documents on the client for failures where no server returned one (dropped connection, bare proxy error, contract-breaking response), so downstream `catch` code always handles one shape. It also reads a real problem body that arrived as a string or Blob instead of a parsed object.
 
 ## Key elements
-
-- **`syntheticProblem(status, title, code, message)`** — Returns a `Problem` object with `type: 'about:blank'` and exactly one entry in `errors`. The `message` argument is duplicated into both `detail` and the error item's `message`. Used whenever the client must produce a problem on its own (no server response available).
-- **`readProblemBody(response)`** — Given an axios response (or response-like object with `data` + `headers`), returns the body as a parsed object **only** when `Content-Type` starts with `application/problem+json`. Handles three input shapes: already-parsed object (pass-through), string (parsed via `parseJsonSafe`), and `Blob` (converted via `.text()` then parsed). Returns the original `data` untouched for any other media type, so file downloads are never misread as JSON.
+- `syntheticProblem(status, title, code, message)` — returns a `Problem` with `type: 'about:blank'`, the given `status` and `title`, `detail` set to `message`, and exactly one `errors` item `{ code, message }`. Use `status` `0` when nothing answered.
+- `readProblemBody(response)` — takes `{ data, headers }` from a failed axios response and returns a `Promise` of the body:
+  - If `content-type` is not a string starting with `application/problem+json`, it returns `data` unchanged.
+  - If `data` is a string, it returns the parsed JSON, or the original string if parsing fails.
+  - If `data` is a `Blob`, it reads the text and returns the parsed JSON, or the original Blob if parsing fails.
+  - Any other `data` is returned as is.
 
 ## Relationships
-
-- **`src/infrastructure/http/interceptors.ts`** — The likely primary consumer: interceptors call `syntheticProblem` to wrap network/proxy failures and call `readProblemBody` to normalise a problem JSON body that arrived as text or Blob before rejecting the promise.
-- **`src/infrastructure/http/validate.ts`** — May call `syntheticProblem` to produce a problem for contract violations detected client-side.
-- **`src/infrastructure/http/step-up.ts`** — May call `syntheticProblem` when an authentication step-up cannot be performed.
+- Imports `parseJsonSafe` from `@/infrastructure/utils/safe-storage.ts` and the `Problem` type from `@/types`; these are not graph neighbors.
+- The neighbors `interceptors.ts`, `step-up.ts` and `validate.ts` sit next to it in the HTTP layer's dependency graph. This file's source does not show how they call it, so no specific interaction is described here.
 
 ## Notes
-
-- `errors` always contains exactly one item by design; the type contract forbids an empty array.
-- `status` is `0` (not `4xx`/`5xx`) when nothing answered at all (e.g., DNS failure, CORS preflight rejection).
-- `readProblemBody` deliberately ignores `Content-Type` values that don't start with `application/problem+json`, protecting CSV/Blob download responses from being parsed.
-- `parseJsonSafe` is reused from `safe-storage.ts`; a parse failure falls back to the original (string or Blob) value rather than throwing.
+- `readProblemBody` only parses when the media type is `application/problem+json`. This is deliberate: `responseType: 'blob'` or `'text'` requests (for example the orders CSV export) skip axios's JSON parse, so their error bodies would otherwise go unread. File bytes with any other media type are never parsed.
+- The `title` is English, matching the API's titles. `message` is the user-facing sentence and is used for both `detail` and the error item.
+- `errors` always holds exactly one item, because the contract's `errors` is never empty.

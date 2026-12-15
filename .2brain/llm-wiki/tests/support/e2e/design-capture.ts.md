@@ -1,48 +1,45 @@
 ---
 source: tests/support/e2e/design-capture.ts
-sha256: ceaa56790dd7e06dfdb0178d2785700ca6095a76fc4d7394704c3a6551357c72
-signature: 6d5cf309ff2ed4d0a29602d672ef778cab37e9381d40fb187bd044f1e6d3250d
-generated_at: 2026-11-10T07:28:53.850051+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1c1ed048aaee4fd8ba50bfe6344b48a0abcd8942d14ad40bee4bfff3f9a990db
+context_sha256: 99353f7e379d1a212dbbfc4fbd09ea927d0d0d5ba4e5cdf951fa4584565df0dc
+generated_at: 2026-12-14T11:56:27.714251+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/e2e/design-capture.ts
 
 ## Purpose
-
-Defines the `cy.captureDesign()` custom Cypress command (registered on `Cypress.Chainable` in this file), which photographs a rendered page in viewport-sized pieces and records DOM metadata (fixed/sticky elements, form inputs, heading outline) into a capture manifest. It is explicitly evidence-collection, not a test: it produces PNGs and structured facts that a downstream AI reviewer reads, since that reviewer cannot open a browser. A wrongly-sized piece fails the test; the design itself never does.
+Defines the Cypress custom command `cy.captureDesign()`. It photographs the current page in viewport-sized pieces so a reviewer, human or AI, can read the result as PNGs. The module comment says capture is evidence, not a test: it asserts nothing about the design. The one exception is a piece of the wrong size, which fails the test. The Node-side tasks in `capture-task.ts` stitch and tile the pieces. The flow is: freeze the page, measure it, scroll and shoot it piece by piece, check each piece's size, read what a picture can't show, then hand the pieces to Node.
 
 ## Key elements
-
-- **`CaptureRequest`** (interface) — identity of a single shot: matrix id, case name, viewport, theme, locale, role, and state.
-- **`Cypress.Chainable.captureDesign(request)`** — the registered custom command; callers invoke it after navigating and asserting the state they want frozen.
-- **`Scroller` / `findScroller`** — resolves which element actually scrolls the page: a fullscreen `.v-overlay--active` or temporary navigation drawer scrolls internally; otherwise the document root scrolls; a non-fullscreen overlay means no scroll (single piece).
-- **`Measured` / `measure`** — reads the DOM once before shooting: scroller, visible `position:fixed` elements (stamped with `data-design-capture-fixed` for later hiding), sticky-repeats flag, visible form inputs (`InputFact[]`), and `h1`–`h3` headings.
-- **`describeElement`** — builds a short, stable selector string (`tag#id[data-test=x].class1.class2`) for reporting fixed elements.
-- **`isVisible`** — zero-size, `display:none`, `visibility:hidden`, or `opacity:0` all count as not visible.
-- **`ownScroller`** — walks ancestors for `overflow-y: auto|scroll`; used to decide whether a sticky element repeats across pieces.
-- **`inputsOf` / `labelOf`** — collects phone-keyboard-relevant attributes (`inputmode`, `autocomplete`, `enterkeyhint`) and the visible label for each control.
-- **`waitForVisibleImages`** — retries until every on-screen `<img>` reports `complete` (handles lazy/intersection loading).
-- **`hideNonBands`** — injects a `<style>` tag that sets `visibility:hidden !important` on fixed elements that are not bands, so they appear only in the first piece.
-- **`FIXED_ATTRIBUTE`** (`data-design-capture-fixed`) — the attribute stamped on fixed elements so they can be re-found and hidden by numeric handle.
+- `CaptureRequest` (exported interface): the identity of a shot. Fields are `id` (stable id from the capture matrix), `caseName`, `viewport` (`ViewportName`), `theme` (`light` or `dark`), `locale`, `role` (`anonymous` or an e2e persona) and `state` (`DesignShot['state']`).
+- `Cypress.Chainable.captureDesign(request)`: the global type augmentation for the command. It records the shot in the capture manifest.
+- `Scroller` and `Measured` (internal interfaces): `Scroller` is the element that scrolls the page, with its scroll and client sizes. `Measured` is everything read from the DOM before the first piece is shot: scroller, fixed elements with handles, `stickyRepeats`, input facts and headings.
+- `FIXED_ATTRIBUTE` (`data-design-capture-fixed`): the attribute stamped on visible fixed elements so they can be hidden by name.
+- `describeElement`: builds a short selector-like name from tag, id, `data-test` and the first two classes.
+- `isVisible`: false for zero-size boxes, `display: none`, `visibility: hidden` and `opacity: 0`.
+- `ownScroller`: finds the nearest ancestor with `overflow-y` set to `auto` or `scroll`.
+- `findScroller`:
+  - If a `.v-overlay--active` or an active temporary navigation drawer is open, it uses a viewport-filling scrolling descendant of the overlay. If there is none, it returns `null`.
+  - Otherwise it uses the document's scrolling element, or `null` if the page doesn't overflow the viewport.
+- `labelOf`, `inputsOf`: collect the keyboard-relevant attributes of visible form controls (label, type, `inputmode`, `autocomplete`, `enterkeyhint`). Controls inside `.v-field` are included even when not visible.
+- `headingsOf`: the visible `h1`–`h3` outline in document order, with whitespace collapsed.
+- `measure`: gathers a `Measured` for the page. It stamps `FIXED_ATTRIBUTE` on every on-screen fixed element and notes whether any sticky element is attached to the document, because those repeat across pieces.
+- `waitForVisibleImages`: retries until every on-screen `<img>` has finished loading.
+- `hideNonBands`: injects a `<style>` (`data-testid="design-capture-hide"`) that sets `visibility: hidden` on the measured fixed elements that are not bands. A toast therefore shows only in the first piece.
+- A per-piece shooting helper follows `hideNonBands`. The excerpt cuts off before its body, so this page doesn't describe it.
 
 ## Relationships
-
-- **`scripts/e2e/shot-size.ts`** — imports `shotSizeProblem` to validate that each captured piece matches the expected viewport dimensions; a size mismatch fails the test.
-- **`scripts/e2e/viewports.ts`** — imports `VIEWPORTS` and the `ViewportName` type; the command uses the viewport table to determine expected piece dimensions.
-- **`scripts/audit/design-manual/scripts/manifest.ts`** — imports the `DesignShot`, `InputFact`, and `PageGeometry` types that shape the metadata written to the capture manifest.
-- **`scripts/audit/design-manual/scripts/capture-task.ts`** — imports `RecordShotRequest` and `StitchRequest` types; the Node-side tasks consume the pieces and metadata this file produces to stitch tiles and record the final manifest entry.
-- **`scripts/audit/design-manual/scripts/bands.ts`** — imports `bandsOf` (which fixed elements are horizontal bands that should appear in every piece), `stepsFor` (scroll-step calculation), and the `FixedBox` type.
-- **`scripts/audit/design-manual/scripts/capture-matrix.ts`** — imports `moduleOfSpec` to resolve the spec file's module path for the manifest.
-- **`tests/support/e2e/e2e.ts`** — the shared e2e support entry point that loads this file, making the `captureDesign` command available to all specs.
-- **`src/modules/locales/tests/languages-list-actions.spec.ts`** — a graph-neighbor spec whose captured page exercises this file's command.
-- **`src/modules/tasks/views/TaskDetail.vue`** — a graph-neighbor component whose rendered state is a capture target produced through this file.
+- Imports `shotSizeProblem` from `scripts/e2e/shot-size` to check each piece's size.
+- Imports `VIEWPORTS` and the `ViewportName` type from `scripts/e2e/viewports`.
+- Imports the types `DesignShot`, `InputFact` and `PageGeometry` from `design-manual/scripts/manifest`.
+- Imports the types `RecordShotRequest` and `StitchRequest` from `design-manual/scripts/capture-task`. That file holds the Node tasks that stitch and tile the pieces.
+- Imports `bandsOf`, `stepsFor` and the `FixedBox` type from `design-manual/scripts/bands`. These decide which fixed elements are bands and how the page is stepped.
+- Imports `moduleOfSpec` from `design-manual/scripts/capture-matrix`.
+- `tests/support/e2e/e2e.ts` and `src/modules/locales/tests/languages-list-actions.spec.ts` are graph neighbors. This excerpt doesn't show how they interact with this file.
 
 ## Notes
-
-- The command **never asserts on visual design**; only a dimension mismatch (a clamped/cropped piece) causes a test failure.
-- Fixed elements are hidden after the first piece via an injected `<style>` tag scoped by `data-design-capture-fixed`; bands (per `bandsOf`) are exempt and persist across all pieces.
-- Sticky elements that have their own scroll ancestor do **not** repeat across pieces; only document-level sticky elements do.
-- A non-fullscreen overlay (menu, drawer) blocks document scroll, resulting in a single-piece shot.
-- The `/// <reference types="cypress" />` triple-slash directive is required so the global `Cypress.Chainable` augmentation is visible without a separate import.
-- The `describeElement` output is a *reporting* string, not a `querySelector` — it is stored in the manifest for human/AI reference.
+- Overlay handling follows what blocks the page. A fullscreen dialog scrolls inside itself, so its scroller is used. Any other overlay, such as a menu or an open drawer, makes the page a single piece.
+- Fixed elements that are off screen are skipped, for example the skip link or a closed temporary drawer that is translated away. Sticky elements inside their own scroll area are not counted as repeating.
+- The `/// <reference types="cypress" />` directive and the `declare global` block give the command its typing. An ESLint disable comment covers the Cypress namespace merge.
+- The reading guide is `docs/understand/design-judgement.md`.

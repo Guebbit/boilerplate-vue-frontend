@@ -1,28 +1,36 @@
 ---
 source: scripts/eslint/index.ts
-sha256: 946b8541963ff154458382c7ca55fb82048c08b3a211febb78214262758247f9
-signature: 946b8541963ff154458382c7ca55fb82048c08b3a211febb78214262758247f9
-generated_at: 2026-11-10T02:40:04.089390+00:00
-model: ollama:qwen3.8:27b
+source_sha256: bd6f025c57124b79c02d0cdd8f0d2af4a09013c70b0bf6eb79d0a6da4af0342b
+context_sha256: b44acd5d909e83180128bf600322482e021457b563c820c8503104ce1d938573
+generated_at: 2026-12-14T09:40:13.395792+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/eslint/index.ts
 
 ## Purpose
-Registry that aggregates the four project-local ESLint rules into a single default export (a rule-name → implementation map). It exists so `eslint.config.ts` can reference all custom rules through one import, and so each rule remains independently unit-testable via `RuleTester`.
+Entry point for the design system's project-local ESLint plugin. It collects every custom rule into a single rule table. The rules encode conventions specific to this repo and have only one consumer, so they live here instead of in a published plugin. Each rule has its own file so it can be unit-tested with `RuleTester` (see `tests/unit/scripts/eslint/`). The paired backend uses the same layout in its own `scripts/eslint/`.
 
 ## Key elements
-- **Default export** — an object with four keys (`'mobile-strategy'`, `'no-hover-only'`, `'template-directive-description'`, `'theme-token'`), each mapped to the corresponding rule implementation imported from its sibling module.
-- **Imports** — pulls one named rule factory from each sibling file (`./mobile-strategy`, `./no-hover-only`, `./template-directive-description`, `./theme-token`).
+- **Default export**: an object mapping rule names, as used in `eslint.config.ts`, to rule implementations. It is the only export.
+- Rules registered:
+  - `comment-links`
+  - `field-autofill`
+  - `img-dimensions`
+  - `max-depth-through-closures`
+  - `mobile-strategy`
+  - `navigation-is-a-link`
+  - `no-hover-only`
+  - `no-number-input`
+  - `submit-button`
+  - `template-directive-description`
+  - `theme-token`
 
 ## Relationships
-- **`eslint.config.ts`** — the sole consumer; imports this default export to register the custom rules under their short names.
-- **`scripts/eslint/mobile-strategy.ts`** — provides the `mobileStrategy` rule implementation.
-- **`scripts/eslint/no-hover-only.ts`** — provides the `noHoverOnly` rule implementation.
-- **`scripts/eslint/template-directive-description.ts`** — provides the `templateDirectiveDescription` rule implementation.
-- **`scripts/eslint/theme-token.ts`** — provides the `themeToken` rule implementation.
+- Imports one rule module per sibling file in `scripts/eslint/`. Each is a camelCase export (for example `commentLinks` from `comment-links.ts`, `themeToken` from `theme-token.ts`).
+- `eslint.config.ts` consumes this table and refers to the rules by the keys defined here.
+- `tests/unit/scripts/design-lint-config.spec.ts` is a related test of the lint configuration.
 
 ## Notes
-- Rule names in the exported map (kebab-case) are the identifiers used in `eslint.config.ts`; the imported symbols are camelCase.
-- One file per rule is a hard convention: each rule file is individually importable and unit-tested under `tests/unit/scripts/eslint/`.
-- These rules are intentionally **not** published as a standalone plugin — they encode conventions specific to this repository.
+- The file only maps names to rules and contains no logic.
+- Adding a rule means creating its own file, importing it, and adding an entry to the table. The key must match the name used in `eslint.config.ts`.

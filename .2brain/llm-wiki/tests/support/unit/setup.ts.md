@@ -1,39 +1,37 @@
 ---
 source: tests/support/unit/setup.ts
-sha256: 281369eafb35528db39a2989ffed13e38fb590ee2eff0ec2ec9f3912981c2db3
-signature: 82c61c9caee66f42b641d8ff40aa74cffb2363f4d49df613c6698a71ed3a901f
-generated_at: 2026-11-10T07:43:07.261172+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:06:26.859887+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/unit/setup.ts
 
 ## Purpose
-
-Vitest global setup that polyfills browser APIs missing from jsdom (needed by Vuetify components), resets the shared TanStack Query cache and per-test state before every test, enforces a zero-tolerance policy on undeclared `[Vue warn]` messages, and manages the MSW request-interception lifecycle. It is the single file loaded by Vitest's `setupFiles` option for the `unit` project.
+Vitest setup file for unit specs. It polyfills browser APIs that jsdom lacks (needed by Vuetify), resets shared state between tests, starts the MSW server, and fails any test that emits an undeclared `[Vue warn]`. It deliberately imports nothing from `@/modules` or `@/kernel`, so a spec's hoisted `vi.mock(...)` (e.g. of `@/infrastructure/http`) isn't bypassed by modules already bound at setup time.
 
 ## Key elements
-
-- **`ResizeObserverStub`** — minimal class assigned to `globalThis.ResizeObserver` if absent; required by `v-app-bar`, `v-number-input`, etc.
-- **`globalThis.matchMedia`** — no-op `MediaQueryList` stub; required by Vuetify's "system" default theme.
-- **`HTMLElement.prototype.setPointerCapture` / `releasePointerCapture`** — no-op polyfills for Vuetify's hold-to-repeat buttons.
-- **`globalThis.visualViewport`** — set to an `EventTarget` instance if missing; used by `v-overlay` positioning.
-- **`beforeEach → queryClient.clear()`** — drops every cached query and mutation so each test starts cold (the `QueryClient` is a module-level singleton shared by all stores).
-- **`fc.configureGlobal`** — sets `numRuns` from `PROPERTY_RUNS` and optionally pins `seed` via `RANDOM_DATA_SEED` env var.
-- **`beforeEach/afterEach → warnings.start()/finish()`** — wraps every test in a Vue-warn capture window; an undeclared `[Vue warn]` fails the test.
-- **`beforeAll → server.listen({ onUnhandledRequest: 'error' })`** — starts MSW; any unmatched HTTP call throws immediately, preventing real socket usage.
-- **`afterEach → server.resetHandlers()`** — discards handlers a spec registered with `server.use(...)` so they don't leak into the next test.
-- **`afterAll → server.close()`** — stops interception and restores patched Node request modules.
+- **`ResizeObserverStub`**: no-op class assigned to `globalThis.ResizeObserver` if it is missing (`??=`).
+- **`config.global.stubs.transition = false`**: VTU renders transitions for real, so `v-alert` attrs (`role`, `class`, `data-test`) reach the alert instead of a bare stub element.
+- **`matchMedia` polyfill**: answers `(min-width: Npx)` queries by comparing N to `window.innerWidth` (1024 in jsdom). Every other query returns `matches: false`. Built with `asStub<MediaQueryList>`.
+- **Pointer capture stubs**: `setPointerCapture` and `releasePointerCapture` on `HTMLElement.prototype`, guarded for `@vitest-environment node` specs.
+- **`visualViewport`**: defined on `globalThis` as an `EventTarget` if absent.
+- **`beforeEach` → `queryClient.clear()`**: empties the app's shared TanStack query/mutation cache.
+- **`afterEach` → `restoreWiredCredential()`**: restores the session credential wired for the file, not "none".
+- **`fc.configureGlobal`**: sets `numRuns: PROPERTY_RUNS`, plus `seed` from `RANDOM_DATA_SEED` when set. A spec's own `seed` still wins.
+- **`warnings.start()` / `warnings.finish()`**: a `beforeEach`/`afterEach` pair that fails tests with undeclared Vue warnings.
+- **MSW lifecycle**: `server.listen({ onUnhandledFrame: 'error' })` in `beforeAll`, `server.resetHandlers()` in `afterEach`, `server.close()` in `afterAll`.
+- **`enableAutoUnmount(afterEach)`**: unmounts every mounted wrapper after each test.
 
 ## Relationships
-
-- **tests/support/unit/msw-server.ts** — imports the shared `server` instance (an `msw` `SetupServerApi`); this file drives its `listen`/`resetHandlers`/`close` lifecycle in Vitest hooks.
-- **tests/support/unit/expect-warning.ts** — imports `warnings`, a collector that `start()`/`finish()` around each test to capture and assert on `[Vue warn]` calls.
-- **tests/support/unit/knobs.ts** — imports `PROPERTY_RUNS`, the global `numRuns` value passed to `fc.configureGlobal`.
+- `tests/support/unit/msw-server.ts`: supplies `server`, which this file starts, resets and closes.
+- `tests/support/unit/expect-warning.ts`: supplies `warnings`, which watches for Vue warnings. Specs declare expected ones with `expectWarning`.
+- `tests/support/unit/fake-session.ts`: supplies `restoreWiredCredential`, called after each test.
+- `tests/support/unit/knobs.ts`: supplies `PROPERTY_RUNS` for fast-check's global run count.
+- `tests/support/stub.ts`: supplies `asStub`, used for the `matchMedia` return value.
 
 ## Notes
-
-- **No `@/modules` or `@/kernel` imports.** The setup file is evaluated *before* the spec module, so any import here is resolved before a spec's hoisted `vi.mock(...)` can register. Pulling app code in here would silently turn mocks into no-ops. `query-client.ts` is the one permitted exception because its dependency graph stays within `@tanstack/vue-query`.
-- **Polyfill guards use `??`.** Each assignment checks `globalThis.X ?? Stub`, so a real browser environment (or a later polyfill) is never overridden.
-- **`RANDOM_DATA_SEED`** — when set, every fast-check property in the suite uses the same seed, making a committed counterexample reproducible. Specs that pin their own `seed` are unaffected.
-- **MSW `onUnhandledRequest: 'error'`** means any HTTP call not explicitly handled by a test fails loudly rather than silently hitting a local backend on port 3000.
+- Hook order matters. `afterEach` hooks run last-registered-first, so a spec's own cleanup, such as an unmount that warns, still falls inside the warning window. `enableAutoUnmount` is registered last so it runs before the warning check and the MSW reset (with Vitest's `stack` hook order).
+- Auto-unmount is registered once here, because VTU throws if it is called a second time. Unmounting a wrapper a test already unmounted is harmless.
+- Unmatched network requests fail loudly (`onUnhandledFrame: 'error'`), so a unit spec can never reach a real localhost:3000 backend.
+- Without the auto-unmount, leftover mounted components would re-call later tests' mocks, which only shows under `--sequence.shuffle`.
+- The only app import is `@/infrastructure/query-client.ts` (the shared `queryClient`). It is safe here because it pulls in just `@tanstack/vue-query`.

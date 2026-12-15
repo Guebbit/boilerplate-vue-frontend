@@ -1,35 +1,34 @@
 ---
 source: src/modules/account/routes.ts
-sha256: 4dfd4d7ae55ac7f7e72b51fbce9272e6ef81950bae510d169f5e26adf48c541f
-signature: 4dfd4d7ae55ac7f7e72b51fbce9272e6ef81950bae510d169f5e26adf48c541f
-generated_at: 2026-11-10T03:25:18.119663+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 3b61bd34094e5a4467ebb27c3130bef092b5f64a55358a8eae91b3f04f0f0349
+context_sha256: 2df118acfdad861b5f0557b103d0bbe81feb7969b219f8c9e9e4b6f44000cab9
+generated_at: 2026-12-14T10:13:27.309710+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/routes.ts
 
 ## Purpose
-
-Defines the complete route table for the account module as a single `RouteRecordRaw[]` export. The kernel's router splices this array into the app-level route tree, so every login, signup, reset, verification, email-change, export, profile, and logout path is registered here. Each entry carries an `access` meta field (or none, meaning "token-only / public") that the shared route guard reads to decide whether to allow, redirect, or challenge the visitor.
+The account module's route table: a single default-exported array of `RouteRecordRaw` that the kernel splices into the app router. Each entry pairs a path with `meta.access` (read by the route guard) and a `meta.title` i18n key. All views are lazy-loaded.
 
 ## Key elements
-
-- **`export default [...]`** — The sole export. An array of 15 route records covering guest flows (`Login`, `Signup`, `TwoFactorChallenge`, `AccountRestoreChallenge`, `PasswordResetRequest`), public token-based confirms (`PasswordResetConfirm`, `AccountSetup`, `AccountRestore`, `VerifyEmailConfirm`, `EmailChangeConfirm`, `EmailChangeUndo`, `OAuthCallback`), authenticated pages (`AccountExportDownload`, `Profile`), and the routeless `Logout` entry.
-- **`access` meta values** — `'guest'` (must *not* be signed in), `'auth'` (must *be* signed in), or omitted (no session requirement; the URL token is the credential). The route guard in the kernel interprets these.
-- **`Logout` route** — Has no view component. Its `component.beforeRouteEnter` hook calls `useAccountAuthStore().logout()` and returns a `Home` route location (with the `locale` param preserved). Both success and failure resolve to the same redirect.
-- **`AccountSetup` reusing `PasswordResetConfirm.vue`** — Same view, but mounted with `props: { mode: 'setup' }` to switch the form into first-time-password / terms-tick mode.
-- **`satisfies RouteRecordRaw[]`** — Type-checks the array against Vue Router's record shape without widening the literal, keeping per-route literal types (e.g. `access: 'guest'`) intact for downstream consumers.
+- **Default export (`RouteRecordRaw[]`, `satisfies`-checked)**: the whole route table.
+- **Guest routes** (`access: 'guest'`): `login`, `signup`, `login/2fa` (`TwoFactorChallenge`), `login/restore` (`AccountRestoreChallenge`), `password-reset` (`PasswordResetRequest`).
+- **Public token routes** (no `access` set; the emailed or redirected token is the credential): `password-reset/confirm`, `account-setup`, `account-restore`, `verify-email/confirm`, `email-change/confirm`, `email-change/undo`, `oauth/callback`.
+- **Authenticated routes** (`access: 'auth'`): `profile` (`Profile`) and `account-export` (`AccountExportDownload`).
+- **`terms`**: named via `staticPageRouteName('terms')` from `src/infrastructure/static-pages.ts`, and renders `TermsPage.vue`. It has no `access` set.
+- **`logout` (`Logout`)**: a routeless inline component. Its `beforeRouteEnter` calls `logout()` from `useAccountAuthStore()` and then redirects to `Home` with the current `locale` param. It redirects the same way whether the call succeeds or fails.
+- **`account-setup`**: reuses `PasswordResetConfirm.vue` with `props: { mode: 'setup' }`. This is the first-password flow for staff-created accounts, and it always asks for the Terms tick.
 
 ## Relationships
-
-- **`src/modules/account/module.ts`** — Imports this default export and registers the routes with the application router (the "kernel" referenced in the module docstring).
-- **`src/modules/account/stores/auth.ts`** — Provides `useAccountAuthStore`, whose `logout` action is the only runtime dependency inside this file (used by the `Logout` route's `beforeRouteEnter`).
-- **`src/modules/account/tests/routes.spec.ts`** — Exercises the exported array: validates route paths, names, access meta, and the Logout redirect behavior.
+- **`src/modules/account/stores/auth.ts`**: `useAccountAuthStore` supplies the `logout` action used by the `Logout` route.
+- **`src/modules/account/module.ts`**: a graph neighbor, presumably the module definition that exposes this array to the kernel. That wiring isn't visible in this file.
+- **`src/modules/account/tests/routes.spec.ts`**: the test spec for this route table.
+- **`./views/*.vue`**: each route lazy-imports its view component.
 
 ## Notes
-
-- **Public vs. guest is intentional and non-obvious.** Routes like `password-reset/confirm`, `account-setup`, and `email-change/undo` deliberately omit the `access` key (rather than setting `'guest'`) because the token in the URL *is* the credential and the visitor may still hold a live session in the same browser. The `Logout` route similarly has no `access` key — it must be reachable from any state.
-- **`OAuthCallback` is public** because the backend redirects an anonymous browser there before a session is established; it is not a guest-only route.
-- **Route titles are i18n keys** (e.g. `'login-page.page-title'`), not display strings. The rendering layer resolves them.
-- **The `Logout` component is an inline object**, not a `.vue` file. It exists solely to host the `beforeRouteEnter` guard; it renders nothing.
-- **`AccountExportDownload` is `'auth'`**, not token-based: the API requires a fresh session and the path id is not a credential.
+- Routes with no `access` meta are deliberately public. Comments in the file explain that the token is the credential, so a signed-in browser can still open them. For example, a password reset ends every session, including the current tab's.
+- Guest-only routes are not available to signed-in visitors, including the 2FA and restore challenge steps.
+- `oauth/callback` is reached via the backend's redirect through the locale-less `/oauth/callback` shell in `src/app/router/index.ts`, with an anonymous browser mid-flow.
+- `Logout` returns a destination from `beforeRouteEnter` rather than calling `next(...)`. The callback style is deprecated in Vue Router 4 and logs a warning.
+- Paths are relative, with no leading slash. The `locale` param comes from a parent route, not from this file.

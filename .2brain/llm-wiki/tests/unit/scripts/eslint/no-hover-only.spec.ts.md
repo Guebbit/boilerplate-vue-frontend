@@ -1,31 +1,32 @@
 ---
 source: tests/unit/scripts/eslint/no-hover-only.spec.ts
-sha256: e17fd54e1d9b5d696ae547dd62635825812c2f2a7faa48fa90a45bacbf0536c2
-signature: 02acf0d640f68b40ea8cc87abed944803282675bf8c8d3601b9caee7d38ce663
-generated_at: 2026-11-10T08:19:56.598110+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:37:33.244921+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/eslint/no-hover-only.spec.ts
 
 ## Purpose
-
-Unit tests for the `no-hover-only` ESLint rule. Validates that the rule correctly flags interactions reachable only via hover or gesture (e.g. hover-only menus, context-menu-only actions, clipped `title` tooltips) while accepting patterns that provide an alternative input path (click, tap, full-width text).
+Unit tests for the `no-hover-only` ESLint rule. The rule flags interactions that a phone or keyboard cannot reach: hover with no tap, menus that open only on hover, gestures with no control, and native tooltips on clipped text. The spec runs the rule against Vue templates using ESLint's `RuleTester`.
 
 ## Key elements
-
-- **`RuleTester.describe` / `RuleTester.it` assignment** — Binds vitest's `describe`/`it` to RuleTester's static properties because vitest does not expose them as globals.
-- **`tester` (RuleTester instance)** — Configured with `vue-eslint-parser` wrapping `@typescript-eslint/parser` so that `.vue` single-file templates are parsed.
-- **`tester.run('no-hover-only', …)`** — The test suite itself:
-  - **`valid` array** — 7 cases that must *not* produce errors: `@mouseenter` paired with `@click`, plain `@click`, `v-menu` with both `open-on-hover` and `open-on-click`, `v-menu` with no hover props, `draggable="false"`, `:draggable="false"`, and a `title` on non-clipped text.
-  - **`invalid` array** — 8 cases that *must* produce errors, each asserting the expected `messageId`: `hoverHandler` (`@mouseenter`, `@pointerover`), `openOnHover` (`v-menu open-on-hover` alone), `gestureOnly` (`@contextmenu`, `draggable`+`@drop`, `v-touch`), and `hoverTitle` (`:title`/`title` on `line-clamp-*` or `truncate` elements).
+- **`RuleTester` wiring**: `RuleTester.describe` and `RuleTester.it` are set to vitest's `describe` and `it`, because vitest has no globals.
+- **`tester`**: a `RuleTester` configured with `vue-eslint-parser`, using `@typescript-eslint/parser` for script blocks. This makes the `<template>` get parsed. Every case supplies a `.vue` filename so the Vue parser is used (the cases name it `a.vue`, a placeholder rather than a real file).
+- **`tester.run('no-hover-only', noHoverOnly as never, …)`**: the valid and invalid cases. `noHoverOnly` is cast to `never` to satisfy the `RuleTester` typings.
+- **Valid cases**:
+  - A hover handler paired with `@click`.
+  - A click-only handler.
+  - `v-menu` with both `open-on-hover` and `open-on-click`, and a plain `v-menu`.
+  - `draggable="false"` and `:draggable="false"`.
+  - A `title` on text with a non-clipping class (`text-sm`).
+- **Invalid cases, by `messageId`**:
+  - `hoverHandler`: `@mouseenter` or `@pointerover` with no click.
+  - `openOnHover`: `v-menu open-on-hover` alone.
+  - `gestureOnly`: `@contextmenu.prevent`, `v-touch`, and `draggable="true"` with `@drop`. The last one reports two errors.
+  - `hoverTitle`: a static or bound `title` on an element with a clipping class (`line-clamp-1`, `truncate`).
 
 ## Relationships
-
-- **`scripts/eslint/no-hover-only.ts`** — The rule under test. This spec imports its `noHoverOnly` export and feeds it through RuleTester to verify diagnostic messages and pass/fail behavior against Vue template snippets.
+Imports `noHoverOnly` from `scripts/eslint/no-hover-only.ts`, the rule under test. The spec checks its message IDs and its valid and invalid behavior.
 
 ## Notes
-
-- The rule is cast `as never` to satisfy RuleTester's type signature; this is a known RuleTester + custom-rule typing friction, not a runtime concern.
-- All test snippets use `filename: 'a.vue'` so the Vue parser activates; omitting it would cause the template to be treated as invalid JS.
-- The `gestureOnly` messageId appears twice in the `draggable`+`@drop` case, indicating the rule reports *each* violating node separately rather than collapsing to one diagnostic.
+- A `title` is allowed on text shown in full, since it is a refinement there. It is reported only when the element has a clipping class.

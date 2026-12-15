@@ -1,31 +1,32 @@
 ---
 source: tests/unit/scripts/module-manifest.spec.ts
-sha256: 61f959de737ca5f130850792a3f5796f4c898e3799e8af16480ccd541eeba436
-signature: 6f290fb09bd83c3a96277272cac5b7746de78b3ff1eb694dc9aeee2a07cfba97
-generated_at: 2026-11-10T08:21:52.529427+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:39:37.776614+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/module-manifest.spec.ts
 
 ## Purpose
-
-Unit tests for `scripts/module-manifest.ts`. Validates that `loadModuleManifest` correctly reads `group` and `dependsOn` from each module's `module.yaml` and surfaces problems (missing file, invalid group); that `demoModuleNames` selects only `shop`/`example` groups; and that `assertAcyclicModuleEdges` rejects dependency cycles while tolerating legitimate shapes like diamonds and backend-only references.
+Unit tests for `scripts/module-manifest.ts`, which loads every module's tier and `dependsOn` and walks the dependency graph. The loader is tested against a scratch `src/modules` tree built in the OS temp dir, and the cycle check is tested against fixture graphs. The real module tree is asserted in a separate module-groups cross-cutting spec. Its graph is also walked at lint time by `eslint.config.ts`.
 
 ## Key elements
-
-- **`addModule(name, yaml?)`** – local helper that creates a scratch module folder under a per-test temp root and optionally writes a `module.yaml`.
-- **`beforeEach` / `afterEach`** – create a unique `os.tmpdir()` subdirectory and tear it down, so every test case starts from a clean `src/modules` root.
-- **`describe('loadModuleManifest')`** – asserts correct parsing of `group` + `dependsOn`, that modules without `dependsOn` are omitted from `edges`, and that `problems` is populated for a missing `module.yaml` or an invalid/absent `group`.
-- **`describe('demoModuleNames')`** – asserts the filter keeps `shop` and `example` groups and drops `foundation`.
-- **`describe('assertAcyclicModuleEdges')`** – five cases: the real `moduleDependsOn` graph passes; a 2-node cycle throws; a 3-node cycle throws; a dependency on a name with no local module folder (backend-only) is allowed; a diamond (two modules sharing a dependency) is not a cycle.
+- **`root` / `addModule(name, yaml?)`**: a per-test scratch root made with `mkdtempSync`. `addModule` creates a module folder and writes that module's manifest YAML file only when `yaml` is given. `afterEach` removes the root.
+- **`loadModuleManifest` tests**:
+  - Reads `tiers` and `edges` from the manifest. A module with no `dependsOn` is left out of `edges`.
+  - Accepts free-form tags beside the `tier:` tag. A non-string tag produces the problem `Module "cart" has a "tags" that is not a list of strings.`
+  - Accepts `tier:empty`.
+  - A folder with no manifest YAML file produces `Module "cart" has no module.yaml.` and no tier entry.
+  - A parametrized `it.each` covers an unknown tier, no tier tag, no tags at all, and two tier tags. Each produces the same "must have exactly one tier tag … (tier:empty | tier:core | tier:shop)" problem and leaves `tiers` empty.
+- **`assertAcyclicModuleEdges` tests**:
+  - The real `moduleDependsOn` graph passes.
+  - Direct cycles (`cart`↔`orders`) and longer cycles (`a→b→c→a`) throw `dependsOn has a cycle`.
+  - A value that names no FE folder, such as a backend-only module (`account: ['addresses']`), is allowed.
+  - A diamond (shared dependency) is not a cycle.
 
 ## Relationships
-
-- **`scripts/module-manifest.ts`** – the module under test. The spec imports `assertAcyclicModuleEdges`, `demoModuleNames`, `loadModuleManifest`, and `moduleDependsOn` from it. `moduleDependsOn` is used directly as the production dependency graph in the acyclicity test.
+Imports `loadModuleManifest`, `assertAcyclicModuleEdges`, and `moduleDependsOn` from `scripts/module-manifest.ts`, which is the only module under test. The `moduleDependsOn` import is the real graph, so that one test checks production data.
 
 ## Notes
-
-- Tests exercise a **scratch** `src/modules` tree (built in a temp dir), not the real source tree. The real tree's correctness is covered separately in `tests/cross-cutting/module-groups.spec.ts`, and the real graph is walked at lint time by `eslint.config.ts`.
-- A dependency edge may point to a module name that has **no** `src/modules/<name>/` folder (e.g. a backend-only service). This is valid and must not be treated as an error or a cycle.
-- Diamond topologies (A→C, B→C) are explicitly **not** cycles; only back-edges along a single path constitute a cycle.
+- `loadModuleManifest` takes the root directory as an argument, which is how the tests point it at the temp tree.
+- `loadModuleManifest` reports bad modules in `manifest.problems` rather than throwing. The cycle check throws.
+- Tests use `tier:` tags only from the set `empty`, `core` and `shop`.

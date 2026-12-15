@@ -1,31 +1,29 @@
 ---
 source: src/i18n/router-link.ts
-sha256: 3136ff77c80494e998e4cb75a55c4bcfca56aaf69f1555f7b8c2f84cc536002c
-signature: 96b26acee4ccfba10fa72ef5fdf687ab27c10342b0642b39672095b59068f560
-generated_at: 2026-11-10T03:00:45.782879+00:00
-model: ollama:qwen3.8:27b
+source_sha256: adf2f3a27d079ef30a34c6469099a9865230913f67a4ae6b9ccf6f54999c9554
+context_sha256: a8bb1b68b394edbeff9cfbac118b8d71f006f07f280b3e5072806ec4c091410e
+generated_at: 2026-12-14T09:55:06.594070+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/i18n/router-link.ts
 
 ## Purpose
-
-Provides a single helper (`routerLinkI18n`) that rewrites any vue-router location so it carries the current locale prefix. It exists because vue-router's link resolution does not automatically inject the active locale, and the two location forms (path-based vs. named) require different treatment.
+Rewrites any vue-router location so it carries the current locale. String and `path`-based locations get a locale path prefix, while named locations get `params.locale` injected. The two forms need different handling because vue-router ignores `params` when `path` is present.
 
 ## Key elements
-
-- **`routerLinkI18n(to: RouteLocationRaw): RouteLocationRaw`** *(exported)* — Main entry point. Branches on the shape of `to`:
-  - String → delegates to `prefixLocalePath`.
-  - Object with a `path` property → prefixes `to.path` and spreads the rest.
-  - Named route (no `path`) → injects `params.locale` while letting any caller-supplied `params.locale` override the current one.
-- **`prefixLocalePath(path, locale)`** *(module-private)* — Normalises a relative/absolute path to start with `/`, checks whether the first segment is already a supported language code, and prepends `/<locale>` if not.
+- `routerLinkI18n(to)` (exported): takes a `RouteLocationRaw` and returns the same location with the current locale (from `getCurrentLocale()`) applied.
+  - String: returns the locale-prefixed path.
+  - Object with a string `path`: returns a copy with `path` prefixed.
+  - Named form: returns a copy with `params` set to `{ locale, ...to.params }`, so an explicit `params.locale` on the input wins.
+- `prefixLocalePath(path, locale)` (internal): normalizes the path to start with `/`. It prepends `/${locale}` unless the first segment is already in `supportedLanguages`.
 
 ## Relationships
-
-- **`src/i18n/index.ts`** — Imports `getCurrentLocale` and `supportedLanguages` directly from this file's path (`'./index.ts'`). The code comment explicitly notes this avoids a barrel re-export, which would create a circular dependency between the two files and cause Rollup to emit a chunk-ordering warning.
+- Imports `getCurrentLocale` and `supportedLanguages` from `src/i18n/index.ts`, which supplies the current locale and the list of valid locale codes.
+- `index.ts` does not re-export this module (see Notes).
 
 ## Notes
-
-- **Vue-router quirk:** `params` are silently ignored when `path` is present on a location object. That is why the path-based branch must physically prefix the path string rather than adding a `locale` param.
-- **Explicit-locale override:** For named routes, the caller's `params.locale` always wins over `getCurrentLocale()` (spread order: default first, caller last). No such override path exists for the string/path branches — those always use the current locale.
-- **Idempotency guard:** `prefixLocalePath` checks `supportedLanguages.includes(firstSegment)` before prepending, so calling the helper twice on the same path won't produce `//en/en/products`.
+- This file is deliberately imported by its own path rather than re-exported from `index.ts`. A barrel re-export would make the two files depend on each other. The bundler then cannot place them in one chunk and warns about execution order.
+- Without the prefix, a bare `/products` would match `/:locale` with locale="products".
+- A path whose first segment is already a supported locale is left unchanged, so the function is safe to apply to already-localized paths.
+- Only the first path segment is checked. Query and hash handling for string inputs is not addressed: the string is treated purely as a path.

@@ -1,30 +1,38 @@
 ---
 source: tests/unit/app/language-switcher.spec.ts
-sha256: a7f189e5b5ef20be67af0c660ca2c378414f4973eade01da369c3ead6a40317a
-signature: b0120d539288ca126cd03d34540b4f937a57fa075c6e228171c8daae3cd25b87
-generated_at: 2026-11-10T07:46:58.832231+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f8e5b56d64452d8ce93d82f2444e58d4fda8faac432faa5ec10f277cc7d3b2a5
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T12:11:10.453104+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/language-switcher.spec.ts
 
 ## Purpose
-Dedicated unit tests for `AppLanguageSwitcher`, verifying that the component renders one option per supported language, marks the active locale, re-enters the current route under a new locale (preserving params and query), falls back to Home on navigation failure, and handles draft-language previews (labeling, cues, and skipping account-level persistence). Exists as a focused mount separate from the indirect coverage `app-navigation.spec.ts` provides.
+Unit tests that mount `AppLanguageSwitcher` directly. The app-navigation spec only exercises it indirectly as a child of `AppNavigation`. These tests cover the component's own job. It renders one menu item per supported language and marks the active one. Picking a language re-enters the current route under the new locale, keeping params and query, instead of switching in place.
 
 ## Key elements
-
-- **`mountSwitcher()`** – Helper that mounts `AppLanguageSwitcher` with Vuetify and a `VMenu` stub that renders both the activator and default slots inline (avoiding teleport/lazy-render).
-- **`drafts` (hoisted `Set<string>`)** – Controls which locales are treated as drafts; fed into the mocked `isDraftLanguage`. Cleared in `beforeEach`.
-- **Mocked modules** – `vue-router` (returns a fixed `currentRoute` with `params.id` and `query.tab`; `replace`/`push` are `vi.fn()`s), `vue-i18n` (`useI18n` returns `t` → identity, `te` → `false`, `locale` → `ref('en')`), `locale-overrides` (`isDraftLanguage`), and `locale-preference` (`persistLocalePreference`).
-- **Test cases** (8 `it` blocks) – Cover: menu/option rendering, `aria-current` on the active option, route re-entry with merged params+query, fallback `push('/')` when `replace` rejects, trigger-button label & `aria-label`, draft marker visibility and `lang` attribute, draft cue on the bar button, and that a draft selection does **not** call `persistLocalePreference`.
+- **Module mocks**
+  - `vue-router`: `useRoute` returns a fixed route (`params: { id: '42' }`, `query: { tab: 'details' }`). `useRouter` returns the stubbed `replace` and `push`.
+  - The session module (`src/infrastructure/session.ts`): `sessionCredential()` returns an object whose `persistLocale` calls the `persistLocalePreference` spy.
+  - The locale-overrides module (`src/infrastructure/locale-overrides.ts`): `isDraftLanguage` reads the hoisted `drafts` set.
+  - `vue-i18n`: `useI18n` returns a `t` that outputs `key|name=value…`, so tests can see the arguments each message got. It also returns `te: () => false` and `locale` fixed at `'en'`.
+- **`mountSwitcher()`**: mounts the component with the Vuetify plugin and a `VMenu` stub that renders the activator and default slots inline. The real `v-menu` teleports and renders lazily, so the options would otherwise not be in the DOM.
+- **`beforeEach`**: clears `drafts` and makes `replace` and `push` resolve.
+- **Test cases**
+  - Renders a `role="menu"` with `language-option-en` and `language-option-it`.
+  - Sets `aria-current="true"` on the active locale's option only.
+  - Clicking `it` persists `'it'` and calls `replace({ params: { id: '42', locale: 'it' }, query: { tab: 'details' } })`.
+  - When `replace` rejects, it falls back to `push('/')`.
+  - The trigger button shows `EN`, with aria-label `navigation.label-language-current|code=EN`.
+  - A draft option gets a `language-draft-<tag>` marker. The marker text is `navigation.label-draft-language` and it has `lang="en"`. Live options get no marker.
+  - When the active language is a draft, the bar button shows `language-draft-cue`. Its aria-label becomes `navigation.label-language-current-draft|code=EN`.
+  - Choosing a draft language calls `replace` but does not call `persistLocale`, so the choice is not saved on the account.
 
 ## Relationships
-
-No graph neighbors are recorded for this file. It imports the component under test and several infrastructure modules, but none of those files list a dependency back to this spec.
+No dependency-graph neighbors. The file is self-contained within the dependency graph. Its header comment says it stubs `VMenu` the same way the app-navigation spec does.
 
 ## Notes
-
-- The `VMenu` stub is required because Vuetify's real `v-menu` teleports its content and renders it only on open; the stub inlines both the `activator` and default slots so assertions can query the DOM immediately.
-- `t` is mocked to return the key verbatim, so `aria-label` assertions contain raw i18n keys (e.g. `'navigation.label-language: EN'`). If the component's label format changes, update both the component and these expectations.
-- The "re-enter route" contract: `replace` must be called with `{ params: { …original, locale }, query: { …original } }`. The test asserts the *merge* of the new locale param with existing params, not a full path string.
-- Draft-language behavior: `persistLocalePreference` must **not** be called when the chosen locale is in the `drafts` set, even though `replace` still fires. This is the key distinction from a normal language switch.
+- `persistLocalePreference` is never reset in `beforeEach`. The "draft is not saved" test asserts `not.toHaveBeenCalled()`, and the earlier persist test calls it with `'it'`. That test only passes if mock state is cleared between tests, for example by a vitest config such as `clearMocks` or `mockReset`. This file does not set it up.
+- The doc comments on `replace` and `push` say their answers are set in `beforeEach` "since a reset empties it". That suggests a global mock reset.
+- The fallback test waits with `vi.waitFor`, because the `push('/')` fallback happens asynchronously after the failed `replace`.

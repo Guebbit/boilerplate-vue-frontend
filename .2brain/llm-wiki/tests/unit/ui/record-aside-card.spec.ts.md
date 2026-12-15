@@ -1,35 +1,29 @@
 ---
 source: tests/unit/ui/record-aside-card.spec.ts
-sha256: 3cad4cc1f033bcc5d3773477c9b304e1269c5f7610885c4807bfd7df95d65dff
-signature: 2560b31e1eb7538a4f343759cc474b4fd404129af0495d51d734657c9a600101
-generated_at: 2026-11-10T08:28:16.421155+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:45:28.712637+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/record-aside-card.spec.ts
 
 ## Purpose
-
-Structural spec for `RecordAsideCard.vue`. Because the component holds no record logic (it is a presentational card beside detail/edit pages), the tests assert only markup shape: root element, title/description rendering, field-row ordering, test hooks, slot behavior, and the empty state.
+Vitest unit spec for `RecordAsideCard.vue`, the summary card shown beside a detail or edit page. The component holds no record logic, so the tests check structure only: the root element, the title tile, field rows, a row's test hook, and the slots.
 
 ## Key elements
-
-- **`ROWS`** — Fixture array of three `DetailFieldRow` objects; the middle row carries a `test` hook (`row-id`) and an `icon` (lucide `Hash`), the last has a `null` value.
-- **`mountCard(fields?, slots?)`** — Helper that mounts `RecordAsideCard` with fixed props (`title: 'Ada'`, `description: 'Admin'`, `accent: 'secondary'`), the given rows, optional slot template strings, and the project's Vuetify plugin.
-- **`describe('RecordAsideCard')`** — Six `it` blocks covering:
-  - Root is `<aside>` and contains title + description text.
-  - One `<article>` per row, rendered in array order with the correct label.
-  - A row-level `data-test` hook appears on its field's element.
+- `ROWS`: three `DetailFieldRow` fixtures (`Created`, `Id`, `Updated`). The middle row has the `Hash` icon from `lucide-vue-next` and the test hook `row-id`. The last row has a `null` value.
+- `mountCard(fields?, slots = {})`: mounts `RecordAsideCard` with the props `title: 'Ada'`, `description: 'Admin'`, `accent: 'secondary'` and the given `fields` and `slots`. It installs the `vuetify` plugin.
+- Test cases:
+  - The root is an `<aside>` containing the title and description text.
+  - One field per row renders in order, with the label text. Fields are selected with `aside > .grid-cols-term:not(.v-card)`.
+  - A row's `test` value becomes a `data-test` attribute on its field, and the field contains the row's value.
   - The `icon` slot replaces the default tile icon.
-  - The default slot renders *after* the rows (checked via index comparison in the HTML string).
-  - Zero `<article>` elements when `fields` is an empty array.
+  - Default-slot content renders after the rows. The test compares `indexOf` positions in the HTML.
+  - An empty `fields` array renders zero field elements.
 
 ## Relationships
-
-No graph neighbors are tracked for this file.
+- This spec has no graph neighbors, so no other indexed files depend on it or are linked to it in the dependency graph.
+- It is self-contained: the component under test (`RecordAsideCard.vue`), the `vuetify` plugin and the `DetailFieldRow` type are imported through path aliases, but none of them are graph neighbors.
 
 ## Notes
-
-- Slot templates are passed as raw HTML strings (e.g. `'<i data-test="custom-icon" />'`); this works with `@vue/test-utils` but means you cannot use Vue expressions or bindings in slot content here.
-- The "after the rows" assertion relies on `indexOf` over the full rendered HTML string — it is order-sensitive but not scoped; if the component structure changes significantly the comparison could give false positives.
-- `null` value in the `ROWS` fixture is intentional: it exercises the card's handling of a missing value without asserting specific rendering of that state.
+- Field rows are found through the layout class `.grid-cols-term`, excluding `.v-card`, because the card itself also carries that class. Changing the component's layout classes will break these selectors.
+- The `Updated` row has a `null` value, but no test asserts how a `null` value is rendered.

@@ -1,25 +1,34 @@
 ---
 source: tests/support/unit/pattern-samples.ts
-sha256: fbd5a9accb99cd722a892fe2ca5a0d531ec88982f005dce56c29c3db40cd5c5b
-signature: 5a3e4ca2a9211294841b07098126f8b22a203caaa6747d950fbd1cc1beb91c13
-generated_at: 2026-11-10T07:42:42.244254+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f5ac9dacc52a4d36bda8ba0feedd1d03797db1d940c609d55844dd1872d7907f
+context_sha256: 82f4ea1aa49a27de30b2d81f744d898993acfb347053778506a1dc32ce2f68fc
+generated_at: 2026-12-14T12:06:09.835242+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/unit/pattern-samples.ts
 
 ## Purpose
-Provides a single lookup table of known-good string values for regex patterns declared in the OpenAPI contract. When a generator walks the contract and encounters a pattern it cannot synthesize on its own (e.g. locale tags, ISO codes, ObjectIds), it consults this table instead of guessing. A pattern with no registered entry causes a loud failure rather than emitting a value the contract would reject.
+Holds a single table of known-good sample strings for regex `pattern`s that the API contract (`openapi.yaml`) declares but that a generator can't build a value for by itself. Every generator that walks the contract shares this table, so a tricky pattern is registered once. A generator that finds no entry fails loudly instead of emitting a value the contract forbids. The file is a fork of a backend file of the same name and is not kept in sync with it.
 
 ## Key elements
-- **`PATTERN_SAMPLES`** (module-private) — `Record<string, string>` mapping a regex *source* (exactly as `openapi.yaml` / `RegExp.source` writes it) to a sample value that satisfies it. Covers locale tags, country codes, currency codes, ObjectIds, identifier-shaped strings, and an https URL prefix.
-- **`usesLookaround(source: string): boolean`** — Exports a helper that detects whether a pattern contains lookaround (`(?=`, `(?!`, `(?<=`, `(?<!`) via a meta-regex. Used to skip patterns that `fast-check`'s `stringMatching` cannot handle (it throws on lookarounds).
-- **`sampleForPattern(source: string): string | undefined`** — Exports the lookup; returns the registered sample or `undefined` when the pattern has no entry.
+- `PATTERN_SAMPLES` (module-private `Record<string, string>`): maps a regex source string to a valid sample. Keys are written exactly as `openapi.yaml` writes them. Entries cover:
+  - Locale: `'it'`
+  - CountryCode: `'IT'`
+  - CurrencyCode: `'EUR'`
+  - Id: an ObjectId-shaped string, `'65dc8a99604c307b702b5ccc'`
+  - Identifier-like patterns: `'abc'` or `'it'`
+  - An https-only URL: `'https://example.com/hook'`
+- `sampleForPattern(source)` (exported): returns the registered sample for a regex source, or `undefined` if there is no entry.
 
 ## Relationships
-- **`tests/support/unit/contract-data.ts`** — The generators that walk the contract (and thus call `sampleForPattern` / `usesLookaround`) derive the regex sources they pass in from the contract data defined there. The keys in `PATTERN_SAMPLES` must match the `source` strings that appear in that data; a mismatch means the lookup silently returns `undefined`.
+- The listed neighbor is `tests/support/unit/contract-data.ts`. This file's source contains no import or reference to it.
+- The module doc says the table serves "every generator that walks the contract", including one that reads the contract's own regex and one that reads the generated zod schema. This file exports only the lookup. The generators that call `sampleForPattern` are not shown here.
 
 ## Notes
-- This file is a **fork** of the BE repo's `tests/support/pattern-samples.ts` and is explicitly *not* kept in step with it. Do not sync changes from the BE copy.
-- Keys are the raw regex source string, **not** a `RegExp` object or a named identifier. Adding a new pattern to the contract requires adding a matching literal key here, or the generator will fail.
-- The `'\^[A-Za-z0-9_-]+$'` and `'^[\\w-]+$'` entries both map to `'abc'` because the generated zod schema spells `[A-Za-z0-9_]` as `\w` — both forms must be present to cover both halves of the contract.
+- Lookup is an exact string match on the regex source. The same key works for the raw OpenAPI pattern and for `RegExp.source` on the generated zod schema.
+- The `\w` key (`'^[\\w-]+$'`) is there because the generated zod schema writes `[A-Za-z0-9_]` that way. The equivalent `'^[A-Za-z0-9_-]+$'` is also registered.
+- Samples are chosen to do more than match the pattern:
+  - `'EUR'` is the shop's own currency, so payloads also pass the refund and checkout rules that compare currencies.
+  - The ObjectId-shaped id is one this backend would accept.
+- A new tricky pattern needs a new entry whose key matches the contract's regex source exactly. Otherwise `sampleForPattern` returns `undefined`.

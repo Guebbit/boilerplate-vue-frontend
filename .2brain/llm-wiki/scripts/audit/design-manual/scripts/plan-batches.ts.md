@@ -1,39 +1,37 @@
 ---
 source: scripts/audit/design-manual/scripts/plan-batches.ts
-sha256: 38c2a2ac2c6b5e0f7264dfe489d835b0a47f845e52d095d8282f90c6021bc66f
-signature: e5af0066c27e4d5bc12533169b0db0652e7b6f15226630dbe3c27ebe9f1fe89f
-generated_at: 2026-11-10T02:23:09.779250+00:00
-model: ollama:qwen3.8:27b
+source_sha256: bac86b3202c0cd1366d209332df3f17d92d98a388dcb8580f283baf5966ff69c
+context_sha256: 9303883886dfd82f67bb8fa2721ae52937aec51b50906486bbbd505630999183
+generated_at: 2026-12-14T09:28:02.016663+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/audit/design-manual/scripts/plan-batches.ts
 
 ## Purpose
-
-Pure planning module that splits a design-capture manifest into batches sized to fit a single reviewer's context window. It groups shots by module and spec case, then greedily packs them into batches under token and tile ceilings so each batch can be handed to one sub-agent reviewer.
+Pure planner that splits a design capture (a list of screenshot "shots", each with tiles) into batches small enough for one reviewer's context. The file-reading/writing CLI lives separately in `plan.ts`; this module does no I/O.
 
 ## Key elements
+- `BATCH_IMAGE_TOKENS` (60,000): max estimated image tokens per batch. It is sized to leave room in a 200k context for source and reasoning, and the comment says the first full run may retune it.
+- `BATCH_TILES` (20): max tiles per batch.
+- `BatchBudget`: `{ imageTokens, tiles }` ceilings. A private `DEFAULT_BUDGET` is built from the two constants above.
+- `Batch`: `name`, `module`, `shotIds` (in run order), `tileCount`, `estimatedTokens`.
+- `BatchPlan`: `{ batches, problem? }`. `batches` is empty exactly when `problem` is set.
+- `groupByCase` (internal): groups shots by `module`, `spec` and `caseName` (in run order) and sums tile counts and estimated tokens per group. One case is one spec case at every size and theme.
+- `planBatches(manifest, budget?)`: the entry point. It takes anything with `shots` (`Pick<DesignCaptureManifest, 'shots'>`).
 
-- **`BATCH_IMAGE_TOKENS`** (`60_000`) — maximum estimated image-tokens per batch; leaves ~140k of a 200k context for source and reasoning.
-- **`BATCH_TILES`** (`20`) — maximum tiles per batch (a reviewer opening 20 images has seen enough).
-- **`BatchBudget`** (interface) — the two ceilings (imageTokens, tiles) that bound a batch.
-- **`Batch`** (interface) — one reviewer's share: name, module, shot IDs, tile count, estimated tokens.
-- **`BatchPlan`** (interface) — the planner's answer: an array of `Batch`es, or an empty array plus a `problem` string.
-- **`planBatches(manifest, budget?)`** — exported main function. Groups shots into case-level groups (via internal `groupByCase`), then appends each group to the current open batch for its module; starts a new batch when the next case would exceed either ceiling. A single oversized case always gets its own batch.
-- **`groupByCase`** (internal) — collapses shots sharing the same `module` + `spec` + `caseName` into one `CaseGroup`, preserving run order.
+## Behavior of `planBatches`
+- An empty `shots` array returns no batches and a `problem` message ("the manifest holds no shots: nothing was captured"), so an empty capture can't pass silently.
+- Case groups are appended to the module's latest batch. A new batch opens when adding the group would exceed either the token budget or the tile budget.
+- A single case over budget still gets its own batch and is never split, so a case's shots always stay together.
+- A module that ends up with one batch keeps the name `<module>`. A module with several is renamed `<module>-<n>`, numbered from 1.
 
 ## Relationships
-
-- **`scripts/audit/design-manual/scripts/manifest.ts`** — provides the `DesignCaptureManifest` and `DesignShot` types that define the input shape and per-shot tile/token fields consumed by `planBatches`.
-- **`scripts/audit/design-manual/scripts/plan.ts`** — the CLI entry point that reads the manifest file, calls `planBatches`, and writes the resulting batches to disk. Kept separate so this module stays pure.
-- **`tests/unit/scripts/audit/plan-batches.spec.ts`** — unit tests exercising the packing logic, edge cases (empty manifest, oversized single case, multi-batch naming).
-- **`tests/unit/scripts/audit/design-stitch.spec.ts`** — integration-level tests that validate batch output in the context of the full design-stitch pipeline.
+- `scripts/audit/design-manual/scripts/manifest.ts`: supplies the `DesignCaptureManifest` and `DesignShot` types (type-only import). The planner reads each shot's `module`, `spec`, `caseName`, `id` and `tiles[].estimatedTokens`.
+- `scripts/audit/design-manual/scripts/plan.ts`: the CLI wrapper that, per the module doc, reads and writes the files around this pure function.
+- `tests/unit/scripts/audit/plan-batches.spec.ts`: unit tests for this planner.
+- `tests/unit/scripts/audit/design-stitch.spec.ts`: listed as a graph neighbor, but the file content shows no direct link to it.
 
 ## Notes
-
-- **Pure by design:** no `fs`, no `console`, no side effects. All I/O lives in `plan.ts`.
-- **Empty manifest is an explicit error:** `planBatches` returns `{ batches: [], problem: '…' }` rather than a silent empty array, so downstream code cannot mistake "nothing captured" for "nothing to plan."
-- **Case atomicity:** shots belonging to the same spec case (phone + desktop, all themes) are never split across batches — the reviewer sees the same screen at every size together.
-- **Naming convention:** a module with a single batch keeps its bare name (`auth`); multiple batches get a numeric suffix (`auth-1`, `auth-2`, …).
-- **Budget is a default, not a constant:** callers can pass a custom `BatchBudget` (e.g. for smaller models or tighter token budgets) without touching the module.
-- **`groupByCase` uses a null-byte (`\u0000`) separator** for the composite map key, avoiding collisions from any legal module/spec/case string.
+- Batches never mix modules. Modules appear in the order they first show up in the manifest.
+- Oversized single cases can exceed the budget by design. The budget bounds where the planner starts a new batch; it is not a hard cap per batch.

@@ -1,37 +1,42 @@
 ---
 source: scripts/audit/design-manual/scripts/check-report.ts
-sha256: 679829bc03e8c9202e471abf4a14e02bbd1db68933d991befc805f7280b70234
-signature: 8f0b18f807b1d62140a243cf817186cf79f76db35339ca685eb40efeac5cdf04
-generated_at: 2026-11-10T02:21:48.094887+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b453d3b40675ae2e32a62d7881be2e81d599ba7bf3eb81eeb8abb9978a5768b9
+context_sha256: 35293f525753d7bf74576d770e4cc2a6f88b4356da6a83b961a8e0c1bd408097
+generated_at: 2026-12-14T09:27:24.976107+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/audit/design-manual/scripts/check-report.ts
 
 ## Purpose
-
-Pure citation validator for design-review reports. Given a markdown findings table and a `CitationSources` oracle, it verifies every row's tile exists (in manifest and on disk), every `file:line` citation is in-bounds, every item matches the D1–D16 checklist or the `+ name — anchor` reviewer-addition format, severity is S1–S3, and the fix cell is non-empty. It is deliberately side-effect-free so the CLI and tests can each supply their own sources.
+Pure, deterministic citation checker for design-review findings reports. A design verdict can't be machine-verified, but its citations can: the tile must be in the manifest and on disk, and the `file:line` must point at a real line. This file parses the markdown findings tables and reports every citation that doesn't hold. `check.ts` is the CLI wrapper around it.
 
 ## Key elements
+- `checkReport(markdown, sources)` — the sole function export. Scans the markdown line by line, finds findings tables, validates each row, and returns a `CheckResult`.
+- `CitationSources` — injected lookups: `manifestTiles` (set of repo-relative tile paths), `fileExists(file)`, `lineCount(file)` (`undefined` if the file is missing). This keeps the module free of I/O.
+- `CitationFailure` — `{ row, column, reason }`; `column` is one of `tile | source | item | severity | fix | table`.
+- `CheckResult` — `{ checked, failures }`, with failures in row order.
+- Internal helpers:
+  - `cellsOf` splits a table line into trimmed cells, respecting escaped `\|`.
+  - `columnsOf` / `isFindingsTable` map header cells to column positions. A findings table needs a `tile` and a `severity` column.
+  - `sourceProblemOf` validates `file:line` or `file:from-to` citations.
+  - `checkRow` validates a single row.
 
-- **`checkReport(markdown, sources): CheckResult`** — The single public entry point. Scans a markdown document line-by-line, identifies the findings table (any table whose header contains both `tile` and `severity`), and returns `{ checked, failures }`.
-- **`CitationSources`** (exported interface) — The oracle contract: `manifestTiles` (set of valid tile paths), `fileExists(file)`, and `lineCount(file)`. The CLI backs it with real filesystem/manifest; tests back it with fixtures.
-- **`CitationFailure`** (exported interface) — One failed check: `row` id, `column` name, and a human-readable `reason` sentence.
-- **`CheckResult`** (exported interface) — `{ checked: number, failures: CitationFailure[] }`.
-- **`cellsOf`, `unquote`, `columnsOf`, `isFindingsTable`** — Internal helpers for parsing markdown table rows into trimmed cells, detecting the findings-table shape from headers, and stripping backtick quoting.
-- **`sourceProblemOf`** — Validates a `file:line` or `file:from-to` citation against `sources.lineCount`; returns a reason string or `undefined`.
-- **`checkRow`** — Runs all five column checks (tile, source, item, severity, fix) for a single row.
-- **Regexes:** `CHECKLIST_ITEM` (D1–D16), `ADDED_ITEM` (`+ name — anchor`), `SOURCE_CITATION` (path + line/range), `UNESCAPED_PIPE` (table cell splitting).
+## Row rules (in `checkRow`)
+- **tile**: must be in `manifestTiles` and pass `fileExists`.
+- **source**: must match `path:N` or `path:N-M`. The file must exist and the line(s) must fall within `1..lineCount`.
+- **item**: must be `D1`–`D17` or a reviewer-added `+ name — anchor`.
+- **severity**: must be `S1`–`S3`.
+- **fix**: must contain at least one letter or digit.
 
 ## Relationships
-
-- **`scripts/audit/design-manual/scripts/check.ts`** — The CLI wrapper. It constructs a concrete `CitationSources` (reading the manifest and the disk), calls `checkReport`, and renders the result to stdout/exit-code. This file is the pure logic; `check.ts` is I/O.
-- **`tests/unit/scripts/audit/check-report.spec.ts`** — Unit tests that supply fixture-based `CitationSources` and assert on the `CheckResult` returned by `checkReport` for various markdown inputs.
+- `check.ts` is the CLI that builds the real `CitationSources` (manifest and disk) and calls `checkReport`.
+- `tests/unit/scripts/audit/check-report.spec.ts` tests it with fixture-backed `CitationSources`.
 
 ## Notes
-
-- A report with **no** table at all passes with `checked: 0`; a report with tables but **none** shaped as a findings table (missing `tile` or `severity` header) fails with a single `column: 'table'` entry. This prevents a mangled header from silently passing.
-- Table detection is header-driven, not position-driven: column order can vary, and extra columns (e.g. `id`) are tolerated.
-- Escaped pipes (`\|`) inside cells are preserved; unescaped pipes are the cell delimiter.
-- The `row` label in a failure is the value of the `id` cell if present, otherwise `row <n>` (1-based within the table).
-- The module is marked `@module` — no named default export, no side effects on import.
+- Header matching is case-insensitive. The `source` column is the first header containing `file:line` or `source`. Backticks around cell values are stripped.
+- A report with no tables passes with `checked: 0`. A report with tables but none shaped like a findings table yields a single `table` failure, so a mangled header can't silently pass.
+- Non-findings tables are skipped. A non-table line resets the column state, so each table is parsed with its own header.
+- The row label is the `id` cell, or `row <n>` (1-based within the table) if there is none.
+- Separator rows (`---`, `:--:`) are skipped.
+- Only the first failing check per column is reported for each row, but one row can fail several columns.

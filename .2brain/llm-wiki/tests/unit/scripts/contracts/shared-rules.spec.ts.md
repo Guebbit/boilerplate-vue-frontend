@@ -1,32 +1,55 @@
 ---
 source: tests/unit/scripts/contracts/shared-rules.spec.ts
-sha256: 3fcdcf5d0316bc87d6829c28517b6ea779822bb02cee7467f24dbe7709d77fec
-signature: a8aa04bcc5b07fbaf35c8c6b9f0662890ebc679e3926d80a6f38ded9655ba442
-generated_at: 2026-11-10T08:13:22.808773+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 11f1b84d933320849433dbdbfbdef3282bfd2ed0b128125cd6b3e3fe868b03f4
+context_sha256: feb79e3ba8bc44ed8d0fb9170e877195fa79d365083eb41019a62774b6cc6e9c
+generated_at: 2026-12-14T12:31:38.730325+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/contracts/shared-rules.spec.ts
 
 ## Purpose
-
-Vitest suite that guards the shared-rules registry and the `buildBrowserStorage` merge function. It verifies that every committed YAML in `shared/rules/` still satisfies its schema, that the registry has the expected three entries, and that the merge between the backend cookie list and the frontend display order either succeeds or rejects each known disagreement mode. A final block runs the merge against the real repo inventory to catch drift before it ships.
+Vitest unit spec for the frontend's shared-rules registry (`scripts/contracts/shared-rules/*`). It checks that every committed YAML under `shared/rules/` obeys its schema. It also checks that the merge builders reject each way the backend's data and the frontend's own lists can disagree: duplicate declarations, malformed fragments, and id clashes.
 
 ## Key elements
-
-- **`load` (helper)** — reads a repo file, parses YAML, and validates against a given schema; mirrors what `generate-shared-rules.ts` does at build time.
-- **`describe('the registry')`** — asserts that every entry in `SHARED_RULES` parses cleanly, that exactly three named rules exist (`browser-storage`, `static-pages`, `tours`), and that each writes to a distinct output path.
-- **`cookie()` / `stored()` (fixture factories)** — build minimal single-row objects shaped like the backend cookie list and frontend stored-item list, respectively, for isolation tests.
-- **`describe('buildBrowserStorage')`** — covers the happy-path merge (order preserved, names resolved) and five refusal scenarios: unknown backend id, unknown frontend id, duplicate id in order, frontend id colliding with a backend cookie, and two rows sharing a stored name.
-- **`describe('the real inventory')`** — loads `contracts/cookies.yaml` and `shared/rules/browser-storage.yaml` from the repo, confirms every backend cookie id appears in the frontend order, and asserts the merge completes without throwing.
+- **`load`**: a `LoadRules` that reads and parses real repo YAML and validates it with the given schema, as `generate-shared-rules.ts` does.
+- **`reading(files)`**: builds a fake `LoadRules` from a map of repo-relative path to parsed data. It still runs the real schema.
+- **`shared`, `withFragment`, `sharedTerms`, `withTerms`**: fixtures that add one module's fragment to the shell's static-pages list or to the shared copy-terms glossary.
+- **`cookie(name)` / `stored(name, group)`**: helpers that build a backend cookie row and a frontend `localStorage` row (default group `choices`).
+- **`describe('the registry')`**:
+  - Each `SHARED_RULES` entry's committed YAML parses against its schema.
+  - The registry keys are exactly `browser-storage`, `copy-terms` and `static-pages`.
+  - Each rule writes to a distinct `generate.out`.
+- **`describe('the copy-terms schema')`**:
+  - Refuses an empty locale, a term mapped to itself, a non-plain word (capitalised), and a non-2-letter locale key such as `english`.
+  - Accepts a multi-word term.
+- **`describe('buildStaticPages')`**:
+  - Output order is the shell's pages, then each module's, in the order `modulesWith` returns them.
+  - `SHARED_RULES['static-pages'].derive` delegates to it.
+  - With no modules it returns the shared file alone.
+  - It asks `modulesWith` only for `static-pages.yaml`.
+  - It throws `static-pages: <page> is declared twice` for a duplicate between shell and module, or between two modules.
+  - It rejects fragments with empty `pages`, a capitalised page, or extra keys.
+- **`describe('buildCopyTerms')`**:
+  - Merges per locale, with shared terms first and key order preserved.
+  - `SHARED_RULES['copy-terms'].derive` delegates to it.
+  - It asks `modulesWith` only for `copy-terms.yaml`.
+  - It throws `copy-terms: <locale> "<word>" is declared twice`.
+  - It rejects malformed fragments: empty locale, capitalised key, identity term, extra keys.
+- **`describe('buildBrowserStorage')`**:
+  - Orders items by group, and within a group as backend, then shell, then each module.
+  - Returns `items` (with `id` and `owner`) and a `names` map from id to storage name.
+  - Drops a module's rows when the module is absent.
+  - Places a new backend cookie without being told where.
+  - Throws when an own row reuses a backend id (`session is also a backend cookie`).
+  - Fails when a module redeclares a shell row. This test is cut off in the visible content, so its remaining assertions are not shown.
 
 ## Relationships
-
-- **`scripts/contracts/shared-rules/browser-storage.ts`** — source of `buildBrowserStorage`, the function under test in most of the suite.
-- **`scripts/contracts/shared-rules/rules.ts`** — exports `SHARED_RULES` (the registry map), `browserStorageSchema`, `syncedCookiesSchema`, and the `LoadRules` type that shapes the `load` helper.
+- **`scripts/contracts/shared-rules/rules.ts`**: supplies `SHARED_RULES`, `buildCopyTerms`, `buildStaticPages`, the schemas (`copyTermsSchema`, `browserStorageSchema`, `syncedCookiesSchema`) and the `LoadRules` type. This is the main code under test.
+- **`scripts/contracts/shared-rules/browser-storage.ts`**: supplies `buildBrowserStorage`, which the last `describe` exercises directly.
+- **`tests/unit/scripts/e2e/device-session.spec.ts`**: a graph neighbour. The visible content shows no direct interaction.
 
 ## Notes
-
-- The "real inventory" block is file-system-dependent: it calls `readFileSync` on `contracts/cookies.yaml` and `shared/rules/browser-storage.yaml` relative to the repo root. Running this spec outside a full checkout (or with those files moved) will fail with a missing-file error rather than an assertion error.
-- Adding or removing an entry from `SHARED_RULES` breaks the hard-coded name list in the registry test — intentional, to force a conscious update.
-- The test's `load` helper is a thin re-implementation of the same logic in `generate-shared-rules.ts`; if the generator's parsing strategy changes, keep the two in sync.
+- The registry test is the only one that reads the real file system (`node:fs`, `yaml`). The builder tests use in-memory fakes via `reading`.
+- The "lists the three rules" test makes an emptied registry fail instead of passing vacuously.
+- The `modulesWith` callback is injected as `() => [...]`, so no module scan happens in tests.

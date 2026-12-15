@@ -1,27 +1,23 @@
 ---
 source: src/i18n/country-label.ts
-sha256: 3a79768f6344d5786ec7c1c97c49be8f3535e6eac4d49173a819409cf84446fd
-signature: 46171a426005e2a15b5ac572f0785589eb3bd394e86abb5ba91dea93996a35fd
-generated_at: 2026-11-10T03:00:14.397613+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e44f00d6f8bea37ca89ec9b715feb95cabb1ab90b00f83a65c672afca48cd001
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T09:54:21.608706+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/i18n/country-label.ts
 
 ## Purpose
-
-Provides a single utility to obtain a country's own localized display name (e.g. "Italy" vs. "Italia") using the browser's built-in `Intl.DisplayNames`. It replaces a library dependency that was rejected for not meeting the repo's 12-month maintenance-window policy. Used to label country picker options and, via `formatCountry`, to render localized names in printed addresses.
+Provides a single helper that turns an ISO 3166-1 alpha-2 country code into a country name localized in the current viewing language. It labels the options in the country pickers and, through `formatCountry`, printed addresses. Its doc comment describes it as the same idea as `languageLabel` in `language-label.ts`.
 
 ## Key elements
-
-- **`countryLabel(code, viewingLocale): string`** — The sole export. Accepts an ISO 3166-1 alpha-2 code and the locale the label should be rendered in. Returns the localized country name, or the bare code as a fallback when `Intl.DisplayNames` cannot resolve it (malformed BCP-47 tag, missing CLDR data, or an unsupported engine).
+- `countryLabel(code, viewingLocale)`: returns `new Intl.DisplayNames([viewingLocale], { type: 'region' }).of(code)`. It falls back to the bare `code` when that result is nullish, or when `Intl.DisplayNames` throws (a malformed BCP-47 tag, or an engine without the data).
 
 ## Relationships
-
-No graph neighbors are recorded for this file. It is a leaf utility; other modules import it but no further dependencies or dependents are tracked in the graph.
+No graph neighbors. The file has no imports and no recorded dependency-graph interactions.
 
 ## Notes
-
-- `Intl.DisplayNames` can **throw** for a malformed tag or an engine without CLDR data; there is no non-throwing pre-check, so the `try/catch` is mandatory (noted in the inline `eslint-disable` comment). This mirrors the same pattern in `language-label.ts`'s `languageLabel`.
-- The fallback is the **raw code string** (e.g. `"IT"`), not an English default. Callers that display addresses should be prepared for a two-letter string to appear in the UI if the engine lacks data.
-- The function is synchronous and pure—no caching layer is added here. If performance becomes a concern at scale, that would be a caller-side responsibility.
+- It uses the browser's built-in `Intl.DisplayNames`, so it adds no dependency. `i18n-iso-countries` was rejected because it failed the repo's 12-month maintenance window for dependencies.
+- The `try/catch` is needed because there is no non-throwing way to validate the locale tag or engine support beforehand. The ESLint `no-restricted-syntax` rule is disabled on that line for this reason.
+- The result is never an error. Callers get either the localized name or the raw code, so an unresolvable input shows as the code (for example `IT`).

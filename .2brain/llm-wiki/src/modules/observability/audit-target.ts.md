@@ -1,30 +1,27 @@
 ---
 source: src/modules/observability/audit-target.ts
-sha256: dac59970d9baedf5c35d96f191eab01d6c4e9119d4a7c9e2dc0ade2a53d00da9
-signature: 562469c6d5670453ed15f40daf5fe13c25c210d4e8ccfa8958f5619356cfff48
-generated_at: 2026-11-10T04:50:50.357843+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 239edeebc9cba243181faf072983a14d424750f757d0359d78aec250110bd4b0
+context_sha256: ba7ceb70eacd509c3cd9cafd995bf3cdfec3afc21580d5fdbfa32f55fda34e5c
+generated_at: 2026-12-14T11:02:13.986106+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/audit-target.ts
 
 ## Purpose
-
-Maps an audit-log row's target (type + id) to the detail-page route for that record, if this build ships one. Also provides a helper to shorten target ids for table-cell display.
+Decides how an audit-log row's target is displayed and linked. It turns a row's `targetType`/`targetId` into a router location for the target record's detail page (when an enabled module declared one via `AppModule.auditTargets`) and produces a short, table-friendly form of the target id.
 
 ## Key elements
-
-- **`shortTargetId(id: string): string`** — Truncates a target id to its first 8 characters for display in a table cell. The full id is still available in the link's accessible name and in the target filter.
-- **`auditTargetLocation(router, targetType?, targetId?): RouteLocationRaw | undefined`** — Resolves the detail-page location for a given `targetType`/`targetId` pair. Returns `undefined` when there is no target id, when the type has no dedicated page (e.g. API key, locale, session), or when the build does not include that module's route. Supports `order`, `user`, `product`, and `webhook_subscription`.
-- Uses **`linkIfRouted`** (from `@/kernel/route-link.ts`) to guard each route name, so a missing route degrades gracefully to `undefined` rather than producing a broken link.
+- `shortTargetId(id)`: Shortens an id for a table cell. A 24-character hex string (a record id) is shown via `shortRef`, i.e. its last eight characters (the `#ref` used elsewhere). Any other id, such as a digest or language tag, is shown by its first eight characters. The full id is meant to remain in the link's accessible name and the target filter.
+- `auditTargetLocation(router, targetType?, targetId?)`: Returns a `RouteLocationRaw` for the record's page, or `undefined`. It looks up the route name with `auditTargetRouteOf(targetType)`, then calls `linkIfRouted(router, routeName, { id: targetId })`. It returns `undefined` for a type with no page (e.g. API key, locale entry, session), a row with no target, or a module the build does not ship. The caller falls back to plain text in those cases.
 
 ## Relationships
-
-- **`AdminAuditTab.vue`** — The primary consumer; calls `shortTargetId` for cell display and `auditTargetLocation` to render the clickable link to the target's detail page.
-- **`audit-target.spec.ts`** — Unit tests covering the truncation logic and the route-resolution table (including the `undefined` fallbacks).
+- Imports `shortRef`, `auditTargetRouteOf`, and `linkIfRouted` from shared infrastructure and kernel modules; none of these are graph neighbors of this file.
+- `src/modules/observability/components/AdminAuditTab.vue` is a graph neighbor and presumably the consumer that renders target cells with these helpers. The file content shown does not confirm this.
+- `src/modules/observability/index.ts` is a graph neighbor of this file. The shown content does not say how.
+- `src/modules/observability/tests/audit-target.spec.ts` is the spec for this module.
 
 ## Notes
-
-- The switch is intentionally exhaustive-by-case: adding a new target type requires adding a `case` here *and* registering the corresponding `…Target` route name in the router. Types without a case silently fall through to plain text (no link), which is the desired behavior for types like API keys or sessions.
-- `auditTargetLocation` accepts a minimal structural type (`{ hasRoute }`) rather than the full Vue `Router`, keeping the module decoupled from a concrete router instance.
-- Route names follow the `<Entity>Target` convention (e.g. `OrderTarget`, `WebhookTarget`) — a single shared suffix that distinguishes audit-target routes from other same-entity routes in the app.
+- `auditTargetLocation` takes only a minimal `{ hasRoute }` router shape, not a full `Router`.
+- The 24-hex check is case-insensitive (`/^[\da-f]{24}$/i`).
+- Record ids are shown by their last eight characters because the first eight encode the creation second. Other ids use their first eight, which the log lines also start with.

@@ -1,29 +1,40 @@
 ---
 source: src/modules/account/tests/e2e/two-factor.cy.ts
-sha256: a7ceccf657d2ecbf4a37dc2096d48ac35422a633a94eae3e0b2a64067647b5fd
-signature: a7ceccf657d2ecbf4a37dc2096d48ac35422a633a94eae3e0b2a64067647b5fd
-generated_at: 2026-11-10T03:34:32.761370+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 50c73822b9ec62df01077bc530725cb7ca446e1a8f5f7e2aee911c4130007c88
+context_sha256: 963e3c1555ddca73bfe7d599d15811c65b6586decf1fe5272f2f3b4f0a9de4c6
+generated_at: 2026-12-14T10:20:43.638608+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/e2e/two-factor.cy.ts
 
 ## Purpose
-Cypress e2e suite covering the full email-2FA lifecycle: enroll email as a second factor, verify the login challenge flow (correct and wrong codes), regenerate backup codes, and remove the factor so a subsequent login bypasses 2FA entirely. Every test is gated behind `cy.skipUnlessMailbox()` because it depends on reading the one-time code from a Mailpit (or demo) outbox.
+Cypress end-to-end spec for the account module's two-factor authentication (2FA) flow. It enrolls email as a second factor, signs out, signs back in through the challenge using a code read from the mailbox, and removes the factor. It also covers wrong-code refusal and backup-code regeneration.
 
 ## Key elements
-- **`describe('Two-factor authentication')`** — top-level suite; `beforeEach` runs `cy.visit → cy.restore → cy.visit` to reset state between cases.
-- **Test 1: enroll → challenge → accept mailed code** — the happy path; also the only place `expectMailTemplate` is called, intentionally pinning the login-challenge email to the correct backend template without repeating that assertion in other tests.
-- **Test 2: wrong code refused** — types `000000`, asserts the user remains on `#two-factor-challenge-page` and the URL still contains `/login/2fa`.
-- **Test 3: regenerate backup codes** — enrolls by hand (bypassing `cy.enrollEmailTwoFactor`) to capture the first backup code, regenerates the set, proves the new first code differs, and confirms the old code is now rejected via `submitBackupCode`.
-- **Test 4: remove last factor** — also enrolls by hand to grab a backup code, removes the email factor using that code, then verifies the next login skips the challenge entirely.
+- `describe('Two-factor authentication')`: the suite. `beforeEach` visits `/en`, calls `cy.restore()`, then visits `/en` again.
+- **Test 1, enroll and mailed code:**
+  - Enrolls email with `cy.enrollEmailTwoFactor`.
+  - Checks the armed indicator and the remove button.
+  - Logs out and logs in again, expecting `/login/2fa`.
+  - Sends the code and asserts the mail template is `account.two-factor-code`.
+  - Types the mailed code, then confirms the home and profile pages load.
+- **Test 2, wrong code:** submits `000000` and verifies the user stays on the challenge page and `/login/2fa`.
+- **Test 3, regenerate backup codes:**
+  - Enrolls by hand to capture the first backup code.
+  - Regenerates the codes, proving it with that saved code.
+  - Verifies a different first code is shown once.
+  - Logs out and shows the old code is rejected, via `loginToChallenge` and `submitBackupCode`, with a non-empty submit error.
+- **Test 4, remove last factor:** enrolls by hand, removes the email factor proving it with a backup code, then verifies the next login goes straight to `#home-page` with no challenge.
 
 ## Relationships
-- **`tests/support/e2e/scenario.ts`** — `seedAccount('user')` supplies the email/password used throughout.
-- **`tests/support/e2e/commands.ts`** — `expectMailTemplate(email, templateName)` asserts the challenge email used the expected backend template (called once in test 1).
-- **`tests/support/e2e/security-steps.ts`** — `loginToChallenge(account)` and `submitBackupCode(code)` drive the backup-code verification flow in test 3.
+- `tests/support/e2e/scenario.ts`: provides `seedAccount('user')`, which supplies the email and password used throughout.
+- `tests/support/e2e/commands.ts`: provides `expectMailTemplate`, which Test 1 uses to assert the login-challenge mail template. The file also relies on custom `cy.*` commands (`restore`, `loginAs`, `logout`, `skipUnlessMailbox`, `enrollEmailTwoFactor`, `emailTo`, `typeMailedTwoFactorCode`). Their definitions are not visible here, so I assume they live in the support layer.
+- `tests/support/e2e/security-steps.ts`: provides `loginToChallenge` and `submitBackupCode`, used in Test 3.
 
 ## Notes
-- Tests 3 and 4 deliberately skip the shared `cy.enrollEmailTwoFactor()` command because it dismisses the backup-code screen without exposing the codes; they perform enrollment step-by-step to read a code first.
-- `cy.emailTo` is an alias that reads the demo outbox in dev or the Mailpit inbox in CI; `cy.skipUnlessMailbox()` returns early only when a live run has no Mailpit available, so local dev runs always execute.
-- The template assertion is intentionally scoped to a single test to avoid coupling every code-reading step to a specific template name.
+- Every test begins with `cy.skipUnlessMailbox()`. Per the header, this skips only a live run that has no Mailpit to read. `cy.emailTo` reads the demo outbox or, live, the Mailpit inbox.
+- The mail template is asserted only in Test 1. This is deliberate, so other code reads don't restate it.
+- Tests 3 and 4 enroll manually instead of using `cy.enrollEmailTwoFactor`. They need a backup code, which is shown only once, and the shared command dismisses that screen without exposing the codes.
+- Selectors use `data-test` attributes, plus page ids such as `#two-factor-challenge-page`, `#home-page` and `#profile-page`.
+- The test routes are hardcoded to the `/en` locale.

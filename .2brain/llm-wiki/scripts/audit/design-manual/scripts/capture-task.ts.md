@@ -1,37 +1,38 @@
 ---
 source: scripts/audit/design-manual/scripts/capture-task.ts
-sha256: 4cd5e2505b90346dce9eb3b25bb2a62a65ec2431a33fbcb6df13f217ad1226a5
-signature: 8619f5895ee23d2df44133d010510cd959c740c627a5f1a539a39bd3a573e59e
-generated_at: 2026-11-10T02:21:06.094144+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 4cd5e2505b90346dce9eb3b25bb2a62a65ec2431a33fbcb6df13f217ad1226a5
+context_sha256: a5e35263ed6d206cb8608db9fa4fe3c476d7dc178efe14d5a5c37fc8bb3e8a2b
+generated_at: 2026-12-14T09:27:02.869991+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/audit/design-manual/scripts/capture-task.ts
 
 ## Purpose
-
-Implements the two Node-side `cy.task` handlers that complete the `cy.captureDesign()` workflow: stitching multiple viewport screenshots into model-sized tiles and persisting shot metadata to per-spec JSONL manifest files. It exists because the Cypress browser context cannot read the screenshots it wrote or produce the output tiles and manifest rows on disk.
+The Node half of the design-capture flow. The browser can't read the screenshots Cypress wrote or write tiles to disk, so this file provides two functions that run on the Node side. One stitches viewport shots into a full-page image and cuts it into model-sized tiles. The other records the shot's manifest row.
 
 ## Key elements
-
-- **`StitchSegmentRequest`** — input shape for one viewport shot (PNG path + `scrollY`).
-- **`StitchRequest`** — full stitch payload: `shotId`, ordered `segments`, `bandTop`/`bandBottom` chrome row counts, and total `pageHeight`.
-- **`estimatedTokensOf(width, height)`** — Anthropic's image-token heuristic: `⌈width × height / 750⌉`.
-- **`stitchDesignCapture(request, root?)`** — reads each segment PNG, calls `stitchSegments` to build one tall page, slices it via `cutTiles`/`tileHeightFor`, writes `tile-N.png` files under `CAPTURE_DIR/<shotId>/`, and returns the `DesignTile[]` array (paths relative to `root`).
-- **`RecordShotRequest`** — the spec slug plus a single `DesignShot` row to persist.
-- **`recordDesignShot(request, root?)`** — appends the shot to `parts/<spec>.jsonl`, replacing any existing row with the same `id` (handles retried tests). Returns the written file path so the task can pass a serialisable value back to the browser.
+- `StitchSegmentRequest` / `StitchRequest`: the input shape for stitching. Each segment has a PNG `path` and its `scrollY`. The request also carries `shotId`, `bandTop`, `bandBottom` (rows of fixed chrome at the top and bottom of every shot) and `pageHeight`.
+- `estimatedTokensOf(width, height)`: returns `ceil(width * height / 750)`, which is Anthropic's image-token estimate.
+- `stitchDesignCapture(request, root = process.cwd())`:
+  - Reads each segment PNG with `pngjs`.
+  - Calls `stitchSegments`, then `cutTiles(page, tileHeightFor(page.width))`.
+  - Writes tiles as `tile-<n>.png` (1-based) under `CAPTURE_DIR/<shotId>/`.
+  - Returns `DesignTile[]` with repo-relative `path`, `width`, `height`, `offsetY` and `estimatedTokens`.
+- `RecordShotRequest`: holds the spec slug and a `DesignShot` row.
+- `recordDesignShot(request, root = process.cwd())`:
+  - Appends the shot as one JSON line to `CAPTURE_DIR/parts/<spec>.jsonl`.
+  - Drops any earlier row with the same `id` first, so a retried test replaces its row.
+  - Returns the part file path, since a task must return something serialisable.
 
 ## Relationships
-
-- **`cypress.config.ts`** — registers `stitchDesignCapture` and `recordDesignShot` as `cy.task` handlers.
-- **`scripts/audit/design-manual/scripts/manifest.ts`** — supplies `CAPTURE_DIR`, and the `DesignShot` / `DesignTile` types used as the contract for both handlers.
-- **`scripts/audit/design-manual/scripts/stitch.ts`** — provides the low-level `cutTiles`, `stitchSegments`, and `tileHeightFor` functions that `stitchDesignCapture` delegates to.
-- **`tests/support/e2e/design-capture.ts`** — the browser-side orchestrator that calls the stitch and record tasks.
-- **`tests/unit/scripts/audit/capture-task.spec.ts`** — unit tests exercising both exported functions in isolation.
+- `cypress.config.ts` registers both functions as Cypress tasks.
+- `tests/support/e2e/design-capture.ts` calls them from the browser side.
+- `./stitch` supplies `stitchSegments`, `cutTiles` and `tileHeightFor`, which do the image work.
+- `./manifest` supplies `CAPTURE_DIR` and the `DesignShot` and `DesignTile` types.
+- `tests/unit/scripts/audit/capture-task.spec.ts` is the unit test for this file.
 
 ## Notes
-
-- `root` defaults to `process.cwd()` but is injected as a parameter so tests can point at a temp directory without touching the real `reports/` tree.
-- The "replace by id" logic in `recordDesignShot` reads the entire JSONL, filters out the matching row, then rewrites the file — intentional for a single-writer-per-spec model (no file locking).
-- Tile filenames are 1-indexed (`tile-1.png`, `tile-2.png`, …) matching the top-to-bottom tile order returned.
-- `estimatedTokensOf` is a static heuristic (Anthropic's documented formula), not a runtime measurement; it is embedded in each `DesignTile` so downstream consumers can budget context without re-reading the PNGs.
+- The `root` parameter defaults to `process.cwd()`. Returned tile paths are relative to it, while the part file path is returned as an absolute path built from `root`.
+- Each spec has a single writer for its part file, which is why the read-filter-rewrite in `recordDesignShot` has no race handling.
+- The record step reads the whole part file and rewrites it on every call.

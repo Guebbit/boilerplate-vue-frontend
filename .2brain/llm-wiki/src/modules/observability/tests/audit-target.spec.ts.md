@@ -1,29 +1,34 @@
 ---
 source: src/modules/observability/tests/audit-target.spec.ts
-sha256: 0b7698c8245976da379a479ef8f9c8796d9d4bd10f5d4ffbfa5e54e917cee6f7
-signature: 0a4f7296fef9dea7bb13d2367b9eb06cb69c476558f639ba7f102696f5c1c148
-generated_at: 2026-11-10T04:54:14.132885+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T11:05:40.082645+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/tests/audit-target.spec.ts
 
 ## Purpose
-
-Vitest spec for the `audit-target` module. It verifies that `auditTargetLocation` returns the correct route link only when the target type has a detail route **and** the current build ships that route, and that `shortTargetId` truncates to the first eight characters.
+Vitest spec for `auditTargetLocation` and `shortTargetId` from `src/modules/observability/audit-target.ts`. It pins down when an audit-log target gets a link to a detail page (only for types with a declared detail route that exists in the current build) and how target ids are shortened for display.
 
 ## Key elements
-
-- **`routerWith(...names)`** – local factory that returns a minimal `{ hasRoute }` mock. Tests pass it in place of a real router so they can control which route names "exist" in the build.
-- **`describe('auditTargetLocation')`** – table-driven checks (order, user, product, webhook_subscription) that the returned object is `{ name, params: { id } }`; plus negative cases for unknown types, a build missing the route, and missing `targetType`/`id` arguments.
-- **`describe('shortTargetId')`** – asserts the 8-char truncation and that short strings pass through unchanged.
+- `routerWith(...names)`: test helper returning a minimal router stub whose `hasRoute(name)` is true only for the given route names.
+- `describe('auditTargetLocation')`:
+  - `beforeEach` registers a target-type-to-route-name map through `registerAuditTargets`: `order` → `OrderTarget`, `user` → `UserTarget`, `product` → `ProductTarget`, `webhook_subscription` → `WebhookTarget`.
+  - A parameterized test checks each registered type resolves to `{ name, params: { id } }`.
+  - Tests use `toBeUndefined` for these cases:
+    - a type with no page (`api_key`);
+    - a type no enabled module declared (registry reset with `registerAuditTargets({})`);
+    - a route the router doesn't have;
+    - a missing target type or id (called with no arguments, or with only the type).
+- `describe('shortTargetId')`:
+  - A record id shows its last eight characters (`'6adc83737c230dfde46df72f'` → `'e46df72f'`).
+  - A short language tag (`'es'`) is returned whole.
+  - A 64-character digest shows its first eight characters.
 
 ## Relationships
-
-- **`src/modules/observability/audit-target.ts`** – the module under test; this spec imports `auditTargetLocation` and `shortTargetId` from it and exercises their public contracts.
-- **`src/modules/shop-tasks/tests/notices.spec.ts`** – graph neighbor; no direct import or code-level interaction is visible in this file.
+- Tests `auditTargetLocation` and `shortTargetId` from `src/modules/observability/audit-target.ts`.
+- Also imports `registerAuditTargets` from `@/kernel/record-routes.ts` to set up the type-to-route registry that `auditTargetLocation` reads. The spec relies on this registry rather than on the owning modules' own declarations.
 
 ## Notes
-
-- The router argument is deliberately tiny (`hasRoute` only). Tests never touch a real router, so they won't break if the app's router API grows—only the `hasRoute` contract matters.
-- `auditTargetLocation` is called with two and three arguments across different tests to cover the "row without a target" branch; the function signature appears to treat the third argument (`id`) as optional.
+- The registry is re-registered in `beforeEach`, so the `registerAuditTargets({})` call in one test is undone for the next.
+- The registration in `beforeEach` is a stand-in for what the owning modules declare. Their own specs are stated to verify those declarations.
+- The `shortTargetId` tests suggest the shortening rule depends on the id's shape: long ids show the tail, digests show the head, and short tags stay whole. The exact rule lives in `audit-target.ts`.

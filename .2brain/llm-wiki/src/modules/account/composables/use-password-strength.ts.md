@@ -1,32 +1,27 @@
 ---
 source: src/modules/account/composables/use-password-strength.ts
-sha256: 206371deea17bd7f849537099274f65db9cd44a20dbd8edece1eabdad0802fee
-signature: 08ef22fabeef93d3165374c9d50a878dba5692dc77b387b9adc4dc4fe653bd3c
-generated_at: 2026-11-10T03:24:19.015608+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 638be6b7de9965ec89c02ed5165d2451bbee173af3d9b96c6b3bd50c9b421a47
+context_sha256: 8b7126cd3e3c2b8322783b067e83e61ca9a5d628c0043f8425f5aac73df0bfe8
+generated_at: 2026-12-14T10:12:01.006413+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/composables/use-password-strength.ts
 
 ## Purpose
-
-Composable that scores a password's strength locally via zxcvbn on every keystroke. It is deliberately separate from the breach-check composable so a page consuming only one never loads the other's dependencies. The score is purely advisory and must never gate form submission.
+Vue composable that computes a local, advisory password strength score (zxcvbn, 0–4) reactively as a password changes. It makes no network calls and is deliberately separate from `use-password-breach-check.ts`, so a page using only one doesn't pay for the other (this file never touches the network; the breach check never loads zxcvbn's dictionaries).
 
 ## Key elements
-
-- **`usePasswordStrength(password: Ref<string>)`** — The sole export. Watches a reactive password ref, returns `{ score: Ref<0|1|2|3|4|undefined> }`. Score is `undefined` when the field is empty or before the zxcvbn chunk resolves.
-- **`loadZxcvbn()`** (internal) — Lazy singleton that dynamically imports `@zxcvbn-ts/core`, `language-common`, and `language-en`, builds a single `ZxcvbnFactory` instance, and caches the promise. On failure it resets the cache so the next attempt retries.
-- **`zxcvbnPromise`** (module-level) — Caches the in-flight or resolved factory promise; cleared on transient load errors.
+- `usePasswordStrength(password: Ref<string>)` (exported): watches the ref (with `immediate: true`) and returns `{ score }`, where `score` is a `ref<0 | 1 | 2 | 3 | 4 | undefined>`. It is `undefined` for an empty field or until the dictionary chunk has loaded.
+- `loadZxcvbn()` (module-private): lazily builds one shared `ZxcvbnFactory` from dynamic `import()`s of `@zxcvbn-ts/core`, `language-common` and `language-en`. It merges the common and English dictionaries, and uses the common adjacency graphs and the English translations. The promise is cached in module-level `zxcvbnPromise`, so all password fields on all pages share one instance.
 
 ## Relationships
-
-- **`PasswordStrengthMeter.vue`** — Consumes `usePasswordStrength` to render the visual meter; passes its local password ref in and reads the returned `score` reactively.
-- **`use-password-strength.spec.ts`** — Unit-tests the composable's scoring, empty-state, and race-condition behavior.
+- `src/modules/account/components/PasswordStrengthMeter.vue` is the neighbor that presents the score. Its exact usage isn't visible in this file.
+- `src/modules/account/index.ts` and `src/modules/account/tests/use-password-strength.spec.ts` are the module's entry point and the test file for this composable. Neither's contents are shown here.
 
 ## Notes
-
-- **Advisory only.** Components must treat a low score as a suggestion, never a blocking condition. The schema and server checks are the real gate.
-- **Lazy loading.** The dynamic `import()` calls let Vite code-split zxcvbn (~few MB) into its own chunk; the signup page pays nothing until a password field is focused.
-- **Race guard.** After awaiting `loadZxcvbn()`, the handler checks `password.value === candidate` before writing, discarding stale results if the user has already typed more or cleared the field.
-- **Fire-and-forget.** The `.then().catch()` chain is intentionally unawaited inside the watcher; failures (e.g. offline) simply leave `score` at `undefined` with no visible error.
-- **Not network-dependent.** Unlike its sibling `use-password-breach-check.ts`, this composable makes zero network calls and loads no breach data.
+- **Advisory only:** the score must never block submission. The schema and the server's own checks are the actual gate.
+- **Lazy loading:** the dictionaries (a few MB) load on first use via dynamic `import()`, so Vite splits them into their own chunk. A signup page doesn't pay for them before a password field is focused.
+- **Failure handling:** if the load fails (e.g. offline), the cached promise is reset to `undefined`, so the next keystroke retries. The caller swallows the error, so the meter simply doesn't show.
+- **Stale results:** after the async load, the score is written only if `password.value` still equals the candidate that triggered the check. Newer keystrokes or an emptied field therefore win.
+- The check is fire-and-forget (`void ... .then`). There is no debounce; it runs on every change.

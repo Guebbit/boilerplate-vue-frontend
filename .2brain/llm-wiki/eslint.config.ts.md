@@ -1,42 +1,53 @@
 ---
 source: eslint.config.ts
-sha256: 1fb979baaeb0a237d5d360ce46b89d54b31df9a00271dd3c267aeb3b828bec0b
-signature: 41a69e629e3083e50bb7524a4b83f7812552096e93ddb9030b421cbe868f0a52
-generated_at: 2026-11-10T02:16:30.742595+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 980fab762721a2e6ce14f67b8fa81ace9ba7b32fa6948eaaf5276d8ce8255192
+context_sha256: 78d5a3672e6c8ac7be98c4eee475948ed14018f2282bdefb00db3102475fdbdc
+generated_at: 2026-12-14T09:23:43.704608+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # eslint.config.ts
 
 ## Purpose
-
-The flat ESLint configuration for the repository. It wires together all lint plugins (Vue, TypeScript, Cypress, Vitest, JSDoc, Unicorn, boundaries, etc.), defines the architectural tier ladder and module-boundary policies enforced at lint time, and integrates project-specific rule sets, design-policy checks, and the module-manifest dependency graph. It is the single entry point that `eslint` reads via the flat-config format.
+The ESLint flat config for the repository's front end (Vue + TypeScript). It assembles the plugin stack and the project-local rules. It also encodes the architecture as lint rules: tiered module boundaries, blank-line layout conventions, design policy and UI guidelines. The visible part of the file builds the module and layer dependency policies for `eslint-plugin-boundaries`.
 
 ## Key elements
-
-- **`localPlugin`** — Wraps the rules exported by `scripts/eslint/index.ts` into a single plugin object so that every config block referencing the `local/*` namespace shares one object (flat-config forbids two objects under the same plugin key).
-- **`shopModuleNames`** — Pre-computed list of every module whose `module.yaml` labels it `shop` (the removable pet-supply demo domain).
-- **`assertAcyclicModuleEdges(moduleDependsOn)`** — Called at module scope; throws and fails `npm run lint` if the inter-module dependency graph contains a cycle.
-- **`moduleDependencyPolicies`** — An array of `eslint-plugin-boundaries` policies, one or two per module folder: (1) a module may import only a listed sibling's `index.ts` barrel (plus `tests/**` for spec files), and (2) `foundation`-group modules are explicitly disallowed from reaching any `shop` module.
-- **`boundariesElements`** — Ordered tier descriptors (`domain`, `module`, `kernel`, `ui`, `infrastructure`, `i18n`, `app`, `types`) with `capture` and `partialMatch: false` so the first match wins and patterns are root-anchored.
-- **`boundariesFiles`** — Individual-file classifications (`composition-root`, `registry`, `ambient`, `spec`, `infra-app-state`) for files that don't fit a folder-level element.
-- **`layerDependencyPolicies`** — The tier-ladder `boundaries/dependencies` rules (bottom-up: `i18n → infrastructure → ui → kernel → modules(+domain) → app`). Uses `default: 'disallow'` with explicit allows; later, narrower policies override earlier broader ones.
-- **`DESIGN_POLICY` / `designLintConfig`** — Imported from `scripts/design-policy.ts` and `scripts/eslint/design-config.ts`; integrated into the final config array to enforce design-system lint rules.
-- **`ALL_SPEC_GLOBS`** — Imported from `scripts/e2e/cypress-spec-globs.ts`; used to scope Cypress-specific rules to the correct file patterns.
+- **Imports**: `@eslint/js`, `typescript-eslint`, `@vue/eslint-config-typescript`, Vue, Vue a11y, Vitest, Cypress, JSDoc, unicorn, regexp, stylistic, eslint-comments and boundaries plugins, plus `globals`.
+- **`OWNING_BODY`, `LAYOUT_LEVEL`, `LAYOUT_DECLARATION`, `LAYOUT_STATEMENT`, `LAYOUT_OVERLOAD`**: AST selector strings for a blank-line layout rule, for use with `padding-line-between-statements`. They target declarations at the file's top level and inside composable (`useX`) or setup-style `defineStore` bodies. Function overload signatures are exempt.
+- **`localPlugin`**: a single `{ rules: localRules }` object shared by every block that uses `local/*`. Flat config refuses two different objects under one plugin key.
+- **`shopModuleNames`**: the modules whose tier in `moduleTiers` is `shop`.
+- **`assertAcyclicModuleEdges(moduleDependsOn)`**: called at config load, so a dependency cycle fails every lint run.
+- **`moduleDependencyPolicies`**: per-module `boundaries` policies, built from `moduleFolderNames`.
+  - A module may import only the `index.ts` of its `dependsOn` siblings.
+  - A module's `spec`-category files may also import those siblings' `tests/**`.
+  - A `core` module is explicitly disallowed from importing any `shop` module.
+  - `dependsOn` values with no matching front-end folder are filtered out.
+- **`boundariesElements`**: `boundaries/elements` descriptors for `domain`, `module`, `kernel`, `ui`, `infrastructure`, `i18n`, `app` and `types`. `module` and `domain` capture the module name.
+- **`boundariesFiles`**: `boundaries/files` categories for individual files, such as `composition-root`, `registry`, `ambient`, `spec` and `infra-app-state`.
+- **`layerDependencyPolicies`**: the tier ladder as `boundaries/dependencies` policies, starting from a default-disallow stance. Visible entries allow:
+  - external packages;
+  - `types` for every tier;
+  - `i18n` to reach only itself;
+  - `infrastructure` to reach `infrastructure` and `i18n`.
+  
+  The rest of the array, and the rest of the config, are not shown here.
 
 ## Relationships
+- `scripts/module-manifest.ts` supplies `moduleDependsOn`, `moduleFolderNames`, `moduleTiers` and `assertAcyclicModuleEdges`. These drive the module policies and the shop/core rule.
+- `scripts/eslint/index.ts` provides the project-local rules, which are registered as `localPlugin`.
+- `scripts/e2e/cypress-spec-globs.ts` provides `ALL_SPEC_GLOBS`, imported for the Cypress/spec file globs.
+- `scripts/design-policy.ts` provides `DESIGN_POLICY`.
+- `scripts/eslint/design-config.ts` provides `designLintConfig`.
+- `scripts/eslint/ui-guidelines-config.ts` provides `uiGuidelinesConfig`, `bannedGluedTranslations` and `bannedLayoutReads`.
 
-- **`scripts/module-manifest.ts`** — Primary data source. Provides `moduleFolderNames`, `moduleGroups`, `moduleDependsOn`, and `assertAcyclicModuleEdges`. The boundary policies in this file are generated directly from these exports; adding a module to `src/modules/` changes lint behavior without editing this file.
-- **`scripts/eslint/index.ts`** — Exports `localRules`, the project's custom rule definitions, consumed here as `localPlugin`.
-- **`scripts/eslint/design-config.ts`** — Exports `designLintConfig`, a ready-made config block for design-system enforcement, merged into the final config.
-- **`scripts/design-policy.ts`** — Exports `DESIGN_POLICY`, referenced by the design lint rules.
-- **`scripts/e2e/cypress-spec-globs.ts`** — Exports `ALL_SPEC_GLOBS`, used to restrict Cypress plugin rules to E2E spec files only.
+  The last three are imported for the design and UI-guideline rules, but their wiring is outside the visible portion.
 
 ## Notes
-
-- **Order is load-bearing in two places.** In `boundariesElements`, `domain` must precede `module` (first match wins). In `layerDependencyPolicies`, a later `disallow` overrides an earlier `allow` for the same edge (e.g., `ui`'s general infrastructure allow is narrowed by the subsequent `infra-app-state` disallow).
-- **`partialMatch: false`** on every element pattern prevents a shorter suffix (e.g. `src/ui`) from matching a longer unrelated path (e.g. `src/infrastructure/ui-adjacent`).
-- **Dual classification is intentional.** `src/infrastructure/session.ts` and `src/infrastructure/observability/**` match both the `infrastructure` element (by folder) and the `infra-app-state` file category. Policies can allow the element then disallow the file.
-- **Backend-only `dependsOn` values** (e.g. `addresses`, `audit-logs`) are filtered out before building boundary policies because no corresponding frontend folder exists under `src/modules/`; leaving them would create an element pattern nothing can match.
-- **`boundariesFiles` uses no wildcards for new-file safety.** The rule `boundaries/no-unknown-files` requires every file to be explicitly classified before it may import; a wildcard here would silently admit future files.
-- The file is truncated in this snapshot; the final `defineConfigWithVueTs(...)` array assembly (combining `eslint.configs`, Vue, TS, and all the above) is expected to follow.
+- **Module-driven policies**: they are read from the module manifest, so adding a module folder does not require editing this file.
+- **Order matters in two places**:
+  - In `boundariesElements`, the first matching descriptor wins, so `domain` must precede `module`.
+  - In `layerDependencyPolicies`, the last matching policy wins, so narrower overrides must come after broader allows.
+- **Anchored patterns**: element patterns use `partialMatch: false`, anchored at the repo root.
+- **Explicit file classification**: `boundariesFiles` lists files one by one, with no wildcards, so a new file must be classified before it can import anything (`boundaries/no-unknown-files`).
+- **Backend module names**: `dependsOn` values are backend module names. Ones like `addresses`, `audit-logs` and `invoicing` have no front-end folder and are dropped.
+- **Imports outside `src/`**: `@api`, `contracts/` and `tests/support/` match no element and are invisible to the boundaries rule.

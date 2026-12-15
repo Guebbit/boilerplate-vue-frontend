@@ -1,36 +1,32 @@
 ---
 source: src/modules/observability/tests/store.spec.ts
-sha256: 303d4ef9361504b99b86841212a957cd5febd03fc81248ead268fe5621d74b34
-signature: a8e1ba8ca412e3c414f3934569db0de921040fde2528d2703c408855336e5828
-generated_at: 2026-11-10T04:55:38.314742+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 303d4ef9361504b99b86841212a957cd5febd03fc81248ead268fe5621d74b34
+context_sha256: 2c8e9b06750cbe71799c8ffbd8b51661b8d5e91688abc92aa2991f7bc9939929
+generated_at: 2026-12-14T11:06:54.396266+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/tests/store.spec.ts
 
 ## Purpose
-
-Vitest unit tests for the `useObservabilityRealtimeStore` Pinia store. Each test runs against a freshly created Pinia instance (via `setActivePinia(createPinia())` in `beforeEach`) to verify that the store's state fields and action methods behave in isolation without cross-test contamination.
+Vitest unit tests for the realtime observability Pinia store (`useObservabilityRealtimeStore`). They check each store action's effect on state, using a fresh Pinia instance for every test.
 
 ## Key elements
-
-- **`makeSnapshot(timestamp)`** — Local helper that builds a minimal valid `MetricsSnapshotEvent` object (fixed `uptimeSeconds`, memory, http, and realtime fields) so tests don't hard-code large literals.
-- **`describe('useObservabilityRealtimeStore')`** — The single suite. Each `it` block exercises one concern:
-  - Initial state: `status === 'idle'`, all data fields confirmed via `toBeUndefined()`.
-  - `setStatus` — sets `status` to the given value (`'connecting'`, `'open'`).
-  - `setSnapshot` — stores the full event in `latestSnapshot`.
-  - `setUpdate` — stores the full event in `latestUpdate`.
-  - `setHeartbeat` — extracts **only** `timestamp` into `latestHeartbeatAt`; leaves `latestSnapshot` / `latestUpdate` untouched.
-  - `setError` — writes the message string to `lastError`.
-  - Overwrite semantics — calling `setSnapshot` a second time replaces the prior value.
+- `makeSnapshot(timestamp)`: helper that builds a minimal valid `MetricsSnapshotEvent` (uptime, memory, http and realtime fields filled with small constants) for the given timestamp.
+- `beforeEach`: calls `setActivePinia(createPinia())` so no state carries over between tests.
+- Test cases:
+  - Initial state: `status` is `'idle'`, and `latestSnapshot`, `latestUpdate`, `latestHeartbeatAt` and `lastError` are all unset (asserted with `toBeUndefined`).
+  - `setStatus`: changes `status` (`'connecting'`, then `'open'`).
+  - `setSnapshot`: stores the payload in `latestSnapshot`.
+  - `setUpdate`: stores the payload in `latestUpdate`.
+  - `setHeartbeat`: stores only the payload's `timestamp` in `latestHeartbeatAt`, and leaves `latestSnapshot` and `latestUpdate` unset.
+  - `setError`: stores the message in `lastError`.
+  - Overwrite: calling `setSnapshot` twice leaves the later snapshot in `latestSnapshot`.
 
 ## Relationships
-
-- **`src/modules/observability/store.ts`** — The system under test. This file imports `useObservabilityRealtimeStore` from that module and asserts on its exposed state and actions.
-- **`@types` (workspace package)** — Provides the `MetricsSnapshotEvent` type used to type the `makeSnapshot` helper and the expected payloads.
+- Imports `useObservabilityRealtimeStore` from `../store` (`src/modules/observability/store.ts`) and tests its state fields and actions directly.
+- Imports the `MetricsSnapshotEvent` type from `@types` to type the test payloads.
 
 ## Notes
-
-- The heartbeat test is the only one that asserts a *partial* extraction (timestamp only). If the store changes to store the full heartbeat payload, this test will fail.
-- Tests are intentionally minimal — they cover one action per case and do not test reactive dependencies, computed properties, or cross-store interactions.
-- The `makeSnapshot` helper is not exported; it exists solely within this file.
+- The heartbeat test passes a full snapshot-shaped payload to `setHeartbeat` and asserts that only its timestamp is kept.
+- The tests cover only the store's actions and state. They do not cover any SSE connection logic.

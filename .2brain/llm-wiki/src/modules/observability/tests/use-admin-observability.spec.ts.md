@@ -1,35 +1,33 @@
 ---
 source: src/modules/observability/tests/use-admin-observability.spec.ts
-sha256: 9fcc030d9269cce1e7fcb72d9295fb5ff5af9247abce661783cc1cced839e888
-signature: 8efd48c4001841ac75ed3e16858b48f07fc7a142d18bdd3fa23b5b365282dd72
-generated_at: 2026-11-10T04:55:52.175580+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 0db017207301cc248e9126b2ac7a13c0c76b92e48350696db91d4f1e2614bc41
+context_sha256: f25d06597ea2e6bbc1b9ba01fa014060f81df1dffa84d6256dd351d4a3833e4d
+generated_at: 2026-12-14T11:07:02.361686+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/tests/use-admin-observability.spec.ts
 
 ## Purpose
-
-Unit tests for the `useAdminObservability` composable's composition layer: verifying that each fetcher writes only its own slice of reactive state, that a failing endpoint degrades to an error message beside the panel that succeeded, and that the correct error message (API-supplied vs. i18n fallback) surfaces in each case. Loading/error mechanics delegated to `useAsyncAction` and audit-trail behavior are explicitly out of scope.
+Unit tests for the `useAdminObservability` composable that backs the Admin dashboard. The two endpoints are mocked at `@api`, so the tests cover composition: each fetcher writes only its own slice of state, and a failing endpoint shows an error message while the other panel still renders. Audit-trail behaviour is covered separately in `use-audit-trail.spec.ts`. Loading/error bookkeeping belongs to `useAsyncAction` and is tested in `tests/unit/infrastructure/utils/errors.spec.ts`. This file asserts only the fallback messages the composable configures.
 
 ## Key elements
-
-- **`HEALTH` / `METRICS`** — Typed fixtures matching the `ObservabilityHealth` and `ObservabilityMetricsSummary` contracts; used as both mock return values and equality assertions.
-- **`apiFailure(status, message)`** — Builds the exact rejection envelope (a plain object via `aProblem`, *not* an `Error`) that `onResponseReject` produces in production, so composable message-extraction is tested against the real shape.
-- **`vi.mock('@api')`** — Stubs both `getObservabilityHealth` and `getObservabilityMetricsOverview` to resolve via `contractResponse`, giving the composable a realistic response wrapper to unwrap.
-- **`describe('initial state')`** — Asserts all six refs (`health`, `metrics`, `loadingHealth`, `loadingMetrics`, `errorHealth`, `errorMetrics`) start at their idle values.
-- **`describe('fetchHealth')` / `describe('fetchMetrics')`** — Per-fetcher tests: successful unwrap, in-flight loading flag, and failure isolation (one panel's error never leaks into the other's state).
-- **`describe('fetchAll')`** — Verifies both calls start concurrently, both panels populate on success, and a single-panel failure still leaves the other panel's data intact.
+- `HEALTH` / `METRICS`: fixtures typed as `ObservabilityHealth` and `ObservabilityMetricsSummary`. A required field added to the contract becomes a compile error here. `METRICS.figures` includes one entry with a `value` and one without.
+- `vi.mock('@api', ...)`: replaces `getObservabilityHealth` and `getObservabilityMetricsOverview` with `vi.fn` mocks. Each resolves a `contractResponse(...)` built from the matching `schemas.Get…Response` schema.
+- `apiFailure(status, message)`: builds a rejection with `aProblem(status, [{ code: 'STUB_ERROR', message }])`. This mimics the plain-object envelope `onResponseReject` produces, never an `Error`.
+- Test groups:
+  - **initial state**: `health` and `metrics` are undefined, both `loading*` flags are false, and both `error*` values are undefined.
+  - **fetchHealth**: unwraps the response body into `health`. `loadingHealth` is true while the call is in flight. A failure puts the API's message in `errorHealth`, leaves `health` and `errorMetrics` untouched, and `fetchHealth()` still resolves.
+  - **fetchMetrics**: unwraps the response body into `metrics`. A rejection with no readable message (`{ status: 0 }`) yields the fallback `'admin-page.error-load-metrics'`.
+  - **fetchAll**: loads both panels with one call each. Both loading flags are true immediately, so the calls start together. When the metrics endpoint fails, `errorMetrics` holds the API's message and `health` is still populated.
 
 ## Relationships
-
-- **`src/modules/observability/composables/use-admin-observability.ts`** — The unit under test; the spec imports `useAdminObservability` and exercises its returned refs and methods.
-- **`tests/support/unit/orval-fixture-schema.ts`** — Provides `contractResponse`, which wraps a typed fixture into the same response envelope the real HTTP client returns, so the composable's unwrapping logic is exercised.
-- **`tests/support/unit/fixtures.ts`** — Provides `aProblem`, the helper that constructs the rejection object shape matching `onResponseReject`'s output.
-- **`@api`** (module boundary) — Mocked entirely; the spec asserts call counts on `getObservabilityHealth` and `getObservabilityMetricsOverview` and controls their resolve/reject values per test.
+- `../composables/use-admin-observability`: the unit under test, which provides `useAdminObservability`.
+- `tests/support/unit/orval-fixture-schema.ts`: provides `contractResponse`, used to build mock responses from the generated schemas.
+- `tests/support/unit/fixtures.ts`: provides `aProblem`, used to build rejection payloads.
+- `@api` and `@api/schemas`: the generated client is mocked, and its types and response schemas are used for the fixtures.
 
 ## Notes
-
-- Rejections are deliberately **plain objects**, not `Error` instances. The inline comment explains that asserting against `Error` would mask a composable that only reads `.message` off `instanceof Error` objects — a bug that would show the i18n fallback to every user.
-- The i18n fallback key (`'admin-page.error-load-metrics'`) is asserted only for the *no-readable-message* case (status 0, no body). When the API returns a message, that message is surfaced verbatim — the fallback is a last resort, not the default.
-- Audit-trail behavior is intentionally excluded; it lives in `use-audit-trail.spec.ts`. Loading/error state-machine semantics are covered in `tests/unit/infrastructure/use-async-action.spec.ts`. This file asserts only the composable-specific configuration (fallback messages, state isolation).
+- Rejections are plain objects on purpose. A composable that reads messages via `instanceof Error` would pass with an `Error` while showing the fallback to real users.
+- Only the metrics fallback is tested. There is no health fallback test.
+- `vi.clearAllMocks()` runs in `beforeEach`. The `mockRejectedValueOnce` overrides apply to one call only.

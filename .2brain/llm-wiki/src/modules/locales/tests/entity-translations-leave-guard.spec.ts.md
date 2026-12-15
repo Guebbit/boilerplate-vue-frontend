@@ -1,38 +1,33 @@
 ---
 source: src/modules/locales/tests/entity-translations-leave-guard.spec.ts
-sha256: 62b1a4bef34582760094e8c04a2780ddb3a4ca40b8781237aee142a9b62e85cd
-signature: 513fcbb95a29a35b7244feb02b7edb514aafe8f801758ae5eed312f9e67a664b
-generated_at: 2026-11-10T04:43:32.788984+00:00
-model: ollama:qwen3.8:27b
+source_sha256: aa248f3841196bab37b4a8a54701951f495689bfeb9ac17e1832a950792c19d2
+context_sha256: a4178ce2f2fd4cf4cc8c59cd3c25b0ca992e22a83b76695d419559a7a3fb8bbb
+generated_at: 2026-12-14T10:46:29.107338+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/tests/entity-translations-leave-guard.spec.ts
 
 ## Purpose
-
-Vitest spec that verifies the `isDirty` ref handed to `useLeaveGuard` by the EntityTranslations screen transitions correctly through the expected states: clean after a load, dirty after a field edit or a tab is opened, dirty when a saved tab is marked for removal, and clean again once the value is restored or the transient tab is closed.
+A Vitest spec checking that the `isDirty` ref the translations screen (`EntityTranslations.vue`) passes to `useLeaveGuard` follows the draft state. It should read clean after load, dirty after a field edit, an added tab, or a saved tab marked for removal, and clean again once values match what the server holds.
 
 ## Key elements
-
-- **`guard`** (hoisted mock object) — captures the `isDirty` `Ref<boolean>` the screen passes into `useLeaveGuard`, so tests can read its `.value` directly.
-- **`vi.mock('@/ui/composables/use-leave-guard.ts')`** — replaces the real composable with one that records the ref and returns a no-op `markSaved`.
-- **`vi.mock('vue-router')`** — pins `useRoute` to a fixed `product/p1` route.
-- **`vi.mock('../store.ts')`** — provides a single-field (`name`), single-locale (`en`) translation payload for `fetchEntityTranslations`.
-- **`mountScreen()`** — mounts `EntityTranslations` with Vuetify, i18n, and `TranslationTabs` stubbed to `TabsStub`.
-- **`TabsStub`** — a minimal component rendering three buttons (`add-es`, `remove-es`, `remove-en`) that emit the `add`/`remove` events the real tab bar would dispatch.
-- **`describe('EntityTranslations leave guard')`** — four cases:
-  - clean right after load
-  - dirty after edit → clean after restoring the original value
-  - dirty after opening a new tab → clean after removing that tab
-  - dirty after marking a saved tab (`en`) for removal
+- `guard`: a `vi.hoisted` holder that captures the `isDirty` ref the screen passes to the mocked `useLeaveGuard`. Tests read `guard.isDirty?.value`.
+- Mock of `src/ui/composables/use-leave-guard.ts`: `useLeaveGuard` stores the ref in `guard` and returns a no-op `markSaved`.
+- Mock of `vue-router`: keeps the original exports but overrides `useRoute` to return params `{ entityType: 'product', id: 'p1' }`.
+- Mock of the locales store (`src/modules/locales/store.ts`): `useLocalesStore` returns refs for `capabilities` (empty) and `fallbackLocale` (`'en'`), since the screen reads them via `storeToRefs`. It also provides stubbed fetch and save functions. The fetched data has field `name`, source value `Shoe` and an `it` translation `Scarpa`.
+- `mountScreen()`: mounts `EntityTranslations` with the Vuetify and i18n plugins. `TranslationTabs` is replaced by `TabsStub` and `RouterLink` is stubbed.
+- `TabsStub`: a component with three buttons that emit the tab bar's events: `add-es` emits `add` with `'es'`, `remove-es` emits `remove` with `'es'`, and `remove-it` emits `remove` with `'it'`.
+- `beforeEach`: sets a fresh Pinia, resets `guard.isDirty`, and loads the `en` locale.
+- Tests in `describe('EntityTranslations leave guard')`:
+  - Clean right after the load.
+  - Dirty after editing the `name` textarea, and clean again when it is set back to `Scarpa`.
+  - Dirty after adding the `es` tab, and clean once it is removed.
+  - Dirty after marking the saved `it` tab for removal.
 
 ## Relationships
-
-- **`src/modules/locales/views/EntityTranslations.vue`** — the component under test; mounted and interacted with through the wrapper. Its `useLeaveGuard` call is the sole subject of every assertion.
+- Mounts and tests `src/modules/locales/views/EntityTranslations.vue`. The view's `useLeaveGuard(isDirty)` call, its `useRoute` params, its store usage, its `TranslationTabs` child and its `[data-field=name] textarea` markup are what the mocks and selectors depend on.
 
 ## Notes
-
-- The guard ref is obtained via `vi.hoisted` so the mock factory can reference it without triggering a hoisting error.
-- `TranslationTabs` is stubbed to raw `<button>` elements; the test exercises only the `add`/`remove` event contract, not tab UI logic.
-- The store mock always resolves a single `name` field with the value `"Shoe"` in `en`, so the "restore" assertion in the edit test is deterministic.
-- `flushPromises` is awaited after every mount and after each interaction before asserting on `guard.isDirty?.value`, because the screen sets the ref asynchronously inside a `watchEffect`/`onMounted` cycle.
+- The tab bar is stubbed, so tab add and remove are driven purely by emitted events, not real tab UI.
+- `TabsStub` and `mountScreen` are `const`s, and `mountScreen` references `TabsStub` before its definition. This works because `mountScreen` is only called inside tests.

@@ -1,35 +1,60 @@
 ---
 source: tests/unit/app/layout-default.spec.ts
-sha256: 078bc6ec479db72410eefcef58af21370da580488657d59c01c29045ae8eae2f
-signature: d2996e163dc606d410bec9ce030e125296b687b68f95956c3c7f5b2230496f49
-generated_at: 2026-11-10T07:47:26.267123+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 7afced126f7bf935aaf39a37559a7b84b8eaa07f2f38f4ad14f504bf2ae00699
+context_sha256: 3c35ef05b82f0ecc659d558d2c7fb03137dbb2a355c455fe1dbab9e5481c20b1
+generated_at: 2026-12-14T12:11:40.158370+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/layout-default.spec.ts
 
 ## Purpose
-
-Unit spec for `LayoutDefault.vue`, the single app shell the router mounts for every route. It verifies the layout's own behaviour — hero rendering from route meta, content centering, session-expiry re-entry, the operator footer line, and the privacy-choices link — while stubbing all chrome components (navigation, banners, dialogs) that have their own dedicated specs.
+Unit spec for `LayoutDefault.vue`, the shell the router mounts once as the layout for every route. It checks that the layout reads the hero title, opt-out and centering from the matched route's `meta`, and that it renders the footer, the module-contributed slots and the session-expiry behaviour. The chrome components (`AppNavigation`, `AppHealthBanner`, `AppAnalyticsConsentBanner`, `DialogHost`) are stubbed, because their own specs already cover them.
 
 ## Key elements
-
-- **`answerConfig`** — Sets the value on the mocked `publicConfig` ref so footer/operator tests can control what `GET /config` returns. Casts past the readonly type of the real ref.
-- **`leaf(text)`** — One-line component factory used as route targets so `<RouterView />` renders real DOM.
-- **`router`** — Module-level memory-history router with routes for plain, custom-hero/centered, untitled, and all `STATIC_PAGES` (so footer `RouterLink`s resolve).
-- **`CHROME_STUBS`** — Maps each chrome component (`AppNavigation`, banners, `DialogHost`, `ReauthDialog`) to `true` so Vue renders them as empty stubs.
-- **`mountLayout`** — Mounts `LayoutDefault` with real Vuetify, i18n, router plugins and the chrome stubs.
-- **`OPERATOR` / `mountWithOperator`** — Fixture identity and a helper that feeds it through `configAnswer` before mounting, for the footer-line tests.
-- **Test suites** — `hero`, `matched view`, `session that died`, `operator line`, `privacy choices link`.
+- `leaf(text)`: a trivial `<p>` component, so `<RouterView />` has something to render.
+- `router`: a memory-history router with these routes:
+  - `/plain`: has a title.
+  - `/custom`: sets `customHero` and `centered`.
+  - `/no-title`: has no `meta.title`.
+  - One route per entry in `STATIC_PAGES`, so the footer's `RouterLink`s can resolve.
+- `CHROME_STUBS`: the stub map for the four chrome components.
+- `mountLayout(slots, usedRouter)`: mounts `LayoutDefault` with the real Vuetify, i18n and router. It provides `slots` under `SLOTS_KEY`.
+- `beforeEach`: sets a fresh Pinia and loads the `en` locale.
+- Describe blocks:
+  - **The hero**:
+    - A translated `<h1>` renders by default.
+    - There is no `<h1>` for `customHero` routes.
+    - There is no `<h1>` for routes without a title.
+  - **The matched view**:
+    - The matched route's content renders.
+    - `min-h-[60dvh]` appears only when the route is `centered`.
+  - **A session that died on its own**:
+    - Bumping `useSessionStore().expiredSignal` adds the "Your session has expired" notification. It also calls `router.replace` with the current path and query and `force: true`.
+    - An explicit `signOutForTest()` does not trigger `replace`.
+  - **The footer links**:
+    - The footer shows "Legal notice".
+    - A router that declares only the `terms` page yields only a "Terms of service" link.
+  - **The privacy choices link**:
+    - It is absent when `VITE_UMAMI_WEBSITE_ID` and `VITE_FARO_URL` are empty.
+    - It reopens the consent banner (`promptOpen`) for a visitor who has already answered, when Umami is configured.
+  - **What modules contribute**:
+    - The `app-banners`, `app-dialogs` and `app-footer` slots render their contributions.
+    - Empty slots add no elements.
+- Leave-guard fixtures, which are partly visible:
+  - `built` counters track how many times each page was built.
+  - `TypedLeaf` is a page with a typed `<input>`.
+  - `DirtyStaff` is a page that calls the real `useLeaveGuard(ref(true), () => session.isAuth)`.
+  - `NOTES` is the permission set the staff page needs.
+  - `pagesRouter()` builds a router with `Leaf`, `Private` (`access: 'auth'`), `Staff` (`access: 'auth'` plus `can: ['display', 'Note']`), `Home`, `Login` and the static pages, all under `/:locale/`.
 
 ## Relationships
-
-- **`tests/support/unit/config-answer.ts`** — Directly imported; provides `configAnswer`, a builder that shapes the mock config object (with an `operator` sub-object) and hands it to `answerConfig`, which writes it into the mocked `publicConfig` ref.
-- **`scripts/audit/unused-locale-keys/scan.ts`** — Indirect: the test exercises i18n keys declared in route `meta` through the real `i18n` plugin; the scan script audits the locale bundles for keys that are never referenced in code, so the keys this spec relies on must remain present in those bundles.
+- `tests/support/unit/fake-session.ts`: provides `signInForTest` and `signOutForTest`. The spec uses them to drive session state.
+- `tests/support/stub.ts`: provides `asStub`, imported here as a test helper.
+- `scripts/audit/unused-locale-keys/scan.ts`: no direct interaction is visible in this file.
 
 ## Notes
-
-- The `@/infrastructure/config.ts` mock replaces `publicConfig` with a plain writable `ref()`; `answerConfig` uses a `Ref<unknown>` cast to bridge the readonly type of the production version.
-- The `router` instance is a **module-level singleton** (created once, not in `beforeEach`). Test ordering matters if a route's side-effects accumulate.
-- `vi.stubEnv` calls in the privacy-choices tests are never restored by a visible `afterEach`; a later test in the file (or in another file in the same worker) that reads those env vars could see stale values.
-- Session-expiry test relies on `useSessionStore().expiredSignal` being a simple counter bump; the assertion checks that `router.replace` is called with `force: true`, distinguishing it from the `clearSession` path which must *not* trigger a re-entry.
+- Tests chain `router.push(...).then(...)` and return the promise, instead of using `async/await`.
+- The shared `router` is module-level, and the session-expiry tests spy on `router.replace`.
+- The privacy-link tests use `vi.stubEnv` to set the analytics env vars.
+- The footer cross-links the prose pages by route name. A build that omits a page's route gets no link for it.

@@ -1,40 +1,35 @@
 ---
 source: src/modules/observability/store.ts
-sha256: 6246f64eda730a920977f7e134f85c234d504aa90fa660e806731fed68ab3ca7
-signature: d73e1c1395ed17c43cbdee70758a5d0361a3f6f3e2f1cd3bc8359d71fe3b02f8
-generated_at: 2026-11-10T04:52:43.812032+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6246f64eda730a920977f7e134f85c234d504aa90fa660e806731fed68ab3ca7
+context_sha256: 4a35caf420d889bcc2ed362ed66b80e08c2f7d43c696344ab18a5123473013b1
+generated_at: 2026-12-14T11:04:40.902986+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/store.ts
 
 ## Purpose
-
-Pinia store that holds the reactive state of the live Server-Sent Events (SSE) metrics stream for the observability dashboard. It stores connection status, the two most recent payload shapes (snapshot and incremental update), a timestamped heartbeat, a capped event feed, and the last error. The file is intentionally state-and-setters only; the SSE connection logic lives in `use-realtime-observability.ts`, which calls the store's actions.
+Pinia store holding the live state of the observability dashboard's SSE metrics stream: connection status, the latest payloads, and a capped event feed. It is pure state plus setters; the connection itself lives in `use-realtime-observability.ts`, which calls these actions.
 
 ## Key elements
-
-- **`useObservabilityRealtimeStore`** — the single export; a Pinia setup-style store (`defineStore('observability-realtime', …)`) returning all state refs and action functions.
-- **State refs**
-  - `status` (`RealtimeConnectionStatus`) — current SSE lifecycle state (`idle`, `connecting`, `open`, `closed`, …).
-  - `latestSnapshot` (`MetricsSnapshotEvent | undefined`) — full snapshot received when the stream opens.
-  - `latestUpdate` (`MetricsSnapshotEvent | undefined`) — most recent incremental metrics update.
-  - `latestHeartbeatAt` (`string | undefined`) — timestamp of the last heartbeat event; distinguishes "quiet but alive" from "stalled".
-  - `entries` (`RealtimeMetricsEntry[]`) — rolling feed of events, capped at 100.
-  - `lastError` (`string | undefined`) — human-readable error message for UI display.
-- **Actions**
-  - `setStatus`, `setSnapshot`, `setUpdate`, `setHeartbeat`, `setError` — simple setters for the corresponding refs.
-  - `addEntry(entry)` — appends to `entries` then slices to the last 100 items (immutably replaces the array).
+- `useObservabilityRealtimeStore` — the only export; a setup-style Pinia store with id `'observability-realtime'`.
+- State refs:
+  - `status` — `RealtimeConnectionStatus`, starts as `'idle'`.
+  - `latestSnapshot` — full `MetricsSnapshotEvent` sent when the stream opens; `undefined` until then.
+  - `latestUpdate` — most recent incremental `MetricsSnapshotEvent`; `undefined` until one arrives.
+  - `latestHeartbeatAt` — timestamp string of the last heartbeat, used to tell a quiet-but-open stream from a stalled one.
+  - `entries` — `RealtimeMetricsEntry[]` event feed.
+  - `lastError` — last error message for UI display; `undefined` if nothing has failed.
+- Actions: `setStatus`, `setSnapshot`, `setUpdate`, `setHeartbeat`, `addEntry`, `setError`. Each one assigns or appends to the matching ref.
 
 ## Relationships
-
-- **`src/modules/observability/types.ts`** — source of the `RealtimeConnectionStatus` and `RealtimeMetricsEntry` types used by the store's refs and actions.
-- **`src/modules/observability/use-realtime-observability.ts`** — the SSE composable that owns the connection; it imports and calls the store's actions (`setStatus`, `setSnapshot`, `setUpdate`, `setHeartbeat`, `addEntry`, `setError`) to push server events into this store.
-- **`src/modules/observability/tests/store.spec.ts`** — unit tests for the store's actions and state transitions.
-- **`src/modules/observability/tests/use-realtime-observability.spec.ts`** — integration tests that exercise the composable → store flow.
+- `src/modules/observability/use-realtime-observability.ts` — the composable that owns the SSE connection and drives these actions.
+- `src/modules/observability/types.ts` — supplies `RealtimeConnectionStatus` and `RealtimeMetricsEntry`.
+- `@types` — supplies `MetricsSnapshotEvent`.
+- `src/modules/observability/index.ts` — a neighbor in the module graph.
+- `src/modules/observability/tests/store.spec.ts` and `src/modules/observability/tests/use-realtime-observability.spec.ts` — the tests that exercise the store directly and through the composable.
 
 ## Notes
-
-- `addEntry` performs a spread-and-slice (`[...entries.value, entry].slice(-100)`) rather than a push + shift, so it always produces a new array reference (relevant for Pinia reactivity and Vue watchers).
-- `setHeartbeat` accepts a full `MetricsSnapshotEvent` but only stores its `timestamp` field; the rest of the event is discarded.
-- The store is pure state — it never opens, closes, or re-tries a connection. All lifecycle control is the composable's responsibility.
+- `addEntry` replaces the array with `[...entries, entry].slice(-100)`, so the feed keeps only the newest 100 entries. The cap is hard-coded.
+- `setHeartbeat` takes a `MetricsSnapshotEvent` and keeps only its `timestamp`.
+- There is no action to clear or reset state. `setError` takes a string only, so clearing `lastError` would need a new action.

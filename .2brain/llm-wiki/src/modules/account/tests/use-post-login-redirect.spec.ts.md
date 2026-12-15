@@ -1,34 +1,42 @@
 ---
 source: src/modules/account/tests/use-post-login-redirect.spec.ts
-sha256: 2c184a93f0c7f7829187c3e8af91504ecce49c9c9d159daf9de2aad56936a559
-signature: 43a2b936fb19aba82619be8e8951d9d31e5df8a9f587df4ea20d7a4f13b5da42
-generated_at: 2026-11-10T03:44:41.581988+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 47588d8638c6ee60a39cd3617e482de8f5ac26f4946a81c77f028229c0fafd55
+context_sha256: 159984057f9844fca37dbd6aaf7afaabc64d951a6c022b5635045f60decf94c8
+generated_at: 2026-12-14T10:32:25.647475+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/use-post-login-redirect.spec.ts
 
 ## Purpose
-
-Vitest spec for the `usePostLoginRedirect` composable's `redirectAfterLogin` method. It verifies two security/behavior contracts: (1) the `?continue=` query param is validated against open-redirect vectors (protocol-relative, absolute URL, array, backslash) and falls back to `Home` when invalid, and (2) a saved language preference is applied *via routing* (`params.locale`) rather than by calling `changeLanguage` directly, preserving the `localeChoice` guard's ability to detect a locale switch.
+Vitest spec for the `usePostLoginRedirect` composable (`src/modules/account/composables/use-post-login-redirect.ts`). It verifies two things. First, `?continue=` is honored only when it is a single same-origin path, and anything else falls back to `Home`. Second, a saved language preference is applied by routing to it with `params.locale`, never by calling `changeLanguage` directly. The reason is that `localeChoice` is the one place that loads a locale's dictionary and overrides.
 
 ## Key elements
-
-- **`push`** — `vi.fn()` stub replacing `router.push`; every assertion checks what it received.
-- **`currentRoute`** — mutable object (`{ query: {} }`) that each test overwrites to simulate different `?continue=` values.
-- **`changeLanguageMock`** — spy on `@/i18n`'s `changeLanguage`; **every** test asserts it was *not* called.
-- **`profileState`** — mutable `{ profile: undefined }` object backing the `useAccountProfileStore` mock, so a test can simulate a signed-in user with a saved `locale`.
-- **`vi.mock` blocks** — replace `vue-router`, `vue-i18n`, `@/i18n`, `@/i18n/router-link.ts`, and `../stores/profile.ts` before the SUT is imported.
-- **`await import('../composables/use-post-login-redirect.ts')`** — top-level dynamic import placed *after* the mocks, ensuring the composable resolves against the stubbed modules.
-- **`describe('redirectAfterLogin')`** — 9 test cases covering: valid same-origin path, absent param, saved-locale routing, no-locale-change when already active, deep-link locale override, and four invalid-`continue` fallbacks (array, `//host`, `\host`, `https://`).
+- **Mocks** (hoisted `vi.mock` calls):
+  - `vue-router`: `useRoute` returns the mutable `currentRoute`, and `useRouter` returns `{ push }`.
+  - `vue-i18n`: the active locale is fixed at `'en'`.
+  - `@/i18n`: `changeLanguage` is mocked and `supportedLanguages` is `['en', 'it']`.
+  - `src/i18n/router-link.ts`: `routerLinkI18n` is an identity function.
+  - `src/modules/account/stores/profile.ts`: `useAccountProfileStore` returns `profileState`.
+- **`push`, `changeLanguageMock`**: `vi.fn` stubs. `changeLanguageMock` must never be called.
+- **`currentRoute`**: holds `query`, which each test sets.
+- **`profileState`**: its `profile` can be set to `{ locale }` to simulate a signed-in user with a saved locale.
+- **`usePostLoginRedirect`**: loaded with a dynamic `await import` after the mocks are registered.
+- **`describe('redirectAfterLogin')`**: `beforeEach` clears the mocks and resets `profile`. The cases are:
+  - Same-origin continue paths are pushed as-is (`/cart`).
+  - A missing continue pushes `Home`.
+  - A saved locale `it` pushes `Home` with `params: { locale: 'it' }`.
+  - A saved locale equal to the active one (`en`) adds no `locale` param.
+  - A `/it/cart` deep link wins over the saved preference.
+  - `it.each` cases keep the query and hash of the continue path.
+  - `it.each` dot-segment cases fall back to `Home`: `/..//evil.example`, `/%2e%2e//evil.example`, `/a/../..//evil.example`.
+  - Array, protocol-relative (`//evil.example`), backslash (`/\evil.example`) and absolute-URL continues fall back to `Home`.
 
 ## Relationships
-
-No graph neighbors are registered for this file.
+- Imports `asStub` from `tests/support/stub.ts` to type the empty query placeholder of the mocked current route.
 
 ## Notes
-
-- The backslash-redirect test uses `String.raw`/\evil.example/` to prevent the test file itself from interpreting the backslash as an escape sequence.
-- Every test asserts `changeLanguageMock` was *not* called, not merely that navigation occurred. This is a deliberate regression guard: a previous implementation activated the locale before navigating, which made the `localeChoice` guard see no change and skip fetching overrides (covered in `locale-choice.spec.ts`).
-- The `eslint-disable` comment on the "does not touch locale" test suppresses a false-positive `@typescript-eslint/no-unsafe-assignment` caused by Vitest typing nested `expect.objectContaining()` as `any`.
-- Because the SUT is loaded with a top-level `await import()`, the test file requires ESM (or a bundler that hoists dynamic imports) and cannot be run under a CJS-only Vitest config without the `experimental` flag.
+- The mocks must be registered before the composable is imported, which is why it is loaded with top-level `await import`.
+- Every case except the `Home` fallbacks and the preference-matches-active case also asserts `changeLanguage` was not called. The locale-preference case is the regression guard: activating the language first would hide the switch from the guard.
+- A comment in the file says the `localeChoice` guard itself is tested elsewhere, so this spec only covers the routing half.
+- The "preference matches active" test carries an `eslint-disable` for `no-unsafe-assignment`, because Vitest types a nested `expect.objectContaining()` as `any`.

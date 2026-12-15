@@ -1,36 +1,38 @@
 ---
 source: tests/e2e/specs/journeys/ac25-what-i-agreed-to.cy.ts
-sha256: aad3df794c16859fdae06478eb4bdbca13f194da23fddcca60c003be1545a87f
-signature: d4e0953808584e994b119de73b26f310d5cff94fc112617e72644d142f32cd8b
-generated_at: 2026-11-10T06:48:01.629723+00:00
-model: ollama:qwen3.8:27b
+source_sha256: aad3df794c16859fdae06478eb4bdbca13f194da23fddcca60c003be1545a87f
+context_sha256: 7ade5463ff3232642661110e283b0e3fa18e7c96adafcd6bc981201e469c662a
+generated_at: 2026-12-14T11:46:16.379417+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/ac25-what-i-agreed-to.cy.ts
 
 ## Purpose
-
-E2E journey test for AC25 ("What I agreed to"). Verifies that the signup form displays a live password-strength meter, rejects submission when the terms checkbox is unchecked, records `termsAcceptedAt` / `termsVersion` and the analytics-consent toggle with timestamps, and that a provider (OAuth) signup stamps the terms without soliciting an analytics answer.
+Cypress journey test for AC25, "What I agreed to". It checks that the signup form shows password strength and refuses to submit without the terms box ticked. It also checks that the account records what was agreed, with a time and a version. That record covers the terms and, when ticked, the analytics choice. Turning analytics off moves the analytics date but not the terms date. A second, demo-only test checks that a provider signup stamps the terms and records nothing about analytics. The file is tagged `// requires-module: account`.
 
 ## Key elements
-
-- **`VISITOR`** – Constant holding the test user's email and password, used throughout both scenarios.
-- **`Agreement`** – Interface describing the four account-record fields the story reads (`analyticsConsent`, `analyticsConsentAt`, `termsAcceptedAt`, `termsVersion`).
-- **`agreementOf(device)`** – Helper that calls `GET /account` as a signed-in device and casts the body to `Agreement`, returning a `Cypress.Chainable`.
-- **`describe('AC25 · What I agreed to')`** – Contains two `it` blocks:
-  - *Standard signup* – Asserts strength-meter text, blocked submission without terms, successful signup with both checkboxes, timestamp freshness, analytics toggle-off updating the consent date while leaving the terms date unchanged.
-  - *Provider (fake OAuth) signup* – Gated by `cy.skipUnlessDemo()`; asserts the OAuth notice is visible, an unknown identity signs up, and the resulting record has terms stamped but `analyticsConsentAt` is `null`.
+- `VISITOR`: the email and password of the new customer used in the signup flow.
+- `Agreement`: a local interface for the account fields the test reads: `analyticsConsent`, `analyticsConsentAt`, `termsAcceptedAt` and `termsVersion`.
+- `agreementOf(device)`: calls `GET /account` as the given signed-in device through `requestAsDevice` and returns the body cast to `Agreement`.
+- `beforeEach`: visits `/en`, calls `cy.restore()`, then visits `/en` again.
+- Test 1, the main journey:
+  - **Strength meter:** it shows "weak" for `abc` and "strong" or "good" for the real password.
+  - **Missing terms box:** submitting shows "You must accept the Terms of Service". An intercept on `POST **/account/signup` confirms no request was sent, and the home page does not appear.
+  - **Terms and analytics ticked:** the account is created. The test then logs in with `loginDeviceWith` and checks that analytics consent is `true`, that its timestamp is within ±60s of now, and that `termsAcceptedAt` and `termsVersion` are strings.
+  - **Analytics switched off:** on `/en/profile` the test unticks the analytics switch and saves. It then checks that consent is `false`, that `analyticsConsentAt` is later than before, and that `termsAcceptedAt` is unchanged.
+- Test 2, provider signup, which calls `cy.skipUnlessDemo()`:
+  - **Setup:** the `/en/login` page must show `oauth-terms-notice` and the `oauth-fake` button. Clicking `oauth-fake` signs up an unknown identity.
+  - **Checks:** the intercepted `GET /account` response must have string `termsAcceptedAt` and `termsVersion`, and a null or absent `analyticsConsentAt`.
 
 ## Relationships
-
-- **`tests/support/e2e/security-steps.ts`** – Imports `loginDeviceWith` to obtain a `Device` handle for API-level assertions after UI-driven signup.
-- **`tests/support/e2e/harness.ts`** – Imports the `Device` type and the `requestAsDevice` helper (used inside `agreementOf`).
-- **`scripts/e2e/device-session.ts`** – Transitive neighbor; not directly imported here but likely supplies session utilities consumed by the harness or security-steps.
+- `tests/support/e2e/security-steps.ts`: provides `loginDeviceWith`, which signs in as the new visitor and returns a `Device`.
+- `tests/support/e2e/harness.ts`: provides the `Device` type and `requestAsDevice`, used to read `/account` outside the browser session.
+- `scripts/e2e/device-session.ts`: a graph neighbor, but the file does not import it. The device handling it likely supports is used here only through the harness and security steps.
 
 ## Notes
-
-- `beforeEach` calls `cy.visit('/en')` → `cy.restore()` → `cy.visit('/en')`, implying a DB-restore step that resets test data between cases.
-- The analytics-consent checkbox requires `{ force: true }` to check/uncheck (likely hidden behind a CSS transition or overlay).
-- Timestamp assertions use a ±60 s tolerance around `Date.now()` to avoid clock-skew flakiness.
-- The provider test is explicitly **demo-only** (`cy.skipUnlessDemo()`); the `fake` OAuth button is a stub, not a real IdP.
-- The `requires-module: account` annotation at the top signals this spec is skipped when the `account` module is not built.
+- The test reads the record from `GET /account` because that does not need an analytics build. The file says AC12 and VI4 skip on every push without Umami.
+- The provider part is demo only, since `fake` is a demo double.
+- The analytics timestamp check allows ±60s of clock skew.
+- The analytics checkbox is checked with `force: true`.
+- Steps are labelled with `cy.step(...)`.

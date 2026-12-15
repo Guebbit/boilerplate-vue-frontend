@@ -1,30 +1,29 @@
 ---
 source: tests/unit/kernel/inbox-notices.spec.ts
-sha256: 8e7098a36b27b89bb1f7a94aa0fffefd8f402a86c4c0f7cc29d0f679daea9162
-signature: 4a741a8cf6cd48d076e588983e399f9028c33a4a545e1d0af891bc492f9f6ef9
-generated_at: 2026-11-10T08:09:30.038676+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:27:37.638859+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/kernel/inbox-notices.spec.ts
 
 ## Purpose
-
-Unit tests for the `@/kernel/inbox-notices.ts` module. Verifies that `useInboxNotices()` surfaces only messages stamped by the inbox (via `meta.source: 'inbox'`) and that the notice registry (`registerNotices` / `noticeOf`) answers only the codes actually registered, with no prototype-pollution leaks.
+Vitest unit test for the kernel's `useInboxNotices` composable (imported via the `@/kernel/inbox-notices.ts` alias). It checks that the kernel reads, from the `@guebbit/vue-toolkit` notifications store, only the messages that the inbox stamped.
 
 ## Key elements
-
-- **`put(id, code, readAt?)`** – Local helper that inserts one row into the Pinia `useNotificationsStore()` the same way the inbox store would (persistent, `meta.source: 'inbox'`).
-- **`beforeEach`** – Resets Pinia to a fresh instance for every test.
-- **`describe('reading the bell from the kernel')`** – Asserts `useInboxNotices()` filters out messages whose `meta.source` is anything other than `'inbox'`.
-- **`describe('the notice registry')`** – Asserts `noticeOf` returns the registered entry for a known code, and that `toBeUndefined()` passes for both an unregistered code and a prototype name like `'toString'`.
+- **`put(id, code, readAt?)`**: test helper that adds one persistent message to the toolkit's `useNotificationsStore()` through `addMessage`. It sets `meta: { source: 'inbox', notification: { id, code, readAt } }`, which is the shape the inbox store writes.
+- **`beforeEach`**: calls `setActivePinia(createPinia())`, so each test starts with a fresh store.
+- **Test `lists only the messages the inbox stamped`**:
+  - Adds one inbox-stamped message with code `notifications.staff.task-opened`.
+  - Adds a second message with `meta.source: 'something-else'` and the same code.
+  - Runs `useInboxNotices()` inside `effectScope().run(...)`.
+  - Expects the mapped codes to equal only `['notifications.staff.task-opened']`, so the foreign message is excluded.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+- Imports `useInboxNotices` through the `@/kernel/inbox-notices.ts` alias. This is the unit under test, and it is not a graph neighbor of this file.
+- Uses `useNotificationsStore` and `EToastType` from `@guebbit/vue-toolkit` to seed data.
+- Does not import the notifications module or the inbox store. The module doc says it writes messages the same way the notifications module does, so no sibling module is needed.
 
 ## Notes
-
-- The test deliberately does **not** import the inbox store. It simulates inbox writes by calling `useNotificationsStore().addMessage` directly, keeping the dependency graph flat (as stated in the module docblock).
-- The `'toString'` assertion in the registry test is an intentional prototype-pollution guard on `noticeOf`.
-- `useInboxNotices()` is a ref/computed; the test wraps its read in `effectScope().run(...)` to avoid requiring a component instance.
+- The file's own doc comment says no sibling module is imported. This is why the test seeds the toolkit store directly instead of using the inbox store.
+- `useInboxNotices()` returns something with a `.value` (a ref or computed). The test reads it inside an `effectScope`, which gives the composable an active scope outside a component.
+- Filtering is on `meta.source === 'inbox'`. The test only covers that case. It doesn't cover `readAt` handling, even though `put` accepts a `readAt` argument.

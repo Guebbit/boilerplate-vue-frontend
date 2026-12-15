@@ -1,38 +1,47 @@
 ---
 source: src/app/layouts/LayoutDefault.vue
-sha256: 88ebe732202596d02ecd2bfc31b91a18b479c95917c4897c86d8d7d00d1747ef
-signature: 66e5e1d3649f375d2504fa21ef6031c1fe135edff8117ea888ee622965cb5224
-generated_at: 2026-11-10T02:55:10.223663+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 4d2966a99f6b1b63e26866f8ce234d6e6e561eb1489f76a0f25c5e9709ff9065
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T09:51:46.935016+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/layouts/LayoutDefault.vue
 
 ## Purpose
-
-The single layout shell the router mounts once for every route under `/:locale`. It provides the persistent chrome around the matched page—skip link, health/consent/staff banners, navigation, page hero, footer, dialog hosts, toast stack, and dual loading indicators—with `<RouterView />` in the middle for the actual page content. Because it is mounted only on the very first navigation (not per view), per-route side-effects like focus handoff live in `router/index.ts`'s `afterEach` instead of here.
+The single page shell the router mounts once for every route under `/:locale`. It renders the skip link, health banner, navigation, page hero, footer, dialog host, toast stack and loading indicators, with `<RouterView />` in the middle for the matched page. Because it is mounted once rather than per view, the focus handoff after navigation lives in the `afterEach` hook in `src/app/router/index.ts`, not in this file's `onMounted`.
 
 ## Key elements
-
-- **`heroTitle` / `customHero` / `centered`** – Computed values read from `route.meta` that drive the generic hero, opt-out to a view-supplied hero, and centered-column layout (used by `Error.vue`).
-- **`skipToContent`** – Imperatively focuses the `MAIN_CONTENT` element; a bare `href` would hash-navigate without moving focus.
-- **`vuetifyLocale` / `vuetifyRtl` watch** – Keeps Vuetify's internal locale strings and RTL direction in sync with the app locale; falls back to `'en'` for locales Vuetify lacks, and maps `localeDirections` into Vuetify's `rtl` record.
-- **`MAIN_LOADING_KEYS` / `SIDE_LOADING_KEYS`** – Two-tier loading: the full-screen overlay reacts only to the `'core'` key (hand-set for true blocking), while the discreet corner indicator reacts to the union of all enabled modules' `loadingKeys`.
-- **`isMainLoading` / `isSideLoading` / `showSideLoading`** – Computed flags; `showSideLoading` is false when no module declares keys (avoids `useIsLoading` treating an empty list as "all resources").
-- **`expiredSignal` / `idleSignal` / `abilitiesSignal` watchers** – React to session death, idle timeout, or permission re-evaluation by showing a toast and force-replacing the current route so the access guard re-runs.
-- **`legalLinks`** – Maps `STATIC_PAGES` to i18n-aware router links for the footer.
-- **`analyticsConsent` / `operatorLine`** – Footer "Privacy choices" link (only when Umami/Faro is configured) and the operator legal/VAT line from `publicConfig`.
-- **`messages` / `hideMessage` / `normalizeAlertType`** – Toast queue rendered as `v-alert` elements with a type coercion fallback to `'info'`.
-- **`CENTERED_CLASSES`** – Tailwind utility string for the centered column (`60dvh` min-height, not `vh`, to avoid mobile URL-bar displacement).
+- **Route meta readers**: `heroTitle` (translated `route.meta.title`), `customHero` (`meta.customHero`, the view renders its own hero) and `centered` (`meta.centered`, uses `CENTERED_CLASSES`: flex column, `min-h-[60dvh]`, centered text).
+- **`skipToContent`**: focuses the `MAIN_CONTENT` element by hand, since a bare hash `href` would not move focus.
+- **Locale watcher** (immediate): sets Vuetify's `current` locale to the app locale, or `en` if Vuetify has no messages for it. It also fills Vuetify's `rtl` map from `localeDirections`.
+- **`legalLinks`**: footer links built from `STATIC_PAGES`. Each is resolved with `linkIfRouted` and `routerLinkI18n`, and pages whose module isn't shipped are skipped.
+- **Loading state**:
+  - `MAIN_LOADING_KEYS = ['core']` drives the full-page overlay (`isMainLoading`, via `useCoreStore().isLoading`).
+  - `SIDE_LOADING_KEYS` comes from `collectModuleLoadingKeys(enabledModules)` and drives the corner indicator (`isSideLoading`, via `useIsLoading` on the shared `queryClient`).
+  - `showSideLoading` is true only if the keys are non-empty, a domain store is loading, and the main overlay is not showing.
+- **Analytics consent**: `analyticsConsentEnabled` (from `isAnalyticsConsentEnabled()`) and `analyticsConsent` (the store whose `reopen()` the footer "Privacy choices" link calls).
+- **Module slots** via `useSlot`: `app-banners` (above the hero), `app-dialogs` (beside the dialog host) and `app-footer` (under the footer links).
+- **Toasts**: `messages` and `hideMessage` come from `useNotificationsStore`, and `normalizeAlertType` coerces unknown types to `'info'` for `v-alert`.
+- **Toast reserve**: a `ResizeObserver` on `toastRegion` writes `toastHeight`. A watcher sets or removes the `--toast-reserve` CSS variable on `<html>` (`calc(height + 2rem)`), and the observer is disconnected in `onBeforeUnmount`.
+- **Session-expiry watcher**: on `expiredSignal`, adds a `session-expired.message` toast and calls `router.replace` to the current path, query and hash with `force: true`, so the route guard runs again. `abilitiesSignal` is also destructured from the session store, and the code that uses it is cut off in the provided content.
 
 ## Relationships
-
-No graph neighbors are registered for this file in the dependency graph. In practice it imports and renders a wide set of app components (`AppNavigation`, `AppHealthBanner`, `AppVerificationBanner`, `AppStaffEnrollmentBanner`, `AppAnalyticsConsentBanner`, `DialogHost`, `ReauthDialog`, `IdleSessionDialog`, `AppTourHost`, `PageHeader`) and reads from several stores (`useCoreStore`, `useSessionStore`, `useNotificationsStore`, `useAnalyticsConsentStore`) and the shared `queryClient`.
+The dependency graph lists no neighbors, but the imports show these interactions:
+- **Layout components**: `AppNavigation`, `AppHealthBanner`, `AppAnalyticsConsentBanner`, `DialogHost`, `AppTourHost` and `PageHeader`.
+- **Router**: `useRoute` and `useRouter` from `vue-router`.
+- **Stores and infrastructure**:
+  - `useSessionStore`
+  - `queryClient`
+  - `useAnalyticsConsentStore`
+  - `STATIC_PAGES` and `staticPageRouteName`
+  - `useResetOnViewerChange`
+- **Toolkit**: `useCoreStore`, `useIsLoading` and `useNotificationsStore` from `@guebbit/vue-toolkit`.
+- **Modules**: `enabledModules` from `@/modules`, `collectModuleLoadingKeys` and `useSlot` from `@/kernel`. This is how modules contribute loading keys and banner, dialog and footer content.
 
 ## Notes
-
-- The layout **preloads nothing** domain-specific. The session `viewer` is fetched by `tryRestoreAuth` before first mount; editable user records are fetched lazily by the account module's own view.
-- `onMounted` fires only on the very first navigation (the layout is mounted once, not per view). Any per-route focus or scroll logic must live in the router's `afterEach` hook.
-- `showSideLoading` guards against an empty `SIDE_LOADING_KEYS` list: `useIsLoading` with an empty prefix reads *every* resource, which would light the indicator for all traffic in a build where no module opts in.
-- The `locale` watch uses `{ immediate: true }` so the very first render already has Vuetify in sync, not just subsequent locale switches.
-- `expiredSignal` and `idleSignal` use `router.replace(…, { force: true })` because a non-forced navigation to the same path is dropped as a duplicate and the guard would not re-run.
+- Modules declare per-route hero settings only through `route.meta`, since a layout has no slot or prop a view could fill.
+- The overlay answers only to the `core` key, which no module sets by default. A module that must block the screen has to call `setLoading('core', …)` itself.
+- Keys nobody declares in `loadingKeys` are deliberately invisible to the corner indicator, and an empty key list would otherwise mean "every resource" to `useIsLoading`.
+- The Vuetify RTL direction only becomes accurate after the locale manifest has loaded. Until then every locale is treated as `ltr`.
+- The toast stack is `fixed`. The `--toast-reserve` variable keeps it from covering the last footer links (WCAG 2.4.11).

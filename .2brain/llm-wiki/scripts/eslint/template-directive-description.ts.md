@@ -1,32 +1,32 @@
 ---
 source: scripts/eslint/template-directive-description.ts
-sha256: 8cac85e8146040ac81cbc74106b73b8800219ec0c9a68572dafaba51a996db55
-signature: 6aa7774ebc6da736dfc6f87fcd0610a2bf4e49e2f6e28459e133b47561411f65
-generated_at: 2026-11-10T02:41:01.650862+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d8ff672b25c510107f5af9a6699d526bc2f3a682c47963a6e1812384c71a3240
+context_sha256: 9a42b735256884baecb622c9300404795a0f80ad661781a46945cfd4f177be04
+generated_at: 2026-12-14T09:41:22.626519+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/eslint/template-directive-description.ts
 
 ## Purpose
-
-A custom ESLint rule that flags `eslint-disable` comments inside Vue SFC **template** blocks when they lack a ` -- <reason>` suffix. It plugs a gap: the standard `@eslint-community/eslint-comments/require-description` plugin only inspects script comments, so a bare `<!-- eslint-disable no-undef -->` in a template currently passes unchecked.
+Defines a custom ESLint rule, `template-directive-description`, that requires every `<!-- eslint-disable… -->` comment in a Vue template to give a reason. It exists because `@eslint-community/eslint-comments/require-description` only reads script comments, so a reason-less template disable would otherwise pass every other rule.
 
 ## Key elements
-
-- **`DISABLE_DIRECTIVE`** (const regex) — Matches `eslint-disable`, `eslint-disable-line`, and `eslint-disable-next-line` at the start of a comment value.
-- **`DESCRIPTION_SEPARATOR`** (const regex) — Matches the ` -- ` (two-or-more dashes) separator that delimits the rule name from its reason, matching the convention `vue/comment-directive` uses.
-- **`templateComments(program)`** — Safely extracts the `comments` array from a `vue-eslint-parser` `Program` node's `templateBody`. Returns `[]` for `.ts` files, template-less SFCs, or malformed nodes.
-- **`templateDirectiveDescription`** (exported rule) — The ESLint rule itself. Hooks into `Program:exit`, iterates template comments, and reports `missingDescription` for any disable directive that has no ` -- reason`.
+- `templateDirectiveDescription` (exported): the rule, built with `ESLintUtils.RuleCreator`.
+  - Type `problem`, no options, one message id `missingDescription`.
+  - Docs URL is `docs/build/design-lint.md#<name>`.
+  - It listens on `Program:exit` and reports each offending comment at the comment's `loc`.
+- `DISABLE_DIRECTIVE`: regex matching `eslint-disable`, `eslint-disable-line` and `eslint-disable-next-line` at the start of the comment text.
+- `DESCRIPTION_SEPARATOR`: regex for the reason separator, two or more dashes surrounded by whitespace (e.g. ` -- `).
+- `templateComments(program)`: safely reads `templateBody.comments` off a `vue-eslint-parser` `Program` node. It returns `[]` if there is no `templateBody` (a `.ts` file or a template-less SFC) or no comments array.
+- `TemplateComment`, `Options`, `MessageIds`: local types for the comment node shape and the `RuleCreator` type parameters.
 
 ## Relationships
-
-- **`scripts/eslint/index.ts`** — Imports and re-exports this rule as part of the project's ESLint plugin rule set, making it available to consumers via the plugin.
-- **`tests/unit/scripts/eslint/template-directive-description.spec.ts`** — Unit-test suite that exercises the rule against valid and invalid template comments.
+- `scripts/eslint/index.ts` is the neighboring module in the same ESLint scripts directory. It is the likely place where this rule is exported or registered (inferred from the neighbor listing; not visible in this file).
+- `tests/unit/scripts/eslint/template-directive-description.spec.ts` is the unit test for this rule.
 
 ## Notes
-
-- The rule hooks `Program:exit` rather than a `Comment` selector so it only fires once the full file (script + template) has been parsed.
-- It intentionally does **not** report unused or no-op disables; that responsibility belongs to `vue/comment-directive`.
-- The `templateComments` helper treats `templateBody` as an untyped object and casts at the boundary, because `vue-eslint-parser` doesn't ship structural types for that node.
-- The `RuleCreator` docs-link helper points to `docs/tools/design-lint.md#<rule-name>`, so any new rule added alongside this one should follow the same anchor convention.
+- The ` -- ` split follows the logic of `vue/comment-directive`, so both agree on what counts as a description.
+- This rule only checks for a missing reason. Unused template disables are left to `vue/comment-directive`.
+- Reporting happens on `Program:exit`, so the whole file, template included, has been parsed first.
+- The rule depends on `vue-eslint-parser` exposing `templateBody`. The comment array is cast with `as TemplateComment[]` because the parser's node is untyped.

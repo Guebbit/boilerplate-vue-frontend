@@ -1,33 +1,28 @@
 ---
 source: tests/unit/ui/use-theme-color-meta.spec.ts
-sha256: 8114af9c28245323f6eed87cf09e033b9f01e60f05412cc731ce0f684e3c367f
-signature: f9f46443a35eb49bad8ad453d655a8c47afbc861f94efd1bf341e6bcdb4f16a7
-generated_at: 2026-11-10T08:32:01.861038+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:48:25.304466+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/use-theme-color-meta.spec.ts
 
 ## Purpose
-
-Unit tests for the `useThemeColorMeta` composable. They verify that mounting the composable (under a real Vuetify instance) writes the active theme's surface colour into every `<meta name="theme-color">` tag, and that a subsequent theme switch updates those tags to the new theme's surface.
+Unit tests for the `useThemeColorMeta` composable. They check that the composable writes the active Vuetify theme's surface colour into the page's `theme-color` meta tags, and keeps them updated when the theme changes, so a forced theme reaches the browser address bar.
 
 ## Key elements
-
-- **`Probe`** – Minimal `defineComponent` that calls `useThemeColorMeta()` in `setup()` and captures the Vuetify `ThemeInstance` into the module-level `controller` variable. Renders nothing.
-- **`mountProbe()`** – Mounts `Probe` with a full `createVuetify` instance configured from the app's real theme file (`light`, `dark`, `variations`), defaulting to the light theme.
-- **`contents()`** – Reads the `content` attribute of every `meta[name="theme-color"]` tag in `document.head` and returns them as an array.
-- **Test 1 ("writes the active theme's surface…")** – Seeds two `theme-color` meta tags (light + dark media queries) in `document.head`, mounts the probe, asserts both tags show `light.colors.surface`, then calls `controller.change('dark')`, awaits `nextTick`, and asserts both show `dark.colors.surface`.
-- **Test 2 ("does nothing when…")** – Mounts the probe with an empty `document.head` and asserts no meta tags appear.
-- **`afterEach`** – Replaces `document.head` children (clears all meta tags) and resets `controller` to `undefined`.
+- `Probe`: a component that renders nothing. Its `setup()` calls `useThemeColorMeta()` and stores `useTheme()` in the module-level `controller`, so the tests can switch themes.
+- `controller`: the `ThemeInstance` captured by the probe. `afterEach` resets it to `undefined`.
+- `contents()`: returns the `content` attribute of every `meta[name="theme-color"]` element in the document.
+- `mountProbe()`: mounts `Probe` under a real `createVuetify` instance. The instance is built from the app's `light`, `dark` and `variations` exports in the app's Vuetify theme file (`src/ui/vuetify/theme.ts`), with `defaultTheme: 'light'`.
+- Test 1: starts with two `theme-color` tags, one for `prefers-color-scheme: light` and one for `dark`, both set to `#000000`. After mount, both hold `light.colors.surface`. After `controller.change('dark')` and `nextTick()`, both hold `dark.colors.surface`.
+- Test 2: with no `theme-color` tag on the page, mounting leaves `contents()` empty.
 
 ## Relationships
-
-- **`tests/unit/scripts/pairing/spec-identity.spec.ts`** – Sibling unit-test file in the same test suite; no import or shared-utility dependency is visible in this file's source. The relationship is structural (both exercise Vuetify-theme-dependent logic) rather than a direct code-level dependency.
+- Tests the `useThemeColorMeta` composable, imported through the `@/ui/composables/use-theme-color-meta.ts` alias.
+- Takes its expected colours from the real theme definitions rather than hard-coded values.
+- `tests/unit/scripts/pairing/spec-identity.spec.ts` is listed as a graph neighbour. Nothing in this file's content references it directly.
 
 ## Notes
-
-- The tests manipulate `document.head` directly rather than asserting on component DOM, because the composable writes to page-level `<meta>` tags.
-- A real Vuetify instance is used (no mocks), so theme switching exercises Vuetify's own reactive pipeline.
-- `afterEach` wipes `document.head` entirely; any test that seeds meta tags must do so in its own `it` block or they will be lost.
-- The `controller` variable is module-scoped, not per-test; it is only valid while the probe is mounted.
+- `afterEach` clears `document.head` with `replaceChildren()`, so each test starts with a clean set of tags.
+- Both tests call `wrapper.unmount()` at the end.
+- The expectations compare against the theme's `surface` colour, not any other colour key.

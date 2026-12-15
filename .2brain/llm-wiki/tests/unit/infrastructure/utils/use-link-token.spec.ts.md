@@ -1,27 +1,34 @@
 ---
 source: tests/unit/infrastructure/utils/use-link-token.spec.ts
-sha256: 7798bae49deaf400252b8405236f2ea308d5ab62e92298107eddad63236dc55c
-signature: 413f4e6a2e91aa5acdbf295179f53c1bac485e5a3defb77e2648c20d2f0ef209
-generated_at: 2026-11-10T08:08:32.985113+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:26:47.916471+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/use-link-token.spec.ts
 
 ## Purpose
-Unit tests for the `use-link-token` utility module, covering three concerns: extracting a one-time token from a URL fragment, distinguishing that fragment from a genuine in-page anchor, and the cleanup composable that strips the token from the URL on mount without adding a history entry.
+Unit tests for the helpers in `src/infrastructure/utils/use-link-token.ts`. Those helpers handle the one-time token a mailed link carries in its URL fragment. The tests cover how the token is read, how a key/value fragment is told apart from a real in-page anchor, and that cleanup removes the fragment without adding a history entry.
 
 ## Key elements
-- **`readLinkToken` (tested)** — extracts the value after `#token=`, percent-decodes it, and returns `''` when the fragment is missing or not a key/value pair.
-- **`isAnchorHash` (tested)** — returns `true` for in-page anchors (e.g. `#details`), `false` for key/value fragments (`#token=…`) or an empty hash.
-- **`useLinkTokenCleanup` (tested)** — a composable that, on mount, calls `router.replace` with the same path and an empty `hash`, effectively removing the token from the visible URL in a single history entry.
-- **`noRender`** — a no-op render function so that `defineComponent` + `mount` can execute the composable's `setup` without rendering a DOM tree.
-- **`routeWith`** — helper that builds a minimal `RouteLocationNormalizedLoaded` stub via `asStub` for the given hash string.
+- `routeWith(hash)`: builds a stub `RouteLocationNormalizedLoaded` with path `/en/password-reset/confirm` and the given hash.
+- `noRender`: a render function that returns `null`, so the probe component only needs `setup` to run.
+- `describe('readLinkToken')`:
+  - Reads `#token=abc123` as `abc123`.
+  - Percent-decodes the value, so `a%2Fb%26c%3Dd` becomes `a/b&c=d`.
+  - Returns `''` for an empty hash and for a hash with no token (`#section`).
+- `describe('isAnchorHash')`:
+  - Returns `true` for `#details`.
+  - Returns `false` for `#token=abc` and for `''`.
+- `describe('useLinkTokenCleanup')`:
+  - Mounts a `Probe` component that calls `useLinkTokenCleanup(route, router)` in `setup`.
+  - Checks that `router.replace` is not called before mount.
+  - Checks that after mount it is called with `{ path: '/en/password-reset/confirm', hash: '' }`.
 
 ## Relationships
-- **`tests/support/stub.ts`** — provides `asStub<T>()`, a typed cast used to pass partial objects (`{ path, hash }` for routes, `{ replace }` for the router) where full Vue Router types are expected, avoiding the need to construct a real router or complete route instance.
+- `tests/support/stub.ts`: supplies `asStub`, which casts partial objects to `RouteLocationNormalizedLoaded` and `Router`. This lets the tests pass minimal fakes (`{ path, hash }` and `{ replace }`).
+- Under test: `readLinkToken`, `isAnchorHash` and `useLinkTokenCleanup` from `src/infrastructure/utils/use-link-token.ts`, imported through the `@/` alias.
+- Tooling: Vitest (`describe`, `it`, `expect`, `vi`), `@vue/test-utils` `mount`, and Vue `defineComponent`.
 
 ## Notes
-- The `useLinkTokenCleanup` test asserts the composable does **not** call `replace` before mounting and **does** call it exactly once after `mount`, confirming the "once on mount" contract.
-- The test for `readLinkToken` verifies percent-decoding (`%2F` → `/`, `%26` → `&`, `%3D` → `=`), so any backend that URL-encodes token characters is covered.
-- `isAnchorHash` is the guard that lets callers tell a real anchor (`#details`) apart from the token fragment (`#token=…`); the token fragment must never be treated as a scroll target.
+- The cleanup is verified through the router's `replace` call, with the original path and an empty hash. The test's `replace` is a `vi.fn()` that resolves. `replace` is the call that avoids a new history entry.
+- The cleanup is expected to run on mount, not at the time `useLinkTokenCleanup` is called in `setup`. The test checks this by asserting that `replace` has not been called before `mount`.

@@ -1,37 +1,53 @@
 ---
 source: src/modules/locales/tests/store.spec.ts
-sha256: 43c4d1f41a5a01e31a1694455d7969d52b064d5465a5a9a2857fc151372ec2e4
-signature: c2f7bfc6ca65fa9204d2811fd19df24c6465cd4fe6146a140297eb4418126c85
-generated_at: 2026-11-10T04:45:09.562758+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T10:48:56.087544+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/tests/store.spec.ts
 
 ## Purpose
-
-Unit tests for the locales Pinia store (`useLocalesStore`). Driven entirely by mocking the `orvalMutator` transport with canned `METHOD path → response` pairs, then asserting on both store state and the exact URLs the mock received. Exists to lock down the store's fetch, write, pagination, search-cache, and contract-body behaviors without hitting a real network.
+Vitest spec for `useLocalesStore`, imported from the locales module's `store.ts` (the sibling file one directory up). It mocks the HTTP transport `orvalMutator` and asserts on the `METHOD path` calls the store makes, using canned responses. It pins these behaviours:
+- A language has one shape everywhere, so language writes fold their answer into the list without refetching the manifest.
+- Entry writes keep the toolkit's search cache honest. Create resets it. Edit patches the record in place.
 
 ## Key elements
-
-- **`LANGUAGE` / `ENTRY`** — Fixture objects representing the canonical shape a language and a locale entry take across all endpoints.
-- **`responses`** — A per-test `Record<string, unknown>` mapping `"METHOD /path"` keys to the body the mock should return; reset in `beforeEach`.
-- **`vi.mock('@/infrastructure/http')`** — Replaces `orvalMutator` with a function that looks up `responses[key]` and wraps the result via `parseOrvalFixture`.
-- **`requestedUrls()`** — Helper that flattens `orvalMutator`'s mock calls into an ordered `["METHOD /path", …]` array for assertions.
-- **`contractRequest(schema, body)`** — From `orval-fixture-schema.ts`; validates a request body against an `@api/schemas` contract and returns the validated payload. Used to assert that write bodies exclude non-editable fields (e.g. `tag`).
-- **`describe` blocks** — Cover: `fetchLanguages`, `fetchLanguage`, language writes (create/edit/remove), entry writes (add/edit/import-merge/import-replace), `fetchAllEntries` pagination, and entry search & removal.
+- `LANGUAGE` and `ENTRY`: fixtures for a Spanish language and a stored entry row.
+- `responses`: a `Record<string, unknown>` keyed by `METHOD path`, rebuilt in `beforeEach`. It covers the language endpoints, `/locales/apps`, the per-app entry endpoints, and the all-apps `GET /locales/es/entries` page.
+- `vi.mock('@/infrastructure/http', ...)`: replaces `orvalMutator` with a function that looks up `responses[key]` and passes it through `parseOrvalFixture`.
+- `requestedUrls()`: returns every `METHOD path` the mock received, in order.
+- `readAllAppsList(tag)`: simulates a read of the all-apps list by feeding an ETag to `onEtagResponse`.
+- Test groups:
+  - `fetchLanguages`: replaces the manifest and sets the default and fallback locales.
+  - `fetchLanguage`: reads one language and folds it into the list, without the manifest.
+  - `language writes`: create, edit, replace-by-tag and remove.
+    - Create adds the answer with no refetch.
+    - Edit never sends the tag in the body.
+    - Edit replaces the row of the same tag rather than adding a second.
+    - Remove drops the language from the list.
+  - `entry writes`:
+    - `addEntry` POSTs, then re-reads `GET /locales/es/entries`.
+    - `editEntry` sends only `value`.
+    - `importEntries` routes `merge` to PATCH and `replace` to PUT.
+    - The app is named in the path, once per batch, and the body is `{ entries: { key: value } }`.
+  - `importEntries and If-Match`:
+    - An import sends no `If-Match` header, even when a tag is held.
+    - An import drops the transport's held tag for the target app.
+    - `addEntry` and `editEntry` still resolve when the refresh read fails with a 500.
+    - A further test, cut off in the source shown, covers sending no refresh read when the write itself failed.
 
 ## Relationships
-
-- **`src/modules/locales/store.ts`** — The system under test; `useLocalesStore` is the sole store exercised.
-- **`src/infrastructure/http/index.ts`** — Source of `orvalMutator`, which is the only network boundary the mock replaces.
-- **`tests/support/unit/orval-fixture-schema.ts`** — Supplies `parseOrvalFixture` (wraps raw fixture bodies into the Orval response envelope) and `contractRequest` (schema-level body validation).
-- **`tests/support/unit/wire-modules.ts`** — `wireModulesIntoCore()` is called at module top-level to register the locales module (and its dependencies) with the core container before tests run.
+- `src/modules/locales/store.ts`: the unit under test, via `useLocalesStore`.
+- `src/infrastructure/http/index.ts`: `orvalMutator` is mocked here. The spec also imports the real `clearEtags`, `knownEtag` and `onEtagResponse` from the transport's `etag.ts` to seed and inspect ETags.
+- `tests/support/unit/orval-fixture-schema.ts`:
+  - `parseOrvalFixture` validates the canned responses.
+  - `contractRequest` checks request bodies against the generated schemas (`UpdateLocaleBody`, `ReplaceLocaleEntryBody`, `UpdateLocaleEntriesBody` from `@api/schemas`).
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called once at load.
+- `tests/support/stub.ts`: `asStub` builds partial `AxiosResponse` objects for the ETag helpers.
 
 ## Notes
-
-- `beforeEach` uses `vi.resetAllMocks()` (not `clear`) because the pagination test swaps the mock implementation inline; a reset restores the table-driven version for subsequent tests.
-- The `DELETE` responses are intentionally `undefined` (bodyless), matching the real API contract — distinct from the write endpoints that return a body.
-- The search test for an empty tag expects the URL `GET /locales//entries` (double slash), documenting the `?? ''` fallback in the store's URL construction.
-- The import-entries tests pin the HTTP method as the semantic discriminator: `merge → PATCH`, `replace → PUT`, so the method itself carries the "deleting" semantics.
-- Tests are async via returned Promises (`.then`) rather than `async/await`, consistent with the project's existing spec style.
+- `beforeEach` uses `vi.resetAllMocks()` rather than `clear`. The paging test swaps the mock implementation, and a reset restores the table-driven one for later tests.
+- The `DELETE` endpoints answer `undefined`, matching a bodyless real contract, unlike the write endpoints.
+- `GET /locales/es/entries` is the minimal all-apps page that an entry write re-reads. It holds the dictionary's new tag.
+- A fresh Pinia is created per test.
+- Tests return promises (`.then` chains) instead of using `async/await`.

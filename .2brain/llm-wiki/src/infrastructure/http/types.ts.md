@@ -1,34 +1,36 @@
 ---
 source: src/infrastructure/http/types.ts
-sha256: 63c181ebb870c0bbf6059aa058bc0053a1d45465398ee51e3158c6af72ae8958
-signature: 2a7d9663a2c775c9266d70c84eeed8330709e8d02f50e5ada2b810edac9c8a73
-generated_at: 2026-11-10T03:06:45.490753+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 890d949bb48b80c172e2f713d943ab86a7d79da43987557d507591fa7c3056d8
+context_sha256: 25883133291b74fb7715b2fe7cf193753c92c43a25cca63adaccdc3129a1a1b0
+generated_at: 2026-12-14T09:59:03.003107+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/http/types.ts
 
 ## Purpose
-
-Defines the shared type aliases for the HTTP tier: the request/error payload shapes and the retry-loop-guard config extension. Centralizing these keeps `interceptors.ts`, `refresh.ts`, and `step-up.ts` in agreement on what a normalized error looks like and which flags mark a request as already retried.
+Shared type aliases for the HTTP tier. It defines the request and error payload shapes and the config extension that guards against retry loops. It is a types-only module, so it has no runtime behavior.
 
 ## Key elements
-
-- **`AxiosRequestData`** — Type alias for `unknown`. Deliberately unconstrained because generated clients send everything from JSON to `FormData`.
-- **`AxiosResponseErrorData`** — The normalized rejection shape: `Problem` (from `@/types`) plus four optional fields (`requestId`, `traceparent`, `method`, `path`) lifted off headers/config by `onResponseReject`.
-- **`AxiosResponseErrorBody`** — Type alias for `unknown`; the raw error body before normalization.
-- **`AxiosRequestConfigWithRetry`** — Extends `AxiosRequestConfig` with two optional boolean guards: `_refreshed` and `_steppedUp`. Both are optional so normal call sites never set either; only the refresh and step-up branches do.
+- `AxiosRequestData` is `unknown`. It is deliberately unconstrained because the generated clients send everything from JSON envelopes to `FormData`.
+- `AxiosResponseErrorBody` is `unknown` and represents the raw error response body before normalization.
+- `AxiosResponseErrorData` is the shape every rejected request is normalized to. It is `Problem` (from `@/types`) plus these optional fields:
+  - `requestId`, from the `x-request-id` header.
+  - `traceparent`, the W3C trace context header.
+  - `method`, the upper-cased HTTP method.
+  - `path`, the pathname only, with no origin or query string, so calls to the same route group together.
+- `AxiosRequestConfigWithRetry` is `AxiosRequestConfig` plus the retry-guard fields. All are optional, so normal call sites never set them:
+  - `_refreshed` marks a request that has already been refreshed and replayed once. It is also set on the refresh call itself, so that call's own 401 cannot trigger another refresh.
+  - `_steppedUp` marks a request that has already been stepped up and replayed once.
+  - `_askedBy` is the viewer id the request was first sent for. `onRequest` stamps it and it is kept on every replay. It is absent when nobody was signed in.
 
 ## Relationships
-
-- **`interceptors.ts`** — Consumes all four types; attaches the header/config fields onto `AxiosResponseErrorData` in the rejection handler.
-- **`refresh.ts`** — Sets `_refreshed: true` on the replayed request and on the refresh call itself (preventing the refresh call's own 401 from re-triggering refresh).
-- **`step-up.ts`** — Sets `_steppedUp: true` on the replayed request to block a second step-up.
+- `interceptors.ts` is named in the module doc as a consumer of these types. The doc says `onResponseReject` lifts `requestId`, `traceparent`, `method` and `path` into `AxiosResponseErrorData`, and that `onRequest` stamps `_askedBy`.
+- `step-up.ts` is one of the only two places that set the retry-guard fields, per the doc comment on `AxiosRequestConfigWithRetry`. It uses `_steppedUp`.
+- `validate.ts` is a graph neighbor, but this file's content shows no specific interaction with it.
 
 ## Notes
-
-- The two retry guards are **independent**: setting `_refreshed` does not block step-up and vice versa. A request may go through one refresh *and* one step-up, but not two of either.
-- Underscore-prefixed names (`_refreshed`, `_steppedUp`) are the convention for these internal config flags; they are not part of the public Axios API.
-- `path` is stored as pathname only (no origin, no query) so that all calls to the same route group together in Faro regardless of caller-supplied path parameters.
-- Trace correlation uses W3C `traceparent`, not `x-trace-id` (the latter is not used by either backend).
-- `AxiosRequestData` is `unknown`, not `any` — intentional strictness.
+- The two guards are independent. A request that was refreshed once can still be stepped up once, and vice versa. Each guard blocks only the attempt it names.
+- The `traceparent` doc comment says both backends expose `traceparent` and never `x-trace-id`, which nothing here has ever sent.
+- The `_askedBy` doc comment points to `hasAskerLeft` for how it is used.
+- The session credential's `onUnauthorized` and `index.ts` are also named in the module doc as referencing these types, but they are not graph neighbors of this file.

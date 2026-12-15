@@ -1,32 +1,31 @@
 ---
 source: tests/unit/kernel/route-link.spec.ts
-sha256: 584c2405bea5bfba2cee58b3432d03a72d2f23c251e744b97479d6b873271928
-signature: f1de383e29fdc7c6b3a773b938d2e41df341926906def407d7733c9b6a352048
-generated_at: 2026-11-10T08:10:19.030306+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 9aaad82ac454a15e219a71bde9425e8366fa76a030736f28e88ab8e833d03122
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T12:28:21.886879+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/kernel/route-link.spec.ts
 
 ## Purpose
-
-Unit tests for the `linkIfRouted` helper in `src/kernel/route-link.ts`. The file verifies that the helper returns the correct Vue-router location object (or `undefined`) depending on whether a route name exists in the current build, and that params vs. query are shaped correctly.
+Vitest unit tests for `linkIfRouted` and `localizedLinkIfRouted` from `@/kernel/route-link` (`src/kernel/route-link.ts`). These helpers are described as the general form of `signInLocation`'s own guard, for route names that have no `dependsOn` coupling to back them. They return a router location only if the build actually ships the named route.
 
 ## Key elements
-
-- **`routerWith(names)`** – Inline stub factory. Returns an object whose only method is `hasRoute(name)`, implemented as a simple membership check on the supplied array. Used to simulate a router that either ships or omits specific routes without pulling in a real router instance.
-- **`describe('linkIfRouted')`** – Four test cases covering:
-  - Returns `undefined` when the target route is absent from the build.
-  - Returns `{ name, params }` when the route resolves and params are supplied.
-  - Returns `{ name }` only (no `params` key) when no params are passed.
-  - Returns `{ name, query }` when a query object is passed instead of params (the "AuditLog" shape).
+- `routerWith(names)` — local stub router exposing only `hasRoute(name)`, which returns true for the given names.
+- `describe('linkIfRouted')` covers:
+  - Returns `undefined` when the route is not registered.
+  - Returns `{ name, params }` when the route resolves.
+  - Omits `params` entirely when none are given.
+  - Supports a `query` (4th argument) alongside or instead of `params`, e.g. `AuditLog` with `{ target: 'o1' }`, producing `{ name, query }`.
+- `describe('localizedLinkIfRouted')` covers:
+  - Returns `undefined` when the route is not registered.
+  - Returns `{ name, params: { locale: <string> } }` when the route resolves. The test asserts only that `locale` is some string.
 
 ## Relationships
-
-No direct code-level interaction with the listed graph neighbor (`src/modules/shop-tasks/tests/notices.spec.ts`) is visible in this file's imports or logic. Both files independently exercise route-linking logic in different module contexts.
+Imports only the module under test (`@/kernel/route-link`) and `vitest`. There are no other graph neighbors.
 
 ## Notes
-
-- The file header comment frames `linkIfRouted` as the general-purpose counterpart to `signInLocation`'s own guard, specifically for route names that have no `dependsOn` coupling.
-- Tests assert with `toEqual` (structural equality) rather than `toBe`, so the absence of a `params` key is explicitly verified as "not present," not just `undefined`.
-- The fourth test (`AuditLog`) documents the `query`-instead-of-`params` convention used by that particular route's shape.
+- Signature as used: `linkIfRouted(router, name, params?, query?)` and `localizedLinkIfRouted(router, name)`.
+- The router is a minimal stub, so the tests depend only on `hasRoute`, not on a real vue-router instance.
+- The locale value is not pinned to a specific locale.

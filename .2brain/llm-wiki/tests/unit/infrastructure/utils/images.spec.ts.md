@@ -1,32 +1,30 @@
 ---
 source: tests/unit/infrastructure/utils/images.spec.ts
-sha256: 15cffa7dd398dcc548d8f4479302dcddc21e2b394ec176acf3b034354aa5eb29
-signature: 15cffa7dd398dcc548d8f4479302dcddc21e2b394ec176acf3b034354aa5eb29
-generated_at: 2026-11-10T08:06:07.217828+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 15cffa7dd398dcc548d8f4479302dcddc21e2b394ec176acf3b034354aa5eb29
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T12:24:49.535547+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/images.spec.ts
 
 ## Purpose
-
-Unit tests for `resolveImageUrl` and `placeholderImageUrl` in `@/infrastructure/utils/images`. The critical behaviour under test is that a server-relative path returned by the API (e.g. `/images/<hash>.png`) is prefixed with the API origin so it renders when the frontend and API live on different origins. The file also pins down which input shapes must pass through untouched and which degenerate inputs yield `undefined` (triggering the placeholder).
+Unit tests for `src/infrastructure/utils/images.ts`, which decides what goes in an image `src`. The tests mainly guard `resolveImageUrl`. The API returns server-relative paths like `/images/<hash>.png`. Those render nothing when the API is on a different origin, and neither the e2e suite nor `src`-attribute assertions caught it. The tests therefore check that the API origin is prefixed, and that URLs which are already fetchable are left alone.
 
 ## Key elements
-
-- **`resolveImageUrl` tests** — verify prefixing of relative paths, correct single-slash joining, pass-through of absolute / protocol-relative / `data:` / `blob:` URLs, `undefined` return for `null` / `undefined` / `''`, and the same-origin (empty `baseURL`) case.
-- **`placeholderImageUrl` tests** — assert it returns the static bundled path `/images/no-image-placeholder.svg`.
-- **`beforeEach` / `afterEach`** — set `instance.defaults.baseURL` to a known test origin before each case and restore the original value after, because the implementation reads the base URL directly off the axios instance.
+- **`originalBaseUrl` / `beforeEach` / `afterEach`**: save the axios instance's default base URL, set it to `https://api.example.test` for each case, and restore it afterwards.
+- **`resolveImageUrl` tests**:
+  - Prefixes a returned path with the API origin.
+  - Joins with exactly one slash. This holds with or without a trailing slash on the base and with or without a leading slash on the path. A leading `//` would be read by a browser as a host.
+  - Returns `http://`, `https://`, `//`, `data:` and `blob:` sources unchanged.
+  - Returns `undefined` for `undefined`, `null` and `''`. That value is what selects the placeholder.
+  - With an empty base URL (same-origin deployment), returns a rooted path, including for a path with no leading slash.
+- **`placeholderImageUrl` test**: returns the same-origin bundled placeholder asset path.
 
 ## Relationships
-
-- Imports `instance` from `@/infrastructure/http/client` to set and restore `defaults.baseURL` around each test case.
-- Imports `resolveImageUrl` and `placeholderImageUrl` from `@/infrastructure/utils/images` (the module under test).
-
-No additional graph neighbours are recorded.
+- Imports `resolveImageUrl` and `placeholderImageUrl` from `@/infrastructure/utils/images`, the module under test.
+- Imports `instance` from `@/infrastructure/http/client` and sets its default base URL directly. This is where `resolveImageUrl` reads the base URL.
 
 ## Notes
-
-- The base URL is written directly on the axios instance rather than stubbed via an environment variable, because that is where the production code (and the e2e runner's runtime override) reads it from.
-- The double-slash case (`//images/…`) is called out explicitly: a browser interprets a leading `//` in a URL as a *host* component, so getting the slash count wrong is a functional bug, not cosmetic.
-- `thumbnailUrl` is not tested separately; the production code routes it through the same `resolveImageUrl` function, so there is no distinct leaf to cover.
+- The base URL is set on the axios instance rather than stubbed through env. The function reads it from there, which includes the e2e runner's runtime override that a build-time env read can't see.
+- `thumbnailUrl` goes through `resolveImageUrl` as well, because the backend gives it a server-relative path like `imageUrl`. The file's header says this is why there is no separate `thumbnailImageUrl` function to test.

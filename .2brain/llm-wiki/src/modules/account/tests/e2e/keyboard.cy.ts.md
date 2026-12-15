@@ -1,30 +1,33 @@
 ---
 source: src/modules/account/tests/e2e/keyboard.cy.ts
-sha256: d6149885a6db3afa71ecbf6e14b0fc97030644971f18ab36f213ac4c3bd824f9
-signature: 26cbe1fec64a681dfd76aeb1899f7ce8ebaa6f0120b3faf052b1a72df8e706da
-generated_at: 2026-11-10T03:32:40.020730+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d6149885a6db3afa71ecbf6e14b0fc97030644971f18ab36f213ac4c3bd824f9
+context_sha256: 4d12ccdc707161f014ff4cdb5f91eada693a7569d14671d98ba1b0937a34a338
+generated_at: 2026-12-14T10:19:41.054422+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/e2e/keyboard.cy.ts
 
 ## Purpose
-
-Verifies that the three persistent two-factor dialogs in the account module (enrolment, backup-codes display, and the removal code prompt) **ignore Escape** and **trap Tab/Shift+Tab focus** inside the overlay. These are the only dialog kind where dismissing would lose in-progress data or the user's sole view of backup codes, so the standard "Escape closes the dialog" pattern does not apply.
+Cypress end-to-end spec for the keyboard behaviour of the account's three persistent two-factor dialogs: enrolling a factor, the one-time backup codes, and the code prompt that guards removing a factor. These dialogs must not close on Escape, because dismissing would lose a half-made enrolment or the only view of the codes. The spec therefore does not use `expectDialogKeyboardPattern`. It asserts instead that each dialog survives Escape, keeps focus inside, and makes no write.
 
 ## Key elements
-
-- **`ACTIVE_OVERLAY`** (`const`) — Selector `.v-overlay--active` for Vuetify's open-dialog overlay; used to confirm focus never leaves the dialog.
-- **`expectEscapeLeavesItOpen(dialog: string)`** — Helper that asserts the given dialog remains visible after `cy.realPress('Escape')` and that both `Tab` and `Shift+Tab` keep focus within `ACTIVE_OVERLAY`.
-- **`describe('two-factor dialogs by keyboard')`** — Single test (`it`) that walks through all three dialogs in sequence: opens the enrolment dialog, confirms it, views backup codes, then triggers the removal code prompt, calling `expectEscapeLeavesItOpen` on each.
+- `ACTIVE_OVERLAY` – the `.v-overlay--active` selector, which Vuetify puts on every open dialog. Focus must never leave it on Tab.
+- `expectEscapeLeavesItOpen(dialog)` – helper that:
+  - checks the dialog is visible;
+  - presses Escape and checks it is still visible;
+  - presses Tab, then Shift+Tab, and checks the focused element stays inside `ACTIVE_OVERLAY`.
+- `describe('two-factor dialogs by keyboard')` – a single test, `enrol, backup codes and code prompt stay open on Escape and keep focus inside`. Its `beforeEach` visits `/en`, restores state, then visits `/en` again.
 
 ## Relationships
-
-- **`tests/support/e2e/scenario.ts`** — Imports `seedAccount`, which provisions a known account (and returns its email) so the test can type the one-time mail-delivered two-factor code into the enrolment flow.
+- Imports `seedAccount` from `tests/support/e2e/scenario.ts`. The test calls `seedAccount('user')` to get the seeded user's `email`, which it uses to read the mailed two-factor code.
 
 ## Notes
-
-- Uses `cy.realPress` (real OS-level key events) rather than `cy.type`/`cy.key`; this matters because Vuetify's Escape handling listens on the actual keydown, not the synthetic event.
-- The test is skipped when no mailbox is configured (`cy.skipUnlessMailbox()`), since the flow depends on a mailed 2FA code.
-- The code-prompt step requires clicking a generic confirm button (`[data-test=app-dialog-confirm]`) first; the actual code input lives inside a nested overlay, so the selector is composed as `${ACTIVE_OVERLAY} [data-test=two-factor-code-prompt-input]`.
-- This file deliberately does **not** call the shared `expectDialogKeyboardPattern` helper, which asserts the opposite (Escape *closes* the dialog).
+- The test is skipped when no mailbox is available (`cy.skipUnlessMailbox()`), since enrolling needs a mailed code.
+- The test walks the dialogs in sequence:
+  1. Click `two-factor-add-email` and check the enrolment dialog.
+  2. Type the mailed code and confirm to reach the backup-codes dialog.
+  3. Close it only through its own buttons (`backup-codes-confirm-saved`, then `backup-codes-continue`).
+  4. Click `two-factor-remove-email`, then confirm via `app-dialog-confirm`. The code prompt opens after that answer.
+- The code-prompt selector is scoped under `ACTIVE_OVERLAY`, so it matches only the open overlay.
+- The persistent dialogs' close buttons are exercised only in the account's other specs, except for the backup-codes buttons clicked here to move the flow along.

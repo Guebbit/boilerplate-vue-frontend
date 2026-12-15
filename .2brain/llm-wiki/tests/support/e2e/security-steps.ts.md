@@ -1,44 +1,39 @@
 ---
 source: tests/support/e2e/security-steps.ts
-sha256: 16165a6218142487f233aa28790a6b68eac511f5146a61ce87a06984a0f5ae6e
-signature: 743be0904dfb4722ae9969113f6ed0b398ea85537be5ff1677343a339db1e3cc
-generated_at: 2026-11-10T07:35:23.374365+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 16165a6218142487f233aa28790a6b68eac511f5146a61ce87a06984a0f5ae6e
+context_sha256: 8baa1f43ef28e96febdd20c0f39d02da97c9d03d1ef088bad4b0788d69f3e140
+generated_at: 2026-12-14T11:59:49.996051+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/e2e/security-steps.ts
 
 ## Purpose
-
-Shared Cypress step functions for account-security E2E journeys (2FA, backup codes, password reset, authenticator enrolment). Acts as a step library in the same style as `steps.ts` — plain `cy`-based functions with no internal state — so multiple journey specs exercise the same flows identically.
+Shared Cypress step helpers for the account-security journeys (AC1, AC13, AC16, AC17 per the header comment). They cover the login form, the 2FA challenge, backup-code screens, password reset, second-device login, time passing, and authenticator-app enrolment. They are plain functions over `cy` and hold no state of their own.
 
 ## Key elements
-
-- **`submitLoginForm(email, password)`** — Types credentials into `/en/login` and submits. Deliberately asserts nothing about the outcome; the caller decides whether a session, 2FA challenge, or error is expected.
-- **`loginToChallenge(account)`** — Calls `submitLoginForm`, then asserts the `#two-factor-challenge-page` is present.
-- **`submitBackupCode(code)`** — On the challenge page, switches to the backup-code field and submits a single-use code.
-- **`revealedBackupCodes()`** — Reads all `<li>` items from the one-time reveal list, returns `Cypress.Chainable<string[]>`.
-- **`dismissBackupCodes()`** — Clicks "confirm saved" + "continue" on the reveal screen; asserts the codes panel is gone.
-- **`loginDeviceWith(email, password)`** — Signs in a *second* device whose password the seed doesn't know (mid-journey change). Returns `Cypress.Chainable<Device>`.
-- **`letTimePass(ms)`** — Advances time: `cy.travel(ms)` in demo, `cy.wait(ms)` in live (checked via `liveProfile` env).
-- **`requestReset(address)`** — Submits the forgot-password form and asserts the enumeration-safe acknowledgement text.
-- **`submitReset(password)`** — Fills both password fields on the reset-confirm page and submits.
-- **`secretOnScreen()`** — Extracts the base32 TOTP secret from the open enrolment dialog using `SECRET_PATTERN` (`[2-7A-Z]{16,}`).
-- **`confirmEnrolment(code)`** — Types a 6-digit TOTP code and clicks confirm in the enrolment dialog.
-- **`enrolAuthenticatorApp()`** — Compound step: visits `/en/profile`, opens TOTP enrolment, reads the secret, generates a code via `totpCodeFor`, confirms, dismisses backup codes, asserts armed. Returns the base32 secret for later sign-ins.
-- **`ACKNOWLEDGEMENT`** (private) — The exact enumeration-safe string the reset endpoint returns regardless of account existence.
-- **`SECRET_PATTERN`** (private) — Regex matching a valid base32 secret.
+- `submitLoginForm(email, password)`: visits `/en/login`, fills and submits the form, and asserts nothing about the outcome. A wrong password, a 2FA challenge and a session are all valid results.
+- `loginToChallenge(account)`: calls `submitLoginForm`, then asserts `#two-factor-challenge-page` exists.
+- `submitBackupCode(code)`: on the challenge page, switches to the backup-code field, types the code and submits.
+- `revealedBackupCodes()`: yields the trimmed codes listed in `[data-test=backup-codes-list] li`.
+- `dismissBackupCodes()`: ticks "confirm saved", clicks continue, and asserts the reveal screen is gone.
+- `loginDeviceWith(email, password)`: runs the `deviceLogin` Cypress task with `apiUrl` from `cy.env` and yields a `Device`. Use it for accounts whose password a journey has changed. `loginDevice` covers seeded accounts.
+- `letTimePass(ms)`: calls `cy.travel(ms)` unless `liveProfile` is true, in which case it calls `cy.wait(ms)`.
+- `requestReset(address)`: submits the forgot-password form at `/en/password-reset` and asserts the enumeration-safe text "If the account exists".
+- `submitReset(password)`: fills both password fields of the reset-confirm page and submits.
+- `secretOnScreen()`: reads the base32 TOTP secret from `[data-test=two-factor-enroll-secret]`, matching `/[2-7A-Z]{16,}/`, and asserts it is found.
+- `confirmEnrolment(code)`: types a code into the enrolment dialog and confirms.
+- `enrolAuthenticatorApp()`: visits `/en/profile`, adds TOTP, reads the secret, confirms with `totpCodeFor(secret, 0)`, dismisses the backup codes, and asserts the "armed" marker. It yields the secret.
 
 ## Relationships
-
-- **Journey specs** (`ac1-lost-my-phone`, `ac13-my-password-start-to-finish`, `ac16-two-factor-awkward-edges`, `ac17-copied-session-cookie`, `ac2-authenticator-app`, `ac21-it-was-not-me`, `ac22-i-disconnected-the-provider`, `ac24-someone-is-guessing-my-codes`, `ac25-what-i-agreed-to`, `at7-staff-accounts`, `cu16-a-whole-purchase-in-italian`, `in2-a-key-follows-its-minter`, `op19-only-a-role-manager-hands-out-roles`) — Import and call the exported step functions to drive their scenarios.
-- **`src/modules/account/tests/e2e/two-factor.cy.ts`** — Also consumes these steps for 2FA-focused tests.
-- **`./harness`** (import) — Provides `totpCodeFor` and the `Device` type used by `enrolAuthenticatorApp` and `loginDeviceWith`.
+- Imports `totpCodeFor` and the `Device` type from `tests/support/e2e/harness.ts`.
+- `loginDeviceWith` calls the `deviceLogin` Cypress task. The `scripts/e2e/device-session.ts` neighbor is related through the graph, but this file does not import it.
+- The journey specs (`ac1`, `ac13`, `ac16`, `ac17`, `ac2`, `ac21`, `ac22`, `ac24`, `ac25`, `at7`, `in2`, `op19`) and `src/modules/account/tests/e2e/two-factor.cy.ts` are neighbors in the dependency graph. They are presumably consumers of these steps.
 
 ## Notes
-
-- `submitLoginForm` is intentionally assertion-free; a wrong password, a 2FA prompt, and a successful session are all valid results. Callers add their own `.should()` after.
-- `loginDeviceWith` exists specifically for accounts whose password was changed *during* the journey; seeded accounts with known credentials should use `loginDevice` from the harness instead.
-- `letTimePass` is only for short windows (resend cooldowns, token grace periods). Journeys needing a long time jump call `cy.travel` directly and are demo-profile-only.
-- `enrolAuthenticatorApp` is a multi-step compound action (navigates, reads, generates a code, confirms, dismisses codes). It returns the secret so the caller can answer subsequent sign-in challenges with `totpCodeFor`.
-- The base32 secret regex `[2-7A-Z]{16,}` excludes `0`, `1`, `8`, `9` (valid base32 alphabet) and is case-sensitive.
+- `submitLoginForm` deliberately makes no assertion about where the login leads.
+- `letTimePass` suits windows of seconds that both the demo and live profiles have. The doc comment says longer jumps need `cy.travel` and are demo-only.
+- `enrolAuthenticatorApp` ends the account's other sessions and keeps the current tab. A staff role grants nothing until an authenticator is armed, so journeys that promote someone walk this as them.
+- Backup codes are shown only once, and dismissing the reveal screen discards them.
+- Most inputs are cleared and then typed in separate `cy` commands. Several steps first assert the field is not disabled.
+- Routes use the hardcoded `/en/` locale.

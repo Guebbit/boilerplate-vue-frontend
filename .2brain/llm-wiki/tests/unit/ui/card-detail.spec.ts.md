@@ -1,26 +1,25 @@
 ---
 source: tests/unit/ui/card-detail.spec.ts
-sha256: c30270c953cab16a18a507bf7a76eac97de8acc3bebb806d84e23e1c4fac891f
-signature: bcc10599fb023dd1836f56828f07082f200b405be7555d7652792591e6f0ecf1
-generated_at: 2026-11-10T08:23:59.603143+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:42:15.138731+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/card-detail.spec.ts
 
 ## Purpose
-Unit tests for the `CardDetail.vue` organism, verifying that the conditional heading (title, optional subtitle, and `title-actions` slot) renders correctly and that the card remains a bare shell when no `title` is provided.
+Vitest unit tests for the `CardDetail.vue` organism, the detail-page card shell. They cover its heading, the only part with logic. The heading renders when a `title` is given and is omitted otherwise, so a card used as a bare shell stays bare.
 
 ## Key elements
-- **`mountCard`** — local helper that mounts `CardDetail` via `@vue/test-utils` with arbitrary props/slots and the shared Vuetify plugin. Defaults include a `<p data-test="body">` in the default slot.
-- **`describe('CardDetail heading')`** — single test block with three cases:
-  - No `<h3>` and no subtitle when `title` is absent; body still renders.
-  - `title` renders as an `<h3>`; `subtitle` renders as `p.mt-1` only when explicitly passed.
-  - The `title-actions` slot content appears beside the heading when a `title` is present.
+- `mountCard(props, slots)`: helper that mounts `CardDetail` with the Vuetify plugin. It always supplies a default slot containing `<p data-test="body">`, and the `slots` argument can add or override slots.
+- `describe('CardDetail heading')` has three tests:
+  - **No title:** no `h3` is rendered, but the default slot body still is.
+  - **Title and subtitle:** the title renders in an `h3`. The subtitle renders in `p.mt-1` only when a `subtitle` prop is given.
+  - **`title-actions` slot:** content passed to this slot renders when a title is set.
 
 ## Relationships
-No graph neighbors are registered for this file.
+- The file has no graph neighbors. It is a standalone test file.
+- It imports `CardDetail` from `@/ui/organisms/CardDetail.vue` (the component under test) and the shared Vuetify instance from `@/ui/vuetify`, which it installs as a global plugin for each mount.
 
 ## Notes
-- All heading assertions depend on the presence of a `title` prop; tests without it only check absence of the heading and presence of the body slot.
-- The `title-actions` slot test passes a raw HTML string (`'<button …>'`) rather than a render function, which works with `@vue/test-utils` string slots but would not execute JS.
+- Assertions rely on markup: the `h3` tag, the `p.mt-1` class, and `data-test` attributes. Changing the heading's tag or spacing class will break these tests.
+- The `title-actions` test only passes `title`, so it doesn't check whether the slot renders without a title.

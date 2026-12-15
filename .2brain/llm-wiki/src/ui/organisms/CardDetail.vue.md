@@ -1,35 +1,30 @@
 ---
 source: src/ui/organisms/CardDetail.vue
-sha256: e8a5b3532b1840e755df1ac700003c83c2ab266e10e78410a3ef56f49e0d42f0
-signature: d25c1c625f84c0e920cc66372dd6e8316a1fd82b50bae910d53865c6c66681d2
-generated_at: 2026-11-10T06:29:37.591846+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e8a5b3532b1840e755df1ac700003c83c2ab266e10e78410a3ef56f49e0d42f0
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T11:31:26.301783+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/organisms/CardDetail.vue
 
 ## Purpose
-
-A thin, presentational card shell (wrapping Vuetify's `v-card`) that all detail-page and edit-page cards render through. It standardises the flat-bordered card chrome, the optional heading block (title + subtitle + actions), and the semantic root tag, so callers like `ItemDetailHero` or stat tiles only supply content rather than repeating card markup.
+A bare card shell that detail-page cards render through. Examples are `ItemDetailHero`, stat tiles and the main content card. It wraps a bordered, flat `v-card` and can optionally render a heading block (title, subtitle and an actions slot) above the content. Detail and edit pages use that heading to open their main card.
 
 ## Key elements
-
-- **`inheritAttrs: false` + `v-bind="$attrs"` on the `<v-card>`** — caller-supplied classes/attributes land on the `v-card` itself, not on the component's implicit wrapper, avoiding duplicate styling.
-- **Props:**
-  - `as` — semantic tag for the card root (`article` | `aside` | `div` | `section`); defaults to `article`.
-  - `title` — heading text; the entire heading `<div>` is omitted when absent.
-  - `subtitle` — secondary line rendered below the heading; only appears when `title` is also set.
-- **Slots:**
-  - `default` — main card content, rendered after the heading block.
-  - `title-actions` — controls placed at the right end of the heading row (kebab-case in templates).
-- **Template** — a single `<v-card variant="flat" border class="p-6">` with a conditional heading row (`flex`, `justify-between`) followed by the default slot.
+- **Props**
+  - `as`: the root element tag, one of `'article' | 'aside' | 'div' | 'section'`. The template falls back to `'article'` when it is unset.
+  - `title`: the heading text, rendered as an `<h3>`. The heading block only renders when `title` is set.
+  - `subtitle`: a line under the heading. It is shown only when `title` is also set.
+- **Slots**
+  - default: the card content, placed after the heading.
+  - `title-actions`: controls placed at the end of the heading row.
+- **`defineOptions({ inheritAttrs: false })`** with `v-bind="$attrs"` on the `v-card`. Caller classes and attributes land on the card itself, not on a wrapper.
+- **Template**: `<v-card :tag=... variant="flat" border class="p-6">`. The heading row is a flex container that wraps, with the title and subtitle on the left and the `title-actions` slot on the right.
 
 ## Relationships
-
-No dependency-graph neighbors are recorded for this file. It is a leaf presentational component with no imports from other project modules; its only external dependency is Vuetify's `v-card`.
+No graph neighbors are listed. The file's own doc comment names `ItemDetailHero`, stat tiles and the main content card as consumers. It renders the globally available `v-card` component, which it does not import.
 
 ## Notes
-
-- The heading block is **all-or-nothing**: if `title` is undefined, neither the subtitle nor the `#title-actions` slot renders (the wrapping `<div v-if="title">` guards all three).
-- The component lives in the `organisms` layer and is intentionally content-agnostic; it carries no logic of its own beyond prop/slot passthrough.
-- The `as` prop maps directly to Vuetify's `:tag` on `v-card`, so it controls the rendered HTML element.
+- The card has fixed `p-6` padding. Callers who pass `class` via `$attrs` add to that class and do not replace it.
+- `title-actions` sits inside the `v-if="title"` block, so it does not render without a `title`.

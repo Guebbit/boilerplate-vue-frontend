@@ -1,33 +1,27 @@
 ---
 source: tests/support/e2e/envelope.ts
-sha256: 70c6ce841444f37a61148fb6feb269d104a9fe5c964c2ac38a84514d57e9b340
-signature: 443ee81d3178de3029bce4dd4582528e465afbf7a5b0d4b5cf0b53b14feca24c
-generated_at: 2026-11-10T07:29:30.112722+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c940c68acb47800d5153dacc34873fb84f4464bfbfde9cd07582bcfca206f2aa
+context_sha256: f6df862a9a9254574badc6df98a9d8acde69a056f73d29f41d51f7e58908dc55
+generated_at: 2026-12-14T11:56:53.262301+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/e2e/envelope.ts
 
 ## Purpose
-
-Test-support helper that validates a stubbed response status is actually declared in the OpenAPI contract before allowing the stub to exercise it, preventing tests from covering server-impossible branches. Also serves as a barrel re-export point so spec files import error-code and problem-envelope helpers from a single location.
+Cypress e2e support module for tests that stub error responses. It provides a guard that checks a stubbed HTTP status against the statuses the OpenAPI contract declares for an operation. It also re-exports the error-code and problem-stub helpers, so specs can import them from one place.
 
 ## Key elements
-
-- **`expectDeclaredStatus(method, pathTemplate, status)`** — Cypress chainable that calls the `declaredStatuses` task (passing method + path template) and asserts the requested status is in the declared set. On failure, the assertion message names the verb, path, and expected status. Returns the full declared-status array for further use.
-- **Re-exports from `contracts/rest/error-codes.ts`** — `ERROR_CODES` (constant map) and `ErrorCode` (type), so specs don't need the relative path.
-- **Re-exports from `tests/support/problem-stub.ts`** — `PROBLEM_MEDIA_TYPE`, `rejectEnvelope`, and `RejectResponse`, the helpers for building RFC 7807 problem-detail responses.
+- `expectDeclaredStatus(method, pathTemplate, status)`: runs the `declaredStatuses` Cypress task with `{ method, pathTemplate }` (logging disabled). It asserts that the returned list of declared statuses includes `status`, and fails the test if it doesn't. The failure message reads `statuses openapi.yaml declares for METHOD path`. It returns a `Cypress.Chainable<number[]>` that wraps the declared statuses.
+- `ERROR_CODES`, `ErrorCode` (type): re-exported from `contracts/rest.generated/error-codes`.
+- `PROBLEM_MEDIA_TYPE`, `rejectEnvelope`, `RejectResponse` (type): re-exported from `../problem-stub`.
 
 ## Relationships
-
-- **`contracts/rest/error-codes.ts`** — sole source of the `ERROR_CODES` / `ErrorCode` re-exports.
-- **`tests/support/problem-stub.ts`** — sole source of the `PROBLEM_MEDIA_TYPE` / `rejectEnvelope` / `RejectResponse` re-exports.
-- **`src/modules/account/tests/e2e/auth.cy.ts`, `tests/e2e/specs/journeys/fr6-too-many-attempts.cy.ts`, `tests/e2e/specs/journeys/vi3-a-guest-writes-to-the-shop.cy.ts`** — spec files that consume this module (importing `expectDeclaredStatus`, error codes, and/or reject-envelope helpers).
-- **`tests/support/e2e/action-table.ts`** — sibling support module in the same directory; specs that use both import them side-by-side.
+- `tests/support/problem-stub.ts` is the source of the re-exported `PROBLEM_MEDIA_TYPE`, `rejectEnvelope` and `RejectResponse`.
+- `src/modules/account/tests/e2e/auth.cy.ts`, `tests/e2e/specs/journeys/fr6-too-many-attempts.cy.ts` and `tests/support/e2e/action-table.ts` are graph neighbors of this file. The file's content doesn't show how they use it.
+- The `declaredStatuses` task is not defined here. It must be registered elsewhere in the Cypress configuration, and this file only invokes it.
 
 ## Notes
-
-- `expectDeclaredStatus` is a *guard*, not a stub: it asserts the contract before the test proceeds. The actual stubbing (e.g. `rejectEnvelope`) happens in the consuming spec.
-- The `declaredStatuses` Cypress task must be registered in `cypress.config` (or a support file); this file only calls it.
-- Path templates must match `openapi.yaml` spelling exactly (e.g. `/orders/{id}/cancel`), since the task performs a lookup by that literal key.
-- `cy.wrap(declared, { log: false })` is returned so the chainable can be `.then`-ed for the status list without an extra command in the log.
+- `pathTemplate` must be written as `openapi.yaml` spells it, with placeholders such as `/orders/{id}/cancel`, not a concrete URL.
+- The point of the check is to stop a stub from exercising a branch the real server cannot produce.
+- `method` is upper-cased only in the failure message. It is passed to the task as given.
