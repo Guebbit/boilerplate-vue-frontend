@@ -1,25 +1,27 @@
 ---
 source: tests/e2e/specs/contract-hook.cy.ts
-generated_at: 2026-12-14T08:43:54.653445+00:00
+source_sha256: 7d92d436764657e22c6a32ae364a9043e0cf7c40d686aeceec54c4382214b4d2
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-15T05:24:44.090403+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/contract-hook.cy.ts
 
 ## Purpose
-A Cypress positive control for the global `[contract]` hook defined in `tests/support/e2e/commands.ts`. A hook that never fires looks the same as a suite with no drift, so this spec deliberately logs a contract-mismatch line on the page's `console.error` and requires the running test to fail on it. The test catches that failure and treats it as the pass.
+A Cypress positive control for the global `[contract]` hook defined in `tests/support/e2e/commands.ts`. A hook that never fires looks the same as a suite with no drift. This spec deliberately logs a contract-mismatch line to the page's `console.error` and requires the running test to fail on it. It catches that failure and turns it into a pass.
 
 ## Key elements
-- `describe('Contract hook')` with one test (using a `done` callback): "fails the running test when the page logs a contract mismatch".
-- `expectContractFailure(error)`: handler that asserts `error.message` contains `[contract]`, calls `done()`, and returns `false` so Cypress does not propagate the failure.
-- `cy.on('fail', ...)` and `cy.on('uncaught:exception', ...)`: both register the same handler. The page's own `setTimeout` throws, which Cypress reports as an uncaught exception rather than a failed command, so either path must lead to the same check.
-- `cy.window().then(...)`: returns a `Cypress.Promise` that calls `win.console.error('[contract] X does not match the schema')`, then resolves via `win.setTimeout(resolve, 500)`.
-- Final `cy.then(...)`: calls `done(new Error(...))` if reached, meaning the hook let the mismatch pass.
+- `describe('Contract hook')` contains one test: `fails the running test when the page logs a contract mismatch`. The test uses Mocha's `done` callback.
+- `expectContractFailure(error)` is the shared handler. It asserts that `error.message` contains `[contract]`, calls `done()`, and returns `false` so Cypress doesn't fail the test again.
+- `cy.on('fail', ...)` and `cy.on('uncaught:exception', ...)` both register the handler. The page's deferred `setTimeout` throw is reported by Cypress as an uncaught exception rather than a failed command, so both paths need to reach the same check (as in layout-checks).
+- `cy.window().then(...)` returns a `Cypress.Promise`. It calls `win.console.error('[contract] X does not match the schema')`, then resolves from `win.setTimeout(resolve, 500)`.
+- The final `cy.then(...)` calls `done(new Error('the hook let a [contract] mismatch on console.error pass'))`. It is only reached if the hook never threw, and it makes the test fail in that case.
 
 ## Relationships
-No graph neighbors. The spec exercises the global `[contract]` hook (referenced in its header comment as living in `tests/support/e2e/commands.ts`) and visits the app at `/en`. A comment also notes that the same two-path failure check is used in `layout-checks`.
+No graph neighbors, so there are no tracked dependencies on other files.
 
 ## Notes
-- The first line, `// requires-module: none`, marks the spec as needing no module.
-- Timing matters. The resolve timer is queued after the hook's own timer, so the hook's deferred throw has already run by the time the promise settles. Reaching the final `cy.then` therefore means the hook never fired.
-- The test only passes when the failure occurs. A passing run means the hook works.
+- The header comment `// requires-module: none` marks the spec as not needing any optional module.
+- The wait relies on ordering. The promise resolves from a page timer queued after the hook's own, so the hook's deferred throw has already run by the time it settles.
+- The test passes only through the `fail` or `uncaught:exception` handlers calling `done()`. Reaching the trailing `cy.then` means the hook is broken.

@@ -6,50 +6,38 @@ tags:
 type: module
 module: scripts/audit/
 files: 40
-updated: 2026-12-14T09:35:10.748249+00:00
+updated: 2026-12-15T05:44:39.274171+00:00
 ---
 
 # scripts/audit/
 
 ## Purpose
 
-`scripts/audit/` holds the repo's audit tooling. Each audit is an agent "skill" (a `SKILL.md`) that follows the shared `RULES.md`. Some audits also ship deterministic helpers that gather facts or check citations. The helpers report counts and findings and leave the verdicts to the skill. Most are report-only and are not CI gates.
+`scripts/audit/` holds the repo's codebase audits. Most are agent "skills" (`SKILL.md` files that start by pointing to `RULES.md`). Some of them have small deterministic tools that supply counts, candidate lists or citation checks. The skills make the judgments. The scripts report facts and never edit code. Most are report-only, with no CI gate. The CSS scan feeds a cross-cutting spec that does gate.
 
 ## Key parts
 
-- **Shared rules and tripwire**
-  - `RULES.md` is the file every `*/SKILL.md` begins by telling the agent to read and follow.
-  - `check-clean.ts` implements rule 6. It snapshots one or more git repos before an audit and reports anything written outside the audit's run folder afterwards.
-  - `run-check-clean.ts` is the thin `tsx` wrapper that calls `main` in `check-clean.ts`.
-- **Skill folders** — one per audit: `accessibility-manual`, `cast-honesty`, `code-shape`, `comments`, `css-invasive`, `ddd-drift`, `design-manual`, `silent-failures`, `spec-drift`, `spec-gaps`, `suite-bloat`, `test-honesty`, `ui-guidelines`, `unused-locale-keys`.
-- **code-shape**
-  - `scripts/shallow-candidates.ts` counts shallow-code facts using the TypeScript checker: small functions with few users, pure forwarders, unused optional parameters and files with few importers. It is Vue-aware.
-  - `generate-shallow-candidates.ts` is the CLI behind `npm run audit:shallow`. It writes `shallow.json`.
-  - `large-by-design.yaml` is an allowlist of files exempt from the Large Class step. It is currently empty.
-- **css-invasive**
-  - `scan.ts` is the scanner behind `npm run audit:css` and the css-invasiveness cross-cutting spec. It reads CSS with PostCSS, SFC templates with `vue/compiler-sfc`, and `src/` scripts with the TypeScript compiler.
-  - `report.ts` prints the hits as text or JSON.
-- **design-manual** (`scripts/`) is the design-review capture pipeline.
-  - Capture: `capture.ts` (`npm run audit:design:capture`) runs the module a11y sweeps in capture mode through `test:e2e:serial` and merges their rows into `manifest.json`. `capture-scope.ts` selects the specs to run. `capture-matrix.ts` decides which size and theme shots a case produces. `capture-task.ts` provides the Cypress Node tasks that stitch and tile images and record manifest rows.
-  - Image maths: `bands.ts` handles scroll steps and fixed-element bands. `stitch.ts` stitches viewport shots into a page image and cuts overlapping tiles with `pngjs`.
-  - Review: `manifest.ts` defines the manifest types. `plan-batches.ts` and `plan.ts` split a capture into reviewer batches under token and tile budgets. `check-report.ts` and `check.ts` verify a report's tile and `file:line` citations and exit non-zero on failures.
-- **tier-parity** — `tier-parity.ts` and `run-tier-parity.ts` (`npm run audit:tier-parity`) report differences outside `src/modules/` between adjacent fork tiers (empty, core, shop). `tier-parity.yaml` lists the allowed differences. The report is not a gate.
-- **test-honesty** — `eslint.candidates.config.ts` is a report-only ESLint config that lists tests whose assertions are all weak. It is run by `npm run audit:test-candidates`.
-- **ui-guidelines** — `register.yaml` maps each Web Interface Guidelines item (`wig:N`) to the check that enforces it. It also lists the rules the app deliberately does not apply.
-- **unused-locale-keys** — `scan.ts` finds locale keys that nothing reads by scanning source text. `report.ts` prints them (`npm run audit:locale-keys`).
+- **`RULES.md` and the `*/SKILL.md` files**: shared rules plus one skill per audit. The audits are accessibility-manual, cast-honesty, code-shape, comments, css-invasive, ddd-drift, design-manual, silent-failures, spec-drift, spec-gaps, suite-bloat, test-honesty, ui-guidelines and unused-locale-keys.
+- **`check-clean.ts` and `run-check-clean.ts`**: the audit "tripwire" (rule 6 of `RULES.md`). It snapshots git repos before an audit and compares them afterwards. It reports anything written outside the audit's run folder. `run-check-clean.ts` is a thin CLI wrapper, so the unit test can import `check-clean.ts` without running it.
+- **`code-shape/`**: `shallow-candidates.ts` uses the TypeScript checker to count facts that suggest shallow code. These include small functions with one or two users, pure forwarders, unused optional parameters and files with few importers. It is Vue-aware. `generate-shallow-candidates.ts` is the `npm run audit:shallow` entry point and writes `shallow.json`. `large-by-design.yaml` is an allowlist for the Large Class step, currently empty.
+- **`css-invasive/`**: `scan.ts` is the invasive-CSS scanner. It reads CSS with PostCSS, SFC templates with `vue/compiler-sfc`, and string literals in scripts with the TypeScript compiler. `report.ts` is the `npm run audit:css` CLI, which always exits 0.
+- **`design-manual/scripts/`**: the design-review pipeline. `capture.ts` (`audit:design:capture`) runs the module accessibility sweeps in capture mode. Helper modules pick the scope (`capture-scope.ts`) and the shots (`capture-matrix.ts`). They also compute scroll steps and fixed bands (`bands.ts`). `stitch.ts` and `capture-task.ts` stitch the shots and cut them into tiles. `manifest.ts` defines the manifest. `plan.ts` and `plan-batches.ts` split it into reviewer batches. `check.ts` and `check-report.ts` verify that a report's tile and `file:line` citations resolve.
+- **`tier-parity/`**: `tier-parity.ts` checks that files outside `src/modules/` are identical across the fork tiers. `tier-parity.yaml` lists the tiers and the explained exceptions. `run-tier-parity.ts` is the `audit:tier-parity` CLI. The ddd-drift audit cites it.
+- **`unused-locale-keys/`**: `scan.ts` finds locale keys that nothing reads. `report.ts` is the `audit:locale-keys` CLI.
+- **`test-honesty/eslint.candidates.config.ts`**: a report-only ESLint config that lists tests whose assertions are all weak. It runs through `npm run audit:test-candidates` and is not part of the lint gate.
+- **`ui-guidelines/register.yaml`**: maps each Web Interface Guidelines item to the check that enforces it. `tests/cross-cutting/ui-guidelines-register.spec.ts` validates every row against the repo.
 
 ## How it connects
 
-- The scripts are run through `npm run audit:*` entries, which live in the repo root.
-- `design-manual/scripts/capture.ts` shells out to `npm run test:e2e:serial`. It reuses the module accessibility sweeps rather than defining its own routes.
-- `tests/cross-cutting/ui-guidelines-register.spec.ts` validates `ui-guidelines/register.yaml` against the repo. The css-invasiveness cross-cutting spec uses `css-invasive/scan.ts` as its gate.
-- The css-invasive checks refer to `docs/understand/design-system.md`.
-- `tier-parity` inspects the files outside `src/modules/` across the fork tiers. The ddd-drift audit cites it, and the paired frontend carries a byte-identical copy of `tier-parity.ts`.
+- The repo root supplies the `npm run audit:*` scripts that launch these tools. The tools read the app source, locale JSON, `docs/understand/design-system.md` and the cross-cutting specs under `tests/`.
+- The design capture reuses the existing module accessibility sweeps and runs them through `npm run test:e2e:serial`, which ties it to the e2e tooling in `scripts/e2e/`. `scripts/` is the parent module for these tools, and some are exposed as npm scripts.
+- `tier-parity.ts` has a byte-identical copy in the paired frontend. It compares everything outside `src/modules/`.
+- The CSS and locale scans read the Vue sources under `src/`, including the UI organisms. The dependency graph also links `shared/`, `src/kernel/` and `scripts/lighthouse/`. The evidence here does not describe those relationships beyond that.
 
 ## Where to start
 
-- Read `RULES.md` first. It sets the contract every audit follows, including the tripwire in rule 6.
-- Then read `code-shape/SKILL.md` alongside `code-shape/scripts/shallow-candidates.ts`. Together they show how a skill pairs with a deterministic fact-gatherer.
+- `RULES.md`: the rules every audit skill follows, including the tripwire.
+- `code-shape/SKILL.md` with `code-shape/scripts/shallow-candidates.ts`: a complete example of a skill that makes the judgment while a script supplies the counts.
 
 ## Connected modules
 ```mermaid
@@ -60,23 +48,17 @@ flowchart LR
     m_scripts_lighthouse["scripts/lighthouse/<br/>13 files"]
     m_shared["shared/<br/>6 files"]
     m_src_kernel["src/kernel/<br/>9 files"]
-    m_src_modules_admin_key["src/modules/admin-key/<br/>13 files"]
-    m_src_modules_notes["src/modules/notes/<br/>38 files"]
-    m_src_modules_site["src/modules/site/<br/>16 files"]
     m_src_ui_organisms["src/ui/organisms/<br/>14 files"]
     m_scripts_audit --- m_scripts
     m_scripts_audit --- m_scripts_e2e
     m_scripts_audit --- m_scripts_lighthouse
     m_scripts_audit --- m_shared
     m_scripts_audit --- m_src_kernel
-    m_scripts_audit --- m_src_modules_admin_key
-    m_scripts_audit --- m_src_modules_notes
-    m_scripts_audit --- m_src_modules_site
     m_scripts_audit --- m_src_ui_organisms
     style m_scripts_audit stroke-width:3px
 ```
 
-[[target-repo_ROOT|/ (repository root)]] · [[target-repo_scripts|scripts/]] · [[target-repo_scripts_e2e|scripts/e2e/]] · [[target-repo_scripts_lighthouse|scripts/lighthouse/]] · [[target-repo_shared|shared/]] · [[target-repo_src_kernel|src/kernel/]] · [[target-repo_src_modules_admin-key|src/modules/admin-key/]] · [[target-repo_src_modules_notes|src/modules/notes/]] · [[target-repo_src_modules_site|src/modules/site/]] · [[target-repo_src_ui_organisms|src/ui/organisms/]]
+[[target-repo_ROOT|/ (repository root)]] · [[target-repo_scripts|scripts/]] · [[target-repo_scripts_e2e|scripts/e2e/]] · [[target-repo_scripts_lighthouse|scripts/lighthouse/]] · [[target-repo_shared|shared/]] · [[target-repo_src_kernel|src/kernel/]] · [[target-repo_src_ui_organisms|src/ui/organisms/]]
 
 ## Files
 - `scripts/audit/RULES.md` — Every `scripts/audit/*/SKILL.md` starts with "read this file and follow it".
@@ -112,8 +94,8 @@ flowchart LR
 - `scripts/audit/test-honesty/SKILL.md` — name: test-honesty
 - `scripts/audit/test-honesty/eslint.candidates.config.ts` — A report-only ESLint config for the `test-honesty` audit. It lists every `it`/`test` whose assertions are all weak, meaning they pass for almost any value. It is not part of the lint gate. It is run only by `npm run audit:test-candidates`. The output is a candidate list, not a verdict.
 - `scripts/audit/tier-parity/run-tier-parity.ts` — Command-line entry point for the tier-parity check, run via `npm run audit:tier-parity` from the repo root. It prints the differences between neighbouring tiers that `tier-parity.yaml` does not explain. It is a report, not a gate.
-- `scripts/audit/tier-parity/tier-parity.ts` — Report-only audit that checks the files outside `src/modules/` are identical across every fork tier, except for differences that `tier-parity.yaml` explicitly allows with a reason. It never edits a branch. It is run by `npm run audit:tier-parity` and cited by the ddd-drift audit. The paired frontend carries a byte-identical copy of this file.
-- `scripts/audit/tier-parity/tier-parity.yaml` — Configuration for the tier-parity audit, read by `tier-parity.ts`. It defines the three tiers of the codebase (empty, core, shop) and the exact file differences allowed between adjacent tiers. The rule it encodes: files outside `src/modules/` must be identical on every tier, apart from what this file lists.
+- `scripts/audit/tier-parity/tier-parity.ts` — Checks that the files outside `src/modules/` are identical across every fork tier, apart from differences that `tier-parity.yaml` names with a reason. It only reports. It never edits a branch. It runs through `npm run audit:tier-parity` and is cited by the ddd-drift audit. A byte-identical copy lives in the paired frontend.
+- `scripts/audit/tier-parity/tier-parity.yaml` — Configuration for the tier-parity audit (read by `tier-parity.ts`). It defines the three tiers of the codebase and the differences allowed between them. The rule is that files outside `src/modules/` must be identical on every tier, except for what this file lists. A path ending in `/` is a folder. Anything else is one file.
 - `scripts/audit/ui-guidelines/SKILL.md` — name: ui-guidelines
 - `scripts/audit/ui-guidelines/register.yaml` — A register of every check in the UI-guideline group: one row per rule, covering existing and new checks, plus rules the app deliberately does not apply. It maps each Web Interface Guidelines item (`wig:N`) to the mechanism that enforces it. `tests/cross-cutting/ui-guidelines-register.spec.ts` validates every row against the repo, so a renamed lint rule or a deleted spec fails there. The audit's Step 0 reads the file.
 - `scripts/audit/unused-locale-keys/SKILL.md` — name: unused-locale-keys

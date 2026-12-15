@@ -6,50 +6,46 @@ tags:
 type: module
 module: src/ui/composables/
 files: 16
-updated: 2026-12-14T09:38:01.641340+00:00
+updated: 2026-12-15T05:47:20.758866+00:00
 ---
 
 # src/ui/composables/
 
 ## Purpose
 
-`src/ui/composables/` holds the small, shared Vue composables that UI pages, forms and dialogs reuse. Each one owns a single piece of repeated UI behaviour in one place. Examples are list filtering and URL state, row-action writes, form leave-guards, dialog sizing and focus, touch sizing, upload progress and clipboard feedback.
+`src/ui/composables/` holds the Vue composables shared by the app's pages, forms and dialogs. Each one captures a single piece of UI behaviour: list filtering and URL state, row-write handling, form safety, dialog behaviour, responsive and touch sizing, and browser integration. Pages and components call them instead of repeating the logic.
 
 ## Key parts
 
 - **List pages**
-  - `use-list-search.ts`: shared "apply filters (restart at page 1)" and "clear filters" handlers.
-  - `use-list-url-state.ts`: copies the URL query into the store once on load and writes filters, page and optional page size back after searches and page changes. The store still owns the state.
+  - `use-list-search.ts`: the apply-filters (restart from page 1) and clear-filters handlers.
+  - `use-list-url-state.ts`: copies the URL query into the store on load and writes filters, page and page size back after searches and page changes. The store still owns the state.
   - `use-server-sort.ts`: binds `filters.sort` (a CSV string) to a table's `v-model:sort-by` and to a plain select. Any edit restarts from page 1.
-  - `use-any-filter-choice.ts`: converts a select's "any" value (`null`) to the store's `undefined` for an unset filter.
-  - `use-deleted-filter-options.ts`: the shared `exclude` / `include` / `only` "Deleted" choices, mirroring the API's `deleted` search filter.
-  - `use-row-actions.ts`: one pipeline for row writes (delete, restore, revoke, status move). It clears the alert, runs the write, toasts success, optionally reloads, and routes failures into the alert. A confirmed variant asks first.
-- **Forms**
-  - `use-leave-guard.ts`: confirms before in-app navigation, and uses the browser's native prompt on tab close or reload. It stays silent when the form is clean, was just saved, or the session has ended.
-  - `use-hold-while-submitting.ts`: freezes the hydration source during an in-flight save, so an optimistic-update rollback doesn't overwrite what the user typed.
-  - `use-axios-upload-progress.ts`: the app's Axios wiring for the `@guebbit/vue-toolkit` upload tracker. It exposes a 0–1 `progress` ref and `trackUpload`.
-  - `use-translation-tab-order.ts`: derives the open per-locale translation tabs, with the fallback locale first.
+  - `use-any-filter-choice.ts`: maps an "All / Any" select (`null`) to the store's `undefined` for an unset filter.
+  - `use-deleted-filter-options.ts`: shared `exclude` / `include` / `only` choices that mirror the API's `deleted` filter.
+  - `use-row-actions.ts`: one pipeline for row writes (delete, restore, revoke, status moves). It clears the list alert, runs the write, toasts the success, optionally reloads, and routes failures into the alert. A confirmed variant asks first.
+- **Form safety and editing**
+  - `use-leave-guard.ts`: asks through the confirm dialog on in-app navigation and gives the browser's native prompt on tab close or reload. It stays silent when the form is clean, was just saved, or the session ended.
+  - `use-hold-while-submitting.ts`: freezes the hydration source during an optimistic save, so a rollback can't overwrite what the user typed.
+  - `use-axios-upload-progress.ts`: the app's Axios wiring for the toolkit's upload tracker. It exposes a 0–1 `progress` ref and `trackUpload`.
+  - `use-translation-tab-order.ts`: derives the open per-locale translation tabs, fallback locale first.
 - **Dialogs and feedback**
-  - `use-fullscreen-dialog.ts`: flag that makes dialogs fullscreen on phones.
-  - `use-return-focus.ts`: restores focus to the opener for dialogs with no `activator`.
+  - `use-fullscreen-dialog.ts`: tells a dialog whether to go fullscreen on phones.
+  - `use-return-focus.ts`: returns focus to the opener for dialogs with no `activator`.
   - `use-copy-to-clipboard.ts`: copies text and toasts success or failure.
-- **Device and theme**
-  - `use-media-query.ts`: reactive `matchMedia` boolean, the single place for input-modality queries (hover, pointer).
-  - `use-touch-friendly-size.ts`: larger touch-target sizes, based on viewport width (`mobile`) and `(pointer: coarse)`.
+- **Device and browser**
+  - `use-media-query.ts`: a reactive `matchMedia` boolean, used for input modality (hover, pointer) rather than width.
+  - `use-touch-friendly-size.ts`: switches Vuetify components to 44px-class targets where a tap replaces a click.
   - `use-theme-color-meta.ts`: syncs the browser address-bar colour with the active Vuetify theme.
 
 ## How it connects
 
-- `src/infrastructure/http/`: the composables that depend on the HTTP layer are the ones that wire Axios and handle request failures. `use-axios-upload-progress.ts` is the Axios wiring for upload progress, and `use-row-actions.ts` routes write failures into the list alert.
-- `src/infrastructure/utils/`: shared utility helpers that composables here can draw on. The evidence doesn't say which composables use which helpers.
-- `scripts/lighthouse/`: the dependency graph links this module to it, but the evidence doesn't describe how. Don't assume a specific interaction.
-
-Beyond these, the composables build on Vuetify (display breakpoints, theme) and `@guebbit/vue-toolkit`, and they work with the Pinia-style stores that own list and form state.
+The composables work with the stores, Vuetify and the shared confirm dialog and toast components. Of the listed dependencies, the evidence only supports a link to the HTTP layer: `use-axios-upload-progress.ts` is the Axios wiring for upload tracking, which fits `src/infrastructure/http/`. The data doesn't show how `src/infrastructure/utils/` or `scripts/lighthouse/` are used here, so this page doesn't claim any specific relationship with them.
 
 ## Where to start
 
-- `use-list-url-state.ts` and `use-list-search.ts`: they show the pattern most list pages follow, with the store owning state and the composable handling the URL and page-1 resets.
-- `use-row-actions.ts`: the standard path for row-level writes, alerts and toasts.
+- `use-row-actions.ts`: it shows the pattern most list pages follow for write, toast and error handling.
+- `use-list-url-state.ts`, together with `use-list-search.ts`: they show how list filters, paging and the URL fit together.
 
 ## Connected modules
 ```mermaid
@@ -81,7 +77,7 @@ flowchart LR
 - `src/ui/composables/use-row-actions.ts` — Provides a single pipeline for the writes a list row offers (delete, restore, revoke, a status move). It clears the list's blocking alert, runs the write, toasts the success, optionally reloads, and routes any failure into that same alert. A confirmed variant asks the user first and does nothing on a "no".
 - `src/ui/composables/use-server-sort.ts` — A Vue composable that binds a list page's `filters.sort` (a wire CSV string, so it can live in the URL) to the two UI controls that edit it: a table's `v-model:sort-by` and a plain select. Any edit restarts the search from page 1, because the server sorts the whole result set and a later page of the old order is meaningless.
 - `src/ui/composables/use-theme-color-meta.ts` — Keeps the browser's address-bar colour in sync with the app's active Vuetify theme. `index.html` ships `theme-color` meta tags keyed to `prefers-color-scheme`, which are correct before the app boots and for the `system` theme. If a visitor forces dark on a light OS (or the reverse), the browser chrome would keep the OS colour. This composable closes that gap.
-- `src/ui/composables/use-touch-friendly-size.ts` — Centralizes touch-target sizing for the UI. Row-action buttons default to Vuetify's `small` size (28px) for desktop density, which is below the 44px a finger needs, so this module swaps to larger sizes wherever a tap replaces a mouse click. "Touch" is detected using two inputs: viewport width (`mobile`, below `sm`) for phones, and the `(pointer: coarse)` media query for touch tablets and touch laptops above that width.
+- `src/ui/composables/use-touch-friendly-size.ts` — Centralizes touch-target sizing for Vuetify components. Row-action buttons default to `small` (28px) for desktop density, which is too small for a finger. These composables switch to 44px-class sizes where a tap replaces a mouse click.
 - `src/ui/composables/use-translation-tab-order.ts` — Provides a shared Vue composable that derives which per-locale translation tabs are open, with the fallback locale placed first. Translation screens that read different per-locale records (for example `form.translations` or `drafts`) need the same ordering, so the logic lives here.
 
 ---

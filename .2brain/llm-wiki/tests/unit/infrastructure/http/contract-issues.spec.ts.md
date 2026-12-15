@@ -1,23 +1,25 @@
 ---
 source: tests/unit/infrastructure/http/contract-issues.spec.ts
-generated_at: 2026-12-14T09:03:00.727930+00:00
+generated_at: 2026-12-15T05:31:44.259764+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/contract-issues.spec.ts
 
 ## Purpose
-Unit tests for `formatContractIssues`, the function that produces the single-line format used by every `[contract]` diagnostic (response, request and SSE-frame checks). The tests pin that format so it stays grep-able and identical wherever a payload drifts from its contract.
+Unit tests for `formatContractIssues`, which produces the single-line-per-issue format used by every `[contract]` diagnostic (response, request and SSE-frame checks). Keeping one format makes the diagnostics grep-able and consistent wherever a payload drifts from its schema.
 
 ## Key elements
-- `describe('formatContractIssues')` with two cases, both feeding real Zod `safeParse` failures into the function:
-  - **Multiple issues**: a nested schema (`id: string`, `user.age: number`) given bad values yields one line per issue, indented with `  - `, using a dotted path (`id`, `user.age`) followed by the Zod message. Lines are joined with `\n`.
-  - **Root-level issue**: a failure on the value itself (`z.string().safeParse(1)`) is labelled `(root)`.
+- `describe('formatContractIssues')` contains two tests, both of which build Zod issues from a failed `safeParse`:
+  - **Dotted-path listing:** parses `{ id: 1, user: { age: 'x' } }` against `z.object({ id: z.string(), user: z.object({ age: z.number() }) })`. It expects one line per issue, joined with `\n`:
+    - `  - id: Invalid input: expected string, received number`
+    - `  - user.age: Invalid input: expected number, received string`
+  - **Root issue:** parses `1` against `z.string()`. It expects `  - (root): Invalid input: expected string, received number`, so an issue on the value itself is named `(root)`.
 
 ## Relationships
-- The dependency graph lists no neighbors for this file.
-- Imports `formatContractIssues` from `@/infrastructure/http/validate.ts` (the code under test), plus `zod` to generate issue arrays and `vitest` as the test runner.
+- No graph neighbors. The file is a standalone spec.
+- Its only code dependencies are the unit under test, `formatContractIssues` from `@/infrastructure/http/validate.ts`, plus the `zod` and `vitest` libraries.
 
 ## Notes
-- Assertions compare against exact Zod message text (e.g. `Invalid input: expected string, received number`), so a Zod upgrade that changes its wording would break these tests.
-- Line format is `  - <path>: <message>`, with two leading spaces.
+- Each line is indented with two spaces and prefixed with `- `, in the form `  - <path>: <message>`.
+- The expected messages are Zod's own wording ("Invalid input: expected X, received Y"). The tests therefore depend on the installed Zod version's message text.

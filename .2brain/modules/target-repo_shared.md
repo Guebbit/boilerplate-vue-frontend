@@ -6,38 +6,37 @@ tags:
 type: module
 module: shared/
 files: 6
-updated: 2026-12-14T09:36:18.073291+00:00
+updated: 2026-12-15T05:45:45.595950+00:00
 ---
 
 # shared/
 
 ## Purpose
 
-`shared/` holds the declarative data that the frontend shell uses for its static content and wording rules: which browser storage the shell leaves behind, which prose pages exist and in what order they are linked, and which words the interface copy must avoid. The files are plain YAML plus JSON Schemas that describe their shape. They contain no runtime logic.
+`shared/` holds the frontend shell's declarative data: small YAML rule files plus the JSON Schemas that validate them. It covers three things: which static prose pages exist and how they are ordered, which words interface copy must avoid, and which browser storage the shell itself uses.
 
 ## Key parts
 
-- **`rules/browser-storage.yaml`**: lists the cookies, `localStorage` and `sessionStorage` entries the shell itself sets, so the privacy page can show them. Backend cookies are not repeated here. They come from `contracts/cookies.yaml`, which `sync:frontend` copies from the backend. Modules add their own entries in `src/modules/<module>/browser-storage.yaml`, and the build joins all three sources.
-- **`rules/copy-terms.yaml`**: for each locale, a list of banned words and the word to use instead. It keeps UI wording consistent (device-agnostic verbs, one verb per action). Each entry has a comment giving the reason, so an editor can tell a house term from a matter of taste.
-- **`rules/static-pages.yaml`**: declares the shell's prose pages (terms, privacy, legal and similar) and the order in which they are linked in the footer and in cross-links.
-- **`rules/schemas/*.generated.schema.json`**: JSON Schemas (draft 2020-12), one per YAML file above.
-  - The browser-storage schema validates entries that record who sets each one, its kind, whether it needs consent, and its feature group.
-  - The copy-terms schema validates a mapping of two-letter language codes to lowercase term-to-term pairs.
-  - The static-pages schema requires an object containing a list of page names.
-  - The `.generated` suffix marks them as produced by tooling, so don't edit them by hand. The files don't say which tool produces them.
+- **`rules/static-pages.yaml`**: the single list of the shell's static content pages. Its order is the order in which pages are linked in the footer and cross-links. The router and navigation use it to know which pages exist.
+- **`rules/copy-terms.yaml`**: per-locale pairs of a banned word and its replacement, used to keep UI wording consistent (for example device-agnostic verbs, and one verb per action). Each entry has a comment giving the reason, so editors can tell a house term from a matter of taste.
+- **`rules/browser-storage.yaml`**: declares the cookies, `localStorage` and `sessionStorage` entries the shell itself creates, so the privacy page can list them. Backend cookies are not repeated here. They come from `contracts/cookies.yaml`, which `sync:frontend` copies from the backend. Modules add their own entries in `src/modules/<module>/browser-storage.yaml`, and the build joins all three sources.
+- **`rules/schemas/*.generated.schema.json`**: JSON Schemas (draft 2020-12), one for each of the three rule files:
+  - `browser-storage` entries record who sets the item, its kind, whether it needs consent, and its feature group.
+  - `copy-terms` maps two-letter language codes to lowercase term-to-term pairs.
+  - `static-pages` requires an object containing a list of page names.
+
+  The `.generated` suffix marks them as tool-produced, so don't edit them by hand. The static-pages schema file doesn't say what generates it.
 
 ## How it connects
 
-The dependency graph links `shared/` to `scripts/audit/` and `src/modules/admin-key/`. The evidence available here doesn't show how those links work, so this page doesn't describe them.
-
-What the file descriptions do show:
-- Modules contribute their own `browser-storage.yaml` files under `src/modules/<module>/`, and the build joins them with the shell's entries.
-- Backend cookies arrive through `contracts/cookies.yaml`, copied in by `sync:frontend`.
+- **`src/modules/admin-key/`**: this module is linked to `shared/` in the dependency graph. The browser-storage file describes a convention where each module declares its own entries in `src/modules/<module>/browser-storage.yaml`, and the build merges them with the shell's. The provided material doesn't show what `admin-key` itself declares.
+- **`scripts/audit/`**: this module is also linked to `shared/` in the dependency graph. The provided material doesn't say what the audit scripts read or check.
+- **Outside the listed dependencies**: backend cookie declarations arrive via `contracts/cookies.yaml`, copied in by `sync:frontend`. The router and navigation read the static-pages list.
 
 ## Where to start
 
-- `rules/static-pages.yaml`: the smallest file, and it shows how these declarative rule files are laid out.
-- `rules/browser-storage.yaml`: read it next for the three-source join, and for the entry fields that the generated schema in `rules/schemas/` enforces.
+- `rules/static-pages.yaml`: the shortest file, and it shows the shell's page list and the shared declarative style.
+- `rules/browser-storage.yaml`: its header comment explains how the three storage sources (shell, backend contracts, per-module files) are combined.
 
 ## Connected modules
 ```mermaid
@@ -58,7 +57,7 @@ flowchart LR
 - `shared/rules/schemas/browser-storage.generated.schema.json` — A generated JSON Schema (draft 2020-12) that validates a registry of browser storage entries (cookies, `localStorage`, `sessionStorage`). Each entry records who sets it, what kind it is, whether it needs consent, and which feature group it belongs to. The `.generated` name indicates it is produced by tooling and should not be edited by hand.
 - `shared/rules/schemas/copy-terms.generated.schema.json` — A generated JSON Schema (draft 2020-12) that validates a "copy terms" data object: a mapping of two-letter language codes to dictionaries of lowercase term-to-term string pairs. It gives a machine-checkable contract for the terminology data. The `.generated` name indicates it is produced by tooling and is not meant to be edited by hand.
 - `shared/rules/schemas/static-pages.generated.schema.json` — A JSON Schema (draft 2020-12) that validates a "static pages" data file. The file must be an object containing a list of page names. The `.generated` in the filename suggests it is produced by tooling, but the file itself does not say how or by what.
-- `shared/rules/static-pages.yaml` — Declares the shell's prose pages (static content such as terms, privacy, legal) and the order in which they are linked throughout the app, for example in the footer and in cross-links.
+- `shared/rules/static-pages.yaml` — Declares the shell's prose pages (static content pages) and the order they are linked everywhere, such as the footer and cross-links. It is the single list the router and navigation use to know which static pages exist.
 
 ---
 [[target-repo_INDEX|← target-repo index]]

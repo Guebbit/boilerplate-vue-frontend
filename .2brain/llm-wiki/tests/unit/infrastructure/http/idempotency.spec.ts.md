@@ -1,35 +1,35 @@
 ---
 source: tests/unit/infrastructure/http/idempotency.spec.ts
-generated_at: 2026-12-14T09:05:06.440753+00:00
+generated_at: 2026-12-15T05:33:00.773897+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/idempotency.spec.ts
 
 ## Purpose
-Vitest unit tests for the idempotency-key helpers in `src/infrastructure/http/idempotency.ts`. They pin down the helper's core decision: after a call settles, whether the same key is kept for a retry or a fresh one is minted. Keeping a key too long risks duplicate charges, signups or sends. Minting too eagerly risks the server rejecting a retry as a reused key on a different body.
+Vitest unit tests for the idempotency-key helpers in `src/infrastructure/http/idempotency.ts` (imported through the `@/infrastructure/http/idempotency.ts` alias). They pin down the header the helper attaches and when a key is kept across a retry versus replaced. A key kept too long risks a duplicate charge, signup or send. A key replaced too eagerly makes the server reject a retry as a reused key on a different body.
 
 ## Key elements
-- **Fixtures**: plain `{ status, errors? }` objects stand in for failures.
-  - `TRANSPORT_FAILURE` (`status: 0`)
+- **`keyOf(config)`**: test helper that reads the `IDEMPOTENCY_KEY_HEADER` value from a config's `headers`, using `!` because `withKey` always sets them.
+- **Error fixtures**:
+  - `TRANSPORT_FAILURE` (`{status: 0}`)
   - `SERVER_FAILURE` (503)
-  - `IN_FLIGHT` (409 with `IDEMPOTENCY_IN_FLIGHT`)
-  - `OUTCOME_UNKNOWN` (409 with `IDEMPOTENCY_OUTCOME_UNKNOWN`)
+  - `IN_FLIGHT` (409 with code `IDEMPOTENCY_IN_FLIGHT`)
+  - `OUTCOME_UNKNOWN` (409 with code `IDEMPOTENCY_OUTCOME_UNKNOWN`)
   - `CLIENT_FAILURE` (422)
-- **`keyOf(config)`**: reads the `IDEMPOTENCY_KEY_HEADER` value from the config that `withKey` returns. It uses a non-null assertion on `headers`.
-- **`useIdempotencyKey` tests**:
-  - A key exists before any call is made.
-  - `withKey` merges the caller's other options, such as `onUploadProgress` and custom headers, with the header.
-  - `settle(...)` keeps the **same** key after a transport failure or an `IN_FLIGHT` 409.
-  - `settle(...)` mints a **fresh** key after a success (`settle()` with no argument), a 5xx, an `OUTCOME_UNKNOWN` 409, or a 4xx.
-- **`useIdempotencyKeys` tests**: `forSubject(id)` returns the same keeper for the same subject. Subjects are independent: settling `order-1` with a transport failure keeps its key and does not affect `order-2`.
-- **`sendKeyed` tests**:
-  - It passes the call a config containing the key, and a fresh key is used on the next call after a success.
-  - After a transport failure it rethrows the original rejection and resends the same key on the next call.
+- **`describe('useIdempotencyKey')`**:
+  - A key is minted immediately.
+  - `withKey` merges the caller's other options (e.g. `onUploadProgress`, custom headers) with the key header.
+  - After `settle(...)`, the **same** key is reused following a transport failure or an `IN_FLIGHT` 409.
+  - A **fresh** key is minted after success, a 5xx, a non-in-flight 409 (`OUTCOME_UNKNOWN`) or a definitive 4xx.
+- **`describe('useIdempotencyKeys')`**: `forSubject(id)` returns the same keeper for the same subject. Subjects are isolated, so one subject's retry key does not leak into another.
+- **`describe('sendKeyed')`**:
+  - It passes the key to the call and mints a fresh one after a successful answer.
+  - After a transport failure it rethrows the original rejection, and the next call resends the same key.
 
 ## Relationships
-This file has no graph neighbors. Its only import from the codebase is the module under test, `src/infrastructure/http/idempotency.ts` (imported as `@/infrastructure/http/idempotency.ts`). That module supplies `IDEMPOTENCY_KEY_HEADER`, `sendKeyed`, `useIdempotencyKey` and `useIdempotencyKeys`. The tests also use the `AxiosRequestConfig` type from `axios`.
+It imports `IDEMPOTENCY_KEY_HEADER`, `sendKeyed`, `useIdempotencyKey` and `useIdempotencyKeys` from the module under test, and the `AxiosRequestConfig` type from `axios`. It has no graph neighbors.
 
 ## Notes
-- The retry rules follow the API contract the fixtures describe: 5xx and non-`IN_FLIGHT` 409 responses are stored or replayed by the API, so they need a new key. Only a transport failure or `IN_FLIGHT` keeps the key.
-- Rejections are plain `{ status }` objects rather than `Error`s. This is why `sendKeyed`'s transport-failure test disables the `prefer-promise-reject-errors` lint rule.
+- Failures are plain `{ status, errors? }` objects, not `Error` instances. The toolkit rejects with this shape, which `keepsIdempotencyKey` reads. An ESLint disable comment for `prefer-promise-reject-errors` covers this.
+- The API contract encoded here: a 5xx or a non-in-flight 409 is stored and replayed for the same key, so the client must send a new key. Only a transport failure or an in-flight 409 keeps the key.

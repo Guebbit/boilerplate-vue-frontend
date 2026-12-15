@@ -1,29 +1,31 @@
 ---
 source: orval.config.ts
-generated_at: 2026-12-14T07:36:55.762778+00:00
+generated_at: 2026-12-15T05:13:05.946076+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # orval.config.ts
 
 ## Purpose
-Orval configuration that generates the project's API client from `openapi.yaml`. It defines two outputs: typed axios functions plus TS types, and Zod schemas mirroring the OpenAPI models. Both land under `contracts/rest.generated/`.
+Orval configuration that generates the project's API client from `openapi.yaml`. It defines two generation targets: typed axios functions with TypeScript types (`api`), and Zod schemas for each OpenAPI model (`zodSchemas`). It also holds a small transformer that fixes up the names of generated functions for operations that accept both JSON and multipart bodies.
 
 ## Key elements
-- **`contentTypeOperationNames`**: Orval transformer applied to the `api` output. It handles operations that accept the same payload as JSON or multipart. With `splitByContentType`, Orval names the split functions with a `WithJson` or `WithFormData` suffix. This transformer strips the `WithJson` suffix, so JSON call sites keep the plain name, and renames the `WithFormData` suffix to `WithMultipart`. Operations with a single content type are returned unchanged.
-- **Default export (`defineConfig`)** with two targets:
-  - **`api`**: input `./openapi.yaml`, `mode: 'single'`, single-file output in `contracts/rest.generated` (`index.ts`). `client` is left at Orval's default (`axios-functions`). The mutator is `orvalMutator` from `./src/infrastructure/http/index.ts`. `splitByContentType: true` is set, with `contentTypeOperationNames` as the transformer.
-  - **`zodSchemas`**: input `./openapi.yaml`, `mode: 'single'`, single-file output in `contracts/rest.generated` (`schemas.zod.ts`), `client: 'zod'`. All `strict` flags are on (`response`, `body`, `query`, `param`, `header`).
+- **Default export (`defineConfig`)** with two outputs:
+  - **`api`**: `mode: 'single'`, written to the `contracts/rest.generated` directory as `index.ts`. It uses orval's default `axios-functions` client (plain top-level functions, no factory). Every call goes through the `orvalMutator` mutator from `src/infrastructure/http/index.ts`. The mutator's second `options` parameter means each generated function accepts an `options?` argument that is forwarded to axios. The image uploads use this to pass `onUploadProgress`. It also sets `splitByContentType: true` and `transformer: contentTypeOperationNames`.
+  - **`zodSchemas`**: `client: 'zod'`, written to the `contracts/rest.generated` directory as `schemas.zod.ts`. It sets `override.zod.strict` to `true` for response, body, query, param and header, so Zod emits `zod.strictObject` and rejects undeclared keys instead of stripping them.
+- **`contentTypeOperationNames(verb)`**: an orval transformer applied to the `api` output.
+  - `splitByContentType` generates one function per content type, with a suffix on the operation name for each type.
+  - For `application/json` bodies, the transformer strips a trailing `WithJson` suffix, so existing JSON call sites keep their plain names.
+  - For `multipart/form-data` bodies, it renames a trailing `WithFormData` to `WithMultipart`.
+  - Any other verb is returned unchanged.
 
 ## Relationships
-No graph neighbors; this file has no tracked dependencies on other files. It refers to some paths only as configuration strings, and Orval reads them when it runs:
-- `./openapi.yaml`: the input spec for both outputs.
-- `./src/infrastructure/http/index.ts`: supplies `orvalMutator`, which handles HTTP for every generated function, including auth headers and token refresh.
-- `contracts/rest.generated/`: the output directory. Zod schemas are imported via `@api/schemas`.
+- No dependency-graph neighbors are listed, so this file has no tracked links to other files in the graph.
+- It imports `defineConfig` from the `orval` package and the `GeneratorVerbOptions` type from `@orval/core`.
+- By configuration only, it reads `openapi.yaml` as input for both outputs, writes generated code under `contracts/rest.generated`, and points the `api` output at `orvalMutator` in `src/infrastructure/http/index.ts`.
 
 ## Notes
-- The generated files are never hand-edited. The Zod schemas must stay in sync with the spec.
-- `orvalMutator` takes a second `options` parameter. Every generated function therefore exposes an `options?` argument forwarded to axios, which is how image uploads pass `onUploadProgress`.
-- Orval generates FormData encoding only for operations with a single request content type. With two content types it passes the body straight to the mutator. `splitByContentType` works around this for the eight operations that accept JSON or multipart, such as the account, user and product create, replace and update operations.
-- `strict` makes Orval emit `zod.strictObject`, so undeclared keys are rejected instead of stripped. This is deliberate. Every object schema in the spec is `additionalProperties: false`, and the free-form maps (`ErrorItem.details` and the audit `metadata` map) generate as `zod.record` and are unaffected. If a schema needs to accept unknown keys, model it as a free-form map in the spec. Do not turn `strict` off.
-- There is deliberately no `mocks` block. Dev and e2e run against the paired backend's demo profile instead of MSW stubs. If a render-only mode is ever needed, the comment suggests `mode: 'split'` plus `mock: true`.
+- **Why the split exists:** orval only emits FormData encoding for operations with a single request content type. With two content types, it passes the body straight to the mutator and generates no encoding. The comments say this affects eight operations that take an optional image: replace/update account, create/replace/update user, and create/replace/update product.
+- **No mocks:** there is deliberately no `mocks` block. Dev and e2e run against the paired backend's demo profile instead. The file comments suggest `mode: 'split'` plus `mock: true` if a backend-less mode is ever needed.
+- **Zod strictness is intentional:** the comments say all 92 object schemas in the spec are `additionalProperties: false`. The free-form maps (`ErrorItem.details` and the audit `metadata`) generate as `zod.record` and are not affected. If a schema needs to accept unknown keys, model it as a free-form map in the spec, and do not turn `strict` off.
+- The generated files are meant to stay in sync with the spec, so they should not be hand-written. Schemas are imported via `@api/schemas`.

@@ -1,36 +1,40 @@
 ---
 source: tests/unit/infrastructure/utils/errors.spec.ts
-generated_at: 2026-12-14T09:08:35.787694+00:00
+generated_at: 2026-12-15T05:35:26.656831+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/errors.spec.ts
 
 ## Purpose
-Vitest unit tests for the error helpers in `src/infrastructure/utils/errors.ts` (imported as `@/infrastructure/utils/errors.ts`). They cover how errors become user-facing messages, how HTTP/transport failures are classified, and how "absence" is told apart from a real failure.
+Vitest unit tests for the error helpers in `src/infrastructure/utils/errors.ts` (imported as `@/infrastructure/utils/errors.ts`). They cover how errors become user-facing messages and how API/HTTP failures are classified (transport failure, gateway failure, unknown outcome, precondition failed, absence).
 
 ## Key elements
-- **`notifyErrorMessages` suite**
-  - Passes a string, an `Error` message, or an error-like `message` to the `addMessage` callback.
-  - Falls back to the `api-errors.unknown` entry of the English locale for every other shape: unrecognized values, empty strings, empty `Error` messages, empty or non-string `message`, and `null` (which must not throw).
-  - Reports the *original* value, not the derived message, to the observability store's `captureException`, including on the fallback path.
-- **`isTransportFailure`**: true when there is no usable numeric `status` (undefined, null, strings, a missing or non-numeric status). It is also true for `status: 0`, which the HTTP interceptor's `onResponseReject` writes for offline, timeout, CORS and cancel. False for answered statuses such as 400, 401, 404, 422, 500 and 503.
-- **`isOutcomeUnknown`**: true only for a 409 carrying the error code `IDEMPOTENCY_OUTCOME_UNKNOWN`. False for other 409 codes, a 500, a 409 with no errors, `status: 0`, and no envelope.
-- **`hasErrorCode`**: true if any entry in `errors[]` matches any of the given codes. False when `errors` is absent or not a list, an entry has no `code`, or the error is a transport failure.
-- **`isGatewayFailure`**: true for 502, 504 and 503 answers that lack the API's occurrence `instance` id (the API did not write them). False for a 500 carrying `instance`, a 4xx, `status: 0`, and undefined.
-- **`absentIs`**: true only when `status` matches one of the statuses the caller names. It rejects unnamed statuses, every transport-failure shape, and calls that name no status.
-- **`rethrowUnlessAbsent`**: returns quietly for a named absence status. Otherwise it rethrows the original, unchanged value, including transport failures.
-- **`isPreconditionFailed`**: tested for a 412 answer (true) and other 4xx statuses. `isRetryableFailure` is imported, but its tests are not in the visible portion of the file.
+- **Setup**: `beforeAll(() => loadLocale('en'))` loads the English dictionary. The fallback message is translated copy, so without it assertions would compare against a raw key. Expected text comes from `enMessages['api-errors'].unknown`, taken from the English locale JSON.
+- **Observability mock**: `vi.mock` replaces `useObservabilityStore` from the observability store module (`src/infrastructure/observability/store.ts`) with a stub whose `captureException` is `captureExceptionMock`. The real one is a no-op until Faro connects, so reporting assertions would otherwise pass vacuously. A fresh Pinia is set up in `beforeEach`.
+- **`notifyErrorMessages`**: Passes the message through for strings, `Error` instances and `{ message }` objects. It falls back to the generic message for:
+  - unrecognized values such as `42`;
+  - empty strings and empty messages;
+  - non-string `message` properties;
+  - `null`, which must not throw.
+
+  It also checks that the original error value, not the derived message, is sent to `captureException`, including on the fallback path.
+- **`isTransportFailure`**: True when there is no answer. That covers `undefined`, `null`, strings, numbers, envelopes without a numeric `status`, and `status: 0`. False for answered statuses (400, 401, 404, 422, 500, 503).
+- **`isOutcomeUnknown`**: True only for a 409 whose `errors` include `IDEMPOTENCY_OUTCOME_UNKNOWN`. False for other 409 codes, a 500, a 409 with no errors, `status: 0` and `undefined`.
+- **`hasErrorCode`**: Matches any of the given codes among `errors[].code`. False when `errors` is missing, not a list, or has no `code`, and for lost connections or `undefined`.
+- **`isGatewayFailure`**: True for 502, 503 and 504 envelopes with no occurrence id (`instance`), meaning the API did not write them. False for a 500 carrying `instance`, a 4xx, `status: 0` and `undefined`.
+- **`absentIs(error, ...statuses)`**: True only when the error's status is one of the named statuses. It is false for transport failures and when no status is named.
+- **`rethrowUnlessAbsent(error, ...statuses)`**: Returns quietly for the named statuses. Otherwise it rethrows the original value unchanged, including transport failures.
+- **`isPreconditionFailed`**: Tests that 412 is true. The visible part of the file also checks other 4xx statuses such as 409 and 422, but the file is truncated there.
+- `isRetryableFailure` is imported, but its tests are not in the visible part of the file.
 
 ## Relationships
-- This file has no dependency-graph neighbors; the links below are import and mock references only.
-- Imports the helpers under test from the errors utility module.
-- Mocks `useObservabilityStore` from the observability store module with a `captureException` spy. The real implementation is a deliberate no-op until Faro connects, so unmocked assertions would pass vacuously.
-- Uses `loadLocale` from `@/i18n` and the English locale JSON so the fallback text is the translated copy rather than a raw key.
-- Uses Pinia (`createPinia`/`setActivePinia`) in the `notifyErrorMessages` suite, reset in `beforeEach`.
+- This file has no graph neighbors. It is a standalone spec that exercises the errors utility module through its imports.
+- It imports `loadLocale` from `@/i18n`, the English locale JSON, `pinia` and `vitest`.
 
 ## Notes
-- `beforeAll(() => loadLocale('en'))` is required. Without it, fallback assertions would compare against raw keys.
-- Each falsy-message shape has its own test, because the individual `&& error` / `&& error.message` guards are easy to drop unnoticed.
-- The classifier comments say the browser must not re-report what the server already answered, since both repos write into one Umami website. "No answer at all" is the only case the client owns.
-- `absentIs` must never treat a dropped connection as absence, or an outage would render as an empty state. `rethrowUnlessAbsent` is asserted as carefully as the absence case for the same reason.
+- The comments say both repos write to one Umami website. The server already records any answered failure, so the browser must treat only "no answer at all" as its own, to avoid double-counting.
+- A comment says the HTTP interceptor's `onResponseReject` writes `status: 0` for offline, timeout, CORS and cancel cases.
+- A dropped connection must never read as absence. Otherwise an outage would render as an empty state, and `rethrowUnlessAbsent` is asserted as carefully as the absence case.
+- Separate test cases cover each falsy message shape, because each guard (`&& error`, `&& error.message`) is easy to drop unnoticed.
+- `it.each` tables carry most of the coverage.

@@ -1,26 +1,27 @@
 ---
 source: tests/cross-cutting/pinned-browser-image.spec.ts
-generated_at: 2026-12-14T08:41:31.073730+00:00
+generated_at: 2026-12-15T05:24:19.500694+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/pinned-browser-image.spec.ts
 
 ## Purpose
-A Vitest guard that keeps every GitHub Actions workflow measuring a browser on the same pinned `cypress/included` container image (tag and digest). This way a timing or pixel change can't come from a silent Chrome upgrade, and bumping the image in one workflow without the others fails the test.
+A Vitest guard test that keeps every GitHub Actions workflow measuring a browser on the same pinned `cypress/included` container image (tag and digest). This ensures a timing or pixel change can't come from a silent Chrome upgrade, and it fails if one workflow is bumped while another is left behind.
 
 ## Key elements
-- `WORKFLOWS`: absolute path to the repository's GitHub workflows folder, resolved from `__dirname` (`../../.github/workflows`).
-- `pinnedImages(workflow)`: returns every `image: cypress/included:…` value found in a workflow's text, using a regex over the raw text. It does not parse the YAML.
-- `describe('the pinned browser image')`: reads every `.yml` file in the workflows folder and collects all pinned images into one list. Three tests run on that list:
-  - The list has at least 3 entries, so the other checks can't pass vacuously.
-  - Each image matches `:<major>.<minor>.<patch>@sha256:<64 hex chars>`, so it carries both a version tag and a digest.
-  - The set of distinct image strings has size 1, so every workflow uses the identical image.
+- `WORKFLOWS`: absolute path to the repository's workflows folder, resolved from `__dirname` with `../../.github/workflows`.
+- `pinnedImages(workflow)`: returns every value from `image: cypress/included:…` lines in a workflow's text, found with a regex.
+- `images`: the pinned images gathered from every `.yml` file in the workflows folder.
+- Three tests in `describe('the pinned browser image')`:
+  - The images list has at least 3 entries, so the check isn't vacuous.
+  - Every image matches `:<major>.<minor>.<patch>@sha256:<64 hex chars>`, so it pins both a version tag and a digest.
+  - The set of images has exactly one distinct value, so all workflows use the same image.
 
 ## Relationships
-No graph neighbors. It reads the workflow files from disk at test time and imports only `vitest`, `node:fs` and `node:path`.
+No dependency-graph neighbors. It reads the workflow YAML files from disk at test time and imports only `vitest`, `node:fs` and `node:path`.
 
 ## Notes
-- Only files ending in `.yml` are scanned. A workflow named `.yaml` would be ignored.
-- Only the `cypress/included` image is matched. Pinning a different browser image would not be checked.
-- The minimum count of 3 is hard-coded. If workflows are consolidated so fewer than 3 reference the image, the first test fails.
+- Only `.yml` files are scanned. A workflow named `.yaml` would be ignored.
+- Only lines of the form `image: cypress/included:…` are detected. Other image names or reference styles aren't checked.
+- The "at least 3" threshold means the test fails if fewer than three references exist, for example after workflows are consolidated, so it needs updating then.

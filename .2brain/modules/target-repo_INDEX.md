@@ -62,9 +62,6 @@ flowchart LR
     m_scripts_audit --- m_scripts_lighthouse
     m_scripts_audit --- m_shared
     m_scripts_audit --- m_src_kernel
-    m_scripts_audit --- m_src_modules_admin_key
-    m_scripts_audit --- m_src_modules_notes
-    m_scripts_audit --- m_src_modules_site
     m_scripts_audit --- m_src_ui_organisms
     m_scripts_contracts --- m_scripts_lighthouse
     m_scripts_docs --- m_scripts_eslint
@@ -103,7 +100,7 @@ flowchart LR
 - [[target-repo_docs_reference|docs/reference/]] — 15 files, 4 connected modules
 - [[target-repo_docs_understand|docs/understand/]] — 31 files, 1 connected module
 - [[target-repo_scripts|scripts/]] — 14 files, 10 connected modules
-- [[target-repo_scripts_audit|scripts/audit/]] — 40 files, 10 connected modules
+- [[target-repo_scripts_audit|scripts/audit/]] — 40 files, 7 connected modules
 - [[target-repo_scripts_contracts|scripts/contracts/]] — 15 files, 3 connected modules
 - [[target-repo_scripts_docs|scripts/docs/]] — 4 files, 5 connected modules
 - [[target-repo_scripts_e2e|scripts/e2e/]] — 33 files, 7 connected modules
@@ -119,9 +116,9 @@ flowchart LR
 - [[target-repo_src_infrastructure_http|src/infrastructure/http/]] — 19 files, 5 connected modules
 - [[target-repo_src_infrastructure_utils|src/infrastructure/utils/]] — 20 files, 13 connected modules
 - [[target-repo_src_kernel|src/kernel/]] — 9 files, 5 connected modules
-- [[target-repo_src_modules_admin-key|src/modules/admin-key/]] — 13 files, 4 connected modules
-- [[target-repo_src_modules_notes|src/modules/notes/]] — 38 files, 5 connected modules
-- [[target-repo_src_modules_site|src/modules/site/]] — 16 files, 2 connected modules
+- [[target-repo_src_modules_admin-key|src/modules/admin-key/]] — 13 files, 3 connected modules
+- [[target-repo_src_modules_notes|src/modules/notes/]] — 38 files, 4 connected modules
+- [[target-repo_src_modules_site|src/modules/site/]] — 16 files, 1 connected module
 - [[target-repo_src_ui_composables|src/ui/composables/]] — 16 files, 3 connected modules
 - [[target-repo_src_ui_molecules|src/ui/molecules/]] — 20 files, 0 connected modules
 - [[target-repo_src_ui_organisms|src/ui/organisms/]] — 14 files, 3 connected modules

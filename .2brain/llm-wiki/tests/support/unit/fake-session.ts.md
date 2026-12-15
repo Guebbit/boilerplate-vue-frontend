@@ -1,27 +1,27 @@
 ---
 source: tests/support/unit/fake-session.ts
-generated_at: 2026-12-14T08:51:56.560435+00:00
+generated_at: 2026-12-15T05:26:26.450253+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/unit/fake-session.ts
 
 ## Purpose
-Lets unit tests sign in and out without depending on the module that owns the real sign-in. The core's `isAuth` is `hasSession && viewer`, and `hasSession` defers to whichever `SessionCredential` is registered. A spec outside `account` therefore registers a fake credential instead of writing a token into a store it doesn't otherwise use.
+Lets unit tests sign in and out without depending on the module that owns the real sign-in. The core's `isAuth` is `hasSession && viewer`, and `hasSession` answers to whichever `SessionCredential` is registered. A spec outside `account` therefore registers a fake credential instead of writing a token into a store it doesn't depend on. The file imports only `@/infrastructure/session`, which imports no `@api`. This lets the setup file import it while a spec's hoisted `vi.mock('@api')` can still bind.
 
 ## Key elements
-- `FAKE_CREDENTIAL` (private): a `SessionCredential` that always reports a session (`hasSession: () => true`). Its other members are no-ops, except that `onUnauthorized` rejects with the error it receives.
-- `wireSessionCredential(credential?)`: registers the credential that `wireModulesIntoCore` produced for the current spec file, and stores it as the baseline to restore.
-- `restoreWiredCredential()`: re-registers the stored baseline credential. If the file never wired one, it registers none.
-- `signInForTest(overrides?)`: registers `FAKE_CREDENTIAL` merged with optional partial overrides. Use the overrides when a spec asserts that the shell delegates to the credential, for example the bearer header or a 401.
-- `signOutForTest()`: registers no credential and calls `useSessionStore().setViewer()` with no argument. This clears the viewer and its rules.
+- `FAKE_CREDENTIAL` (private): a `SessionCredential` that holds a session and does nothing else. `hasSession` returns `true`, `authorize`, `restore` and `noteActivity` are no-ops, and `onUnauthorized` rejects with the error it receives.
+- `wireSessionCredential(credential?)`: registers the credential that the enabled modules declared, or none, and remembers it as the file's wired credential.
+- `restoreWiredCredential()`: re-registers the remembered credential. It runs after each test so one test's sign-in or sign-out never reaches the next. A file that never wired restores `undefined`.
+- `signInForTest(overrides?)`: registers `FAKE_CREDENTIAL` merged with the `Partial<SessionCredential>` overrides. Use overrides when a spec asserts that the shell delegates to the credential (the bearer header, a 401). It does not set the viewer, which is left to the spec.
+- `signOutForTest()`: registers no credential and calls `useSessionStore().setViewer()` with no argument, so the viewer and its rules are forgotten.
 
 ## Relationships
-- `tests/support/unit/setup.ts` imports this file, and `wire-modules.ts` is the natural caller of `wireSessionCredential`. Per the doc comment, `wireModulesIntoCore` registers the credential, and the file's reset after each test puts it back through `restoreWiredCredential`.
-- Specs such as `forget-viewer-queries.spec.ts`, `layout-default.spec.ts`, `session.spec.ts`, `history-link.spec.ts` and `note-target-links.spec.ts` are the likely consumers of `signInForTest` and `signOutForTest`. `session.spec.ts` would use the overrides to check how the session shell delegates to the credential.
+- `tests/support/unit/setup.ts` and `tests/support/unit/wire-modules.ts` are the support-layer neighbors. The module doc says the setup file imports this one, and `wireSessionCredential` and `restoreWiredCredential` are the hooks for the wiring and per-test reset, with `wireModulesIntoCore` named as the caller that registers the credential.
+- `src/modules/notes/tests/note-target-links.spec.ts`, `tests/unit/app/forget-viewer-queries.spec.ts`, `tests/unit/app/layout-default.spec.ts` and `tests/unit/kernel/history-link.spec.ts` are specs in the dependency graph. The file's purpose suggests they use `signInForTest` and `signOutForTest` for session state, but the file content doesn't confirm which helper each one calls.
+- `tests/unit/infrastructure/session.spec.ts` covers the infrastructure session code this file builds on, and `signInForTest` overrides suit it for delegation assertions.
 
 ## Notes
-- The file deliberately imports no `@api`, directly or transitively. It depends only on `@/infrastructure/session.ts` (`registerSessionCredential`, `useSessionStore`, `SessionCredential`). The setup file imports this one, so a spec's hoisted `vi.mock('@api')` can still bind.
-- `signInForTest` does not set a viewer. The spec must set one itself.
-- Sign-out is two steps, clearing the credential and clearing the viewer, and `signOutForTest` does both.
-- The wired credential is module-level state. It is per spec file, and it survives each test's sign-in and sign-out.
+- Sign-in and sign-out here cover only what the core can see: the credential, plus the viewer being cleared on sign-out. Sign-in leaves setting the viewer to the spec.
+- The file builds on `registerSessionCredential`, `useSessionStore` and the `SessionCredential` type from `@/infrastructure/session.ts`.
+- Keep the imports free of `@api`. Adding one would break the hoisted `vi.mock('@api')` binding in specs.

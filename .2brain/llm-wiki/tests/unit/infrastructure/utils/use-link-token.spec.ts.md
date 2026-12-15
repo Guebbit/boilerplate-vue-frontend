@@ -1,34 +1,35 @@
 ---
 source: tests/unit/infrastructure/utils/use-link-token.spec.ts
-generated_at: 2026-12-14T09:11:20.484839+00:00
+source_sha256: 7798bae49deaf400252b8405236f2ea308d5ab62e92298107eddad63236dc55c
+context_sha256: 159984057f9844fca37dbd6aaf7afaabc64d951a6c022b5635045f60decf94c8
+generated_at: 2026-12-15T05:37:01.764834+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/use-link-token.spec.ts
 
 ## Purpose
-Vitest unit spec for the helpers in `src/infrastructure/utils/use-link-token.ts`. It covers how a one-time token carried in a mailed link's URL fragment (e.g. `#token=...`) is read, how that fragment is told apart from an ordinary in-page anchor, and that the cleanup removes the fragment from the URL without adding a history entry.
+Unit tests for the helpers in `src/infrastructure/utils/use-link-token.ts`. That module handles the one-time token that mailed links (e.g. password reset confirmation) carry in the URL fragment. The tests cover how the token is read, how a key/value fragment is told apart from a real in-page anchor, and that cleanup removes the fragment without adding a history entry.
 
 ## Key elements
-- `noRender`: a render function returning `null`, so the probe component only needs `setup` to run.
-- `routeWith(hash)`: builds a stub `RouteLocationNormalizedLoaded` with path `/en/password-reset/confirm` and the given hash.
-- `describe('readLinkToken')`:
-  - Reads the value from `#token=abc123`.
-  - Percent-decodes it, so `#token=a%2Fb%26c%3Dd` becomes `a/b&c=d`.
-  - Returns `''` for an empty hash or a fragment with no token (`#section`).
-- `describe('isAnchorHash')`:
-  - `#details` returns true.
-  - `#token=abc` and `''` return false.
-- `describe('useLinkTokenCleanup')`:
-  - Mounts a `defineComponent` probe that calls `useLinkTokenCleanup(route, router)` in `setup`.
-  - Asserts `router.replace` is not called before mount.
+- **`noRender`**: render function that returns `null`. The probe component only needs `setup` to run.
+- **`routeWith(hash)`**: builds a stub `RouteLocationNormalizedLoaded` with path `/en/password-reset/confirm` and the given `hash`.
+- **`describe('readLinkToken')`**:
+  - `#token=abc123` returns `abc123`.
+  - Percent-encoded values are decoded: `#token=a%2Fb%26c%3Dd` returns `a/b&c=d`.
+  - An empty hash, or a fragment with no token (`#section`), returns `''`.
+- **`describe('isAnchorHash')`**:
+  - `#details` returns `true`.
+  - `#token=abc` and `''` return `false`.
+- **`describe('useLinkTokenCleanup')`**:
+  - Mounts a `Probe` component (built with `defineComponent` and `mount` from `@vue/test-utils`) whose `setup` calls `useLinkTokenCleanup(route, router)`.
+  - Asserts that `router.replace` is not called before mount.
   - Asserts that after mount it is called with `{ path: '/en/password-reset/confirm', hash: '' }`.
 
 ## Relationships
-- `tests/support/stub.ts`: supplies `asStub`, which casts partial objects to `RouteLocationNormalizedLoaded` and `Router` (the latter with only a mocked `replace`).
-- Tests the exports `isAnchorHash`, `readLinkToken` and `useLinkTokenCleanup` from `src/infrastructure/utils/use-link-token.ts`, which is imported through the `@/` alias.
-- Uses `mount` from `@vue/test-utils` to run the composable inside a component lifecycle.
+- Imports `asStub` from `tests/support/stub.ts` to build partial `RouteLocationNormalizedLoaded` and `Router` objects. The `Router` stub has only a `replace` mock that resolves to `undefined`.
 
 ## Notes
-- "No new history entry" is checked indirectly: the test asserts that `router.replace` (not `push`) is called with the route's own path and an empty hash.
-- The cleanup is expected to run on mount, not at call time, so the test checks `replace` has not been called before `mount(Probe)`.
+- Cleanup is checked with `router.replace`, not `push`. This is how the "no new history entry" requirement is verified.
+- The route and router are partial stubs. They carry only the fields the helpers read (`path`, `hash`, `replace`).
+- `useLinkTokenCleanup` is a composable, so the test calls it inside a mounted component's `setup`. The call happens on mount, not at `setup` time.

@@ -6,55 +6,46 @@ tags:
 type: module
 module: scripts/contracts/
 files: 15
-updated: 2026-12-14T09:35:21.111784+00:00
+updated: 2026-12-15T05:44:48.841902+00:00
 ---
 
 # scripts/contracts/
 
 ## Purpose
 
-`scripts/contracts/` holds the code generators that turn the repo's contract documents (`openapi.yaml`, `asyncapi.yaml`, `authorization-keys.generated.yaml`, and the frontend-owned `shared/rules/` YAML files) into committed or gitignored TypeScript. The point is to keep the frontend and backend working from one written source. Each generator can run with `--check` or an equivalent mode, so CI can fail on stale generated files.
+`scripts/contracts/` holds the code generators that turn the repo's contract documents (the bundled `openapi.yaml`, `asyncapi.yaml`, `authorization-keys.generated.yaml`, and the frontend-owned `shared/rules/` YAML files) into committed or gitignored TypeScript. Generated output is typed constants, unions, route tables and JSON Schemas. Each generator supports a `--check` mode so CI can detect stale generated files. Several scripts are shared with a paired backend repo, which reads the same contract documents.
 
 ## Key parts
 
 - **OpenAPI-derived generators**
-  - `generate-error-codes.ts` emits the `ERROR_CODES` constants and the `ErrorCode` union from `x-error-codes`.
-  - `generate-route-table.ts` emits a route table with one row per operation that has an `operationId`. Schema names stay plain strings so the table can be used before the zod chunk loads.
-  - `generate-operation-modules.ts` emits `OPERATION_MODULES`, which maps each `@api` function to its owning module, from the `x-module` stamps.
-  - `generate-upload-types.ts` emits the list of accepted upload media types.
-- **AsyncAPI**
-  - `generate-asyncapi-types.ts` emits the realtime types: payload interfaces, channel constants, and SSE event maps. It also emits a map of JSON Schemas with every `$ref` inlined, which the SSE client passes to Zod's `fromJSONSchema` to validate frames at runtime.
+  - `generate-error-codes.ts` emits `ERROR_CODES` and the `ErrorCode` union from `x-error-codes`.
+  - `generate-operation-modules.ts` emits `OPERATION_MODULES`, mapping each `@api` function to its owning module via `x-module` stamps.
+  - `generate-route-table.ts` writes one route row per operation with an `operationId`. It keeps schema names as plain strings so the table doesn't pull in the large zod chunk.
+  - `generate-upload-types.ts` lists the accepted upload media types.
+- **`generate-asyncapi-types.ts`**: builds realtime contract types from `asyncapi.yaml`. It emits payload interfaces, channel constants, SSE event maps, and per-payload JSON Schemas with `$ref`s inlined. The SSE client validates frames against these schemas at runtime with Zod's `fromJSONSchema`.
 - **Permission vocabulary**
-  - `generate-permission-vocabulary.ts` is the CLI that does the file I/O.
-  - `permission-vocabulary-render.ts` is the pure half. It parses and validates the YAML and renders the TypeScript for actions, subjects, rule ids, set names, scopes, step-up tiers and subject-to-action pairs.
-- **Shared rules** (`generate-shared-rules.ts` and `shared-rules/`)
-  - `rules.ts` is the registry. Each rule gets a Zod schema and a `SHARED_RULES` row.
-  - `render.ts` and `generate-spec.ts` render the generated `as const` TypeScript. `render.ts` is pure, and `generate-spec.ts` is types only.
-  - `browser-storage.ts` builds the privacy page's browser-storage inventory from backend cookies, shell rows and module rows.
-  - `generate-shared-rules.ts` runs all of it and also writes a JSON Schema per rule into `shared/rules/schemas/`, so other frontends can validate the YAML without Zod.
-- **Module registry**
-  - `generate-module-registry.ts` generates `src/modules.ts` from the folders under `src/modules`. It runs behind `npm run gen:module-registry`.
-- **Shared plumbing**
-  - `generated-file.ts` is the write-or-verify step that every generator ends with.
-- **Post-processing**
-  - `strip-schema-descriptions.ts` removes `.describe(...)` calls from the orval-generated Zod schemas. It runs as the last step of `gen:api`, so the roughly 1,700 description strings don't ship in the runtime bundle.
-
-Several scripts are kept identical in a paired backend repo (`generated-file.ts`, `generate-error-codes.ts` and `permission-vocabulary-render.ts`, among others). `generate-asyncapi-types.ts` started as one of these but has since diverged.
+  - `generate-permission-vocabulary.ts` is the CLI.
+  - `permission-vocabulary-render.ts` is the pure renderer. It validates the closed lists and has no filesystem access, so tests can call it directly.
+- **Shared rules** (`generate-shared-rules.ts` plus `shared-rules/`)
+  - `rules.ts` declares a Zod schema and generation spec for each rules file, as one row each in `SHARED_RULES`.
+  - `generate-spec.ts` defines the spec types, which match the backend's generator.
+  - `render.ts` is the pure renderer that turns a parsed document plus a spec into TypeScript, before Prettier.
+  - `browser-storage.ts` merges cookie, shell and module rows into the privacy-page storage inventory.
+  - `generate-shared-rules.ts` also writes JSON Schemas into `shared/rules/schemas/`, so other frontends can validate the YAML without Zod.
+- **`generate-module-registry.ts`**: generates `src/modules.ts` from the folders under `src/modules` (`npm run gen:module-registry`).
+- **`strip-schema-descriptions.ts`**: removes `.describe(...)` calls from the orval-generated Zod schemas. It runs as the last step of `gen:api`, keeping about 1,700 description strings out of the runtime bundle.
+- **`generated-file.ts`**: the shared write-or-verify step that every generator ends with. It writes the file normally and compares it with the file on disk under `--check`.
 
 ## How it connects
 
-- **Repository root:** the generators read the root-level `openapi.yaml`, `asyncapi.yaml` and `authorization-keys.generated.yaml`. They write generated files into `src/` and `shared/rules/schemas/`. `generate-module-registry.ts` reads the folders under `src/modules` and writes `src/modules.ts`.
-- **Consumers of the output:**
-  - `src/infrastructure/http/response-schema-map.ts` and each module's `response-schemas.ts` use the route table.
-  - The module-coupling cross-cutting spec uses `OPERATION_MODULES`.
-  - The SSE client uses the AsyncAPI schema map.
-- **`scripts/`:** this directory is a subfolder of the wider scripts area, and it is invoked through npm scripts such as `gen:module-registry` and `gen:api`.
-- **`scripts/lighthouse/`:** a sibling under `scripts/`. The evidence doesn't show any direct code dependency between the two.
+- Scripts read contract files at the repository root (`openapi.yaml`, `asyncapi.yaml`, `authorization-keys.generated.yaml`) and the `shared/rules/` YAML. They write into `src/` and `shared/rules/schemas/`. Examples are `src/modules.ts` and the inputs to `src/infrastructure/http/response-schema-map.ts`.
+- It sits under `scripts/` alongside sibling tooling such as `scripts/lighthouse/`. The evidence shows no direct code dependency between them.
+- Several files are shared with, or mirror, the paired backend repo. These are `generated-file.ts`, `generate-error-codes.ts`, `permission-vocabulary-render.ts`, `generate-spec.ts` and a copy of `generate-upload-types.ts`. `generate-asyncapi-types.ts` started as a shared script but has since diverged.
 
 ## Where to start
 
-- `generated-file.ts`: a short file that shows the write-or-`--check` pattern every generator follows.
-- `generate-route-table.ts` or `generate-error-codes.ts`: a typical single-purpose generator that reads `openapi.yaml` and emits TypeScript. After those, look at `shared-rules/rules.ts` if you need to add a shared rule.
+- `generated-file.ts`: the small shared write-or-verify step used by every generator, which shows the `--check` convention.
+- `generate-error-codes.ts`: a representative contract-to-TypeScript generator. After that, read `shared-rules/rules.ts` for the more structured shared-rules pipeline.
 
 ## Connected modules
 ```mermaid
@@ -79,11 +70,11 @@ flowchart LR
 - `scripts/contracts/generate-shared-rules.ts` — A `tsx` script that regenerates everything derived from the frontend-owned shared rules YAML files in one step. For each rule in the registry it writes a JSON Schema (from the rule's Zod schema) into `shared/rules/schemas/`, so another frontend can validate the same YAML without Zod. It also writes a gitignored `as const` TypeScript file that the code imports. With `--check`, it writes nothing and fails on stale files.
 - `scripts/contracts/generate-upload-types.ts` — A standalone `tsx` script that reads the bundled `openapi.yaml` at the repo root and generates a TypeScript file listing the accepted upload media types. The contract is the single place the list is written. The backend's `fileFilter` and the frontend's file picker both consume the generated output. The backend keeps its own copy of this script, which writes to `<paired-backend>/api.generated/upload-types.ts` from the same `openapi.yaml`.
 - `scripts/contracts/generated-file.ts` — Provides the shared "write-or-verify" step that every contract generator ends with. A generator hands it the expected file text. Normally the file is written to disk. Under `--check` the text is compared with what is on disk, so CI can detect stale generated files. The header marks it as a shared script, byte-identical in both repos of the pair.
-- `scripts/contracts/permission-vocabulary-render.ts` — The pure half of the permission-vocabulary generator. It parses the shared authorization YAML document, validates it, extracts the closed lists (actions, subjects, rule ids, set names, scopes, step-up tiers, subject-to-action pairs), and renders them as TypeScript source. It does no filesystem access, so tests can exercise it directly. It is a hand-synchronised shared script, kept identical in both repos of the pair and deliberately not in `SHARED_FILES`.
+- `scripts/contracts/permission-vocabulary-render.ts` — This is the pure half of the permission-vocabulary generator. It reads the closed lists (actions, subjects, rule ids, sets, scopes, step-up tiers) out of the shared authorization YAML document, validates them, and renders the TypeScript module that carries them. It does no filesystem access, so a test can exercise it directly. It is a shared script that is kept identical by hand in both repos of the pair. It is deliberately not listed in `SHARED_FILES`.
 - `scripts/contracts/shared-rules/browser-storage.ts` — Builds the browser-storage inventory (the rows behind the privacy page's table) by merging three sources: the backend's cookies (synced in as `contracts/cookies.yaml`), the shell's own rows, and each module's rows. Rows name a group rather than a position, so modules can't collide on ordering. The file is pure (no filesystem access), so tests can exercise every error path directly.
 - `scripts/contracts/shared-rules/generate-spec.ts` — Defines the type shapes of the "spec" that a rules file declares to say how it becomes a committed `as const` TypeScript file. It is read only at generation time, never at runtime. The shapes match the backend's generator, so a rules file written for one side reads the same on the other. Types only; no runtime code.
 - `scripts/contracts/shared-rules/render.ts` — The pure half of the shared-rules code generator. It turns a parsed rules document plus a `GenerateSpec` into the text of a generated TypeScript module. It does no filesystem access, so tests can call it directly. Formatting with Prettier happens elsewhere (the output is "before Prettier").
-- `scripts/contracts/shared-rules/rules.ts` — Central registry of every frontend-owned rules file under `shared/rules/`. For each file it defines the Zod schema that validates the YAML and a `SHARED_RULES` row saying what generated TypeScript it produces. Adding a rule means adding one schema and one row. The schemas are also exported as JSON Schema (by `generate-shared-rules.ts`) so other frontends can validate the same files without Zod.
+- `scripts/contracts/shared-rules/rules.ts` — Declares the Zod schema for every frontend-owned rules file under `shared/rules/`, plus what each one generates. Adding a rule means one schema and one row in `SHARED_RULES`. `generate-shared-rules.ts` also exports each schema as JSON Schema, so other frontends can validate the same files without Zod.
 - `scripts/contracts/strip-schema-descriptions.ts` — A CLI script that removes every `.describe(...)` call from the orval-generated Zod schemas, editing the target file in place. orval can't suppress OpenAPI descriptions in its Zod output, so about 1,700 description strings would otherwise ship in the runtime bundle. The schemas are only `.safeParse()`d and never read for `.description`. It runs as the last step of `gen:api`, right after orval, so the generated Zod schemas file is always written already stripped.
 
 ---

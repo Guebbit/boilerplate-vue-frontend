@@ -1,24 +1,29 @@
 ---
 source: tests/unit/kernel/inbox-notices.spec.ts
-generated_at: 2026-12-14T09:12:10.677342+00:00
+generated_at: 2026-12-15T05:37:33.271177+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/kernel/inbox-notices.spec.ts
 
 ## Purpose
-Unit test for the kernel's `useInboxNotices` composable (imported from `@/kernel/inbox-notices.ts`). It checks that the composable returns only messages in the toolkit notifications store that were stamped by the inbox (`meta.source: 'inbox'`), so the kernel can read the "bell" without importing the notifications module.
+Unit test for the kernel's `useInboxNotices` composable (`src/kernel/inbox-notices.ts`). It checks that the kernel reads from the toolkit's notifications store only the messages stamped by the inbox (`meta.source: 'inbox'`). Test messages are written directly into the store in the same shape the notifications module uses, so no sibling module is imported.
 
 ## Key elements
-- `put(id, code, readAt?)`: test helper. It adds a persistent message to the `@guebbit/vue-toolkit` `useNotificationsStore()` via `addMessage('text', EToastType.PRIMARY, -1, {...})`. It sets `meta: { source: 'inbox', notification: { id, code, readAt } }`, mimicking how the notifications module writes inbox rows.
+- `put(id, code, readAt?)`: helper that calls `useNotificationsStore().addMessage(...)` with `EToastType.PRIMARY`, a duration of `-1`, `persistent: true` and `meta: { source: 'inbox', notification: { id, code, readAt } }`. This imitates an inbox-written row.
 - `beforeEach`: installs a fresh Pinia with `setActivePinia(createPinia())`, so each test starts with an empty store.
-- Test `lists only the messages the inbox stamped`: adds one inbox row (`notifications.staff.task-opened`) and one row with `meta.source: 'something-else'`. It runs `useInboxNotices()` inside `effectScope().run(...)` and expects `.value` mapped to `code` to equal only `['notifications.staff.task-opened']`.
+- Test `lists only the messages the inbox stamped`:
+  - Adds one inbox row with code `notifications.staff.task-opened`.
+  - Adds a second row with `meta.source: 'something-else'` that has the same notification code.
+  - Runs `useInboxNotices()` inside `effectScope().run(...)`.
+  - Expects the result's `.value` to map to only `['notifications.staff.task-opened']`.
 
 ## Relationships
-- No graph neighbors. The file's only link to the code under test is the `@/kernel/inbox-notices.ts` import of `useInboxNotices`.
-- Depends on `useNotificationsStore` and `EToastType` from `@guebbit/vue-toolkit`, plus `pinia` and `vue` (`effectScope`).
-- Deliberately imports no sibling or notifications module. Rows are built by hand in the same shape.
+- Has no graph neighbors.
+- Imports `useInboxNotices` from the kernel module (`@/kernel/inbox-notices.ts`), which is the unit under test. The result is read as a `.value` array of items with a `code` field.
+- Uses `useNotificationsStore` and `EToastType` from `@guebbit/vue-toolkit` to seed the store.
+- Uses `pinia` for store setup, `vue`'s `effectScope` to run the composable, and `vitest` for the test framework.
 
 ## Notes
-- `useInboxNotices()` is called inside an `effectScope`, and its result is read through `.value` (a ref or computed).
-- The test only covers source filtering. `readAt` is accepted by `put` but not asserted.
+- The composable is called inside an `effectScope` because it is used outside a component. This suggests it relies on reactive primitives such as `computed`.
+- The file's only test covers source filtering. `readAt` is accepted by `put` but is not exercised by the test.

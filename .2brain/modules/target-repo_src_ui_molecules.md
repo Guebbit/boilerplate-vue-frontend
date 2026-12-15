@@ -6,57 +6,55 @@ tags:
 type: module
 module: src/ui/molecules/
 files: 20
-updated: 2026-12-14T09:38:11.418908+00:00
+updated: 2026-12-15T05:47:30.452198+00:00
 ---
 
 # src/ui/molecules/
 
 ## Purpose
 
-`src/ui/molecules/` holds small, reusable Vue single-file components that sit between Vuetify primitives and full views. Each one fixes a piece of UI that would otherwise be repeated across pages, such as list controls, empty states, detail fields, error alerts and legal placeholders. This keeps appearance, accessibility and test hooks consistent.
+`src/ui/molecules/` holds small, shared Vue components that sit between bare Vuetify controls and full views. Each one fixes a repeated UI pattern in one place: list chrome (pagination, sorting, empty states), detail-page fields, images, legal placeholders, and accessible feedback. Views therefore look and behave the same across the app.
 
 ## Key parts
 
-- **List and table controls**
-  - `ListPagination.vue` wraps `v-pagination`. It renders nothing when there is one page, names the pager for accessibility, and keeps focus from being lost when the pager disappears.
-  - `PageSizeSelect.vue` is a page-size picker bound to a search composable's `pageSize` ref. Its default options live in `page-size-options.ts`, because `<script setup>` can't carry a runtime named export.
-  - `SortSelect.vue` is the "Sort by" picker for card lists. It takes server sort tokens and pre-translated labels, and adds a leading default-order entry.
-  - `ListSearchActions.vue` is the Search/Reset button row that closes admin filter forms. It submits the enclosing `<form>`, so the form's `@submit.prevent` stays the single place a search starts.
-  - `ListEmptyState.vue` is a shared empty state with a title, an icon and an optional `#actions` slot.
-  - `TableLoadingBar.vue` goes in a `v-data-table`'s `#loader` slot. It replaces Vuetify's bar with a `v-progress-linear` that has an `aria-label`.
+- **List and table helpers**
+  - `ListPagination.vue` wraps `v-pagination`. It renders nothing for a single page, names the pager for assistive tech, and keeps focus when the pager disappears.
+  - `PageSizeSelect.vue` is a `v-select` that binds to a search composable's `pageSize`. Its default row-count options live in `page-size-options.ts`, because `<script setup>` can't carry a runtime named export.
+  - `SortSelect.vue` is the "Sort by" picker for card lists. Table lists sort from their column headers instead.
+  - `ListSearchActions.vue` is the Search/Reset button row that ends admin filter forms. It submits the enclosing `<form>`, so the form's own `@submit.prevent` is the only place a search starts.
+  - `ListEmptyState.vue` is the shared empty state, with an `#actions` slot.
+  - `TableLoadingBar.vue` goes in a `v-data-table`'s `#loader` slot. It gives the progress bar an `aria-label`, which Vuetify's built-in bar lacks.
   - `RowDeletedChip.vue` is the "Deleted" chip for soft-deletable rows. The parent decides when to show it.
+  - `BrowserStorageRow.vue` is the shared row for the privacy page's cookies-and-storage table.
 - **Detail and display**
-  - `ItemDetailField.vue` is a read-only label/value tile with an accent icon that follows `--detail-accent`. It is meant for detail pages.
   - `DefinitionRow.vue` is a dense, underlined `<dl>` row for panels listing many facts.
-  - `LazyImage.vue` renders a blurred thumbnail, then the lazily loaded full image, then a placeholder icon. It resolves API paths against the API host and reserves the box up front so the layout doesn't jump.
-  - `BrowserStorageRow.vue` is one `<tr>` of the privacy page's cookies-and-storage table.
-- **Page chrome and navigation**
-  - `PageHeader.vue` is the page hero. Views whose title isn't simply `route.meta.title` render it themselves.
-  - `TourButton.vue` is a "?" button that adds `?tour=<id>` to the route query. It is hidden when tours are disabled.
-  - `StaticPageLinks.vue` is the cross-link row at the bottom of the prose pages. It is built from `STATIC_PAGES` and omits routes that aren't registered in this build.
-- **Forms and feedback**
-  - `FormImageUpload.vue` wraps `v-file-input` with a live preview, the existing image on edit forms, and an optional parent-controlled progress bar.
-  - `CopyButton.vue` is an icon-only button that copies text to the clipboard and toasts the outcome.
-  - `InlineErrorAlert.vue` shows a blocked workflow's error inline with `role="alert"`. It is meant to pair with `useBlockingError`.
-- **Legal placeholders**
-  - `LegalPlaceholder.vue` is the red "legal text missing" box with lorem ipsum filler, shown on the Terms, Privacy and Legal notice pages until the operator supplies real text.
-  - `LegalChecklistItem.vue` is one checklist line inside that box.
-  - Both deliberately contain no real legal wording. Their text is passed as constants, not locale keys.
+  - `ItemDetailField.vue` is a read-only label/value pair with an accent-coloured icon tile. It follows the page's `--detail-accent`.
+  - `PageHeader.vue` is the page hero. Views whose title isn't just the translated `route.meta.title` render it themselves.
+- **Images and forms**
+  - `LazyImage.vue` replaces a bare `<img>`. It shows a blurred thumbnail, then the lazily loaded full image, then a placeholder icon. It resolves API paths against the API host and reserves the box up front so layout doesn't jump.
+  - `FormImageUpload.vue` wraps `v-file-input`. It previews the chosen file or the record's existing image, and can show a parent-controlled progress bar.
+- **Feedback and actions**
+  - `InlineErrorAlert.vue` is an in-place `role="alert"` error. It pairs with `useBlockingError` and is used instead of a toast so screen readers announce it.
+  - `CopyButton.vue` is an icon-only clipboard button that toasts success or failure.
+  - `TourButton.vue` is a "?" button that adds `?tour=<id>` to the current route's query. It is hidden when tours are disabled.
+- **Static and legal pages**
+  - `LegalPlaceholder.vue` and `LegalChecklistItem.vue` render the red "legal text missing" box with lorem ipsum filler. They contain no real legal wording, and their text comes from props rather than locale keys.
+  - `StaticPageLinks.vue` is the cross-link row at the bottom of prose pages. It uses `STATIC_PAGES` and skips routes not registered in the build.
 
 ## How it connects
 
-The dependency graph lists no connections for this module. The documentation does mention some collaborators:
+The dependency graph lists no connections for this module. The file docs do mention some outside pieces:
 
-- `v-*` Vuetify components such as `v-pagination`, `v-select`, `v-file-input` and `v-progress-linear`.
-- A search composable, whose `pageSize` ref `PageSizeSelect` binds to.
-- `useBlockingError`, which `InlineErrorAlert` pairs with.
-- `STATIC_PAGES`, which `StaticPageLinks` uses.
-- The app shell's `AppTourHost`, which handles the `?tour=` query that `TourButton` sets.
+- `TourButton` only changes the route query. The app shell's `AppTourHost` opens the tour.
+- `InlineErrorAlert` pairs with the `useBlockingError` composable.
+- `PageSizeSelect` binds to a search composable's `pageSize` ref.
+- `StaticPageLinks` reads `STATIC_PAGES`, the same set the footer links to.
+- Views and other modules fill `BrowserStorageRow`'s table.
 
 ## Where to start
 
-- `ListSearchActions.vue` and `ListPagination.vue` show the module's pattern: thin, accessible wrappers that leave control flow to the parent.
-- `InlineErrorAlert.vue` shows how its doc comments record why a component exists, and it points to `docs/understand/request-flow.md` for guidance on inline errors versus toasts.
+- `ListSearchActions.vue` and `ListPagination.vue` show the module's pattern: thin, accessibility-minded wrappers that leave logic to the caller.
+- `LazyImage.vue` is the most behaviour-heavy component, and most record views use it.
 
 ## Connected modules
 _(none)_
@@ -80,7 +78,7 @@ _(none)_
 - `src/ui/molecules/SortSelect.vue` — The "Sort by" picker for lists displayed as cards rather than tables. It wraps a `v-select` over a small set of server sort tokens (e.g. `-price`, `title`) and adds a leading entry for the default order. It does no i18n itself: all labels arrive already translated. A table sorts from its column headers instead.
 - `src/ui/molecules/StaticPageLinks.vue` — Renders the cross-link row shown at the bottom of every prose page (terms, privacy, legal). It lists the other pages in `STATIC_PAGES`, the same set the footer links to. Having a single component keeps the pages from drifting on which siblings they link. Pages whose route is not registered in this build are omitted rather than linked to a nonexistent route.
 - `src/ui/molecules/TableLoadingBar.vue` — A loading bar for a `v-data-table`, supplied through the table's `#loader` slot. It replaces Vuetify's built-in progress bar, which has `role="progressbar"` but no accessible name (a `serious` axe violation on every list screen). This version renders a `v-progress-linear` with an `aria-label`.
-- `src/ui/molecules/TourButton.vue` — A small "?" help button that a page with a guided tour places in its UI. It contains no tour logic. Clicking it adds `?tour=<id>` to the current route's query string. This is the same entry point the account menu and docs links use, and the app shell's `AppTourHost` handles the rest. The button is hidden when the deployment has tours disabled.
+- `src/ui/molecules/TourButton.vue` — A small "?" help button that pages offering a guided tour display. It holds no tour logic. Clicking it adds `?tour=<id>` to the current route's query, the same entry point used by the account menu and docs links. The app shell's `AppTourHost` then opens the tour. It is hidden when the deployment has disabled tours.
 - `src/ui/molecules/page-size-options.ts` — Holds the default row-count options that `PageSizeSelect.vue` offers. It lives in its own file because `<script setup>` cannot carry a runtime named export that a caller might want independently of the component.
 
 ---

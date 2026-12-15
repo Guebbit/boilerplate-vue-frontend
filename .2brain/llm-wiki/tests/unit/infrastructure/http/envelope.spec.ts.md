@@ -1,25 +1,35 @@
 ---
 source: tests/unit/infrastructure/http/envelope.spec.ts
-generated_at: 2026-12-14T09:03:22.950279+00:00
+generated_at: 2026-12-15T05:32:04.550120+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/envelope.spec.ts
 
 ## Purpose
-Unit tests for the problem-details readers in `src/infrastructure/http/envelope.ts`, which pull structured information out of the `{ errors: [...] }` envelope of a rejected HTTP response. Each case is written to represent a real response shape (for example, what `onResponseReject` produces) rather than an invented one that happens to pass.
+Vitest unit tests for the problem-details readers in `src/infrastructure/http/envelope.ts`. These helpers pull structured API error data (the `{ errors }` list) out of rejected HTTP responses. Each test is commented with the real response shape it stands for, not an invented one that happens to pass.
 
 ## Key elements
-- **`getFirstApiError` tests**: cover reading the first error from a reject envelope (e.g. `REAUTH_REQUIRED`, which `step-up.ts` reads), from a body delivered as a JSON string (a `responseType: 'text'` request such as the orders CSV export), and `details` passed through untouched. They also check that it returns `undefined` for an empty `errors` array, for a missing, non-array or non-object `errors`, for non-JSON strings, and for non-object rejections (`undefined`, `null`, a thrown string).
-- **`tooSoon(code, retryAfter)`**: local helper that builds a 429 problem via `aProblem`, with `details: { retryAfter }`.
-- **`getRetryAfter` tests**: returns the seconds for the named code (`RATE_LIMITED`). It returns `undefined` for a different code, for a non-numeric `retryAfter` (`'42'`), and for a plain `Error`.
-- **`getRateLimitPolicy` tests**: reads `details.policy` (e.g. `'mfa-challenge'`) so a spent budget can be told apart from the account lock. It returns `undefined` when there is no policy or the rejection is a plain `Error`.
-- **`getRateLimitWait` tests**: returns the wait for a `RATE_LIMITED` refusal only, and `undefined` for other codes such as `CONFLICT`.
+- **`getFirstApiError` tests**
+  - Reads the first structured error from a reject envelope. The test comment says `step-up.ts` reads `REAUTH_REQUIRED` this way.
+  - Accepts a body that arrived as a JSON string. The comment ties this to `responseType: 'text'` requests such as the orders CSV export. Non-JSON strings give `undefined`.
+  - Passes `details` through untouched, for example `details.retryAfter` on a 429.
+  - Returns `undefined` for an empty `errors` array, a missing or non-array `errors`, an `errors` array holding a non-object, and for non-object rejections (`undefined`, `null`, a plain string).
+- **`tooSoon(code, retryAfter)`** is a local helper. It builds a 429 problem via `aProblem` with `details.retryAfter`.
+- **`getRetryAfter` tests**
+  - Returns the seconds only when the error code matches the code asked for.
+  - Returns `undefined` for another code, for a non-number `retryAfter` (such as the string `'42'`), and for a plain `Error`.
+- **`getRateLimitPolicy` tests**
+  - Reads `details.policy` (for example `'mfa-challenge'`) so a spent budget can be told apart from the account lock.
+  - Returns `undefined` when there is no policy or the input is a plain `Error`.
+- **`getRateLimitWait` tests**
+  - Returns the wait for a `RATE_LIMITED` refusal.
+  - Returns `undefined` for other codes such as `CONFLICT`.
 
 ## Relationships
-- Imports `aProblem` from `tests/support/unit/fixtures.ts` to build 429 problem responses for the `getRetryAfter`, `getRateLimitPolicy` and `getRateLimitWait` cases.
-- Also exercises `getFirstApiError`, `getRetryAfter`, `getRateLimitPolicy` and `getRateLimitWait` from `src/infrastructure/http/envelope.ts` (not a graph neighbor, imported via the `@/` alias).
+- Imports `aProblem` from `tests/support/unit/fixtures.ts`. It is used to build 429 problem responses (status plus an `errors` list) for the `getRetryAfter`, `getRateLimitPolicy` and `getRateLimitWait` cases.
+- Tests the readers `getFirstApiError`, `getRateLimitPolicy`, `getRateLimitWait` and `getRetryAfter`, imported from `@/infrastructure/http/envelope.ts`.
 
 ## Notes
-- An empty `errors` array is treated as valid at the type level, so the readers must never index into it blindly.
-- `getFirstApiError` accepts JSON-string bodies, but non-JSON strings (e.g. HTML) yield `undefined` rather than throwing.
+- The empty-`errors` test comment says the contract puts no length guarantee on the array, so downstream readers must never index into it blindly.
+- Some `getFirstApiError` cases pass raw object literals directly, without `aProblem`.

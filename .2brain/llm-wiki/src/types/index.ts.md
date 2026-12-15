@@ -1,26 +1,26 @@
 ---
 source: src/types/index.ts
-generated_at: 2026-12-14T08:29:11.943174+00:00
+source_sha256: eca2ef7d86deb8dc38dcb626129774215ced24eedd5a18aae1dc32f0a9a9950e
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-15T05:23:05.189393+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/types/index.ts
 
 ## Purpose
-A barrel file that exposes the app's generated types, both the REST client's and the AsyncAPI feed's, behind a single import path, `@/types`. It owns no types itself. View-only types that belong to one module (`realtime`, `webhooks`) live in that module's own `types.ts`.
+A barrel file that gathers the app's generated types, from the REST client and the AsyncAPI feed, behind one import path, `@/types`. It owns no types itself. View-only types that belong to a single module (`realtime`, `webhooks`) live in that module's own `types.ts`.
 
 ## Key elements
-- `export type * from '@api'`: re-exports the Orval-generated REST types, type-only.
-- `export * from '../../contracts/asyncapi.generated'`: re-exports the generated AsyncAPI types.
+- `export type * from '@api'`: re-exports the Orval-generated REST types. It is type-only on purpose, so the runtime client and runtime enum constants that `@api` also exports do not come through.
+- `export * from '../../contracts/asyncapi.generated'`: re-exports the generated AsyncAPI types, so consumers don't import the generated file directly.
 
 ## Relationships
-No graph neighbors are listed. The file only re-exports from two generated sources:
-- `@api`, the Orval-generated REST package.
-- `contracts/asyncapi.generated.ts`, which sits next to the REST client's output.
+None. The dependency graph lists no neighbors for this file. It only re-exports from the two generated sources named above.
 
 ## Notes
-- The REST re-export is type-only on purpose. `@api` also exports the runtime client and some runtime enum constants. A `.vue` file importing those through this barrel would get around the `@api` import ban that `eslint.config.ts` enforces on components.
-- Runtime enums that a template needs live in each module's own `<module>/enums.ts`.
-- Both sources are codegen output that the repo commits, so don't edit them by hand. `npm run gen:asyncapi` writes the AsyncAPI file from `asyncapi.yaml`.
+- Don't change `export type *` to a value re-export. A `.vue` file could then import the runtime client or enums through `@/types` and skip the `@api` import ban that the lint config enforces on components.
+- The runtime enums a template needs live in each module's own enums file, not in this barrel.
+- The AsyncAPI re-export is a plain `export *`, so anything the generated file exports at runtime, not just types, is reachable from `@/types`.
+- Both generated outputs are committed to the repo. The AsyncAPI file is written by `npm run gen:asyncapi` from `asyncapi.yaml`, so regenerate it rather than hand-editing.
 - The AsyncAPI generator is the same one the paired backend uses, but with a different input. The queue channels stay in the backend.
-- The AsyncAPI re-export is a plain `export *`, not type-only. Any runtime exports in that generated file would pass through this barrel.

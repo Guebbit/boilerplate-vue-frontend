@@ -1,35 +1,35 @@
 ---
 source: tests/unit/infrastructure/utils/use-missing-record.spec.ts
-generated_at: 2026-12-14T09:11:31.787524+00:00
+generated_at: 2026-12-15T05:37:14.209742+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/use-missing-record.spec.ts
 
 ## Purpose
-Vitest unit spec for `useMissingRecord` (`src/infrastructure/utils/use-missing-record.ts`). It verifies the decision a record page makes when loading fails: a 404 ("not there") or 403 ("not yours") sends the visitor to the Error page, while any other failure shows a toast and keeps the user on the page. The router, toast store, observability store and i18n are all stubbed, so only the status-to-action choice is tested.
+Unit tests for `useMissingRecord`, the error handler a record page uses when loading a record fails. The tests check one rule: a 404 or 403 from the API sends the user to the Error page, and any other failure shows a toast and keeps the user on the page. The router, toast store, observability store and i18n are all stubbed, so the status-to-outcome choice is the only thing tested.
 
 ## Key elements
-- `replaceMock`: stub for the router's `replace`, returning a resolved promise.
-- `addMessageMock`: stub for the notifications store's `addMessage` (toast dispatcher).
+- `replaceMock`: stub for the router's `replace`. It resolves a promise.
+- `addMessageMock`: stub for the notifications store's `addMessage`, which shows the toast.
 - `captureExceptionMock`: stub for the observability store's `captureException`.
-- `vi.mock(...)` calls:
+- `vi.mock(...)` calls replace four modules:
   - `vue-router`: `useRouter` returns `replace` and a `currentRoute` with `params.locale = 'it'`.
   - `@guebbit/vue-toolkit`: `useNotificationsStore` returns `{ addMessage }`.
-  - `src/infrastructure/observability/store.ts` (imported as `@/infrastructure/observability/store.ts`): `useObservabilityStore` returns `{ captureException }`.
-  - `@/i18n`: `translate` returns the key unchanged.
-- `beforeEach`: calls `vi.clearAllMocks()`.
+  - The observability store module (`@/infrastructure/observability/store.ts`): `useObservabilityStore` returns `{ captureException }`.
+  - `@/i18n`: `translate` returns the key it is given.
+- `beforeEach`: calls `vi.clearAllMocks()` so call history doesn't carry over between tests.
 - Test cases in `describe('useMissingRecord')`:
-  - 404: `replace` is called with `{ name: 'Error', params: { locale: 'it', status: 404, message: 'error-page.not-found' } }`, with no toast.
-  - 403: `replace` is called with status 403 and message `navigation.error-forbidden`.
-  - Other status (500 with `errors: [{ message: 'boom' }]`): no `replace`, toast called with `'boom'`, and `captureException` called with the error object.
-  - A plain `Error('offline')` with no status: no `replace`, a toast is shown.
+  - **404:** calls `replace` with `{ name: 'Error', params: { locale: 'it', status: 404, message: 'error-page.not-found' } }`. No toast is shown.
+  - **403:** calls `replace` to the Error page with `status: 403` and `message: 'navigation.error-forbidden'`.
+  - **Other status (500 with `errors[0].message = 'boom'`):** no redirect. The toast is called with `'boom'` and `captureException` receives the error object.
+  - **No-answer failure (`new Error('offline')`):** no redirect, and a toast is shown.
 
 ## Relationships
-No graph neighbors. It imports only the module under test, `useMissingRecord`, and mocks its collaborators (`vue-router`, `@guebbit/vue-toolkit`, the observability store, `@/i18n`) rather than using them.
+- The file has no graph neighbors. It imports `useMissingRecord` from the `use-missing-record` module under `@/infrastructure/utils/`, which is the code under test. It is called as `useMissingRecord()(error)`, so it returns a handler function.
+- It mocks `vue-router`, `@guebbit/vue-toolkit`, the observability store and `@/i18n`. These appear to be the collaborators the implementation uses, judging by the mocks.
 
 ## Notes
-- Usage pattern is `useMissingRecord()(error)`: the composable returns a handler that takes the error.
-- Because `translate` is mocked as identity, the assertions check i18n keys rather than localized text.
-- The locale in the redirect comes from the current route's `params.locale`.
-- The 404 and 403 tests don't assert on `captureException`. Only the "other failure" test checks that it is called.
+- The expected redirect params take their locale from the current route (`'it'`). The test titles say this makes the redirect "in the visitor locale" and that it replaces the dead history entry (`replace`, not `push`).
+- Because `translate` is stubbed to return its key, the tests assert on the translation keys `error-page.not-found` and `navigation.error-forbidden`, not on translated text.
+- The "other failure" test checks that `captureException` is called with the error. The offline-error test checks only that a toast was shown and no redirect happened.

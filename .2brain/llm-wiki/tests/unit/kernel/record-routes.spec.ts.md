@@ -1,27 +1,27 @@
 ---
 source: tests/unit/kernel/record-routes.spec.ts
-generated_at: 2026-12-14T09:12:27.223825+00:00
+generated_at: 2026-12-15T05:37:42.372620+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/kernel/record-routes.spec.ts
 
 ## Purpose
-Vitest unit tests for the audit-target and event-target registries in `src/kernel/record-routes.ts` (imported as `@/kernel/record-routes.ts`). They pin down two behaviors: each registry answers only for types it was explicitly given (including not leaking prototype property names), and installing a new list replaces the previous one rather than merging with it.
+Vitest unit spec for the audit-target and event-target registries in `src/kernel/record-routes.ts`. It pins two behaviors: each registry answers only for types or families that were registered, and installing a new list replaces the previous one instead of adding to it.
 
 ## Key elements
 - **`describe('the audit-target registry')`**
-  - Registers `{ order: 'OrderTarget' }`. Checks `auditTargetRouteOf('order')` returns `'OrderTarget'`, and `'api_key'` and `'toString'` give no answer (`toBeUndefined`).
-  - Checks that a second `registerAuditTargets({})` call clears the earlier `order` entry.
+  - Registers `{ order: 'OrderTarget' }`. `auditTargetRouteOf('order')` returns `'OrderTarget'`. An unregistered type (`'api_key'`) and a prototype name (`'toString'`) both satisfy `toBeUndefined()`.
+  - Calling `registerAuditTargets({})` after a registration leaves `'order'` unresolved (`toBeUndefined()`).
 - **`describe('the event-target registry')`**
-  - Checks lookup by family. With `{ user: 'UserTarget', 'user.erased': false }`, `eventTargetRouteOf('user.registered')` returns `'UserTarget'`. The exact name `'user.erased'` takes precedence over its family and gives no answer (`toBeUndefined`).
-  - Checks that an undeclared family (`'unknown.thing'`) and a prototype name (`'constructor.x'`) give no answer.
-  - Checks that re-registering with `{}` clears the earlier `user` entry.
-- **Functions under test:** `registerAuditTargets`, `auditTargetRouteOf`, `registerEventTargets`, `eventTargetRouteOf`.
+  - Registers `{ user: 'UserTarget', 'user.erased': false }`. `eventTargetRouteOf('user.registered')` resolves through the `user` family to `'UserTarget'`. `'user.erased'` satisfies `toBeUndefined()`, so an exact event name wins over its family, and `false` acts as an opt-out.
+  - An undeclared family (`'unknown.thing'`) and a prototype name (`'constructor.x'`) satisfy `toBeUndefined()`.
+  - Calling `registerEventTargets({})` after a registration leaves `'user.registered'` unresolved (`toBeUndefined()`).
 
 ## Relationships
-Imports the four functions above from `@/kernel/record-routes.ts` (the `src/kernel/record-routes.ts` module). It has no other dependencies or graph neighbors.
+It imports `auditTargetRouteOf`, `eventTargetRouteOf`, `registerAuditTargets` and `registerEventTargets` from the `@/kernel/record-routes.ts` module (`src/kernel/record-routes.ts`), and it exercises only that public API. The dependency graph lists no neighbors for this file.
 
 ## Notes
-- Event routes are resolved by family, which is the part of the event name before the dot. An exact event-name entry overrides the family entry, and `false` appears to mark an event as having no target.
-- Each test registers its own state and none resets it afterwards. The registries look like module-level state, so tests rely on calling `register*` at the start of each case.
+- The tests have no reset hook. Each test re-registers its own list, which relies on replace-on-install semantics to keep tests independent.
+- The prototype-name checks (`toString`, `constructor.x`) guard against lookups that fall through to `Object.prototype`.
+- Event names are matched on their family, the part before the first `.`. This is inferred from the test inputs, and the implementation isn't visible here.

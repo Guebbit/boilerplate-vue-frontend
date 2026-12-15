@@ -1,35 +1,35 @@
 ---
 source: tests/unit/scripts/e2e/flaky-report.spec.ts
-generated_at: 2026-12-14T09:17:35.650670+00:00
+source_sha256: 5e1d166395b8791ebeb78b4564b833e3e52a2156eba114a17eedac8017c96a9b
+context_sha256: c7966cebd456bedc10bf542150ab88ee0471532e7b003627e5ca06983cf88f5b
+generated_at: 2026-12-15T05:38:36.505987+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/e2e/flaky-report.spec.ts
 
 ## Purpose
-Vitest unit tests for `scripts/e2e/flaky-report.ts`, which lists e2e tests that passed only on a retry. The tests protect the core filter: a first-attempt pass and a test that failed every attempt are both *not* flaky, and reporting either would bury the signal the report exists to surface. File I/O is exercised against temp directories, never the real `reports/` directory.
+Vitest unit tests for `scripts/e2e/flaky-report.ts`, which reports e2e tests that passed only on a retry. The main property under test is the filter. A test that passed on its first attempt, or one that failed every attempt, is not flaky and must not be reported. Reporting either would bury the signal the report exists to surface. File I/O is exercised only against temp paths, never the real `reports/` directory.
 
 ## Key elements
-- **`reportFile()`**: helper that makes a fresh temp directory and returns a `nested/flaky.jsonl` path inside it. The nesting lets the tests check that the writer creates missing directories.
-- **`scratch` + `afterEach`**: track the temp directories each case creates and remove them after the case.
-- **`ENTRY`**: shared `FlakyTest` fixture (spec `tests/e2e/specs/a.cy.ts`, title `cart › adds`, 2 attempts). The spec path is only a string in the fixture, not a reference to a real file.
+- **`scratch` / `reportFile()`**: `reportFile()` creates a fresh temp directory and returns a path to `nested/flaky.jsonl` inside it. The nested directory does not exist yet. An `afterEach` hook removes every directory the test created.
+- **`ENTRY`**: a shared `FlakyTest` fixture (a spec path under `tests/e2e/specs/`, title `cart › adds`, 2 attempts).
 - **`flakyTestsIn` tests**:
-  - A test that passed on a later attempt is kept, with its title array joined as `a › b` and its attempt count.
-  - A first-attempt pass and an all-attempts failure are dropped.
+  - A test with state `passed` and more than one attempt is kept. Its title array is joined with ` › `, and the result carries the spec and attempt count.
+  - A first-attempt pass and an all-attempts failure are both dropped.
 - **Report file tests** (`recordFlakyTests`, `readFlakyTests`, `resetFlakyReport`):
-  - Entries accumulate across writes, as concurrent shards append them.
-  - Recording an empty list leaves the report empty when read back.
-  - A reset returns the report to empty.
-  - A malformed JSON line is skipped instead of throwing, and valid entries are still returned.
+  - Entries accumulate across writes, which mimics concurrent shards appending.
+  - Recording an empty list leaves the file reading back as `[]`.
+  - After a reset, the file reads back empty.
+  - A malformed line appended to the file is skipped rather than thrown, and the valid entries still load.
 - **`formatFlakyReport` tests**:
-  - No flaky tests produces no output lines.
-  - In CI, the output is a header line (`[e2e] 1 test(s) passed only on a retry — flaky, not green:`) followed by a `::warning file=…,title=Flaky e2e test::…` GitHub annotation per test.
-  - Outside CI, each test is listed as `  - <spec> › <title> (attempt N)`.
+  - It returns `[]` when nothing was flaky.
+  - In CI it emits a header line, `[e2e] 1 test(s) passed only on a retry — flaky, not green:`, followed by a `::warning file=…,title=Flaky e2e test::… (passed on attempt N)` annotation per test.
+  - Outside CI it emits plain lines of the form `  - <spec> › <title> (attempt N)`.
 
 ## Relationships
-Imports `flakyTestsIn`, `formatFlakyReport`, `readFlakyTests`, `recordFlakyTests`, `resetFlakyReport` and the `FlakyTest` type from `scripts/e2e/flaky-report.ts`, the only module under test.
+Imports `flakyTestsIn`, `formatFlakyReport`, `readFlakyTests`, `recordFlakyTests`, `resetFlakyReport` and the `FlakyTest` type from `scripts/e2e/flaky-report.ts`, which is the only module under test. Each file function takes an explicit path argument, so the tests can redirect it to a temp location.
 
 ## Notes
-- The file is `.jsonl`, with one entry per line. This is how the tests simulate concurrent shards appending to one report.
-- The second argument of `formatFlakyReport` is a boolean that selects CI (GitHub annotation) or plain output.
-- The "creates nothing" test title says no file is created. The assertion only checks that `readFlakyTests` returns `[]`, so it does not verify that no file exists.
+- `flakyTestsIn` is fed minimal Cypress-like result objects (`title` array, `state`, `attempts` array). Only those fields are exercised.
+- The `.jsonl` format means one JSON object per line, which is why a corrupt line can be skipped without losing the others.

@@ -1,28 +1,27 @@
 ---
 source: tests/unit/app/router/anchor.spec.ts
-generated_at: 2026-12-14T08:58:20.036740+00:00
+generated_at: 2026-12-15T05:29:30.076429+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/router/anchor.spec.ts
 
 ## Purpose
-Unit tests for `waitForAnchor` from `src/app/router/anchor.ts`. The function takes a fragment selector (e.g. `#here`) and resolves `true` as soon as the named element is in the page, including when a lazy component adds it later. It resolves `false` once the wait runs out.
+Vitest unit tests for `waitForAnchor` from `src/app/router/anchor.ts` (imported via the `@/app/router/anchor.ts` alias). The function resolves `true` as soon as the element named by a URL fragment (e.g. `#id`) exists in the page, including when a lazy component adds it later. It resolves `false` once the wait times out. The tests run against the test environment's `document`.
 
 ## Key elements
-- **`addElement(id)`**: test helper that creates an `<li>` with the given id and appends it to `document.body`.
-- **`afterEach` cleanup**: restores real timers (`vi.useRealTimers()`) and empties the body (`document.body.replaceChildren()`).
-- **`describe('waitForAnchor')`** with four cases:
-  - Resolves `true` at once for an element already in the page.
-  - Resolves `true` for an element added after the call, including one nested inside a wrapper added later (a `<ul>` whose `innerHTML` contains `<li id="late">`).
-  - Resolves `false` when nothing carries the id before the timeout. It uses fake timers, a 3000 ms wait passed as the second argument, an unrelated element added meanwhile, and `advanceTimersByTime(3000)`.
-  - Accepts an id that is not a valid CSS selector (`#1abc`) and resolves `true`.
+- `addElement(id)`: test helper that creates an `<li>` with the given id and appends it to `document.body`.
+- `afterEach` hook: restores real timers (`vi.useRealTimers()`) and clears `document.body` with `replaceChildren()`, so tests stay isolated.
+- `describe('waitForAnchor')` cases:
+  - **Already present**: the promise resolves `true` for an element already in the page.
+  - **Added later**: the call is made before the element exists. A `<ul>` wrapper is then appended and `<li id="late">` is inserted into it via `innerHTML`. The promise resolves `true`, which covers nested insertions.
+  - **Timeout**: with fake timers, `waitForAnchor('#never', 3000)` is called. An unrelated element is added, then the timers advance 3000 ms. The promise resolves `false`. The second argument is the timeout in ms.
+  - **Invalid selector id**: `#1abc` is not a valid CSS id selector, but the call still resolves `true` for an element with id `1abc`.
 
 ## Relationships
-The file has no graph neighbors. It only imports `waitForAnchor` from the module under test, `@/app/router/anchor.ts` (the `@` alias maps to the app source, presumably `src`).
+The only dependency is `waitForAnchor` in `src/app/router/anchor.ts`. No graph neighbors are listed for this file.
 
 ## Notes
-- Each test returns the `expect(...).resolves` promise instead of using `async/await`.
-- The "lazy" test calls `waitForAnchor` before the element exists, then adds the DOM afterwards. This implies the implementation watches for DOM changes, but the test does not show how.
-- Only the timeout test uses fake timers. The other tests rely on real timers and resolve without waiting.
-- The `#1abc` case shows that a leading digit in the id must not make the lookup fail or throw.
+- The "added later" and "already present" tests use real timers and rely on the function noticing DOM changes. The test itself doesn't show how it does this.
+- The timeout test adds an unrelated element (`other`) before advancing time. This checks that unrelated DOM changes don't resolve the promise as `true`.
+- The `#1abc` case shows that the function must not pass the fragment straight to a selector API that would throw on such ids.

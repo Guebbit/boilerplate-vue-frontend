@@ -1,25 +1,26 @@
 ---
 source: tests/unit/ui/card-detail.spec.ts
-generated_at: 2026-12-14T09:26:06.469834+00:00
+source_sha256: c30270c953cab16a18a507bf7a76eac97de8acc3bebb806d84e23e1c4fac891f
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-15T05:40:13.656464+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/card-detail.spec.ts
 
 ## Purpose
-Vitest unit tests for `CardDetail.vue`, the detail-page card shell. The only logic under test is the heading: it renders when a `title` is given (with an optional subtitle and an actions slot beside it) and is omitted otherwise, so a card used as a bare shell stays bare.
+Vitest unit tests for `CardDetail.vue`, the detail-page card shell. The only logic under test is the heading: it renders when a `title` is given (with an optional subtitle and an actions slot beside it) and is absent otherwise, so a card used as a bare shell stays bare.
 
 ## Key elements
-- `mountCard(props, slots)`: test helper that mounts `CardDetail` with the given props and slots. It always supplies a default slot (`<p data-test="body">body</p>`) and installs the shared `vuetify` plugin.
+- `mountCard(props, slots)`: test helper that mounts `CardDetail` with the Vuetify plugin. It always supplies a default slot containing `<p data-test="body">body</p>`, and the `slots` argument can add or override slots.
 - `describe('CardDetail heading')` contains three tests:
-  - **No title:** no `h3` is rendered, but the default-slot body still renders.
-  - **Title and subtitle:** `h3` shows the title. The subtitle (`p.mt-1`) appears only when `subtitle` is passed.
-  - **`title-actions` slot:** slot content (`[data-test=act]`) renders when a title is present.
+  - **No title:** no `h3` is rendered, but the default slot body is still rendered.
+  - **Title and subtitle:** `h3` shows the title. The subtitle (`p.mt-1`) appears only when `subtitle` is given.
+  - **`title-actions` slot:** content passed to this slot (a `[data-test=act]` button) is rendered when a title is present.
 
 ## Relationships
-This file has no graph neighbors. It is a standalone spec that imports the component under test (`CardDetail.vue`) and the shared `vuetify` instance, plus `mount` from `@vue/test-utils` and `describe`/`it`/`expect` from `vitest`. It installs `vuetify` as a global plugin when mounting.
+This file has no dependency-graph neighbors. It imports `CardDetail` (the component under test) and the shared Vuetify instance, which it installs as a global plugin when mounting. It also uses `mount` from `@vue/test-utils` and `describe`/`it`/`expect` from `vitest`.
 
 ## Notes
-- Assertions depend on markup details: the title is an `h3`, and the subtitle is a `p` with class `mt-1`. Changing these elements or classes in the component will break the tests.
-- The `title-actions` test checks only that the slot content exists in the DOM, not where it sits relative to the heading.
-- The "actions slot without a title" case is not tested.
+- Assertions rely on markup selectors: `h3` for the title, `p.mt-1` for the subtitle, and `data-test` attributes for slot content. Changing the heading tag or spacing class in `CardDetail.vue` will break these tests.
+- The `title-actions` test only covers the case where a title is also set. Rendering of that slot without a title is not tested.

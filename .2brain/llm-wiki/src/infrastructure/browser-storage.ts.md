@@ -1,29 +1,33 @@
 ---
 source: src/infrastructure/browser-storage.ts
-generated_at: 2026-12-14T08:07:33.980088+00:00
+source_sha256: 74a4c62df99de28ffbd477a9ad333c3ca06ba480f608e1c2228c40b1a6d9e074
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-15T05:19:09.529449+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/browser-storage.ts
 
 ## Purpose
-Single inventory of every cookie and storage key the app leaves in a visitor's browser (including cookies set by the backend). Each item is one row, written once, and used both by the code that sets or reads the item (for its name) and by the privacy page (`#cookies`), which renders it as a table. Purpose and lifetime text are translation keys under `browser-storage.rows.<id>`, not strings in this file.
+Single inventory of every cookie and storage key the app leaves in a visitor's browser, including cookies set by the backend. Each item is one row, defined once. The code that sets an item reads its name from here, and the privacy page (`#cookies`) renders the rows as a table. The purpose and lifetime text of each row lives in translation keys (`browser-storage.rows.<id>.purpose` / `.lifetime`), so it can be edited at runtime.
 
 ## Key elements
-- `BrowserStorageKind` — where an item lives: `'cookie' | 'localStorage' | 'sessionStorage'`.
-- `BrowserStorageSetter` — who writes it: `'backend' | 'frontend' | 'library'`.
-- `BrowserStorageNecessity` — `'necessary'` (exempt under ePrivacy Art. 5(3)) or `'consent'` (exists only after the visitor agreed).
-- `BrowserStorageCondition` — `'analytics'` (Umami or Faro configured, so the consent banner exists) or `'faro'` (a Faro receiver is configured).
-- `BrowserStorageItem` — the row shape: `id`, `kind`, `setter`, `party` (always `'first'`), `necessity`, `owner`, and optional `when`.
-- `BROWSER_STORAGE_NAME` — map of item id to the name it is stored under, re-exported from `BROWSER_STORAGE_NAMES`. Code that sets or reads an item imports its name from here.
-- `SIX_MONTHS_DAYS` — `183`; lifetime of a remembered answer and of the guided-tour record.
-- `BROWSER_STORAGE_ITEMS` — full inventory in privacy-page display order, built from `BROWSER_STORAGE_DATA` with `party: 'first'` added to each row.
-- `browserStorageFor({ analytics, faro })` — returns the items that can exist in this deployment, dropping those whose `when` condition is false.
+- **`BrowserStorageKind`**: `'cookie' | 'localStorage' | 'sessionStorage'`. Where an item is kept.
+- **`BrowserStorageSetter`**: `'backend' | 'frontend' | 'library'`. Who writes the item.
+- **`BrowserStorageNecessity`**: `'necessary' | 'consent'`. Necessary items are exempt from consent under ePrivacy Art. 5(3). Consent items exist only after the visitor agrees.
+- **`BrowserStorageCondition`**: `'analytics' | 'faro'`. Conditions under which an item exists at all. `analytics` means Umami or Faro is configured, so the consent banner exists. `faro` means a Faro receiver is configured.
+- **`BrowserStorageItem`**: the row shape. Its fields are `id`, `kind`, `setter`, `party` (always `'first'`), `necessity`, `owner` and optional `when`.
+  - `id` is a key of `BROWSER_STORAGE_NAME`.
+  - `owner` is `backend`, `shell`, or the folder of the module that declares the item.
+- **`BROWSER_STORAGE_NAME`**: the name each item is stored under, re-exported from `BROWSER_STORAGE_NAMES`. Setting and reading code imports names from here.
+- **`SIX_MONTHS_DAYS`**: `183`. The lifetime of a remembered answer and of the guided-tour record.
+- **`BROWSER_STORAGE_ITEMS`**: the full inventory in privacy-page display order. It maps `BROWSER_STORAGE_DATA` and adds `party: 'first'` to each row.
+- **`browserStorageFor({ analytics, faro })`**: returns the items that apply to this deployment. It drops any item whose `when` condition is false.
+
+## Relationships
+- This file has no neighbors in the dependency graph, so no other files in the graph interact with it directly.
 
 ## Notes
-- The data is generated. The doc comments say it is built from the backend's synced cookie list, `shared/rules/browser-storage.yaml` and each module's own `browser-storage.yaml`, so add or change rows there rather than here. The values come from `./browser-storage.generated` (`BROWSER_STORAGE_DATA`, `BROWSER_STORAGE_NAMES`).
-- The module doc points to `boilerplate-node-backend/docs/understand/data-protection.md` for the legal reading of `necessary` vs `consent`.
-- `BrowserStorageItem.id` is typed as `keyof typeof BROWSER_STORAGE_NAME`, so ids and names cannot drift apart.
-- `owner` is `backend` for backend-set cookies, `shell` for the app's own, or the folder of the module that declares the item in its `browser-storage.yaml`.
-- `party` is always `'first'`. A vendor widget that sets its own cookies is named on the page instead (see the antibot note).
-- Wording for purpose and lifetime is edited at runtime through translations (`browser-storage.rows.<id>.purpose` and `.lifetime`).
+- The inventory is data, not hand-written here. `BROWSER_STORAGE_DATA` and `BROWSER_STORAGE_NAMES` come from a generated module, so to add or change an item, edit the sources that feed it rather than this file.
+- Display order is: sign-in, then visitor choices, then cart memory, then consent-only items.
+- Every item is first-party. Vendor widgets that set their own cookies are named on the privacy page instead (the antibot note).

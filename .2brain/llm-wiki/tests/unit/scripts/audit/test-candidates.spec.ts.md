@@ -1,24 +1,25 @@
 ---
 source: tests/unit/scripts/audit/test-candidates.spec.ts
-generated_at: 2026-12-14T09:14:44.645920+00:00
+generated_at: 2026-12-15T05:38:16.614070+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/audit/test-candidates.spec.ts
 
 ## Purpose
-Unit tests for the ESLint flat config in `scripts/audit/test-honesty/eslint.candidates.config.ts`. That config flags test cases whose assertions are all weak, a cut the audit's lint gate does not otherwise make. The spec lints small inline test snippets with the real config and checks how many warnings each produces.
+Unit tests for the audit's ESLint "candidates" config. That config flags tests whose assertions are all weak, which the lint gate does not otherwise catch. The spec lints small inline test snippets with the config and checks how many weak-only tests get flagged.
 
 ## Key elements
-- `linter`: an ESLint `Linter` created with `configType: 'flat'`.
-- `weakOnlyTests(code)`: lints the snippet with the candidates config, using a fixed placeholder filename ending in `.spec.ts`. It returns the number of messages with severity `1` (warning), which is the count of weak-only tests.
-- Test group "leaves a test with a real assertion alone": snippets that mix a weak assertion with a real one (`toBe(1)`, `rejects.toThrow('boom')`, `text()` compared to a value, `toContain`). Each expects 0 warnings.
-- Test group "lists a test whose only assertion is weak": snippets with only `toBeDefined`, `not.toThrow`, `resolves.toBeTruthy`, or `toMatchSnapshot`. Each expects exactly 1 warning. Both `it` and `test` are covered.
-- Test group "lists a test whose only assertions read exists()": snippets where every assertion is an `exists()` check, including one with `.find(...).exists()` plus `exists()` with `toBeTruthy`. Each expects exactly 1 warning.
+- `linter`: an ESLint `Linter` in flat-config mode (`configType: 'flat'`).
+- `weakOnlyTests(code)`: lints a snippet using `candidatesConfig`, passing a placeholder filename of `sample.spec.ts` (a string given to the linter, not a real file). It returns the number of messages with severity `1` (warnings), which is the count of weak-only tests.
+- Three `it.each` tables, each running against inline snippets:
+  - **Real assertion present:** expects 0 warnings. Examples are `toBeDefined` next to `toBe(1)`, `rejects.toThrow`/`rejects.toEqual`, and `exists()` next to a `text()` check.
+  - **Only weak assertions:** expects 1 warning. Examples are a lone `toBeDefined`, `not.toThrow`, `resolves.toBeTruthy`, and `toMatchSnapshot`. One snippet uses `test(...)` instead of `it(...)`.
+  - **Only `exists()` assertions:** expects 1 warning. Examples are `wrapper.exists()` with `toBe(true)`, and `find('.row').exists()` plus `exists()` with `toBeTruthy()`.
 
 ## Relationships
-- Imports the default export of `scripts/audit/test-honesty/eslint.candidates.config.ts` and uses it as the config passed to the linter. That config is the only code under test.
+- Imports the default export of `scripts/audit/test-honesty/eslint.candidates.config.ts` and uses it as the flat config under test. This is the only dependency in the audit code.
 
 ## Notes
-- Only warning-level messages (severity 1) are counted. Errors, such as parse errors, are ignored.
-- `exists()` assertions with `toBe(true)` are treated as weak, but a test that also has a non-`exists()` assertion such as `text()` is not flagged.
+- The warning count is the only thing checked, not message text or rule IDs. A flagged test is therefore one warning, and the test relies on the config reporting at warning severity.
+- Mixed cases show that a single non-weak assertion, such as `toBe(1)` or `text()` compared to a value, exempts the whole test.

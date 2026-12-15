@@ -6,43 +6,42 @@ tags:
 type: module
 module: scripts/mutation/
 files: 5
-updated: 2026-12-14T09:36:04.592779+00:00
+updated: 2026-12-15T05:45:33.098848+00:00
 ---
 
 # scripts/mutation/
 
 ## Purpose
 
-This module adds tooling around Stryker mutation testing for the frontend. It enforces a per-file mutation-score ratchet, since Stryker's own `thresholds` are global only and a strong file can hide a weak one in the pooled average. It also wraps the Stryker run itself, keeps one whole report on disk after partial runs, and pulls the nightly report from GitHub for local use.
+This module adds a per-file mutation-score ratchet on top of Stryker and keeps the mutation report usable. Stryker's `thresholds` are global, so a strong file can hide a weak one in the average. Here each file's score is recorded in a committed baseline JSON file, and later runs are compared against it. The module also launches Stryker through a wrapper, merges partial runs into the full report, and pulls the nightly report for local use.
 
 ## Key parts
 
-- **Baseline ratchet** (`baseline.ts`, `check-baseline.ts`)
-  - `baseline.ts` records each file's score in a committed baseline JSON file (path in `MUTATION_BASELINE_PATH`) and compares later runs against it. Drops fail, improvements are locked in, and new files need an explicit entry (even `0`).
-  - `check-baseline.ts` is the CLI. It reads the last Stryker JSON report and checks it against the baseline, or with `--update` records improvements and new files. It does not run Stryker, so CI can run the tests and the gate in separate steps.
-- **Running Stryker** (`run-tests.ts`)
-  - The wrapper behind `npm run test:mutation`, which launches `npx stryker run`.
-  - It adds what a JSON config can't: machine-specific settings from `.env`, clearing leftover sandboxes, aborting an out-of-memory restart loop, and keeping the report whole after a partial (`--mutate`) run.
-- **Report merging** (`overlay.ts`)
-  - Lays a partial run over the full report already in `reports/mutation/`, so one report always covers every file.
-  - It renumbers test and mutant ids, because Stryker numbers them per report and two reports would collide.
-  - The backend has an equivalent overlay in `<paired-backend>/scripts/mutation/ci/merge.ts`.
-- **Pulling the nightly report** (`pull-report.ts`)
-  - The script behind `npm run test:mutation:pull`. It downloads the latest nightly report from GitHub and places it where a local run would write it.
-  - It then regenerates the baseline from that report, as the nightly does. You review the baseline diff and commit it.
-  - Requires the GitHub CLI, logged in via `gh auth login`.
+- **Ratchet logic**
+  - `baseline.ts` holds the core logic. A score drop fails the check. An improvement can be locked in. A new file needs an explicit entry, even if that entry is `0`.
+  - Nothing here lowers a baseline automatically. Lowering one is a human decision made in a commit.
+  - `check-baseline.ts` is the CLI for the ratchet. It reads the last Stryker JSON report and checks it against the baseline. With `--update` it records improvements and new files. It doesn't run Stryker, so a CI job can split the run and the gate into separate steps.
+- **Running Stryker**
+  - `run-tests.ts` is the wrapper behind `npm run test:mutation`. It runs `npx stryker run` and adds four things a JSON config can't do:
+    - machine-specific settings from `.env`;
+    - clearing leftover sandboxes;
+    - aborting an out-of-memory restart loop;
+    - keeping the report whole after a partial `--mutate` run.
+- **Report handling**
+  - `overlay.ts` lays a partial run over the whole report on disk, so `reports/mutation/` keeps one report covering every file. Stryker numbers test and mutant ids per report, so the overlay renumbers them to avoid collisions. Its module doc says the backend has an equivalent overlay in `<paired-backend>/scripts/mutation/ci/merge.ts`.
+  - `pull-report.ts` (`npm run test:mutation:pull`) downloads the latest nightly report from GitHub and places it where a local run would write it. It then regenerates the baseline from that report, the same way the nightly does, so the two can't disagree. You review the baseline diff and commit it. It needs the GitHub CLI, logged in with `gh auth login`.
 
 ## How it connects
 
-- These are scripts invoked through `npm run` entries in the repository root (`test:mutation`, `test:mutation:pull`). They run `npx stryker run` and write to `reports/mutation/`. The committed baseline file is located through `MUTATION_BASELINE_PATH`.
-- It sits under `scripts/` alongside the other repository tooling.
-- The dependency graph links it to `src/ui/organisms/`. The documented purposes don't say how, so check the source for that link.
-- It is paired with the backend's mutation tooling, mirroring its overlay logic.
+- It sits under `scripts/`, alongside the repository's other tooling scripts. It is invoked through `npm run` scripts (`test:mutation`, `test:mutation:pull`) defined at the repository root.
+- The root also holds the Stryker configuration and the `reports/mutation/` output that these scripts read and write.
+- The dependency graph links it to `src/ui/organisms/`. The evidence here doesn't say how, so treat that link as the mutation-tested UI code and check the imports before relying on it.
+- The overlay logic is mirrored by a counterpart in the paired backend's `scripts/mutation/ci/merge.ts`.
 
 ## Where to start
 
-- `run-tests.ts`: the entry point behind `npm run test:mutation`. It shows how a run is launched and how the report is kept whole.
-- `baseline.ts`: the core of the ratchet. It explains why per-file scores are tracked and how comparison and updates work. `check-baseline.ts` is the thin CLI over it.
+- `baseline.ts`: it explains why the ratchet exists and what rules it enforces (fail on drop, explicit entry for new files, no automatic lowering).
+- `run-tests.ts`: it is the everyday entry point (`npm run test:mutation`), and it shows how the other pieces fit around a Stryker run.
 
 ## Connected modules
 ```mermaid
@@ -58,7 +57,7 @@ flowchart LR
 [[target-repo_ROOT|/ (repository root)]] · [[target-repo_scripts|scripts/]] · [[target-repo_src_ui_organisms|src/ui/organisms/]]
 
 ## Files
-- `scripts/mutation/baseline.ts` — Implements a per-file mutation-score ratchet on top of Stryker. Stryker's `thresholds` are global only, so a strong file can hide a weak one in the pooled average. This module records each file's score in a committed baseline JSON file (path in `MUTATION_BASELINE_PATH`) and compares later runs against it. Scores that drop fail the check, scores that improve are locked in, and new files get an explicit entry (even `0`).
+- `scripts/mutation/baseline.ts` — Implements a per-file mutation-score ratchet on top of Stryker. Stryker's `thresholds` are global, so a strong file can hide a weak one in the average. This module records each file's score in a committed baseline JSON file and compares later runs against it. A drop fails the check, an improvement can be locked in, and a new file gets an explicit entry, even if that entry is `0`. Nothing here lowers a baseline automatically. Lowering one is a human decision made in a commit.
 - `scripts/mutation/check-baseline.ts` — CLI for the per-file mutation-score ratchet. It reads the last Stryker run's JSON report and either checks it against the committed baseline file or, with `--update`, records improvements and new files. It does not run Stryker itself, so the check is cheap and a CI job can split the run and the gate across steps.
 - `scripts/mutation/overlay.ts` — Lays a partial Stryker mutation run (`npm run test:mutation -- --mutate <file>`) over the whole report already on disk, so `reports/mutation/` keeps one report covering every file. Because Stryker numbers test and mutant ids per report (so two reports collide), the overlay renumbers them. The module doc notes that the backend has an equivalent overlay in `<paired-backend>/scripts/mutation/ci/merge.ts`.
 - `scripts/mutation/pull-report.ts` — CLI script (`npm run test:mutation:pull`) that downloads the latest nightly mutation-testing report from GitHub and places it where a local run would write it. It then regenerates the mutation baseline from that report, the same way the nightly does, so the report and baseline can't disagree. The user reviews the baseline diff and commits it. Requires the GitHub CLI, logged in via `gh auth login`.

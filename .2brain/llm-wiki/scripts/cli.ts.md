@@ -1,25 +1,27 @@
 ---
 source: scripts/cli.ts
-generated_at: 2026-12-14T07:41:35.842518+00:00
+source_sha256: a9e2e7b4a432de30ccc0bbc5032ddb7e4526a8998ab6acb4cd589c70b86ab46b
+context_sha256: 94f7b92ecba9b29168069415003057b0ba34ea2248dc9067085f8a4c6309fd59
+generated_at: 2026-12-15T05:13:42.183771+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/cli.ts
 
 ## Purpose
-Small shared helper for reading a script's command line (`--flag value` and `--flag=value`) via `node:util`'s `parseArgs`, so individual scripts don't hand-roll `indexOf`/`startsWith` parsing. It is deliberately lenient (`strict: false`): unknown flags and positionals are ignored, which matches how `npm run x -- --flag` passes through extra flags that npm adds itself.
+Small helper module for reading a script's command line (`--flag value` and `--flag=value`) using `node:util`'s `parseArgs`, so individual scripts don't hand-roll `indexOf`/`startsWith` parsing. Parsing is deliberately lenient (`strict: false`): unknown flags and positionals are ignored, which matches how `npm run x -- --flag` already passes along extra flags.
 
 ## Key elements
-- `scriptArguments()` (private): returns `process.argv.slice(2)`. It is read at call time so tests can set `process.argv`, and because `parseArgs`' own default behaves differently under `node -e`.
-- `flagValue(flag)`: returns the string value of `--flag`, or `undefined` if the flag is absent or has no value.
-- `hasFlag(flag)`: returns `true` if the bare switch `--flag` was given.
-- `requiredPath(flag, root)`: reads a string flag and returns it as an absolute path via `path.resolve(root, value)`. If the flag is missing or empty, it prints `Missing required argument: --<flag> <path>` to stderr and calls `process.exit(1)`.
+- `flagValue(flag)` — returns the string value of `--flag`, or `undefined` if the flag is absent or has no value.
+- `hasFlag(flag)` — returns `true` if the boolean switch `--flag` was given on its own.
+- `requiredPath(flag, root)` — reads a string flag and returns it resolved against `root` with `path.resolve`. If the flag is missing, it prints `Missing required argument: --<flag> <path>` to stderr and calls `process.exit(1)`.
+- `scriptArguments` (private) — returns `process.argv.slice(2)`.
 
 ## Relationships
-- The contract generators in `scripts/contracts/` (`generate-asyncapi-types.ts`, `generate-error-codes.ts`, `generate-operation-modules.ts`, `generate-permission-vocabulary.ts`, `generate-route-table.ts`, `generate-upload-types.ts`) are graph neighbors, as is `generated-file.ts`. They are the scripts this module's flag-reading helpers serve.
-- `tests/unit/scripts/cli.spec.ts` tests this module. It can set `process.argv` because arguments are read at call time.
+- The generator scripts under `scripts/contracts/` are its neighbors: `generate-asyncapi-types.ts`, `generate-error-codes.ts`, `generate-operation-modules.ts`, `generate-permission-vocabulary.ts`, `generate-route-table.ts` and `generate-upload-types.ts`. `generated-file.ts` is in the same directory. They are the scripts this module serves, so they would use these helpers to read their flags. The file content doesn't show which helper each one calls.
+- `tests/unit/scripts/cli.spec.ts` is the unit test for this module.
 
 ## Notes
-- Flag names are passed without their leading dashes.
-- `requiredPath` terminates the process instead of throwing, since a script has no caller to handle the error. This is why it carries an ESLint `unicorn/no-process-exit` suppression.
-- Each call to `flagValue` or `hasFlag` re-parses the script's arguments with a single declared option. Nothing is cached, and no flags are registered in advance.
+- `process.argv` is read on each call, not cached at import time. Tests can therefore set `process.argv` before calling a helper. The code comment also says `parseArgs`' own default `args` changes shape under `node -e`.
+- Each call to `flagValue` or `hasFlag` re-parses the arguments with a single option declared, so each flag is looked up independently.
+- `requiredPath` exits the process rather than throwing (an ESLint `unicorn/no-process-exit` suppression explains this). A caller, or a test, that hits the missing-flag case therefore needs to stub `process.exit`.

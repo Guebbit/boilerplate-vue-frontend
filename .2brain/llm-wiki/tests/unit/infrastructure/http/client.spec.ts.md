@@ -1,27 +1,26 @@
 ---
 source: tests/unit/infrastructure/http/client.spec.ts
-generated_at: 2026-12-14T09:02:53.322643+00:00
+generated_at: 2026-12-15T05:31:36.673214+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/client.spec.ts
 
 ## Purpose
-Unit tests for the shared axios instance exported from `src/infrastructure/http/client.ts`. The client reads its base URL and timeout from configuration at import time, and each has a fallback. A missing value could otherwise silently send relative calls to the dev server or let a request hang forever, so each branch is tested separately.
+Unit tests for the shared axios instance configured in `src/infrastructure/http/client.ts`. The client reads its base URL and timeout from the environment at import time, and each has a fallback. The tests check every branch separately, so a missing `VITE_API_URL` or timeout can't fail silently.
 
 ## Key elements
-- `loadClient(environment)`: helper that calls `vi.resetModules()`, stubs each given env var with `vi.stubEnv` (`undefined` unsets it), then dynamically imports the client module (`src/infrastructure/http/client.ts`, via the `@/` alias). The re-import makes the module-scope env reads run again.
-- `afterEach` hook: deletes `globalThis.__APP_CONFIG` so runtime config does not leak between tests.
-- Tests in `describe('axios instance defaults')`:
-  - **Env values:** `VITE_API_URL` and `VITE_AXIOS_TIMEOUT` (`'2500'`) become `baseURL` `'http://api.test'` and `timeout` `2500` (a number).
-  - **Fallbacks:** with both unset, `baseURL` is `''` and `timeout` is `10_000`.
+- `loadClient(environment)`: a helper that calls `vi.resetModules()` and stubs each given variable with `vi.stubEnv`. A value of `undefined` unsets that variable. It then dynamically imports `src/infrastructure/http/client.ts` (via the `@` alias), so the module-scope env reads run again on every call.
+- `afterEach`: removes `globalThis.__APP_CONFIG` so runtime config doesn't leak between tests.
+- Test cases, all in the `axios instance defaults` suite:
+  - **Environment values:** `VITE_API_URL` and `VITE_AXIOS_TIMEOUT` set to `http://api.test` and `'2500'` give `baseURL` `'http://api.test'` and `timeout` `2500` (a number).
+  - **Fallbacks:** with both variables unset, `baseURL` is `''` and `timeout` is `10_000`. The empty string is deliberate. An undefined `baseURL` would give the same result only by accident.
   - **Credentials:** `withCredentials` is `true`, so the httpOnly refresh cookie is sent with every call.
-  - **Runtime config precedence:** `globalThis.__APP_CONFIG` (`API_URL`, `AXIOS_TIMEOUT: '5000'`) overrides the build-time `VITE_*` values, giving `baseURL` `'http://runtime.test'` and `timeout` `5000`.
+  - **Runtime override:** `globalThis.__APP_CONFIG` with `API_URL` and `AXIOS_TIMEOUT` takes precedence over the build-time `VITE_*` values. The expected results are `http://runtime.test` and `5000`.
 
 ## Relationships
-The graph neighbors, `scripts/lighthouse/evaluate.ts` and `tests/cross-cutting/module-map.spec.ts`, are not imported or referenced in this file. The only dependency is the `instance` export of `src/infrastructure/http/client.ts`, loaded dynamically.
+The listed graph neighbors, `scripts/lighthouse/evaluate.ts` and `tests/cross-cutting/module-map.spec.ts`, are not referenced in this file. The only real dependency is the module under test, `src/infrastructure/http/client.ts`, and its exported `instance`.
 
 ## Notes
-- The fallback `baseURL` is asserted as `''` rather than `undefined`. Axios treats an undefined `baseURL` as "no prefix", which gives the same result only by accident, so the empty string pins the decision.
-- Tests must go through `loadClient`. A static import would evaluate the env reads once and hide the other branches.
-- The runtime-config test sets `__APP_CONFIG` before calling `loadClient`. The `afterEach` hook cleans it up, but it does not call `vi.unstubAllEnvs`, so stubbed env values persist unless the Vitest config resets them (not visible here).
+- The module must be re-imported through `loadClient` for each case. A static import would freeze the env reads at first load.
+- `__APP_CONFIG` is set directly on `globalThis`. Only the `afterEach` hook cleans it up, so tests that set it need no extra teardown.
