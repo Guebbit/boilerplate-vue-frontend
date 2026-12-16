@@ -29,10 +29,11 @@ const NOTHING_DESCRIBED: ScenarioDescription = { scenario: null, accounts: {}, s
  *
  * Loaded once in the `before` hook at the bottom and re-read by `cy.restore()`, rather than
  * fetched where it is used: `seedAccount()` is read SYNCHRONOUSLY by two dozen spec lines that
- * type an address into a login form, and Cypress has no synchronous way to ask anything. The same
- * arrangement `commands.ts` uses for `__APP_CONFIG`.
+ * type an address into a login form, and Cypress has no synchronous way to ask anything. It lives
+ * on the shared spec window because Cypress bundles the support file and each spec separately,
+ * so a module variable would be one copy per bundle, and a restore would refresh only its own.
  */
-let current: ScenarioDescription = NOTHING_DESCRIBED;
+const currentScenario = (): ScenarioDescription => globalThis.e2eScenario ?? NOTHING_DESCRIBED;
 
 /** Ask whichever source this profile has. Only ever called through {@link loadScenario}. */
 const fetchScenario = (): Cypress.Chainable<ScenarioDescription> =>
@@ -54,7 +55,7 @@ const fetchScenario = (): Cypress.Chainable<ScenarioDescription> =>
  */
 export const loadScenario = (): Cypress.Chainable<ScenarioDescription> =>
     fetchScenario().then((description) => {
-        current = description;
+        globalThis.e2eScenario = description;
         return description;
     });
 
@@ -63,26 +64,29 @@ export const loadScenario = (): Cypress.Chainable<ScenarioDescription> =>
  *
  * Read from the backend rather than kept as a literal here: the passwords are overridable per
  * deployment (`NODE_SEED_*_PASSWORD`), and a copy in this repo is a copy that can disagree with
- * the login form it is typed into. Synchronous, which is why {@link current} is loaded ahead of
+ * the login form it is typed into. Synchronous, which is why the description is loaded ahead of
  * every spec rather than on demand.
  *
  * @param role - which seeded account
  * @throws {Error} when this profile has not described itself, naming what would fix it
  */
 export const seedAccount = (role: E2ERole): ScenarioAccount => {
-    const account = current.accounts[role];
+    const account = currentScenario().accounts[role];
     if (account) return account;
 
     const described =
-        Object.keys(current.accounts).join(', ') ||
+        Object.keys(currentScenario().accounts).join(', ') ||
         '(nothing — under the live profile, set LIVE_RESET_COMMAND so a reset writes the description)';
     throw new Error(
         `seedAccount("${role}"): this backend describes no such account. It describes: ${described}`
     );
 };
 
-/** Adds this file's scenario commands to Cypress's `Chainable` type. */
+/** Adds this file's scenario commands to Cypress's `Chainable` type, and the shared description. */
 declare global {
+    /** The running spec's description, shared across Cypress's separate bundles; see {@link currentScenario}. */
+    var e2eScenario: ScenarioDescription | undefined;
+
     // eslint-disable-next-line @typescript-eslint/no-namespace -- Cypress's own typing contract: custom commands merge into its global namespace
     namespace Cypress {
         interface Chainable {
@@ -105,13 +109,9 @@ declare global {
             /**
              * One seeded account's login, read when the command RUNS — after this test's reset.
              *
-             * The command form of {@link seedAccount}, for a spec file: a spec that imports this
-             * module gets its OWN copy of the description, loaded once before the spec and never
-             * refreshed by `cy.restore()` (the support file holds the other copy). Account logins
-             * never change, so that is harmless for them; it is not for `order.*` subjects, whose
-             * ids are new after every live reset, and importing this file also re-registers
-             * `subjectId` against the stale copy. A spec therefore asks for an account here and
-             * imports nothing from this file.
+             * The command form of {@link seedAccount}, for a spec file: a spec asks for an account
+             * here and imports nothing from this file: importing it duplicates the command
+             * registrations.
              *
              * @param role - which seeded account
              */
@@ -121,11 +121,12 @@ declare global {
 }
 
 Cypress.Commands.add('subjectId', (name: string) => {
-    const id = current.subjects[name];
+    const { scenario, subjects } = currentScenario();
+    const id = subjects[name];
     if (id === undefined)
         throw new Error(
-            `cy.subjectId("${name}"): the "${String(current.scenario)}" scenario on this backend ` +
-                `offers no such row. It offers: ${Object.keys(current.subjects).join(', ') || '(nothing)'}`
+            `cy.subjectId("${name}"): the "${String(scenario)}" scenario on this backend ` +
+                `offers no such row. It offers: ${Object.keys(subjects).join(', ') || '(nothing)'}`
         );
     return cy.wrap(id, { log: false });
 });

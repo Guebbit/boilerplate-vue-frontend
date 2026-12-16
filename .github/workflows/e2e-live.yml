@@ -130,7 +130,7 @@ env:
     # A required key for the personal-data pseudonyms; throwaway, like the ones above.
     NODE_PSEUDONYM_KEY: c8e0d50d06a8d4990987b30b0ff4b4416d6655ed483352063abe5f43706c28de
     # The one shared admin key the backend publishes to the tests (`/__test/scenario`); throwaway,
-    # like the ones above. Unset, `admin-key.cy.ts` and `note.cy.ts` find no key to sign in with.
+    # like the ones above.
     NODE_ADMIN_KEY: 77c96d741c9bf0dfbdf0214f73faf5a157a8e898dd4dcbb93fae48f753b3c19b
     # Webhook deliveries go to the tester service through its TLS proxy (a webhook URL must be
     # https); the literal IP is deliberate, as the SSRF guard's DNS lookup skips /etc/hosts. The

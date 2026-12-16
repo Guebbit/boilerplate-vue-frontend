@@ -44,9 +44,8 @@ jobs:
     mutation:
         if: github.event.schedule != '30 9 * * 2,5' || vars.SCHEDULE_CORE == 'true'
         runs-on: ubuntu-latest
-        # Generous: the run scales with the number of mutants, and the point of a nightly is
-        # that it is allowed to be slow. It should never be trimmed by narrowing `mutate`.
-        timeout-minutes: 60
+        # The hosted maximum: empty's run takes about 3.5 h (3758 mutants, run 49674581465).
+        timeout-minutes: 360
         permissions:
             contents: read
         steps:
