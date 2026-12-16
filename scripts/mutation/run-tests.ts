@@ -37,7 +37,7 @@
  *
  * ── 4. A PARTIAL RUN KEEPS THE REPORT WHOLE ──────────────────────────────────────────────────────
  * Stryker writes `reports/mutation/mutation.json` from scratch, so `--mutate <file>` would leave a
- * report of one file. Instead the run is laid over the report that was there (`overlay.ts`): that
+ * report of one file. Instead the run is laid over the report that was there (`ci/merge.ts`): that
  * file takes the new result, the rest keep theirs — a pulled nightly stays whole.
  * @see docs/build/mutation-testing.md#which-file-is-what
  */
@@ -47,7 +47,7 @@ import { rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { MUTATION_REPORT_PATH } from './baseline';
-import { overlayReport, renderHtml, type StrykerReport } from './overlay';
+import { overlayReport, renderHtml, type StrykerReport } from './ci/merge';
 import { failScript } from '../fail-script';
 
 /*

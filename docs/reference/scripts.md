@@ -105,7 +105,9 @@ second, deeper scope that this repo has no equivalent for.
 | `scripts/mutation/baseline.ts`       | The per-file ratchet: the recorded score for each file, and the comparison that fails when one drops. Nothing here ever lowers a baseline on its own.               | [Mutation Testing](../build/mutation-testing.md)                                   |
 | `scripts/mutation/check-baseline.ts` | Its CLI — compare, or record a new floor with `--update`.                                                                                                           | [Mutation Testing](../build/mutation-testing.md)                                   |
 | `scripts/mutation/pull-report.ts`    | `npm run test:mutation:pull` — the newest nightly's report into `reports/mutation/`, and the baseline recorded from it.                                             | [Mutation Testing](../build/mutation-testing.md#the-nightly-holds-no-write-access) |
-| `scripts/mutation/overlay.ts`        | Lays a partial run (`--mutate <file>`) over the report on disk, so the report stays whole.                                                                          | [Mutation Testing](../build/mutation-testing.md#which-file-is-what)                |
+| `scripts/mutation/ci/merge.ts`       | Merges shard reports, lays a partial run (`--mutate <file>`) over the report on disk so it stays whole, and carries the previous report over.                       | [Mutation Testing](../build/mutation-testing.md#which-file-is-what)                |
+| `scripts/mutation/ci/*.ts`           | The GitHub runs: wave planner, slice plugin, nightly selection and the command line `mutation.yml` calls.                                                           | [Mutation Testing](../build/mutation-testing.md#the-github-runs)                   |
+| `scripts/mutation/mutate-scope.ts`   | The mutate scope read off `stryker.config.json`, with line counts.                                                                                                  | [Mutation Testing](../build/mutation-testing.md#the-github-runs)                   |
 
 ## Lab performance — `scripts/lighthouse/`
 

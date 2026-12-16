@@ -22,7 +22,7 @@ Three files matter. One is the source; the other two are made from it.
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 40, 'rankSpacing': 50}}}%%
 flowchart LR
-    GH["nightly run<br/><i>mutation-report artifact</i>"] -->|npm run test:mutation:pull| J
+    GH["nightly diff / monthly sweep (GitHub)<br/><i>mutation-report artifact</i>"] -->|npm run test:mutation:pull| J
     Full["npm run test:mutation<br/><i>every file</i>"] -->|replaces it| J
     Part["npm run test:mutation<br/>-- --mutate &lt;file&gt;"] -->|laid over it| J
     J["mutation.json<br/><b>the source</b>"] --> H["index.html<br/><i>viewer</i>"]
@@ -36,7 +36,7 @@ flowchart LR
     class H,B out;
 ```
 
-A partial run, `--mutate <file>`, is laid over the report already on disk (`scripts/mutation/overlay.ts`):
+A partial run, `--mutate <file>`, is laid over the report already on disk (`overlayReport` in `scripts/mutation/ci/merge.ts`):
 that file takes the new result, every other file keeps the one that was there. A full run replaces
 the report.
 
@@ -60,21 +60,21 @@ After a partial run, the report on disk is no longer the nightly's. It is a mix:
 
 Read this first. The rest of the page uses these words precisely, and several of them mean something narrower than they sound.
 
-| Term                   | What it means here                                                                                                                                                                                                                                                                                                                                       |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Mutant**             | One deliberate edit to one place in the source. `a > b` becomes `a >= b`. Stryker makes thousands, one at a time. See [What a mutant actually is](#what-a-mutant-actually-is).                                                                                                                                                                           |
-| **Killed**             | At least one test failed when the mutant was active. Good — the suite noticed.                                                                                                                                                                                                                                                                           |
-| **Survived**           | Every test still passed with broken code. **This is the finding.** It means no assertion anywhere depends on that behaviour.                                                                                                                                                                                                                             |
-| **No coverage**        | No test executes that code at all, so Stryker doesn't even run anything — it reports the mutant immediately. Different from "survived": survived means tested-but-not-asserted, no-coverage means not-tested. **Costs nothing**, which is why untested files are cheap to keep in scope.                                                                 |
-| **Timeout**            | The mutant made the suite hang (a mutated loop condition, typically). Counted as **killed** — the suite did notice, just expensively.                                                                                                                                                                                                                    |
-| **Mutation score**     | Killed ÷ (all viable mutants). Reported twice: over _everything_, and over _covered code only_. The gap between the two is the size of the untested surface.                                                                                                                                                                                             |
-| **`break` threshold**  | The score below which the run fails. A backstop for "has this collapsed", not a target.                                                                                                                                                                                                                                                                  |
-| **Baseline / ratchet** | `mutation-baseline.json` records what **each file** scored. Improvements are written back, regressions fail. See [The per-file ratchet](#the-per-file-ratchet).                                                                                                                                                                                          |
-| **Nightly**            | A GitHub Actions workflow on a `cron` schedule (03:30 UTC) rather than on push. Nothing waits for it; it reports the next morning. Mutation lives here because a run takes minutes-to-hours.                                                                                                                                                             |
-| **Concurrency**        | How many mutants Stryker tests **in parallel**. Each one is a separate OS process running a full test runner _and its own jsdom environment_, so the limit is memory as much as CPU cores.                                                                                                                                                               |
-| **`coverageAnalysis`** | Set to `perTest`: Stryker first records which tests touch which code, then runs **only the covering tests** for each mutant instead of the whole suite. This is the main reason a run is minutes and not days — except for static mutants, below.                                                                                                        |
-| **Static mutant**      | A mutant in code that runs when the file is **imported**, not when a test calls it — a `new Schema({...})`, a repository built at module scope, a config object. See [Why a run is slow](./mutation-testing-speed.md#why-a-run-is-slow-—-static-mutants); it is the single biggest cost in this repo.                                                    |
-| **Incremental**        | Stryker remembers per-mutant results in a local file (`reports/stryker-incremental.json`, gitignored — a cache nothing automated reads), so the next local run only re-mutates what changed. **Enabled**, with the nightly passing `--force` to rebuild from scratch. See [Incremental mode](./mutation-testing-speed.md#incremental-mode-—-what-it-is). |
+| Term                   | What it means here                                                                                                                                                                                                                                                                                                                                  |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Mutant**             | One deliberate edit to one place in the source. `a > b` becomes `a >= b`. Stryker makes thousands, one at a time. See [What a mutant actually is](#what-a-mutant-actually-is).                                                                                                                                                                      |
+| **Killed**             | At least one test failed when the mutant was active. Good — the suite noticed.                                                                                                                                                                                                                                                                      |
+| **Survived**           | Every test still passed with broken code. **This is the finding.** It means no assertion anywhere depends on that behaviour.                                                                                                                                                                                                                        |
+| **No coverage**        | No test executes that code at all, so Stryker doesn't even run anything — it reports the mutant immediately. Different from "survived": survived means tested-but-not-asserted, no-coverage means not-tested. **Costs nothing**, which is why untested files are cheap to keep in scope.                                                            |
+| **Timeout**            | The mutant made the suite hang (a mutated loop condition, typically). Counted as **killed** — the suite did notice, just expensively.                                                                                                                                                                                                               |
+| **Mutation score**     | Killed ÷ (all viable mutants). Reported twice: over _everything_, and over _covered code only_. The gap between the two is the size of the untested surface.                                                                                                                                                                                        |
+| **`break` threshold**  | The score below which the run fails. A backstop for "has this collapsed", not a target.                                                                                                                                                                                                                                                             |
+| **Baseline / ratchet** | `mutation-baseline.json` records what **each file** scored. Improvements are written back, regressions fail. See [The per-file ratchet](#the-per-file-ratchet).                                                                                                                                                                                     |
+| **Nightly**            | A GitHub Actions run on a `cron` schedule (03:30 UTC) rather than on push: it re-measures only the files changed since the last report. Nothing waits for it; it reports the next morning. See [The GitHub runs](#the-github-runs).                                                                                                                 |
+| **Concurrency**        | How many mutants Stryker tests **in parallel**. Each one is a separate OS process running a full test runner _and its own jsdom environment_, so the limit is memory as much as CPU cores.                                                                                                                                                          |
+| **`coverageAnalysis`** | Set to `perTest`: Stryker first records which tests touch which code, then runs **only the covering tests** for each mutant instead of the whole suite. This is the main reason a run is minutes and not days — except for static mutants, below.                                                                                                   |
+| **Static mutant**      | A mutant in code that runs when the file is **imported**, not when a test calls it — a `new Schema({...})`, a repository built at module scope, a config object. See [Why a run is slow](./mutation-testing-speed.md#why-a-run-is-slow-—-static-mutants); it is the single biggest cost in this repo.                                               |
+| **Incremental**        | Stryker remembers per-mutant results in a local file (`reports/stryker-incremental.json`, gitignored — a cache nothing automated reads), so the next local run only re-mutates what changed. **Enabled**; the GitHub runs start on a fresh runner with no cache. See [Incremental mode](./mutation-testing-speed.md#incremental-mode-—-what-it-is). |
 
 ## What a mutant actually is
 
@@ -137,19 +137,69 @@ prefer one shared instance with per-file isolation over one instance per file.
 light there but heavy under mutation, the difference is setup being repeated, not your tests being
 slow.
 
+## The GitHub runs {#the-github-runs}
+
+`mutation.yml` runs one pipeline in two modes: a nightly diff and a monthly sweep, split into shards
+that each fit a runner.
+
+| Mode        | Measures                                                                                   | When                                               |
+| ----------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------- |
+| **Nightly** | Source files changed since the previous report's commit, plus the files it left incomplete | Every night, 03:30 UTC                             |
+| **Sweep**   | Every mutable file                                                                         | Monthly: 04:00 UTC on the 8th (empty), 22nd (shop) |
+
+Core has no run, as on the backend: a schedule only runs on the default branch, so the file merges up
+to `core` and does nothing there. The mode is read from the cron minute (`30` is nightly, `0` is
+sweep); a dispatch is a sweep when `sweep` or `check-only` is ticked. The nightly re-measures changed
+_sources_ only, so a weakened or deleted test waits for the next sweep.
+
+```mermaid
+flowchart LR
+    P["prepare<br/>pull previous report + sha<br/>select scope"] -->|count 0| X[done, no report]
+    P --> F["preflight<br/>--dryRunOnly"] -->|check-only| Y[done]
+    F --> W["wave-1..8<br/>(mutation-wave.yml)"] --> M["merge<br/>shards + carry-over<br/>sha, incomplete.json"]
+    M --> A["artifact mutation-report"] -->|next nightly| P
+    A -->|npm run test:mutation:pull| B[mutation-baseline.json]
+```
+
+- **Preflight.** The initial test run of the mutable file most specs import, with `--dryRunOnly`. A run
+  that cannot start (or a slice plugin that does not load) fails here in minutes. Tick `check-only` to run
+  only this.
+- **The handoff.** `merge` writes `sha` (the commit every wave tested) and `reports/mutation/incomplete.json` next to
+  `mutation.json`, `index.html` and `reports/mutation/summary.md`. The next nightly diffs from that `sha`.
+  `npm run test:mutation:pull` is unchanged: it takes `mutation.json` and `index.html`.
+- **Waves.** Up to eight, `mutation-wave.yml`: a shard out of time comes back split smaller, one that
+  crashed comes back once. Shards run `--concurrency 3`, stop at 330 minutes (job limit 355), six at a
+  time. The planner is the backend's, with `SHARD_LINES` 600 instead of 200 (assumed ~7 s a line, as in
+  `waves.ts`); see the backend's `boilerplate-node-backend/docs/build/mutation-testing-sweeps.md#the-github-sweep` for the
+  design.
+- **Carry-over.** `carryOver` keeps the previous report's files that no finished shard covered, drops
+  covered ones (even if they now have no mutants) and ones that left the scope, and the shards are laid
+  over the result, so the report stays whole. An incomplete file keeps its last result, is named in
+  `reports/mutation/summary.md` and `reports/mutation/incomplete.json`, turns the run red, and is retried by the next nightly.
+- **No work, no report.** A night with no changed source skips the preflight, the waves and the merge,
+  uploads nothing and opens or closes no issue; the next nightly diffs from the same `sha`.
+- **Red with a way out.** A nightly with no previous report, a report without a `sha` (every artifact
+  before this change), or a `sha` no longer in history (a force-push) is red and says to dispatch the sweep.
+  Reports and histories expire after 90 days; the monthly sweep keeps the artifact fresh.
+- **Runner slots.** The 8th overlaps the tail of the backend's sweep (the 1st, about a week). Jobs queue;
+  nothing fails.
+- **The first sweep is dispatched by the user**: Actions → Mutation → Run workflow, `sweep` ticked. The
+  nightly runs on its schedule and goes red until the first sweep's report exists.
+
 ## Why it never gates a PR
 
-A run re-executes the unit suite once per mutant. `.github/workflows/mutation.yml` is a separate workflow from `ci.yml` — **twice a week** (`cron: '30 3 * * 2,5'`) plus manual dispatch. Kept structurally separate rather than folded into `ci.yml` behind a conditional: a separate file can't become a PR gate by accident.
+A run re-executes the unit suite once per mutant. `.github/workflows/mutation.yml` is a separate workflow from `ci.yml` — a **nightly diff** (`cron: '30 3 * * *'`) and a **monthly sweep** (`cron: '0 4 8 * *'` on empty, the 22nd on the shop), plus manual dispatch. Kept structurally separate rather than folded into `ci.yml` behind a conditional: a separate file can't become a PR gate by accident.
 
 ## The nightly holds no write access {#the-nightly-holds-no-write-access}
 
-The nightly runs `npm ci`, and an install script of any package in the tree runs with whatever
+The GitHub runs install packages, and an install script of any package in the tree runs with whatever
 token the job holds. A token that can push to `main`, next to hundreds of packages' install
 scripts, is the supply-chain shape GitHub's own hardening guide warns against
 ([GitHub Security Lab](https://securitylab.github.com/resources/github-actions-preventing-pwn-requests/)).
 
-So the job is `contents: read`, its checkout sets `persist-credentials: false`, and the run
-leaves as the `mutation-report` artifact (kept 90 days): `mutation.json` and `index.html`.
+So every job is `contents: read`, every checkout sets `persist-credentials: false`, and the run
+leaves as the `mutation-report` artifact (kept 90 days): `mutation.json`, `index.html`, `reports/mutation/summary.md`, `sha` and `reports/mutation/incomplete.json`.
+The one job that downloads the previous report, `prepare`, also holds `actions: read`, so it installs with `--ignore-scripts`.
 Bringing it home is one command and a commit. The pull puts both in `reports/mutation/` and
 records `mutation-baseline.json` from the report — the same `--update` the job would run:
 
@@ -160,7 +210,7 @@ git diff mutation-baseline.json
 
 ## A red night tells someone
 
-`mutation-notify` in `mutation.yml` opens one issue, labelled `ci-red:mutation:<branch>`, when the scheduled run fails or is cancelled by its 60-minute timeout, and the next green run closes it ([how](./live-e2e.md#a-red-nightly-tells-someone)). The issue names the run and the failed jobs. `dryRunTimeoutMinutes` is 20 in `stryker.config.json`: Stryker's default of 5 minutes kills the initial test run on a runner before any mutant is tried.
+`mutation-notify` in `mutation.yml` opens one issue, labelled `ci-red:mutation:<branch>`, when a scheduled run fails or is cancelled by a job's timeout, and the next green run closes it ([how](./live-e2e.md#a-red-nightly-tells-someone)). The issue names the run and the failed jobs. `dryRunTimeoutMinutes` is 20 in `stryker.config.json`: Stryker's default of 5 minutes kills the initial test run on a runner before any mutant is tried.
 
 ## Concurrency
 
@@ -235,26 +285,29 @@ After that the rule is: raise `break` when a score **sustains** a higher band; n
 
 ## File map
 
-| Path                                  | Contents                                                                                  |
-| ------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `stryker.config.json`                 | Scope (`mutate`), the Vitest runner config, thresholds, concurrency fallback, reporters   |
-| `scripts/mutation/run-tests.ts`       | Entry point for `npm run test:mutation`; reads `STRYKER_CONCURRENCY` from `.env`          |
-| `mutation-baseline.json`              | Per-file scores. Committed. The ratchet's memory. Absent until recorded with `--update`.  |
-| `scripts/mutation/baseline.ts`        | Ratchet logic — scoring, comparison, the "never lower" rule                               |
-| `scripts/mutation/check-baseline.ts`  | CLI for the two commands below                                                            |
-| `scripts/mutation/pull-report.ts`     | `npm run test:mutation:pull` — the newest nightly's report, the baseline recorded from it |
-| `scripts/mutation/overlay.ts`         | A partial run laid over the report on disk, and its page redrawn                          |
-| `scripts/testing/github-artifacts.ts` | Which uploaded artifact that is: the newest unexpired one from a run on `main`            |
-| `scripts/testing/pull-artifact.ts`    | The `gh` calls behind it, shared with the Lighthouse baseline pull                        |
-| `.github/workflows/mutation.yml`      | Nightly schedule + dispatch, read-only; uploads the report                                |
-| `reports/mutation/index.html`         | Human-readable report, drawn from `mutation.json`                                         |
-| `reports/mutation/mutation.json`      | The source: every mutant, per-test results — [which file is what](#which-file-is-what)    |
+| Path                                                       | Contents                                                                                  |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `stryker.config.json`                                      | Scope (`mutate`), the Vitest runner config, thresholds, concurrency fallback, reporters   |
+| `scripts/mutation/run-tests.ts`                            | Entry point for `npm run test:mutation`; reads `STRYKER_CONCURRENCY` from `.env`          |
+| `mutation-baseline.json`                                   | Per-file scores. Committed. The ratchet's memory. Absent until recorded with `--update`.  |
+| `scripts/mutation/baseline.ts`                             | Ratchet logic — scoring, comparison, the "never lower" rule                               |
+| `scripts/mutation/check-baseline.ts`                       | CLI for the two commands below                                                            |
+| `scripts/mutation/pull-report.ts`                          | `npm run test:mutation:pull` — the newest nightly's report, the baseline recorded from it |
+| `scripts/mutation/ci/merge.ts`                             | Shards merged, a partial run laid over the report on disk, its page redrawn, `carryOver`  |
+| `scripts/mutation/ci/{waves,slice-ignorer,nightly,cli}.ts` | The GitHub runs: wave planner, slice plugin, nightly selection, command line              |
+| `scripts/mutation/mutate-scope.ts`                         | The mutate scope read off `stryker.config.json`, with line counts                         |
+| `scripts/testing/github-artifacts.ts`                      | Which uploaded artifact that is: the newest unexpired one from a run on `main`            |
+| `scripts/testing/pull-artifact.ts`                         | The `gh` calls behind it, shared with the Lighthouse baseline pull                        |
+| `.github/workflows/mutation.yml`                           | Nightly and monthly schedules + dispatch, read-only; uploads the report                   |
+| `.github/workflows/mutation-wave.yml`                      | One wave: plan, then a matrix of shards                                                   |
+| `reports/mutation/index.html`                              | Human-readable report, drawn from `mutation.json`                                         |
+| `reports/mutation/mutation.json`                           | The source: every mutant, per-test results — [which file is what](#which-file-is-what)    |
 
 ## Commands
 
 | Command                                    | Effect                                                                                                                       |
 | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| `npm run test:mutation`                    | Full run — slow, meant for a nightly or before a refactor, never mid-PR                                                      |
+| `npm run test:mutation`                    | Full run — slow, meant for before a refactor, never mid-PR                                                                   |
 | `npm run test:mutation -- --mutate <file>` | One file, laid over the report on disk — see the warning in [which file is what](#which-file-is-what)                        |
 | `npm run test:mutation:check`              | Compare the last run against the per-file baseline. Fails naming what regressed.                                             |
 | `npm run test:mutation:baseline`           | Record the last run (improvements only). Use when `mutate` changed, and say why.                                             |

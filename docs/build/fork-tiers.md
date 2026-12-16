@@ -12,23 +12,23 @@ this page.
 
 ## What runs where
 
-| Trigger                                                  | Where it runs                                                                                                                                            |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Push (`ci`, `codeql`)                                    | `main` and `core` of the repository pushed.                                                                                                              |
-| Push (`image-scan`)                                      | `main` of the repository pushed.                                                                                                                         |
-| Pull request                                             | Its own head, paired with the backend by tier (below).                                                                                                   |
-| `audit`, `codeql`, `image-scan`, `order-random` cron     | `main` of the repository the schedule runs in.                                                                                                           |
-| `e2e-live`, `lighthouse`, `visual`, `mutation` cron      | The same. `e2e-live`, `lighthouse` and `visual` are skipped where the tree has no Cypress specs.                                                         |
-| `e2e-live`, `visual`, `mutation` second cron (same days) | `core`, only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): a second cron in the same file, which checks out `core`.                            |
-| `publish-image` (`ci`)                                   | Push to `main` where `vars.PUBLISH_IMAGE` is `true`: the shop's repositories only. The image is named after the repository, tagged `<sha>` and `latest`. |
-| `release` (`release.yml`)                                | From `main` only.                                                                                                                                        |
-| Dependabot version updates                               | The default branch, from `.github/dependabot.yml`: one set of entries, no `target-branch`, none for `core`.                                              |
+| Trigger                                              | Where it runs                                                                                                                                            |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Push (`ci`, `codeql`)                                | `main` and `core` of the repository pushed.                                                                                                              |
+| Push (`image-scan`)                                  | `main` of the repository pushed.                                                                                                                         |
+| Pull request                                         | Its own head, paired with the backend by tier (below).                                                                                                   |
+| `audit`, `codeql`, `image-scan`, `order-random` cron | `main` of the repository the schedule runs in.                                                                                                           |
+| `e2e-live`, `lighthouse`, `visual`, `mutation` cron  | The same. `e2e-live`, `lighthouse` and `visual` are skipped where the tree has no Cypress specs.                                                         |
+| `e2e-live`, `visual` second cron (same days)         | `core`, only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): a second cron in the same file, which checks out `core`.                            |
+| `publish-image` (`ci`)                               | Push to `main` where `vars.PUBLISH_IMAGE` is `true`: the shop's repositories only. The image is named after the repository, tagged `<sha>` and `latest`. |
+| `release` (`release.yml`)                            | From `main` only.                                                                                                                                        |
+| Dependabot version updates                           | The default branch, from `.github/dependabot.yml`: one set of entries, no `target-branch`, none for `core`.                                              |
 
 A cron schedule runs the workflow file of the default branch, so core's runs are a second cron in the same file
 on `main`, and the job checks out `core` when that cron fired (`github.event.schedule`). The shop's repositories
 have no `core` branch, so the core cron runs only where `vars.SCHEDULE_CORE` is `true`. Its failures open a
-`ci-red:<workflow>:core` issue, apart from `main`'s. The mutation report of a core run is the
-`mutation-report-core` artifact: `npm run test:mutation:pull` takes `main`'s.
+`ci-red:<workflow>:core` issue, apart from `main`'s. `mutation` has no core run, as on the backend: its
+schedule measures `main` of each repository, and the file merges up to `core` unused.
 
 ## Repository settings
 
@@ -36,7 +36,7 @@ have no `core` branch, so the core cron runs only where `vars.SCHEDULE_CORE` is 
 | ------------------------ | ---------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `vars.SPEC_SIBLING_REPO` | every repository             | The paired repository, as `owner/repo` (this repository's backend). Each repository pairs with its own.         |
 | `vars.PUBLISH_IMAGE`     | the shop's repositories only | `true` lets `publish-image` push and the Monday re-scan read what it pushed. `boilerplate-*` publishes nothing. |
-| `vars.SCHEDULE_CORE`     | `boilerplate-*` only         | `true` lets core's Tuesday and Friday crons run; elsewhere they skip.                                           |
+| `vars.SCHEDULE_CORE`     | `boilerplate-*` only         | `true` lets core's Tuesday and Friday crons (`e2e-live`, `visual`) run; elsewhere they skip.                    |
 | `vars.IMAGE_REGISTRY`    | where an image is published  | The registry `publish-image` pushes to, as in [Releasing](./releasing.md#tier-images).                          |
 
 The workflows still fall back to `boilerplate-*`'s backend, `Guebbit/boilerplate-node-backend`, when
