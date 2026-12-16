@@ -124,7 +124,7 @@ type assertions over generated types mostly tests the generator.
 
 ### Incremental mutation mode
 
-Stryker caches per-mutant results and re-tests only what a diff touched. It is enabled locally (`incremental: true` in `stryker.config.json`) and the nightly forces a full run. How it works and why the nightly stays full: [Incremental mode](./mutation-testing-speed.md#incremental-mode-—-what-it-is).
+Stryker caches per-mutant results and re-tests only what a diff touched. It is enabled locally (`incremental: true` in `stryker.config.json`) and the GitHub runs start on a fresh runner with no cache. How it works and why they do not use it: [Incremental mode](./mutation-testing-speed.md#incremental-mode-—-what-it-is).
 
 ## Read next
 

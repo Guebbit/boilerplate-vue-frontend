@@ -1,136 +1,354 @@
 name: Mutation
 
 # Deliberately breaks the source in small ways and checks the unit suite notices. Measures how
-# good the TESTS are, not how good the code is. Twice a week, not a merge gate.
+# good the TESTS are, not how good the code is. Not a merge gate.
+#
+# Two modes, one pipeline (docs/build/mutation-testing.md#the-github-runs):
+#
+#   Nightly: re-measures the source files changed since the previous report's commit, plus the files
+#            that report left incomplete, and lays the result over that report.
+#   Sweep:   re-measures every mutable file, monthly. A test-only change is caught here, not by the
+#            nightly.
+#
+# Empty (`main`) and the shop each run both, in their own repository, from their own `main`. Core gets
+# no run, as on the backend: a schedule only runs on the default branch. docs/build/fork-tiers.md
 #
 # Mutation testing lives in its own workflow, deliberately.
 #
 # It is NOT part of `ci.yml`, and that is structural rather than a convention: a run re-executes
-# the whole unit suite once per mutant, so putting it anywhere near the `ci` aggregate job would
-# eventually make someone wait minutes for a PR — and the first time it did, it would be turned
+# the unit suite once per mutant, so putting it anywhere near the `ci` aggregate job would
+# eventually make someone wait hours for a PR — and the first time it did, it would be turned
 # off. Kept separate, it cannot become a PR gate by accident.
 #
 # What it answers: "do the tests actually work?" A mutant that survives is a bug the suite cannot
 # see. Unlike line coverage, that cannot be satisfied by executing code without asserting on it.
 #
-# Runs on Tuesday and Friday, and on demand from the Actions tab before a refactor.
-# Scope and thresholds live in stryker.config.json.
+# The work runs in WAVES (`mutation-wave.yml`), then one merge, built to finish however long that
+# takes:
 #
-# Read-only, on purpose: the job runs `npm ci`, and every package's install script runs with
-# whatever token the job holds. The run leaves as the `mutation-report` artifact;
-# `npm run test:mutation:pull` fetches it and records the baseline from it, and you commit that.
-
-# Empty (`main`) and core (`core`) share this repository and the shop has its own. A schedule runs on the default
-# branch, so the first cron measures `main`; the second, on the same days, measures `core`, and its report is the
-# `mutation-report-core` artifact. docs/build/fork-tiers.md
+#   Wave:      one matrix of at most 256 shards, three Stryker workers each.
+#   Retry:     a shard out of time comes back in the next wave in smaller pieces; one that crashed
+#              comes back once as it was.
+#   Verdict:   `mutation-merge` alone: red when a file could not be measured at all or scored
+#              below its baseline.
+#   Read-only: no job can write to the repository. Every job that installs packages runs their
+#              install scripts with whatever token it holds, so the one job that reads artifacts
+#              (`prepare`) installs with `--ignore-scripts`. The report is an artifact instead:
+#              `npm run test:mutation:pull` fetches it and records the baseline from it, and you
+#              commit that.
+#
+# Before the waves, `preflight` runs the initial test run of the file most specs import, on the same
+# runner setup. A run that cannot start fails there, in minutes, instead of after hours of runner time.
+#
+# The first sweep is dispatched by hand (Actions → Mutation → Run workflow, `sweep` ticked); until it
+# has produced a report, a nightly is red and says so. Tick `check-only` to run just the preflight.
 
 on:
     schedule:
-        # 03:30 UTC, Tuesday and Friday — after the day's merges, before anyone reads the report.
-        - cron: '30 3 * * 2,5'
-        # Core's runs, the same two days; a schedule only runs on the default branch, so these check out `core`.
-        # Only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): the shop has no `core` branch.
-        - cron: '30 9 * * 2,5'
+        # 03:30 UTC every night, the nightly. The minute names the mode: 30 is nightly, 0 is sweep.
+        - cron: '30 3 * * *'
+        # 04:00 UTC on the 8th of the month, the sweep. The backend's sweep starts on the 1st and takes
+        # about a week, so the two overlap at the tail; jobs queue for a runner, nothing fails.
+        - cron: '0 4 8 * *'
     workflow_dispatch:
+        inputs:
+            sweep:
+                description: 'Measure every mutable file, not only what changed since the last report'
+                type: boolean
+                default: false
+            check-only:
+                description: 'Run only the preflight, not the waves (counts as a sweep)'
+                type: boolean
+                default: false
 
 permissions:
     contents: read
 
 concurrency:
-    group: mutation-${{ github.workflow }}-${{ github.ref }}${{ github.event.schedule == '30 9 * * 2,5' && '-core' || '' }}
-    cancel-in-progress: true
+    group: mutation-${{ github.workflow }}-${{ github.ref }}
+    # A sweep takes hours: a nightly QUEUES behind it rather than cancelling it.
+    cancel-in-progress: false
 
 jobs:
-    mutation:
-        if: github.event.schedule != '30 9 * * 2,5' || vars.SCHEDULE_CORE == 'true'
+    prepare:
+        # Resolves the commit every wave tests, pulls the previous report and picks what to measure.
+        # The only job that reads artifacts, so the only one holding `actions: read`.
         runs-on: ubuntu-latest
-        # The hosted maximum: empty's run takes about 3.5 h (3758 mutants, run 49674581465).
-        timeout-minutes: 360
+        timeout-minutes: 15
+        permissions:
+            contents: read
+            actions: read # `gh run download` of the previous report
+        outputs:
+            sha: ${{ steps.select.outputs.sha }}
+            count: ${{ steps.select.outputs.count }}
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  fetch-depth: 0 # the nightly diffs against the previous report's commit
+                  persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Setup Node and install without install scripts
+              # This job holds `actions: read`, and `npm ci` runs every package's install script with it.
+              uses: ./.github/actions/setup-node-and-install
+              with:
+                  ignore-scripts: 'true'
+
+            - name: Pull the previous report
+              # A sweep carries nothing over without one; a nightly cannot run without it, so it fails
+              # there, and the message says to dispatch the sweep.
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  GH_REPO: ${{ github.repository }}
+                  MODE: ${{ ((github.event_name == 'schedule' && !startsWith(github.event.schedule, '30 ')) || inputs.sweep || inputs.check-only) && 'sweep' || 'nightly' }}
+              run: |
+                  echo "MODE=$MODE" >> "$GITHUB_ENV"
+                  npx tsx scripts/mutation/ci/cli.ts pull-previous --artifact=mutation-report \
+                    --out=reports/mutation-ci/previous || [ "$MODE" = sweep ]
+
+            - name: Select what to measure
+              id: select
+              run: |
+                  npx tsx scripts/mutation/ci/cli.ts select --mode="$MODE" \
+                    --previous=reports/mutation-ci/previous \
+                    --out=reports/mutation-ci/scope.json >> "$GITHUB_OUTPUT"
+
+            - name: Upload the selection
+              # So `mutation-merge` never needs a token: the previous report travels with it.
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: select
+                  path: reports/mutation-ci/
+                  retention-days: 30
+
+    preflight:
+        # `--dryRunOnly`: Stryker's initial test run, then stop, no mutant is tested. `src/kernel/registry.ts`
+        # is the mutable file the most specs import (21 direct importers, 2026-12-16), so its initial
+        # run is among the largest a shard makes. It also proves the slice plugin loads in CI.
+        needs: prepare
+        if: needs.prepare.outputs.count != '0'
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
         permissions:
             contents: read
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  ref: ${{ github.event.schedule == '30 9 * * 2,5' && 'core' || '' }}
+                  ref: ${{ needs.prepare.outputs.sha }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
-            - name: Setup Node
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+            - name: Setup Node and install
+              uses: ./.github/actions/setup-node-and-install
+
+            - name: Write the CI Stryker config
+              run: npx tsx scripts/mutation/ci/cli.ts config
+
+            - name: Run the widest initial test run
+              run: |
+                  npx stryker run reports/stryker.ci.json --mutate src/kernel/registry.ts \
+                    --concurrency 3 --dryRunOnly
+                  free -h
+
+    # Eight waves: the first holds the plan's first 256 shards; the rest take the backlog and every
+    # retry. A wave with nothing left to do is one planning job and a skipped matrix.
+
+    wave-1:
+        needs: [prepare, preflight]
+        if: ${{ !cancelled() && !inputs.check-only && needs.preflight.result == 'success' }}
+        uses: ./.github/workflows/mutation-wave.yml
+        with:
+            wave: 1
+            ref: ${{ needs.prepare.outputs.sha }}
+
+    wave-2:
+        needs: [prepare, preflight, wave-1]
+        if: ${{ !cancelled() && !inputs.check-only && needs.preflight.result == 'success' }}
+        uses: ./.github/workflows/mutation-wave.yml
+        with:
+            wave: 2
+            ref: ${{ needs.prepare.outputs.sha }}
+
+    wave-3:
+        needs: [prepare, preflight, wave-2]
+        if: ${{ !cancelled() && !inputs.check-only && needs.preflight.result == 'success' }}
+        uses: ./.github/workflows/mutation-wave.yml
+        with:
+            wave: 3
+            ref: ${{ needs.prepare.outputs.sha }}
+
+    wave-4:
+        needs: [prepare, preflight, wave-3]
+        if: ${{ !cancelled() && !inputs.check-only && needs.preflight.result == 'success' }}
+        uses: ./.github/workflows/mutation-wave.yml
+        with:
+            wave: 4
+            ref: ${{ needs.prepare.outputs.sha }}
+
+    wave-5:
+        needs: [prepare, preflight, wave-4]
+        if: ${{ !cancelled() && !inputs.check-only && needs.preflight.result == 'success' }}
+        uses: ./.github/workflows/mutation-wave.yml
+        with:
+            wave: 5
+            ref: ${{ needs.prepare.outputs.sha }}
+
+    wave-6:
+        needs: [prepare, preflight, wave-5]
+        if: ${{ !cancelled() && !inputs.check-only && needs.preflight.result == 'success' }}
+        uses: ./.github/workflows/mutation-wave.yml
+        with:
+            wave: 6
+            ref: ${{ needs.prepare.outputs.sha }}
+
+    wave-7:
+        needs: [prepare, preflight, wave-6]
+        if: ${{ !cancelled() && !inputs.check-only && needs.preflight.result == 'success' }}
+        uses: ./.github/workflows/mutation-wave.yml
+        with:
+            wave: 7
+            ref: ${{ needs.prepare.outputs.sha }}
+
+    wave-8:
+        needs: [prepare, preflight, wave-7]
+        if: ${{ !cancelled() && !inputs.check-only && needs.preflight.result == 'success' }}
+        uses: ./.github/workflows/mutation-wave.yml
+        with:
+            wave: 8
+            ref: ${{ needs.prepare.outputs.sha }}
+
+    mutation-merge:
+        # Folds every finished shard, from every wave, over the previous report into one, then
+        # checks it against `mutation-baseline.json`. Read-only, like every job here: the report
+        # leaves as an artifact, never as a commit.
+        needs: [prepare, preflight, wave-8]
+        if: ${{ !cancelled() && !inputs.check-only && needs.preflight.result == 'success' }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        permissions:
+            contents: read
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  node-version-file: .nvmrc
-                  cache: npm
-                  cache-dependency-path: package-lock.json
+                  # The branch as it is NOW, not as it was when the run started hours ago: the check
+                  # compares with the newest recorded baseline, not an old copy.
+                  ref: ${{ github.ref }}
+                  persist-credentials: false # no step after the checkout needs the token on disk
 
-            - name: Install dependencies
-              run: npm ci
+            - name: Setup Node and install
+              uses: ./.github/actions/setup-node-and-install
 
-            - name: Run mutation tests
-              # `continue-on-error` so the per-file check below always gets to run and report.
-              # The global `break` threshold is a backstop for a total collapse; the ratchet is
-              # the gate that says WHICH file got worse, and a run that trips the first would
-              # otherwise never reach it. Both results are folded back in at the end.
-              id: mutation
+            - name: Download the selection and the previous report
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: select
+                  path: reports/mutation-ci/select
+
+            - name: Download every finished shard's report
+              # No shard finishing is a result the merge reports, not an error here.
               continue-on-error: true
-              # `--concurrency` is passed HERE rather than taken from stryker.config.json, and the
-              # difference matters. Each Stryker worker is a separate process running a full test
-              # runner (and, in the backend, its own in-memory mongod), so the safe number is a
-              # property of the MACHINE, not of the project. The committed config is tuned for a
-              # developer workstation; a standard GitHub-hosted runner is 4 vCPU / 16 GB, where
-              # that number would thrash or run out of memory.
-              # `--force` ignores any `reports/stryker-incremental.json` (gitignored: a fresh runner
-              # has none) and re-tests every mutant. That is the nightly's entire job: the
-              # incremental file is a cache, and a refactor that moves code between files or a badly
-              # resolved merge can leave it describing a codebase that no longer exists. Fast
-              # incremental runs are for humans on demand; this one is the measurement everything
-              # else is allowed to trust.
-              run: npm run test:mutation -- --concurrency 3 --force
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  pattern: shard-w*
+                  path: reports/mutation-ci/shards
+
+            - name: Download every wave's plan
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  pattern: plan-w*
+                  merge-multiple: true
+                  path: reports/mutation-ci/plans
+
+            - name: Merge the shards over the previous report
+              id: merge
+              run: |
+                  npx tsx scripts/mutation/ci/cli.ts merge --reports=reports/mutation-ci/shards \
+                    --plans=reports/mutation-ci/plans --previous=reports/mutation-ci/select/previous \
+                    --scope=reports/mutation-ci/select/scope.json --out=reports/mutation >> "$GITHUB_OUTPUT"
 
             - name: Check the per-file baseline
-              # The real gate. Stryker's thresholds are global — a strong file carries a weak one
-              # — so this compares every file against `mutation-baseline.json` and fails naming
-              # the ones that dropped, and also fails naming any file the baseline has never
-              # seen at all (otherwise a file could sit at zero mutation coverage forever
-              # without anything failing).
-              id: baseline
-              continue-on-error: true
-              run: npm run test:mutation:check
+              # The exit code is kept for the verdict step, not acted on here: the report upload below
+              # must happen either way. Fails on a file below its baseline and on a file the baseline
+              # has never seen.
+              id: check
+              run: |
+                  set +e
+                  npm run --silent test:mutation:check > reports/mutation-ci/check.log 2>&1
+                  code=$?
+                  cat reports/mutation-ci/check.log
+                  echo "code=$code" >> "$GITHUB_OUTPUT"
 
-            - name: Upload mutation report
-              # Uploaded even on failure: a run that trips the break threshold is exactly the
-              # run whose report someone needs to read. It is also the record: `npm run
-              # test:mutation:pull` fetches `mutation.json` and `index.html` and records the
-              # baseline from them, the step the job would otherwise run here. Name and contents
-              # are what scripts/mutation/pull-report.ts expects. A core cron runs on `main`, and the
-              # puller takes the newest `mutation-report` of a run on `main`, so core's gets its own name.
+            - name: Write the run summary
+              if: always()
+              run: |
+                  if [ -f reports/mutation/summary.md ]; then
+                    cat reports/mutation/summary.md >> "$GITHUB_STEP_SUMMARY"
+                  fi
+                  if [ -f reports/mutation-ci/check.log ]; then
+                    {
+                      echo
+                      echo '<details><summary>Against the baseline</summary>'
+                      echo
+                      echo '```'
+                      cat reports/mutation-ci/check.log
+                      echo '```'
+                      echo '</details>'
+                    } >> "$GITHUB_STEP_SUMMARY"
+                  fi
+
+            - name: Upload the report
+              # `mutation.json`, `index.html`, `summary.md`, `sha` and `incomplete.json`: the next
+              # nightly starts from them, and `npm run test:mutation:pull` records the baseline from
+              # `mutation.json`. Name and contents are what scripts/mutation/pull-report.ts expects.
               # https://github.com/actions/upload-artifact
               if: always()
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
-                  name: ${{ github.event.schedule == '30 9 * * 2,5' && 'mutation-report-core' || 'mutation-report' }}
+                  name: mutation-report
                   path: reports/mutation/
                   retention-days: 90
-                  if-no-files-found: warn
 
-            - name: Fail if either gate tripped
-              # Folded back in here rather than left on the steps above, so the report artifact is
-              # always uploaded first — a failing run is exactly the one whose report is wanted.
-              if: steps.mutation.outcome == 'failure' || steps.baseline.outcome == 'failure'
+            - name: Verdict
+              env:
+                  INCOMPLETE: ${{ steps.merge.outputs.incomplete }}
+                  CHECK: ${{ steps.check.outputs.code }}
               run: |
-                  echo "mutation run: ${{ steps.mutation.outcome }}"
-                  echo "per-file baseline: ${{ steps.baseline.outcome }}"
-                  exit 1
+                  verdict=0
+                  if [ "$INCOMPLETE" != 0 ]; then
+                    echo "::error::$INCOMPLETE file(s) could not be measured in any wave, listed in the run summary. The next nightly retries them."
+                    verdict=1
+                  fi
+                  if [ "$CHECK" != 0 ]; then
+                    echo "::error::A file scored below its recorded baseline, or is not in it yet. Listed in the run summary."
+                    verdict=1
+                  fi
+                  exit "$verdict"
 
     mutation-notify:
-        # Only the scheduled run speaks. One issue, updated in place; shares `notify-failure` with
-        # `e2e-live.yml`. Separate from the test job on purpose: this one holds `issues: write`,
-        # that one runs `npm ci` and its install scripts.
+        # A red run must not pass unnoticed: "check the Actions tab deliberately" produces exactly that
+        # silence. One issue, updated in place; shares `notify-failure` with `e2e-live.yml`. Separate
+        # from the work jobs on purpose: this one holds `issues: write`, those run `npm ci`.
         #
-        # `cancelled` counts: the job's `timeout-minutes` ends it `cancelled`, and a run that never
-        # finishes is as red as one that fails. A manual cancel of the run stays quiet (`!cancelled()`).
-        # A green run closes the issue (the action reads the results).
-        needs: [mutation]
-        if: ${{ !cancelled() && github.event_name == 'schedule' }}
+        # `!cancelled()`: a job past its `timeout-minutes` ends `cancelled` and counts as red; a person
+        # cancelling the run stays quiet. A green run closes the issue (the action reads the results),
+        # so a night with nothing to measure, or a green `check-only`, stays out: neither may close the
+        # issue of a regression. A red one still speaks.
+        needs:
+            [
+                prepare,
+                preflight,
+                wave-1,
+                wave-2,
+                wave-3,
+                wave-4,
+                wave-5,
+                wave-6,
+                wave-7,
+                wave-8,
+                mutation-merge
+            ]
+        if: ${{ !cancelled() && (needs.prepare.result != 'success' || (needs.prepare.outputs.count != '0' && (!inputs.check-only || needs.preflight.result != 'success'))) }}
         runs-on: ubuntu-latest
         timeout-minutes: 5
         permissions:
@@ -146,4 +364,3 @@ jobs:
               with:
                   results: ${{ join(needs.*.result, ',') }}
                   workflow-name: 'mutation'
-                  branch: ${{ github.event.schedule == '30 9 * * 2,5' && 'core' || '' }}

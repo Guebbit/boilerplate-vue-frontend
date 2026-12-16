@@ -1,0 +1,197 @@
+name: Mutation wave
+
+# One wave of a mutation run. `mutation.yml` calls this once per wave, each after the last.
+#
+# A wave is one matrix of at most 256 shards (GitHub's per-matrix cap). Wave 1 runs the plan over what
+# `mutation.yml`'s `prepare` selected; every later wave runs what the previous one could not finish,
+# split smaller if it ran out of time, retried once if it crashed, and then whatever did not fit before.
+#
+# Every checkout is the commit `prepare` resolved, so all waves measure the same code.
+#
+# Nothing here is shared with `npm run test:mutation`: same `stryker.config.json`, with a slice plugin
+# appended, sized for a 4-vCPU / 16 GB runner. See docs/build/mutation-testing.md#the-github-runs.
+
+on:
+    workflow_call:
+        inputs:
+            wave:
+                description: Which wave this is, from 1.
+                type: number
+                required: true
+            ref:
+                description: The commit `prepare` resolved; every wave tests that one.
+                type: string
+                required: true
+
+permissions:
+    contents: read
+
+jobs:
+    plan:
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        outputs:
+            shards: ${{ steps.plan.outputs.shards }}
+            count: ${{ steps.plan.outputs.count }}
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  ref: ${{ inputs.ref }}
+                  persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Setup Node and install without install scripts
+              # The planner only reads files and runs `tsx`.
+              uses: ./.github/actions/setup-node-and-install
+              with:
+                  ignore-scripts: 'true'
+
+            - name: Name the previous wave
+              # Expressions have no arithmetic, and the artifact names below need `wave - 1`.
+              id: previous
+              env:
+                  WAVE: ${{ inputs.wave }}
+              run: echo "wave=$((WAVE - 1))" >> "$GITHUB_OUTPUT"
+
+            - name: Download the selection
+              if: inputs.wave == 1
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: select
+                  path: reports/mutation-ci/select
+
+            - name: Download the previous wave's plan
+              if: inputs.wave > 1
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: plan-w${{ steps.previous.outputs.wave }}
+                  path: reports/mutation-ci/previous
+
+            - name: Download how each of its shards ended
+              # A wave where every job was lost leaves no outcome files at all; the planner reads
+              # "no outcome" as a crash, so an empty download is a real answer, not an error.
+              if: inputs.wave > 1
+              continue-on-error: true
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  pattern: outcome-w${{ steps.previous.outputs.wave }}-*
+                  merge-multiple: true
+                  path: reports/mutation-ci/outcomes
+
+            - name: Plan this wave
+              id: plan
+              env:
+                  WAVE: ${{ inputs.wave }}
+                  PREVIOUS: ${{ steps.previous.outputs.wave }}
+              run: |
+                  if [ "$WAVE" = 1 ]; then
+                    npx tsx scripts/mutation/ci/cli.ts wave --wave=1 \
+                      --scope=reports/mutation-ci/select/scope.json \
+                      --out="reports/mutation-ci/plan-w$WAVE.json" >> "$GITHUB_OUTPUT"
+                  else
+                    npx tsx scripts/mutation/ci/cli.ts wave --wave="$WAVE" \
+                      --previous="reports/mutation-ci/previous/plan-w$PREVIOUS.json" \
+                      --outcomes=reports/mutation-ci/outcomes \
+                      --out="reports/mutation-ci/plan-w$WAVE.json" >> "$GITHUB_OUTPUT"
+                  fi
+
+            - name: Upload the plan
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: plan-w${{ inputs.wave }}
+                  path: reports/mutation-ci/plan-w${{ inputs.wave }}.json
+                  retention-days: 30
+
+    shard:
+        needs: plan
+        if: needs.plan.outputs.count != '0'
+        name: ${{ matrix.shard }}
+        runs-on: ubuntu-latest
+        # GitHub's ceiling is 360. Stryker itself is stopped at 330 below, so the job still has time
+        # to record that it ran out of time, which is what gets it split in the next wave.
+        timeout-minutes: 355
+        # A shard that fails is retried by the next wave; the merge job is the verdict.
+        continue-on-error: true
+        strategy:
+            fail-fast: false
+            # Leaves 14 of the free plan's 20 concurrent jobs for `ci.yml`, the backend and everything
+            # else on the account; nothing waits on a run.
+            max-parallel: 6
+            matrix:
+                shard: ${{ fromJson(needs.plan.outputs.shards) }}
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  ref: ${{ inputs.ref }}
+                  persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Setup Node and install
+              uses: ./.github/actions/setup-node-and-install
+
+            - name: Write the CI Stryker config
+              run: npx tsx scripts/mutation/ci/cli.ts config
+
+            - name: Download this wave's plan
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: plan-w${{ inputs.wave }}
+                  path: reports/mutation-ci
+
+            - name: Read this shard's files
+              id: args
+              env:
+                  WAVE: ${{ inputs.wave }}
+                  SHARD: ${{ matrix.shard }}
+              run: |
+                  npx tsx scripts/mutation/ci/cli.ts shard \
+                    --plan="reports/mutation-ci/plan-w$WAVE.json" --name="$SHARD" >> "$GITHUB_OUTPUT"
+
+            - name: Mutate
+              id: stryker
+              # `--concurrency 3` is passed HERE rather than taken from stryker.config.json: each Stryker
+              # worker is a separate process running a full test runner, so the safe number belongs to
+              # the MACHINE. The committed config is tuned for a workstation; a standard GitHub-hosted
+              # runner is 4 vCPU / 16 GB.
+              #
+              # `timeout` stops Stryker at 330 minutes so the step, not GitHub, ends the job: exit 124
+              # is how the next wave knows to split this shard rather than retry it whole.
+              env:
+                  MUTATE: ${{ steps.args.outputs.mutate }}
+                  MUTATION_SLICE: ${{ steps.args.outputs.slice }}
+              run: |
+                  set +e
+                  timeout --kill-after=2m 330m npx stryker run reports/stryker.ci.json \
+                    --mutate "$MUTATE" --concurrency 3
+                  code=$?
+                  echo "exit=$code" >> "$GITHUB_OUTPUT"
+                  if [ "$code" = 124 ] || [ "$code" = 137 ]; then
+                    echo "::warning::Out of time after 330 minutes — the next wave runs this shard in smaller pieces."
+                  fi
+                  exit "$code"
+
+            - name: Record how it ended
+              id: outcome
+              if: always()
+              env:
+                  SHARD: ${{ matrix.shard }}
+                  EXIT: ${{ steps.stryker.outputs.exit || '1' }}
+              run: |
+                  npx tsx scripts/mutation/ci/cli.ts outcome \
+                    --name="$SHARD" --exit="$EXIT" --out=reports/mutation-ci/outcome >> "$GITHUB_OUTPUT"
+
+            - name: Upload the outcome
+              if: always()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: outcome-${{ matrix.shard }}
+                  path: reports/mutation-ci/outcome/
+                  retention-days: 30
+
+            - name: Upload the report
+              if: always() && steps.outcome.outputs.status == 'reported'
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: shard-${{ matrix.shard }}
+                  path: reports/mutation/
+                  retention-days: 30

@@ -92,28 +92,23 @@ timeout = timeoutFactor × netTime + timeoutMS + overhead
 
 with `timeoutMS` at 20000 in `stryker.config.json`. For a static mutant `netTime` is the whole suite, so its timeout is far longer than a normal mutant's. Declarative module-scope code — lookup tables, zod schemas, route arrays — is idiomatic here, so the static surface is large by design.
 
-### What can be done about it — an open question
+### What can be done about it
 
-| Option                                   | Effect                                                            | Status                                                            |
-| ---------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Raise `concurrency`                      | Near-linear speed-up, **changes no measurement**                  | **Done** — 8 locally, 3 in CI                                     |
-| `incremental: true`                      | A local re-run re-mutates only changed files                      | **Enabled** — a PR run that would consume it does not exist       |
-| Split the nightly into one job per layer | Wall-clock becomes the slowest group, not the sum                 | Not done; probably unnecessary if the cost is fixed at the source |
-| `ignoreStatic: true`                     | Removes the whole-suite reruns — but stops measuring some mutants | **Not enabled. Deliberately undecided — see below.**              |
-| Move logic out of module scope           | The only fix that costs nothing in measurement                    | Invasive; module-scope schemas are idiomatic Mongoose             |
+| Option                                   | Effect                                                            | Status                                                      |
+| ---------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------- |
+| Raise `concurrency`                      | Near-linear speed-up, **changes no measurement**                  | **Done** — 8 locally, 3 in CI                               |
+| `incremental: true`                      | A local re-run re-mutates only changed files                      | **Enabled** — a PR run that would consume it does not exist |
+| Split the nightly into one job per layer | Wall-clock becomes the slowest group, not the sum                 | **Done** — sharded waves, `mutation-wave.yml`               |
+| `ignoreStatic: true`                     | Removes the whole-suite reruns — but stops measuring some mutants | **Rejected** (2026-11-23) — see below                       |
+| Move logic out of module scope           | The only fix that costs nothing in measurement                    | Invasive; module-scope schemas are idiomatic Mongoose       |
 
-`ignoreStatic` is a real, documented Stryker option, and Stryker's own description of it says "it might make sense to ignore static mutants". But **its default is `false`**, and that default is a judgement by the people who wrote the tool: measuring those mutants is the safer behaviour.
+`ignoreStatic` is a real, documented Stryker option, but **its default is `false`**, and it is **rejected** here (2026-11-23): it buys speed by not measuring some code, and with it on a static-but-covered mutant is activated at _runtime_ rather than at module load, so a mutant whose only effect happens during import may be reported as survived when it was never really tested. That is a quieter failure than a slow run.
 
-Two things argue for caution before switching it on here:
-
-1. **It is a trade-off, not a fix.** It buys speed by not measuring some code. Most static mutants also have per-test coverage and would still be scored, so the number actually dropped is usually small — but it is never zero, and those mutants should be enumerated from a real report before they are silenced.
-2. **Soundness.** With `ignoreStatic` on, a static-but-covered mutant is activated at _runtime_ rather than at module load (`mutantActivation: 'runtime'` in the planner). A mutant whose only effect happens during import may then never actually trigger, and be reported as survived when it was never really tested. That is a quieter failure than a slow run.
-
-The honest position: it is standard and supported, it is probably the right call eventually, and it should be decided from a measurement of _this_ repo — one run with the JSON reporter enumerating exactly which mutants would stop being measured, recorded in the config — rather than from someone else's numbers.
+The cost is paid another way: the GitHub runs split the work into shards that each fit a runner and retry what runs out of time ([The GitHub runs](./mutation-testing.md#the-github-runs)), and a nightly re-measures only what changed.
 
 ## Incremental mode — what it is
 
-**Enabled**, for local runs. A pull-request run that would consume the cache does not exist; the nightly ignores it.
+**Enabled**, for local runs. A pull-request run that would consume the cache does not exist; the GitHub runs start on a fresh runner with no cache.
 
 **The problem.** Every run starts from scratch. Change one line in one store, and Stryker still re-mutates every mutant across the whole codebase — including all the ones in files you did not touch, whose results will be identical to last time.
 
@@ -146,14 +141,12 @@ flowchart TB
 
 **What it changes in practice.** A pull request touching one store goes from every mutant in the repo to a few dozen — seconds instead of the full run. That is what turns mutation testing from "a nightly you read the next morning" into "a check on your PR".
 
-**The catch, and why the nightly still runs in full.** The incremental file is a cache, and caches go stale — a refactor that moves code between files, a dependency upgrade, or a merge conflict resolved badly can leave it describing a codebase that no longer exists. So the intended shape is two runs with different jobs:
+**The catch, and why the GitHub runs do not use it.** The incremental file is a cache, and caches go stale — a refactor that moves code between files, a dependency upgrade, or a merge conflict resolved badly can leave it describing a codebase that no longer exists. So the two uses are kept apart:
 
-| Run     | Trigger | Setting             | Purpose                                    |
-| ------- | ------- | ------------------- | ------------------------------------------ |
-| Local   | by hand | `incremental: true` | Fast feedback on what you actually changed |
-| Nightly | cron    | `force: true`       | Full run; refreshes the file from scratch  |
-
-`force: true` tells Stryker to ignore the stored results entirely, which is what stops staleness accumulating.
+| Run         | Trigger | Setting             | Purpose                                                                                                   |
+| ----------- | ------- | ------------------- | --------------------------------------------------------------------------------------------------------- |
+| Local       | by hand | `incremental: true` | Fast feedback on what you actually changed                                                                |
+| GitHub runs | cron    | no cache            | A fresh runner has no `reports/stryker-incremental.json`: every mutant of the selected files is re-tested |
 
 ## Read next
 

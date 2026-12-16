@@ -22,7 +22,7 @@ tests_output/
 .stryker-tmp
 
 # Mutation reports are generated, the incremental cache included. It is a CACHE and nothing
-# automated reads it: `mutation.yml` passes `--force` to rebuild from scratch, and the PR run that
+# automated reads it: the GitHub runs start on a fresh runner with no cache, and the PR run that
 # would consume it does not exist. A local run still keeps and reuses its own copy on disk.
 reports/*
 
