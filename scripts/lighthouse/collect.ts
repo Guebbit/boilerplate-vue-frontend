@@ -44,7 +44,13 @@ const answerChallenge = (page: Page, totpSecret: string): Promise<void> =>
         .waitForSelector('#two-factor-challenge-page')
         .then(() => loginTotpCodeFor(totpSecret, backendOrigin()))
         .then((code) => page.type('[data-test=two-factor-challenge-code] input', code))
-        .then(() => page.click('[data-test=two-factor-challenge-submit]'));
+        // Submit the form itself, as `signIn` does: a coordinate click can land on the analytics
+        // consent banner that covers the button at the headless 800x600 viewport.
+        .then(() =>
+            page.$eval('#two-factor-challenge-page form', (form) => {
+                form.requestSubmit();
+            })
+        );
 
 /**
  * Signs in through the real form, the way `submitLoginForm` does in the Cypress support. A staff
