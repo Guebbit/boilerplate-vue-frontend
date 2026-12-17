@@ -8,7 +8,7 @@ name: CodeQL
 # DEPENDENCIES against a CVE database, this checks the code WE wrote. Neither sees the other's
 # half.
 #
-# Empty (`main`) and core (`core`) share this repository and the shop has its own. Pushes on `main` and `core` are analysed, and the weekly schedule runs on the default branch, so it covers `main`.
+# Empty (`main`) and core (`core`) share this repository and the shop has its own. Pushes on `main` and `core` are analysed, and the weekly schedule runs on the default branch, so the first cron covers `main`; the second checks out `core` and uploads its results under core's own ref.
 # docs/build/fork-tiers.md
 
 on:
@@ -18,18 +18,23 @@ on:
             - main
             - core
     schedule:
-        # Catch newly-disclosed query patterns against unchanged code.
-        - cron: '17 3 * * 1'
+        # Catch newly-disclosed query patterns against unchanged code. 06:07 UTC Friday, the frontend's scan block
+        # (docs/build/fork-tiers.md).
+        - cron: '7 6 * * 5'
+        # Core's run, five minutes later. Only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): the shop
+        # has no `core` branch.
+        - cron: '12 6 * * 5'
 
 permissions:
     contents: read
 
 concurrency:
-    group: codeql-${{ github.ref }}
+    group: codeql-${{ github.ref }}${{ github.event.schedule == '12 6 * * 5' && '-core' || '' }}
     cancel-in-progress: true
 
 jobs:
     analyze:
+        if: github.event.schedule != '12 6 * * 5' || vars.SCHEDULE_CORE == 'true'
         runs-on: ubuntu-latest
         timeout-minutes: 20
         permissions:
@@ -40,7 +45,12 @@ jobs:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
+                  ref: ${{ github.event.schedule == '12 6 * * 5' && 'core' || '' }}
                   persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Read the checked-out commit
+              id: checked-out
+              run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
             # Picks the query pack and sets up the extractor. No build step: JS/TS is analysed
             # from source, so unlike compiled languages nothing has to run first.
@@ -55,6 +65,10 @@ jobs:
               uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
               with:
                   category: '/language:javascript-typescript'
+                  # A core run is a schedule on the default branch: without these its results would replace
+                  # `main`'s in the Security tab.
+                  ref: ${{ github.event.schedule == '12 6 * * 5' && 'refs/heads/core' || github.ref }}
+                  sha: ${{ github.event.schedule == '12 6 * * 5' && steps.checked-out.outputs.sha || github.sha }}
 
     analyze-notify:
         # An analysis that could not run (not one that found something: findings go to the Security tab).
@@ -82,3 +96,4 @@ jobs:
               with:
                   results: ${{ join(needs.*.result, ',') }}
                   workflow-name: 'CodeQL'
+                  branch: ${{ github.event.schedule == '12 6 * * 5' && 'core' || '' }}

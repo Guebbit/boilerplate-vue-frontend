@@ -6,9 +6,9 @@ name: Image scan (SBOM + vulnerabilities)
 # What is scanned:
 #   production  the SPA behind nginx-unprivileged: `docker/Dockerfile.production`
 #   docs        the documentation site (nginx): `docker/Dockerfile.docs`
-#   published   the last released image, `ghcr.io/<repo>:latest` (the Monday run only; see `published` below)
+#   published   the last released image, `ghcr.io/<repo>:latest` (the scheduled or dispatched run only; see `published` below)
 #   published-registry  the last image `publish-image` (ci.yml) pushed, where `vars.PUBLISH_IMAGE` is `true`,
-#               from the registry the repository variables name (the Monday run only; see below)
+#               from the registry the repository variables name (the scheduled or dispatched run only; see below)
 # Not scanned: `docker/Dockerfile`, the Vite dev server. It runs only in the dev stack
 # (`docker-compose.yml`); no production file uses it, so nothing ships it. The compose files pull
 # no third-party image, so there are no pinned digests to scan beside the two above.
@@ -18,25 +18,35 @@ name: Image scan (SBOM + vulnerabilities)
 # and signing". Not Trivy: ruled out after the March 2026 `trivy-action` supply-chain compromise (CVE-2026-33634, every tag force-pushed
 # to a credential stealer).
 #
-# A REPORT on a push, a GATE only on the Monday schedule: a push run never fails the build, so a
+# A REPORT on a push or a pull request, a GATE only on the Friday schedule: those runs never fail the build, so a
 # new CVE in a base-image package cannot block an unrelated merge. The scheduled run fails on a
 # FIXED `high`-or-worse finding and opens a tracking issue (`image-scan-notify`). Either way the
 # findings go to the repo's Security tab as SARIF, category `grype-image-<image>`, and the table
 # stays in the job log and the `image-scan-report-<image>` artifact.
 #
 # Empty (`main`) and core (`core`) share this repository and the shop has its own. A schedule runs on the default
-# branch, so the Monday schedule scans `main`; core gets no scan from it. docs/build/fork-tiers.md
+# branch, so the first cron scans `main`; the second checks out `core` and scans it, on the same day.
+# Pushes to `main` and `core` and pull requests scan when the files below change. docs/build/fork-tiers.md
 #
 # Deliberately its own workflow rather than a `ci.yml` job: it does not need to run on every PR —
 # the image's dependency surface does not move between a docs typo and the next `npm ci`.
 
 on:
     schedule:
-        # Base-image CVEs disclosed between pushes are still worth finding.
-        - cron: '0 6 * * 1'
+        # Base-image CVEs disclosed between pushes are still worth finding. 06:27 UTC Friday, the frontend's scan
+        # block (docs/build/fork-tiers.md).
+        - cron: '27 6 * * 5'
+        # Core's run, a quarter of an hour later; a schedule only runs on the default branch, so it checks out `core`.
+        # Only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): the shop has no `core` branch.
+        - cron: '42 6 * * 5'
     push:
         branches:
             - main
+            - core
+        paths:
+            - 'docker/**'
+            - 'package-lock.json'
+    pull_request:
         paths:
             - 'docker/**'
             - 'package-lock.json'
@@ -46,11 +56,12 @@ permissions:
     contents: read
 
 concurrency:
-    group: image-scan-${{ github.workflow }}-${{ github.ref }}
+    group: image-scan-${{ github.workflow }}-${{ github.ref }}${{ github.event.schedule == '42 6 * * 5' && '-core' || '' }}
     cancel-in-progress: true
 
 jobs:
     build-and-scan:
+        if: github.event.schedule != '42 6 * * 5' || vars.SCHEDULE_CORE == 'true'
         runs-on: ubuntu-latest
         timeout-minutes: 20
         strategy:
@@ -69,11 +80,16 @@ jobs:
             # Required to upload the SARIF; the upload step below writes it, nothing else does.
             security-events: write
         steps:
-            # A push scans exactly the commit pushed; a schedule runs on the default branch.
+            # A push scans exactly the commit pushed; a schedule runs on the default branch, and core's cron checks out `core`.
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
+                  ref: ${{ github.event.schedule == '42 6 * * 5' && 'core' || '' }}
                   persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Read the checked-out commit
+              id: checked-out
+              run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
             # VITE_APP_BASE_URL is left unset (root path): the scan reads package layers and OS
             # packages, not the served routes.
@@ -101,7 +117,7 @@ jobs:
 
             # Grype, the report: scans the SBOM from the step above (not the image again — `sbom:`
             # reuses it). A table is readable straight from the job log.
-            # `fail-build` is true only on the Monday schedule, `severity-cutoff: high` is what it
+            # `fail-build` is true only on the Friday schedule, `severity-cutoff: high` is what it
             # fails on, and `only-fixed` keeps it to findings a rebuild or bump can close. The step
             # fails after it has written the file, so the steps below run under `if: always()`.
             # https://github.com/anchore/scan-action
@@ -135,6 +151,9 @@ jobs:
               with:
                   sarif_file: grype-results.sarif
                   category: grype-image-${{ matrix.image }}
+                  # A core run is a schedule on the default branch: without these its alerts would replace `main`'s.
+                  ref: ${{ github.event.schedule == '42 6 * * 5' && 'refs/heads/core' || github.ref }}
+                  sha: ${{ github.event.schedule == '42 6 * * 5' && steps.checked-out.outputs.sha || github.sha }}
 
             - name: Upload the SBOM and vulnerability report
               if: always()
@@ -148,13 +167,14 @@ jobs:
                   retention-days: 90
                   if-no-files-found: warn
 
-    # The Monday re-scan of the image `release.yml` last published. `release.yml` scans a release's image
+    # The Friday re-scan of the image `release.yml` last published. `release.yml` scans a release's image
     # once, before its tag exists; a base-image CVE disclosed after that is only found here. It scans the
     # registry digest `latest` points at, with no build: what runs is what is scanned. Nothing has been
-    # released yet on a fresh repo, so a missing `latest` is a notice, not a failure. Not on a push: a
-    # push builds nothing that was published. Gates on the schedule like the cells above.
+    # released yet on a fresh repo, so a missing `latest` is a notice, not a failure. Not on a push or a pull
+    # request, and not on core's cron: none of them builds anything that was published. Gates on the schedule
+    # like the cells above.
     published:
-        if: github.event_name != 'push'
+        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.event.schedule != '42 6 * * 5'
         runs-on: ubuntu-latest
         timeout-minutes: 10
         permissions:
@@ -191,7 +211,7 @@ jobs:
                   fi
 
             # Grype pulls the digest from the registry (`registry:`), so what is scanned is the image
-            # `release.yml` published. Fixable High or worse fails the Monday run.
+            # `release.yml` published. Fixable High or worse fails the Friday run.
             # https://github.com/anchore/scan-action
             - name: Scan the published image with Grype
               if: steps.digest.outputs.digest != ''
@@ -216,14 +236,14 @@ jobs:
                     echo '```'
                   } >> "$GITHUB_STEP_SUMMARY"
 
-    # The Monday re-scan of what `publish-image` (ci.yml) last pushed. That job scans each push once,
+    # The Friday re-scan of what `publish-image` (ci.yml) last pushed. That job scans each push once,
     # report only; a base-image CVE disclosed later is only found here. It scans the registry digest the
     # moving `latest` tag points at, with no build, so what a deploy pulls is what is scanned. A repository
     # that does not publish (`vars.PUBLISH_IMAGE` not `true`: `boilerplate-*`) skips it, and so does no
     # registry set. A registry set and the tag missing, or a login or network error, turns the job RED: a
-    # re-scan that silently found nothing would look like a clean image. Not on a push.
+    # re-scan that silently found nothing would look like a clean image. Not on a push or a pull request, nor on core's cron.
     published-registry:
-        if: github.event_name != 'push' && vars.PUBLISH_IMAGE == 'true' && vars.IMAGE_REGISTRY != ''
+        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.event.schedule != '42 6 * * 5' && vars.PUBLISH_IMAGE == 'true' && vars.IMAGE_REGISTRY != ''
         runs-on: ubuntu-latest
         timeout-minutes: 10
         permissions:
@@ -251,7 +271,7 @@ jobs:
                   echo "ref=${IMAGE_REF%:*}@$digest" >> "$GITHUB_OUTPUT"
 
             # Grype pulls the digest from the registry (`registry:`), so what is scanned is the image a
-            # deploy pulls. Fixable High or worse fails the Monday run.
+            # deploy pulls. Fixable High or worse fails the Friday run.
             # https://github.com/anchore/scan-action
             - name: Scan the published image with Grype
               uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
@@ -342,3 +362,4 @@ jobs:
                   results: ${{ join(needs.*.result, ',') }}
                   workflow-name: 'image scan'
                   details: ${{ steps.cells.outputs.details }}
+                  branch: ${{ github.event.schedule == '42 6 * * 5' && 'core' || '' }}

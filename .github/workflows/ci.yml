@@ -21,7 +21,7 @@ name: CI
 #
 # The slow and non-hermetic suites live in their own workflows: e2e-live.yml (against a real
 # backend; this file calls it as the `test-e2e-live` job and it also runs twice a week) and
-# mutation.yml (nightly and monthly only).
+# mutation.yml (a diff on each pull request, a sweep monthly).
 
 on:
     # Run on every PR and on direct pushes to `main` and `core`; empty (`main`) and core share this
@@ -125,7 +125,7 @@ jobs:
 
     docs-build:
         # `docs:build` fails on a dead LINK between pages. The other docs check, a page citing a
-        # file that no longer exists, is a step of `npm run check` in the `check` job below.
+        # file that no longer exists, is a step of `npm run check:docs-links` in the `check` job below.
         runs-on: ubuntu-latest
         timeout-minutes: 10
         permissions:
@@ -354,7 +354,7 @@ jobs:
 
     check:
         needs: [resolve-backend]
-        # `npm run check`: the shared-rules freshness check, the docs-reference sweep and the
+        # `npm run verify:consistency`: the shared-rules freshness check, the docs-reference sweep and the
         # cross-repo contract gate (spec-identity), in one step, because the last one needs the
         # paired backend checked out and the others cost seconds.
         #
@@ -381,7 +381,7 @@ jobs:
         # A fork in the pair is a genuine failure, but an unreachable sibling is an infrastructure
         # problem — so `checkout` is allowed to fail and the step below says which of the two
         # happened. A copy of this boilerplate that has no paired backend should delete this job
-        # (or `npm run check`'s spec-identity step) rather than watch it fail forever.
+        # (or the spec-identity step of `npm run verify:consistency`) rather than watch it fail forever.
         runs-on: ubuntu-latest
         timeout-minutes: 10
         permissions:
@@ -408,10 +408,10 @@ jobs:
                   no-backend-mode: 'This job only compares contracts, so delete it if this copy has no paired backend'
                   guarded-install: 'true'
 
-            - name: Run npm run check
+            - name: Run the consistency checks
               env:
                   BACKEND_PATH: .spec-sibling
-              run: npm run check
+              run: npm run verify:consistency
 
     resolve-backend:
         # One `git ls-remote` for the whole run, so every `test-e2e` slice checks out the SAME
@@ -621,8 +621,9 @@ jobs:
                   if-no-files-found: ignore
 
     test-e2e-live:
-        # The live smoke gate: the tests tagged `@smoke` against the fully composed stack — a real
-        # backend checkout, Mongo replica set, Redis, RabbitMQ — within a 15-minute budget. Every
+        # The live gate: on a push the tests tagged `@smoke`, on a pull request the specs of the modules it touches,
+        # against the fully composed stack — a real backend checkout, Mongo replica set, Redis, RabbitMQ — within
+        # a 15-minute budget (45 for a pull request). Every
         # journey still runs on every push in `test-e2e` above; what this adds is "the real
         # infrastructure works". The full live run is `e2e-live.yml`'s nightly.
         #
@@ -643,8 +644,10 @@ jobs:
             issues: write
             actions: read
         with:
-            # Only the `@smoke` tests gate a push; the full live run is the nightly's.
-            grep: '@smoke'
+            # A push runs the `@smoke` tests; a pull request runs the specs of the modules it touches
+            # (`touched-base` set, no tag filter). The full live run is the schedule's.
+            grep: ${{ github.event_name == 'pull_request' && '' || '@smoke' }}
+            touched-base: ${{ github.event_name == 'pull_request' && github.base_ref || '' }}
         # SPEC_SIBLING_TOKEN, for checking out the paired backend.
         secrets: inherit
 
@@ -714,7 +717,7 @@ jobs:
         # Needs `ci` (the whole merge gate) and `docker-image` (the production image starts). Runbook: the
         # paired backend's `boilerplate-node-backend/docs/operate/deploy-and-rollback.md`, "With a registry".
         # Image: `<registry>/<repository name>`; tags `<sha>` (immutable in practice) and the moving `latest`,
-        # which the Monday re-scan in image-scan.yml reads. docs/build/fork-tiers.md
+        # which the Friday re-scan in image-scan.yml reads. docs/build/fork-tiers.md
         # Not in the `ci` job's `needs:`: a registry outage must never turn the merge gate red. `ci` runs with
         # `if: always()`, so the `needs.ci.result == 'success'` term below is what holds the publish back.
         # After the push: a signed provenance attestation on the digest, and a REPORT-ONLY scan of it
@@ -794,7 +797,7 @@ jobs:
                   create-storage-record: false
 
             # Report only: the table lands in the run's summary and never fails the job. A finding in a
-            # base-image package must not block the merge that published it; the Monday re-scan in
+            # base-image package must not block the merge that published it; the Friday re-scan in
             # image-scan.yml opens the issue. Grype pulls the digest from the registry (`registry:`),
             # using the login above.
             # https://github.com/anchore/scan-action

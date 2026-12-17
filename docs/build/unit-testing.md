@@ -165,6 +165,15 @@ registry; the moment it writes `notes`, deleting that domain breaks a test that 
 Two of them (`cypress-spec-globs`, `spec-identity`) answer the same kind of question about the repo's
 tooling rather than its modules, and live in `tests/unit/scripts/` for that reason.
 
+## Random order
+
+Every run shuffles the spec files and the tests inside each. The seed is the commit's (`GITHUB_SHA` in
+CI, `git rev-parse HEAD` locally) and is printed first (`order seed: <n>`), so one commit is one order
+and a red run is replayed with `npx vitest run --sequence.seed=<n>`. A new commit is a new order: a test
+that only passes after its neighbour fails on the commit that makes it lean, in the pull request, not in
+a weekly job nobody reads. The setup is `tests/support/unit/order-seed.ts`; the backend does the same
+for its jest runs.
+
 ## Commands
 
 | Command                 | Effect                                        |

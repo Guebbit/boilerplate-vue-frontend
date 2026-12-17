@@ -1,7 +1,7 @@
 #!/usr/bin/env tsx
 /**
  * Every file path the docs CLAIM exists, checked against the files that do — one step of
- * `npm run check`.
+ * `npm run check:docs-links`.
  *
  * `docs:build` already refuses a dead LINK between two pages. Nothing refuses a dead FACT, and a
  * page listing a `models/serialize` path as this repo's property-tested surface reads as current to

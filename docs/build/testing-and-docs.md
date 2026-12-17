@@ -234,7 +234,7 @@ flowchart LR
 
 ## Documentation rule of thumb
 
-Every page opens with `type` and `audience` front-matter, picks one `type` per section (concept, task, reference or troubleshooting), prefers a table to a list to prose, and draws every flow in Mermaid. `npm run check` reads the front-matter and the links.
+Every page opens with `type` and `audience` front-matter, picks one `type` per section (concept, task, reference or troubleshooting), prefers a table to a list to prose, and draws every flow in Mermaid. `npm run check:docs-links` reads the front-matter and the links.
 
 ## External references
 

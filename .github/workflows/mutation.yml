@@ -1,24 +1,27 @@
 name: Mutation
 
 # Deliberately breaks the source in small ways and checks the unit suite notices. Measures how
-# good the TESTS are, not how good the code is. Not a merge gate.
+# good the TESTS are, not how good the code is. Not a merge gate — except the diff job, which is.
 #
-# Two modes, one pipeline (docs/build/mutation-testing.md#the-github-runs):
+# Two runs (docs/build/mutation-testing.md#the-github-runs):
 #
-#   Nightly: re-measures the source files changed since the previous report's commit, plus the files
-#            that report left incomplete, and lays the result over that report.
-#   Sweep:   re-measures every mutable file, monthly. A test-only change is caught here, not by the
-#            nightly.
+#   Diff:  `mutation-diff`, on every pull request: the files the branch changed, graded by the per-file
+#          ratchet. One job, nothing else here runs on a pull request.
+#   Sweep: `mutation-merge` and the jobs before it: re-measures every mutable file, monthly. A test-only
+#          change is caught here, not by the diff.
 #
-# Empty (`main`) and the shop each run both, in their own repository, from their own `main`. Core gets
-# no run, as on the backend: a schedule only runs on the default branch. docs/build/fork-tiers.md
+# Empty (`main`) and core (`core`) share this repository and the shop has its own. A schedule runs on the
+# default branch, so the first cron sweeps `main` (the 1st) and the second checks out `core` and sweeps it (the
+# 4th); core's report is the artifact `mutation-report-core`, which is what tells the two apart. The backend
+# sweeps the same days, three hours earlier. docs/build/fork-tiers.md
 #
 # Mutation testing lives in its own workflow, deliberately.
 #
-# It is NOT part of `ci.yml`, and that is structural rather than a convention: a run re-executes
+# It is NOT part of `ci.yml`, and that is structural rather than a convention: a sweep re-executes
 # the unit suite once per mutant, so putting it anywhere near the `ci` aggregate job would
 # eventually make someone wait hours for a PR — and the first time it did, it would be turned
-# off. Kept separate, it cannot become a PR gate by accident.
+# off. Kept separate, the sweep cannot become a PR gate by accident. The diff job is scoped to the
+# files a branch touched, which is a different bargain, and gates on purpose.
 #
 # What it answers: "do the tests actually work?" A mutant that survives is a bug the suite cannot
 # see. Unlike line coverage, that cannot be satisfied by executing code without asserting on it.
@@ -40,39 +43,41 @@ name: Mutation
 # Before the waves, `preflight` runs the initial test run of the file most specs import, on the same
 # runner setup. A run that cannot start fails there, in minutes, instead of after hours of runner time.
 #
-# The first sweep is dispatched by hand (Actions → Mutation → Run workflow, `sweep` ticked); until it
-# has produced a report, a nightly is red and says so. Tick `check-only` to run just the preflight.
+# On demand: Actions → Mutation → Run workflow. Tick `check-only` to run just the preflight.
 
 on:
     schedule:
-        # 03:30 UTC every night, the nightly. The minute names the mode: 30 is nightly, 0 is sweep.
-        - cron: '30 3 * * *'
-        # 04:00 UTC on the 8th of the month, the sweep. The backend's sweep starts on the 1st and takes
-        # about a week, so the two overlap at the tail; jobs queue for a runner, nothing fails.
-        - cron: '0 4 8 * *'
+        # 03:07 UTC on the 1st of the month, three hours after the backend's sweep (00:07). Monthly: a sweep
+        # takes hours of runner time, and the free plan's job slots are shared by every repo
+        # (docs/build/fork-tiers.md).
+        - cron: '7 3 1 * *'
+        # Core's sweep, the 4th, so it never runs beside the empty one. Only where `vars.SCHEDULE_CORE` is `true`
+        # (`boilerplate-*`): the shop has no `core` branch.
+        - cron: '7 3 4 * *'
     workflow_dispatch:
         inputs:
-            sweep:
-                description: 'Measure every mutable file, not only what changed since the last report'
-                type: boolean
-                default: false
             check-only:
-                description: 'Run only the preflight, not the waves (counts as a sweep)'
+                description: 'Run only the preflight, not the waves'
                 type: boolean
                 default: false
+    # The `mutation-diff` job below, and only that job: every other job here guards on
+    # `github.event_name != 'pull_request'`. The sweep must never become a PR gate; see the header.
+    pull_request:
 
 permissions:
     contents: read
 
 concurrency:
-    group: mutation-${{ github.workflow }}-${{ github.ref }}
-    # A sweep takes hours: a nightly QUEUES behind it rather than cancelling it.
-    cancel-in-progress: false
+    group: mutation-${{ github.workflow }}-${{ github.ref }}${{ github.event.schedule == '7 3 4 * *' && '-core' || '' }}
+    # A sweep takes hours: a new one QUEUES behind it rather than cancelling it. A pull request's diff
+    # run is still replaced by the next push.
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
     prepare:
         # Resolves the commit every wave tests, pulls the previous report and picks what to measure.
         # The only job that reads artifacts, so the only one holding `actions: read`.
+        if: github.event_name != 'pull_request' && (github.event.schedule != '7 3 4 * *' || vars.SCHEDULE_CORE == 'true')
         runs-on: ubuntu-latest
         timeout-minutes: 15
         permissions:
@@ -80,12 +85,12 @@ jobs:
             actions: read # `gh run download` of the previous report
         outputs:
             sha: ${{ steps.select.outputs.sha }}
-            count: ${{ steps.select.outputs.count }}
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  fetch-depth: 0 # the nightly diffs against the previous report's commit
+                  # Core's cron runs on the default branch and sweeps `core`; its commit is what every wave tests.
+                  ref: ${{ github.event.schedule == '7 3 4 * *' && 'core' || '' }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: Setup Node and install without install scripts
@@ -95,22 +100,20 @@ jobs:
                   ignore-scripts: 'true'
 
             - name: Pull the previous report
-              # A sweep carries nothing over without one; a nightly cannot run without it, so it fails
-              # there, and the message says to dispatch the sweep.
+              # The sweep lays its result over the last one, so a file it could not finish keeps its score.
+              # The first sweep of a branch has none and starts from scratch.
               env:
                   GH_TOKEN: ${{ github.token }}
                   GH_REPO: ${{ github.repository }}
-                  MODE: ${{ ((github.event_name == 'schedule' && !startsWith(github.event.schedule, '30 ')) || inputs.sweep || inputs.check-only) && 'sweep' || 'nightly' }}
+                  ARTIFACT: ${{ github.event.schedule == '7 3 4 * *' && 'mutation-report-core' || 'mutation-report' }}
               run: |
-                  echo "MODE=$MODE" >> "$GITHUB_ENV"
-                  npx tsx scripts/mutation/ci/cli.ts pull-previous --artifact=mutation-report \
-                    --out=reports/mutation-ci/previous || [ "$MODE" = sweep ]
+                  npx tsx scripts/mutation/ci/cli.ts pull-previous --artifact="$ARTIFACT" \
+                    --out=reports/mutation-ci/previous || echo "::notice::No previous $ARTIFACT: this sweep starts from scratch."
 
             - name: Select what to measure
               id: select
               run: |
-                  npx tsx scripts/mutation/ci/cli.ts select --mode="$MODE" \
-                    --previous=reports/mutation-ci/previous \
+                  npx tsx scripts/mutation/ci/cli.ts select \
                     --out=reports/mutation-ci/scope.json >> "$GITHUB_OUTPUT"
 
             - name: Upload the selection
@@ -126,7 +129,6 @@ jobs:
         # is the mutable file the most specs import (21 direct importers, 2026-12-16), so its initial
         # run is among the largest a shard makes. It also proves the slice plugin loads in CI.
         needs: prepare
-        if: needs.prepare.outputs.count != '0'
         runs-on: ubuntu-latest
         timeout-minutes: 30
         permissions:
@@ -233,7 +235,7 @@ jobs:
               with:
                   # The branch as it is NOW, not as it was when the run started hours ago: the check
                   # compares with the newest recorded baseline, not an old copy.
-                  ref: ${{ github.ref }}
+                  ref: ${{ github.event.schedule == '7 3 4 * *' && 'core' || github.ref }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: Setup Node and install
@@ -299,13 +301,13 @@ jobs:
 
             - name: Upload the report
               # `mutation.json`, `index.html`, `summary.md`, `sha` and `incomplete.json`: the next
-              # nightly starts from them, and `npm run test:mutation:pull` records the baseline from
+              # sweep starts from the first two, and `npm run test:mutation:pull` records the baseline from
               # `mutation.json`. Name and contents are what scripts/mutation/pull-report.ts expects.
               # https://github.com/actions/upload-artifact
               if: always()
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
-                  name: mutation-report
+                  name: ${{ github.event.schedule == '7 3 4 * *' && 'mutation-report-core' || 'mutation-report' }}
                   path: reports/mutation/
                   retention-days: 90
 
@@ -316,7 +318,7 @@ jobs:
               run: |
                   verdict=0
                   if [ "$INCOMPLETE" != 0 ]; then
-                    echo "::error::$INCOMPLETE file(s) could not be measured in any wave, listed in the run summary. The next nightly retries them."
+                    echo "::error::$INCOMPLETE file(s) could not be measured in any wave, listed in the run summary."
                     verdict=1
                   fi
                   if [ "$CHECK" != 0 ]; then
@@ -325,6 +327,42 @@ jobs:
                   fi
                   exit "$verdict"
 
+    mutation-diff:
+        # The pull request's run: the same ruler, narrowed to the files this branch changed.
+        #
+        # It fails only on the per-file RATCHET: a file scoring below what `mutation-baseline.json` already
+        # records for it. Not on `thresholds.break`, a percentage over whatever happens to be in the diff: one
+        # survivor is 50 % of two mutants and 10 % of ten, and the size of a diff is not a fact about the code.
+        # A file the baseline has not seen passes (the next sweep records it). Pre-existing weakness cannot fail
+        # a pull request, and neither can an equivalent mutant: only a drop you introduced fails.
+        if: github.event_name == 'pull_request'
+        runs-on: ubuntu-latest
+        timeout-minutes: 60
+        permissions:
+            contents: read
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  # The merge base needs both sides; a shallow clone has neither.
+                  fetch-depth: 0
+                  persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Setup Node and install
+              uses: ./.github/actions/setup-node-and-install
+
+            - name: Mutate the files this branch changed
+              run: npm run test:mutation:diff -- --base=origin/${{ github.base_ref }}
+
+            - name: Upload the diff report
+              if: always()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: mutation-diff
+                  path: reports/mutation/
+                  retention-days: 14
+                  if-no-files-found: ignore
+
     mutation-notify:
         # A red run must not pass unnoticed: "check the Actions tab deliberately" produces exactly that
         # silence. One issue, updated in place; shares `notify-failure` with `e2e-live.yml`. Separate
@@ -332,8 +370,9 @@ jobs:
         #
         # `!cancelled()`: a job past its `timeout-minutes` ends `cancelled` and counts as red; a person
         # cancelling the run stays quiet. A green run closes the issue (the action reads the results),
-        # so a night with nothing to measure, or a green `check-only`, stays out: neither may close the
-        # issue of a regression. A red one still speaks.
+        # so a green `check-only`, which runs only `prepare` and `preflight`, stays out: it may not close the
+        # issue of a regression. A red one still speaks. A pull request, or a core cron where `SCHEDULE_CORE`
+        # is off, skips `prepare` and says nothing.
         needs:
             [
                 prepare,
@@ -348,7 +387,7 @@ jobs:
                 wave-8,
                 mutation-merge
             ]
-        if: ${{ !cancelled() && (needs.prepare.result != 'success' || (needs.prepare.outputs.count != '0' && (!inputs.check-only || needs.preflight.result != 'success'))) }}
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.prepare.result != 'skipped' && (needs.prepare.result != 'success' || !inputs.check-only || needs.preflight.result != 'success') }}
         runs-on: ubuntu-latest
         timeout-minutes: 5
         permissions:
@@ -364,3 +403,4 @@ jobs:
               with:
                   results: ${{ join(needs.*.result, ',') }}
                   workflow-name: 'mutation'
+                  branch: ${{ github.event.schedule == '7 3 4 * *' && 'core' || '' }}

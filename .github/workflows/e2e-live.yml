@@ -53,14 +53,18 @@ on:
                 description: 'How the backend keeps people signed in: jwt or cookie (NODE_SESSION_MODE).'
                 type: string
                 default: 'jwt'
+            touched-base:
+                description: 'The pull request base branch. Set: run only the specs the PR touches (scripts/e2e/touched-specs.ts) in one job; leave `grep` empty.'
+                type: string
+                default: ''
     schedule:
-        # 03:15 UTC, Tuesday and Friday — before mutation.yml (03:30), so the two do not compete for
-        # runners. Kept alongside the PR gate: this answers "does this tier still agree with the
-        # backend's", which no PR run can, because the backend moves on its own.
-        - cron: '15 3 * * 2,5'
-        # Core's runs, the same two days; a schedule only runs on the default branch, so these check out `core`.
+        # 03:07 UTC, Tuesday and Friday: the frontend's night block, three hours after the backend's (00:07) of
+        # the same days (docs/build/fork-tiers.md). Kept alongside the PR gate: this answers "does this tier
+        # still agree with the backend's", which no PR run can, because the backend moves on its own.
+        - cron: '7 3 * * 2,5'
+        # Core's runs, the same two days, two hours later; a schedule only runs on the default branch, so these check out `core`.
         # Only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): the shop has no `core` branch.
-        - cron: '15 9 * * 2,5'
+        - cron: '7 5 * * 2,5'
     workflow_dispatch:
         inputs:
             grep:
@@ -78,7 +82,7 @@ permissions:
 
 concurrency:
     # `inputs.grep` in the key: a smoke run must not cancel the nightly's shards on the same ref.
-    group: e2e-live-${{ github.workflow }}-${{ github.ref }}-${{ inputs.grep }}${{ github.event.schedule == '15 9 * * 2,5' && '-core' || '' }}
+    group: e2e-live-${{ github.workflow }}-${{ github.ref }}-${{ inputs.grep }}${{ inputs.touched-base }}${{ github.event.schedule == '7 5 * * 2,5' && '-core' || '' }}
     cancel-in-progress: true
 
 env:
@@ -219,7 +223,7 @@ jobs:
     # drive Cypress are SKIPPED there, not failed. `git ls-files` reads the index, so nothing but the checkout
     # is needed. docs/build/fork-tiers.md
     detect-specs:
-        if: github.event.schedule != '15 9 * * 2,5' || vars.SCHEDULE_CORE == 'true'
+        if: github.event.schedule != '7 5 * * 2,5' || vars.SCHEDULE_CORE == 'true'
         runs-on: ubuntu-latest
         timeout-minutes: 2
         permissions:
@@ -232,7 +236,7 @@ jobs:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  ref: ${{ github.event.schedule == '15 9 * * 2,5' && 'core' || '' }}
+                  ref: ${{ github.event.schedule == '7 5 * * 2,5' && 'core' || '' }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: Look for Cypress specs
@@ -276,7 +280,7 @@ jobs:
                   TOKEN: ${{ secrets.SPEC_SIBLING_TOKEN || github.token }}
                   # An env var, never `${{ }}` inside `run:`: a branch name is input. Called from `ci.yml`, this
                   # sees the caller's `base_ref`.
-                  TIER_BRANCH: ${{ github.event.schedule == '15 9 * * 2,5' && 'core' || github.base_ref || github.ref_name }}
+                  TIER_BRANCH: ${{ github.event.schedule == '7 5 * * 2,5' && 'core' || github.base_ref || github.ref_name }}
               run: |
                   url="https://x-access-token:${TOKEN}@github.com/${REPOSITORY}.git"
                   # core pairs with the sibling's core and fails when it has none; any other branch with its default branch.
@@ -325,6 +329,7 @@ jobs:
               env:
                   # Through env, never interpolated into the script: it is caller-supplied text.
                   GREP: ${{ inputs.grep }}
+                  TOUCHED_BASE: ${{ inputs.touched-base }}
                   # The nightly's slice count. The full live run is ~85-115 min sequential and a
                   # slice also pays the per-spec reset, so 8 slices fit the 150 min timeout below (with
                   # two modes and the antibot entry that is 17 jobs, the limit is 20); raise it as
@@ -338,9 +343,10 @@ jobs:
                   ANTIBOT: ${{ needs.detect-specs.outputs.antibot }}
               run: |
                   if [ -n "$SESSION_MODE" ]; then modes="\"$SESSION_MODE\""; else modes="$MODES"; fi
-                  if [ -n "$GREP" ]; then
+                  if [ -n "$GREP" ] || [ -n "$TOUCHED_BASE" ]; then
                       echo "matrix={\"shard\":[1],\"total\":[1],\"session-mode\":[$modes]}" >> "$GITHUB_OUTPUT"
-                      echo 'timeout=15' >> "$GITHUB_OUTPUT"
+                      # The smoke run is 15 minutes; a touched module's specs take longer.
+                      if [ -n "$TOUCHED_BASE" ]; then echo 'timeout=45' >> "$GITHUB_OUTPUT"; else echo 'timeout=15' >> "$GITHUB_OUTPUT"; fi
                   else
                       shards=$(seq -s, 1 "$LIVE_SHARDS")
                       # The antibot entry is the one that still runs `e2e:serve` and reseeds by command: its login budget of 6 would stop the in-process build.
@@ -365,6 +371,10 @@ jobs:
         # slices run in parallel: live specs share one seeded Mongo and cannot share it across jobs.
         strategy:
             fail-fast: false
+            # Five cells at once keep the frontend's night block under its share of the account's 20 jobs. The cap is
+            # on the job, so it also holds each `ci.yml` call (the `@smoke` run: one shard in each session mode,
+            # under five jobs today), where it does not bite.
+            max-parallel: 5
             matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
         permissions:
             contents: read
@@ -483,7 +493,9 @@ jobs:
             - name: Checkout frontend
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  ref: ${{ github.event.schedule == '15 9 * * 2,5' && 'core' || '' }}
+                  ref: ${{ github.event.schedule == '7 5 * * 2,5' && 'core' || '' }}
+                  # The touched-specs run diffs against the PR's base: it needs the history.
+                  fetch-depth: ${{ inputs.touched-base != '' && '0' || '1' }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: Setup Node
@@ -693,11 +705,19 @@ jobs:
                   VITE_UMAMI_WEBSITE_ID: 00000000-0000-4000-8000-000000000001
                   # The tier's tag filter (empty = every test), read by cypress.config.ts.
                   E2E_GREP_TAGS: ${{ inputs.grep }}
+                  TOUCHED_BASE: ${{ inputs.touched-base }}
                   # This job's slice of the suite, so the matrix jobs cover it exactly once between
                   # them (a smoke run is the one slice of one).
                   SHARD: ${{ matrix.shard }}
                   TOTAL: ${{ matrix.total }}
               run: |
+                  # A pull request runs the specs of what it touches; none touched is a pass, not a failure.
+                  if [ -n "$TOUCHED_BASE" ]; then
+                      specs="$(npx tsx scripts/e2e/touched-specs.ts --base="origin/${TOUCHED_BASE}")"
+                      if [ -z "$specs" ]; then echo "::notice::No live spec belongs to what this pull request touches."; exit 0; fi
+                      E2E_SPEC="$specs" npm run test:e2e:live
+                      exit 0
+                  fi
                   # A tag no spec carries makes Cypress fail with "no spec files were found", which
                   # reads as a broken run. Say so as a warning and stop instead: the tier is simply
                   # empty. Only positive tags are checked; an expression of exclusions runs as is.
@@ -802,4 +822,4 @@ jobs:
               with:
                   results: ${{ join(needs.*.result, ',') }}
                   workflow-name: 'live e2e'
-                  branch: ${{ github.event.schedule == '15 9 * * 2,5' && 'core' || '' }}
+                  branch: ${{ github.event.schedule == '7 5 * * 2,5' && 'core' || '' }}

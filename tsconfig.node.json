@@ -18,6 +18,7 @@
         "tests/support/e2e/admin-api-task.ts",
         "tests/support/lighthouse/**/*.ts",
         "tests/support/scenario-description.ts",
+        "tests/support/unit/order-seed.ts",
         "tests/lighthouse/**/*.ts",
         "src/modules/*/tests/lighthouse.ts",
         "src/modules/*/tests/e2e/tasks.ts",

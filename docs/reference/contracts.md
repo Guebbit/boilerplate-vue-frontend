@@ -10,7 +10,7 @@ The contract is the source of truth, and **this repo does not author it.** `open
 byte-for-byte; everything under `contracts/` is generated from them.
 
 That is the whole shape: the backend decides what the API is, this repo generates a client from
-the answer, and `npm run check` fails the build on the commit that forks the two
+the answer, and `npm run check:pairing` fails the build on the commit that forks the two
 copies.
 
 ---
@@ -77,7 +77,7 @@ start calling — worth raising cross-repo rather than adopting here.
 ## Keeping the pair in step
 
 `scripts/pairing/spec-identity.ts` holds the files that must be byte-identical in both checkouts, and
-`npm run check` is what enforces it. The membership test is not "are these the same
+`npm run check:pairing` is what enforces it. The membership test is not "are these the same
 today" but **"does a fork cause a silent bug?"** — everything on the list fails quietly, with both
 sides building and passing their own suites.
 

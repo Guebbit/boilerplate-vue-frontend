@@ -77,7 +77,7 @@ export const lineCount = (file: string): number =>
 
 /**
  * The files a diff touched that are also inside the mutate scope — a plain set intersection, kept
- * pure (no git, no filesystem) so `ci/nightly.ts` and `ci/cli.ts` can stay thin around it and
+ * pure (no git, no filesystem) so `run-diff.ts` can stay thin around it and
  * a test can drive it with two plain arrays.
  *
  * Not `stryker.config.json`'s globs re-applied to the diff: {@link mutableFiles} already IS that scope,

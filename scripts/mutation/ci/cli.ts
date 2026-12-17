@@ -4,8 +4,8 @@
  * subcommand; the logic lives in the pure modules beside this file.
  *
  *   config                                          write reports/stryker.ci.json
- *   pull-previous --artifact=<name> --out=<dir>     the previous report, its sha and incomplete.json
- *   select --mode=nightly|sweep --previous=<dir> --out=<scope.json>
+ *   pull-previous --artifact=<name> --out=<dir>     the previous report and its page
+ *   select --out=<scope.json>
  *   wave --wave=1 --scope=<scope.json> --out=<plan.json>
  *   wave --wave=<n> --previous=<plan.json> --outcomes=<dir> --out=<plan.json>
  *   shard --plan=<plan.json> --name=<shard>         the shard's --mutate list and MUTATION_SLICE
@@ -24,7 +24,6 @@ import { MUTATION_REPORT_PATH, scoresFromReport } from '../baseline';
 import { lineCount, mutableFiles } from '../mutate-scope';
 import type { ShardReport, StrykerReport } from './merge';
 import { carryOver, formatSummary, mergeReports, overlayReport, renderHtml } from './merge';
-import { toRemeasure } from './nightly';
 import type { ShardOutcome, WavePlan } from './waves';
 import { firstWave, nextWave, outcomeOf, strykerArguments } from './waves';
 import { flagValue } from '../../cli';
@@ -97,15 +96,13 @@ const writeConfig = (): void => {
 interface Scope {
     /** The commit every wave tests. */
     sha: string;
-    /** Every file in the mutate scope at that commit. */
+    /** Every file in the mutate scope at that commit: all of them are measured. */
     mutable: string[];
-    /** The files this run measures: all of `mutable` in a sweep, the changed ones in a nightly. */
-    selected: string[];
 }
 
 /** The files a run measures, with both line counts the planner needs. */
-const scopeOf = ({ selected }: Scope) =>
-    selected.map((file) => ({
+const scopeOf = ({ mutable }: Scope) =>
+    mutable.map((file) => ({
         file,
         lines: lineCount(file),
         physicalLines: readFileSync(file, 'utf8').split('\n').length
@@ -118,15 +115,15 @@ const git = (...arguments_: string[]): string[] =>
         .filter((line) => line !== '');
 
 /**
- * Downloads the previous run's report, its commit and its incomplete files.
- * @throws {Error} when there is no such artifact, or an old one without the commit
+ * Downloads the previous sweep's report and page, which the merge lays this sweep's result over.
+ * @throws {Error} when there is no such artifact: the first sweep of a branch starts from scratch
  */
 const pullPrevious = (): Promise<void> => {
     const out = option('out');
     return pullArtifact(
         {
             name: option('artifact'),
-            files: ['mutation.json', 'index.html', 'sha', 'incomplete.json'].map((file) => ({
+            files: ['mutation.json', 'index.html'].map((file) => ({
                 inArtifact: file,
                 target: path.join(out, file)
             }))
@@ -134,55 +131,20 @@ const pullPrevious = (): Promise<void> => {
         'mutation-previous'
     ).catch((error: unknown) => {
         throw new Error(
-            `No usable previous report (${error instanceof Error ? error.message : String(error)}). ` +
-                'Dispatch the sweep: Actions → Mutation → Run workflow, with "sweep" ticked.',
+            `No usable previous report (${error instanceof Error ? error.message : String(error)}).`,
             { cause: error }
         );
     });
 };
 
-/**
- * Decides what this run measures and writes it to `--out`.
- * @throws {Error} on a nightly with no previous report, no commit in it, or a commit that is no
- *   longer in history — each says to dispatch the sweep
- */
+/** Writes what this run measures — every mutable file — to `--out`. */
 const select = (): void => {
-    const mode = option('mode');
     const mutable = mutableFiles().toSorted();
     const sha = git('rev-parse', 'HEAD')[0];
-    const dispatch = 'Dispatch the sweep: Actions → Mutation → Run workflow, with "sweep" ticked.';
 
-    let selected = mutable;
-    if (mode === 'nightly') {
-        const previous = option('previous');
-        const shaFile = path.join(previous, 'sha');
-        if (!existsSync(shaFile))
-            throw new Error(`The previous report has no sha (${shaFile}). ${dispatch}`);
-        const since = readFileSync(shaFile, 'utf8').trim();
-        try {
-            git('cat-file', '-e', `${since}^{commit}`);
-        } catch (error) {
-            throw new Error(
-                `The previous report's commit ${since} is not in history. ${dispatch}`,
-                {
-                    cause: error
-                }
-            );
-        }
-        const incompleteFile = path.join(previous, 'incomplete.json');
-        selected = toRemeasure({
-            // Two dots: everything since that commit, not since a merge base.
-            changed: git('diff', '--name-only', '--diff-filter=ACMR', since, 'HEAD'),
-            // Written by `merge` below as a JSON array of paths.
-            incomplete: existsSync(incompleteFile) ? (readJson(incompleteFile) as string[]) : [],
-            mutable
-        });
-    } else if (mode !== 'sweep') throw new Error(`--mode must be nightly or sweep, not ${mode}`);
-
-    writeOut(option('out'), JSON.stringify({ sha, mutable, selected } satisfies Scope));
-    console.error(`[mutation-ci] ${mode}: ${selected.length} of ${mutable.length} files at ${sha}`);
+    writeOut(option('out'), JSON.stringify({ sha, mutable } satisfies Scope));
+    console.error(`[mutation-ci] sweep: ${mutable.length} files at ${sha}`);
     output('sha', sha);
-    output('count', selected.length);
 };
 
 /** Every outcome file under a directory, by shard name. */

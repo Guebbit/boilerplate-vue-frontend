@@ -2,7 +2,7 @@
  * @module
  * Folds every shard's Stryker report from a GitHub sweep into ONE report — one HTML page, one
  * `mutation.json` for the ratchet, one summary on the run page. Also lays a local partial run over
- * a whole report ({@link overlayReport}), and cuts the previous report down for a nightly to lay
+ * a whole report ({@link overlayReport}), and cuts the previous report down for a sweep to lay
  * its shards over ({@link carryOver}).
  *
  * Sliced files: each slice's report holds every mutant of the file, the others' marked
@@ -273,7 +273,7 @@ export const overlayReport = (whole: StrykerReport, partial: StrykerReport): Str
 };
 
 /**
- * The previous report cut down to the files this run does not replace — what a nightly lays its
+ * The previous report cut down to the files this run does not replace — what a sweep lays its
  * shards over, so the report stays whole.
  *
  * Kept:    a file still in the scope that no finished shard fully covered (not re-measured, or
