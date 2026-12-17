@@ -23,7 +23,7 @@ Anything else needs the user's yes for that exact item.
 The backend owns the contract. This repo never edits it.
 
 - NEVER hand-edit `openapi.yaml`, `asyncapi.yaml` or `contracts/{authorization-keys.generated,cookies,frontend-links}.yaml`.
-  They arrive by the backend's `npm run sync:frontend`, and `npm run check` refuses a copy that
+  They arrive by the backend's `npm run sync:frontend`, and `npm run check:pairing` refuses a copy that
   differs from the backend's.
 - NEVER hand-edit what is generated from them (`contracts/rest.generated/*`, `contracts/asyncapi.generated.ts`,
   `contracts/permission-vocabulary.generated.ts`): `npm run regenerate` rebuilds them.
@@ -227,7 +227,7 @@ The `commit-msg` hook checks the format and says what it refused. What it cannot
 - The pre-commit hook runs `lint-staged`, which fixes eslint and prettier on the staged files and puts
   the fixes in the same commit (the design-policy lint over `src` stays check-only), runs
   `npm run regenerate` when `openapi.yaml`/`asyncapi.yaml` is staged, then
-  `npm run check && npm run type-check-only && npm run test:unit`.
+  `npm run verify:consistency && npm run type-check-only && npm run test:unit`.
 - CI on push is authoritative.
 - The full gate (`npm run complete`) runs only on the user's yes, each time.
 - The journeys (e2e live tests) created for a change must pass before it is committed; the existing
