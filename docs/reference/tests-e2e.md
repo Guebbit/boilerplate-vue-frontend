@@ -78,9 +78,8 @@ flowchart LR
   with an address book), `unverified`, `twoFactor` (with
   `backupCodes`), `pendingEmail`, `banned`. Their state is seeded, so a journey starts in it.
 - **`cy.accountOf(role)`** yields a seeded login, read when it runs. A journey asks for it and
-  imports nothing from `scenario.ts`: a spec file that imports that module gets its own copy of
-  the backend's description, which `cy.restore()` never refreshes, so `order.*` ids — new after
-  every live reset — go stale and `cy.subjectId` answers with the previous test's rows.
+  imports nothing from `scenario.ts`: importing it duplicates the module's command registrations
+  (the description itself is shared on `globalThis.e2eScenario`, which `cy.restore()` refreshes).
 - **Staff** are `manager`, `support`, `editor`, `moderator` and `admin` (one tenant role each) and `operator` (a platform
   role only, with no tenant membership). Their passwords are the backend's `NODE_SEED_<NAME>_PASSWORD`.
 

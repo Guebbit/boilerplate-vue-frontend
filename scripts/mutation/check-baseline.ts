@@ -4,6 +4,8 @@
  *
  *   npm run test:mutation:check      compare the last run against mutation-baseline.json
  *   npm run test:mutation:baseline   record the last run (new and improved files — see the module)
+ *   --diff                           a pull request's run: a file with no baseline entry passes, a
+ *                                    regression still fails (`scripts/mutation/run-diff.ts`)
  *
  * Reads `reports/mutation/mutation.json`, written by the `json` reporter in
  * `stryker.config.json`. Run `npm run test:mutation` first; this does not run Stryker itself,
@@ -27,6 +29,9 @@ import {
 
 /** `--update` records improvements and new files instead of only checking. */
 const update = process.argv.includes('--update');
+
+/** `--diff` grades a pull request's partial report: a file the baseline has not seen is not its fault. */
+const diff = process.argv.includes('--diff');
 
 /** This run's per-file scores. */
 let current: Record<string, number>;
@@ -129,8 +134,8 @@ if (update)
 /** The failure text for files that fell below their baseline, empty when none did. */
 const regressions = formatRegressions(comparisons);
 
-/** The failure text for files with no baseline entry, skipped under `--update`. */
-const unrecorded = update ? '' : formatUnrecorded(comparisons);
+/** The failure text for files with no baseline entry, skipped under `--update` and `--diff`. */
+const unrecorded = update || diff ? '' : formatUnrecorded(comparisons);
 
 // Either problem fails the run; `--update` still keeps the higher score.
 if (regressions || unrecorded) {

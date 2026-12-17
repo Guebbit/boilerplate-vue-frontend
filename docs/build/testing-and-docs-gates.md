@@ -18,7 +18,7 @@ promise.
 | `npm run test:unit`       | **~8s**    | 70 files, 1043 tests, jsdom                                            |
 | `npm run test:e2e`        | **~3m30s** | 17 specs, 136 tests, sharded across `E2E_SHARDS` Cypress processes     |
 | `npm run complete`        | **~5m**    | the gate: lint + format + contract identity + build + all of the above |
-| `npm run test:mutation`   | ~9m        | 2182 mutants, incremental; nightly in CI                               |
+| `npm run test:mutation`   | ~9m        | 2182 mutants, incremental; a diff on each PR, a sweep monthly in CI    |
 | `npm run test:e2e:visual` | ~4m        | pixel diffs — pinned CI image, not the gate                            |
 | `npm run test:e2e:live`   | ~13m       | the full suite against a real backend — sequential                     |
 
@@ -78,7 +78,7 @@ Worth naming explicitly, because it decides where a suite runs and how a failure
 
 A **gate** answers a yes/no question definitively enough to block a merge. Unit, component, property, the demo e2e profile, the a11y pass and the **live `@smoke` subset** are gates: a failure means "do not merge this".
 
-A **hunter** goes looking for problems nobody asked about. Mutation testing is the hunter: slower, nightly, and a failure is usually a **finding to read** rather than a merge to stop. A hunter wired as a gate gets switched off the first week it is inconvenient — which is why it lives in its own workflow file, where it cannot become a PR gate by accident.
+A **hunter** goes looking for problems nobody asked about. Mutation testing is the hunter: slower, a monthly sweep, and a failure is usually a **finding to read** rather than a merge to stop. A hunter wired as a gate gets switched off the first week it is inconvenient — which is why it lives in its own workflow file, where it cannot become a PR gate by accident.
 
 Note that "gate" is about the strength of the answer, not its speed, and the live profile is split by it. The demo profile already runs every journey on every push, so live only has to answer what demo cannot — "does the real infrastructure work" — and a small `@smoke` subset (about 15 minutes) answers that on every push. It still runs _after_ the fast gates, so an ordinary regression is caught in seconds and never reaches it.
 

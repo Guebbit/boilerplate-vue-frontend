@@ -22,17 +22,17 @@ know _which domain_, the third line is the one.
 
 ## Every command, and when to reach for it
 
-| Command                        | Answers                                                   | Gate?             |
-| ------------------------------ | --------------------------------------------------------- | ----------------- |
-| `test:unit -- <path>`          | Did I break the module I'm editing?                       | —                 |
-| `test:unit`                    | Did I break a unit anywhere?                              | ✅                |
-| `test:unit:ci` + `test:report` | Which module owns the failure, and where did the time go? | ✅ (prints in CI) |
-| `test:e2e`                     | Does the app work against the real API?                   | ✅                |
-| `test:e2e:serial`              | …just this one spec?                                      | —                 |
-| `test:e2e:live`                | Does the app agree with the **real backend**?             | ✅ (CI job)       |
-| `test:e2e:visual`              | Does it still _look_ right?                               | ❌ by design      |
-| `test:mutation`                | Do the tests **notice** when the source is wrong?         | ❌ nightly        |
-| `complete`                     | All of the gate, in CI's order                            | —                 |
+| Command                        | Answers                                                   | Gate?               |
+| ------------------------------ | --------------------------------------------------------- | ------------------- |
+| `test:unit -- <path>`          | Did I break the module I'm editing?                       | —                   |
+| `test:unit`                    | Did I break a unit anywhere?                              | ✅                  |
+| `test:unit:ci` + `test:report` | Which module owns the failure, and where did the time go? | ✅ (prints in CI)   |
+| `test:e2e`                     | Does the app work against the real API?                   | ✅                  |
+| `test:e2e:serial`              | …just this one spec?                                      | —                   |
+| `test:e2e:live`                | Does the app agree with the **real backend**?             | ✅ (CI job)         |
+| `test:e2e:visual`              | Does it still _look_ right?                               | ❌ by design        |
+| `test:mutation`                | Do the tests **notice** when the source is wrong?         | ❌ PR diff, monthly |
+| `complete`                     | All of the gate, in CI's order                            | —                   |
 
 What each costs, dated: [Test timings](./testing-and-docs-gates.md#test-timings).
 

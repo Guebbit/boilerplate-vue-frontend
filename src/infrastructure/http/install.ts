@@ -3,7 +3,7 @@
  * Registers the request and response interceptors on the shared axios instance.
  *
  * Kept out of `index.ts` on purpose: the interceptors read the session store, which reads the
- * generated client, which imports `index.ts`'s `orvalMutator` — a cycle `npm run check` refuses.
+ * generated client, which imports `index.ts`'s `orvalMutator` — a cycle `npm run check:architecture` refuses.
  * `src/main.ts` calls {@link installHttpInterceptors} once at boot, and a spec that goes through
  * the real instance calls it in its own setup.
  */

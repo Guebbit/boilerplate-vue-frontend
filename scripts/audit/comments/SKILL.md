@@ -52,7 +52,7 @@ Run once per repo. The paired backend keeps its own copy of this skill, adapted 
 ## What it leaves to the linter
 
 `jsdoc/require-jsdoc` (exported declarations under `src/`), `jsdoc/informative-docs`,
-`jsdoc/check-param-names`, `jsdoc/check-tag-names`, `jsdoc/require-throws`, and `npm run check`
+`jsdoc/check-param-names`, `jsdoc/check-tag-names`, `jsdoc/require-throws`, and `npm run check:docs-links`
 (dead `@see` targets and anchors) already run. Do not report what they report; report what they
 cannot see.
 

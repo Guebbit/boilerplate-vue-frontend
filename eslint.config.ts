@@ -1303,7 +1303,8 @@ export default defineConfigWithVueTs(
      * everything syntax-level still applies.
      */
     {
-        files: ['eslint.config.ts', 'docs/.vitepress/**/*.{ts,mts,vue}'],
+        // `scripts/ci/*.mts`: the workflow parser is ES-module only, so that step is `.mts`, outside the project.
+        files: ['eslint.config.ts', 'docs/.vitepress/**/*.{ts,mts,vue}', 'scripts/ci/*.mts'],
         extends: [tseslint.configs.disableTypeChecked],
         languageOptions: {
             globals: {

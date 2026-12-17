@@ -18,7 +18,8 @@ The demo profile ([The demo profile](./demo-profile.md)) runs the same API this 
 Two tiers and a hand run, all through the same `e2e-live.yml`:
 
 - **Every push: a `@smoke` subset.** The `test-e2e-live` job in `.github/workflows/ci.yml` calls `e2e-live.yml` through `workflow_call` with `grep: '@smoke'`: one job, only the tests tagged `@smoke`, a 15-minute budget. It is a required job of the `ci` aggregate, so it gates. Every journey also runs on every push in the demo profile (`test:e2e`), so breadth costs nightly minutes, not push time.
-- **Twice a week: everything.** `e2e-live.yml`'s own `cron` (Tuesday and Friday 03:15 UTC), or a manual run with an empty `grep`, runs every test, split into a matrix of jobs (see [Tiers](#tiers)). Core's run is a second cron (the same days, 09:15 UTC, where `vars.SCHEDULE_CORE` is `true`): it tests `core`, paired with the backend's `core`. It reports; it does not block a push. It also answers a question no push can: does this tier still agree with the _backend's_? The backend moves on its own, so a frontend that was green yesterday can be wrong today without anyone touching it.
+- **Every pull request: the specs it touches.** The same job, called with `touched-base` set to the PR's base branch and no tag filter: `scripts/e2e/touched-specs.ts` maps the changed files to specs (a changed spec itself, every spec of a module under `src/modules/<m>/`, every spec when `tests/support/e2e/**` changed) and runs those in one job with a 45-minute budget. A PR that touches no spec's module runs nothing and passes.
+- **Twice a week: everything.** `e2e-live.yml`'s own `cron` (Tuesday and Friday 03:07 UTC; core's own run at 05:07), or a manual run with an empty `grep`, runs every test, split into a matrix of jobs (see [Tiers](#tiers)). Core's run is a second cron (the same days, 09:15 UTC, where `vars.SCHEDULE_CORE` is `true`): it tests `core`, paired with the backend's `core`. It reports; it does not block a push. It also answers a question no push can: does this tier still agree with the _backend's_? The backend moves on its own, so a frontend that was green yesterday can be wrong today without anyone touching it.
 - **By hand**, with [the recipe](./live-e2e-recipe.md) below. It is the same recipe: `e2e-live.yml` is this page, service for service and variable for variable, so change one and change the other. The service images are not written in either: both read them from the backend's compose files (CI at the paired commit, by hand from the checkout), so the backend's Dependabot bumps move the live run with them.
 
 Both tiers share one definition of the services, the sibling checkout and the seeding, so they cannot drift apart. **Scheduled workflows only ever run the default branch's workflow file**, so the nightly tests `main` of the repository it runs in and pairs it with the default branch of `vars.SPEC_SIBLING_REPO`; core's cron checks out `core` and pairs with the backend's `core`. Either way the backend commit is resolved once in `plan`, by tier, so every slice gets the same one. A tree with no Cypress specs skips it. See [CI across the tier repositories](./fork-tiers.md).
@@ -48,8 +49,8 @@ flowchart LR
 ```mermaid
 flowchart LR
     Push["push / PR"] --> Demo["test:e2e\nevery journey, demo profile, 5 slices x 2 session modes + antibot"]
-    Push --> Smoke["test-e2e-live\ngrep: @smoke\n1 job, 15 min"]
-    Cron["Tue + Fri 03:15 UTC"] --> Full["e2e-live.yml, grep empty\nevery test, 8 slices x 2 session modes\n150 min limit each"]
+    Push --> Smoke["test-e2e-live\npush: grep @smoke, 15 min\nPR: the touched modules' specs, 45 min"]
+    Cron["Tue + Fri 03:07 UTC"] --> Full["e2e-live.yml, grep empty\nevery test, 8 slices x 2 session modes\n150 min limit each"]
 ```
 
 A test joins the smoke tier by carrying the tag; a test with no tag runs on Tuesday and Friday:
@@ -129,7 +130,7 @@ flowchart LR
 
 ## A red nightly tells someone
 
-Every scheduled workflow (`e2e-live.yml`, `mutation.yml`, `visual.yml`, `order-random.yml`, `audit.yml`, `image-scan.yml`, `lighthouse.yml`, `codeql.yml`) ends in a notify job, and so does `ci.yml` on a push to `main`. It calls the shared `notify-failure` action with the results of the jobs it judges. One streak of red is one issue:
+Every scheduled workflow (`e2e-live.yml`, `mutation.yml`, `visual.yml`, `audit.yml`, `image-scan.yml`, `lighthouse.yml`, `codeql.yml`) ends in a notify job, and so does `ci.yml` on a push to `main`. It calls the shared `notify-failure` action with the results of the jobs it judges. One streak of red is one issue:
 
 | The run is                                    | The action                                                                                                     |
 | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -137,7 +138,7 @@ Every scheduled workflow (`e2e-live.yml`, `mutation.yml`, `visual.yml`, `order-r
 | green (no job red, at least one `success`)    | closes every open issue of the streak, with a comment                                                          |
 | cancelled by a person, or all skipped         | nothing (the notify job runs on `!cancelled()`)                                                                |
 
-The issue is found by its label, `ci-red:<workflow file>:<branch>` (for example `ci-red:order-random:main`), never by its title, so each workflow and each branch has its own streak. The body lists the run link and the jobs that failed. A job that hits its `timeout-minutes` ends `cancelled`, not `failure`, so the action counts both; a person cancelling the whole run stays quiet.
+The issue is found by its label, `ci-red:<workflow file>:<branch>` (for example `ci-red:audit:main`), never by its title, so each workflow and each branch has its own streak. The body lists the run link and the jobs that failed. A job that hits its `timeout-minutes` ends `cancelled`, not `failure`, so the action counts both; a person cancelling the whole run stays quiet.
 
 ## Why the push tier is only a subset
 

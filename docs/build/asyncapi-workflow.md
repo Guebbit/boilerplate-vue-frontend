@@ -77,7 +77,7 @@ import { REALTIME_SSE_EVENT_NAMES } from '@types';
 
 ```bash
 npm run gen:asyncapi          # regenerate contracts/asyncapi.generated.ts
-npm run check                 # among its checks: the spec is the backend's bytes (the types are gitignored)
+npm run check:pairing                 # among its checks: the spec is the backend's bytes (the types are gitignored)
 ```
 
 ## Shared with the backend

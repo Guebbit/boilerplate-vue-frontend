@@ -73,7 +73,7 @@ test fail at all — is about specs and suites rather than about a runtime. `sil
 file copied from the backend, changed only in its examples (Vue, the toolkit stores, axios).
 
 Nothing keeps even those six in step, and nothing should try. (The rules every audit shares, `RULES.md`,
-and the tripwire, `check-clean.ts`, are the exception: `npm run check` compares them with the backend's, minus
+and the tripwire, `check-clean.ts`, are the exception: `npm run check:pairing` compares them with the backend's, minus
 the lines marked `per-repo`.) None is in `SHARED_FILES`, whose
 rule is that a shared file must be owned by one side and regenerated. Improve one where you find
 it; carry the improvement across when it applies, and expect the two to drift in between. Reading

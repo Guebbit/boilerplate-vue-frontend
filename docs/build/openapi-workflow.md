@@ -38,17 +38,17 @@ If the contract changes, always start with the contract, in the backend.
 ## Keeping the two copies in sync
 
 The two repos stay independently clonable, so each carries its own copy of the contract. What
-keeps the copies identical is `npm run check`: it compares this repo's `openapi.yaml`
+keeps the copies identical is `npm run check:pairing`: it compares this repo's `openapi.yaml`
 and `asyncapi.yaml` with the backend's `boilerplate-node-backend/openapi.yaml` and `boilerplate-node-backend/asyncapi.public.yaml` (the async contract
 minus the internal queues no API client can reach), skips when the backend is not on disk, and is
-fatal under CI (the `check` job, which runs `npm run check`).
+fatal under CI (the `check` job, which runs `npm run verify:consistency`).
 
 **Whenever the backend's spec changes**, the backend copies both files over with `npm run
 sync:frontend`; here you regenerate and read the diff:
 
 ```bash
 npm run regenerate     # gen:api + gen:asyncapi + gen:permission-vocabulary + gen:shared-rules
-npm run check
+npm run check:pairing
 ```
 
 Reading the diff is the human step: a spec change may require store or view updates. To confirm parity by hand,
@@ -69,7 +69,7 @@ is `npm run regenerate`; the container images run it once after `COPY . .`
 - **The pre-commit hook** regenerates when `openapi.yaml` or `asyncapi.yaml` is staged, so the
   type-check and unit run on the new contract. The regenerate step stages nothing; lint-staged stages its
   own lint and formatting fixes to the files you staged.
-- **What `npm run check` still guards:** `openapi.yaml` and `asyncapi.yaml` are the backend's bytes
+- **What `npm run check:pairing` still guards:** `openapi.yaml` and `asyncapi.yaml` are the backend's bytes
   (`spec-identity`), and the committed shared-rules JSON Schemas are what the generator writes.
 
 ## OpenAPI vs AsyncAPI in this repository

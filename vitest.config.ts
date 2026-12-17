@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { loadEnv } from 'vite';
 import { mergeConfig, defineConfig, configDefaults } from 'vitest/config';
 import viteConfig from './vite.config';
+import { commitSeed } from './tests/support/unit/order-seed';
 
 // `vite.config.ts` exports a function (it reads VITE_APP_PORT through loadEnv), so it has to be
 // resolved before mergeConfig, which merges plain objects. Resolving it here rather than
@@ -54,6 +55,10 @@ export default mergeConfig(
             // See the file itself for why, and for how to go back to 'jsdom'.
             environment: './tests/support/unit/jsdom-quiet-css.environment.ts',
             setupFiles: ['tests/support/unit/setup.ts'],
+            // Every run shuffles the files and the tests inside them, by a seed taken from the commit
+            // and printed first. https://vitest.dev/config/sequence
+            sequence: { shuffle: true, seed: commitSeed() },
+            globalSetup: ['tests/support/unit/order-seed.ts'],
             /**
              * The page's own origin is the API's (`http://api.test`, the host every wire spec
              * mocks). jsdom's XMLHttpRequest enforces CORS, and since MSW 3 a mocked answer no

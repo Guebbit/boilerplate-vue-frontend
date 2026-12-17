@@ -1,7 +1,7 @@
 /**
  * `scripts/module-registry.ts` — the generated module registry: which folders it lists, in what
  * order, and what it refuses. Driven against a scratch `src/modules` tree; the real file's
- * freshness is `generate-module-registry.ts --check`, part of `npm run check`.
+ * freshness is `generate-module-registry.ts --check`, part of `npm run check:contracts`.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';

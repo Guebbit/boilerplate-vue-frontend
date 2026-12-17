@@ -153,7 +153,7 @@ npm run test:e2e:live         # the suite against a real backend
 npm run test:e2e:visual       # pixel diffing — meant for the pinned CI image; see visual-regression.md
 
 npm run test:unit             # fast — the jsdom suite alone
-npm run test:mutation         # Stryker; nightly in CI, by hand when you want it
+npm run test:mutation         # Stryker; a diff on each PR and a monthly sweep in CI, by hand when you want it
 ```
 
 [Test timings](./testing-and-docs-gates.md#test-timings) has what each of these costs.

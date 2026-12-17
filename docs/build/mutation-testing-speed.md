@@ -94,17 +94,17 @@ with `timeoutMS` at 20000 in `stryker.config.json`. For a static mutant `netTime
 
 ### What can be done about it
 
-| Option                                   | Effect                                                            | Status                                                      |
-| ---------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------- |
-| Raise `concurrency`                      | Near-linear speed-up, **changes no measurement**                  | **Done** — 8 locally, 3 in CI                               |
-| `incremental: true`                      | A local re-run re-mutates only changed files                      | **Enabled** — a PR run that would consume it does not exist |
-| Split the nightly into one job per layer | Wall-clock becomes the slowest group, not the sum                 | **Done** — sharded waves, `mutation-wave.yml`               |
-| `ignoreStatic: true`                     | Removes the whole-suite reruns — but stops measuring some mutants | **Rejected** (2026-11-23) — see below                       |
-| Move logic out of module scope           | The only fix that costs nothing in measurement                    | Invasive; module-scope schemas are idiomatic Mongoose       |
+| Option                               | Effect                                                            | Status                                                      |
+| ------------------------------------ | ----------------------------------------------------------------- | ----------------------------------------------------------- |
+| Raise `concurrency`                  | Near-linear speed-up, **changes no measurement**                  | **Done** — 8 locally, 3 in CI                               |
+| `incremental: true`                  | A local re-run re-mutates only changed files                      | **Enabled** — a PR run that would consume it does not exist |
+| Split the run into one job per layer | Wall-clock becomes the slowest group, not the sum                 | **Done** — sharded waves, `mutation-wave.yml`               |
+| `ignoreStatic: true`                 | Removes the whole-suite reruns — but stops measuring some mutants | **Rejected** (2026-11-23) — see below                       |
+| Move logic out of module scope       | The only fix that costs nothing in measurement                    | Invasive; module-scope schemas are idiomatic Mongoose       |
 
 `ignoreStatic` is a real, documented Stryker option, but **its default is `false`**, and it is **rejected** here (2026-11-23): it buys speed by not measuring some code, and with it on a static-but-covered mutant is activated at _runtime_ rather than at module load, so a mutant whose only effect happens during import may be reported as survived when it was never really tested. That is a quieter failure than a slow run.
 
-The cost is paid another way: the GitHub runs split the work into shards that each fit a runner and retry what runs out of time ([The GitHub runs](./mutation-testing.md#the-github-runs)), and a nightly re-measures only what changed.
+The cost is paid another way: the GitHub runs split the work into shards that each fit a runner and retry what runs out of time ([The GitHub runs](./mutation-testing.md#the-github-runs)), and a pull request re-measures only the files it changed.
 
 ## Incremental mode — what it is
 
@@ -139,7 +139,7 @@ flowchart TB
     class Merge out;
 ```
 
-**What it changes in practice.** A pull request touching one store goes from every mutant in the repo to a few dozen — seconds instead of the full run. That is what turns mutation testing from "a nightly you read the next morning" into "a check on your PR".
+**What it changes in practice.** A pull request touching one store goes from every mutant in the repo to a few dozen — seconds instead of the full run. That is what turns mutation testing from "a sweep you read weeks later" into "a check on your PR".
 
 **The catch, and why the GitHub runs do not use it.** The incremental file is a cache, and caches go stale — a refactor that moves code between files, a dependency upgrade, or a merge conflict resolved badly can leave it describing a codebase that no longer exists. So the two uses are kept apart:
 

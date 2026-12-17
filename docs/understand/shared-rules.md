@@ -25,7 +25,7 @@ flowchart LR
   T --> C["application code"]
 ```
 
-- `npm run check` runs the generator with `--check`: a stale committed schema fails it. The `.generated.ts`
+- `npm run check:contracts` runs the generator with `--check`: a stale committed schema fails it. The `.generated.ts`
   files are gitignored and rebuilt by `postinstall`, so `--check` finds them fresh after any install.
 - The generator writes only what the registry lists. A YAML nobody lists is dead data.
 - Two shapes, the backend's: `verbatim` (dump the parsed data) and `keyed-list`

@@ -37,4 +37,4 @@ if git diff --cached --name-only --diff-filter=ACMR | grep -qE '^(openapi|asynca
     npm run regenerate
 fi
 
-npm run check && npm run type-check-only && npm run test:unit
+npm run verify:consistency && npm run type-check-only && npm run test:unit

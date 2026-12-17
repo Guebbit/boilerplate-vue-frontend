@@ -150,7 +150,7 @@ Exit codes: 0 fine, 1 a hard finding, 2 no backend / no reports / the sink port 
 
 It needs ports 3100, 8085 and 3190 free (the defaults of `E2E_BACKEND_PORT`, `E2E_APP_PORT` and `E2E_ANALYTICS_SINK_PORT`: [e2e ports](run-locally.md#e2e-ports)), and it must not run beside Cypress or Stryker, or another gate: Lighthouse's own variability notes say concurrent runs spoil each other. On this machine take the lock: `flock /tmp/claude-e2e.lock npm run test:lighthouse`. It is not part of `complete` or the pre-commit gate: it needs Chrome and an idle machine.
 
-The scheduled run (`.github/workflows/lighthouse.yml`, 04:15 UTC on Tuesday and Friday) runs in the same pinned image as the visual-regression one. A unit test refuses a digest bump in one workflow that leaves the other behind.
+The scheduled run (`.github/workflows/lighthouse.yml`, 04:07 UTC on Tuesday and Friday; core's own run at 06:37) and the run on a pull request that touches `src/`, `public/`, `index.html`, `package-lock.json` or `scripts/lighthouse/` run in the same pinned image as the visual-regression one. A unit test refuses a digest bump in one workflow that leaves the other behind.
 
 ## Reading the report
 

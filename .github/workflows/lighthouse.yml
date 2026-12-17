@@ -1,4 +1,4 @@
-name: Lighthouse (twice a week)
+name: Lighthouse
 
 # A phone-profile Lighthouse run over six representative routes — see docs/build/lighthouse.md.
 #
@@ -6,18 +6,30 @@ name: Lighthouse (twice a week)
 # Nothing leaves the machine: the Chrome is launched with an egress lock and the run fails when any
 # request names a host other than loopback.
 #
-# Tuesday and Friday, and advisory rather than a merge gate: only structural findings (layout shift, weighted
-# best-practices and SEO audits, no outside request) turn it red. Timing is a warning row.
+# Twice a week, and on a pull request that touches what a page is made of (`paths` below). Advisory rather
+# than a merge gate: only structural findings (layout shift, weighted best-practices and SEO audits, no
+# outside request) turn it red. Timing is a warning row.
 
 # Empty (`main`) and core (`core`) share this repository and the shop has its own. A schedule runs on the default
-# branch, so the schedule tests `main`, pairing it with the default branch of `vars.SPEC_SIBLING_REPO`; core gets
-# no scheduled run, and a manual run on `core` pairs with the backend's `core`. A tree with no Cypress specs skips
-# the run. docs/build/fork-tiers.md
+# branch, so the first cron tests `main`, pairing it with the default branch of `vars.SPEC_SIBLING_REPO`; the second
+# tests `core`, pairing it with the backend's `core`, as does a manual run or a pull request on `core`. A tree with
+# no Cypress specs skips the run. docs/build/fork-tiers.md
 
 on:
+    pull_request:
+        paths:
+            - 'src/**'
+            - 'public/**'
+            - 'index.html'
+            - 'package-lock.json'
+            - 'scripts/lighthouse/**'
+            - '.github/workflows/lighthouse.yml'
     schedule:
-        # 04:15 UTC, Tuesday and Friday — after the 02:30 / 03:15 / 03:30 runs.
-        - cron: '15 4 * * 2,5'
+        # 04:07 UTC, Tuesday and Friday: after the live e2e run of the same night (03:07).
+        - cron: '7 4 * * 2,5'
+        # Core's run, two and a half hours later; a schedule only runs on the default branch, so it checks out `core`.
+        # Only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): the shop has no `core` branch.
+        - cron: '37 6 * * 2,5'
     workflow_dispatch:
         inputs:
             mode:
@@ -34,7 +46,7 @@ permissions:
     contents: read
 
 concurrency:
-    group: lighthouse-${{ github.workflow }}-${{ github.ref }}
+    group: lighthouse-${{ github.workflow }}-${{ github.ref }}${{ github.event.schedule == '37 6 * * 2,5' && '-core' || '' }}
     cancel-in-progress: true
 
 jobs:
@@ -42,6 +54,7 @@ jobs:
     # browser journey to run: the jobs that drive Cypress are SKIPPED there, not failed. `git ls-files` reads
     # the index, so nothing but the checkout is needed. docs/build/fork-tiers.md
     detect-specs:
+        if: github.event.schedule != '37 6 * * 2,5' || vars.SCHEDULE_CORE == 'true'
         runs-on: ubuntu-latest
         timeout-minutes: 2
         permissions:
@@ -52,6 +65,7 @@ jobs:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
+                  ref: ${{ github.event.schedule == '37 6 * * 2,5' && 'core' || '' }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: Look for Cypress specs
@@ -82,6 +96,7 @@ jobs:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
+                  ref: ${{ github.event.schedule == '37 6 * * 2,5' && 'core' || '' }}
                   persist-credentials: false
 
             - name: Checkout and install paired backend
@@ -90,7 +105,7 @@ jobs:
                   repository: ${{ vars.SPEC_SIBLING_REPO || 'Guebbit/boilerplate-node-backend' }}
                   token: ${{ secrets.SPEC_SIBLING_TOKEN || github.token }}
                   path: .backend
-                  ref: ${{ github.ref_name == 'core' && 'core' || '' }}
+                  ref: ${{ (github.event.schedule == '37 6 * * 2,5' || github.ref_name == 'core' || github.base_ref == 'core') && 'core' || '' }}
                   report-failure: 'true'
 
             - name: Install dependencies
@@ -148,3 +163,4 @@ jobs:
               with:
                   results: ${{ join(needs.*.result, ',') }}
                   workflow-name: 'Lighthouse'
+                  branch: ${{ github.event.schedule == '37 6 * * 2,5' && 'core' || '' }}

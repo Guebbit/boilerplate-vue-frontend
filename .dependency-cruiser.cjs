@@ -1,5 +1,5 @@
 /*
- * The graph rule — `npm run check`.
+ * The graph rule — `npm run check:architecture`.
  *
  * One rule, on purpose: no cycles. ESLint sees one file's own imports and nothing further, so a
  * cycle (A -> B -> A) passes every per-file rule and fails only in whichever order the module

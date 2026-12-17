@@ -76,3 +76,17 @@ describe('newestReport', () => {
         expect(newestReport([])).toBeUndefined();
     });
 });
+
+describe('newestArtifact for core', () => {
+    it("takes core's sweep by its own name, though the default branch's is newer", () => {
+        const chosen = newestArtifact(
+            [
+                artifact(1, '2026-10-04T03:07:00Z', { name: 'mutation-report-core' }),
+                artifact(2, '2026-11-01T03:07:00Z')
+            ],
+            'mutation-report-core'
+        );
+
+        expect(chosen?.workflow_run.id).toBe(1);
+    });
+});

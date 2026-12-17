@@ -1,4 +1,17 @@
 version: 2
+
+# One weekly PR for the infrastructure: Docker and GitHub Actions, on the same day as npm (Tuesday, 07:35 UTC,
+# half an hour after the backend's, so the pair's pull requests do not start together). The entries below name
+# the group and take every dependency (`patterns`); their own `commit-message` and `cooldown` stay.
+# https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file#multi-ecosystem-groups
+multi-ecosystem-groups:
+    infrastructure:
+        schedule:
+            interval: weekly
+            day: tuesday
+            time: '07:35'
+            timezone: Etc/UTC
+
 updates:
     # Empty (`main`) and core (`core`) share this repository and the shop has its own. Dependabot reads the
     # default branch only, so this file covers `main`: core takes its updates through the merge up from `main`.
@@ -8,62 +21,78 @@ updates:
       directory: /
       schedule:
           interval: weekly
+          day: tuesday
+          time: '07:35'
+          timezone: Etc/UTC
+      # More than the default 5 would bury one maintainer; fewer stalls a repository with this many packages.
+      open-pull-requests-limit: 5
       # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
       commit-message:
           prefix: build
           prefix-development: build
           include: scope
-      # A release must be a week old before Dependabot proposes it: a hijacked or yanked version is
-      # usually caught inside that window.
+      # A release must be a week old before Dependabot proposes it (a hijacked or yanked version is
+      # usually caught inside that window), a major a month: a breaking bump is the one worth waiting for.
+      # Security updates ignore the cooldown.
       # https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference#cooldown-
       cooldown:
           default-days: 7
-      # One weekly PR for every minor/patch bump together, so a routine dependency update
-      # doesn't turn into a dozen review requests. A major stays OUT of the group on purpose —
+          semver-major-days: 30
+      # Three weekly PRs at most: the runtime minors and patches, the dev-tool minors and patches, the dev-tool
+      # majors. A runtime major stays OUT of every group on purpose: a breaking bump to what ships gets its own PR.
       # https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/grouping-pull-requests
-      # a breaking bump gets its own PR, reviewed on its own, never silently folded into a
-      # weekly batch of everything else that happened to update the same week.
       groups:
-          minor-and-patch:
+          runtime-minor-patch:
               applies-to: version-updates
+              dependency-type: production
               update-types:
                   - minor
                   - patch
+          dev-minor-patch:
+              applies-to: version-updates
+              dependency-type: development
+              update-types:
+                  - minor
+                  - patch
+          dev-majors:
+              applies-to: version-updates
+              dependency-type: development
+              update-types:
+                  - major
+      # Held on purpose, each until its reason is gone:
+      #   typescript (major)  7 drops the JS API that typescript-eslint and vue-tsc read (docs/reference/package-dependencies.md#held-versions).
+      #   cypress (major)     the frontend pins 15.21.2 with its Docker image (`cypress/included`).
+      # https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference#ignore-
+      ignore:
+          - dependency-name: typescript
+            update-types:
+                - version-update:semver-major
+          - dependency-name: cypress
+            update-types:
+                - version-update:semver-major
 
     - package-ecosystem: github-actions
       # The workflows live under /.github/workflows; `directories` adds each composite action.
       directories:
           - /
           - /.github/actions/*
-      schedule:
-          interval: weekly
+      multi-ecosystem-group: infrastructure
+      patterns: ['*']
       # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
       commit-message:
           prefix: build
           include: scope
       cooldown:
           default-days: 7
-      groups:
-          minor-and-patch:
-              applies-to: version-updates
-              update-types:
-                  - minor
-                  - patch
 
     # Base images in the Dockerfiles (`tag@sha256:digest`): Dependabot moves the tag and digest together.
     - package-ecosystem: docker
       directory: /docker
-      schedule:
-          interval: weekly
+      multi-ecosystem-group: infrastructure
+      patterns: ['*']
       # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
       commit-message:
           prefix: build
           include: scope
       cooldown:
           default-days: 7
-      groups:
-          base-images:
-              applies-to: version-updates
-              update-types:
-                  - minor
-                  - patch

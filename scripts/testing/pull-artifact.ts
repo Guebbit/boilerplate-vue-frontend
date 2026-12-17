@@ -1,11 +1,11 @@
 /**
  * @module
- * Brings the newest artifact a nightly uploaded home: the GitHub half of the `pull-*` scripts.
- * The nightlies hold no write access, so they upload what they measured as an artifact instead of
+ * Brings the newest artifact a scheduled run uploaded home: the GitHub half of the `pull-*` scripts.
+ * The scheduled runs hold no write access, so they upload what they measured as an artifact instead of
  * committing it.
  *
  * Needs the GitHub CLI, logged in (`gh auth login`).
- * @see docs/build/mutation-testing.md#the-nightly-holds-no-write-access
+ * @see docs/build/mutation-testing.md#the-sweep-holds-no-write-access
  */
 import { execFile } from 'node:child_process';
 import { copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
@@ -19,7 +19,7 @@ const run = promisify(execFile);
 
 /**
  * GitHub CLI: list this repository's artifacts by name. `{owner}/{repo}` is filled in by `gh` from
- * the current checkout's remote. 100 is the endpoint's page maximum — months of nightly runs.
+ * the current checkout's remote. 100 is the endpoint's page maximum — months of scheduled runs.
  * https://cli.github.com/manual/gh_api
  */
 const listArtifacts = (name: string): Promise<GitHubArtifact[]> =>
