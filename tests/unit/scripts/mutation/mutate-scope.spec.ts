@@ -1,6 +1,6 @@
 /**
  * `scripts/mutation/mutate-scope.ts` — whether a path is inside Stryker's own `mutate` scope, and
- * the diff/scope intersection `nightly.ts`'s CLI wrapper hands its files to `--mutate`. Pure
+ * the diff/scope intersection `run-diff.ts`'s CLI wrapper hands its files to `--mutate`. Pure
  * input/output, like `waves.spec.ts` next door: the CLI stays a thin, untested wrapper.
  */
 import { describe, expect, it } from 'vitest';
