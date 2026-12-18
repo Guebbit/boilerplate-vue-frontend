@@ -12,6 +12,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import TwoFactorChallenge from '../views/TwoFactorChallenge.vue';
 import { useAccountTwoFactorStore } from '../stores/two-factor.ts';
 import { i18n, loadLocale } from '@/i18n';
+import { queryClient } from '@/infrastructure/query-client.ts';
 import vuetify from '@/ui/vuetify';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
@@ -308,17 +309,24 @@ describe('TwoFactorChallenge — while the code is being checked', () => {
         const submit = wrapper.get('[data-test=two-factor-challenge-submit]');
         loginTwoFactor.mockClear();
 
-        return wrapper
-            .get('[data-test=two-factor-challenge-code] input')
-            .setValue('123456')
-            .then(() => submit.trigger('click'))
-            .then(flushPromises)
-            .then(() => submit.trigger('click'))
-            .then(flushPromises)
-            .then(() => {
-                expect(loginTwoFactor).toHaveBeenCalledTimes(1);
-                expect(submit.attributes('disabled')).toBeDefined();
-            })
-            .finally(() => wrapper.unmount());
+        return (
+            wrapper
+                .get('[data-test=two-factor-challenge-code] input')
+                .setValue('123456')
+                .then(() => submit.trigger('click'))
+                .then(flushPromises)
+                .then(() => submit.trigger('click'))
+                .then(flushPromises)
+                .then(() => {
+                    expect(loginTwoFactor).toHaveBeenCalledTimes(1);
+                    expect(submit.attributes('disabled')).toBeDefined();
+                })
+                // The held login call settles as undefined once the query cache is cleared and the view then
+                // redirects: clear it here, so that stray push lands in this case and not in the next one.
+                .finally(() => {
+                    queryClient.clear();
+                    return flushPromises().then(() => wrapper.unmount());
+                })
+        );
     });
 });

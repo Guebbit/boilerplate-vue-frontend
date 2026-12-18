@@ -191,7 +191,7 @@ env:
     NODE_AUTH_RATE_LIMIT_ADDRESS_MAX: '1000'
     NODE_SIGNUP_RATE_LIMIT_MAX: '1000'
     NODE_RESET_RATE_LIMIT_MAX: '1000'
-    # The operator's legal identity, the shop's clock and its VAT pair: a module that sells refuses
+    # The operator's legal identity and the shop's clock: a module that sells refuses
     # to boot without them (the seed step, the running backend and every `cy.restore()` reseed all
     # boot the app), and the footer and the Legal page show the operator once it is set. The
     # demo profile's own values (scenarios/run-server.ts REQUIRED_DEFAULTS in the backend),
@@ -204,8 +204,6 @@ env:
     NODE_LEGAL_ZIP: '20100'
     NODE_SUPPORT_EMAIL: support@example.com
     NODE_LEGAL_PHONE: '+39 02 1234567'
-    NODE_VAT_RATE_DEFAULT: '0.22'
-    NODE_VAT_RATE_REDUCED: '0.10'
     # The shop's bank-transfer details (the backend's .env-example values): without them the
     # bank-transfer payment option does not exist and the checkout journey (cu3) cannot pick it.
     NODE_BANK_TRANSFER_BENEFICIARY: Guebbit Demo Shop
