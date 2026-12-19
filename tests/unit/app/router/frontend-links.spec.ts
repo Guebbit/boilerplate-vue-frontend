@@ -1,4 +1,4 @@
-// requires-module: account
+// requires-module: account, users
 /**
  * @module
  * The backend links into this router from mail and from its sitemap. This walks every one of those
@@ -27,6 +27,7 @@ const rules = parse(
     readFileSync(path.join(process.cwd(), 'contracts', 'frontend-links.yaml'), 'utf8')
 ) as {
     links: Record<string, string>;
+    staffPages: Record<string, string>;
     staticPages: string[];
 };
 
@@ -56,6 +57,13 @@ describe('backend links resolve on the router', () => {
         expect(kinds.length).toBeGreaterThan(0);
         for (const kind of kinds)
             expect([kind, await resolvesToAPage(rules.links[kind])]).toEqual([kind, true]);
+    });
+
+    it('every staff screen a notice mail links to is a real page', async () => {
+        const kinds = Object.keys(rules.staffPages);
+        expect(kinds.length).toBeGreaterThan(0);
+        for (const kind of kinds)
+            expect([kind, await resolvesToAPage(rules.staffPages[kind])]).toEqual([kind, true]);
     });
 
     it('every static sitemap page is a real page', async () => {
