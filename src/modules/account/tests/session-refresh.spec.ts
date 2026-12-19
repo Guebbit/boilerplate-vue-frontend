@@ -703,14 +703,27 @@ describe('401 refresh flow', () => {
          * itself with two `POST /account/refresh` calls.
          */
         it('shares one refresh call between two 401s that arrive together', () =>
-            loadHttp().then(({ orvalMutator }) =>
-                Promise.all([
+            loadHttp().then(({ orvalMutator }) => {
+                // The refresh stays out until both requests reached the server, so both 401s
+                // arrive while it is under way, whatever ran before this case.
+                const gate = Promise.withResolvers<undefined>();
+                scenario.heldRefresh = gate.promise;
+                const both = Promise.all([
                     orvalMutator({ url: '/orders', method: 'GET' }),
                     orvalMutator({ url: '/orders', method: 'GET' })
-                ]).then(() => {
-                    expect(timesRequested('POST /account/refresh')).toBe(1);
-                })
-            ));
+                ]);
+                return vi
+                    .waitFor(() => {
+                        expect(timesRequested('GET /orders')).toBe(2);
+                    })
+                    .then(() => {
+                        gate.resolve(undefined);
+                        return both;
+                    })
+                    .then(() => {
+                        expect(timesRequested('POST /account/refresh')).toBe(1);
+                    });
+            }));
 
         /**
          * `DELETE /account/sessions` sits behind `isAuth` on the backend, so an expired
