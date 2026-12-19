@@ -65,10 +65,11 @@ const wait = (ms: number): Promise<void> =>
  * The code for a staff login: the earliest step the backend will still accept that no earlier login
  * of this secret has used.
  *
- * The backend refuses a step twice (replay protection) and accepts the current step and the next
- * one (the step before is refused although the tolerance is symmetric), so a run has two codes per
- * half-minute per secret. A spec that signs one account in more often
- * than that waits for the clock to open the next step rather than fail on a replay.
+ * The backend refuses any step at or before the last one it accepted (replay protection), and its
+ * library (otplib) accepts the previous, current and next step. This function offers only the
+ * current step of its own reading and the next one, so a run has two codes per half-minute per
+ * secret. A spec that signs one account in more often than that waits for the clock to open the
+ * next step rather than fail on a replay.
  *
  * @param secret - the staff account's base32 secret (`ScenarioAccount.totpSecret`)
  * @param now - the clock in milliseconds; injectable for the unit test
