@@ -6,61 +6,67 @@ tags:
 type: module
 module: src/ui/composables/
 files: 16
-updated: 2026-12-15T05:47:20.758866+00:00
+updated: 2026-12-19T04:54:37.056857+00:00
 ---
 
 # src/ui/composables/
 
 ## Purpose
 
-`src/ui/composables/` holds the Vue composables shared by the app's pages, forms and dialogs. Each one captures a single piece of UI behaviour: list filtering and URL state, row-write handling, form safety, dialog behaviour, responsive and touch sizing, and browser integration. Pages and components call them instead of repeating the logic.
+`src/ui/composables/` holds the app's shared Vue composables. Each one captures a UI behaviour that several pages or dialogs would otherwise repeat: list search, filtering, sorting and URL state, edit-form safety, dialog behaviour, responsive and touch sizing, and small browser integrations. Pages and components call these composables and don't reimplement the logic.
 
 ## Key parts
 
 - **List pages**
-  - `use-list-search.ts`: the apply-filters (restart from page 1) and clear-filters handlers.
-  - `use-list-url-state.ts`: copies the URL query into the store on load and writes filters, page and page size back after searches and page changes. The store still owns the state.
+  - `use-list-search.ts`: the "apply filters (restart from page 1)" and "clear filters" handlers shared by the filtered list pages.
+  - `use-list-url-state.ts`: copies the URL query into the store once on load, then writes filters, page and page size back to the URL after searches and page changes. The store still owns the state.
   - `use-server-sort.ts`: binds `filters.sort` (a CSV string) to a table's `v-model:sort-by` and to a plain select. Any edit restarts from page 1.
-  - `use-any-filter-choice.ts`: maps an "All / Any" select (`null`) to the store's `undefined` for an unset filter.
-  - `use-deleted-filter-options.ts`: shared `exclude` / `include` / `only` choices that mirror the API's `deleted` filter.
-  - `use-row-actions.ts`: one pipeline for row writes (delete, restore, revoke, status moves). It clears the list alert, runs the write, toasts the success, optionally reloads, and routes failures into the alert. A confirmed variant asks first.
-- **Form safety and editing**
-  - `use-leave-guard.ts`: asks through the confirm dialog on in-app navigation and gives the browser's native prompt on tab close or reload. It stays silent when the form is clean, was just saved, or the session ended.
-  - `use-hold-while-submitting.ts`: freezes the hydration source during an optimistic save, so a rollback can't overwrite what the user typed.
-  - `use-axios-upload-progress.ts`: the app's Axios wiring for the toolkit's upload tracker. It exposes a 0–1 `progress` ref and `trackUpload`.
-  - `use-translation-tab-order.ts`: derives the open per-locale translation tabs, fallback locale first.
+  - `use-any-filter-choice.ts`: maps an "All / Any" select (`null`) onto the store's `undefined` for an unset filter.
+  - `use-deleted-filter-options.ts`: the shared `exclude` / `include` / `only` choices for soft-deletable admin lists. They mirror the API's `deleted` filter.
+  - `use-row-actions.ts`: one pipeline for row writes (delete, restore, revoke, status move). It clears the list alert, runs the write, toasts success, optionally reloads, and routes failures into the alert. A confirmed variant asks first.
+- **Forms**
+  - `use-leave-guard.ts`: warns before discarding unsaved input. In-app navigation uses the shared confirm dialog, and tab close or reload gets the browser's native prompt. It stays silent when the form is clean, was just saved, or the session has ended.
+  - `use-hold-while-submitting.ts`: freezes the hydration source during an in-flight save, so an optimistic update's rollback can't overwrite what the user typed.
+  - `use-axios-upload-progress.ts`: the app's single Axios wiring for the `@guebbit/vue-toolkit` upload tracker. It exposes a 0–1 `progress` ref and a `trackUpload` helper.
+  - `use-translation-tab-order.ts`: the ordered list of open language tabs for per-locale translation screens.
 - **Dialogs and feedback**
-  - `use-fullscreen-dialog.ts`: tells a dialog whether to go fullscreen on phones.
-  - `use-return-focus.ts`: returns focus to the opener for dialogs with no `activator`.
-  - `use-copy-to-clipboard.ts`: copies text and toasts success or failure.
-- **Device and browser**
-  - `use-media-query.ts`: a reactive `matchMedia` boolean, used for input modality (hover, pointer) rather than width.
-  - `use-touch-friendly-size.ts`: switches Vuetify components to 44px-class targets where a tap replaces a click.
-  - `use-theme-color-meta.ts`: syncs the browser address-bar colour with the active Vuetify theme.
+  - `use-fullscreen-dialog.ts`: tells a dialog whether to go fullscreen (on phones).
+  - `use-return-focus.ts`: gives focus back to the opener when a dialog without an `activator` closes.
+  - `use-copy-to-clipboard.ts`: copies text and toasts the outcome, announcing failure as loudly as success.
+- **Device and theme**
+  - `use-media-query.ts`: a reactive `matchMedia` boolean. It is the single place components query input modality (hover, pointer).
+  - `use-touch-friendly-size.ts`: switches Vuetify controls from desktop-density sizes to 44px-class sizes where a tap replaces a click.
+  - `use-theme-color-meta.ts`: keeps the browser address-bar colour in sync with the active Vuetify theme.
 
 ## How it connects
 
-The composables work with the stores, Vuetify and the shared confirm dialog and toast components. Of the listed dependencies, the evidence only supports a link to the HTTP layer: `use-axios-upload-progress.ts` is the Axios wiring for upload tracking, which fits `src/infrastructure/http/`. The data doesn't show how `src/infrastructure/utils/` or `scripts/lighthouse/` are used here, so this page doesn't claim any specific relationship with them.
+The listed dependency edges are `src/infrastructure/http/`, `src/infrastructure/utils/`, `scripts/lighthouse/` and `scripts/mutation/`. The evidence doesn't say which composable uses which, so only the plausible fits are noted here.
+
+- `src/infrastructure/http/` is the likely counterpart of `use-axios-upload-progress.ts`, since that file is the app's Axios wiring for upload progress.
+- The scripts directories are tooling (Lighthouse audits, mutation testing). They appear in the dependency graph, but nothing in the file descriptions says how they relate to specific composables.
+- Outside the listed dependencies, several composables rely on the Vuetify and `@guebbit/vue-toolkit` libraries, the stores that own list and filter state, and the shared confirm dialog and toast facilities.
 
 ## Where to start
 
-- `use-row-actions.ts`: it shows the pattern most list pages follow for write, toast and error handling.
-- `use-list-url-state.ts`, together with `use-list-search.ts`: they show how list filters, paging and the URL fit together.
+- `use-list-search.ts` with `use-list-url-state.ts`: together they show the common list-page pattern, where the store owns the state and the composables only wire it to the UI and URL.
+- `use-row-actions.ts`: the clearest example of how a composable ties together alerts, toasts, confirmation and error handling.
 
 ## Connected modules
 ```mermaid
 flowchart LR
     m_src_ui_composables["src/ui/composables/"]
     m_scripts_lighthouse["scripts/lighthouse/<br/>13 files"]
+    m_scripts_mutation["scripts/mutation/<br/>10 files"]
     m_src_infrastructure_http["src/infrastructure/http/<br/>19 files"]
     m_src_infrastructure_utils["src/infrastructure/utils/<br/>20 files"]
     m_src_ui_composables --- m_scripts_lighthouse
+    m_src_ui_composables --- m_scripts_mutation
     m_src_ui_composables --- m_src_infrastructure_http
     m_src_ui_composables --- m_src_infrastructure_utils
     style m_src_ui_composables stroke-width:3px
 ```
 
-[[target-repo_scripts_lighthouse|scripts/lighthouse/]] · [[target-repo_src_infrastructure_http|src/infrastructure/http/]] · [[target-repo_src_infrastructure_utils|src/infrastructure/utils/]]
+[[target-repo_scripts_lighthouse|scripts/lighthouse/]] · [[target-repo_scripts_mutation|scripts/mutation/]] · [[target-repo_src_infrastructure_http|src/infrastructure/http/]] · [[target-repo_src_infrastructure_utils|src/infrastructure/utils/]]
 
 ## Files
 - `src/ui/composables/use-any-filter-choice.ts` — Provides a single composable that maps an "All / Any" `v-select` choice onto a store filter field. The select's "any" item uses `value: null`, while the store's filters object carries `undefined` for an unset filter. This file owns that conversion in one place.
@@ -78,7 +84,7 @@ flowchart LR
 - `src/ui/composables/use-server-sort.ts` — A Vue composable that binds a list page's `filters.sort` (a wire CSV string, so it can live in the URL) to the two UI controls that edit it: a table's `v-model:sort-by` and a plain select. Any edit restarts the search from page 1, because the server sorts the whole result set and a later page of the old order is meaningless.
 - `src/ui/composables/use-theme-color-meta.ts` — Keeps the browser's address-bar colour in sync with the app's active Vuetify theme. `index.html` ships `theme-color` meta tags keyed to `prefers-color-scheme`, which are correct before the app boots and for the `system` theme. If a visitor forces dark on a light OS (or the reverse), the browser chrome would keep the OS colour. This composable closes that gap.
 - `src/ui/composables/use-touch-friendly-size.ts` — Centralizes touch-target sizing for Vuetify components. Row-action buttons default to `small` (28px) for desktop density, which is too small for a finger. These composables switch to 44px-class sizes where a tap replaces a mouse click.
-- `src/ui/composables/use-translation-tab-order.ts` — Provides a shared Vue composable that derives which per-locale translation tabs are open, with the fallback locale placed first. Translation screens that read different per-locale records (for example `form.translations` or `drafts`) need the same ordering, so the logic lives here.
+- `src/ui/composables/use-translation-tab-order.ts` — A Vue composable that derives the ordered list of open language tabs for per-locale translation screens. Several screens read different per-locale records but need the same ordering. This file holds that ordering in one place.
 
 ---
 [[target-repo_INDEX|← target-repo index]]

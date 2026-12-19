@@ -1,30 +1,32 @@
 ---
 source: tests/unit/scripts/mutation/check-baseline.spec.ts
-source_sha256: 538c0e03ad5972afec4cfbbd58ab6ea5bf16eee524ebdf88f51c3a7085263321
-context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
-generated_at: 2026-12-14T09:24:01.946506+00:00
+generated_at: 2026-12-19T04:46:39.056095+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/mutation/check-baseline.spec.ts
 
 ## Purpose
-Vitest spec covering how the mutation check script behaves when no baseline file exists. It runs the real CLI as a subprocess in a scratch temp directory, because the script reads and writes relative to the working directory. Nothing in the repo is touched.
+Vitest spec for the mutation baseline check CLI (`check-baseline.ts` under `scripts/mutation`). It runs the real script through the repo's `tsx` inside a throwaway temp directory, so the script's reads and writes (relative to the working directory) never touch the repo. It covers what happens when no baseline file exists and how `--diff` treats files the baseline doesn't record.
 
 ## Key elements
-- `root`: repo root, resolved four levels up from `__dirname`. It is used to locate the script under test and the repo's own `tsx` binary.
-- `scratch` and `afterEach`: track the temp directories created during a test and remove them recursively after each case.
-- `runCheck(...flags)`: helper that does the following:
-  - Creates a temp directory under the OS tmpdir (`mutation-check-` prefix).
-  - Writes a minimal one-file mutation report into the temp directory, holding a single `Killed` mutant.
-  - Runs the script with `tsx` via `spawnSync`, passing the given flags, with that directory as `cwd`.
-  - Returns the spawn `result` and the path where a baseline file would be written.
-- Test `records nothing on a plain check`: with no flags, expects exit status 0 and no baseline file created.
-- Test `records the first baseline under --update`: with `--update`, expects exit status 0 and a baseline file created.
+- `root`: repo root, resolved from `__dirname`. It locates the repo's `tsx` binary and the script.
+- `scratch` and the `afterEach` hook: track the temp directories and delete them after each test.
+- `runCheck(flags, recorded?, status)`: the test helper.
+  - It creates a temp directory containing a one-file mutation report (`reports/mutation/mutation.json` inside that directory). The report lists one file with one mutant whose status is `Killed` (default) or `Survived`.
+  - If `recorded` is given, it also writes a baseline JSON file (`mutation-baseline.json` in the temp directory) with those per-file scores and a `generatedAt` timestamp.
+  - It runs the script with `spawnSync` and returns `{ result, baseline }`, where `baseline` is the baseline file's path.
+- `describe('check-baseline with no baseline file')`:
+  - A plain check exits 0 and does not create a baseline file.
+  - `--update` exits 0 and creates the baseline file.
+- `describe('check-baseline --diff')`:
+  - With a baseline that records only a different file from the one in the report, a plain check exits 1 and `--diff` exits 0. So `--diff` lets an unrecorded file pass.
+  - With a baseline score of 100 for the reported file and a `Survived` mutant, `--diff` still exits 1. So `--diff` still fails a file that fell below its baseline.
 
 ## Relationships
-None in the dependency graph. The only link is runtime: it spawns the script under test and `tsx` by path rather than importing them.
+No graph neighbors are listed. The spec launches the script under test and the repo's `tsx` binary as a subprocess. It does not import them.
 
 ## Notes
-- Tests are end-to-end at the process level. Only the exit status and whether the baseline file exists are asserted, not stdout or stderr.
-- Running requires the repo's dependencies to be installed, since `tsx` is taken from there.
+- The tests check exit codes and whether the baseline file exists. They do not check stdout or stderr.
+- The mutation report and baseline are minimal hand-written JSON. If the script's expected file format changes, the fixtures in `runCheck` must change too.
+- The file paths in the fixtures are placeholders inside the temp directory, not files in the repo.

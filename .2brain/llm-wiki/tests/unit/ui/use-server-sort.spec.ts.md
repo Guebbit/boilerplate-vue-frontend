@@ -1,27 +1,26 @@
 ---
 source: tests/unit/ui/use-server-sort.spec.ts
-generated_at: 2026-12-15T05:43:13.196002+00:00
+generated_at: 2026-12-19T04:50:04.583941+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/use-server-sort.spec.ts
 
 ## Purpose
-Vitest unit tests for the `useServerSort` composable (`src/ui/composables/use-server-sort.ts`). The composable keeps a single `filters.sort` CSV string behind two editors, a table header and a select. Changing the sort through either editor triggers a re-search from page 1. These tests pin down how that string is read, written and cleared.
+Vitest unit tests for the `useServerSort` composable (`src/ui/composables/use-server-sort.ts`, imported through the `@/ui/composables/use-server-sort.ts` alias). The composable keeps a single `filters.sort` CSV string in sync with two editors, a table header (`sortBy`) and a select (`choice`). Each editor re-searches from page 1 when it changes the sort. These tests pin down how the composable reads and writes that value.
 
 ## Key elements
-- `setup(sort?)`: test helper. It builds a `ref` of filters (`{ text: 'oak' }`, plus `sort` if given) and a `vi.fn()` `apply` spy. It then calls `useServerSort({ filters, apply })` and returns `filters`, `apply` and whatever the composable returns, which includes `sortBy` and `choice`.
-- Reading tests:
-  - A stored `'-price'` reads as `sortBy` `[{ key: 'price', order: 'desc' }]` and as `choice` `'-price'`.
-  - No sort reads as `sortBy` `[]` and `choice` `null`.
-- Header write test: setting `sortBy` to `[{ key: 'title', order: 'asc' }]` stores `sort: 'title'`. The other filters (`text`) are kept, and `apply` is called once.
-- Header clear test: setting `sortBy` to `[]` deletes the `sort` key instead of storing an empty value. `text` is preserved and `apply` is called once.
-- Select test: setting `choice` to `'-price'` stores it. Setting `choice` to `null` removes the `sort` key, which means the default order. `apply` is called twice in total.
+- `setup(sort?)`: test helper. It builds a `ref` of filters (`{ text: 'oak' }`, plus `sort` if given) and a `vi.fn()` `apply` spy. It calls `useServerSort({ filters, apply })` and returns `filters`, `apply`, and the composable's outputs (`sortBy`, `choice`).
+- Test cases:
+  - **Reading:** `-price` reads as `[{ key: 'price', order: 'desc' }]` for the table and `'-price'` for the select. No sort reads as `[]` and `null`.
+  - **Header write:** setting `sortBy` to `[{ key: 'title', order: 'asc' }]` stores `sort: 'title'`. The other filters (`text`) are kept, and `apply` is called once.
+  - **Clearing:** setting `sortBy = []` deletes the `sort` key rather than storing an empty value. `text` is kept, and `apply` is called once.
+  - **Select write:** setting `choice` to `'-price'` stores it. Setting `choice` to `null` removes `sort` (the default order). `apply` is called twice in total.
 
 ## Relationships
-This file has no graph neighbors. It imports only `useServerSort` from the composable module (the alias `@/ui/composables/use-server-sort.ts`) and exercises it directly. Beyond that, it depends on `vitest` and Vue's `ref`.
+The graph lists no neighbors for this file. Its only dependency is the composable under test, `useServerSort`. It also uses `ref` from Vue and `vi` from Vitest.
 
 ## Notes
-- Descending order is written as a `-` prefix on the key (`-price` ↔ `order: 'desc'`). Ascending has no prefix.
-- Clearing the sort checks `'sort' in filters.value`, so it requires the key to be absent, not just `undefined`.
-- Every write calls `apply` exactly once per change.
+- The CSV convention is that a `-` prefix means descending and no prefix means ascending.
+- Clearing asserts that the key is absent (`'sort' in filters.value` is `false`), not just undefined.
+- `apply` is expected to fire once per write. The tests don't check which page `apply` re-searches from.

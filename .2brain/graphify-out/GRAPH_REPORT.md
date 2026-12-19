@@ -1,11 +1,12 @@
-# Graph Report - .  (2026-12-15)
+# Graph Report - target-repo  (2026-12-19)
 
 ## Corpus Check
-- cluster-only mode — file stats not available
+- 832 files · ~5,531,210 words
+- Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 6594 nodes · 8559 edges · 803 communities (504 shown, 299 thin omitted)
-- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 495 edges (avg confidence: 0.81)
+- 7358 nodes · 9614 edges · 912 communities (547 shown, 365 thin omitted)
+- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 554 edges (avg confidence: 0.8)
 - Token cost: 0 input · 0 output
 
 ## Community Hubs (Navigation)
@@ -595,6 +596,7 @@
 - query-client.ts
 - response-schemas.ts
 - response-schemas.ts
+- use-translation-tab-order.ts
 - focusable-scroll.ts
 - RowDeletedChip.vue
 - TableLoadingBar.vue
@@ -713,30 +715,139 @@
 - Webhook secret reveal dialog, fullscreen on 390px mobile, light theme, after polish
 - Webhooks list, mobile light (before): failed-delete error alert above two stacked subscription cards, with a dimmed overlay covering the top part
 - cypress-axe
+- Chainable
+- keyed-write-cases.ts
+- Architecture
+- Contracts
+- Ops & Assets
+- Infrastructure
+- Modules
+- Cookies and storage
+- Decisions the source files do not argue
+- Request Flow
+- Runtime
+- Shared rules
+- Modules
+- Glossary
+- Install checklist
+- unpushed.spec.ts
+- Security Policy
+- config.ts
+- End-to-end tests and journeys
+- Loading State
+- menu-focus-on-open.spec.ts
+- Tools
+- SKILL.md
+- @actions/workflow-parser
+- eslint-plugin-jsdoc
+- msw
+- postcss
+- postcss-selector-parser
+- @stryker-mutator/vitest-runner
+- @vitejs/plugin-vue
+- @vue/tsconfig
+- asyncapi.yaml (backend-owned realtime contract)
+- Contract-first generation pipeline
+- Module barrel and module model
+- Module barrel as published language
+- useObservabilityStore
+- Module barrel index.ts
+- domain/ pure rules
+- module.ts manifest
+- notes provided.ts (InjectionKey)
+- response-schemas.ts
+- store.ts (Pinia store shape)
+- DataTable.vue organism
+- DialogHost.vue
+- src/ui/dialog.ts confirmation queue
+- use-leave-guard.ts
+- Journeys (cross-module stories)
+- requires-module header
+- webhookSink / webhooksReceived
+- entry-chunk-budget.spec.ts
+- tests/support harness
+- Three anchors (precedent, rule, failed task)
+- Token ownership (Vuetify vs Tailwind)
+- The floor rule for domain/
+- publicationOf domain rule
+- withLocaleOverrides deep merge
+- en-XA pseudo-locale
+- Store or composable test
+- infrastructure / kernel line
+- AppModule manifest
+- notes module template
+- src/infrastructure/http/download.ts
+- Downloads named by the server (Content-Disposition)
+- InlineErrorAlert
+- A call nobody awaits (no-floating-promises)
+- useAmbientError composable
+- useBlockingError composable
+- useMissingRecord composable
+- useStaleRecord composable
+- Notes module as home for teaching code
+- canAccess (src/kernel/route-access.ts)
+- forgetQueriesOnViewerChange
+- Session credential (Bearer, onUnauthorized)
+- When the person changes (forget viewer data)
+- gen:shared-rules generator pipeline (YAML to generated TS)
+- Static pages rule (shell list plus module fragments)
+- enforceRouteAccess guard
+- localeChoice guard
+- tryRestoreAuth guard
+- A domain vs the domain/ folder
+- Pinia state management
+- Bounded context (module folder)
+- Client asks the server (actions block), never decides
+- Context map (conformist, customer-supplier, published-language)
+- Published language: barrel published whole
+- Subdomain distillation (core, supporting, generic)
+- Ubiquitous language (glossary per context)
+- Contract points into the app, never the other way
+- Grafana Faro
+- AppTourHost
+- driver.js (tour library)
+- tour-seen record (localStorage toursSeen)
+- useTour composable
+- Open: no Content-Security-Policy on the app HTML
+- Open: Umami tracker without SRI
+- docker/nginx.conf security headers
+- Supply chain defences (this repo's tree)
+- validateResponseAgainstContract
+- XSS and script execution defences
+- openapi.yaml (backend-owned REST contract)
+- orvalMutator (HTTP unwrap point)
+- runtimeValue (config.js reader)
+- WCAG 2.2 A/AA criteria ownership table
+- Cast verdicts (NARROWS, UNNAMED, CLAIMS, WIDENS)
+- large-by-design allow-list (empty)
+- Audits are read-only
+- Audit scope (module, path, --diff, whole-repo)
+- Tripwire (audit:check-clean snapshot/compare)
+- copy-terms shared rule
 
 ## God Nodes (most connected - your core abstractions)
-1. `scripts` - 61 edges
-2. `asStub()` - 51 edges
-3. `dirty` - 41 edges
+1. `scripts` - 68 edges
+2. `file()` - 59 edges
+3. `asStub()` - 51 edges
 4. `dirty` - 41 edges
-5. `dirty` - 40 edges
-6. `dirty` - 40 edges
+5. `dirty` - 41 edges
+6. `dirty` - 41 edges
 7. `dirty` - 40 edges
 8. `dirty` - 40 edges
 9. `dirty` - 40 edges
-10. `dirty` - 39 edges
+10. `dirty` - 40 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Audit log phone dark theme screenshot, tile 9 (list of audit entries with Time, Actor, Role, Action, Target, Outcome, IP, Request ID, Trace ID)` --conceptually_related_to--> `Tier parity config (tiers and allowed differences)`  [AMBIGUOUS]
   .work/polish/fe-polish-core-raw/raw-after/observability/observability--audit-log--phone--dark/tile-9.png → scripts/audit/tier-parity/tier-parity.yaml
-- `Screenshot: Webhook subscriptions list, tablet, light theme (filters, one demo sink row with View/Edit/Delete actions)` --conceptually_related_to--> `Endpoints reference (problem-details, form-to-wire)`  [AMBIGUOUS]
-  .work/polish/fe-polish-core-raw/raw-before/webhooks/webhooks--subscriptions-list--tablet--light/tile-1.png → docs/reference/endpoints.md
 - `render()` --indirect_call--> `error()`  [INFERRED]
   docs/.vitepress/theme/MermaidDiagram.vue → src/infrastructure/utils/logger.ts
 - `loginTotpCodeFor()` --indirect_call--> `served()`  [INFERRED]
   scripts/e2e/totp.ts → tests/unit/ui/form-image-upload.spec.ts
 - `normalizeContext()` --indirect_call--> `value()`  [INFERRED]
   src/infrastructure/observability/store.ts → scripts/lighthouse/evaluate.ts
+- `useServerSort()` --indirect_call--> `value()`  [INFERRED]
+  src/ui/composables/use-server-sort.ts → scripts/lighthouse/evaluate.ts
 
 ## Import Cycles
 - None detected.
@@ -747,7 +858,6 @@
 - **Module documentation pages** — docs_modules_start, docs_modules_admin_key, docs_modules_notes, docs_modules_site [EXTRACTED 0.80]
 - **Consent-gated observability flow** — docs_operate_observability, docs_operate_umami, docs_operate_observability_store [EXTRACTED 0.80]
 - **Backend-owned contract files synced into this repo** — openapi_yaml, asyncapi_yaml, contracts_authorization_keys_generated, contracts_cookies, contracts_frontend_links [EXTRACTED 0.85]
-- **Test suite reference documentation** — docs_reference_tests, docs_reference_tests_e2e, docs_reference_tests_cross_cutting, docs_reference_tests_support, docs_reference_tests_colocated [INFERRED 0.80]
 - **Design system documentation set** — docs_understand_design_system, docs_understand_design_system_touch, docs_understand_design_judgement, docs_reference_src_ui, docs_understand_content_style [INFERRED 0.75]
 - **Module and tier architecture documentation set** — docs_understand_layers, docs_understand_modules, docs_understand_architecture, docs_understand_domain_layer, docs_understand_modules_adding_deleting [INFERRED 0.80]
 - **Request failure handling composables (blocking, ambient, missing record, stale record)** — docs_understand_request_flow_strategies_use_blocking_error, docs_understand_request_flow_strategies_use_ambient_error, docs_understand_request_flow_strategies_use_missing_record, docs_understand_request_flow_strategies_use_stale_record [EXTRACTED 0.90]
@@ -757,13 +867,10 @@
 - **Module manifests tagged by tier** — src_modules_admin_key_module, src_modules_notes_module, src_modules_site_module [EXTRACTED 0.85]
 - **Account export download page after-polish tiles (desktop light, phone dark, phone light)** — work_polish_fe_polish_core_raw_raw_after_account_account_account_export_download_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_account_account_account_export_download_phone_dark_tile_1, work_polish_fe_polish_core_raw_raw_after_account_account_account_export_download_phone_light_tile_1 [EXTRACTED 0.90]
 - **Token-based account action pages sharing a centered card layout with a token field and primary action button** — account_restore_page, account_setup_page, account_email_change_confirm_page, account_email_change_undo_page [INFERRED 0.75]
-- **Login page states and variants across viewports and themes** — work_polish_fe_polish_core_raw_raw_after_account_account_login_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_account_account_login_phone_dark_tile_1, work_polish_fe_polish_core_raw_raw_after_account_account_login_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_after_account_account_login_tablet_light_tile_1, work_polish_fe_polish_core_raw_raw_after_account_account_login_submitted_empty_desktop_light_tile_1 [EXTRACTED 0.90]
-- **Account recovery screens: password reset, confirm reset, email change undo, deletion restore** — work_polish_fe_polish_core_raw_raw_after_account_account_password_reset_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_account_account_password_reset_confirm_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_account_account_email_change_undo_tablet_light_tile_1, work_polish_fe_polish_core_raw_raw_after_account_account_login_deletion_restore_offer_desktop_light_tile_1 [INFERRED 0.75]
 - **Password reset confirm page captured across phone dark, phone light and tablet light** — work_polish_fe_polish_core_raw_raw_after_account_account_password_reset_confirm_phone_dark_tile_1, work_polish_fe_polish_core_raw_raw_after_account_account_password_reset_confirm_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_after_account_account_password_reset_confirm_tablet_light_tile_1 [EXTRACTED 0.90]
 - **Account profile page captured across desktop, tablet and phone viewports and light/dark themes** — work_polish_fe_polish_core_raw_raw_after_account_account_profile_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_account_account_profile_phone_dark_tile_1, work_polish_fe_polish_core_raw_raw_after_account_account_profile_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_after_account_account_profile_tablet_light_tile_1 [EXTRACTED 0.90]
 - **Terms of service page across viewport and theme variants** — work_polish_fe_polish_core_raw_raw_after_account_account_terms_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_account_account_terms_phone_dark_tile_1, work_polish_fe_polish_core_raw_raw_after_account_account_terms_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_after_account_account_terms_tablet_light_tile_1 [EXTRACTED 0.90]
 - **Verify email page across viewport and theme variants** — work_polish_fe_polish_core_raw_raw_after_account_account_verify_email_confirm_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_account_account_verify_email_confirm_phone_dark_tile_1, work_polish_fe_polish_core_raw_raw_after_account_account_verify_email_confirm_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_after_account_account_verify_email_confirm_tablet_light_tile_1 [EXTRACTED 0.90]
-- **New API key page across viewport and theme variants** — work_polish_fe_polish_core_raw_raw_after_api_keys_api_keys_create_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_api_keys_api_keys_create_phone_dark_tile_1, work_polish_fe_polish_core_raw_raw_after_api_keys_api_keys_create_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_after_api_keys_api_keys_create_tablet_light_tile_1 [EXTRACTED 0.90]
 - **API keys list screenshots across viewports and themes** — work_polish_fe_polish_core_raw_raw_after_api_keys_api_keys_list_empty_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_api_keys_api_keys_list_empty_tablet_light_tile_1, work_polish_fe_polish_core_raw_raw_after_api_keys_api_keys_list_empty_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_after_api_keys_api_keys_list_empty_phone_dark_tile_1 [INFERRED 0.85]
 - **API keys error-state screenshots (empty submit, failed mint, failed revoke)** — work_polish_fe_polish_core_raw_raw_after_api_keys_api_keys_create_submitted_empty_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_api_keys_api_keys_row_0_failed_mint_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_api_keys_api_keys_row_1_failed_revoke_desktop_light_tile_1 [INFERRED 0.80]
 - **Locales Dictionary board desktop scroll tiles** — work_polish_fe_polish_core_raw_raw_after_locales_locales_dictionary_board_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_locales_locales_dictionary_board_desktop_light_tile_2, work_polish_fe_polish_core_raw_raw_after_locales_locales_dictionary_board_desktop_light_tile_3 [EXTRACTED 0.90]
@@ -779,7 +886,6 @@
 - **Audit log phone light theme screenshot tiles** — work_polish_fe_polish_core_raw_raw_after_observability_observability_audit_log_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_after_observability_observability_audit_log_phone_light_tile_10, work_polish_fe_polish_core_raw_raw_after_observability_observability_audit_log_phone_light_tile_11, work_polish_fe_polish_core_raw_raw_after_observability_observability_audit_log_phone_light_tile_12 [INFERRED 0.85]
 - **Audit log phone light screenshot tile sequence** — work_polish_fe_polish_core_raw_raw_after_observability_observability_audit_log_phone_light_tile_2, work_polish_fe_polish_core_raw_raw_after_observability_observability_audit_log_phone_light_tile_3, work_polish_fe_polish_core_raw_raw_after_observability_observability_audit_log_phone_light_tile_13, work_polish_fe_polish_core_raw_raw_after_observability_observability_audit_log_phone_light_tile_17 [EXTRACTED 0.90]
 - **Realtime playground screenshot variants across viewport and theme** — work_polish_fe_polish_core_raw_raw_after_observability_observability_realtime_playground_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_observability_observability_realtime_playground_phone_dark_tile_1, work_polish_fe_polish_core_raw_raw_after_observability_observability_realtime_playground_phone_light_tile_1 [EXTRACTED 0.90]
-- **Product create page screenshots across viewports and themes** — work_polish_fe_polish_core_raw_raw_after_products_products_product_create_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_products_products_product_create_tablet_light_tile_1, work_polish_fe_polish_core_raw_raw_after_products_products_product_create_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_after_products_products_product_create_phone_dark_tile_1 [INFERRED 0.80]
 - **Product create submitted-empty validation state screenshots** — work_polish_fe_polish_core_raw_raw_after_products_products_product_create_submitted_empty_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_products_products_product_create_submitted_empty_phone_light_tile_1, concept_product_create_page [INFERRED 0.75]
 - **Product detail page screenshots across phone and tablet viewports** — work_polish_fe_polish_core_raw_raw_after_products_products_product_detail_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_after_products_products_product_detail_phone_light_tile_2, work_polish_fe_polish_core_raw_raw_after_products_products_product_detail_tablet_light_tile_1, work_polish_fe_polish_core_raw_raw_after_products_products_product_detail_tablet_light_tile_2 [INFERRED 0.85]
 - **Product edit page screenshots across viewports, themes and language tabs** — work_polish_fe_polish_core_raw_raw_after_products_products_product_edit_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_products_products_product_edit_phone_dark_tile_1, work_polish_fe_polish_core_raw_raw_after_products_products_product_edit_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_after_products_products_product_edit_tablet_light_tile_1, work_polish_fe_polish_core_raw_raw_after_products_products_product_edit_second_language_tab_desktop_light_tile_1 [INFERRED 0.85]
@@ -789,7 +895,6 @@
 - **Failed create/edit/delete product screenshots across viewports** — products_create_failed_phone_light_tile_1, products_edit_failed_desktop_light_tile_1, products_delete_failed_desktop_light_tile_1, products_delete_failed_phone_light_tile_1 [INFERRED 0.80]
 - **404 page captured across desktop, tablet, phone and dark theme** — work_polish_fe_polish_core_raw_raw_after_shell_shell_404_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_shell_shell_404_tablet_light_tile_1, work_polish_fe_polish_core_raw_raw_after_shell_shell_404_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_after_shell_shell_404_phone_dark_tile_1 [EXTRACTED 0.90]
 - **Shell page screenshots after polish (About, FAQ, Error)** — shell_about_page_screens, shell_faq_page_screens, shell_error_page_screens [INFERRED 0.75]
-- **Home page screenshots across viewport, theme and locale variants** — work_polish_fe_polish_core_raw_raw_after_shell_shell_home_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_shell_shell_home_phone_dark_tile_1, work_polish_fe_polish_core_raw_raw_after_shell_shell_home_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_after_shell_shell_home_tablet_light_tile_1, work_polish_fe_polish_core_raw_raw_after_shell_shell_home_italian_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_shell_shell_home_italian_phone_dark_tile_1, work_polish_fe_polish_core_raw_raw_after_shell_shell_home_italian_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_after_shell_shell_home_italian_tablet_light_tile_1 [INFERRED 0.85]
 - **Shell screenshots with a menu or drawer open** — work_polish_fe_polish_core_raw_raw_after_shell_shell_home_account_menu_open_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_shell_shell_home_account_menu_open_on_a_phone_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_after_shell_shell_home_administration_menu_open_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_shell_shell_home_language_menu_open_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_shell_shell_home_navigation_drawer_open_on_a_phone_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_after_shell_shell_home_navigation_drawer_open_on_a_phone_every_section_phone_light_tile_1 [INFERRED 0.85]
 - **Privacy page desktop light screenshot tiles (1-6)** — work_polish_fe_polish_core_raw_raw_after_site_site_privacy_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_site_site_privacy_desktop_light_tile_2, work_polish_fe_polish_core_raw_raw_after_site_site_privacy_desktop_light_tile_3, work_polish_fe_polish_core_raw_raw_after_site_site_privacy_desktop_light_tile_4, work_polish_fe_polish_core_raw_raw_after_site_site_privacy_desktop_light_tile_5, work_polish_fe_polish_core_raw_raw_after_site_site_privacy_desktop_light_tile_6 [EXTRACTED 0.95]
 - **Privacy page phone dark screenshot tiles (1-5)** — work_polish_fe_polish_core_raw_raw_after_site_site_privacy_phone_dark_tile_1, work_polish_fe_polish_core_raw_raw_after_site_site_privacy_phone_dark_tile_2, work_polish_fe_polish_core_raw_raw_after_site_site_privacy_phone_dark_tile_3, work_polish_fe_polish_core_raw_raw_after_site_site_privacy_phone_dark_tile_4, work_polish_fe_polish_core_raw_raw_after_site_site_privacy_phone_dark_tile_5 [EXTRACTED 0.95]
@@ -803,18 +908,15 @@
 - **Users list phone light screenshot tiles** — work_polish_fe_polish_core_raw_raw_after_users_users_users_list_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_after_users_users_users_list_phone_light_tile_2, work_polish_fe_polish_core_raw_raw_after_users_users_users_list_phone_light_tile_3, work_polish_fe_polish_core_raw_raw_after_users_users_users_list_phone_light_tile_4, work_polish_fe_polish_core_raw_raw_after_users_users_users_list_phone_light_tile_5 [EXTRACTED 0.90]
 - **Users list tablet light screenshot tiles** — work_polish_fe_polish_core_raw_raw_after_users_users_users_list_tablet_light_tile_1, work_polish_fe_polish_core_raw_raw_after_users_users_users_list_tablet_light_tile_2, work_polish_fe_polish_core_raw_raw_after_users_users_users_list_tablet_light_tile_3, work_polish_fe_polish_core_raw_raw_after_users_users_users_list_tablet_light_tile_4 [EXTRACTED 0.90]
 - **Delivery log screenshots across desktop, tablet and phone in light and dark themes** — work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_delivery_log_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_delivery_log_tablet_light_tile_1, work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_delivery_log_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_delivery_log_phone_dark_tile_1 [EXTRACTED 0.90]
-- **Delivery log filtered-by-subscription empty state across viewports and themes** — work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_delivery_log_filtered_by_subscription_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_delivery_log_filtered_by_subscription_tablet_light_tile_1, work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_delivery_log_filtered_by_subscription_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_delivery_log_filtered_by_subscription_phone_dark_tile_1 [EXTRACTED 0.90]
 - **Failed create and failed edit screens keeping typed values with error alert** — work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_row_0_failed_create_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_row_0_failed_create_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_row_1_failed_edit_desktop_light_tile_1 [EXTRACTED 0.90]
 - **Webhook failure and validation state screenshots** — work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_row_1_a_failed_edit_keeps_the_form_and_its_typed_value_error_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_row_2_a_failed_delete_keeps_the_row_listed_and_shows_t_error_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_subscription_create_submitted_empty_desktop_light_tile_1 [INFERRED 0.80]
 - **Webhook subscription create form screenshots across viewports and themes** — work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_subscription_create_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_subscription_create_phone_dark_tile_1, work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_subscription_create_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_subscription_create_tablet_light_tile_1 [INFERRED 0.85]
 - **Webhook subscription detail screenshots across viewports and themes** — work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_subscription_detail_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_subscription_detail_phone_dark_tile_1, work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_subscription_detail_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_subscription_detail_tablet_light_tile_1 [INFERRED 0.85]
-- **Webhook subscription edit screenshots across breakpoints and themes** — work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_subscription_edit_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_subscription_edit_phone_dark_tile_1, work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_subscription_edit_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_subscription_edit_tablet_light_tile_1 [INFERRED 0.80]
 - **Webhook subscriptions list screenshots across breakpoints and themes** — work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_subscriptions_list_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_subscriptions_list_phone_dark_tile_1, work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_subscriptions_list_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_after_webhooks_webhooks_subscriptions_list_tablet_light_tile_1 [INFERRED 0.80]
 - **Account export download 'before' screenshots across states and viewports** — work_polish_fe_polish_core_raw_raw_before_account_account_account_export_download_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_before_account_account_account_export_download_export_gone_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_before_account_account_account_export_download_no_export_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_before_account_account_account_export_download_phone_dark_tile_1 [INFERRED 0.75]
 - **Token-based account action pages (restore, setup, email confirm, email undo) sharing card + token field + primary button layout** — work_polish_fe_polish_core_raw_raw_before_account_account_account_restore_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_before_account_account_account_setup_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_before_account_account_email_change_confirm_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_before_account_account_email_change_undo_desktop_light_tile_1 [INFERRED 0.80]
 - **Account restore page across phone/tablet/desktop and light/dark variants** — work_polish_fe_polish_core_raw_raw_before_account_account_account_restore_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_before_account_account_account_restore_phone_dark_tile_1, work_polish_fe_polish_core_raw_raw_before_account_account_account_restore_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_before_account_account_account_restore_tablet_light_tile_1 [EXTRACTED 0.90]
 - **Login screen variants: default, empty submit, 2FA challenge, deletion restore offer** — work_polish_fe_polish_core_raw_raw_before_account_account_login_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_before_account_account_login_submitted_empty_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_before_account_account_login_2fa_challenge_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_before_account_account_login_deletion_restore_offer_desktop_light_tile_1 [INFERRED 0.80]
-- **Password reset request and confirm screens across viewports and themes** — work_polish_fe_polish_core_raw_raw_before_account_account_password_reset_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_before_account_account_password_reset_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_before_account_account_password_reset_confirm_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_before_account_account_password_reset_confirm_phone_light_tile_1 [INFERRED 0.80]
 - **Account profile page captured across desktop, tablet and phone viewports in light and dark themes** — work_polish_fe_polish_core_raw_raw_before_account_account_profile_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_before_account_account_profile_tablet_light_tile_1, work_polish_fe_polish_core_raw_raw_before_account_account_profile_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_before_account_account_profile_phone_dark_tile_1 [EXTRACTED 0.85]
 - **Sign up page captures across viewports and themes** — work_polish_fe_polish_core_raw_raw_before_account_account_signup_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_before_account_account_signup_desktop_light_tile_2, work_polish_fe_polish_core_raw_raw_before_account_account_signup_phone_dark_tile_1 [EXTRACTED 0.80]
 - **Account module pages captured in the before-polish baseline** — concept_signup_page, concept_terms_of_service_page, concept_verify_email_page [INFERRED 0.75]
@@ -831,10 +933,7 @@
 - **Audit trail phone light-theme screenshot tiles** — work_polish_fe_polish_core_raw_raw_before_observability_observability_audit_log_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_before_observability_observability_audit_log_phone_light_tile_10, work_polish_fe_polish_core_raw_raw_before_observability_observability_audit_log_phone_light_tile_11, work_polish_fe_polish_core_raw_raw_before_observability_observability_audit_log_phone_light_tile_12 [INFERRED 0.85]
 - **Audit log phone light screenshot tile sequence** — work_polish_fe_polish_core_raw_raw_before_observability_observability_audit_log_phone_light_tile_2, work_polish_fe_polish_core_raw_raw_before_observability_observability_audit_log_phone_light_tile_3, work_polish_fe_polish_core_raw_raw_before_observability_observability_audit_log_phone_light_tile_4, work_polish_fe_polish_core_raw_raw_before_observability_observability_audit_log_phone_light_tile_17 [INFERRED 0.80]
 - **Realtime playground screenshots across viewport and theme variants** — work_polish_fe_polish_core_raw_raw_before_observability_observability_realtime_playground_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_before_observability_observability_realtime_playground_phone_dark_tile_1, work_polish_fe_polish_core_raw_raw_before_observability_observability_realtime_playground_phone_light_tile_1 [INFERRED 0.85]
-- **404 page screenshot variants across viewports and themes** — work_polish_fe_polish_core_raw_raw_before_shell_shell_404_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_before_shell_shell_404_phone_dark_tile_1, work_polish_fe_polish_core_raw_raw_before_shell_shell_404_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_before_shell_shell_404_tablet_light_tile_1 [EXTRACTED 0.90]
 - **About page screenshot tiles across viewports and themes** — work_polish_fe_polish_core_raw_raw_before_shell_shell_about_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_before_shell_shell_about_phone_dark_tile_1, work_polish_fe_polish_core_raw_raw_before_shell_shell_about_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_before_shell_shell_about_tablet_light_tile_1 [EXTRACTED 0.90]
-- **FAQ page before-polish screenshots across desktop, tablet and phone, light and dark** — work_polish_fe_polish_core_raw_raw_before_shell_shell_faq_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_before_shell_shell_faq_phone_dark_tile_1, work_polish_fe_polish_core_raw_raw_before_shell_shell_faq_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_before_shell_shell_faq_tablet_light_tile_1 [EXTRACTED 0.85]
-- **Home page before-polish screenshots across breakpoints, themes and locale** — work_polish_fe_polish_core_raw_raw_before_shell_shell_home_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_before_shell_shell_home_phone_dark_tile_1, work_polish_fe_polish_core_raw_raw_before_shell_shell_home_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_before_shell_shell_home_tablet_light_tile_1, work_polish_fe_polish_core_raw_raw_before_shell_shell_home_italian_desktop_light_tile_1 [EXTRACTED 0.85]
 - **Account and administration menu-open before-polish screenshots** — work_polish_fe_polish_core_raw_raw_before_shell_shell_home_account_menu_open_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_before_shell_shell_home_account_menu_open_on_a_phone_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_before_shell_shell_home_administration_menu_open_desktop_light_tile_1 [EXTRACTED 0.85]
 - **Legal notice page across desktop, tablet and phone viewports and themes** — work_polish_fe_polish_core_raw_raw_before_site_site_legal_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_before_site_site_legal_tablet_light_tile_1, work_polish_fe_polish_core_raw_raw_before_site_site_legal_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_before_site_site_legal_phone_dark_tile_1 [EXTRACTED 0.90]
 - **Privacy page desktop light full-page tile sequence** — work_polish_fe_polish_core_raw_raw_before_site_site_privacy_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_before_site_site_privacy_desktop_light_tile_2, work_polish_fe_polish_core_raw_raw_before_site_site_privacy_desktop_light_tile_3, work_polish_fe_polish_core_raw_raw_before_site_site_privacy_desktop_light_tile_4, work_polish_fe_polish_core_raw_raw_before_site_site_privacy_desktop_light_tile_5, work_polish_fe_polish_core_raw_raw_before_site_site_privacy_desktop_light_tile_6 [EXTRACTED 0.95]
@@ -848,8 +947,6 @@
 - **Users list page screenshots across desktop and phone, light and dark** — work_polish_fe_polish_core_raw_raw_before_users_users_users_list_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_before_users_users_users_list_phone_dark_tile_1, work_polish_fe_polish_core_raw_raw_before_users_users_users_list_phone_light_tile_1 [INFERRED 0.85]
 - **Users list tablet tiles showing the clipped Actions column** — work_polish_fe_polish_core_raw_raw_before_users_users_users_list_tablet_light_tile_1, work_polish_fe_polish_core_raw_raw_before_users_users_users_list_tablet_light_tile_2, work_polish_fe_polish_core_raw_raw_before_users_users_users_list_tablet_light_tile_3 [INFERRED 0.80]
 - **Webhooks delivery log screenshots across viewports and themes** — work_polish_fe_polish_core_raw_raw_before_webhooks_webhooks_delivery_log_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_before_webhooks_webhooks_delivery_log_phone_dark_tile_1, work_polish_fe_polish_core_raw_raw_before_webhooks_webhooks_delivery_log_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_before_webhooks_webhooks_delivery_log_tablet_light_tile_1 [INFERRED 0.80]
-- **Failed create, edit and delete error-state screenshots** — work_polish_fe_polish_core_raw_raw_before_webhooks_webhooks_row_0_failed_create_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_before_webhooks_webhooks_row_1_failed_edit_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_before_webhooks_webhooks_row_2_failed_delete_desktop_light_tile_1 [EXTRACTED 0.85]
-- **Webhook subscription create form across viewports and themes** — work_polish_fe_polish_core_raw_raw_before_webhooks_webhooks_subscription_create_desktop_light_tile_1, work_polish_fe_polish_core_raw_raw_before_webhooks_webhooks_subscription_create_phone_dark_tile_1, work_polish_fe_polish_core_raw_raw_before_webhooks_webhooks_subscription_create_phone_light_tile_1, work_polish_fe_polish_core_raw_raw_before_webhooks_webhooks_subscription_create_tablet_light_tile_1 [EXTRACTED 0.90]
 - **Webhook subscription screens (list, detail, edit) pre-polish baseline screenshots** — webhooks_subscriptions_list_screen, webhooks_subscription_detail_screen, webhooks_subscription_edit_screen [INFERRED 0.75]
 - **Download my data page polish before/after screenshot set** — work_polish_fe_polish_core_account_account_export_download_dark_390_after, work_polish_fe_polish_core_account_account_export_download_dark_390_before, work_polish_fe_polish_core_account_account_export_download_export_gone_light_1280_after, work_polish_fe_polish_core_account_account_export_download_export_gone_light_1280_before, work_polish_fe_polish_core_account_account_export_download_export_gone_light_390_after [INFERRED 0.85]
 - **Account pages polished with before/after screenshots** — concept_account_export_download_page, concept_account_restore_page, concept_account_setup_page, concept_fe_polish_core_before_after_review [INFERRED 0.75]
@@ -863,21 +960,16 @@
 - **Password reset page before/after captures across viewports and themes** — work_polish_fe_polish_core_account_password_reset_dark_390_before, work_polish_fe_polish_core_account_password_reset_light_1024_after, work_polish_fe_polish_core_account_password_reset_light_1024_before, work_polish_fe_polish_core_account_password_reset_light_1280_after, work_polish_fe_polish_core_account_password_reset_light_1280_before, work_polish_fe_polish_core_account_password_reset_light_390_after, work_polish_fe_polish_core_account_password_reset_light_390_before [EXTRACTED 0.90]
 - **Authenticator enrolment dialog before/after captures** — work_polish_fe_polish_core_account_profile_authenticator_enrolment_dialog_open_light_1280_after, work_polish_fe_polish_core_account_profile_authenticator_enrolment_dialog_open_light_1280_before, work_polish_fe_polish_core_account_profile_authenticator_enrolment_dialog_open_light_390_after, work_polish_fe_polish_core_account_profile_authenticator_enrolment_dialog_open_light_390_before [EXTRACTED 0.90]
 - **User Profile page before/after captures across viewports and themes** — work_polish_fe_polish_core_account_profile_dark_390_after, work_polish_fe_polish_core_account_profile_dark_390_before, work_polish_fe_polish_core_account_profile_light_1024_after, work_polish_fe_polish_core_account_profile_light_1024_before, work_polish_fe_polish_core_account_profile_light_1280_after, work_polish_fe_polish_core_account_profile_light_1280_before, work_polish_fe_polish_core_account_profile_light_390_after, work_polish_fe_polish_core_account_profile_light_390_before [EXTRACTED 0.90]
-- **Sign up page before/after polish screenshots across viewports and themes** — work_polish_fe_polish_core_account_signup_dark_390_before, work_polish_fe_polish_core_account_signup_light_1024_after, work_polish_fe_polish_core_account_signup_light_1024_before, work_polish_fe_polish_core_account_signup_light_1280_after, work_polish_fe_polish_core_account_signup_light_1280_before, work_polish_fe_polish_core_account_signup_light_390_after, work_polish_fe_polish_core_account_signup_light_390_before [INFERRED 0.85]
-- **Terms of service page before/after polish screenshots across viewports and themes** — work_polish_fe_polish_core_account_terms_dark_390_after, work_polish_fe_polish_core_account_terms_dark_390_before, work_polish_fe_polish_core_account_terms_light_1024_after, work_polish_fe_polish_core_account_terms_light_1024_before, work_polish_fe_polish_core_account_terms_light_1280_after, work_polish_fe_polish_core_account_terms_light_1280_before, work_polish_fe_polish_core_account_terms_light_390_after, work_polish_fe_polish_core_account_terms_light_390_before [INFERRED 0.85]
-- **Verify email confirm page before/after polish screenshots across viewports and themes** — work_polish_fe_polish_core_account_verify_email_confirm_dark_390_after, work_polish_fe_polish_core_account_verify_email_confirm_dark_390_before, work_polish_fe_polish_core_account_verify_email_confirm_light_1024_after, work_polish_fe_polish_core_account_verify_email_confirm_light_1024_before, work_polish_fe_polish_core_account_verify_email_confirm_light_1280_after [INFERRED 0.85]
 - **API key create form across 390/1024/1280 breakpoints** — work_polish_fe_polish_core_api_keys_create_light_390_after, work_polish_fe_polish_core_api_keys_create_light_1024_after, work_polish_fe_polish_core_api_keys_create_light_1280_after [INFERRED 0.80]
 - **fe-polish-core before/after screenshot set** — work_polish_fe_polish_core_api_keys_create_light_1280_after, work_polish_fe_polish_core_api_keys_create_light_1280_before, work_polish_fe_polish_core_api_keys_create_submitted_empty_light_1280_after, work_polish_fe_polish_core_api_keys_create_submitted_empty_light_1280_before, work_polish_fe_polish_core_account_verify_email_confirm_light_390_after, work_polish_fe_polish_core_account_verify_email_confirm_light_390_before [INFERRED 0.80]
 - **API keys empty list screenshots across breakpoints and themes** — work_polish_fe_polish_core_api_keys_list_empty_light_1280_after, work_polish_fe_polish_core_api_keys_list_empty_light_1024_after, work_polish_fe_polish_core_api_keys_list_empty_light_390_after, work_polish_fe_polish_core_api_keys_list_empty_dark_390_before [INFERRED 0.75]
 - **API keys list with credential screenshots across breakpoints and themes** — work_polish_fe_polish_core_api_keys_list_with_a_credential_light_1280_after, work_polish_fe_polish_core_api_keys_list_with_a_credential_light_1024_after, work_polish_fe_polish_core_api_keys_list_with_a_credential_light_390_after, work_polish_fe_polish_core_api_keys_list_with_a_credential_dark_390_after [INFERRED 0.75]
 - **Dictionary board before/after polish screenshots across viewports and themes** — work_polish_fe_polish_core_locales_dictionary_board_light_1280_before, work_polish_fe_polish_core_locales_dictionary_board_light_1280_after, work_polish_fe_polish_core_locales_dictionary_board_light_1024_before, work_polish_fe_polish_core_locales_dictionary_board_light_1024_after, work_polish_fe_polish_core_locales_dictionary_board_dark_390_before, work_polish_fe_polish_core_locales_dictionary_board_dark_390_after [INFERRED 0.85]
 - **Locales module admin screens (languages, dictionary, entity translations)** — concept_locales_languages_board, concept_locales_dictionary_board, concept_locales_entity_translations [INFERRED 0.80]
-- **Languages board before/after polish screenshots across viewports** — work_polish_fe_polish_core_locales_languages_board_light_1280_after, work_polish_fe_polish_core_locales_languages_board_light_1280_before, work_polish_fe_polish_core_locales_languages_board_light_1024_after, work_polish_fe_polish_core_locales_languages_board_light_1024_before, work_polish_fe_polish_core_locales_languages_board_light_390_after, work_polish_fe_polish_core_locales_languages_board_light_390_before [INFERRED 0.85]
 - **Locales failed-action error state screenshots (registration and delete)** — work_polish_fe_polish_core_locales_row_0_failed_registration_light_1280_after, work_polish_fe_polish_core_locales_row_0_failed_registration_light_390_after, work_polish_fe_polish_core_locales_row_1_failed_delete_light_1280_after, work_polish_fe_polish_core_locales_row_1_failed_delete_light_390_after [INFERRED 0.80]
 - **Translation entries before/after polish screenshots** — work_polish_fe_polish_core_locales_translation_entries_light_1280_before, work_polish_fe_polish_core_locales_translation_entries_light_1280_after, work_polish_fe_polish_core_locales_translation_entries_light_390_before, work_polish_fe_polish_core_locales_translation_entries_light_390_after, work_polish_fe_polish_core_locales_translation_entries_light_1024_before, work_polish_fe_polish_core_locales_translation_entries_light_1024_after [EXTRACTED 0.90]
 - **Admin dashboard before/after polish screenshots** — work_polish_fe_polish_core_observability_admin_dashboard_light_1280_before, work_polish_fe_polish_core_observability_admin_dashboard_light_1280_after, work_polish_fe_polish_core_observability_admin_dashboard_light_1024_before, work_polish_fe_polish_core_observability_admin_dashboard_light_1024_after, work_polish_fe_polish_core_observability_admin_dashboard_light_390_before, work_polish_fe_polish_core_observability_admin_dashboard_light_390_after, work_polish_fe_polish_core_observability_admin_dashboard_dark_390_before, work_polish_fe_polish_core_observability_admin_dashboard_dark_390_after [EXTRACTED 0.90]
 - **Audit trail polish before/after screenshots across viewports and themes** — work_polish_fe_polish_core_observability_audit_log_dark_390_before, work_polish_fe_polish_core_observability_audit_log_light_1024_after, work_polish_fe_polish_core_observability_audit_log_light_1024_before, work_polish_fe_polish_core_observability_audit_log_light_1280_after, work_polish_fe_polish_core_observability_audit_log_light_1280_before, work_polish_fe_polish_core_observability_audit_log_light_390_after, work_polish_fe_polish_core_observability_audit_log_light_390_before [EXTRACTED 0.90]
-- **Realtime playground polish before/after screenshots across viewports and themes** — work_polish_fe_polish_core_observability_realtime_playground_dark_390_after, work_polish_fe_polish_core_observability_realtime_playground_dark_390_before, work_polish_fe_polish_core_observability_realtime_playground_light_1024_after, work_polish_fe_polish_core_observability_realtime_playground_light_1024_before, work_polish_fe_polish_core_observability_realtime_playground_light_1280_after, work_polish_fe_polish_core_observability_realtime_playground_light_1280_before, work_polish_fe_polish_core_observability_realtime_playground_light_390_after, work_polish_fe_polish_core_observability_realtime_playground_light_390_before [EXTRACTED 0.90]
 - **Product create form after-polish screenshots across viewports, themes and states** — work_polish_fe_polish_core_products_product_create_dark_390_after, work_polish_fe_polish_core_products_product_create_light_1024_after, work_polish_fe_polish_core_products_product_create_light_1280_after, work_polish_fe_polish_core_products_product_create_light_390_after, work_polish_fe_polish_core_products_product_create_submitted_empty_light_1280_after [EXTRACTED 0.90]
 - **Product detail page across viewports and themes** — work_polish_fe_polish_core_products_product_detail_dark_390_after, work_polish_fe_polish_core_products_product_detail_light_390_after, work_polish_fe_polish_core_products_product_detail_light_1024_after, work_polish_fe_polish_core_products_product_detail_light_1280_after [EXTRACTED 0.90]
 - **Product edit page across viewports, themes and language tabs** — work_polish_fe_polish_core_products_product_edit_dark_390_after, work_polish_fe_polish_core_products_product_edit_light_390_after, work_polish_fe_polish_core_products_product_edit_light_1024_after, work_polish_fe_polish_core_products_product_edit_light_1280_after, work_polish_fe_polish_core_products_product_edit_second_language_tab_light_390_after, work_polish_fe_polish_core_products_product_edit_second_language_tab_light_1280_after [EXTRACTED 0.90]
@@ -885,7 +977,6 @@
 - **Products failed create/edit/delete error states** — work_polish_fe_polish_core_products_row_0_failed_create_error_light_390_after, work_polish_fe_polish_core_products_row_1_failed_edit_error_light_1280_after, work_polish_fe_polish_core_products_row_2_failed_delete_error_light_1280_after [INFERRED 0.80]
 - **404 page before/after polish set across themes and breakpoints** — work_polish_fe_polish_core_shell_404_dark_390_after, work_polish_fe_polish_core_shell_404_light_1024_after, work_polish_fe_polish_core_shell_404_light_1280_after, work_polish_fe_polish_core_shell_404_light_390_after [INFERRED 0.80]
 - **About page before/after polish set across themes and breakpoints** — work_polish_fe_polish_core_shell_about_dark_390_after, work_polish_fe_polish_core_shell_about_light_1024_after, work_polish_fe_polish_core_shell_about_light_1280_after, work_polish_fe_polish_core_shell_about_light_390_after [INFERRED 0.80]
-- **Error page before/after captures across themes and breakpoints** — work_polish_fe_polish_core_shell_error_page_dark_390_after, work_polish_fe_polish_core_shell_error_page_dark_390_before, work_polish_fe_polish_core_shell_error_page_light_1024_after, work_polish_fe_polish_core_shell_error_page_light_1024_before, work_polish_fe_polish_core_shell_error_page_light_1280_after, work_polish_fe_polish_core_shell_error_page_light_1280_before, work_polish_fe_polish_core_shell_error_page_light_390_after, work_polish_fe_polish_core_shell_error_page_light_390_before [EXTRACTED 0.90]
 - **FAQ page before/after captures across themes and breakpoints** — work_polish_fe_polish_core_shell_faq_dark_390_after, work_polish_fe_polish_core_shell_faq_dark_390_before, work_polish_fe_polish_core_shell_faq_light_1024_after, work_polish_fe_polish_core_shell_faq_light_1024_before, work_polish_fe_polish_core_shell_faq_light_1280_after, work_polish_fe_polish_core_shell_faq_light_1280_before, work_polish_fe_polish_core_shell_faq_light_390_after, work_polish_fe_polish_core_shell_faq_light_390_before [EXTRACTED 0.90]
 - **Account menu open captures at desktop and phone widths** — work_polish_fe_polish_core_shell_home_account_menu_open_light_1280_after, work_polish_fe_polish_core_shell_home_account_menu_open_light_1280_before, work_polish_fe_polish_core_shell_home_account_menu_open_on_a_phone_light_390_after [EXTRACTED 0.85]
 - **Shell header dropdown menus (account, administration, language) polish screenshots** — work_polish_fe_polish_core_shell_home_account_menu_open_on_a_phone_light_390_before, work_polish_fe_polish_core_shell_home_administration_menu_open_light_1280_after, work_polish_fe_polish_core_shell_home_administration_menu_open_light_1280_before, work_polish_fe_polish_core_shell_home_language_menu_open_light_1280_after, work_polish_fe_polish_core_shell_home_language_menu_open_light_1280_before [INFERRED 0.80]
@@ -897,9 +988,6 @@
 - **Users create form after-polish screenshots across breakpoints and themes** — work_polish_fe_polish_core_users_user_create_light_1280_after, work_polish_fe_polish_core_users_user_create_light_1024_after, work_polish_fe_polish_core_users_user_create_light_390_after, work_polish_fe_polish_core_users_user_create_dark_390_after [INFERRED 0.80]
 - **User detail page before/after screenshots across breakpoints and themes** — work_polish_fe_polish_core_users_user_detail_light_1280_after, work_polish_fe_polish_core_users_user_detail_light_1024_after, work_polish_fe_polish_core_users_user_detail_light_390_after, work_polish_fe_polish_core_users_user_detail_dark_390_after, work_polish_fe_polish_core_users_user_detail_light_1280_before [INFERRED 0.80]
 - **Edit user page before/after screenshots across breakpoints and themes** — work_polish_fe_polish_core_users_user_edit_light_1280_after, work_polish_fe_polish_core_users_user_edit_light_1024_after, work_polish_fe_polish_core_users_user_edit_light_390_after, work_polish_fe_polish_core_users_user_edit_dark_390_after, work_polish_fe_polish_core_users_user_edit_light_1280_before [INFERRED 0.80]
-- **Users list responsive and theme before/after polish screenshots** — work_polish_fe_polish_core_users_users_list_dark_390_after, work_polish_fe_polish_core_users_users_list_dark_390_before, work_polish_fe_polish_core_users_users_list_light_1024_after, work_polish_fe_polish_core_users_users_list_light_1024_before, work_polish_fe_polish_core_users_users_list_light_1280_after, work_polish_fe_polish_core_users_users_list_light_1280_before, work_polish_fe_polish_core_users_users_list_light_390_after, work_polish_fe_polish_core_users_users_list_light_390_before [EXTRACTED 0.90]
-- **Webhook secret reveal dialog before/after polish across viewports** — work_polish_fe_polish_core_webhooks_create_secret_revealed_light_1280_after, work_polish_fe_polish_core_webhooks_create_secret_revealed_light_1280_before, work_polish_fe_polish_core_webhooks_create_secret_revealed_light_390_after, work_polish_fe_polish_core_webhooks_create_secret_revealed_light_390_before [EXTRACTED 0.90]
-- **Webhook delivery log before/after polish screenshots** — work_polish_fe_polish_core_webhooks_delivery_log_dark_390_after, work_polish_fe_polish_core_webhooks_delivery_log_dark_390_before, work_polish_fe_polish_core_webhooks_delivery_log_filtered_by_subscription_dark_390_after, work_polish_fe_polish_core_webhooks_delivery_log_filtered_by_subscription_dark_390_before, work_polish_fe_polish_core_webhooks_delivery_log_filtered_by_subscription_light_1024_after, work_polish_fe_polish_core_webhooks_delivery_log_filtered_by_subscription_light_1024_before, work_polish_fe_polish_core_webhooks_delivery_log_filtered_by_subscription_light_1280_after [EXTRACTED 0.90]
 - **Delivery log screenshots across 390/1024/1280px widths** — work_polish_fe_polish_core_webhooks_delivery_log_light_390_after, work_polish_fe_polish_core_webhooks_delivery_log_light_1024_after, work_polish_fe_polish_core_webhooks_delivery_log_light_1280_after, work_polish_fe_polish_core_concept_webhooks_delivery_log_view [INFERRED 0.80]
 - **Failed create, edit and delete error states in webhook screens** — work_polish_fe_polish_core_webhooks_row_0_a_failed_create_keeps_the_form_and_its_typed_val_error_light_1280_after, work_polish_fe_polish_core_webhooks_row_1_a_failed_edit_keeps_the_form_and_its_typed_value_error_light_1280_after, work_polish_fe_polish_core_webhooks_row_2_a_failed_delete_keeps_the_row_listed_and_shows_t_error_light_1280_after [INFERRED 0.80]
 - **Webhook create form polish: before/after captures across viewports and themes** — work_polish_fe_polish_core_webhooks_subscription_create_light_390_after, work_polish_fe_polish_core_webhooks_subscription_create_light_1024_after, work_polish_fe_polish_core_webhooks_subscription_create_light_1280_after, work_polish_fe_polish_core_webhooks_subscription_create_dark_390_after [INFERRED 0.80]
@@ -911,43 +999,43 @@
 - **Cross-repo contract identity gate** — github_workflows_ci_check, github_actions_paired_backend, scripts_pairing_spec_identity, paired_backend_repo [EXTRACTED 0.85]
 - **Three fork tiers kept in parity** — scripts_audit_tier_parity_tier_parity_tier_empty, scripts_audit_tier_parity_tier_parity_tier_core, scripts_audit_tier_parity_tier_parity_tier_shop, scripts_audit_tier_parity_tier_parity_yaml [EXTRACTED 0.85]
 
-## Communities (803 total, 299 thin omitted)
+## Communities (912 total, 365 thin omitted)
 
 ### Community 0 - "fixtures.ts"
-Cohesion: 0.05
-Nodes (36): startAnalyticsSink(), arrived, KEY, load(), aProblem(), CURRENT_TITLES, ProblemItem, RFC-9110 (+28 more)
+Cohesion: 0.07
+Nodes (25): startAnalyticsSink(), arrived, KEY, load(), installInterceptors(), server, enabledModules(), A (+17 more)
 
 ### Community 1 - "scripts"
 Cohesion: 0.03
-Nodes (61): scripts, audit:check-clean, audit:css, audit:design:capture, audit:design:check, audit:design:plan, audit:duplicates, audit:locale-keys (+53 more)
+Nodes (68): scripts, audit:check-clean, audit:css, audit:design:capture, audit:design:check, audit:design:plan, audit:duplicates, audit:locale-keys (+60 more)
 
 ### Community 2 - "shallow-candidates.ts"
 Cohesion: 0.07
 Nodes (51): app, DEFAULT_SCOPE, host, outIndex, OUTPUT, program, readConfig(), readFile (+43 more)
 
 ### Community 3 - "spec-durations.ts"
-Cohesion: 0.08
-Nodes (33): ALL_SPEC_GLOBS, ANTIBOT_SPEC_GLOBS, FUNCTIONAL_SPEC_GLOBS, VISUAL_SPEC_GLOBS, files, [first, second], REPO_ROOT, { seconds: durations, unmeasured } (+25 more)
+Cohesion: 0.06
+Nodes (46): ALL_SPEC_GLOBS, ANTIBOT_SPEC_GLOBS, FUNCTIONAL_SPEC_GLOBS, VISUAL_SPEC_GLOBS, liveShardFiles(), liveShardSlices(), parseSliceRequest(), SliceRequest (+38 more)
 
 ### Community 4 - "cypress.config.ts"
-Cohesion: 0.06
-Nodes (46): A11Y_REPORT_DIRECTORY, setupNodeEvents(), TOUCH_REPORT_DIRECTORY, viteEnvironment, LaunchBrowser, LaunchOptions, windowFor(), WindowSize (+38 more)
+Cohesion: 0.07
+Nodes (37): A11Y_REPORT_DIRECTORY, setupNodeEvents(), TOUCH_REPORT_DIRECTORY, viteEnvironment, LaunchBrowser, LaunchOptions, windowFor(), WindowSize (+29 more)
 
 ### Community 5 - "scan.ts"
-Cohesion: 0.07
-Nodes (48): Allowance, CheckInfo, childrenOf(), classesIn(), classesOf(), ClassSource, classSourceOf(), classTokens() (+40 more)
+Cohesion: 0.08
+Nodes (39): Allowance, CheckInfo, childrenOf(), classesIn(), classesOf(), ClassSource, classSourceOf(), classTokens() (+31 more)
 
 ### Community 6 - "development-panel.spec.ts"
 Cohesion: 0.06
 Nodes (25): contributions, items, { t }, operatorLine, { t }, addressLine, operator, { t } (+17 more)
 
 ### Community 7 - "baseline.ts"
-Cohesion: 0.08
-Nodes (32): compareToBaseline(), FileComparison, FileVerdict, formatRegressions(), formatUnrecorded(), KILLED, missingFromReport(), MutationBaseline (+24 more)
+Cohesion: 0.13
+Nodes (22): compareToBaseline(), FileComparison, FileVerdict, formatRegressions(), formatUnrecorded(), KILLED, missingFromReport(), MutationBaseline (+14 more)
 
 ### Community 8 - "layout-checks.ts"
-Cohesion: 0.10
-Nodes (44): tailwindBuilder(), findingsOf(), Box, boxOf(), candidates(), centreOf(), collectFocusFindings(), collectLayoutFindings() (+36 more)
+Cohesion: 0.09
+Nodes (45): LayoutCheckId, findingsOf(), focusFindings(), Box, boxOf(), candidates(), centreOf(), collectFocusFindings() (+37 more)
 
 ### Community 9 - "paired-backend-path.ts"
 Cohesion: 0.21
@@ -958,16 +1046,16 @@ Cohesion: 0.05
 Nodes (42): Account data export download page, Frontend polish before/after visual review (design-manual screenshots across phone/tablet/desktop, light/dark), Webhooks subscriptions UI (list, detail, edit), Account 'Download my data' export page, desktop light theme, after polish (UI screenshot: centered card with dark amber Download button), Account 'Download my data' export page, phone dark theme, after polish (UI screenshot: card with muted teal Download button), Account 'Download my data' export page, phone light theme, after polish (UI screenshot: card with dark amber Download button), Webhook subscription detail page, tablet light: footer crop (legal links and copyright, Guebbit Demo Shop Srl), Edit webhook subscription screenshot, desktop light: header, details form (URL, Description, Events) and metadata sidebar (+34 more)
 
 ### Community 11 - "registry.ts"
-Cohesion: 0.06
-Nodes (30): blocks, enabledNames, { isAuth }, presses, pressesLabel, router, ServiceRow, services (+22 more)
+Cohesion: 0.05
+Nodes (37): actions, GITHUB_DIR, load(), problems, trace, workflows, blocks, enabledNames (+29 more)
 
 ### Community 12 - "stryker.config.json"
 Cohesion: 0.05
 Nodes (39): .claude/**, clear-text, dist/**, dist-e2e/**, docs/.vitepress/**, html, json, progress (+31 more)
 
 ### Community 13 - "asStub"
-Cohesion: 0.08
-Nodes (21): asStub(), focusEvent(), events(), EventSourceMock, answered(), answered(), outgoing(), okResponse() (+13 more)
+Cohesion: 0.05
+Nodes (36): asStub(), boot(), handlers, addMessageMock, held, route(), routerWithLogin, routerWithoutLogin (+28 more)
 
 ### Community 14 - "API keys screens (list, create form, secret reveal, revoke)"
 Cohesion: 0.06
@@ -978,8 +1066,8 @@ Cohesion: 0.05
 Nodes (37): ./contracts/permission-vocabulary.generated, ./contracts/rest.generated/error-codes, ./contracts/rest.generated/index, ./contracts/rest.generated/routes, ./contracts/rest.generated/schemas.zod, ./contracts/rest.generated/upload-types, ./src/types, @vue/tsconfig/tsconfig.dom.json (+29 more)
 
 ### Community 16 - "NoteEdit.vue"
-Cohesion: 0.06
-Nodes (33): noteBodySchema, noteFormSchema, noteTitleSchema, VALID, { addMessage }, card, { createNote }, {
+Cohesion: 0.12
+Nodes (14): noteBodySchema, noteFormSchema, noteTitleSchema, VALID, { addMessage }, card, { createNote }, {
     form,
     formErrors,
     showFormErrors: showErrors,
@@ -987,11 +1075,11 @@ Nodes (33): noteBodySchema, noteFormSchema, noteTitleSchema, VALID, { addMessage
     isSubmitting,
     handleSubmit,
     applyServerErrors
-} (+25 more)
+} (+6 more)
 
 ### Community 17 - "action-table.ts"
-Cohesion: 0.13
-Nodes (32): ActionIntercept, ActionKind, ActionRow, actionTable(), apiRequest(), BodySchema, captureActionTable(), captureFailure() (+24 more)
+Cohesion: 0.12
+Nodes (34): renderSummary(), row(), ActionIntercept, ActionKind, ActionRow, actionTable(), apiRequest(), BodySchema (+26 more)
 
 ### Community 18 - "dirty"
 Cohesion: 0.05
@@ -1026,36 +1114,32 @@ Cohesion: 0.07
 Nodes (35): Locales dictionary board screen (key-by-language translation grid), Locales entity translations screen (per-entity translation editor), Locales languages board screen (language management table), Locales dictionary board, dark 390px mobile (after), Locales dictionary board, dark 390px mobile (before), Locales dictionary board, light 1024px (after), Locales dictionary board, light 1024px (before), Locales dictionary board, light 1280px (after) (+27 more)
 
 ### Community 26 - "wireModulesIntoCore"
-Cohesion: 0.08
-Nodes (24): router, NOTE, router, noteWith(), open(), routerOf(), screenRoutes, FAKE_CREDENTIAL (+16 more)
+Cohesion: 0.05
+Nodes (37): NOTE, router, noteWith(), open(), routerOf(), screenRoutes, FAKE_CREDENTIAL, signInForTest() (+29 more)
 
 ### Community 27 - "dirty"
-Cohesion: 0.06
-Nodes (35): dirty, src/app/components/AppNavMenu.vue, src/app/views/AboutPage.vue, src/app/views/Error.vue, src/app/views/FaqPage.vue, src/modules/account/components/OAuthButtons.vue, src/modules/account/components/TermsAcceptanceCheckbox.vue, src/modules/account/views/AccountExportDownload.vue (+27 more)
-
-### Community 28 - "Authorization keys contract (rules, sets, actions)"
-Cohesion: 0.07
-Nodes (34): asyncapi.yaml (backend-owned realtime contract), Authorization keys contract (rules, sets, actions), No wildcard action (no manage/all), Note rules and sets (NoteAuthoring, NoteDisplay, NoteManagement), Tenant vs platform scope invariant, Step-up tiers (critical, sensitive), Three layers: rule, permission set, role, Translation rules and sets (+26 more)
+Cohesion: 0.05
+Nodes (37): dirty, src/app/components/AppNavBarLink.vue, src/app/components/AppNavMenu.vue, src/app/views/AboutPage.vue, src/app/views/Error.vue, src/app/views/FaqPage.vue, src/modules/account/components/OAuthButtons.vue, src/modules/account/components/TermsAcceptanceCheckbox.vue (+29 more)
 
 ### Community 29 - "store.spec.ts"
-Cohesion: 0.13
-Nodes (18): orvalMutator(), answerWithPage(), { defaultAnswer }, keyOfLastRequest(), lastBody(), lastRequest(), NOTE, ANSWERS (+10 more)
+Cohesion: 0.14
+Nodes (13): router, answerWithPage(), { defaultAnswer }, keyOfLastRequest(), lastBody(), lastRequest(), NOTE, contractBody() (+5 more)
 
 ### Community 30 - "dirty"
 Cohesion: 0.06
 Nodes (34): dirty, src/app/components/AppNavBarLink.vue, src/app/components/AppNavMenu.vue, src/app/views/AboutPage.vue, src/app/views/Error.vue, src/app/views/FaqPage.vue, src/modules/account/components/OAuthButtons.vue, src/modules/account/components/TermsAcceptanceCheckbox.vue (+26 more)
 
 ### Community 31 - "harness.ts"
-Cohesion: 0.09
-Nodes (22): hostedWebhookSink(), backendEnvironmentFor(), flattenHeaders(), SignedHeaders, SinkRequest, sinkUrlForPort(), startWebhookSink(), verifiesStandardWebhook() (+14 more)
+Cohesion: 0.14
+Nodes (16): hostedWebhookSink(), backendEnvironmentFor(), flattenHeaders(), SignedHeaders, SinkRequest, sinkUrlForPort(), startWebhookSink(), verifiesStandardWebhook() (+8 more)
 
 ### Community 32 - "formatters.ts"
 Cohesion: 0.12
 Nodes (26): AddressLineParts, formatAddressLine(), formatCountry(), formatCurrency(), formatDate(), formatDateTime(), formatDay(), formatDeadline() (+18 more)
 
 ### Community 33 - "store.ts"
-Cohesion: 0.09
-Nodes (22): useNoteTransition(), EVENT_DOORS, NoteFilters, useNoteStore, CREATED, mountPage(), router, mountPage() (+14 more)
+Cohesion: 0.06
+Nodes (37): useNoteTransition(), EVENT_DOORS, NoteFilters, useNoteStore, mountPage(), NOTE, router, mountPage() (+29 more)
 
 ### Community 34 - "Account profile page"
 Cohesion: 0.06
@@ -1063,23 +1147,23 @@ Nodes (32): Authenticator enrolment dialog, Account profile page, Account profil
 
 ### Community 35 - "commands.ts"
 Cohesion: 0.08
-Nodes (19): isContractMismatch(), withScenario(), AXE_RULE_TAGS, BLOCKING_IMPACTS, CountingWindow, Cypress, DemoOutboxEmail, demoOutboxEmailTo() (+11 more)
+Nodes (20): isContractMismatch(), withScenario(), AXE_RULE_TAGS, BLOCKING_IMPACTS, CountingWindow, Cypress, DemoOutboxEmail, demoOutboxEmailTo() (+12 more)
 
 ### Community 36 - "LayoutDefault.vue"
 Cohesion: 0.06
 Nodes (28): analyticsConsent, analyticsConsentEnabled, appBanners, appDialogs, appFooter, centered, { current: vuetifyLocale, messages: vuetifyMessages, rtl: vuetifyRtl }, customHero (+20 more)
 
 ### Community 37 - "error"
-Cohesion: 0.07
-Nodes (20): toggleTheme(), config, loadConfig(), publicConfig, error(), useAmbientError(), useBlockingError(), UseBlockingErrorReturn (+12 more)
+Cohesion: 0.09
+Nodes (16): readScenario(), toggleTheme(), error(), useAmbientError(), useBlockingError(), UseBlockingErrorReturn, useMissingRecord(), useStaleRecord() (+8 more)
 
 ### Community 38 - "index.ts"
-Cohesion: 0.10
-Nodes (25): applyHtmlLocaleAttributes(), bundledLocales, _changeLanguage(), _ensureFallbackLoaded(), getCurrentLocale(), getDefaultLocale(), i18n, I18nRuntimeConfig (+17 more)
+Cohesion: 0.09
+Nodes (26): applyHtmlLocaleAttributes(), bundledLocales, changeLanguage, _ensureFallbackLoaded(), getCurrentLocale(), getDefaultLocale(), i18n, I18nRuntimeConfig (+18 more)
 
 ### Community 39 - "contract-data.ts"
-Cohesion: 0.14
-Nodes (27): RFC-5321, buildValue(), checksOf(), clampStringLength(), createRandom(), definitionOf(), EMAIL_SHAPES, ensureSeeded() (+19 more)
+Cohesion: 0.05
+Nodes (54): RFC-5321, flatten(), hasArgument(), isLoadingKey(), isPlaceholderKey(), KNOWN, knownIds, lastSegment() (+46 more)
 
 ### Community 40 - "generate-asyncapi-types.ts"
 Cohesion: 0.09
@@ -1090,12 +1174,12 @@ Cohesion: 0.08
 Nodes (29): Account export download page (Download my data), Account restore page (Restore your account), Account setup page (Set up your account), Frontend polish before/after screenshot review (centered page title, card spacing, footer link contrast, nav highlight), Download my data page, export-gone state (a 'Not Found' error shown under the Download button), light theme, 390px, before polish, Download my data page, light theme, 1024px, after polish (centered title, card moved up, dark amber footer links), Download my data page, light theme, 1024px, before polish (left-aligned title, card far below it, blue footer links), Download my data page, light theme, 1280px, after polish (centered title, no active Home highlight) (+21 more)
 
 ### Community 42 - "ViewportName"
-Cohesion: 0.13
-Nodes (25): CaptureCaseShape, applyAllowances(), assertCaseOptions(), assertReason(), blockingFindings(), findingLine(), FocusCheckId, FocusVisibility (+17 more)
+Cohesion: 0.20
+Nodes (15): applyAllowances(), assertCaseOptions(), assertReason(), blockingFindings(), findingLine(), FocusCheckId, FocusVisibility, gateMessage() (+7 more)
 
 ### Community 43 - "run-tests.ts"
-Cohesion: 0.10
-Nodes (21): mergeTests(), overlayReport(), renderHtml(), ReportMutant, ReportTest, StrykerReport, childEnvironment, concurrency (+13 more)
+Cohesion: 0.13
+Nodes (18): failScript(), overlayReport(), StrykerReport, childEnvironment, concurrency, heapMb, keepReportWhole(), main() (+10 more)
 
 ### Community 44 - "NotesList.vue"
 Cohesion: 0.09
@@ -1106,28 +1190,28 @@ Nodes (21): Publication, publicationOf(), PublicationState, { addMessage }, { fi
 }, publicationText() (+13 more)
 
 ### Community 45 - "visual-sweep.ts"
-Cohesion: 0.14
-Nodes (18): focusFindings(), captureShot(), applyViewport(), reachState(), resolveRoute(), SweepRoute, switchToDarkTheme(), DEFAULT_VIEWPORTS (+10 more)
+Cohesion: 0.23
+Nodes (13): SweepRoute, switchToDarkTheme(), DEFAULT_VIEWPORTS, imagesLoaded(), reduceMotion(), scrollUnderBar(), snapshotName(), sweepVisual() (+5 more)
 
 ### Community 46 - "Audit rules (RULES.md)"
-Cohesion: 0.10
-Nodes (27): Module barrel as published language, accessibility-manual audit skill, WCAG 2.2 A/AA criteria ownership table, cast-honesty audit skill, Cast verdicts (NARROWS, UNNAMED, CLAIMS, WIDENS), large-by-design allow-list (empty), code-shape audit skill, comments audit skill (+19 more)
+Cohesion: 0.67
+Nodes (3): browser-storage shared rule, static-pages shared rule, admin-key browser storage rows
 
 ### Community 47 - "ports.ts"
 Cohesion: 0.13
 Nodes (26): boot(), demoCommand, ANTIBOT_BACKEND_ENV, wantsAntibotBackend(), analyticsSinkPort(), appOriginEnvironment(), appPort(), backendOrigin() (+18 more)
 
 ### Community 48 - "touch.ts"
-Cohesion: 0.13
-Nodes (18): addHit(), classifyTouchProbes(), GATED_KINDS, gatedFindings(), hitsOf(), holdsDataOnlyInTitle(), isAllowlisted(), titleKind() (+10 more)
+Cohesion: 0.27
+Nodes (10): addHit(), classifyTouchProbes(), GATED_KINDS, gatedFindings(), hitsOf(), holdsDataOnlyInTitle(), isAllowlisted(), titleKind() (+2 more)
 
 ### Community 49 - "capture-matrix.ts"
 Cohesion: 0.14
 Nodes (20): ActionRowShape, ActionState, expandActionRow(), expandActionRows(), expandCaptureCases(), expandCase(), moduleOfSpec(), PLAIN_SHOTS (+12 more)
 
 ### Community 50 - "rules.ts"
-Cohesion: 0.12
-Nodes (21): BrowserStorageDocument, buildBrowserStorage(), InventoryRow, STORAGE_GROUPS, Unplaced, BrowserStorageRules, browserStorageSchema, buildCopyTerms() (+13 more)
+Cohesion: 0.07
+Nodes (44): SOURCE_ROOT, documentOf(), formatted(), modulesWith(), readRules(), ROOT, writeRule(), writeOrCheck() (+36 more)
 
 ### Community 51 - "manifest.json"
 Cohesion: 0.08
@@ -1190,8 +1274,8 @@ Cohesion: 0.09
 Nodes (23): Locales Dictionary Board screen (key-by-language editor), Locales Entity Translations screen (per-product translations form), Locales Languages Board screen (language list and admin actions), Dictionary board, phone, dark: tile 3 (rows account-export-page.ready-until to account-restore-challenge-page.intro, per-language missing counts), Dictionary board, phone, dark: tile 4 (account-restore-challenge-page and account-restore-page keys), Dictionary board, phone, dark: tile 5 (account-restore-page and account-setup-page keys), Dictionary board, phone, dark: tile 6 (account-setup-page and add-to-cart-button keys), Dictionary board, phone, dark: tile 7 (last key, pagination 1 of 106, footer) (+15 more)
 
 ### Community 66 - "device-session.ts"
-Cohesion: 0.17
-Nodes (20): afterAnswer(), answerChallenge(), Device, DeviceCredentials, deviceLogin(), deviceRefresh(), DeviceRequest, DeviceResponse (+12 more)
+Cohesion: 0.10
+Nodes (26): afterAnswer(), answerChallenge(), Device, DeviceCredentials, deviceLogin(), deviceRefresh(), DeviceRequest, DeviceResponse (+18 more)
 
 ### Community 67 - "Shell About page screenshots (after polish)"
 Cohesion: 0.09
@@ -1218,8 +1302,8 @@ Cohesion: 0.12
 Nodes (22): Products module UI (list, detail, create, edit), Responsive light/dark visual polish audit (390/1024/1280 widths), Create product form, submitted empty, light theme, 390px: Title field highlighted in red, 'Please fix the highlighted form errors' snackbar overlapping the Release date hint, stacked fields and Create product button (UI screenshot), Product detail page, dark theme, 390px: header card, price/stock/active/created stat cards, Add to cart, Details list (UI screenshot), Product detail page, light theme, 1024px: stat cards in one row, Details grid with a visible overlap/duplicate artifact near the On sale row (UI screenshot), Product detail page, light theme, 1280px: two-column layout with Details on the left and summary/dates sidebar on the right (UI screenshot), Product detail page, light theme, 390px: single-column mobile layout with stat cards and Details (UI screenshot), Edit product page, dark theme, 390px: language tabs (English/Italiano), Title/Description/Price fields, toggles, image preview, Save/Reset buttons (UI screenshot) (+14 more)
 
 ### Community 73 - "collect.ts"
-Cohesion: 0.16
-Nodes (16): appOrigin(), answerChallenge(), measureCase(), MeasuredRun, measureOnce(), sequentially(), signIn(), toReport() (+8 more)
+Cohesion: 0.15
+Nodes (18): appOrigin(), AuditBrowser, chromeFlags(), launchAuditBrowser(), LOOPBACK_HOSTS, answerChallenge(), collectCase(), measureCase() (+10 more)
 
 ### Community 75 - "Webhooks delivery log view (filters, paginated table, replay action)"
 Cohesion: 0.12
@@ -1238,16 +1322,16 @@ Cohesion: 0.11
 Nodes (21): Observability audit log screen (phone viewport), Audit trail phone dark tile 10: stacked event cards (payment.confirmed, return.requested) with Time/Actor/Role/Action/Target/Outcome/IP/Request ID/Trace ID rows and a 'What changed' control, Audit trail phone dark tile 11: repeated payment.confirmed event cards with user role chip and success outcome chip, Audit trail phone dark tile 12: payment.confirmed and payment.failed event cards, including a red failure outcome chip, Audit trail phone dark tile 13: payment.failed card followed by further payment.confirmed event cards, Audit trail phone dark tile 14: return.requested and admin.order.delivered cards with an admin role chip and a linked order target, Audit trail phone dark tile 15: admin.order.shipped and admin.order.fulfillment_started cards linking to an order, Audit trail phone dark tile 16: order.created, return.requested and admin.order.delivered event cards (+13 more)
 
 ### Community 79 - "design-policy.ts"
-Cohesion: 0.15
-Nodes (14): isExempt(), insideTheme(), AmbiguousUtility, CSS_NAMED_COLORS, isColorLiteral(), RestrictedClass, themeColorNames(), VARIATION_FAMILIES (+6 more)
+Cohesion: 0.11
+Nodes (20): AmbiguousUtility, CSS_NAMED_COLORS, isColorLiteral(), RestrictedClass, themeColorNames(), MessageIds, Options, TemplateAttribute (+12 more)
 
 ### Community 80 - "check-references.ts"
 Cohesion: 0.17
 Nodes (18): anchorPageFor(), BACKEND_SCRIPTS, brokenLinkAnchors(), Claim, Finding, isReal(), PEER_DIRECTORY, ROOT (+10 more)
 
 ### Community 81 - "evaluate.ts"
-Cohesion: 0.19
-Nodes (20): auditFailures(), benchmarkWarning(), CaseRuns, evaluate(), failsMostly(), foreignRequests(), HARD_PERFORMANCE_AUDITS, hardAudits() (+12 more)
+Cohesion: 0.13
+Nodes (28): auditFailures(), AuditResult, benchmarkWarning(), CaseRuns, evaluate(), failsMostly(), foreignRequests(), HARD_PERFORMANCE_AUDITS (+20 more)
 
 ### Community 82 - "form-image-upload.spec.ts"
 Cohesion: 0.11
@@ -1266,36 +1350,36 @@ Cohesion: 0.12
 Nodes (20): Observability audit log (Audit trail) phone view, dark and light themes, Audit log phone dark screenshot tile 10: stacked card rows (Actor, Role, Action, Target, Outcome, IP, Request ID with copy button, Trace ID) for payment.confirmed and return.requested events, Audit log phone dark screenshot tile 11: repeated payment.confirmed audit entries with success badges and 'What changed' control, Audit log phone dark screenshot tile 12: payment.confirmed entries plus a payment.failed entry with red failure badge, Audit log phone dark screenshot tile 13: user and admin entries (return.requested, admin.order.delivered) with orange underlined order link targets, Audit log phone dark screenshot tile 14: admin.order.shipped and admin.order.fulfillment_started entries with purple admin role badge, Audit log phone dark screenshot tile 15: order.created, return.requested and admin.order.delivered entries, Audit log phone dark screenshot tile 16: end of list with pagination (1, 2, ..., 7) and shop footer links (About, FAQ, Terms, Privacy, Legal notice, Privacy choices) (+12 more)
 
 ### Community 86 - "include"
-Cohesion: 0.10
-Nodes (20): cypress.config.*, knip.config.*, orval.config.*, src/modules/*/tests/lighthouse.ts, tests/support/e2e/a11y-task.ts, tests/support/e2e/admin-api-task.ts, tests/support/e2e/layout-task.ts, tests/support/e2e/spec-report.ts (+12 more)
+Cohesion: 0.05
+Nodes (41): cypress.config.*, knip.config.*, orval.config.*, src/modules/*/tests/e2e/tasks.ts, src/modules/*/tests/lighthouse.ts, tests/support/e2e/a11y-task.ts, tests/support/e2e/admin-api-task.ts, tests/support/e2e/layout-task.ts (+33 more)
 
 ### Community 87 - "design-capture.ts"
-Cohesion: 0.16
-Nodes (16): FixedBox, InputFact, Chainable, Cypress, describeElement(), findScroller(), headingsOf(), inputsOf() (+8 more)
+Cohesion: 0.06
+Nodes (39): FixedBox, CHROME_SOURCES, header, CaptureCaseShape, readParts(), { specs, widened }, RecordShotRequest, { checked, failures } (+31 more)
 
 ### Community 88 - "check-report.ts"
-Cohesion: 0.16
-Nodes (16): { checked, failures }, manifest, manifestFile, cellsOf(), checkReport(), CheckResult, checkRow(), CitationFailure (+8 more)
+Cohesion: 0.23
+Nodes (12): cellsOf(), checkReport(), CheckResult, checkRow(), CitationFailure, CitationSources, Columns, columnsOf() (+4 more)
 
 ### Community 89 - "comment-links.ts"
-Cohesion: 0.19
-Nodes (15): ALLOWED, claimsAPath(), GENERATED_SUFFIXES, resolves(), ROOT, SPELLINGS, trackedTargets(), MessageIds (+7 more)
+Cohesion: 0.17
+Nodes (16): ALLOWED, claimsAPath(), GENERATED_SUFFIXES, resolves(), ROOT, SPELLINGS, trackedTargets(), commentLinks (+8 more)
 
 ### Community 90 - "field-autofill.ts"
-Cohesion: 0.21
-Nodes (18): append(), FIELD_TAGS, isTextField(), isWrongValue(), MessageIds, NO_SPELLCHECK_TOKENS, Options, TEXT_TYPES (+10 more)
+Cohesion: 0.17
+Nodes (14): append(), FIELD_TAGS, fieldAutofill, isTextField(), isWrongValue(), MessageIds, NO_SPELLCHECK_TOKENS, Options (+6 more)
 
 ### Community 91 - "a11y-sweep.ts"
-Cohesion: 0.17
-Nodes (15): BREAKPOINTS, A11ySweepEntry, A11ySweepRoute, auditAt(), captureA11y(), isNarrow(), isTouchScanned(), MATRIX_ORDER (+7 more)
+Cohesion: 0.11
+Nodes (23): LayoutCaseOptions, sizesFor(), BREAKPOINTS, A11ySweepCase, A11ySweepEntry, A11ySweepRoute, auditAt(), captureA11y() (+15 more)
 
 ### Community 92 - "layout-default.spec.ts"
-Cohesion: 0.17
-Nodes (8): built, CHROME_STUBS, DirtyStaff, leaf(), NOTES, pagesRouter(), router, TypedLeaf
+Cohesion: 0.19
+Nodes (17): LineSlice, cut(), firstWave(), nextWave(), outcomeOf(), packUnits(), retryOf(), scheduleWave() (+9 more)
 
 ### Community 93 - "fixtures.ts"
-Cohesion: 0.12
-Nodes (12): submitKeyForm(), apiAs(), Chainable, Cypress, CypressWithRunnableState, NoteLike, adminKeyFor(), Chainable (+4 more)
+Cohesion: 0.11
+Nodes (16): apiAs(), Chainable, Cypress, CypressWithRunnableState, NoteLike, adminKeyFor(), Chainable, currentScenario() (+8 more)
 
 ### Community 94 - "Account login and recovery flow (account module screens)"
 Cohesion: 0.11
@@ -1306,16 +1390,16 @@ Cohesion: 0.12
 Nodes (19): Audit trail (audit log) view in observability module, Visual defect: 'What changed' control overlaps/crowds the Action cell in audit rows, Audit log phone light screenshot tile 13: stacked card rows (payment.confirmed, payment.failed) with a 'What changed' control overlapping the Action value, Audit log phone light screenshot tile 14: card rows for return.requested and admin.order.delivered with order target links, Audit log phone light screenshot tile 15: card rows for admin.order.shipped, fulfillment_started and payment.confirmed, Audit log phone light screenshot tile 16: card rows for order.created, return.requested and admin.order.delivered, Audit log phone light screenshot tile 17: last card row, pagination (1, 2, ..., 7) and shop footer links, Audit log phone light screenshot tile 2: card rows for auth.login, auth.logout_all and admin.user.banned (+11 more)
 
 ### Community 96 - "css-invasiveness.spec.ts"
-Cohesion: 0.17
-Nodes (18): applyAllowances(), covers(), literalsOf(), RuleContext, scanApp(), scanCss(), scanScript(), scriptsOf() (+10 more)
+Cohesion: 0.19
+Nodes (19): applyAllowances(), covers(), isExempt(), scanApp(), scanCss(), shippedScripts(), vuetifyParts(), cssSources() (+11 more)
 
 ### Community 97 - "DesignShot"
-Cohesion: 0.13
-Nodes (15): RecordShotRequest, DesignShot, Batch, BatchBudget, BatchPlan, CaseGroup, DEFAULT_BUDGET, groupByCase() (+7 more)
+Cohesion: 0.15
+Nodes (12): Batch, BatchBudget, BatchPlan, CaseGroup, DEFAULT_BUDGET, groupByCase(), planBatches(), { batches, problem } (+4 more)
 
 ### Community 98 - "baseline.ts"
-Cohesion: 0.18
-Nodes (13): BaselineEnvironment, CaseMetrics, LighthouseBaseline, LOWER_IS_BETTER, ratchet(), RatchetResult, readBaseline(), Evaluation (+5 more)
+Cohesion: 0.20
+Nodes (11): BaselineEnvironment, CaseMetrics, LighthouseBaseline, LOWER_IS_BETTER, ratchet(), RatchetResult, readBaseline(), Evaluation (+3 more)
 
 ### Community 99 - "locale-overrides.ts"
 Cohesion: 0.14
@@ -1342,12 +1426,12 @@ Cohesion: 0.12
 Nodes (18): Sign up page (account module), Terms of service page (account module), Verify email confirm page (account module), Terms of service page screenshot, phone, dark theme, top: operator table, placeholder alert, accessibility statement, Terms of service page screenshot, phone, dark theme, bottom: card end and site footer links, Terms of service page screenshot, phone, light theme, top: operator table, placeholder alert, accessibility statement, Sign up page screenshot, phone, light theme (email, password, confirm password, image upload, terms and telemetry checkboxes, Register now, Continue with Fake provider, footer links), Sign up page screenshot, tablet, light theme, top tile (centered form card with Register now and Continue with Fake) (+10 more)
 
 ### Community 105 - "check-clean.ts"
-Cohesion: 0.22
-Nodes (14): diffSnapshots(), git(), GUARDED_OUTPUTS, hashContent(), isInsideRunFolder(), main(), parseArguments(), repoRoot() (+6 more)
+Cohesion: 0.24
+Nodes (13): diffSnapshots(), git(), GUARDED_OUTPUTS, hashContent(), isInsideRunFolder(), main(), parseArguments(), repoRoot() (+5 more)
 
 ### Community 106 - "capture-task.ts"
-Cohesion: 0.18
-Nodes (13): estimatedTokensOf(), recordDesignShot(), stitchDesignCapture(), StitchRequest, StitchSegmentRequest, DesignTile, copyRows(), cutTiles() (+5 more)
+Cohesion: 0.20
+Nodes (12): estimatedTokensOf(), recordDesignShot(), stitchDesignCapture(), StitchRequest, StitchSegmentRequest, copyRows(), cutTiles(), Segment (+4 more)
 
 ### Community 107 - "permission-vocabulary-render.ts"
 Cohesion: 0.18
@@ -1359,7 +1443,7 @@ Nodes (12): document, INPUT, OpenApiDocument, OpenApiOperation, OPERATION_METHOD
 
 ### Community 109 - "css-sources.ts"
 Cohesion: 0.19
-Nodes (13): cssSources(), documentCssSources(), readRoot(), ROOT, sfcStyles(), vueFiles(), requireFromRoot, Finding (+5 more)
+Nodes (9): display, lucideAliases, lucideIconSet, Finding, findingsIn(), SCRIPT_ANIMATION_ALLOWED, shipped, transitionedProperties() (+1 more)
 
 ### Community 110 - "Documentation Fact Checks"
 Cohesion: 0.23
@@ -1386,28 +1470,24 @@ Cohesion: 0.20
 Nodes (17): absentIs(), AnsweredRejection, firstApiMessage(), firstErrorCode(), getErrorMessage(), hasErrorCode(), isAnswered(), isGatewayFailure() (+9 more)
 
 ### Community 116 - "NoteStatusActions.vue"
-Cohesion: 0.15
-Nodes (17): EVENTS, { note, changeStatus, busy }, openEvents, { t }, ProvidedNote, providedNoteKey, provideNote(), useProvidedNote() (+9 more)
-
-### Community 117 - "Dev Dependencies"
-Cohesion: 0.12
-Nodes (17): cross-env, eslint-plugin-jsdoc, msw, devDependencies, cross-env, eslint-plugin-jsdoc, msw, postcss (+9 more)
+Cohesion: 0.08
+Nodes (30): EVENTS, { note, changeStatus, busy }, openEvents, { t }, ProvidedNote, providedNoteKey, provideNote(), useProvidedNote() (+22 more)
 
 ### Community 118 - "Request Body Shaping"
 Cohesion: 0.18
 Nodes (14): RFC-7396, BodySchemaName, BodySchemas, childSchema(), isEmpty(), OnlyClears, shapeBody(), shapeField() (+6 more)
 
 ### Community 119 - "TypeScript Project Includes"
-Cohesion: 0.12
-Nodes (17): contracts/rest.generated/error-codes.ts, contracts/rest.generated/schemas.zod.ts, cypress.config.ts, src/modules/*/tests/e2e/**/*.ts, tests/e2e/**/*.ts, tests/support/e2e/**/*.ts, tests/support/problem-stub.ts, tests/support/stub.ts (+9 more)
+Cohesion: 0.07
+Nodes (27): contracts/rest.generated/error-codes.ts, contracts/rest.generated/schemas.zod.ts, cypress, cypress.config.ts, src/modules/*/tests/e2e/**/*.ts, tests/e2e/**/*.ts, tests/support/e2e/**/*.ts, tests/support/problem-stub.ts (+19 more)
 
 ### Community 120 - "Copy Terms Schema"
 Cohesion: 0.14
 Nodes (16): terms, additionalProperties, additionalProperties, pattern, propertyNames, type, properties, terms (+8 more)
 
 ### Community 121 - "capture.ts"
-Cohesion: 0.15
-Nodes (9): CHROME_SOURCES, header, readParts(), { specs, widened }, DesignCaptureManifest, mergeManifests(), PageGeometry, part() (+1 more)
+Cohesion: 0.12
+Nodes (13): router, CREATED, mountPage(), router, aProblem(), CURRENT_TITLES, ProblemItem, RFC-9110 (+5 more)
 
 ### Community 122 - "navigation-is-a-link.ts"
 Cohesion: 0.18
@@ -1419,11 +1499,11 @@ Nodes (12): Bucket, buckets, DEFAULT_REPORT, failures, REPO_ROOT, Report, rows, 
 
 ### Community 124 - "validate.ts"
 Cohesion: 0.23
-Nodes (14): send(), findRoute(), isResponseSchemaTableLoading(), resolveRequestSchema(), resolveResponseSchema(), formatContractIssues(), isJsonPayload(), isReportOnly() (+6 more)
+Nodes (15): orvalMutator(), send(), findRoute(), isResponseSchemaTableLoading(), resolveRequestSchema(), resolveResponseSchema(), formatContractIssues(), isJsonPayload() (+7 more)
 
 ### Community 125 - "NoteTarget.vue"
-Cohesion: 0.12
-Nodes (16): { addMessage }, asideFields, { changeStatus, busy, error: statusError }, { currentNote }, handleDelete, heroTitle, historyTo, { id } (+8 more)
+Cohesion: 0.23
+Nodes (20): commands, git(), merge(), option(), output(), planWave(), pullPrevious(), readFinished() (+12 more)
 
 ### Community 126 - "a11y-coverage.spec.ts"
 Cohesion: 0.15
@@ -1466,16 +1546,16 @@ Cohesion: 0.17
 Nodes (10): badgesInSource(), badgeTagsOf(), componentFiles(), ROOT, SOURCE_ROOT, tagEnd(), Blank, mountBadge() (+2 more)
 
 ### Community 136 - "copy-style.spec.ts"
-Cohesion: 0.18
-Nodes (13): flatten(), hasArgument(), isLoadingKey(), isPlaceholderKey(), KNOWN, knownIds, lastSegment(), real (+5 more)
+Cohesion: 0.11
+Nodes (16): Asking vs. deciding, Async and error handling, Changing a contract, Changing a shared rule, Comments, Commits, Containers, Dependencies — look before you build (+8 more)
 
 ### Community 137 - "ui-guidelines-register.spec.ts"
 Cohesion: 0.15
 Nodes (10): CHECKS, RegisterRow, registerRowSchema, registerSchema, EXTERNAL_AUDITS, rawRegister, register, ROOT (+2 more)
 
 ### Community 138 - "CLAUDE.md house rules"
-Cohesion: 0.18
-Nodes (15): ARCHITECTURE.md repository map, asyncapi.yaml (synced async contract), CLAUDE.md house rules, Contract-first generation pipeline, Module barrel and module model, Paired backend (boilerplate-node-backend), CONTRIBUTING.md contribution path, docker-compose.yml (dev stack and docs) (+7 more)
+Cohesion: 0.33
+Nodes (6): asyncapi.yaml (synced async contract), Paired backend (boilerplate-node-backend), docker-compose.yml (dev stack and docs), docker-compose.production.yml (nginx production stack), index.html (SPA entry with splash), openapi.yaml (synced REST contract)
 
 ### Community 139 - "Webhooks delivery log view"
 Cohesion: 0.13
@@ -1486,28 +1566,24 @@ Cohesion: 0.13
 Nodes (15): Observability admin dashboard view, Observability audit log view, Admin Dashboard Audit Log tab, light, 1280px, after polish (duplicated page title visible in lower capture), Admin Dashboard Audit Log tab, light, 1280px, before polish, Admin Dashboard Audit Log tab, light, 390px, after polish (overlapping overview cards and filter buttons artifact), Admin Dashboard Audit Log tab, light, 390px, before polish, Admin Dashboard Overview, dark, 390px, after polish (KPI cards, event lists, system info), Admin Dashboard Overview, dark, 390px, before polish (+7 more)
 
 ### Community 141 - "render.ts"
-Cohesion: 0.27
-Nodes (12): GeneratedExport, GenerateShape, GenerateSpec, KeyedEntry, deriveKey(), docblock(), renderExport(), renderGenerated() (+4 more)
+Cohesion: 0.11
+Nodes (17): 0 — claims first, with the code closed, 1 — F1: facts against claims, 2 — F2: the client deciding a server rule, 3 — F3 and F4: edges and barrels, 4 — F5 and F6: the `domain/` floor and the labels, 5 — F7: enums restated, 6 — name the wrong side, 7 — the oracle (+9 more)
 
 ### Community 142 - "mail-message.ts"
 Cohesion: 0.24
 Nodes (10): byTemplate(), inLocale(), mailAbout(), actionLink(), MailedEmail, mailMentions(), MailpitMessage, parseMailpitMessage() (+2 more)
 
 ### Community 143 - "runWatched"
-Cohesion: 0.22
-Nodes (11): runShard(), killGroup(), liveGroups, runWatched(), WatchedResult, countFinishedSpecs(), judgeShard(), ShardOutcome (+3 more)
-
-### Community 144 - "Cypress Journey Commands"
-Cohesion: 0.15
-Nodes (3): prefixWithStep(), Chainable, Cypress
+Cohesion: 0.10
+Nodes (23): active, antibotSpecs, DEMO_PORT_BASE, functionalShards, LOG_DIR, REPO_ROOT, runShard(), { seconds: durations, unmeasured } (+15 more)
 
 ### Community 145 - "value"
-Cohesion: 0.15
-Nodes (9): value(), ServerSort, ServerSortOptions, useServerSort(), key(), makeStorage(), loadWith(), loadClient() (+1 more)
+Cohesion: 0.11
+Nodes (17): Limits: what a static screenshot cannot judge, Naming the scope, Output, Severity, Step 0a (leads) — machine reports are leads, never findings, Step 0a — what is already gated, before hunting, Step 0b — is the capture fresh?, Step 1 — plan the batches (+9 more)
 
 ### Community 146 - "check-spec-identity.ts"
 Cohesion: 0.20
-Nodes (11): AUDIT_TWIN_FILES, AuditTwinProblem, comparableText(), compareAuditTwin(), formatAuditTwinProblems(), comparisons, problems, siblingRoot (+3 more)
+Nodes (12): AUDIT_TWIN_FILES, AuditTwinProblem, comparableText(), compareAuditTwin(), formatAuditTwinProblems(), comparisons, problems, siblingRoot (+4 more)
 
 ### Community 147 - "logger.ts"
 Cohesion: 0.20
@@ -1530,32 +1606,32 @@ Cohesion: 0.15
 Nodes (14): Product create page, Screenshot: Create product form top (language tabs, title, description, price, weight, release date), desktop light, Screenshot: Create product form middle/bottom (VAT class, stock, categories, tags, image, toggles, Create product button), desktop light, Screenshot: Create product page end and footer links, desktop light, Screenshot: Create product form full fields, phone dark theme, Screenshot: Create product form bottom (withdrawal toggle, Create product button, footer), phone dark, Screenshot: Create product form bottom and footer, phone light, Screenshot: Create product submitted empty, Title field in error and 'Please fix the highlighted form errors' toast, desktop light (+6 more)
 
 ### Community 152 - "install.ts"
-Cohesion: 0.22
-Nodes (10): RFC-6266, RFC-8187, instance, RFC-9457, filenameOf(), onDownloadResponse(), installHttpInterceptors(), hasAskerLeft() (+2 more)
+Cohesion: 0.40
+Nodes (4): RFC-6266, RFC-8187, filenameOf(), onDownloadResponse()
 
 ### Community 153 - "include"
-Cohesion: 0.14
-Nodes (14): entry-chunk-budget.spec.ts, src/modules/*/tests/**/*.ts, tests/cross-cutting/**/*.ts, tests/support/**/*, tests/unit/**/*.ts, tests/unit/**/*.tsx, include, contracts/asyncapi.generated.ts (+6 more)
+Cohesion: 0.07
+Nodes (28): src/modules/*/tests/e2e/**, src/modules/*/tests/**/*.ts, tests/cross-cutting/**/*.ts, tests/support/**/*, tests/support/e2e/**, tests/unit/**/*.ts, tests/unit/**/*.tsx, compilerOptions (+20 more)
 
 ### Community 154 - "eslint.config.ts"
-Cohesion: 0.14
-Nodes (13): bannedDoubleCasts, bannedTryCatch, bareStringsInTemplateRule, boundariesElements, boundariesFiles, layerDependencyPolicies, localPlugin, moduleDependencyPolicies (+5 more)
+Cohesion: 0.08
+Nodes (22): bannedDoubleCasts, bannedTryCatch, bareStringsInTemplateRule, boundariesElements, boundariesFiles, layerDependencyPolicies, localPlugin, moduleDependencyPolicies (+14 more)
 
 ### Community 155 - "tier-parity.ts"
-Cohesion: 0.25
-Nodes (11): configSchema, covers(), differingFiles(), formatReport(), loadConfig(), PairReport, tierParity(), TierParityConfig (+3 more)
+Cohesion: 0.22
+Nodes (13): configSchema, covers(), differingFiles(), formatReport(), loadConfig(), PairReport, tierParity(), TierParityConfig (+5 more)
 
 ### Community 156 - "scan.ts"
-Cohesion: 0.27
-Nodes (10): { unused, files }, Dictionary, dynamicPrefixesOf(), leafPathsOf(), readDictionary(), scanLocaleKeys(), unusedPaths(), LOCALE_FOLDERS (+2 more)
+Cohesion: 0.23
+Nodes (12): { unused, files }, Dictionary, dynamicPrefixesOf(), leafPathsOf(), readDictionary(), scanLocaleKeys(), unusedPaths(), leaf() (+4 more)
 
 ### Community 157 - "design-config.ts"
-Cohesion: 0.26
-Nodes (11): DesignSeverity, CLASS_MAP_SELECTOR, CLASS_PROP_SELECTOR, designLintConfig(), REPO_ROOT, addBlockClasses(), classesOfCss(), escapeRegex() (+3 more)
+Cohesion: 0.24
+Nodes (12): DESIGN_POLICY, DesignSeverity, CLASS_MAP_SELECTOR, CLASS_PROP_SELECTOR, designLintConfig(), REPO_ROOT, addBlockClasses(), classesOfCss() (+4 more)
 
 ### Community 158 - "design-lint-config.spec.ts"
-Cohesion: 0.16
-Nodes (9): bannedGluedTranslations, bannedLayoutReads, bannedLocaleProperties, bannedLocaleSyntax, LOCALE_FORMAT_DOORS, LOCALE_FORMATTING, uiGuidelinesConfig(), eslint (+1 more)
+Cohesion: 0.20
+Nodes (11): REPORT_DIRECTORY, GitHubArtifact, newestArtifact(), copyInto(), download(), downloadAndCopy(), listArtifacts(), pullArtifact() (+3 more)
 
 ### Community 159 - "interceptors.ts"
 Cohesion: 0.25
@@ -1570,8 +1646,8 @@ Cohesion: 0.18
 Nodes (13): Cookies and storage table (generated from the cookie contract), Phone layout shows only the Name column of the cookies table (other columns hidden, rows tall and empty), Privacy page, desktop, light theme (tile 2): analytics and crash-report paragraphs, start of cookies and storage table, Privacy page, desktop, light theme (tile 3): cookies table rows (app:stale-deploy-reloaded, umami.disabled, faro, __Host-session), Privacy page, desktop, light theme (tile 4): cookies table rows (isAuth, rememberMe, __Host-device, oauth state/verifier), Privacy page, desktop, light theme (tile 5): cookies table rows (oauth continue/locale/link/mfa/deletion challenge), Privacy page, desktop, light theme (tile 6): guest-cart and checkout storage rows, in-card links, site footer, Privacy page, phone, dark theme (tile 2): analytics/crash paragraphs and cookie table collapsed to a Name column only (+5 more)
 
 ### Community 162 - "Security (frontend perspective)"
-Cohesion: 0.28
-Nodes (13): Request Flow, Runtime, Path aliases (@, @api, @api/schemas), Security (frontend perspective), Session credential (Bearer, onUnauthorized), Sitemap & Access Control, Understand (section start), A domain vs the domain/ folder (+5 more)
+Cohesion: 0.11
+Nodes (18): Error routing, External references, External references, External references, Locale flow, Locale prefix, Message files, Pinia (state management) (+10 more)
 
 ### Community 163 - "Shell About this shop page"
 Cohesion: 0.15
@@ -1594,12 +1670,12 @@ Cohesion: 0.15
 Nodes (12): pages, additionalProperties, pattern, type, items, minItems, type, properties (+4 more)
 
 ### Community 168 - "run-shards.ts"
-Cohesion: 0.10
-Nodes (25): liveShardFiles(), liveShardSlices(), parseSliceRequest(), SliceRequest, active, antibotSpecs, DEMO_PORT_BASE, functionalShards (+17 more)
+Cohesion: 0.12
+Nodes (16): Architecture, Environment variables, Environment variables, Event taxonomy, External references, External references, Grafana Faro, Initialization (+8 more)
 
 ### Community 169 - "run.ts"
-Cohesion: 0.23
-Nodes (11): collectCase(), closestToMedian(), Mode, collectAll(), discoverCases(), readdirSyncSafe(), readScenario(), runs (+3 more)
+Cohesion: 0.20
+Nodes (12): closestToMedian(), Mode, collectAll(), discoverCases(), readdirSyncSafe(), runs, writeReports(), lighthouseCases (+4 more)
 
 ### Community 170 - "etag.ts"
 Cohesion: 0.26
@@ -1648,20 +1724,20 @@ Cohesion: 0.15
 Nodes (13): height, touch, width, height, touch, width, height, touch (+5 more)
 
 ### Community 179 - "Modules (contract)"
-Cohesion: 0.23
-Nodes (12): Modules (file shapes reference), Module barrel index.ts, module.ts manifest, notes provided.ts (InjectionKey), response-schemas.ts, store.ts (Pinia store shape), Extension points, Modules (contract) (+4 more)
+Cohesion: 0.16
+Nodes (11): Cookies contract (session, isAuth), Frontend links contract (mail and sitemap paths), admin-key, Read next, What it does, Extension points, Read next, A build with zero modules (+3 more)
 
 ### Community 180 - "UI Kit reference"
-Cohesion: 0.18
-Nodes (12): UI Kit reference, DataTable.vue organism, DialogHost.vue, src/ui/dialog.ts confirmation queue, use-leave-guard.ts, src/ui/vuetify theme and config, Cookies and storage, Judging a Design (+4 more)
+Cohesion: 0.40
+Nodes (5): Molecules, Organisms, The dialog store, UI Kit, Vuetify
 
 ### Community 181 - "generate-operation-modules.ts"
 Cohesion: 0.17
 Nodes (9): document, entries, INPUT, OpenApiDocument, OpenApiOperation, OPERATION_METHODS, OUTPUT, ROOT (+1 more)
 
 ### Community 182 - "generate-shared-rules.ts"
-Cohesion: 0.26
-Nodes (10): documentOf(), formatted(), modulesWith(), readRules(), ROOT, writeRule(), LoadRules, ModulesWith (+2 more)
+Cohesion: 0.12
+Nodes (15): 0 — the previous run (RULES.md rule 8), 1 — the lint table first, 2 — candidates by search, not by reading, 3 — trace each candidate, 4 — verdicts and severity, A `whole-repo` run, Examples, Naming the scope (+7 more)
 
 ### Community 183 - "route-access.spec.ts"
 Cohesion: 0.20
@@ -1672,8 +1748,8 @@ Cohesion: 0.30
 Nodes (9): isAntibotVerificationFailed(), ApiErrorItem, getFirstApiError(), getRateLimitPolicy(), getRateLimitWait(), getRetryAfter(), isObjectRecord(), parsedBody() (+1 more)
 
 ### Community 185 - "step-up.ts"
-Cohesion: 0.27
-Nodes (9): onResponseReject(), readProblemBody(), PendingStepUp, useReauthPromptStore, singleFlight(), demandedMethods, methodsOf(), onResponseRejectWithStepUp() (+1 more)
+Cohesion: 0.19
+Nodes (15): instance, RFC-9457, installHttpInterceptors(), hasAskerLeft(), onRequest(), onRequestReject(), onResponseReject(), readProblemBody() (+7 more)
 
 ### Community 186 - "TranslationTabs.vue"
 Cohesion: 0.18
@@ -1697,8 +1773,8 @@ Cohesion: 0.18
 Nodes (11): Responsive light/dark visual polish audit (phone, tablet, desktop), Sign up page screenshot, phone, dark theme: email, password, confirm password, image upload, terms and privacy consent checkboxes, Register now button, Continue with Fake provider button, footer links, Sign up page screenshot, phone, light theme: registration form with orange Register now button and Continue with Fake provider button, Sign up page screenshot, tablet, light theme: centered registration card with form fields, consent checkboxes and provider login, Terms of service page screenshot, desktop, light theme, top: operator details table, placeholder warning alert, list of required terms, Accessibility statement heading, Terms of service page screenshot, desktop, light theme, bottom: accessibility statement (WCAG 2.2 AA, Directive 2019/882), legal links, footer, Verify email confirm page screenshot, desktop, light theme: verification token field and Verify my email button, Verify email confirm page screenshot, tablet, light theme: token field and Verify my email button (+3 more)
 
 ### Community 190 - "Request Flow: Cross-cutting Strategies"
-Cohesion: 0.22
-Nodes (11): Request Flow: Cross-cutting Strategies, Array query parameters (repeat form, explode), Blocked vs ambient failures, src/infrastructure/http/download.ts, Downloads named by the server (Content-Disposition), InlineErrorAlert, Interceptors own error shape, A call nobody awaits (no-floating-promises) (+3 more)
+Cohesion: 0.18
+Nodes (11): A call nobody awaits, Analytics is not this repo's call to make, Array query parameters, Auth-first routing, Blocked vs ambient failures, Conditional writes, Cross-cutting strategies, Downloads are named by the server (+3 more)
 
 ### Community 191 - "MermaidDiagram.vue"
 Cohesion: 0.24
@@ -1717,44 +1793,44 @@ Cohesion: 0.18
 Nodes (10): engines, node, npm, license, name, overrides, jsonpath-plus, private (+2 more)
 
 ### Community 195 - "tsconfig.cypress.json"
-Cohesion: 0.18
-Nodes (10): cypress, compilerOptions, composite, tsBuildInfoFile, types, exclude, extends, jsdom (+2 more)
+Cohesion: 0.13
+Nodes (15): 1 · `src/main.ts` — how the app starts, 2 · `src/modules.ts` — what this build ships, 3 · `src/kernel/registry.ts` — what a module _is_, 4 · `src/app/router/index.ts` — URLs and guards, 5 · `src/modules/notes/module.ts` — one module, declared, 6 · `src/modules/notes/routes.ts` — this domain's pages, 7 · `src/modules/notes/views/NotesList.vue` — one page, 8 · `src/modules/notes/store.ts` — the state and the calls (+7 more)
 
 ### Community 196 - "compilerOptions"
-Cohesion: 0.18
-Nodes (10): @tsconfig/node26/tsconfig.json, compilerOptions, composite, module, moduleResolution, noEmit, tsBuildInfoFile, types (+2 more)
+Cohesion: 0.13
+Nodes (15): API consumption and anti-automation (shared), CSRF, clickjacking and cross-origin trust (shared), Deliberate, and why, Found by this walk, not yet answered, How far this page goes, Information disclosure — what ships in the bundle, Keeping this page true, Security headers this repo sets itself (shared) (+7 more)
 
 ### Community 197 - "design-stitch.spec.ts"
 Cohesion: 0.29
 Nodes (7): bandsOf(), classifyFixed(), FixedClass, stepsFor(), counting(), flat(), shot()
 
 ### Community 198 - "cli.ts"
-Cohesion: 0.35
-Nodes (6): flagValue(), hasFlag(), requiredPath(), scriptArguments(), SOURCE_ROOT, writeOrCheck()
+Cohesion: 0.57
+Nodes (4): flagValue(), hasFlag(), requiredPath(), scriptArguments()
 
 ### Community 199 - "mobile-strategy.ts"
-Cohesion: 0.22
-Nodes (6): MessageIds, mobileStrategy, Options, TemplateAttribute, TemplateElement, tester
+Cohesion: 0.13
+Nodes (11): MessageIds, mobileStrategy, Options, TemplateAttribute, TemplateElement, MessageIds, Options, TemplateComment (+3 more)
 
 ### Community 200 - "index.ts"
-Cohesion: 0.22
-Nodes (6): commentLinks, imgDimensions, MessageIds, Options, tester, tester
+Cohesion: 0.24
+Nodes (11): imgDimensions, MessageIds, Options, argumentOf(), directiveName(), findAttribute(), findListener(), forEachElement() (+3 more)
 
 ### Community 201 - "submit-button.ts"
-Cohesion: 0.22
-Nodes (8): BUTTON_TAGS, MessageIds, NOT_CHILDREN, Options, readsIsValid(), submitButton, forEachElement(), tester
+Cohesion: 0.24
+Nodes (7): BUTTON_TAGS, MessageIds, NOT_CHILDREN, Options, readsIsValid(), submitButton, tester
 
 ### Community 202 - "theme-token.ts"
-Cohesion: 0.20
-Nodes (8): DESIGN_POLICY, MessageIds, Options, TemplateAttribute, TemplateNode, themeToken, scriptTester, templateTester
+Cohesion: 0.18
+Nodes (15): cssAllowances(), hitOf(), lineOf(), literalsOf(), parseAllowance(), RULE_CHECKS, ruleAfter(), RuleContext (+7 more)
 
 ### Community 203 - "form-idiom.spec.ts"
 Cohesion: 0.27
 Nodes (10): componentFiles(), formComponents(), formValidationCallsOf(), formViews(), MODULES_ROOT, NO_LEAVE_GUARD, optionKeysOf(), propertyNamesOf() (+2 more)
 
 ### Community 204 - "locale-choice.spec.ts"
-Cohesion: 0.18
-Nodes (7): changeLanguageMock, getLocaleMessagesMock, getLocalesMock, i18nState, routeTo(), schemas, updateLocaleMock
+Cohesion: 0.14
+Nodes (12): Before you start, Commits, Contributing, The gate ladder, Write it down, Family map, Five sections, five jobs, Good starting points (+4 more)
 
 ### Community 205 - "response-schema-map.spec.ts"
 Cohesion: 0.25
@@ -1772,13 +1848,9 @@ Nodes (10): App shell UI (app bar, navigation drawer, menus, footer), Screenshot
 Cohesion: 0.20
 Nodes (10): Users module failed create/edit/delete error alert behaviour, Create user form on desktop, light theme: a failed create keeps the typed values and shows 'The create failed', Site footer on desktop, light theme, below the Create user form, Create user form on phone, light theme: failed create keeps typed values and shows error alert, Edit user page on desktop, light theme: summary header, stat tiles and details form after a failed edit, Edit user page on desktop, light theme: lower form with 'The save failed' alert, metadata card and footer, Edit user page on phone, light theme: stacked summary, stat tiles and top of details form, Edit user page on phone, light theme: lower form with 'The save failed' alert, metadata cards and footer (+2 more)
 
-### Community 209 - "File Glossary"
-Cohesion: 0.22
-Nodes (10): File Glossary, Named / Pattern / Excluded tiers, Tests reference, Co-located module tests, End-to-end tests and journeys, Journeys (cross-module stories), requires-module header, webhookSink / webhooksReceived (+2 more)
-
 ### Community 210 - "Layers"
-Cohesion: 0.22
-Nodes (10): Architecture, Content style, Internationalisation, withLocaleOverrides deep merge, en-XA pseudo-locale, Layers, Layers: decisions the source does not argue, Store or composable test (+2 more)
+Cohesion: 0.12
+Nodes (16): Adding a domain, And when a container legitimately grows, Example from this repo, How to read a domain, Layer stack, Layers, Observability in one paragraph, Quick map (+8 more)
 
 ### Community 211 - "generate-error-codes.ts"
 Cohesion: 0.20
@@ -1797,8 +1869,8 @@ Cohesion: 0.33
 Nodes (7): assertFitsTheScreen(), assertNoConsoleNoise(), assertRouteIsHealthy(), ConsoleCall, isKnownConsoleNoise(), visitCapturingConsole(), WindowWithConsoleCapture
 
 ### Community 215 - "use-list-url-state.ts"
-Cohesion: 0.29
-Nodes (9): firstOf(), KindsOf, ListUrlState, ListUrlStateOptions, ParametersOf, parseUrlParameter(), positiveInteger(), UrlParameterKind (+1 more)
+Cohesion: 0.18
+Nodes (12): firstOf(), KindsOf, ListUrlState, ListUrlStateOptions, ParametersOf, parseUrlParameter(), positiveInteger(), UrlParameterKind (+4 more)
 
 ### Community 216 - "FormImageUpload.vue"
 Cohesion: 0.20
@@ -1837,8 +1909,8 @@ Cohesion: 0.29
 Nodes (8): capability(), contractResponse(), getLocaleMessagesMock, getLocalesMock, manifest(), registerFakeSource(), schemas, snapshot
 
 ### Community 221 - "compilerOptions"
-Cohesion: 0.20
-Nodes (10): compilerOptions, composite, lib, tsBuildInfoFile, types, DOM, ESNext, jsdom (+2 more)
+Cohesion: 0.29
+Nodes (9): changedMutable(), isMutable(), mutableFiles(), mutatePatterns(), REPO_ROOT, StrykerConfig, DiffBoundaries, runDiff() (+1 more)
 
 ### Community 222 - "Users module: Edit user view"
 Cohesion: 0.20
@@ -1851,14 +1923,6 @@ Nodes (10): Screenshot: admin dashboard Audit Log tab, desktop light, filters an
 ### Community 224 - "Cookies and storage table on privacy page: clipped columns on desktop, name-only tall rows on phone"
 Cohesion: 0.22
 Nodes (9): Cookies and storage table on privacy page: clipped columns on desktop, name-only tall rows on phone, Privacy page screenshot, desktop viewport, light theme, tile 2: analytics and crash-report paragraphs, start of the Cookies and storage table (themePreference, analyticsConsent, toursSeen); last column is clipped at the card edge, Privacy page screenshot, desktop viewport, light theme, tile 3: cookies table rows (toursSeen, app:stale-deploy-reloaded, umami.disabled, com.grafana.faro.lastNavigationId, __Host-session) with narrow wrapped purpose and lifetime columns, Privacy page screenshot, desktop viewport, light theme, tile 4: cookies table rows (isAuth, rememberMe, __Host-device, __Host-oauth_state), Privacy page screenshot, desktop viewport, light theme, tile 5: cookies table rows for the __Host-oauth_* cookies (verifier, continue, locale, link, mfa_challenge, deletion_challenge), Privacy page screenshot, desktop viewport, light theme, tile 6: end of cookies table (guest-cart, guest-cart-merge-attempt, checkout-draft, checkout-attempt), card footer links and site footer, Privacy page screenshot, phone viewport, dark theme, tile 2: analytics and crash-report paragraphs, Cookies and storage table showing only the Name column with tall empty rows, Privacy page screenshot, phone viewport, dark theme, tile 3: cookies table showing only name cells with large blank row heights (other columns scrolled off horizontally) (+1 more)
-
-### Community 225 - "Guided tours"
-Cohesion: 0.31
-Nodes (9): Shared rules, Browser storage rule (three sources, grouped), gen:shared-rules generator pipeline (YAML to generated TS), Static pages rule (shell list plus module fragments), Guided tours, AppTourHost, driver.js (tour library), tour-seen record (localStorage toursSeen) (+1 more)
-
-### Community 226 - "Web Attack Defences"
-Cohesion: 0.25
-Nodes (9): Umami, Web Attack Defences, CSRF, clickjacking and cross-origin trust (shared), Open: no Content-Security-Policy on the app HTML, Open: Umami tracker without SRI, docker/nginx.conf security headers, Supply chain defences (this repo's tree), validateResponseAgainstContract (+1 more)
 
 ### Community 227 - "Tier parity config (tiers and allowed differences)"
 Cohesion: 0.28
@@ -1873,8 +1937,8 @@ Cohesion: 0.22
 Nodes (9): group, kind, name, necessity, setter, additionalProperties, required, type (+1 more)
 
 ### Community 230 - "vitest.config.ts"
-Cohesion: 0.25
-Nodes (6): vitest.config.*, DEPTH_KNOBS, depthKnobs, environmentFile, mutationConfig, resolvedViteConfig
+Cohesion: 0.15
+Nodes (13): API and realtime, Application, Branding {#branding}, Environment Variables, Locales, Logging, Robots and indexing, Runtime configuration (`config.js`) (+5 more)
 
 ### Community 231 - "generate-upload-types.ts"
 Cohesion: 0.22
@@ -1885,8 +1949,8 @@ Cohesion: 0.25
 Nodes (6): MessageIds, noNumberInput, Options, TYPED_TAGS, TemplateElement, tester
 
 ### Community 233 - "chrome.ts"
-Cohesion: 0.28
-Nodes (6): AuditBrowser, chromeFlags(), launchAuditBrowser(), LOOPBACK_HOSTS, CATEGORIES, SKIPPED_AUDITS
+Cohesion: 0.15
+Nodes (13): 1. The folder, 2. Where this repo stands, 3. Should you go further?, A server rule is read, never copied, Domain layer & DDD, Is this standard?, Related pages, The floor: "testable without mounting a component" is necessary, not sufficient (+5 more)
 
 ### Community 234 - "spec-headers.ts"
 Cohesion: 0.39
@@ -1917,16 +1981,16 @@ Cohesion: 0.22
 Nodes (8): current, dialogStore, fullscreen, isOpen, messageId, { queue }, { t }, titleId
 
 ### Community 241 - "locale-plurals.spec.ts"
-Cohesion: 0.28
-Nodes (6): argumentsAt(), CLOSERS, countsWithoutPlural(), flatten(), ROOT, singularCounts()
+Cohesion: 0.10
+Nodes (20): argumentsAt(), CLOSERS, countsWithoutPlural(), flatten(), localeFiles(), ROOT, singularCounts(), sourceFiles() (+12 more)
 
 ### Community 242 - "module-map.spec.ts"
-Cohesion: 0.36
-Nodes (8): DOCS, Edge, KIND_OF_ARROW, mermaidUnder(), nodesAndEnds(), overviewEdges(), overviewMermaid(), parseEdges()
+Cohesion: 0.15
+Nodes (12): 0 — the previous run (RULES.md rules 4 and 8), 1 — run the counters, 2 — one reviewer per shape, in parallel, 3 — the verdicts, 4 — reconcile, House rulings, Large Class: the trigger is ESLint's, not `wc -l`, Naming the scope (+4 more)
 
 ### Community 243 - "utility-collisions.spec.ts"
-Cohesion: 0.42
-Nodes (8): collides(), declarationsOf(), expandProperty(), measuredCollisions(), normalise(), normaliseValue(), tailwindBuild(), vuetifyUtilities()
+Cohesion: 0.28
+Nodes (11): ROOT, requireFromRoot, tailwindBuilder(), collides(), declarationsOf(), expandProperty(), measuredCollisions(), normalise() (+3 more)
 
 ### Community 244 - "router-core.spec.ts"
 Cohesion: 0.28
@@ -1934,11 +1998,11 @@ Nodes (5): enforceRouteAccess, failNavigationWith(), loadRouter(), scrollTo(), t
 
 ### Community 245 - "http-request.spec.ts"
 Cohesion: 0.22
-Nodes (7): analyticsConsentChoice, hasSession, makeConfig(), noteActivity, registered, signIn(), viewer
+Nodes (10): forgetLoginCodes(), lastLoginStep, loginTotpCode(), loginTotpCodeFor(), totpCode(), TotpRequest, RFC-6238, wait() (+2 more)
 
 ### Community 246 - "viewports"
-Cohesion: 0.22
-Nodes (9): height, touch, width, height, touch, width, viewports, desktop (+1 more)
+Cohesion: 0.15
+Nodes (13): height, touch, width, height, touch, width, height, touch (+5 more)
 
 ### Community 247 - "viewports"
 Cohesion: 0.22
@@ -1947,10 +2011,6 @@ Nodes (9): height, touch, width, height, touch, width, viewports, desktop (+1 mo
 ### Community 248 - "E2E (live backend) workflow"
 Cohesion: 0.29
 Nodes (8): docs/build/fork-tiers.md, docs/build/live-e2e.md, E2E (live backend) workflow, detect-specs job, Nightly sharded tier, plan job (tier, matrix, backend sha, service images), LIVE_RESET_COMMAND (cy.restore reseed), Per-push @smoke tier
-
-### Community 249 - "Strategic DDD"
-Cohesion: 0.25
-Nodes (8): Barrel (index.ts re-export file), Strategic DDD, Bounded context (module folder), Client asks the server (actions block), never decides, Context map (conformist, customer-supplier, published-language), Published language: barrel published whole, Subdomain distillation (core, supporting, generic), Ubiquitous language (glossary per context)
 
 ### Community 250 - "config.mts"
 Cohesion: 0.25
@@ -1977,12 +2037,12 @@ Cohesion: 0.43
 Nodes (5): ShotSize, shotSizeProblem(), CompareOptions, CompareResult, compareSnapshot()
 
 ### Community 256 - "template-directive-description.ts"
-Cohesion: 0.29
-Nodes (5): MessageIds, Options, TemplateComment, templateDirectiveDescription, tester
+Cohesion: 0.17
+Nodes (12): AI audits — `scripts/audit/`, Cross-repo pairing — `scripts/pairing/` and `scripts/contracts/`, End-to-end — `scripts/e2e/`, Git hooks, How these are named, How these are organised, Lab performance — `scripts/lighthouse/`, Lint rules — `scripts/eslint/` (+4 more)
 
 ### Community 257 - "evaluate.spec.ts"
-Cohesion: 0.36
-Nodes (7): AuditResult, atCls(), caseOf(), FAIL, PASS, report(), run()
+Cohesion: 0.17
+Nodes (12): Adding a custom Tailwind token, Colours are names, not literals, Design System, Names that mean two things, Overriding Vuetify: the order of resort, Read next, Scoped styles, The radius scale (+4 more)
 
 ### Community 258 - "browser-storage.ts"
 Cohesion: 0.25
@@ -2009,8 +2069,8 @@ Cohesion: 0.36
 Nodes (6): apiImportsOf(), backendModulesCalledBy(), clauseNames(), listFiles(), MODULES_ROOT, SOURCE_ROOT
 
 ### Community 263 - "registry.spec.ts"
-Cohesion: 0.25
-Nodes (4): CO_OWNED_NAMESPACES, dictionariesFor(), localeCodes, moduleCases
+Cohesion: 0.29
+Nodes (3): CO_OWNED_NAMESPACES, localeCodes, moduleCases
 
 ### Community 264 - "idempotency.spec.ts"
 Cohesion: 0.25
@@ -2040,13 +2100,9 @@ Nodes (7): Polish 'before' screenshots: app shell (home, navigation drawer, lang
 Cohesion: 0.33
 Nodes (7): Polish 'before' screenshots: site pages (legal notice, privacy), Legal notice page screenshot, desktop viewport, light theme: operator details card (operator, address, email, phone) and footer links, Legal notice page screenshot, phone viewport, dark theme: operator details card with wrapped address and footer links, Legal notice page screenshot, phone viewport, light theme: operator details card and footer links, Legal notice page screenshot, tablet viewport, light theme: operator details card and footer links, Privacy page screenshot, desktop viewport, light theme, tile 1: operator details, placeholder warning alert and checklist of what the real privacy text must cover, Privacy page screenshot, phone viewport, dark theme, tile 1: operator details, placeholder warning alert and requirements checklist
 
-### Community 271 - "Conditional writes (ETag / If-Match / 412)"
-Cohesion: 0.29
-Nodes (7): Conditional writes (ETag / If-Match / 412), src/infrastructure/http/etag.ts, useBlockingError composable, useStaleRecord composable, forgetQueriesOnViewerChange, When the person changes (forget viewer data), Pinia state management
-
 ### Community 272 - "enforceRouteAccess guard"
-Cohesion: 0.38
-Nodes (7): canAccess (src/kernel/route-access.ts), Route guards and canAccess, enforceRouteAccess guard, localeChoice guard, Navigation flow (beforeEach, beforeResolve), tryRestoreAuth guard, Vue Router (locale prefix, lifecycle, error routing)
+Cohesion: 0.22
+Nodes (9): Auth persistence, Navigation flow, Navigation sections, Related pages, Route table, Sitemap & Access Control, The platform's own routes, What a guard can reach (+1 more)
 
 ### Community 273 - "authentications.ts"
 Cohesion: 0.29
@@ -2077,8 +2133,8 @@ Cohesion: 0.29
 Nodes (4): consentChoice, deny, grant, promptOpen
 
 ### Community 281 - "authentications.spec.ts"
-Cohesion: 0.29
-Nodes (6): addMessageMock, held, route(), routerWithLogin, routerWithoutLogin, visitorStanding
+Cohesion: 0.17
+Nodes (12): Modules, Related pages, Standards the template follows, The goal, stated as a test, The `infrastructure` / `kernel` line, The manifest, The module template, The one arrow that cannot point down (+4 more)
 
 ### Community 282 - "language-switcher.spec.ts"
 Cohesion: 0.29
@@ -2125,8 +2181,8 @@ Cohesion: 0.33
 Nodes (6): Realtime playground view (SSE observability), Realtime playground, dark theme, 390px, after polish: SSE observability card, Realtime playground, dark theme, 390px, before polish, Realtime playground, light theme, 1024px, after polish, Realtime playground, light theme, 1280px, after polish, Realtime playground, light theme, 390px, after polish
 
 ### Community 294 - "dependencies"
-Cohesion: 0.40
-Nodes (6): dependencies, vue-router, @zxcvbn-ts/language-common, @zxcvbn-ts/language-en, vue-router, @zxcvbn-ts/language-en
+Cohesion: 0.04
+Nodes (47): altcha, axios, @casl/ability, content-disposition, driver.js, @fontsource/roboto, @grafana/faro-web-sdk, @grafana/faro-web-tracing (+39 more)
 
 ### Community 295 - "Products module product detail view"
 Cohesion: 0.33
@@ -2141,8 +2197,8 @@ Cohesion: 0.33
 Nodes (5): items, additionalProperties, required, $schema, type
 
 ### Community 298 - "tsconfig.vitest.json"
-Cohesion: 0.33
-Nodes (5): src/modules/*/tests/e2e/**, tests/support/e2e/**, exclude, extends, ./tsconfig.app.json
+Cohesion: 0.17
+Nodes (12): 1. Bounded context — the folder, 2. Context map — how a module reaches its siblings, 3. Ubiquitous language — per context, not per app, 4. Subdomain distillation — where to spend effort, 5. Published language — the barrel, published whole, How a client asks instead of deciding, Strategic DDD, The one worth still noticing (+4 more)
 
 ### Community 299 - "properties"
 Cohesion: 0.33
@@ -2177,8 +2233,8 @@ Cohesion: 0.40
 Nodes (4): DEFAULT_PAGE_SIZES, { label, sizes = DEFAULT_PAGE_SIZES }, modelValue, { t }
 
 ### Community 308 - "index.ts"
-Cohesion: 0.53
-Nodes (3): display, lucideAliases, lucideIconSet
+Cohesion: 0.23
+Nodes (8): before(), collectTouchProbes(), Cypress, describeElement(), effectiveOpacity(), isInteractive(), sameBox(), settled()
 
 ### Community 309 - "list-url-state.spec.ts"
 Cohesion: 0.47
@@ -2278,7 +2334,7 @@ Nodes (5): Users list view, Users list (phone, light) tile 5: end of the last us
 
 ### Community 337 - "Domain layer & DDD"
 Cohesion: 0.40
-Nodes (5): domain/ pure rules, Domain layer & DDD, Domain layer: what DDD is, The floor rule for domain/, publicationOf domain rule
+Nodes (4): 2. What DDD is, 3. DDD vs feature/domain architecture, Domain layer: what DDD is, Read next
 
 ### Community 338 - "Shell error page"
 Cohesion: 0.40
@@ -2358,8 +2414,12 @@ Cohesion: 0.40
 Nodes (4): FROZEN_RULES, ROOT, rows, Suppressions
 
 ### Community 360 - "module-file-shapes.spec.ts"
-Cohesion: 0.60
-Nodes (4): filesInModules(), MODULES_ROOT, schemaFiles(), walk()
+Cohesion: 0.18
+Nodes (11): Co-located module tests, First-paint targets, Tests, `tests/cross-cutting/` — rules that hold across every module, `tests/support/` — the harness, `tests/unit/`, `tests/unit/i18n/` — the extractable runtime, `tests/unit/infrastructure/` (+3 more)
+
+### Community 362 - "viewport-matrix.spec.ts"
+Cohesion: 0.18
+Nodes (11): A resize equals a load, Breakpoints, viewport bands and layout invariants, Design system: touch and layout, Fix it in the app, Geometry, not scroll, Hover is not a cue on touch, Phone strategy, Pointer vs touch (+3 more)
 
 ### Community 366 - "tsconfig.json"
 Cohesion: 0.40
@@ -2418,12 +2478,8 @@ Cohesion: 0.67
 Nodes (4): Account verify-email confirm view, Screenshot: Verify email confirm page, light theme, 1280px, before polish (left-aligned heading, centered card with token field and 'Verify my email' button), Screenshot: Verify email confirm page, light theme, 390px mobile, after polish (centered heading, card directly under heading, footer links in darker amber), Screenshot: Verify email confirm page, light theme, 390px mobile, before polish (left-aligned heading, large gap above card, blue footer links)
 
 ### Community 382 - "Axios"
-Cohesion: 0.50
-Nodes (4): Axios, MSW (Mock Service Worker), Orval (codegen), Zod
-
-### Community 383 - "Cypress"
-Cohesion: 0.50
-Nodes (4): Cypress, Lighthouse, Tailwind CSS v4 beside Vuetify, Vitest + @vue/test-utils
+Cohesion: 0.08
+Nodes (24): API & contract tools, Axios, Core stack, Cypress, cypress-real-events, eslint-plugin-better-tailwindcss, Grafana Faro (@grafana/faro-web-sdk), @guebbit/vue-toolkit (+16 more)
 
 ### Community 384 - "Locales Translation entries page"
 Cohesion: 0.50
@@ -2432,6 +2488,10 @@ Nodes (4): Locales Translation entries page, Translations entries page for Itali
 ### Community 385 - "Realtime playground (SSE observability) view UI"
 Cohesion: 0.67
 Nodes (4): Realtime playground (SSE observability) view UI, Realtime playground desktop light screenshot: SSE observability card with Connect/Disconnect SSE buttons, raw events toggle, empty event feed, Realtime playground phone dark screenshot: SSE observability card in dark theme, Realtime playground phone light screenshot: SSE observability card in light theme
+
+### Community 386 - "field-autofill.spec.ts"
+Cohesion: 0.18
+Nodes (10): 1 — candidates from the tools, not from reading, 2 — judge each `as X`, 3 — judge each `!`, 4 — judge each suppression, 5 — the casts in tests, Naming the scope, Output, Steps (+2 more)
 
 ### Community 387 - "Error.vue"
 Cohesion: 0.50
@@ -2476,6 +2536,14 @@ Nodes (3): createFilteredConsole(), environment, withFilteredConsole()
 ### Community 413 - "use-missing-record.spec.ts"
 Cohesion: 0.50
 Nodes (3): addMessageMock, captureExceptionMock, replaceMock
+
+### Community 415 - "repo-root-resolution.spec.ts"
+Cohesion: 0.18
+Nodes (10): Naming the scope, Output, Severity, Step 0 (leads) — machine output is a lead, never a finding, Step 0 — what is already gated, before hunting, Step 1 — list the surface, Step 2 — judge each item, Step 3 — freeze (+2 more)
+
+### Community 418 - "legal-placeholder.spec.ts"
+Cohesion: 0.24
+Nodes (7): expiriesIn(), Expiry, judgeExpiries(), over(), at(), contrast(), luminance()
 
 ### Community 421 - "Authenticator enrolment dialog, fullscreen on 390px mobile, light, after polish"
 Cohesion: 0.50
@@ -2522,8 +2590,8 @@ Cohesion: 0.67
 Nodes (3): Webhook secret reveal dialog, Webhooks create secret revealed (desktop, light): modal 'Save this secret now' showing a whsec_ secret with a copy button, an 'I have saved this secret' checkbox and a Continue button, over the 'New webhook subscription' page, Webhooks create secret revealed (phone, light): fullscreen 'Save this secret now' dialog with the secret, copy button, checkbox and Continue button
 
 ### Community 435 - "Roadmap"
-Cohesion: 0.67
-Nodes (3): Roadmap, Notes module as home for teaching code, Variants plan (skeleton, css-ui, Vuetify, Quasar, Nuxt)
+Cohesion: 0.40
+Nodes (5): A home for teaching code, Conventions to enforce, Maybe, Roadmap, Variants
 
 ### Community 470 - "Password reset page, light theme, 390px mobile, before polish: left-aligned title, gap before card, blue footer links"
 Cohesion: 0.67
@@ -2581,17 +2649,211 @@ Nodes (3): Edit user page, light theme, 390px mobile, before polish (profile hea
 Cohesion: 0.67
 Nodes (3): Webhook subscription detail, mobile dark (after): hero, stat tiles, details, signing secrets, timestamps, action buttons, Webhook subscription detail, mobile dark (before): same layout with a clipped footer and an extra row under the Events tile, Webhook subscription detail, mobile light (after): stacked hero, stat tiles, details, signing secrets, timestamps, actions
 
+### Community 485 - "altcha"
+Cohesion: 0.18
+Nodes (10): 1. Read-only, 2. Ask before a command that writes elsewhere, 3. End with a plan suggestion, 4. Report folder, 5. Scope, 6. Tripwire, 7. Refused a file write, 8. Evidence and the previous run (+2 more)
+
+### Community 486 - "@asyncapi/modelina"
+Cohesion: 0.12
+Nodes (17): @asyncapi/modelina, chrome-launcher, eslint-plugin-regexp, @mdit-vue/shared, devDependencies, @asyncapi/modelina, chrome-launcher, eslint-plugin-regexp (+9 more)
+
+### Community 488 - "axios"
+Cohesion: 0.18
+Nodes (10): A `whole-repo` run, Leads, Naming the scope, Output, Pass 1 — spec only, Pass 2 — code and tests, Priors worth using, Read the SPEC-SILENT and SPEC-CONFLICT counts as the headline (+2 more)
+
+### Community 489 - "@casl/ability"
+Cohesion: 0.18
+Nodes (10): 1 — enumerate the rules, 2 — hunt for coverage, 3 — classify, 3b — open the code before filing a row, 4 — write the missing case, A whole-repo run, Naming the scope, Output (+2 more)
+
+### Community 490 - "chrome-launcher"
+Cohesion: 0.18
+Nodes (10): 1 — candidates from the tools, not from reading, 2 — for each candidate, name the break, 3 — the oracle is Stryker's report, 4 — write the report, A `whole-repo` run, Naming the scope, Rules, Steps (+2 more)
+
+### Community 497 - "content-disposition"
+Cohesion: 0.18
+Nodes (10): Do not flag, Naming the scope, Output, Step 0 — what is already covered, before hunting, Step 1 — the G checklist: the interface, Step 2 — the F checklist: the flow, Step 3 — the C checklist: the copy, Step 4 — verdicts (+2 more)
+
+### Community 503 - "driver.js"
+Cohesion: 0.20
+Nodes (10): Endpoints called, Files, Its neighbourhood, Navigation entries, notes, Screens, State, The module template {#the-module-template} (+2 more)
+
+### Community 511 - "eslint-plugin-regexp"
+Cohesion: 0.20
+Nodes (10): Endpoints called, Files, Related pages, Screens, site, Slots, State, The story (+2 more)
+
+### Community 517 - "@fontsource/roboto"
+Cohesion: 0.20
+Nodes (10): AsyncAPI workflow, Dev strategy, Event contract, External references, Frames are checked against the contract, Realtime (SSE), Related pages, SSE client lifecycle (+2 more)
+
+### Community 519 - "@grafana/faro-web-sdk"
+Cohesion: 0.29
+Nodes (7): activeSlice, IgnorerPath, NodeLocation, outsideSlice(), parseSlice(), strykerPlugins, pluginWith()
+
+### Community 520 - "@grafana/faro-web-tracing"
+Cohesion: 0.22
+Nodes (9): Browser floor, Dev dependencies, Held versions, Install scripts, Overrides, Package Dependencies, Quick take, Related pages (+1 more)
+
+### Community 546 - "lodash-es"
+Cohesion: 0.22
+Nodes (9): Audit scripts, Build & validation scripts, Container scripts, Contract and codegen scripts, Development scripts, Docs scripts, Package Scripts, Related pages (+1 more)
+
+### Community 547 - "lucide-vue-next"
+Cohesion: 0.22
+Nodes (9): A verdict with no oracle, Judging a Design, Related pages, The principles the checklist leans on, The residual tier, The severity rubric, The three anchors, What a static screenshot cannot judge (+1 more)
+
+### Community 548 - "@mdit-vue/shared"
+Cohesion: 0.22
+Nodes (9): Files are defaults, the database overrides them, Internationalisation, Related pages, The merge is deep, and that is the whole point, The pseudo-locale, Translating outside a component, Two kinds of app, and neither is checked against the other, What this does not fetch (+1 more)
+
 ### Community 549 - "tablet"
+Cohesion: 0.22
+Nodes (9): Before you commit, boilerplate-vue-frontend, License, Start here, Switch on, The map, This repository: the empty tier, What this is (+1 more)
+
+### Community 554 - "mermaid"
+Cohesion: 0.25
+Nodes (8): Browser events, Consent, Event flow, External references, Related pages, Umami, Who sends which event, Why Umami is here
+
+### Community 555 - "pinia"
+Cohesion: 0.25
+Nodes (8): External references, Interceptor error handling, Related pages, Route guards, Security, Security properties provided, Sign-in: the session credential, When the person changes {#when-the-person-changes}
+
+### Community 556 - "tailwindcss"
+Cohesion: 0.25
+Nodes (8): A **barrel** is a file that only re-exports, A **domain** is one area of the business, Main strategies already present in the code, The confusing part: a domain contains a folder called `domain/`, The words these pages use, Theory in one screen, Understand, Where each topic lives
+
+### Community 557 - "@tanstack/vue-query"
+Cohesion: 0.25
+Nodes (7): How to run, Naming the scope, Report, The rulebook, What is special about a Vue file, What it leaves to the linter, What this audit checks
+
+### Community 558 - "vue"
+Cohesion: 0.29
+Nodes (7): Authorization keys contract (rules, sets, actions), No wildcard action (no manage/all), Note rules and sets (NoteAuthoring, NoteDisplay, NoteManagement), Tenant vs platform scope invariant, Step-up tiers (critical, sensitive), Three layers: rule, permission set, role, Translation rules and sets
+
+### Community 559 - "@vue/devtools-api"
+Cohesion: 0.29
+Nodes (6): Endpoints, Related pages, The answers every endpoint travels in, What a write sends: the form-to-wire boundary, Where each endpoint is listed, Screenshot: Webhook subscriptions list, tablet, light theme (filters, one demo sink row with View/Edit/Delete actions)
+
+### Community 560 - "vue-i18n"
+Cohesion: 0.29
+Nodes (7): Build and TypeScript, Git, Lint and format, Mutation testing, Repository Root, Test runners, The way in
+
+### Community 561 - "vuetify"
+Cohesion: 0.29
+Nodes (7): App, Kernel & Types, Locales and styles, `src/app/` — the shell, `src/kernel/`, `src/types/`, The top of `src/`, Where these sit
+
+### Community 562 - "zod"
+Cohesion: 0.29
+Nodes (7): File Glossary, How to read an entry, Keeping this page true, The map, The mirror, Three tiers, so the whole repository fits in ten pages, Why there are no file counts here
+
+### Community 563 - "@zxcvbn-ts/core"
+Cohesion: 0.29
+Nodes (7): Architecture, Architecture frame, Design rules used here, Related pages, What each block owns, Why this matters in a boilerplate, Why this page exists next to Layers
+
+### Community 567 - "pseudo-localization"
+Cohesion: 0.29
+Nodes (6): Content style, Further reading, Placeholders, Required fields, Typography, per locale, Voice
+
+### Community 573 - "@tsconfig/node26"
+Cohesion: 0.29
+Nodes (7): Guided tours, How it fits together, Seen, and bumping a version, Tests, The switch, What it does, Why driver.js
+
+### Community 575 - "@types/jsdom"
+Cohesion: 0.29
+Nodes (6): Naming the scope, Output, Step 0 — establish what is already covered, before hunting, Step 1 — the residual checklist, Step 1b — the 55 WCAG 2.2 A and AA criteria, each with an owner, Step 2 — verdict
+
+### Community 580 - "typescript-eslint"
+Cohesion: 0.29
+Nodes (6): 1 — group by behaviour, not by name, 2 — find the passengers, 3 — rank by CI cost, Naming the scope, Output, Steps
+
+### Community 614 - "use-translation-tab-order.ts"
+Cohesion: 0.12
+Nodes (23): collectMutants(), FileMutants, formatSummary(), incompleteFiles(), mergeReports(), MergeResult, mergeTests(), mutantKey() (+15 more)
+
+### Community 804 - "keyed-write-cases.ts"
+Cohesion: 0.38
+Nodes (6): ANSWERS, attempt(), IN_FLIGHT, keyAfter(), keyedWriteCases(), TRANSPORT_FAILURE
+
+### Community 805 - "Architecture"
+Cohesion: 0.33
+Nodes (6): Architecture, Boundaries, Codemap, How a module plugs in, Invariants, Where to go next
+
+### Community 806 - "Contracts"
+Cohesion: 0.33
+Nodes (6): Contracts, Keeping the pair in step, Operations this app does not call, The generated client, The specs, What is generated from what
+
+### Community 807 - "Ops & Assets"
+Cohesion: 0.33
+Nodes (6): CI, Compose, Images, Ops & Assets, Served assets, The docs site itself
+
+### Community 808 - "Infrastructure"
+Cohesion: 0.33
+Nodes (6): `http/` — the API transport, Infrastructure, `observability/`, Single-file concerns, The groups, `utils/`
+
+### Community 809 - "Modules"
+Cohesion: 0.33
+Nodes (6): Modules, The core shape, The one-offs, The optional shape, The shape of one module, Which module carries which
+
+### Community 810 - "Cookies and storage"
+Cohesion: 0.33
+Nodes (6): Cookies and storage, How it fits together, One row, Rules that follow from the list, What is in it, Who lists which row
+
+### Community 811 - "Decisions the source files do not argue"
+Cohesion: 0.33
+Nodes (6): Decisions the source files do not argue, Each repository owns its own dictionary, Layers: decisions the source does not argue, Locales: files are defaults, the database overrides them, Read next, The session store is not the sign-in module, and neither holds the credential for the shell
+
+### Community 812 - "Request Flow"
+Cohesion: 0.33
+Nodes (6): End-to-end path, Observability signals, Read next, Request Flow, What each layer does, Why the flow matters
+
+### Community 813 - "Runtime"
+Cohesion: 0.33
+Nodes (6): How to think about runtime here, Main runtime tools, Path aliases, Related pages, Runtime, Runtime visual
+
+### Community 814 - "Shared rules"
+Cohesion: 0.33
+Nodes (6): Adding a rule, Browser storage: three sources, grouped, How a file becomes code, Shared rules, Static pages: the shell's list plus module fragments, Today
+
+### Community 815 - "Modules"
+Cohesion: 0.40
+Nodes (5): Every module, Modules, Reading the diagrams, The two repositories, The whole map
+
+### Community 816 - "Glossary"
+Cohesion: 0.40
+Nodes (5): Authorization — the words every module borrows, Design system — the words the styling rules use, Glossary, Money (every module), `notes`
+
+### Community 817 - "Install checklist"
+Cohesion: 0.40
+Nodes (5): Features, each off until you act, Install checklist, Make it yours, Once per new project, Required to run
+
+### Community 819 - "Security Policy"
+Cohesion: 0.40
+Nodes (4): Reporting a vulnerability, Scope, Security Policy, Supported versions
+
+### Community 820 - "config.ts"
+Cohesion: 0.40
+Nodes (3): config, loadConfig(), publicConfig
+
+### Community 821 - "End-to-end tests and journeys"
 Cohesion: 0.50
-Nodes (4): height, touch, width, tablet
+Nodes (4): End-to-end tests and journeys, Journeys — stories that cross modules, Read next, The suite
+
+### Community 822 - "Loading State"
+Cohesion: 0.50
+Nodes (4): Adding a store, Key naming, Loading State, Who reads what
+
+### Community 823 - "menu-focus-on-open.spec.ts"
+Cohesion: 0.50
+Nodes (3): ListKind, menus, openMenu()
+
+### Community 824 - "Tools"
+Cohesion: 0.67
+Nodes (3): Read by intent, Tool map, Tools
 
 ## Ambiguous Edges - Review These
-- `Cookies contract (session, isAuth)` → `admin-key module page`  [AMBIGUOUS]
+- `admin-key.md` → `Cookies contract (session, isAuth)`  [AMBIGUOUS]
   contracts/cookies.yaml · relation: conceptually_related_to
-- `Endpoints reference (problem-details, form-to-wire)` → `Screenshot: Webhook subscriptions list, tablet, light theme (filters, one demo sink row with View/Edit/Delete actions)`  [AMBIGUOUS]
+- `endpoints.md` → `Screenshot: Webhook subscriptions list, tablet, light theme (filters, one demo sink row with View/Edit/Delete actions)`  [AMBIGUOUS]
   .work/polish/fe-polish-core-raw/raw-before/webhooks/webhooks--subscriptions-list--tablet--light/tile-1.png · relation: conceptually_related_to
-- `Vitest + @vue/test-utils` → `Tailwind CSS v4 beside Vuetify`  [AMBIGUOUS]
-  docs/understand/tools-explained.md · relation: conceptually_related_to
 - `Error page, desktop light: 'Error 500' heading with 'Page not found' message and Home button` → `Error page, phone light: 'Error 500' heading with 'Page not found' message`  [AMBIGUOUS]
   .work/polish/fe-polish-core-raw/raw-after/shell/shell--error-page--desktop--light/tile-1.png · relation: semantically_similar_to
 - `User detail, Manage access button focused, desktop, light (screenshot; dialog not visible)` → `Users module: Manage access dialog`  [AMBIGUOUS]
@@ -2602,18 +2864,16 @@ Nodes (4): height, touch, width, tablet
   .work/polish/fe-polish-core-raw/raw-after/observability/observability--audit-log--phone--dark/tile-9.png · relation: conceptually_related_to
 
 ## Knowledge Gaps
-- **3160 isolated node(s):** `husky.sh script`, `version`, `gitHead`, `src/app/components/AppNavMenu.vue`, `src/app/views/AboutPage.vue` (+3155 more)
+- **3752 isolated node(s):** `husky.sh script`, `version`, `gitHead`, `src/app/components/AppNavBarLink.vue`, `src/app/components/AppNavMenu.vue` (+3747 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **299 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **365 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **What is the exact relationship between `Cookies contract (session, isAuth)` and `admin-key module page`?**
+- **What is the exact relationship between `admin-key.md` and `Cookies contract (session, isAuth)`?**
   _Edge tagged AMBIGUOUS (relation: conceptually_related_to) - confidence is low._
-- **What is the exact relationship between `Endpoints reference (problem-details, form-to-wire)` and `Screenshot: Webhook subscriptions list, tablet, light theme (filters, one demo sink row with View/Edit/Delete actions)`?**
-  _Edge tagged AMBIGUOUS (relation: conceptually_related_to) - confidence is low._
-- **What is the exact relationship between `Vitest + @vue/test-utils` and `Tailwind CSS v4 beside Vuetify`?**
+- **What is the exact relationship between `endpoints.md` and `Screenshot: Webhook subscriptions list, tablet, light theme (filters, one demo sink row with View/Edit/Delete actions)`?**
   _Edge tagged AMBIGUOUS (relation: conceptually_related_to) - confidence is low._
 - **What is the exact relationship between `Error page, desktop light: 'Error 500' heading with 'Page not found' message and Home button` and `Error page, phone light: 'Error 500' heading with 'Page not found' message`?**
   _Edge tagged AMBIGUOUS (relation: semantically_similar_to) - confidence is low._
@@ -2623,3 +2883,5 @@ _Questions this graph is uniquely positioned to answer:_
   _Edge tagged AMBIGUOUS (relation: references) - confidence is low._
 - **What is the exact relationship between `Tier parity config (tiers and allowed differences)` and `Audit log phone dark theme screenshot, tile 9 (list of audit entries with Time, Actor, Role, Action, Target, Outcome, IP, Request ID, Trace ID)`?**
   _Edge tagged AMBIGUOUS (relation: conceptually_related_to) - confidence is low._
+- **Why does `error()` connect `error` to `locale-overrides.ts`, `AdminKey.vue`, `keyed-write-cases.ts`, `index.ts`, `collect.ts`, `AppTourHost.vue`, `runWatched`, `idempotency.ts`, `NoteEdit.vue`, `locale-choice.ts`, `logger.ts`, `config.ts`, `use-row-actions.ts`, `menu-focus-on-open.spec.ts`, `wireModulesIntoCore`, `NoteTarget.vue`, `MermaidDiagram.vue`?**
+  _High betweenness centrality (0.039) - this node is a cross-community bridge._

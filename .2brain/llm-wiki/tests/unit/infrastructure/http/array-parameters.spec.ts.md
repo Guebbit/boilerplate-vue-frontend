@@ -1,23 +1,27 @@
 ---
 source: tests/unit/infrastructure/http/array-parameters.spec.ts
-generated_at: 2026-12-15T05:31:26.864845+00:00
+generated_at: 2026-12-19T04:39:45.926751+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/array-parameters.spec.ts
 
 ## Purpose
-A unit test that checks the shared axios instance serializes array query parameters the way the API contract declares (`?id=a&id=b`, i.e. `style: form, explode: true`). axios' default is `?id[]=a&id[]=b`, which the backend rejects as an unknown field (a 422). A client that mocks the whole transport wouldn't catch this, so the test uses the real instance and stubs only the adapter.
+Unit test that checks how the shared axios instance serializes array query parameters. The API contract declares `?id=a&id=b` (`style: form, explode: true`), and the backend rejects other forms as unknown fields. axios' default is `?id[]=a&id[]=b`, which would produce a 422 against the real backend. A mocked transport would not catch this, so the test inspects the URL axios builds.
 
 ## Key elements
-- `originalAdapter`: the instance's default adapter, saved so it can be restored.
-- `afterEach` hook: restores `instance.defaults.adapter` after each test.
-- `urlOf(call)`: swaps in a fake adapter that records `instance.getUri(config)` and returns a canned 200 response (`{ items: [] }`). It runs `call()` and resolves with the URL that would have been requested.
-- Test `an array query parameter`: calls `instance.get('/notes', { params: { id: ['a', 'b'] } })`. It expects the URL to contain `/notes?id=a&id=b` and not contain `%5B`, which would mean brackets were encoded.
+- `originalAdapter`: the instance's adapter at load time, saved so it can be restored.
+- `afterEach` hook: restores `instance.defaults.adapter` after every test.
+- `urlOf(call)`: replaces the instance's adapter with a stub. The stub records `instance.getUri(config)` and resolves a canned 200 response (`{ items: [] }`). It runs the call and returns the recorded URL.
+- Test `'an array query parameter'` / "repeats the key, without brackets…": calls `instance.get('/notes', { params: { id: ['a', 'b'] } })`. It expects the URL to contain `/notes?id=a&id=b` and not to contain `%5B`, the encoded `[`.
 
 ## Relationships
-This file has no graph neighbors. Its only dependencies are outside the graph: the shared axios `instance` imported from `@/infrastructure/http/client.ts` (the instance whose default params serializer is under test), the `InternalAxiosRequestConfig` type from `axios`, and the `vitest` test APIs.
+- The graph lists no neighbors for this file.
+- It imports `instance` from `@/infrastructure/http/client.ts`, the shared axios instance with its real defaults, including the param serializer under test.
+- It imports the `InternalAxiosRequestConfig` type from `axios`.
+- It uses vitest (`describe`, `it`, `expect`, `afterEach`).
 
 ## Notes
-- It calls plain `instance.get` with a literal `params` rather than a generated client call. The file's header says no generated call in this tier declares an array parameter, so the serializer under test belongs to the instance, not to any operation.
-- The test mutates `instance.defaults.adapter` globally and relies on `afterEach` to restore it.
+- Only the adapter is faked. The instance and its serializer are real.
+- No generated client call in this tier declares an array parameter. The test therefore uses a plain `get` with a literal `params`, so it tests the instance's serializer and not any one operation's.
+- The adapter is replaced on `instance.defaults`, which is shared state. The `afterEach` restore keeps other tests unaffected.

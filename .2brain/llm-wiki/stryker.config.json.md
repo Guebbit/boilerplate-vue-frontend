@@ -1,36 +1,35 @@
 ---
 source: stryker.config.json
-generated_at: 2026-12-15T05:23:43.631181+00:00
+generated_at: 2026-12-19T04:33:26.572902+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # stryker.config.json
 
 ## Purpose
-Configuration for Stryker mutation testing. It runs Vitest as the test runner against selected source directories, produces mutation reports, and fails the run if the mutation score drops below a threshold.
+Configuration for Stryker mutation testing. It runs mutation tests with Vitest against selected source directories. It writes HTML and JSON reports and fails the run if the mutation score drops below a threshold.
 
 ## Key elements
-- **`$schema`**: points to the Stryker JSON schema in `node_modules` for editor validation.
-- **`packageManager` / `testRunner`**: `npm` and `vitest`. Vitest uses a dedicated mutation-specific config file set under the `vitest` key.
+- **`$schema`**: points to the Stryker core JSON schema in `node_modules` for editor validation.
+- **`packageManager` / `testRunner`**: uses `npm` and `vitest`. Vitest loads its settings from `vitest.config.mutation.ts` (`vitest.configFile`).
 - **`reporters`**: `html`, `clear-text`, `progress` and `json`.
-  - The HTML report is written under `reports/mutation/` as `index.html`.
-  - The JSON report is written under `reports/mutation/` as `mutation.json`.
+  - The HTML report is written to the `reports/mutation` directory (`htmlReporter.fileName`).
+  - The JSON report is written to the `reports/mutation` directory (`jsonReporter.fileName`).
 - **`coverageAnalysis: "perTest"`**: runs only the tests that cover each mutant.
 - **`incremental: true`**: reuses results from earlier runs.
-- **`mutate`**: files to mutate:
-  - `src/i18n/**`, `src/infrastructure/**`, `src/app/**` and `src/kernel/**`.
-  - `src/ui/dialog.ts`.
-  - `src/modules/*/**/*.ts`, excluding each module's `index.ts` and `tests/**`.
-- **`ignorePatterns`**: keeps these out of the sandbox copy: the `reports/`, `dist/`, `dist-e2e/`, `.stryker-tmp*/` and `.claude/` directories, plus the VitePress folder under `docs/`.
-- **`thresholds`**: `high` 80, `low` 60, `break` 60. The run fails below 60.
-- **Run limits**: `timeoutMS` 20000, `dryRunTimeoutMinutes` 20, `concurrency` 6.
+- **`mutate`**: the files to mutate.
+  - Included: `src/i18n/**`, `src/infrastructure/**`, `src/ui/dialog.ts`, `src/app/**`, `src/kernel/**` and `src/modules/*/**`, all `.ts` only.
+  - Excluded: `src/modules/*/index.ts` and `src/modules/*/tests/**`.
+- **`ignorePatterns`**: keeps these out of the sandbox copy: the `reports`, `dist`, `dist-e2e`, `docs/.vitepress`, `.stryker-tmp*` and `.claude` directories.
+- **`thresholds`**: `high` 80, `low` 60, `break` 60. The run fails if the score is below 60.
+- **Runtime limits**: `timeoutMS` 20000, `dryRunTimeoutMinutes` 20 and `concurrency` 6.
 
 ## Relationships
-- It has no dependency-graph neighbors; it is a standalone configuration file read by Stryker.
-- The `mutate` globs name `src/` directories, so changes to those paths affect what gets mutated.
-- The report output directory (`reports/`) is also listed in `ignorePatterns`.
+- Has no dependency-graph neighbors.
+- References a Vitest config named `vitest.config.mutation.ts`, which is a separate config for mutation runs.
 
 ## Notes
-- Only `src/ui/dialog.ts` is mutated from the UI layer. The rest of `src/ui` is not included.
-- Module `index.ts` files and module test folders are excluded from mutation.
-- Because `incremental` is on, Stryker keeps state between runs (no file path is set here, so it uses Stryker's default).
+- Only `src/ui/dialog.ts` is mutated under `src/ui`. Other UI files are not covered.
+- Barrel files (`index.ts`) and module tests are excluded from mutation.
+- The `break` threshold of 60 equals `low`, so a score in the "low" band fails the run.
+- Because `incremental` is on, the results from earlier runs are cached. Stryker keeps this cache in an incremental file that is not named in this config.

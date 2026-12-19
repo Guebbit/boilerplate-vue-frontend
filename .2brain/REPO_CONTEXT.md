@@ -23,16 +23,16 @@ Artifacts describe commit `d80f8749cb7d9c4b072fdde51ae798daba3fbff8`. Before rel
 
 ## Most-used code
 Change these with care — widely depended on:
-- `scripts` (61 edges)
+- `scripts` (68 edges)
+- `file()` (59 edges)
 - `asStub()` (51 edges)
 - `dirty` (41 edges)
 - `dirty` (41 edges)
+- `dirty` (41 edges)
 - `dirty` (40 edges)
 - `dirty` (40 edges)
 - `dirty` (40 edges)
 - `dirty` (40 edges)
-- `dirty` (40 edges)
-- `dirty` (39 edges)
 
 ## Cross-cutting flows
 - Workflows pairing the frontend with the sibling backend
@@ -40,7 +40,6 @@ Change these with care — widely depended on:
 - Module documentation pages
 - Consent-gated observability flow
 - Backend-owned contract files synced into this repo
-- Test suite reference documentation
 - Design system documentation set
 - Module and tier architecture documentation set
 - Request failure handling composables (blocking, ambient, missing record, stale record)
@@ -50,13 +49,10 @@ Change these with care — widely depended on:
 - Module manifests tagged by tier
 - Account export download page after-polish tiles (desktop light, phone dark, phone light)
 - Token-based account action pages sharing a centered card layout with a token field and primary action button
-- Login page states and variants across viewports and themes
-- Account recovery screens: password reset, confirm reset, email change undo, deletion restore
 - Password reset confirm page captured across phone dark, phone light and tablet light
 - Account profile page captured across desktop, tablet and phone viewports and light/dark themes
 - Terms of service page across viewport and theme variants
 - Verify email page across viewport and theme variants
-- New API key page across viewport and theme variants
 - API keys list screenshots across viewports and themes
 - API keys error-state screenshots (empty submit, failed mint, failed revoke)
 - Locales Dictionary board desktop scroll tiles
@@ -72,7 +68,6 @@ Change these with care — widely depended on:
 - Audit log phone light theme screenshot tiles
 - Audit log phone light screenshot tile sequence
 - Realtime playground screenshot variants across viewport and theme
-- Product create page screenshots across viewports and themes
 - Product create submitted-empty validation state screenshots
 - Product detail page screenshots across phone and tablet viewports
 - Product edit page screenshots across viewports, themes and language tabs
@@ -82,7 +77,6 @@ Change these with care — widely depended on:
 - Failed create/edit/delete product screenshots across viewports
 - 404 page captured across desktop, tablet, phone and dark theme
 - Shell page screenshots after polish (About, FAQ, Error)
-- Home page screenshots across viewport, theme and locale variants
 - Shell screenshots with a menu or drawer open
 - Privacy page desktop light screenshot tiles (1-6)
 - Privacy page phone dark screenshot tiles (1-5)
@@ -96,18 +90,15 @@ Change these with care — widely depended on:
 - Users list phone light screenshot tiles
 - Users list tablet light screenshot tiles
 - Delivery log screenshots across desktop, tablet and phone in light and dark themes
-- Delivery log filtered-by-subscription empty state across viewports and themes
 - Failed create and failed edit screens keeping typed values with error alert
 - Webhook failure and validation state screenshots
 - Webhook subscription create form screenshots across viewports and themes
 - Webhook subscription detail screenshots across viewports and themes
-- Webhook subscription edit screenshots across breakpoints and themes
 - Webhook subscriptions list screenshots across breakpoints and themes
 - Account export download 'before' screenshots across states and viewports
 - Token-based account action pages (restore, setup, email confirm, email undo) sharing card + token field + primary button layout
 - Account restore page across phone/tablet/desktop and light/dark variants
 - Login screen variants: default, empty submit, 2FA challenge, deletion restore offer
-- Password reset request and confirm screens across viewports and themes
 - Account profile page captured across desktop, tablet and phone viewports in light and dark themes
 - Sign up page captures across viewports and themes
 - Account module pages captured in the before-polish baseline
@@ -124,10 +115,7 @@ Change these with care — widely depended on:
 - Audit trail phone light-theme screenshot tiles
 - Audit log phone light screenshot tile sequence
 - Realtime playground screenshots across viewport and theme variants
-- 404 page screenshot variants across viewports and themes
 - About page screenshot tiles across viewports and themes
-- FAQ page before-polish screenshots across desktop, tablet and phone, light and dark
-- Home page before-polish screenshots across breakpoints, themes and locale
 - Account and administration menu-open before-polish screenshots
 - Legal notice page across desktop, tablet and phone viewports and themes
 - Privacy page desktop light full-page tile sequence
@@ -141,8 +129,6 @@ Change these with care — widely depended on:
 - Users list page screenshots across desktop and phone, light and dark
 - Users list tablet tiles showing the clipped Actions column
 - Webhooks delivery log screenshots across viewports and themes
-- Failed create, edit and delete error-state screenshots
-- Webhook subscription create form across viewports and themes
 - Webhook subscription screens (list, detail, edit) pre-polish baseline screenshots
 - Download my data page polish before/after screenshot set
 - Account pages polished with before/after screenshots
@@ -156,21 +142,16 @@ Change these with care — widely depended on:
 - Password reset page before/after captures across viewports and themes
 - Authenticator enrolment dialog before/after captures
 - User Profile page before/after captures across viewports and themes
-- Sign up page before/after polish screenshots across viewports and themes
-- Terms of service page before/after polish screenshots across viewports and themes
-- Verify email confirm page before/after polish screenshots across viewports and themes
 - API key create form across 390/1024/1280 breakpoints
 - fe-polish-core before/after screenshot set
 - API keys empty list screenshots across breakpoints and themes
 - API keys list with credential screenshots across breakpoints and themes
 - Dictionary board before/after polish screenshots across viewports and themes
 - Locales module admin screens (languages, dictionary, entity translations)
-- Languages board before/after polish screenshots across viewports
 - Locales failed-action error state screenshots (registration and delete)
 - Translation entries before/after polish screenshots
 - Admin dashboard before/after polish screenshots
 - Audit trail polish before/after screenshots across viewports and themes
-- Realtime playground polish before/after screenshots across viewports and themes
 - Product create form after-polish screenshots across viewports, themes and states
 - Product detail page across viewports and themes
 - Product edit page across viewports, themes and language tabs
@@ -178,7 +159,6 @@ Change these with care — widely depended on:
 - Products failed create/edit/delete error states
 - 404 page before/after polish set across themes and breakpoints
 - About page before/after polish set across themes and breakpoints
-- Error page before/after captures across themes and breakpoints
 - FAQ page before/after captures across themes and breakpoints
 - Account menu open captures at desktop and phone widths
 - Shell header dropdown menus (account, administration, language) polish screenshots
@@ -190,9 +170,6 @@ Change these with care — widely depended on:
 - Users create form after-polish screenshots across breakpoints and themes
 - User detail page before/after screenshots across breakpoints and themes
 - Edit user page before/after screenshots across breakpoints and themes
-- Users list responsive and theme before/after polish screenshots
-- Webhook secret reveal dialog before/after polish across viewports
-- Webhook delivery log before/after polish screenshots
 - Delivery log screenshots across 390/1024/1280px widths
 - Failed create, edit and delete error states in webhook screens
 - Webhook create form polish: before/after captures across viewports and themes
@@ -207,8 +184,8 @@ Change these with care — widely depended on:
 ## Index Metadata
 - Provider: `claude-code`
 - Model: `claude-sonnet-5-5`
-- Index revision: `57d9f5e08dde2e6df9557a727c30623f9df84a18d173677cad9667a9d2cc836c`
-- Indexed chunks: `5292`
+- Index revision: `a3e53a18daaeb745ccc02724a8bd19f76cab5710860ae74598333ece4767ca57`
+- Indexed chunks: `5383`
 - Memory entries: `0`
 
 ## Query

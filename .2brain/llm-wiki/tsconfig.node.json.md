@@ -1,34 +1,34 @@
 ---
 source: tsconfig.node.json
-generated_at: 2026-12-15T05:43:58.167577+00:00
+generated_at: 2026-12-19T04:50:37.751419+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tsconfig.node.json
 
 ## Purpose
-TypeScript project configuration for Node-executed code: build and tool configs, scripts, and Node-side test/E2E support files. It keeps these files type-checked under Node settings, separate from browser app code. It is a composite, no-emit config that is used only for type checking.
+TypeScript project config for Node-executed code: build and tooling configs, scripts, and Node-side test support. It is kept separate from the browser/app config. It extends the shared Node 26 base config and type-checks only, with no emitted output.
 
 ## Key elements
-- `extends`: inherits from the `@tsconfig/node26` package's `tsconfig.json` (an external base config, not a file in this repository).
-- `include`: lists the files covered by this project:
+- **`extends`**: the `@tsconfig/node26` package's `tsconfig.json` supplies the base Node 26 settings.
+- **`include`**: the Node-side files this project covers:
   - Tool configs: `vite.config.*`, `vitest.config.*`, `orval.config.*`, `knip.config.*`, `cypress.config.*`.
   - `scripts/**/*.ts`.
-  - A few shared `src` files: `src/ui/vuetify/theme.ts`, `src/ui/vuetify/breakpoints.ts`, and `src/infrastructure/http/contract-mismatch-text.ts`.
-  - E2E task helpers in `tests/support/e2e/`: `layout-task`, `visual-task`, `a11y-task`, `touch-task`, `spec-report`, and `admin-api-task`.
-  - Lighthouse code: `tests/support/lighthouse/**/*.ts`, `tests/lighthouse/**/*.ts`, and `src/modules/*/tests/lighthouse.ts`.
-  - `tests/support/scenario-description.ts`.
-  - Per-module Node code: `src/modules/*/tests/e2e/tasks.ts` and `src/modules/*/tests/node/**/*.ts`.
-- `compilerOptions`:
+  - Shared UI and HTTP helpers that Node code imports: `src/ui/vuetify/theme.ts`, `src/ui/vuetify/breakpoints.ts`, `src/infrastructure/http/contract-mismatch-text.ts`.
+  - Cypress task and support files under `tests/support/e2e/`: `layout-task`, `visual-task`, `a11y-task`, `touch-task`, `spec-report`, `admin-api-task`.
+  - Other test support: `tests/support/lighthouse/**`, `tests/support/scenario-description.ts`, `tests/support/unit/order-seed.ts`, `tests/lighthouse/**`.
+  - Per-module Node-side tests: `src/modules/*/tests/lighthouse.ts`, `src/modules/*/tests/e2e/tasks.ts`, `src/modules/*/tests/node/**/*.ts`.
+- **`compilerOptions`**:
   - `composite: true` and `noEmit: true`.
   - `tsBuildInfoFile` is `./node_modules/.tmp/tsconfig.node.tsbuildinfo`.
-  - `module: ESNext` with `moduleResolution: Bundler`.
-  - `types: ["node"]`, so only Node ambient types are loaded.
+  - `module: ESNext`.
+  - `moduleResolution: Bundler`.
+  - `types: ["node"]`, so only Node globals are loaded.
 
 ## Relationships
-- `vitest.config.ts` and `vitest.config.mutation.ts` match the `vitest.config.*` include pattern, so they are type-checked under this config.
-- `tsconfig.cypress.json` is a sibling config. This file also covers the Cypress config (via the `cypress.config.*` pattern) and the Node-side E2E task files, so `tsconfig.cypress.json` presumably handles the Cypress/browser-side specs. That split is inferred from the include list, not stated in the file.
+- `vitest.config.ts` and `vitest.config.mutation.ts` both match the `vitest.config.*` include pattern, so this project type-checks them.
 
 ## Notes
-- The include list is explicit and narrow. A new Node-side file outside these patterns, such as a new E2E task helper, must be added here to be type-checked.
-- A few UI and infrastructure files from `src` are included because Node configs or tasks import them.
+- `include` is an explicit allowlist. A new Node-side file outside these patterns isn't covered, so add it to the list.
+- Only `node` types are loaded. The listed `src/` files are checked under Node typing, not DOM typing.
+- `composite` together with `noEmit` is intended for project-reference setups. The build info is written to a temporary location inside the dependencies folder.

@@ -1,33 +1,32 @@
 ---
 source: tests/unit/app/vue-error-handler.spec.ts
-generated_at: 2026-12-15T05:30:19.410196+00:00
+generated_at: 2026-12-19T04:39:06.081373+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/vue-error-handler.spec.ts
 
 ## Purpose
-Unit tests for `handleUncaughtVueError`, the implementation behind `app.config.errorHandler`. They verify that an error thrown by a component's render, setup or watcher, with nothing downstream to catch it, is reported to Faro and surfaced to the visitor as a generic toast. They also verify that the handler never throws a second error that would replace the original.
+Unit tests for `handleUncaughtVueError`, the implementation behind `app.config.errorHandler`. The tests pin down three guarantees. An uncaught component error (render, setup or watcher) must reach Faro. The visitor must be told something broke. The handler must never throw a second error that replaces the one it is reporting.
 
 ## Key elements
-- `captureException` and `addMessage`: `vi.fn()` stubs for the observability store's `captureException` and the notification store's `addMessage`.
+- `captureException` / `addMessage`: `vi.fn()` stubs for the observability store's `captureException` and the toast dispatcher's `addMessage`.
 - Module mocks:
-  - `src/infrastructure/observability/store.ts` (imported as `@/infrastructure/observability/store.ts`): `useObservabilityStore` returns `{ captureException }`.
-  - `@guebbit/vue-toolkit`: `useNotificationsStore` returns `{ addMessage }`.
-  - `@/i18n`: `translate` is the identity function, so assertions see the dictionary key rather than a translated string.
+  - `src/infrastructure/observability/store.ts` (imported as `@/infrastructure/observability/store.ts`) → `useObservabilityStore()` returns `{ captureException }`.
+  - `@guebbit/vue-toolkit` → `useNotificationsStore()` returns `{ addMessage }`.
+  - `@/i18n` → `translate` is the identity function, so assertions see the dictionary key rather than a translation.
 - `beforeEach(() => vi.clearAllMocks())`: resets call history between tests.
 - Test cases in `describe('handleUncaughtVueError')`:
-  - An `Error` is passed to `captureException` as the same instance.
+  - A thrown `Error` is passed to `captureException` as the same instance.
   - A non-Error throw (a string) is wrapped, so `captureException` receives an `Error` instance.
-  - The toast uses `GENERIC_ERROR_KEY`, never the raw thrown value.
-  - The handler does not throw when `captureException` throws (simulating an inactive Pinia / store not ready).
+  - The toast is called with `GENERIC_ERROR_KEY` (from `@/app/utils/error-messages`), never the raw thrown value.
+  - If `captureException` throws (simulating an inactive Pinia), the handler does not throw.
 
 ## Relationships
-- Tests `handleUncaughtVueError` from `@/app/vue-error-handler`.
-- Imports `GENERIC_ERROR_KEY` from `@/app/utils/error-messages` and uses it as the expected toast argument.
-- Replaces the observability store, the `@guebbit/vue-toolkit` notifications store and `@/i18n` with mocks, so no real stores or translations are involved.
+- Imports and tests `handleUncaughtVueError` from `@/app/vue-error-handler`.
+- Imports `GENERIC_ERROR_KEY` from `@/app/utils/error-messages` for the toast assertion.
+- Replaces the observability store, the notifications store from `@guebbit/vue-toolkit`, and `translate` from `@/i18n` with mocks, so no real stores or Faro are involved.
 
 ## Notes
-- The handler is called as `(error, null, info)`, matching Vue's `errorHandler` signature (error, instance, info string).
-- The "store not ready" test makes only `captureException` throw (`mockImplementationOnce`). It does not simulate the notifications store failing.
-- The tests check only that `addMessage` is called with `GENERIC_ERROR_KEY`. They don't check any further arguments.
+- The handler is called as `(error, null, info)`, matching Vue's `errorHandler` signature. The tests pass `null` as the second argument and `'render function'` or `'setup'` as the third.
+- The "does not throw" test makes `captureException` throw once. It never asserts that the toast is still shown in that case.

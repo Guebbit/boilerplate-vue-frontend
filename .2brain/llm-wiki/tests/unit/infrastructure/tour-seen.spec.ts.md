@@ -1,32 +1,32 @@
 ---
 source: tests/unit/infrastructure/tour-seen.spec.ts
-generated_at: 2026-12-15T05:35:01.485494+00:00
+generated_at: 2026-12-19T04:42:53.062798+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/tour-seen.spec.ts
 
 ## Purpose
-Vitest unit tests for `src/infrastructure/tour-seen.ts`, the record of which onboarding tours a browser has already shown. The tests pin down how keys are built, how they are stored in a single `localStorage` record, how that record is capped and expired, and that a damaged record is tolerated.
+Vitest unit tests for `src/infrastructure/tour-seen.ts`, which records that a browser has already shown a given tour. The tests cover how keys are built, how they persist in a single `localStorage` record, the cap on stored keys, six-month expiry, and tolerance of damaged data.
 
 ## Key elements
-- **`beforeEach`**: clears `localStorage` before every test.
-- **`tourSeenKey` tests**:
+- `beforeEach` clears `localStorage` so every test starts clean.
+- `tourSeenKey` tests:
   - The key differs by account, tour and version.
-  - A guest (account `undefined`) gets the key `guest:welcome:1`, never an account id.
-- **`markTourSeen` / `hasSeenTour` tests**:
-  - A marked key is remembered, and only that key.
-  - Bumping the version makes the tour count as unseen again.
-  - Adding a key keeps earlier ones, and marking a repeat does not duplicate it.
-  - The record is capped. After 45 marks, the oldest key (`a:tour0:1`) is gone and the newest (`a:tour44:1`) remains.
-  - A malformed JSON record under the `toursSeen` key reads as empty and doesn't throw. A later `markTourSeen` works normally.
-  - A parameterized `it.each` checks that structurally invalid records are ignored: a non-record object, a record with no time, and a record whose `keys` is not a list.
-  - Expiry: a record is forgotten about six months after its last change (true at day 182, false at day 184). A later `markTourSeen` restarts the clock.
+  - A guest (`undefined` account) gets the key `guest:welcome:1`, never an account id.
+- `markTourSeen` / `hasSeenTour` tests:
+  - A marked key is remembered, and other accounts' keys are not.
+  - A bumped version counts as unseen, so the tour shows once more.
+  - Adding keys keeps earlier ones, and marking a key twice does not duplicate it.
+  - Once 45 keys have been marked, the oldest (`a:tour0:1`) is dropped and the newest (`a:tour44:1`) is kept.
+  - A malformed JSON record under the `toursSeen` storage key reads as empty and does not throw. A later `markTourSeen` then works normally.
+  - Structurally invalid records are ignored, via `it.each`. These are an object that is not a record, a record without a time, and a record whose `keys` is not a list.
+  - Expiry is tested with an injected "now" timestamp. A record is still valid at 182 days and gone at 184 days. A new `markTourSeen` at day 100 restarts the clock, so the older key is still seen at day 250.
 
 ## Relationships
-It imports `hasSeenTour`, `markTourSeen` and `tourSeenKey` from `src/infrastructure/tour-seen.ts` (via the `@/infrastructure/tour-seen.ts` alias), the only module under test. The graph lists no neighbors for this file.
+It has no graph neighbors. It imports only `hasSeenTour`, `markTourSeen` and `tourSeenKey` from the module under test, `src/infrastructure/tour-seen.ts`.
 
 ## Notes
-- `hasSeenTour` and `markTourSeen` take an optional time argument in milliseconds (for example `markTourSeen('a:one:1', 0)` and `hasSeenTour(key, 2)`). This lets tests control the clock without fake timers.
-- The storage key is `toursSeen`, and the stored record has `savedAt` and `keys` fields. Tests depend on these names when they write raw values.
-- The tests don't pin the cap to a number. They only show that 45 marks push out the first key.
+- The record lives under the `localStorage` key `toursSeen`. Its shape, as the tests show, is `{ savedAt, keys: string[] }`.
+- `hasSeenTour` and `markTourSeen` take an optional timestamp argument (`hasSeenTour(key, now)`, `markTourSeen(key, now)`), which the tests use to simulate time passing.
+- The exact cap value is not stated. The test only shows that 45 marks push out the first key.

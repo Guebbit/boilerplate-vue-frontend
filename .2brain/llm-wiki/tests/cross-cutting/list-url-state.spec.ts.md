@@ -1,32 +1,33 @@
 ---
 source: tests/cross-cutting/list-url-state.spec.ts
-source_sha256: fab7afb659b6bab21fe974079ebbefa096904cadb43a9d1be88089c2ece5a2ca
-context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
-generated_at: 2026-12-14T08:39:57.058986+00:00
+generated_at: 2026-12-19T04:34:18.125731+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/list-url-state.spec.ts
 
 ## Purpose
-A Vitest architecture test that enforces one rule: every module component that mounts `<ListPagination` must call `useListUrlState`, so filters and page number live in the URL (bookmarkable, reloadable, shareable). A page may opt out only by being listed in `NO_URL_STATE` with a reason.
+A Vitest architecture test that enforces one rule: every module component that mounts `<ListPagination` must call `useListUrlState`, so filters and page live in the URL (bookmarkable, reloadable, shareable). Pages with nothing to keep in the URL must be listed in an allowlist with a reason.
 
 ## Key elements
-- `REPO_ROOT`: repo root, resolved two levels above this file.
-- `sourceFiles()`: recursively lists every `.vue`/`.ts` file under `src`, relative to the repo root, excluding any path with a `tests` directory segment.
-- `sourceOf(file)`: reads a repo-relative file as UTF-8 text.
-- `NO_URL_STATE`: read-only map of exempt file paths to the reason each keeps no URL state. It currently holds three entries, each under `src/modules/`:
-  - a profile consultations panel in the `observability` module: a panel, not a list page.
-  - a locales dictionary view in the `locales` module: a client-side filter over an in-memory board.
-  - a webhook deliveries filter form in the `webhooks` module: only the filter form; the page that mounts it owns the URL state.
-- `pagedFiles()`: the population of the rule. It selects `.vue` files under `src/modules/` whose source contains `<ListPagination`.
-- Test `finds the paged lists it means to check`: a canary asserting `pagedFiles()` has at least `max(1, floor(enabledModules.length / 3))` entries. It guards against a renamed pager leaving the sweep empty and passing.
-- Test `has every paged list call useListUrlState, or say why not`: asserts that no paged file lacks the text `useListUrlState(` unless it is in `NO_URL_STATE`.
+- `REPO_ROOT`: the repo root, resolved two levels above this file.
+- `sourceFiles()`: recursively lists `.vue` and `.ts` files under `src`, repo-relative. It excludes any path with a `tests` segment.
+- `sourceOf(file)`: reads a repo-relative file as UTF-8.
+- `NO_URL_STATE`: a record mapping exempt file paths to the reason each is exempt. It currently has three entries, all under `src/modules/`:
+  - `observability/components/ProfileConsultations.vue`: a panel inside the profile, not a list page.
+  - `locales/views/LocalesDictionary.vue`: a client-side filter over an in-memory board.
+  - `webhooks/components/WebhookDeliveriesFilters.vue`: the filter form only. The page that mounts it, `WebhookDeliveries.vue`, owns the URL state.
+- `pagedFiles()`: the population of the rule. It selects `.vue` files under `src/modules/` whose text includes `<ListPagination`.
+- Test "finds the paged lists it means to check": a canary. It requires `pagedFiles().length` to be at least `max(1, floor(enabledModules.length / 3))`, so a renamed pager can't leave the sweep empty and passing. `enabledModules` is imported from `@/modules`.
+- Test "has every paged list call `useListUrlState`, or say why not": expects no paged file to lack the string `useListUrlState(` unless it is in `NO_URL_STATE`.
 
 ## Relationships
-It imports `enabledModules` from `@/modules` to scale the canary's minimum count to the modules in the current build. It has no dependency-graph neighbors. It reads source files from disk by path and string matching, and does not import `useListUrlState` or `ListPagination`.
+- Imports `enabledModules` from `@/modules` to scale the canary's minimum count to the modules in the current build.
+- It is a source-scanning test. It reads files from disk and does not import the components it checks.
+- The listed graph neighbor, `tests/unit/scripts/mutation/ci/waves.spec.ts`, is not referenced in this file's content.
 
 ## Notes
-- The check is textual: it looks for the substrings `<ListPagination` and `useListUrlState(`. A renamed component or composable would silently change what is matched, which is what the canary partly guards against.
-- A file mentioning `useListUrlState(` anywhere, even in a comment, passes.
-- To exempt a new page, add it to `NO_URL_STATE` with a reason.
+- The check is textual: it looks for the substrings `<ListPagination` and `useListUrlState(`. It does not verify that the composable is used correctly.
+- To exempt a page, add it to `NO_URL_STATE` with a reason. Don't skip the check.
+- The canary floor is deliberately low (one third of enabled modules), so a build with fewer modules is held to a smaller minimum, not to none.
+- The `NO_URL_STATE` paths are hard-coded strings and are not checked against the filesystem. An entry for a file that doesn't exist is silently ignored.

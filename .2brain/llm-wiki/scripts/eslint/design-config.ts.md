@@ -1,35 +1,35 @@
 ---
 source: scripts/eslint/design-config.ts
 source_sha256: 0e725e4caf8974dcd3781e4d1adf71ca59377f7ab689664eec5119c9dce8dd69
-context_sha256: 946c9db15a82d7921cad86c69f52515a118d526d182f818bdd2626a2d7c0b8a9
-generated_at: 2026-12-14T07:52:10.004011+00:00
+context_sha256: 0537fcf77bd6f80e50d9f7629b2ac5a5c3973bd21c84bfa0f3cb7596f558fcf2
+generated_at: 2026-12-19T04:25:03.825550+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/eslint/design-config.ts
 
 ## Purpose
-Builds the Tailwind half of the repo's design lint as ESLint flat-config blocks for `eslint.config.ts`, using `eslint-plugin-better-tailwindcss`. Tokens are read live from the Tailwind `@theme` in `src/styles/main.css`, so a newly added token is valid at once and the canonicaliser can rewrite an equal arbitrary value into it. Severities and other knobs come from `scripts/design-policy.ts`.
+Builds the Tailwind half of the project's design lint as ESLint flat-config blocks for `eslint.config.ts`. It uses `eslint-plugin-better-tailwindcss` and reads the Tailwind `@theme` in `src/styles/main.css` live. A token added there is a valid class immediately, and the canonicaliser rewrites an equal arbitrary value into it. Severities and the root font size come from `scripts/design-policy.ts`.
 
 ## Key elements
-- `designLintConfig()` is the only export. It returns an array of flat-config blocks:
-  - **Main block**: applies to `src/**/*.{ts,vue}`, excluding `src/**/tests/**` and `src/**/*.spec.ts`. It registers the plugin and sets plugin settings: `entryPoint` and `rootFontSize` from the policy, `detectComponentClasses: true`, and selectors. It enables these rules at policy-defined severities: `enforce-canonical-classes`, `no-conflicting-classes`, `no-deprecated-classes`, `no-duplicate-classes`, `no-restricted-classes` and `no-unknown-classes`.
-  - **Per-file blocks**: one for each SFC that has scoped stylesheet classes. Each overrides `no-unknown-classes` for that file only.
-- `CLASS_MAP_SELECTOR` is a selector for variables named `.*CLASSES`. It matches their strings and object values. It lets the plugin see class maps hoisted to top-level `const NAME_CLASSES = {…} as const`.
-- `CLASS_PROP_SELECTOR` is a selector for attributes named `.*(?:-class|Class)`, such as `rounded-class` or `roundedClass`. It matches string values. This lints classes passed through component props.
-- `REPO_ROOT` is `process.cwd()`. It is used instead of a `file:` URL because specs under jsdom have none.
-- `restrictedClasses` is built inside `designLintConfig()`. It is `DESIGN_POLICY.restrictedClasses` plus every `ambiguousUtilities` entry marked `restrict`, as `{ pattern, message }`. Each pattern has its leading `^` rewritten to `(?:^|:)` so a variant prefix such as `md:` still matches.
-- `unknownClassesRule(ignore)` is an internal helper. It returns the `[severity, { ignore }]` rule entry.
+- **`designLintConfig()`** is the only export. It returns an array of flat-config blocks:
+  - The first block covers `src/**/*.{ts,vue}` and excludes `src/**/tests/**` and `src/**/*.spec.ts`. It registers the plugin and sets the plugin settings: `entryPoint`, `rootFontSize`, `detectComponentClasses: true`, and the selectors. It enables these rules at the policy's severities: `enforce-canonical-classes`, `no-conflicting-classes`, `no-deprecated-classes`, `no-duplicate-classes`, `no-restricted-classes` and `no-unknown-classes`.
+  - It then adds one extra block per scoped-stylesheet file (from `stylesheets.scopedByFile`). That block overrides only `no-unknown-classes`.
+- **`CLASS_MAP_SELECTOR`** makes the plugin read every string and object value in a variable whose name matches `.*CLASSES`. This covers class maps hoisted to `const NAME_CLASSES = {…} as const`, which the plugin can't see inside `computed(() => ({…})[key])`.
+- **`CLASS_PROP_SELECTOR`** makes the plugin read string attributes named `*-class` or `*Class` (e.g. `rounded-class`, `roundedClass`). Without it, classes passed through props would go unlinted.
+- **`REPO_ROOT`** is `process.cwd()`. ESLint runs from the repo root, and a jsdom spec has no `file:` URL to derive it from.
+- **Restricted classes** are built from `DESIGN_POLICY.restrictedClasses` plus each `ambiguousUtilities` entry marked `restrict`. For the latter, the leading `^` of the policy pattern is rewritten to `(?:^|:)` so a variant prefix such as `md:` still matches.
+- **Global ignore list** for `no-unknown-classes` is `ignorePatterns(stylesheets.global)` plus `DESIGN_POLICY.vuetifyOwnedClasses`.
 
 ## Relationships
-- `eslint.config.ts` calls `designLintConfig()` and includes the returned blocks in the flat config.
-- `scripts/design-policy.ts` supplies `DESIGN_POLICY` (severities, `tailwindEntryPoint`, `rootFontSize`, `vuetifyOwnedClasses`, `restrictedClasses`, `ambiguousUtilities`) and the `DesignSeverity` type.
-- `scripts/eslint/stylesheet-classes.ts` supplies `readStylesheetClasses(REPO_ROOT)`, which returns `global` and `scopedByFile` classes, and `ignorePatterns()`, which turns class sets into ignore patterns.
-- `tests/unit/scripts/design-lint-config.spec.ts` is the unit spec for this config.
+- `scripts/design-policy.ts` supplies `DESIGN_POLICY` (severities, `tailwindEntryPoint`, `rootFontSize`, `restrictedClasses`, `ambiguousUtilities`, `vuetifyOwnedClasses`) and the `DesignSeverity` type.
+- `scripts/eslint/stylesheet-classes.ts` supplies `readStylesheetClasses(REPO_ROOT)`, which returns `global` and `scopedByFile` classes, and `ignorePatterns`, which converts classes to ignore patterns.
+- `eslint.config.ts` is the consumer. It calls `designLintConfig()` and spreads the result into the flat config.
+- `tests/unit/scripts/design-lint-config.spec.ts` and `tests/unit/scripts/mutation/ci/waves.spec.ts` are related through the dependency graph. The file shows no direct interaction with either.
 
 ## Notes
-- The stylesheet classes are read each time `designLintConfig()` runs, not cached at module load.
-- ESLint rule options replace rather than merge, so each scoped block repeats the full global ignore list and appends its own scoped patterns.
-- Stylistic rules are deliberately not enabled (class order, line wrapping, variable syntax). They are formatting, not design, and would reflow the whole tree.
-- Test files are excluded because they hold fixtures, not styling.
-- Restricted patterns are matched first-match-wins, so the policy's `restrictedClasses` take precedence over the ambiguous-utility entries.
+- Stylistic rules are deliberately off (class order, line wrapping, variable syntax). They are formatting rather than design, and enabling them would reflow the whole tree.
+- A scoped stylesheet class is ignored only in its own SFC's block, because its CSS reaches nowhere else.
+- ESLint rule options replace rather than merge, so each scoped block repeats the whole global ignore list.
+- The stylesheets are read on every call, so the config is not cached.
+- The plugin's `restrict` entries are `{ pattern, message }` objects, and the first match wins.

@@ -1,32 +1,27 @@
 ---
 source: src/infrastructure/utils/images.ts
-generated_at: 2026-12-15T05:20:05.392724+00:00
+generated_at: 2026-12-19T04:31:37.343515+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/utils/images.ts
 
 ## Purpose
-Turns the image paths the API stores into URLs a browser can fetch, and supplies a bundled stand-in for records with no image. The API returns server-relative paths such as `/images/<hash>.png`. Passed to `<img src>` unchanged, these resolve against the frontend's origin, so images 404 whenever `VITE_API_URL` points at a different host and there is no dev proxy.
+Turns the image paths the API stores (`imageUrl`, `thumbnailUrl`) into URLs a browser can fetch, and supplies a bundled placeholder for records with no image. The API returns paths relative to the API host (e.g. `/images/<hash>.png`). If these go straight into `<img src>`, the browser resolves them against the frontend's origin and the image 404s when the API runs on a different host.
 
 ## Key elements
-- **`resolveImageUrl(source?: string | null): string | undefined`**
-  - Returns `undefined` for empty input. This tells the caller to show the placeholder.
-  - Returns self-contained sources unchanged.
-  - Self-contained means an absolute URL such as `https:`, a scheme-relative `//host`, or `blob:`/`data:` upload previews.
-  - Otherwise it prefixes the path with the API origin, with trailing slashes trimmed from the origin and leading slashes trimmed from the path.
-  - It works for any field (`imageUrl`, `thumbnailUrl`), since it does not check which field the value came from.
-- **`placeholderImageUrl(): string`**
-  - Returns the constant `/images/no-image-placeholder.svg`, a same-origin URL for the bundled asset `public/images/no-image-placeholder.svg`.
-  - It is a single function so the stand-in can be changed in one place.
-- **`isSelfContained`** (private)
-  - A regex test for a scheme (`[a-z][\d+.a-z-]*:`) or a leading `//`.
+- **`resolveImageUrl(source?: string | null): string | undefined`**: returns an absolute URL for `<img src>`.
+  - It returns `undefined` for empty or missing input. That tells the caller to show the placeholder.
+  - It returns the input unchanged if it is already self-contained: it has a scheme (`https:`, `blob:`, `data:`) or is scheme-relative (`//cdn…`). This check is the private `isSelfContained` regex.
+  - Otherwise it joins the path onto the axios instance's `defaults.baseURL`. It strips trailing slashes from the base and leading slashes from the path.
+  - If there is no base URL, it returns the path with a leading `/` ensured. This avoids a `//` prefix, which browsers read as a scheme-relative host.
+- **`placeholderImageUrl(): string`**: returns the constant `/images/no-image-placeholder.svg`. This URL is served from the bundled asset `public/images/no-image-placeholder.svg`, so it needs no network fetch, and it scales to whatever box `LazyImage` reserves. Having one function means the stand-in can be changed in one place.
 
 ## Relationships
-- The graph lists no neighbors for this file.
-- In the source, it imports `instance` (the axios client) from `@/infrastructure/http/client.ts` and reads `instance.defaults.baseURL` on each call to get the API origin.
+- No graph neighbors are listed for this file. In the code, it imports the shared axios `instance` from the HTTP client module and reads only its `defaults.baseURL`.
+- The file's docs mention `LazyImage` as the consumer of the placeholder's sizing, and "six templates" that use the placeholder.
 
 ## Notes
-- The origin comes from the axios instance, not `import.meta.env`. This means it follows runtime overrides such as the e2e shard runner's `__APP_CONFIG`, which a build-time env read cannot see.
-- If `baseURL` is empty, because the app is deployed behind one origin, the path is returned as-is with a leading `/` added if missing. This avoids producing a `//` prefix, which browsers read as a scheme-relative host.
-- The placeholder is bundled rather than fetched from a third party. This avoids a network dependency and gives tests nothing to intercept. Being a vector, it scales to the box `LazyImage` reserves.
+- The API origin comes from the axios instance, not `import.meta.env`. It therefore follows the client's runtime configuration, including the e2e shard runner's `__APP_CONFIG` override, which a build-time env read cannot see.
+- `resolveImageUrl` ignores which field the path came from. It works for both `imageUrl` and `thumbnailUrl`.
+- `baseURL` is read on every call, not cached.

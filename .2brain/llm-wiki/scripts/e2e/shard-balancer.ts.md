@@ -1,35 +1,34 @@
 ---
 source: scripts/e2e/shard-balancer.ts
 source_sha256: 94af62d6d2ced190a82c970b03bf4424e42cf5861d31f18029863e8783cdf7ae
-context_sha256: 00e90b18b5a8bffc6e12292954db5fa51baa5718425e34c4b3fcaf1bae6eae77
-generated_at: 2026-12-14T07:49:30.274520+00:00
+context_sha256: 4c36528be070c81dcb66609bdbd31e0e4c3e92fdf1c45b2583f4bf21fd75df70
+generated_at: 2026-12-19T04:24:31.541001+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/e2e/shard-balancer.ts
 
 ## Purpose
-The pure, unit-testable half of `run-shards.ts`: a table of measured per-spec durations and an LPT (longest-processing-time) bin-packing routine that assigns e2e spec files to shards. It is separated from the process orchestration so the balancing logic can be tested directly.
+The pure, unit-testable half of `run-shards.ts`. It holds the measured-duration table and the LPT (longest-processing-time) bin-packing that assigns e2e spec files to shards. Process orchestration stays in `run-shards.ts`. This file has only the balancing logic, so tests can exercise it directly.
 
 ## Key elements
-- `Spec` — a spec file (`file`, `key`) as built from the glob.
-- `WeightedSpec` — a spec with its resolved `weight`.
+- `Spec` — a spec file (`file`, `key`), as `run-shards.ts` builds it from the glob.
+- `WeightedSpec` — a spec with a resolved numeric `weight`.
 - `Shard` — one shard's assignment: `files` and summed `load`.
-- `SECONDS` — measured seconds per spec key (uploads, profile, auth, a11y, resilience, locale, registration, password-reset), taken from a 2026-08-14 `npm run test:e2e` run (12m54s total).
-- `weighSpecs(specs, durations)` — resolves each spec's weight from `durations`, using the mean of the known durations for unknown keys. Returns the specs sorted heaviest first.
-- `balanceShards(weighted, shardCount)` — LPT packing. Each spec, in the given order, goes to the shard with the lowest current load. Returns one `Shard` per shard, in order.
+- `SECONDS` — measured seconds per spec key (`uploads`, `profile`, `auth`, `a11y`, `resilience`, `locale`, `registration`, `password-reset`). It comes from the 2026-08-14 `npm run test:e2e` run, which took 12m54s in total.
+- `weighSpecs(specs, durations)` — looks up each spec's weight by `key`. A key missing from `durations` gets the mean of the known durations. Returns the specs sorted heaviest first.
+- `balanceShards(weighted, shardCount)` — LPT packing. Each spec, in the order given, goes to the shard with the lowest current load. Returns `shardCount` shards in order. If there are more shards than specs, the extra shards are empty and no error is raised.
 
 ## Relationships
-- `scripts/e2e/run-shards.ts` — the consumer. It builds the `Spec` list and calls `weighSpecs`/`balanceShards`. The header comment describes this file as the pure half of it.
-- `tests/unit/scripts/e2e/shard-balancer.spec.ts` — unit tests for this module.
-- `scripts/e2e/spec-durations.ts` and `scripts/e2e/live-shard.ts` are graph neighbors. Nothing in this file imports them or refers to them, so no interaction is visible here.
-- `tests/unit/scripts/e2e/spec-durations.spec.ts` is likewise a neighbor with no visible interaction.
+- `run-shards.ts` builds the `Spec` list and calls these functions to get the shard assignments.
+- `spec-durations.ts` is related in the dependency graph, and it has its own spec (`spec-durations.spec.ts`). Nothing in this file shows how the two interact.
+- `live-shard.ts` is a graph neighbor. This file shows no direct interaction with it.
+- `tests/unit/scripts/e2e/shard-balancer.spec.ts` unit-tests this module.
+- `tests/unit/scripts/mutation/ci/waves.spec.ts` is also a graph neighbor. This file shows no direct interaction with it.
 
 ## Notes
-- `balanceShards` does not sort. It expects input already sorted heaviest first, which `weighSpecs` provides.
-- Durations only need to be roughly right, and they are refreshed by hand from a run's summary table when the balance drifts.
-- Because a missing key is scheduled at the mean, a new spec is neither treated as free nor as a shard hog.
-- A `shardCount` larger than the number of specs leaves the extra shards empty rather than throwing.
-- Ties go to the earliest shard, since the scan only replaces `lightest` on a strictly smaller load.
-- `weighSpecs` divides by `known.length`, so an empty `durations` object gives a `NaN` mean. This only matters for keys that are also missing from it.
-- `toSorted` is used, so the input array is not mutated.
+- `balanceShards` does not sort. It assumes its input is already sorted heaviest first, for example by `weighSpecs`.
+- `SECONDS` only needs to be roughly right, because LPT tolerates error. Refresh it from a run's summary table when the balance drifts.
+- `weighSpecs` divides by the number of known durations. An empty `durations` map would make the mean `NaN`.
+- `balanceShards` breaks ties toward the earliest shard, because it only replaces the current choice on a strictly smaller load.
+- The header says this follows the shape of `scripts/mutation/baseline.ts`, which keeps the ratchet's pure logic separate.

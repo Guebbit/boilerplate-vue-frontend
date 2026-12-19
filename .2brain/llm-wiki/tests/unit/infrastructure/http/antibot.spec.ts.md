@@ -1,30 +1,30 @@
 ---
 source: tests/unit/infrastructure/http/antibot.spec.ts
-generated_at: 2026-12-15T05:31:18.212703+00:00
+generated_at: 2026-12-19T04:39:37.090675+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/antibot.spec.ts
 
 ## Purpose
-Vitest unit tests for the antibot helpers in `src/infrastructure/http/antibot.ts`. They cover `withAntibotToken`, the header merge that every gated form's submit goes through. They also cover `isAntibotVerificationFailed`, the retry signal that login and payment read off a 401.
+Vitest unit tests for the antibot helpers in `src/infrastructure/http/antibot.ts`. They cover `withAntibotToken`, the header merge that every gated form submit goes through. They also cover `isAntibotVerificationFailed`, the check login and payment use on a 401 to decide whether to retry.
 
 ## Key elements
-- **`onUploadProgress`**: a no-op function used as a stand-in for a real per-call option, such as the one `signup` attaches.
-- **`describe('withAntibotToken')`**: five cases.
-  - With no token, the options object is returned unchanged. The test checks this by identity (`toBe`).
+- **`withAntibotToken` suite**
+  - With no token, the options object comes back as the same reference (`toBe`).
   - With no token and no options, the result is `undefined`.
-  - With a token, the result is `{ headers: { 'antibot-challenge-token': token } }`.
-  - The caller's other headers, such as `X-Custom`, are kept next to the new header.
-  - Non-header options, such as `onUploadProgress`, are preserved by reference alongside the header.
-- **`describe('isAntibotVerificationFailed')`**: three cases.
+  - With a token, the result is `{ headers: { 'antibot-challenge-token': <token> } }`.
+  - Headers the caller already set (e.g. `X-Custom`) are kept next to the antibot header.
+  - Other options, such as `onUploadProgress`, are kept alongside the new header.
+- **`isAntibotVerificationFailed` suite**
   - It returns `true` only for `{ errors: [{ code: 'ANTIBOT_VERIFICATION_FAILED' }] }`.
-  - It returns `false` for a different code (`REAUTH_REQUIRED`).
-  - It returns `false` for `undefined` and for a plain `Error`.
+  - It returns `false` for other structured error codes (e.g. `REAUTH_REQUIRED`).
+  - It returns `false` for `undefined` or a plain `Error`.
+- **`onUploadProgress`**: a no-op function used as a stand-in for a real per-call option, such as the one `signup` attaches.
 
 ## Relationships
-This file has no graph neighbors. It imports the helpers under test from `@/infrastructure/http/antibot.ts` (the `@/` alias). The comments say the helpers are used by gated form submits (signup, login, payment), but those callers are not exercised here.
+This file has no graph neighbors. Its only import is `withAntibotToken` and `isAntibotVerificationFailed` from the module under test, `src/infrastructure/http/antibot.ts` (imported through the `@/` alias).
 
 ## Notes
-- The header name is `antibot-challenge-token`. The refusal code is `ANTIBOT_VERIFICATION_FAILED`.
-- The tests only assert on the shape of the `errors` array and its `code`. They don't use real HTTP or Axios error objects.
+- The header name the tests expect is `antibot-challenge-token`. The failure code they expect is `ANTIBOT_VERIFICATION_FAILED`.
+- The unchanged-options test asserts reference identity, not just deep equality.

@@ -1,44 +1,39 @@
 ---
 source: scripts/lighthouse/collect.ts
-source_sha256: 69e52f57a5768baac03b7039560b5eb1427ef14bbd89f3ee4a7b6ab39af59998
+source_sha256: 9dbf4cd9529cd327fdb1cd43017294c6d086336cee6a7eb18eb42fd11b1e573a
 context_sha256: f19ca19966e3e2a7178bfed9e385e47931eb86a4b5cd4517b2b7643bacda3b14
-generated_at: 2026-12-14T07:55:15.268818+00:00
+generated_at: 2026-12-19T04:25:43.612271+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/lighthouse/collect.ts
 
 ## Purpose
-The I/O half of the Lighthouse runner. For each audit case it opens an isolated browser context, optionally signs in as a seeded persona through the real login form, runs the case's `prepare` hook, then runs Lighthouse N times and returns the reports. Each case gets its own context, so cookies from a signed-in case never leak into the next. Lighthouse 13 keeps cookies and storage across runs but clears the HTTP cache, so every run is a cold-cache load of a signed-in visitor.
+The I/O half of the Lighthouse runner. For each audit case it drives Chrome (via Puppeteer), optionally signs in as a seeded persona, runs the case's `prepare` step, then runs Lighthouse several times and returns the reports. Each case gets its own browser context, so cookies from a signed-in case never leak into the next one. Lighthouse 13 keeps cookies and storage across runs but clears the HTTP cache, so each run is a cold-cache load of a signed-in visitor.
 
 ## Key elements
-- `MeasuredRun` (exported interface): one run's output.
-  - `report` is the narrowed `Report` that `evaluate` reads.
-  - `lhr` is the full Lighthouse result, written as `run-<n>.json`.
-  - `html` is the HTML report.
-- `collectCase(audit, scenario, browser, runs)` (exported): the only entry point. It creates a browser context and a page, calls `measureCase`, and always closes the context in `finally`.
-- `measureCase`: looks up the persona's account in `scenario.accounts`. It throws if the case names a persona that the backend did not seed. It then signs in if there is an account, calls `audit.prepare(page, { origin, subjects })`, and measures `runs` times.
-- `signIn`: goes to `${appOrigin()}/en/login`, types the email and password, and calls `requestSubmit()` on the form. If the account has a `totpSecret`, it also answers the two-factor challenge. It then waits until the path no longer contains `/login`. Any failure is rethrown with the account email in the message, with the original error as `cause`.
-- `answerChallenge`: waits for `#two-factor-challenge-page`, generates a code with `loginTotpCodeFor(secret, backendOrigin())`, types it and clicks submit.
-- `measureOnce`: calls `lighthouse(url, lighthouseFlags(port), undefined, page)` on the already signed-in page. It throws if Lighthouse returns nothing, and takes the first HTML report if `report` is an array.
-- `toReport`: narrows the Lighthouse result to `finalDisplayedUrl`, `runtimeError`, audit score, display mode, numeric value and details, category scores and audit refs, and `benchmarkIndex`.
-- `sequentially`: runs async steps one after another.
+- **`MeasuredRun`** (exported interface): one measured run. It holds `report` (the narrowed `Report` that `evaluate` reads), `lhr` (the full Lighthouse result, written as `run-<n>.json`) and `html` (the HTML report).
+- **`collectCase(audit, scenario, browser, runs)`** (exported): the only entry point. It creates a fresh browser context and page, calls `measureCase`, and always closes the context afterwards. It returns `Promise<MeasuredRun[]>`.
+- **`measureCase`** (internal): looks up the persona's account in the scenario's accounts and throws if the backend didn't seed it. It then signs in if there is an account, calls the case's optional `prepare` step, and runs `measureOnce` `runs` times in sequence against `appOrigin()` plus the resolved route.
+- **`signIn`** (internal): fills the real `/en/login` form and submits it with `requestSubmit()`. If the account has a `totpSecret`, it calls `answerChallenge`. It then waits until the path no longer contains `/login`. Failures are rethrown with the account email in the message, plus a note when the two-factor challenge was involved.
+- **`answerChallenge`** (internal): waits for `#two-factor-challenge-page`, generates a code with `loginTotpCodeFor(secret, backendOrigin())`, types it, and submits the form with `requestSubmit()`.
+- **`measureOnce`** (internal): calls `lighthouse(url, lighthouseFlags(port), undefined, page)` on the already signed-in page. It throws if Lighthouse returns nothing, and takes the first HTML report if `report` is an array.
+- **`toReport`** (internal): narrows a Lighthouse `Result` to the fields `evaluate` uses. These are `finalDisplayedUrl`, `runtimeError`, per-audit `score`, `scoreDisplayMode`, `numericValue` and `details`, per-category `score` and `auditRefs`, and `environment.benchmarkIndex`.
+- **`sequentially`** (internal): runs an async step N times one after another, because Lighthouse runs must never overlap.
 
 ## Relationships
-- `../e2e/totp` provides `loginTotpCodeFor` for the staff two-factor step.
-- `../e2e/ports` provides `appOrigin()` and `backendOrigin()`.
-- `./chrome` provides the `AuditBrowser` type, the launched Chrome that `collectCase` receives.
-- `./settings` provides `lighthouseFlags(port)`.
-- `./route` provides `resolveRoute`, which turns the case's route into a path.
-- `./evaluate` provides the `Report` type that `toReport` produces.
-- `tests/support/lighthouse/case` provides the `LighthouseCase` type (`name`, `persona`, `route`, `prepare`).
-- `tests/support/scenario-description` provides the `ScenarioDescription` type, describing what the backend seeded.
-- `run.ts` is a graph neighbor. This file does not import it, but the `@module` doc calls this the "I/O half of the runner", which suggests `run.ts` consumes `collectCase`.
-- `src/infrastructure/utils/logger.ts` is a graph neighbor, but this file does not use it.
+- `scripts/lighthouse/chrome.ts`: supplies the `AuditBrowser` type. `collectCase` uses the launched browser to create contexts and its debugging port is passed to Lighthouse.
+- `scripts/lighthouse/evaluate.ts`: supplies the `Report` type that `toReport` produces.
+- `scripts/lighthouse/route.ts`: `resolveRoute` builds the URL path to measure.
+- `scripts/lighthouse/settings.ts`: `lighthouseFlags(port)` provides the Lighthouse flags.
+- `scripts/e2e/ports.ts`: `appOrigin()` and `backendOrigin()` give the frontend origin (login page, measured URLs) and the backend origin (TOTP code generation).
+- `scripts/e2e/totp.ts`: `loginTotpCodeFor` produces the two-factor code.
+- `tests/support/lighthouse/case.ts`: defines `LighthouseCase`, which describes a case (name, persona, route, optional `prepare`).
+- `tests/support/scenario-description.ts`: defines `ScenarioDescription`, which describes what the backend seeded (accounts and subjects).
+- `src/infrastructure/utils/logger.ts` is a graph neighbor, but this file doesn't import or use it. `scripts/lighthouse/run.ts` is likewise a neighbor, but nothing in this file shows how the two interact.
 
 ## Notes
-- Runs are strictly sequential, because Lighthouse runs must never overlap.
-- No Lighthouse config is passed, so Lighthouse's default mobile config is used with the flags layered on top.
-- `details` is cast to `{ items?: { url?: string }[] }`. This is safe only because just `network-requests` rows are read, and they carry a `url`.
-- `signIn` and `answerChallenge` mirror the Cypress support helpers `submitLoginForm` and `answerChallengePage`.
-- A refused two-factor code surfaces as a timeout in the wait for leaving `/login`, because the challenge page lives under that path.
+- The sign-in code mirrors `submitLoginForm`, `signIn` and `answerChallengePage` in the Cypress support. It submits via `form.requestSubmit()` rather than clicking, because the analytics consent banner can cover the button at the headless 800x600 viewport.
+- A refused two-factor code surfaces as a timeout in the `/login` path wait, because the challenge page lives under `/login`.
+- `toReport` casts `details` to `{ items?: { url?: string }[] }`. This is safe because only `network-requests` rows are read, and they carry a `url`.
+- Lighthouse is called with no config, so it uses its default (mobile) config with the flags layered on top.

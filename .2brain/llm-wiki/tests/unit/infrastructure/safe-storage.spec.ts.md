@@ -1,26 +1,25 @@
 ---
 source: tests/unit/infrastructure/safe-storage.spec.ts
-generated_at: 2026-12-15T05:34:41.540092+00:00
+generated_at: 2026-12-19T04:42:34.589980+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/safe-storage.spec.ts
 
 ## Purpose
-Vitest unit tests for `src/infrastructure/utils/safe-storage.ts`. They check that JSON can be saved to and read from Web Storage, and that damaged text or blocked storage gives "nothing saved" (`undefined`) instead of a thrown error.
+Vitest unit tests for `src/infrastructure/utils/safe-storage.ts`. They check that JSON values survive a round trip through Web Storage. They also check that damaged stored text and blocked or full storage give "nothing saved" (`undefined`) and never throw.
 
 ## Key elements
-- **`beforeEach`**: clears `localStorage` and `sessionStorage` before every test.
-- **Round trip**: `writeJson('session', ...)` followed by `readJson('session', ...)` returns the value. `readJson('local', ...)` for the same key returns `undefined`, so the two storage areas are separate.
-- **Undefined removes the key**: calling `writeJson('local', 'k')` with no value removes the key, so `localStorage.getItem('k')` is `null`.
-- **Damaged text**: `readJson` and `parseJsonSafe` both return `undefined` for invalid JSON such as `'{nope'`.
-- **Blocked storage**: `Storage.prototype.getItem` and `setItem` are mocked with `vi.spyOn` to throw (with the messages `'blocked'` and `'full'`). `readJson` still returns `undefined`, and `writeJson` does not throw.
-- **Prefix removal**: `removeByPrefix('session', 'draft:')` deletes `draft:1` and keeps `other`.
+- `beforeEach`: clears `localStorage` and `sessionStorage` so tests don't affect each other.
+- **Round-trip test**: `writeJson('session', 'k', {a:1})` reads back with `readJson('session', 'k')`. The same key read from the `'local'` area returns `undefined`, so the two areas are separate.
+- **Undefined-removal test**: calling `writeJson('local', 'k')` with no value removes the key. `localStorage.getItem('k')` is then empty.
+- **Damaged-text test**: `'{nope'` stored in `localStorage` makes `readJson` return `undefined`. `parseJsonSafe('{nope')` also returns `undefined`.
+- **Blocked-storage test**: `Storage.prototype.getItem` and `setItem` are mocked with `vi.spyOn` to throw. `readJson` returns `undefined`, and `writeJson` does not throw.
+- **Prefix-removal test**: `removeByPrefix('session', 'draft:')` deletes `draft:1` and keeps `other`.
 
 ## Relationships
-- It imports `parseJsonSafe`, `readJson`, `removeByPrefix` and `writeJson` from the safe-storage module (imported as `@/infrastructure/utils/safe-storage.ts`), which is the only module under test.
-- The dependency graph lists no neighbors for this file.
+It imports `parseJsonSafe`, `readJson`, `removeByPrefix` and `writeJson` from the `safe-storage.ts` module under test, and tests only that module. The graph lists no other neighbors.
 
 ## Notes
-- Storage areas are chosen with the string keys `'local'` and `'session'`.
-- The `vi.spyOn` mocks in the blocked-storage test are never restored in this file. No `restoreAllMocks` call or Vitest restore config is visible here. Whether the mocks leak into the later "removes only keys with the prefix" test depends on the project's Vitest settings.
+- Storage areas are named by the strings `'local'` and `'session'`.
+- The `vi.spyOn` mocks are never restored in this file. The file has no `vi.restoreAllMocks()` call, so whether they persist depends on the Vitest config (for example `restoreMocks`). The blocked-storage test is the last one that relies on `getItem` and `setItem`. The prefix test after it uses `sessionStorage.setItem` and `getItem`, and it would only pass if the mocks are restored somewhere.

@@ -1,22 +1,25 @@
 ---
 source: tests/unit/infrastructure/http/passive.spec.ts
-generated_at: 2026-12-15T05:33:17.322565+00:00
+source_sha256: ea55881159f362be566d238212396153e82656c994b763f98a29e2350e782e65
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-19T04:41:40.805834+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/passive.spec.ts
 
 ## Purpose
-Unit tests for `asPassive`, the helper that merges a passive-session header into request configs. Every self-made read (refresh, abilities, notifications sync) goes through it so the server does not count the request as the person acting.
+Unit tests for `asPassive`, the helper that merges a `Session-Passive: true` header into a request config. Every self-made read (refresh, abilities, notifications sync) goes through it, so the server does not count the request as the person acting.
 
 ## Key elements
-- `describe('asPassive')`: the only suite, with two cases.
-- **Empty config case**: `asPassive()` with no argument returns `{ headers: { 'Session-Passive': 'true' } }`.
-- **Merge case**: given `{ timeout: 5, headers: { 'X-Other': '1' } }`, the result keeps `timeout` and the existing `X-Other` header and adds `'Session-Passive': 'true'`.
+- `describe('asPassive')`: the only test suite in the file.
+- Test "adds the header to an empty config": `asPassive()` with no argument returns `{ headers: { 'Session-Passive': 'true' } }`.
+- Test "keeps what the caller already set, headers included": given `{ timeout: 5, headers: { 'X-Other': '1' } }`, the result keeps `timeout` and `X-Other` and adds `Session-Passive: 'true'`.
 
 ## Relationships
-- This file has no graph neighbors. It imports `asPassive` from `@/infrastructure/http/passive.ts` (the module under test) and `describe`, `expect` and `it` from `vitest`, but neither is tracked as a dependency-graph link.
+- It has no graph neighbors; it is a standalone spec file.
+- It imports the module under test (`asPassive`) and the `describe`, `expect` and `it` helpers from `vitest`. Neither is a tracked neighbor in the dependency graph.
 
 ## Notes
 - The header value is the string `'true'`, not a boolean.
-- The tests only cover the empty config and a config with other options plus headers. They don't cover what happens if the caller already set `Session-Passive`.
+- The tests show that `asPassive`'s argument is optional and that it merges instead of replacing existing config and headers.

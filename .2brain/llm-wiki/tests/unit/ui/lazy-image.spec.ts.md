@@ -1,48 +1,48 @@
 ---
 source: tests/unit/ui/lazy-image.spec.ts
-generated_at: 2026-12-15T05:41:55.092503+00:00
+generated_at: 2026-12-19T04:48:56.137307+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/lazy-image.spec.ts
 
 ## Purpose
-Vitest unit spec for the `LazyImage.vue` molecule. It pins the behaviors that are invisible until they break: which picture is shown, what `alt` text is announced, how the image loads, and how the optional thumbnail tier behaves. These checks live here instead of in the visual suite.
+Unit tests for the `LazyImage.vue` molecule (`src/ui/molecules/LazyImage.vue`), which every stored picture in the app goes through. The file pins down behaviors that are invisible until they break: when the placeholder is shown, what `alt` text is announced, and how failure state resets. It also asserts the lazy-loading attribute. These are tested here rather than left to the visual suite.
 
 ## Key elements
-- **`beforeAll(() => loadLocale('en'))`**: loads the English dictionary. Without it the component would render the raw key `image.placeholder-alt`, and a comparison against that key would pass trivially.
-- **`PLACEHOLDER_ALT`**: read from the English locale JSON (`image['placeholder-alt']`) instead of hard-coded.
-- **`mountImage(props)`**: mounts `LazyImage` with a default `alt` of `'Photo of Blue Widget'` and the `vuetify` and `i18n` plugins.
-- **`mainImage(wrapper)`**: the last `img`, which is the full-image layer.
-- **`thumbnailImage(wrapper)`**: finds `[data-test="lazy-image-thumbnail"]`.
-- **Test groups**:
-  - *which picture is shown*:
-    - `src` is resolved against the HTTP client's base URL.
-    - `undefined`, `null` and `''` all give the placeholder image (`/images/no-image-placeholder.svg`) and `data-placeholder="true"`.
-    - The placeholder appears only after an `error` event.
-    - Failure state resets when `src` changes.
-  - *what it announces*:
-    - The caller's `alt` is used for a real image.
-    - The localized placeholder alt is used for the stand-in.
-    - An explicit `alt=""` stays empty, placeholder included.
-  - *how it loads*:
-    - `loading` is `lazy` by default and `eager` with `eager: true`.
-    - `width` and `height` set an inline width and `aspect-ratio`.
-    - `max-width: 100%` is always applied.
-    - `fill` gives `width: 100%` with no pixel width.
-    - `roundedClass` is applied as a class.
-    - Exactly one `img` is rendered when there is no thumbnail.
-  - *the thumbnail tier*:
-    - The thumbnail renders alongside the full image, resolved against the API origin.
-    - It has `alt=""` and `aria-hidden="true"`.
-    - It is independent of `src`: no `thumbnailSrc` means no thumbnail.
-    - It is removed once the full image fails.
+- **`beforeAll(() => loadLocale('en'))`**: loads the English dictionary. Without it, `t('image.placeholder-alt')` returns the key itself, and a test comparing the component output to the key would pass while proving nothing.
+- **`PLACEHOLDER_ALT`**: the expected placeholder alt text, read from the English locale JSON (`image['placeholder-alt']`) instead of hard-coded.
+- **`mountImage(props)`**: mounts `LazyImage` with Vuetify and i18n plugins and a default `alt` of `'Photo of Blue Widget'`.
+- **`mainImage(wrapper)`**: the last `img` in the wrapper, which is the full-image layer.
+- **`thumbnailImage(wrapper)`**: finds `[data-test="lazy-image-thumbnail"]`, the blurred first-paint layer.
+
+Test groups:
+- **Which picture is shown**
+  - A `src` is resolved against the HTTP client's base URL.
+  - `undefined`, `null` and `''` all show the no-image placeholder SVG (`/images/no-image-placeholder.svg`) and set `data-placeholder="true"`.
+  - The placeholder appears only after an `error` event, so a slow image is not pre-empted.
+  - Changing `src` after a failure clears the failed state, which matters for `v-for` rows that reuse one component instance.
+- **What it announces**
+  - The caller's `alt` is used for a real image.
+  - The placeholder alt from the dictionary is used when a stand-in is shown.
+  - An explicit `alt=""` stays empty, placeholder included (the navigation avatar case).
+- **How it loads**
+  - The default is `loading="lazy"`, and `eager` gives `loading="eager"`.
+  - `width` and `height` reserve space through an inline `width` and `aspect-ratio`.
+  - `max-width: 100%` is always set.
+  - `fill` gives `width: 100%` and no pixel width.
+  - `roundedClass` is applied as a class.
+  - With no thumbnail, only one `img` is rendered.
+- **The thumbnail tier**
+  - `thumbnailSrc` renders a second `img` resolved against the API origin.
+  - The thumbnail has `alt=""` and `aria-hidden="true"`.
+  - It is independent of `src`: nothing derives one from the other.
+  - It is removed once the full image errors.
 
 ## Relationships
-- The dependency graph lists no neighbors for this file. It is a standalone spec that imports the component under test, the Vuetify and i18n setup, the HTTP client instance (for the expected base URL) and the English locale JSON.
+The file has no graph neighbors, so there are no recorded dependency-graph interactions. It imports the component under test, the Vuetify plugin, the i18n setup (`i18n`, `loadLocale`) and the HTTP client, whose base URL is used to build the expected image URLs.
 
 ## Notes
-- A failed image must not be replaced by the placeholder until the `error` event fires, so a slow image is never pre-empted.
-- `alt=""` marks an image as decorative and has to stay empty in every tier. The navigation avatar relies on this because its button already carries the accessible name.
-- Failure state is per-URL, not per-instance. This matters when a `v-for` recycles one component across many rows.
-- The thumbnail is never derived from `src`. A remote image, or an upload whose digest job hasn't finished, simply has no `thumbnailSrc`.
+- The tests use no mocks, only the real plugins and the real English dictionary.
+- Failure is simulated by triggering `error` on the main image.
+- The `alt=""` case means "decorative" and must stay decorative in the placeholder tier too.

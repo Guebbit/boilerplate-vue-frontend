@@ -1,26 +1,28 @@
 ---
 source: tests/unit/app/home-page.spec.ts
-generated_at: 2026-12-15T05:28:41.169396+00:00
+generated_at: 2026-12-19T04:37:50.917779+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/home-page.spec.ts
 
 ## Purpose
-Unit tests for `Home.vue`, the home page. The page is an empty shell. It renders whatever modules contribute to the `home` slot and adds nothing of its own, except the development panel after the contributions when running in development.
+Unit tests for `Home.vue`, which is an empty shell. It renders whatever modules contribute to the `home` slot. In development it also renders the development panel after those contributions.
 
 ## Key elements
-- **`vi.mock('@/app/dev/DevelopmentPanel.vue')`**: replaces the real panel with a stub, `<section data-test="dev-panel">`. The panel's own behavior is covered in `tests/unit/app/development-panel.spec.ts`.
-- **`mountHome(slots)`**: mounts `Home` with a `Slots` object provided under `SLOTS_KEY`. It defaults to `{}`.
-- **`afterEach`**: calls `vi.unstubAllEnvs()` to reset the `DEV` stub between tests.
-- **Test: no contributions**: with `DEV` false, `#home-page` exists, its text is empty, and no dev panel is rendered. It awaits `flushPromises()` first, because the panel would load asynchronously.
-- **Test: development panel**: with `DEV` true and a `home` contribution, the children of `#home-page` are `['landing', 'dev-panel']` in that order, so the panel comes after the contributions.
-- **Test: slot contributions**: with `DEV` false, a component contributed to `home` renders inside `#home-page`.
+- `vi.mock` of the `DevelopmentPanel.vue` module: replaces the panel with a stub `<section data-test="dev-panel">`. The panel's own behavior is tested in `tests/unit/app/development-panel.spec.ts`.
+- `afterEach`: calls `vi.unstubAllEnvs()` so `DEV` stubs don't leak between tests.
+- `mountHome(slots = {})`: mounts `Home` and provides the slots object under `SLOTS_KEY` (from `@/kernel/slots`).
+- Tests in `describe('Home')`:
+  - **No contributions, `DEV` false**: `#home-page` exists and has empty text, and there is no dev panel. The test calls `flushPromises()` first, because the panel would load asynchronously.
+  - **`DEV` true with a `home` contribution**: the children of `#home-page` are `['landing', 'dev-panel']`, in that order (panel after contributions).
+  - **`DEV` false with a `home` contribution**: the contributed `<p data-test="landing">` renders inside `#home-page`.
 
 ## Relationships
-This file has no graph neighbors. It is a standalone spec and is not linked to other files through the dependency graph. The only other spec it mentions is `tests/unit/app/development-panel.spec.ts`, which it names in a comment as the place where the panel's own contents are tested.
+- No graph neighbors. The file imports `Home.vue` (under `@/app/views/`) as the component under test, and uses `SLOTS_KEY` and the `Slots` type from `@/kernel/slots` to inject contributions through Vue's `provide`.
+- It mocks the `DevelopmentPanel.vue` module (under `@/app/dev/`).
 
 ## Notes
 - The dev panel is toggled with `vi.stubEnv('DEV', ...)`.
-- The tests that check for the panel call `flushPromises()` before asserting, because the panel loads asynchronously.
-- Contributions are inline components defined with a `template`, and the tests find them through `data-test` attributes.
+- The panel is loaded asynchronously, so tests that assert on it, or on its absence, must `await flushPromises()`.
+- Contributions are inline component definitions with a `template` string, for example `{ template: '<p data-test="landing">landing</p>' }`.

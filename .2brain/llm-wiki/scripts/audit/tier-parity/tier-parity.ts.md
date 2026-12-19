@@ -1,46 +1,41 @@
 ---
 source: scripts/audit/tier-parity/tier-parity.ts
 source_sha256: 7d870e08f32940c6a68456215e6cf2e7cf051ed37d29b23274b483f18b7ef081
-context_sha256: aa536d5a367a2b4317e23fe080b1c59cead77784394c417c45bdb18a0809e3b4
-generated_at: 2026-12-15T05:13:20.294694+00:00
+context_sha256: 88ab28f4b9131917a0b85a612fa54006946d7c6806a2096ba6f0939f98a4912b
+generated_at: 2026-12-19T04:21:30.461322+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/audit/tier-parity/tier-parity.ts
 
 ## Purpose
-
-Checks that the files outside `src/modules/` are identical across every fork tier, apart from differences that `tier-parity.yaml` names with a reason. It only reports. It never edits a branch. It runs through `npm run audit:tier-parity` and is cited by the ddd-drift audit. A byte-identical copy lives in the paired frontend.
+Implements the "tier parity" audit. Outside `src/modules/`, the files should be identical on every fork tier, except for differences that `tier-parity.yaml` names with a reason. The audit only reports. It lists differences and never edits a branch. It is run by `npm run audit:tier-parity` and cited by the ddd-drift audit. The paired frontend carries a byte-identical copy of this file.
 
 ## Key elements
-
-- `configSchema` / `TierParityConfig`: a zod schema and the type inferred from it for `tier-parity.yaml`. It has these fields:
-  - `tiers`: at least two entries, each with a `name` and a `ref` (branch), listed in merge-forward order.
-  - `counted`: path prefixes that differ by design. They are counted but not listed.
-  - `allowed`: entries with `between` (a pair of tier names), `path` (a file, or a folder ending in `/`) and a non-empty `reason`.
-- `PairReport`: the result for one neighbouring pair. Its fields are `from`, `to`, `counted`, `allowed` (path plus reason), `unexplained` (the findings) and `staleEntries`.
-- `loadConfig(file)`: reads and parses the YAML, then validates it against the schema. It throws a `ZodError` on a mismatch.
-- `differingFiles(repo, from, to)`: runs `git diff --name-only -z --no-renames` between two refs, excluding `:!src/modules`. It returns sorted repo-relative paths. A rename shows up as a delete plus an add. It throws if git can't resolve a ref.
-- `covers(entry, file)`: an internal helper. An entry ending in `/` matches by prefix. Any other entry must match the path exactly.
-- `tierParity(repo, config)`: compares each tier with the one before it. For each pair it does the following:
-  1. It diffs the two tier refs.
-  2. It splits out files under `counted` prefixes.
-  3. It matches the remaining files against the `allowed` entries for that exact `[from, to]` pair.
-  4. It reports the files nothing explains as `unexplained`.
-  5. It reports allow-list entries that match no differing file as `staleEntries`.
-- `formatReport(reports)`: renders the reports as Markdown, one `## from → to` section per pair. Each section gives the unexplained files, the allowed count, the counted count and any stale entries.
+- `configSchema` / `TierParityConfig`: a zod schema and its inferred type for `tier-parity.yaml`.
+  - `tiers`: at least two entries, each a `name` and a `ref` (the branch holding that tier), in merge-forward order.
+  - `counted`: path prefixes that differ by design. They are counted but never listed.
+  - `allowed`: entries with a `between` tier pair, a `path` (a file, or a folder ending in `/`) and a non-empty `reason`.
+- `PairReport`: the result for one pair of neighbouring tiers. Its fields are `from`, `to`, `counted`, `allowed` (path plus reason), `unexplained` (the findings) and `staleEntries`.
+- `loadConfig(file)`: reads the YAML and validates it against the schema. It throws a `ZodError` on a mismatch.
+- `differingFiles(repo, from, to)`: runs `git diff --name-only -z --no-renames` between two refs, excluding `:!src/modules`. It returns sorted repo-relative paths. A rename shows up as a delete plus an add. It uses `gitEnvironment()` for the git environment and a 256 MB `maxBuffer`.
+- `covers(entry, file)`: an internal helper. An entry ending in `/` matches by prefix. Any other entry must match the file path exactly.
+- `tierParity(repo, config)`: compares each tier with the one before it. For each pair it:
+  1. gets the differing files;
+  2. drops those under a `counted` prefix and tallies them;
+  3. matches the rest against the `allowed` entries for that exact pair, in `from`→`to` order;
+  4. reports the remainder as `unexplained`;
+  5. reports allow-list entries that match no differing file as `staleEntries`.
+- `formatReport(reports)`: renders the reports as Markdown, with one `## from → to` section per pair. Each section gives the unexplained files, the allowed count, the counted count and any stale entries.
 
 ## Relationships
-
-- `run-tier-parity.ts` is the runner behind `npm run audit:tier-parity`. It calls these exports.
-- `scripts/git-base.ts` provides `gitEnvironment()`, which `differingFiles` passes as the environment for its `git` subprocess.
-- `scripts/audit/ddd-drift/SKILL.md` cites this audit.
-- `tests/unit/scripts/audit/tier-parity.spec.ts` covers this module.
+- `scripts/git-base.ts`: provides `gitEnvironment()`, which is passed as the environment for the `git diff` call.
+- `scripts/audit/tier-parity/run-tier-parity.ts`: the neighbouring runner script. It most likely calls `loadConfig`, `tierParity` and `formatReport`, but the file itself doesn't show this.
+- `tests/unit/scripts/audit/tier-parity.spec.ts`: the unit tests for this module.
+- `tests/unit/scripts/mutation/ci/waves.spec.ts`: linked in the dependency graph. This file doesn't show how the two relate.
 
 ## Notes
-
-- `allowed` entries only apply to the exact ordered pair in `between`, which must match neighbouring tiers' names. An entry for a non-adjacent pair never matches.
-- Files under `counted` prefixes are excluded before allow-list matching, so an allow entry can't cover them. Such files also don't appear in `unexplained`.
-- Stale-entry detection only looks at in-scope files, meaning those not under a `counted` prefix.
-- The `index` in the `tierParity` map is used to look up the previous tier. `slice(1)` offsets the index by one.
-- Comparisons use git refs from a single repo, so every tier's branch must be present locally. The `maxBuffer` is 256 MB.
+- `tierParity` pairs `slice(1)` index `n` with the tier at index `n` of the original list, which is the tier before it. The comment in the code flags this.
+- Allow-list entries are directional. `between` must match `[previous.name, tier.name]` exactly.
+- `counted` files are excluded before allow-list matching. They can never be listed as unexplained, and they can't make an allow-list entry count as in use.
+- The audit needs every tier's branch to resolve in the repo. An unresolvable ref makes `git diff` throw.

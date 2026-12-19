@@ -44,11 +44,13 @@ Read `start.md` for the routing table, then `environment.md` if you are deployin
 flowchart LR
     m_docs_operate["docs/operate/"]
     m_docs_reference["docs/reference/<br/>15 files"]
+    m_docs_understand["docs/understand/<br/>31 files"]
     m_docs_operate --- m_docs_reference
+    m_docs_operate --- m_docs_understand
     style m_docs_operate stroke-width:3px
 ```
 
-[[target-repo_ROOT|/ (repository root)]] · [[target-repo_docs_reference|docs/reference/]]
+[[target-repo_ROOT|/ (repository root)]] · [[target-repo_docs_reference|docs/reference/]] · [[target-repo_docs_understand|docs/understand/]]
 
 ## Files
 - `docs/operate/environment.md` — type: task

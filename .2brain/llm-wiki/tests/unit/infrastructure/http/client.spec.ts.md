@@ -1,26 +1,27 @@
 ---
 source: tests/unit/infrastructure/http/client.spec.ts
-generated_at: 2026-12-15T05:31:36.673214+00:00
+generated_at: 2026-12-19T04:39:56.041728+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/client.spec.ts
 
 ## Purpose
-Unit tests for the shared axios instance configured in `src/infrastructure/http/client.ts`. The client reads its base URL and timeout from the environment at import time, and each has a fallback. The tests check every branch separately, so a missing `VITE_API_URL` or timeout can't fail silently.
+Unit tests for the shared axios instance exported from `src/infrastructure/http/client.ts`. The client reads its base URL and timeout from configuration at import time and has fallbacks for both. A missing value would fail silently: relative calls would hit the dev server, or a hung request would never time out. Each branch is therefore tested by importing the module fresh.
 
 ## Key elements
-- `loadClient(environment)`: a helper that calls `vi.resetModules()` and stubs each given variable with `vi.stubEnv`. A value of `undefined` unsets that variable. It then dynamically imports `src/infrastructure/http/client.ts` (via the `@` alias), so the module-scope env reads run again on every call.
-- `afterEach`: removes `globalThis.__APP_CONFIG` so runtime config doesn't leak between tests.
-- Test cases, all in the `axios instance defaults` suite:
-  - **Environment values:** `VITE_API_URL` and `VITE_AXIOS_TIMEOUT` set to `http://api.test` and `'2500'` give `baseURL` `'http://api.test'` and `timeout` `2500` (a number).
-  - **Fallbacks:** with both variables unset, `baseURL` is `''` and `timeout` is `10_000`. The empty string is deliberate. An undefined `baseURL` would give the same result only by accident.
-  - **Credentials:** `withCredentials` is `true`, so the httpOnly refresh cookie is sent with every call.
-  - **Runtime override:** `globalThis.__APP_CONFIG` with `API_URL` and `AXIOS_TIMEOUT` takes precedence over the build-time `VITE_*` values. The expected results are `http://runtime.test` and `5000`.
+- `loadClient(environment)`: calls `vi.resetModules()`, stubs each given variable with `vi.stubEnv` (`undefined` unsets it), then dynamically imports the client module through the `@/infrastructure/http/client.ts` alias. The import re-runs the module-scope env reads.
+- `afterEach` hook: deletes `globalThis.__APP_CONFIG` so runtime config doesn't leak between tests.
+- Test cases in the `axios instance defaults` suite:
+  - `VITE_API_URL` and `VITE_AXIOS_TIMEOUT` set to `http://api.test` and `'2500'` give `baseURL` `'http://api.test'` and `timeout` `2500` (a number).
+  - With both unset, `baseURL` is `''` and `timeout` is `10_000`.
+  - `withCredentials` is `true`, so the httpOnly refresh cookie is sent with every call.
+  - A runtime `globalThis.__APP_CONFIG` (`API_URL`, `AXIOS_TIMEOUT`) takes precedence over the build-time `VITE_*` values.
 
 ## Relationships
-The listed graph neighbors, `scripts/lighthouse/evaluate.ts` and `tests/cross-cutting/module-map.spec.ts`, are not referenced in this file. The only real dependency is the module under test, `src/infrastructure/http/client.ts`, and its exported `instance`.
+The module under test is the client module, whose `instance` export is inspected. Neither listed neighbor (`scripts/lighthouse/evaluate.ts`, `tests/cross-cutting/module-map.spec.ts`) is referenced in this file's content, so no direct interaction is visible here.
 
 ## Notes
-- The module must be re-imported through `loadClient` for each case. A static import would freeze the env reads at first load.
-- `__APP_CONFIG` is set directly on `globalThis`. Only the `afterEach` hook cleans it up, so tests that set it need no extra teardown.
+- The fallback `baseURL` is asserted as an empty string, not `undefined`. A comment explains that axios treats `undefined` as "no prefix", which gives the same result only by accident, so the test pins the decision.
+- `vi.stubEnv` is not undone in `afterEach`. Only `__APP_CONFIG` is cleaned up here, so any env restoration depends on the Vitest config, which isn't visible in this file.
+- Runtime-config values are given as strings (`'5000'`) and the test expects a numeric timeout (`5000`).

@@ -1,36 +1,39 @@
 ---
 source: shared/rules/browser-storage.yaml
 source_sha256: 8905d413c0a90c71313b696cf6cb052e7294e6d646c90e3a411b6253b98f5e29
-context_sha256: 028bc17d31364a80aa75649eb53ca42c3e9f177c89b8466e72e85e1663d49945
-generated_at: 2026-12-14T07:59:52.664496+00:00
+context_sha256: 92e0ef23ce0fc46004e119898a81f72f0b42988bdd02ef3c4f0aeb0dc1a3ff93
+generated_at: 2026-12-19T04:30:11.072892+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/rules/browser-storage.yaml
 
 ## Purpose
-Declares what the frontend shell itself leaves in a visitor's browser (cookies, localStorage, sessionStorage), so the privacy page can list it. Backend cookies are not repeated here; they come from `contracts/cookies.yaml`, which `sync:frontend` copies from the backend. Modules declare their own entries in `src/modules/<module>/browser-storage.yaml`, and the build joins all three sources.
+Declares what the frontend shell itself stores in a visitor's browser (cookies, localStorage, sessionStorage). The build uses these rows to produce the privacy page's browser-storage table. Backend cookies and module-specific entries are declared elsewhere and merged in at build time.
 
 ## Key elements
-All entries sit under `items:`, keyed by an id. Each has `name` (the stored name), `setter`, `kind`, `necessity`, `group`, and optionally `when`.
+All rows live under a top-level `items:` map, keyed by row id. Each row has these fields:
+- `name`: the stored key or cookie name.
+- `setter`: `frontend` (the shell's own code) or `library` (a third-party library).
+- `kind`: `cookie`, `localStorage` or `sessionStorage`.
+- `necessity`: `necessary` or `consent`.
+- `group`: the privacy-table section, one of `sign-in`, `choices`, `cart`, `consent`. In the table they appear in that order.
+- `when` (optional): the row exists only if that feature is configured. `analytics` means a consent banner exists. `faro` means a Faro receiver is configured. Without `when`, the row is always present.
 
-- `themePreference`: cookie, set by the frontend, necessary, group `choices`.
-- `analyticsConsent`: cookie, set by the frontend, necessary, group `choices`. Only when `analytics` is configured.
-- `toursSeen`: localStorage, set by the frontend, necessary, group `choices`.
-- `staleDeployReloaded`: sessionStorage key `app:stale-deploy-reloaded`, set by the frontend, necessary, group `choices`.
-- `umamiDisabled`: localStorage key `umami.disabled`, set by a library, necessary, group `consent`. Only when `analytics` is configured.
-- `faroNavigation`: sessionStorage key `com.grafana.faro.lastNavigationId`, set by a library, necessity `consent` (the only non-necessary row), group `consent`. Only when `faro` is configured.
-
-Field semantics:
-- `group` is the privacy-page table section: `sign-in`, `choices`, `cart` or `consent`, in that order. Within a group, backend cookies come first, then this file, then each module by name.
-- `when` makes the row exist only where the feature is configured. `analytics` means a consent banner exists. `faro` means a Faro receiver is configured. If `when` is absent, the row is always present.
-- `setter` values used here are `frontend` and `library`.
+Declared rows:
+- `themePreference`: cookie, `choices`.
+- `analyticsConsent`: cookie, `choices`, `when: analytics`.
+- `toursSeen`: localStorage, `choices`.
+- `staleDeployReloaded`: sessionStorage, name `app:stale-deploy-reloaded`, `choices`.
+- `umamiDisabled`: `umami.disabled`, localStorage, set by a library, `consent` group, `when: analytics`. Marked `necessary`.
+- `faroNavigation`: `com.grafana.faro.lastNavigationId`, sessionStorage, set by a library, `consent` group, `when: faro`. It is the only row with `necessity: consent`.
 
 ## Relationships
-- `src/modules/admin-key/browser-storage.yaml`: a module-level file in the same format. The build joins it with this file and the backend contract. Ids and stored names must not collide with this file's.
-- `shared/rules/static-pages.yaml`: no interaction is visible in this file's content.
-- `scripts/audit/spec-drift/SKILL.md`: no interaction is visible in this file's content.
+- `src/modules/admin-key/browser-storage.yaml` uses the same format. Each module declares its own storage rows in its own `browser-storage.yaml` under `src/modules/`, and the build joins them with this file.
+- `shared/rules/static-pages.yaml` is a graph neighbor. This file does not reference it, so any link is probably the privacy page that renders the table.
 
 ## Notes
-- The build fails if an id is declared twice or two rows share a stored name.
-- Purpose and lifetime texts are not stored here. They are translation keys under `browser-storage.rows.<id>`, so each id here needs matching translations.
+- Backend cookies are not repeated here. The file's header says they come from a backend contract file that `sync:frontend` copies from the backend.
+- Within a group the order is backend cookies, then this file, then each module by name.
+- The build fails if an id is declared twice or if two rows share a stored `name`.
+- Purpose and lifetime texts are not in this file. They are translation keys under `browser-storage.rows.<id>`, so each new row id needs matching translations.

@@ -1,38 +1,39 @@
 ---
 source: scripts/docs/code-citations.ts
 source_sha256: a036748a996d1258c1cfe60c1c1e31889ea139a1d9457e946979d9b1fc849430
-context_sha256: 250f22894e5a821dbc4a61d4487abbb093c91b3f3fab159f667800b7fe039465
-generated_at: 2026-12-14T07:45:57.845925+00:00
+context_sha256: a9727039e3b8b8d77337651e3ab45a97a83be96850d7284d0b4573a7048369c0
+generated_at: 2026-12-19T04:23:27.912375+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/docs/code-citations.ts
 
 ## Purpose
-Finds dead `docs/…` links cited outside `docs/` (in `src/`, `scripts/`, YAML files and `.env-example`). It resolves them the way `check-references.ts` resolves a page's own citations. A citation is dead if the cited page isn't tracked or if its `#anchor` isn't a heading of that page. It doesn't judge wording, coverage or the number of citations. It mirrors a same-named script in the paired backend repo, and neither is generated from the other.
+Finds dead `docs/…` links cited outside `docs/`: in source comments, scripts, YAML (contracts) and `.env-example`. It resolves them the way `check-references.ts` resolves a page's own citations. It checks that the cited page is tracked and that any `#anchor` is a real heading of that page. It does not judge wording, coverage or citation counts. It mirrors a same-named script in the paired backend, but neither file is generated from the other.
 
 ## Key elements
-- **`headingSlugs(markdown)`** returns the set of anchors a page's headings offer.
-  - It skips `#` lines inside ``` or ~~~ fences.
-  - It strips link targets, backticks and `*` from the heading text.
-  - It slugifies with `slugify` from `@mdit-vue/shared`, which is VitePress's own slugger.
-  - A repeated heading gets `-1`, `-2`, … suffixes, as markdown-it-anchor does.
-  - An explicit `{#custom-id}` replaces the generated slug.
-- **`CITATION`** (internal regex) matches `docs/<path>.md` with an optional `#anchor`. The negative lookbehind `(?<![\w./:-])` rejects URLs, `../` paths and a peer repo's `<dir>/docs/…`.
-- **`isCitingFile(file)`** (internal) decides which tracked files are scanned:
-  - It accepts `src/`, `scripts/`, `*.yaml`/`*.yml` and `.env-example`.
+- `headingSlugs(markdown)`: returns the set of anchors a page's headings produce.
+  - It uses VitePress's `slugify` from `@mdit-vue/shared`.
+  - It skips `#` lines inside fenced code blocks (``` or ~~~).
+  - It strips link targets, backticks and `*` from the heading text before slugging.
+  - It honors an explicit `{#custom-id}`.
+  - It de-duplicates repeated headings with `-1`, `-2`, and so on.
+- `CITATION` (private regex): matches `docs/<path>.md` with an optional `#anchor`.
+  - A negative lookbehind rejects URLs, `../` paths and a peer repo's `<dir>/docs/…`.
+- `isCitingFile(file)` (private): decides which tracked files are scanned.
+  - It scans `src/`, `scripts/`, any `.yml`/`.yaml` file and `.env-example`.
   - It excludes the root `openapi*.yaml` and `asyncapi*.yaml` bundles, `contracts/`, `shared/`, `docs/` and `.2brain/`.
-- **`deadCodeCitations(root, files)`** is the main export.
-  - It builds the set of tracked `docs/**/*.md` pages that still exist on disk.
-  - It scans each citing file that still exists on disk.
-  - It returns one `file: page[#anchor]` string per dead citation, in file order.
+- `deadCodeCitations(root, files)`: the main export.
+  - It takes the repo root and the list of tracked files.
+  - It returns one `file: citation` string per dead link, in file order.
 
 ## Relationships
-- `scripts/docs/check-references.ts` is the sibling checker. The header says this file resolves citations "the way" it does. This file's code doesn't import it.
-- `tests/unit/scripts/code-citations.spec.ts` is the unit test for this module.
+- `check-references.ts`: the module header says citations are resolved the way this script resolves a page's own citations. This file covers citations outside `docs/`.
+- `tests/unit/scripts/code-citations.spec.ts`: the unit spec for this module.
+- `tests/unit/scripts/mutation/ci/waves.spec.ts`: listed as a graph neighbor. Nothing in this file shows how the two interact.
 
 ## Notes
-- `files` is expected to be the `git ls-files` list. Files deleted from the tree but still in the index are filtered out with `existsSync`. A page deleted that way counts as missing, so citing it is dead.
-- Trailing sentence punctuation (`! . : ?`) is stripped from an anchor before lookup. The anchor is `decodeURIComponent`-ed before it is compared with the slugs.
-- Copies synced from the backend (root OpenAPI/AsyncAPI bundles, `contracts/`, `shared/`) are skipped. Their `docs/` links name the backend's pages, which this repo can't resolve.
-- Each cited page is parsed once. Results are cached in a `Map`.
+- The `contracts/`, `shared/` and root OpenAPI/AsyncAPI bundles are copies synced from the backend. Their `docs/` links name the backend's pages, so they are excluded.
+- `git ls-files` can list files deleted from the tree but not yet committed. Such pages are dropped from the target set, so citing one counts as dead. Such citing files are skipped.
+- Trailing sentence punctuation (`!.:?`) is trimmed from an anchor. The anchor is then URI-decoded before it is compared with the page's slugs.
+- Slugs are cached per page, so each cited page is parsed once however many files cite it.

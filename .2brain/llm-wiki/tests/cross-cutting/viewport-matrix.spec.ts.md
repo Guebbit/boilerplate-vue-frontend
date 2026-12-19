@@ -1,36 +1,40 @@
 ---
 source: tests/cross-cutting/viewport-matrix.spec.ts
 source_sha256: 5de0c107670bec9716c97c31bf94117bb7adb3b340a296b08e1403549d0f0d90
-context_sha256: 3ba3808449f5035ab4023d423fad14ace037a41e609c22c51f1db3c499443ff6
-generated_at: 2026-12-14T08:43:18.458693+00:00
+context_sha256: 28ae6622d249669680daeedd79010215008553713c24041ad333e17ea2e297c3
+generated_at: 2026-12-19T04:35:09.408494+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/viewport-matrix.spec.ts
 
 ## Purpose
-A Vitest guard spec that keeps device sizes for the browser suites defined in one place, `scripts/e2e/viewports.ts`. It reads source text and fails if a size is typed anywhere else, since duplicated sizes drift (e.g. 390 vs 375) and layout bugs at one size go unnoticed. It also checks the `index.html` meta viewport for zoom-friendliness.
+A Vitest guard that keeps device sizes defined in exactly one place, `scripts/e2e/viewports.ts`. It reads source text and fails if a size is typed anywhere else in the browser/report tooling, which would let the matrix and individual specs drift apart (e.g. 390 vs 375). It also checks that `index.html`'s meta viewport tag allows zooming. The rationale for the sizes is in `docs/understand/design-system.md`.
 
 ## Key elements
-- `SCANNED`: the list of `.ts` files checked. It covers `tests/e2e`, `tests/support/e2e`, `tests/support/lighthouse`, `scripts/e2e`, `scripts/lighthouse`, per-module `src/modules/*/tests/**/e2e/` files, and `cypress.config.ts`. It excludes the matrix file and this spec. Unit specs are deliberately left out.
-- `sources(directory)`: recursively collects `.ts` files, skipping `node_modules`.
-- `filesMatching(pattern)`: returns the scanned files whose contents match a regex.
-- `SIZE_LITERAL`: matches `width`/`height`/`viewportWidth`/`viewportHeight` followed by a 3–4 digit number.
-- `SIZE_PAIR`: matches a `[w, h]` pair on a line that names a device (viewport, phone, tablet, desktop, screen, size). A bare pair is not matched, so status-code pairs like `[403, 404]` are safe.
-- Test group "the viewport matrix":
-  - Checks the scan is not vacuous: it is non-empty and includes `tests/support/e2e/a11y-sweep.ts`.
-  - Checks no file contains a size literal or size pair.
-  - Checks `cy.viewport(` is called only in one designated seam file.
-  - Checks no `REPORT_VIEWPORTS` name appears in `VIEWPORTS`.
-- Test group "the meta viewport":
-  - Requires `width=device-width` and `initial-scale=1`.
-  - Forbids `user-scalable=no` or `user-scalable=0`.
-  - Requires `maximum-scale` to be at least 5 (or absent), following axe's `meta-viewport-large` rule and WCAG 1.4.4.
+- `MATRIX_FILE`: the only file allowed to type a size (`scripts/e2e/viewports.ts`).
+- `SEAM_FILE`: the only file allowed to call `cy.viewport` (`tests/support/e2e/apply-viewport.ts`).
+- `THIS_FILE`: excluded from scanning because the spec names the forbidden patterns.
+- `SIZE_LITERAL`: regex for `width`/`height`/`viewportWidth`/`viewportHeight` followed by a 3–4 digit number.
+- `SIZE_PAIR`: regex for a `[w, h]` pair on a line that names a device (viewport, phone, tablet, desktop, screen, size). It requires the device name so pairs like `[403, 404]` status codes don't match.
+- `sources(directory)`: recursively lists `.ts` files as repo-relative paths, skipping `node_modules`.
+- `SCANNED`: the files checked. It covers `tests/e2e`, `tests/support/e2e`, `tests/support/lighthouse`, `scripts/e2e`, `scripts/lighthouse`, each `src/modules/*/tests` file under an `/e2e/` path, and `cypress.config.ts`. `MATRIX_FILE` and `THIS_FILE` are removed. Unit specs are left out on purpose, since sizes there are fixture data.
+- `filesMatching(pattern)`: returns the `SCANNED` files whose text matches a regex.
+- Test group `the viewport matrix`:
+  - Non-vacuity: `SCANNED` is non-empty and contains `tests/support/e2e/a11y-sweep.ts`.
+  - No size literals or device-named pairs outside the matrix.
+  - `cy.viewport(` appears only in the seam file.
+  - No `REPORT_VIEWPORTS` name appears in `VIEWPORTS`.
+- Test group `the meta viewport (index.html)`:
+  - The tag has `width=device-width` and `initial-scale=1`.
+  - It has no `user-scalable=no` or `user-scalable=0`.
+  - `maximum-scale` is at least 5, and an absent cap counts as Infinity. This follows axe's `meta-viewport-large` rule and WCAG 1.4.4.
 
 ## Relationships
-- Imports `VIEWPORTS` and `REPORT_VIEWPORTS` from `scripts/e2e/viewports.ts`, the single source of sizes. The spec asserts that the report-only names are disjoint from the swept matrix. It also excludes that file from the scan, because it is the one place allowed to type sizes.
+- Imports `REPORT_VIEWPORTS` and `VIEWPORTS` from `scripts/e2e/viewports.ts`. That file is the matrix the spec protects. It is exempt from the scan, and the spec checks the two exports have no names in common.
+- `tests/unit/scripts/mutation/ci/waves.spec.ts` is a graph neighbor, but this file shows no direct interaction with it.
 
 ## Notes
-- Paths resolve from `process.cwd()`, so tests must be run from the repo root.
-- This spec excludes itself from the scan because it contains the forbidden patterns.
-- The checks are regex-based text scans, not AST analysis. They detect only the patterns above.
+- Paths are resolved from `process.cwd()`, so tests must run from the repo root.
+- The checks are regex text scans, not AST analysis. A size written in a form neither regex matches (e.g. a pair on a line with no device-like name) won't be caught.
+- `src/modules` is read with `readdirSync`, so every entry there must be a directory with a `tests` folder, or the scan throws.

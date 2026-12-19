@@ -1,41 +1,41 @@
 ---
 source: tests/cross-cutting/copy-style.spec.ts
-source_sha256: d69f96a0be97a571fcfb99391d76fb14a2e74a9a9ed4f02d982aa0f8c51f265f
-context_sha256: 2a4b8df7f33caa848982824cc63f6076fdb403471cffdb2c992a71798564b627
-generated_at: 2026-12-14T08:38:18.673899+00:00
+generated_at: 2026-12-19T04:33:48.867536+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/copy-style.spec.ts
 
 ## Purpose
-A Vitest spec that enforces the house style of interface copy across every locale JSON file (`src/locales/{en,it}.json` and each `src/modules/*/locales/{en,it}.json`). It checks ellipsis form, quote characters, loading labels, input placeholders, and banned words. Existing violations are recorded in reasoned allowlists so new ones fail and fixed ones must be removed from the lists.
+A Vitest spec that enforces the interface copy house style across every locale JSON file (`src/locales/{en,it}.json` and each `src/modules/*/locales/{en,it}.json`). It checks ellipsis form, quote characters, loading labels, input placeholders and banned words. Strings that break a rule today are recorded in a reasoned allowlist, so new violations fail the test. The style itself is documented in `docs/understand/content-style.md`.
 
 ## Key elements
-- `Rule` / `Violation`: the five rules (`three-dots`, `typographic-mark`, `loading-label`, `placeholder`, `banned-term`) and the shape of a hit (rule, file, dotted key, text, optional term).
-- `flatten`: walks a locale tree into `[dottedKey, string]` pairs, using `a.b[0]` for array items.
-- `lastSegment`, `isLoadingKey`, `isPlaceholderKey`, `hasArgument`: key and string classifiers. Loading keys are `loading`, `loading-state`, `…-loading` and `…-progress`. Placeholder keys are `placeholder` and `…-placeholder`.
-- `violationsIn(file, tree)`: applies all rules to one locale file. The banned terms come from `COPY_TERMS[<en|it>]` (imported from a generated copy-terms support module), chosen by the file's basename. Matching is whole-word and case-insensitive.
-  - Loading labels must end with `…`. If the text contains a `{arg}`, it only needs to contain `…`.
-  - Placeholders must contain `…`.
-- `localeFiles()`: lists the existing locale files. It reads the module folders under `src/modules`.
-- `real`: the violations found in the actual repo files, computed at import time.
-- `idOf`: builds the id `<rule> <file> <key> [term]`.
-- `KNOWN`: per-rule `{ why, hits }` allowlist of current violations.
-- `knownIds`: `KNOWN` flattened to ids. Entries under `src/modules/` are dropped when that module folder does not exist.
-- `rulesOf`: test helper that runs `violationsIn` on a planted tree, defaulting to a placeholder file path in an `en` locale.
+- **`Rule` / `Violation`**: the rule names (`three-dots`, `typographic-mark`, `loading-label`, `placeholder`, `banned-term`) and a record of `{rule, file, key, text, term?}`.
+- **`flatten`**: walks a locale tree and returns `[dottedKey, string]` pairs. Array items use `a.b[0]` keys.
+- **`lastSegment`, `isLoadingKey`, `isPlaceholderKey`, `hasArgument`**: key and text classifiers.
+  - A loading key is `loading`, `loading-state`, `…-loading` or `…-progress`.
+  - A placeholder key is `placeholder` or `…-placeholder`.
+  - `hasArgument` detects `{arg}` interpolations.
+- **`violationsIn(file, tree)`**: returns every rule a string breaks.
+  - `...` is flagged (`…` is required).
+  - Any of `’ ‘ “ ” « »` is flagged (straight quotes are the house style).
+  - A loading label must end with `…`, or contain one if it has a `{arg}`.
+  - A placeholder key must contain `…`.
+  - Banned terms are matched as whole words, case-insensitively. They come from `COPY_TERMS[locale]`, with the locale taken from the file's basename (`en` or `it`).
+- **`localeFiles()`**: lists the existing locale JSON files. `real` holds the violations found in them.
+- **`KNOWN`**: per-rule `{why, hits}` allowlist of `[file, key, term?]`. `knownIds` flattens it into ids. Hits under `src/modules/<name>` are dropped when that module folder doesn't exist.
+- **`idOf` / `rulesOf`**: `idOf` builds the id `<rule> <file> <key> [term]`. `rulesOf` runs `violationsIn` on a planted tree, with a default placeholder file path ending in `en.json`.
+- **Test groups**:
+  - "the rules fire on a planted string" covers each rule with synthetic inputs.
+  - "the locale files" has three cases. The scan must be non-empty. No hit may fall outside `KNOWN`. Every `KNOWN` entry must still hit.
 
 ## Relationships
-The only graph neighbor is `tests/cross-cutting/module-map.spec.ts`, a sibling cross-cutting spec. No direct code dependency is visible here. Both belong to the same cross-cutting suite and presumably relate to the `src/modules` layout.
+- The listed graph neighbors, `tests/cross-cutting/module-map.spec.ts` and `tests/unit/scripts/mutation/ci/waves.spec.ts`, are related through the dependency graph. This file shows no direct interaction with either.
 
 ## Notes
-- Three test groups:
-  - Planted-string tests show each rule fires and that straight quotes pass.
-  - A sanity test checks that the scan finds files and violations, so an empty scan cannot pass.
-  - The allowlist tests require no unlisted hits and no listed entry that has stopped hitting.
-- Fixing a string means deleting its entry from `KNOWN`. A stale entry fails the "lists only strings that still hit" test.
-- The generic `loading-state` string is listed under both `three-dots` and `loading-label`, and is meant to be fixed together.
-- `placeholder` has an empty hit list.
-- Only `…` is allowed as a typographic mark. Straight `'` and `"` are the style, and there is no non-breaking-space rule.
-- The `ROOT` path is `process.cwd()`, so tests must run from the repo root.
-- Style reference: `docs/understand/content-style.md`.
+- The allowlist is two-way. A fixed string must be removed from `KNOWN`, or the "still hit" test fails.
+- The `placeholder` list is empty, because no key holds a placeholder today.
+- Banned terms are per locale. `Clicca qui` is only banned in an `it` file.
+- `generic.loading-state` appears under both `three-dots` and `loading-label`, so it is fixed in one change.
+- There is no non-breaking-space rule. The header says CLDR and `Intl` use plain spaces.
+- Tests read files relative to `process.cwd()`, so they must run from the repo root.

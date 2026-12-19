@@ -1,24 +1,32 @@
 ---
 source: tests/unit/infrastructure/utils/day-range.spec.ts
-generated_at: 2026-12-15T05:35:09.654913+00:00
+generated_at: 2026-12-19T04:43:01.518133+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/day-range.spec.ts
 
 ## Purpose
-Vitest spec for the day-to-instant rule behind the staff lists' date filters. A calendar day (`YYYY-MM-DD`) is read as its first and last instant, and text that is not a real day yields no filter at all.
+Vitest spec for the day-to-instant rule behind the staff lists' date filters. A calendar day string is read as its first and last instant. Text that is not a real day yields no instant, so it acts as no filter.
 
 ## Key elements
-- `describe('startOfDayInstant')`: checks that `startOfDayInstant('2026-03-05')` is local midnight of that day (`new Date(2026, 2, 5, 0, 0, 0, 0)`).
-- `describe('endOfDayInstant')`:
-  - Checks that `endOfDayInstant('2026-03-05')` is the last local millisecond (23:59:59.999) and is still on day 5.
-  - Checks that a leap day (`2024-02-29`) is kept.
-- `describe.each` over `startOfDayInstant` and `endOfDayInstant`: for each of `undefined`, `''`, `'abc'`, `'2026-02-30'`, `'2025-02-29'`, `'2026-13-01'` and `'2026-3-5'`, the function returns `undefined`.
+- `startOfDayInstant` tests: `'2026-03-05'` resolves to local midnight (`new Date(2026, 2, 5, 0, 0, 0, 0)`).
+- `endOfDayInstant` tests:
+  - `'2026-03-05'` resolves to the last local millisecond of the day (23:59:59.999), and the date is still the 5th.
+  - The leap day `'2024-02-29'` is preserved (date stays 29).
+- `describe.each` over `start` and `end` bounds: both functions return `undefined` for each of these inputs:
+  - `undefined`
+  - `''`
+  - `'abc'`
+  - `'2026-02-30'`
+  - `'2025-02-29'` (non-leap year)
+  - `'2026-13-01'`
+  - `'2026-3-5'` (not zero-padded)
 
 ## Relationships
-The dependency graph lists no neighbors for this file. It imports `startOfDayInstant` and `endOfDayInstant` from `@/infrastructure/utils/day-range.ts`, the only code under test. Both functions are passed to `new Date(...)` in the tests, so they return date-parseable values.
+This file has no graph neighbors. It imports `startOfDayInstant` and `endOfDayInstant` from `@/infrastructure/utils/day-range.ts`, the module under test.
 
 ## Notes
-- Expectations are built from local-time `Date` constructors, so the tests assert local-timezone behavior, not UTC.
-- Invalid input means the function returns `undefined`. This covers missing or empty values, non-dates, impossible calendar dates (Feb 30, non-leap Feb 29, month 13), and non-zero-padded dates such as `2026-3-5`.
+- Expectations are built from local-time `Date` constructors, so the tests check local-day boundaries and not UTC ones.
+- The functions return something `new Date(...)` accepts (the tests wrap results as `new Date(x ?? '')`). The spec does not show the concrete return type, beyond being `undefined` for invalid input.
+- Only strict zero-padded `YYYY-MM-DD` input is shown as valid. Impossible dates (`2026-02-30`, `2025-02-29`) and out-of-range months are rejected, not rolled over.

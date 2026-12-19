@@ -39,7 +39,7 @@ This module configures Vuetify for the app. It builds the single Vuetify instanc
 ```mermaid
 flowchart LR
     m_src_ui_vuetify["src/ui/vuetify/"]
-    m_scripts["scripts/<br/>14 files"]
+    m_scripts["scripts/<br/>17 files"]
     m_src_ui_vuetify --- m_scripts
     style m_src_ui_vuetify stroke-width:3px
 ```

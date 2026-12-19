@@ -1,37 +1,33 @@
 ---
 source: tsconfig.cypress.json
 source_sha256: df71327d7c969e385af6dafa7505830265b26c46d083338f86ab4dd6ee44c1c4
-context_sha256: e42ef49de83de9e959fe1aa75e4d6983da681d20c775f3cd083b12eb6e3c1b58
-generated_at: 2026-12-15T05:43:46.946073+00:00
+context_sha256: ff97eb664862d730690eb2774b703e9c946adf124791a6739e221bace29a349d
+generated_at: 2026-12-19T04:50:27.049259+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tsconfig.cypress.json
 
 ## Purpose
-TypeScript project config for the Cypress end-to-end suite, its support code, and the Node-side scripts that `cypress.config.ts` pulls in. It extends `tsconfig.app.json` but swaps in Cypress' ambient types, so e2e code is type-checked separately from the app.
+TypeScript project config for the Cypress end-to-end layer: specs, their support code, the Lighthouse helpers, and `cypress.config.ts`. It extends `tsconfig.app.json` but claims the e2e files that the app project excludes, so they are type-checked with Cypress' ambient types instead of the app's.
 
 ## Key elements
-- `extends: ./tsconfig.app.json`: inherits the app's compiler options (ESNext + DOM libs).
-- `include`: the files this project claims:
-  - E2E specs and support: `tests/e2e/**`, `tests/support/e2e/**`, and `src/modules/*/tests/e2e/**` and `src/modules/*/tests/node/**`.
-  - Lighthouse code: `tests/support/lighthouse/**` and `tests/lighthouse/**`.
-  - Shared helpers: `tests/support/stub.ts`, `problem-stub.ts` and `scenario-description.ts` (under `tests/support/`).
-  - Config and scripts: `cypress.config.ts` and `scripts/**/*.ts`.
-  - Generated contract files: the error-code list and the zod response schemas under `contracts/rest.generated/`.
+- `extends: ./tsconfig.app.json`: inherits the app's ESNext + DOM libs, so modern built-ins (`String.replaceAll`, `Array.at`/`toSorted`) are available.
+- `include`: the files this project owns:
+  - `tests/e2e/**`, `tests/support/e2e/**`, `tests/lighthouse/**` and `tests/support/lighthouse/**`.
+  - Per-domain specs and node tests in `src/modules/*/tests/e2e/**` and `src/modules/*/tests/node/**`.
+  - `cypress.config.ts` and `scripts/**/*.ts`.
+  - Shared support: `tests/support/stub.ts`, `problem-stub.ts` and `scenario-description.ts`.
+  - Generated contract files under `contracts/rest.generated/` (an error-code list and Zod response schemas).
   - App files the tests read: `src/ui/vuetify/theme.ts`, `src/ui/vuetify/breakpoints.ts` and `src/infrastructure/http/contract-mismatch-text.ts`.
-- `exclude: []`: clears any inherited exclusions.
-- `compilerOptions.composite: true` with `tsBuildInfoFile` set to `./node_modules/.tmp/tsconfig.cypress.tsbuildinfo`.
+- `exclude: []`: clears any inherited excludes.
+- `compilerOptions.composite: true`, with `tsBuildInfoFile` set to `./node_modules/.tmp/tsconfig.cypress.tsbuildinfo`.
 - `compilerOptions.types: ["cypress", "node", "jsdom"]`: the ambient types for this project.
 
 ## Relationships
-- `cypress.config.ts`: is itself included in this project. Its `specPattern` finds the per-module e2e specs, and the imports it makes from `scripts/**` are why those scripts are included.
-- `tsconfig.node.json`: a graph neighbour. The file content shows no direct reference to it.
+- `cypress.config.ts` is included in this project. Its `specPattern` finds the per-domain e2e specs under `src/modules/*/tests/e2e`. It also imports two files under `scripts/`, which is why `scripts/**/*.ts` is included.
 
 ## Notes
-- This is a `composite` project. A file that a composite project imports but does not include fails with TS6307, which is why several shared files are listed explicitly (`stub.ts`, `scripts/**`, the theme and breakpoints files, and the generated contract files).
-- The base `tsconfig.app.json` excludes `src/modules/*/tests/**`, so this project is the only one that type-checks the module-level e2e specs.
-- The comments say `stub.ts` is shared with the Vitest project, as is `scripts/**` (like `tsconfig.vitest.json`'s own `scripts/**/*.ts` entry), and that the unit project also checks `problem-stub.ts`.
-- `stub.ts` is described as the repo's one sanctioned cast seam.
-- The comments say `tests/support/e2e/envelope.ts` re-exports `problem-stub.ts` and builds stubbed failures from the contract's code list. They also say `scripts/design-policy.ts` reads the theme's colour maps and `scripts/e2e/contract-mismatch.ts` matches the app's diagnostic text.
-- `types` includes `jsdom` alongside `cypress` and `node`.
+- Because the project is `composite`, any file it imports must also be in `include`, or TypeScript reports TS6307. Most of the odd-looking entries exist for this reason, such as `scripts/**`, `stub.ts`, the generated contract files and the `src/ui`/`src/infrastructure` files. When a test or script imports a new file, add it here.
+- The parent `tsconfig.app.json` excludes `src/modules/*/tests/**`, so this project is the only one that claims those specs.
+- `stub.ts` is described in the file as the repo's one sanctioned cast seam. It and `scripts/**` are shared with the Vitest project in the same way.

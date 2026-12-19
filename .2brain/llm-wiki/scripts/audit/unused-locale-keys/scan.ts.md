@@ -1,32 +1,35 @@
 ---
 source: scripts/audit/unused-locale-keys/scan.ts
 source_sha256: 66400fc069e7b0bddea1bd4cd1a90d04fa336fbadf6118131cebd54d60c5cba6
-context_sha256: c87b6f7c85e7cbdffba9d2967bc4797160c7fac869f602b81ebe258144306333
-generated_at: 2026-12-14T07:41:26.027221+00:00
+context_sha256: c969826fa309140637f591daab279bf55cb0be1fe5aea84e187580b3cd4ebb43
+generated_at: 2026-12-19T04:22:06.125137+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/audit/unused-locale-keys/scan.ts
 
 ## Purpose
-Report-only audit that finds locale keys nothing in the app reads. Locale JSON files have no compiler, so unused keys (refactor leftovers or never-wired keys) can only be found by scanning source text. This module does the scan. `report.ts` prints the result, and nothing here blocks anything.
+Report-only audit that finds locale keys nothing in the app reads. Locale JSON has no compiler, so dead or misplaced keys (leftovers from refactors, or never wired to a component) can only be found by reading the source. `report.ts` prints the result. Nothing is blocked by it.
 
 ## Key elements
-- `Dictionary`: type for a parsed locale file, nested objects whose leaves are strings or arrays.
-- `leafPathsOf(dictionary, prefix?)`: returns every dot-joined leaf path. An array counts as one leaf, because `tm()`/`rt()` read it whole.
-- `dynamicPrefixesOf(sourceText)`: collects prefixes the source builds dynamically. These are template literals up to `${` (`` `generic.${code}` ``) and quoted strings ending in `.` or `-`.
-- `unusedPaths(dictionary, haystack, prefixes)`: returns leaves whose path is not a substring of `haystack` and does not start with any dynamic prefix.
+- `Dictionary`: type for a parsed locale file, meaning nested objects whose leaves are strings or arrays.
+- `leafPathsOf(dictionary, prefix?)`: returns dot-joined leaf paths. An array counts as one leaf, because `tm()`/`rt()` read it whole.
+- `dynamicPrefixesOf(sourceText)`: collects key prefixes the source builds dynamically. It matches template literals up to `${`, and quoted strings that start with a lowercase letter and end in `.` or `-`.
+- `unusedPaths(dictionary, haystack, prefixes)`: keeps leaves whose full dot-path is not a substring of the haystack and does not start with any dynamic prefix.
 - `readDictionary(file)`: private helper that parses one JSON file.
-- `scanLocaleKeys()`: entry point. It scans the working directory and returns `{ unused, files }`. `unused` holds `file: dot.path` lines and `files` is the number of locale files read.
+- `scanLocaleKeys()`: entry point that scans the working directory and returns `{ unused, files }`.
+  - `unused` holds `file: dot.path` lines.
+  - `files` is the number of locale files read.
 
 ## Relationships
-- `report.ts` is the consumer. It calls `scanLocaleKeys()` and prints the output.
-- `tests/unit/scripts/audit/unused-locale-keys.spec.ts` is the unit test for this module.
-- The other listed neighbors (`scripts/lighthouse/evaluate.ts`, `src/kernel/registry.ts`, `layout-default.spec.ts`, `locale-parity.spec.ts`) have no visible interaction in this file's code.
+- `report.ts` is the consumer. It prints the output of `scanLocaleKeys()`.
+- `tests/unit/scripts/audit/unused-locale-keys.spec.ts` is the unit test for this audit.
+- `tests/unit/i18n/locale-parity.spec.ts` covers locale files, which are the same inputs this scan reads.
+- The other neighbors (`scripts/lighthouse/evaluate.ts`, `src/kernel/registry.ts`, `tests/unit/app/layout-default.spec.ts`, `tests/unit/scripts/mutation/ci/waves.spec.ts`) have no interaction visible in this file.
 
 ## Notes
-- A key counts as used if its full dot-path appears literally in `src/**/*.vue` or `src/**/*.ts`. It also counts as used if the path appears inside any dictionary's stringified content, which covers linked messages like `@:a.b.c`.
-- The haystack includes every dictionary, including the one being checked. A key's own path is not a JSON string value, so it is not matched by its own entry. A match inside another entry's string value does count.
-- Matching is plain substring (`includes`), and dynamic-prefix matching is deliberately permissive. Any quoted string ending in `.` or `-` exempts all keys starting with it, so false negatives are expected.
-- Locale files come from `src/locales/*.json` and `src/modules/*/locales/*.json`. Paths are relative to the current working directory.
-- It uses `globSync` from `node:fs`.
+- **Source scanned:** `src/**/*.vue` and `src/**/*.ts`, joined into one string.
+- **Locale files:** `src/locales/*.json` and `src/modules/*/locales/*.json`.
+- **Used keys:** a key counts as used if its literal dot-path appears anywhere in the source, or inside any dictionary's stringified JSON. The second case covers linked messages such as `@:a.b.c`. Because the haystack includes the key's own dictionary, a path that appears in a value of any dictionary counts as used.
+- **Permissive on purpose:** any key under a dynamic prefix is exempt, and the prefix match is loose. A prefix can come from any quoted string in `src/` that ends in `.` or `-`, so some truly unused keys will go unreported.
+- **Runtime requirement:** it uses `globSync` from `node:fs` and paths relative to the current working directory, so it must run from the repo root.

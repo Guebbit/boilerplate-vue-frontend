@@ -1,39 +1,44 @@
 ---
 source: vitest.config.ts
-source_sha256: 624bccecd4c461b9c25476e4068f4cc009a2c294b68bd1a47364c889ccfd7e81
-context_sha256: 06e8d72f1093940d4077ddcaa4912b2c8cc87e78d4eb721716a62e9d2ba4e6ca
-generated_at: 2026-12-14T09:33:34.890989+00:00
+source_sha256: b07a65f31d526dc94d19aea9a18cfd7505115f7d4e84ec6705bf865942b0e2b5
+context_sha256: 26ae35d0341d11421762d0362c14ef8cb79ef1ea8e7be7f9000d094632a22b3f
+generated_at: 2026-12-19T04:51:03.765523+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # vitest.config.ts
 
 ## Purpose
-Configuration for the unit and component test suite, which runs in jsdom. It takes the app's resolved Vite config and merges Vitest-specific settings over it. Browser, service-worker and navigation tests belong to Cypress, not here.
+Vitest configuration for the unit and component suite, which runs in jsdom. It takes the app's resolved Vite config and merges the test settings over it. Browser, service-worker and navigation tests belong to Cypress, not here. Vitest strips types without checking them, so a passing run does not mean the code compiles. `npm run type-check-only` does that check.
 
 ## Key elements
-- **Default export**: `mergeConfig(resolvedViteConfig, defineConfig({ test: {...} }))`. It is a plain object, not a function.
-- **`resolvedViteConfig`**: `vite.config.ts` exports a function, so it is called with `{ command: 'serve', mode: 'test' }` before merging.
-- **`DEPTH_KNOBS` / `depthKnobs`**: an allowlist (`TEST_PROPERTY_RUNS`, `RANDOM_DATA_SEED`) read from `process.env` first, then from `.env` via `loadEnv`. Only these are forwarded to workers through `test.env`.
-- **Environment**: a custom environment, `tests/support/unit/jsdom-quiet-css.environment.ts`. It is jsdom with one class of parser noise filtered out. `environmentOptions.jsdom.url` is `http://api.test/`, which makes the page origin the same as the API's.
-- **Setup and workers**: `setupFiles` is `tests/support/unit/setup.ts`, and `maxWorkers` is 2. `execArgv` is `--no-experimental-webstorage`.
-- **Test env**: `env.VITE_API_URL` is `''`, so a local `.env` cannot point it at a dev backend.
-- **Mock hygiene**: `mockReset`, `restoreMocks`, `unstubEnvs` and `unstubGlobals` are all `true`.
-- **`testTimeout`**: 15 s.
-- **`include`**: `tests/unit/**/*.spec.ts`, `tests/cross-cutting/**/*.spec.ts` and `src/modules/*/tests/**/*.spec.ts`. `exclude` is Vitest's `configDefaults.exclude`.
-- **`server.deps.inline`**: `@guebbit/vue-toolkit` and `vuetify`. Vuetify's ESM build has raw `.css` imports.
-- **Other settings**: `css: true`, and `root` is the directory containing this file.
+- **`resolvedViteConfig`**: calls the function exported by `vite.config.ts` with `{ command: 'serve', mode: 'test' }`. `mergeConfig` needs plain objects, and this keeps the default export an object.
+- **`DEPTH_KNOBS` / `depthKnobs`**: an allowlist (`TEST_PROPERTY_RUNS`, `RANDOM_DATA_SEED`). Values come from the shell first, then from `.env` via `loadEnv`. They are passed to workers through `test.env`. Nothing else from `.env` reaches the workers.
+- **Default export**: `mergeConfig(resolvedViteConfig, defineConfig({ test: {...} }))`.
+- **Notable `test` settings**:
+  - `environment` is a custom jsdom environment, `jsdom-quiet-css.environment.ts`, which filters one class of CSS parser noise.
+  - `environmentOptions.jsdom.url` is `http://api.test/`. The page origin matches the mocked API origin, which avoids CORS failures in jsdom's XHR now that MSW 3 no longer adds CORS headers to mocked answers.
+  - `setupFiles` is `tests/support/unit/setup.ts`.
+  - `sequence` has `shuffle: true` and `seed: commitSeed()`. Files and tests run in a shuffled order, with the seed taken from the commit.
+  - `globalSetup` is `tests/support/unit/order-seed.ts`.
+  - `maxWorkers` is 2. `VITEST_MAX_WORKERS` overrides it.
+  - `execArgv` is `--no-experimental-webstorage`, so jsdom's `localStorage`/`sessionStorage` are used on Node 25+.
+  - `env` sets `VITE_API_URL: ''` plus the depth knobs.
+  - `mockReset`, `restoreMocks`, `unstubEnvs` and `unstubGlobals` are all `true`.
+  - `testTimeout` is 15 000 ms, because CI runners are slower.
+  - `include` covers `tests/unit/**`, `tests/cross-cutting/**` and `src/modules/*/tests/**`, restricted to spec files.
+  - `exclude` is `configDefaults.exclude`.
+  - `server.deps.inline` is `@guebbit/vue-toolkit` and `vuetify`. Vuetify's ESM build imports raw `.css`.
+  - `css` is `true`.
+  - `root` is the config file's directory.
 
 ## Relationships
-- **`vite.config.ts`**: imported and called to get the base config that the test settings are merged onto.
-- **`vitest.config.mutation.ts`**: merges its own overrides on top of this file's default export. This is why the export must stay an object.
-- **`tsconfig.node.json`**: no interaction is visible in this file's content.
+- **`vite.config.ts`**: the base config, imported and called as a function, then merged with the test settings.
+- **`tests/support/unit/order-seed.ts`**: provides `commitSeed()`, which this file calls to set the shuffle seed. The same file is also registered as a `globalSetup` file.
+- **`vitest.config.mutation.ts`**: merges its own overrides on top of this file's default export, which is why the export is an object and not a function.
+- **`tsconfig.node.json`**: no direct interaction is visible in this file.
 
 ## Notes
-- Vitest does not type-check. A passing run does not mean specs compile; use `npm run type-check-only`.
-- Mocks are reset before every test. Spies, stubs and `vi.fn()` behaviour set at module scope or in `beforeAll` are wiped, so create them in `beforeEach`.
-- The origin is `http://api.test/` because jsdom's XHR enforces CORS. Since MSW 3, mocked responses no longer get CORS headers added, so cross-origin calls would fail.
-- `--no-experimental-webstorage` stops Node 25+'s built-in `localStorage` from shadowing jsdom's.
-- The `maxWorkers: 2` default can be overridden with `VITEST_MAX_WORKERS`.
-- The 15 s timeout exists because CI runs on 4-vCPU runners, where page specs take 3-5x longer.
-- Module specs live in `src/modules/<name>/tests/`, and cross-domain specs live under `tests/`. The `e2e/` subfolders inside module test directories belong to Cypress and are not matched by `include`.
+- Mocks are reset before every test. A `vi.fn()` given its behaviour at module scope or in `beforeAll` loses it, and spies or stubs made there are undone before the first test. Create them in `beforeEach`. No spec needs its own cleanup call.
+- Test order is shuffled on every run, so specs must not depend on order.
+- `src/modules/*/tests/e2e/` belongs to Cypress. The `include` glob only matches spec files, and `tsconfig.vitest.json` excludes that subfolder.
