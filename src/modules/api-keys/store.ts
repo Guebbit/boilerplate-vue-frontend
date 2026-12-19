@@ -82,9 +82,9 @@ export const useApiKeysStore = defineStore('api-keys', () => {
      * the create view can still show the one-time reveal modal.
      *
      * The scrub-and-cache sits INSIDE the call handed to `fetchAny`, where the response is known
-     * to exist, rather than in a `.then` on its result — `fetchAny` widens its return to
-     * `| undefined` for the cached path, and this call site passes no `key`, so that half of the
-     * union is unreachable here.
+     * to exist, rather than in a `.then` on its result. `fetchAny` widens its return to
+     * `| undefined`: with no `key` here there is no cached path, yet a cancelled request (the
+     * query cache cleared mid-call) settles empty on this uncached path too.
      *
      * @param data - name, permissions and the expiry (required) for the new credential
      * @returns The full response, including the plaintext `secret` — the caller must not persist
