@@ -1,24 +1,27 @@
 ---
 source: src/infrastructure/http/antibot.ts
-generated_at: 2026-12-14T09:56:07.870608+00:00
+generated_at: 2026-12-19T06:08:47.539512+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/http/antibot.ts
 
 ## Purpose
-Frontend helpers for forms that submit to a backend route protected by `humanChallengeGate`. Vue components import this module instead of `@api` directly (enforced by the `no-restricted-imports` lint rule). It attaches a solved human-challenge token to a request and detects the 403 that means the challenge failed. The module doc points to the paired backend's human-challenge middleware (`src/infrastructure/http/middlewares/human-challenge.ts` in that backend repo).
+Front-end helpers for forms that sit in front of the backend's `humanChallengeGate`. `.vue` files import from here instead of `@api` directly (restricted by `no-restricted-imports`). It attaches a solved human-challenge token to outgoing requests. It also detects the 403 that means the visitor should be shown the challenge widget and retry the same submit. The paired backend counterpart is a `human-challenge.ts` middleware in the backend repository.
 
 ## Key elements
-- `withAntibotToken(token, options?)`: takes the token emitted by `HumanCheck` and merges it into the request's axios headers under `antibot-challenge-token`.
-  - If `token` is falsy (the provider is `none`, or the visitor has not solved the challenge yet), it returns `options` unchanged.
-  - Otherwise it returns a shallow copy of `options` with the header added next to any existing headers.
-- `isAntibotVerificationFailed(error)`: returns `true` when the first structured API error on a rejected value has the `ANTIBOT_VERIFICATION_FAILED` error code. Callers use it to render `HumanCheck` inline and let the visitor retry the same submit.
-- `ANTIBOT_TOKEN_HEADER` (not exported): the header name `humanChallengeGate` reads.
+- `withAntibotToken(token, options?)`: returns axios request config with the `antibot-challenge-token` header set to `token`.
+  - If `token` is falsy (`undefined`, or an empty string), it returns `options` unchanged. This covers the `none` provider and a challenge that hasn't been solved yet.
+  - Otherwise it returns a shallow copy of `options` whose `headers` merge any existing headers with the token header.
+- `isAntibotVerificationFailed(error)`: returns `true` when the first structured API error on a rejected value has code `ERROR_CODES.ANTIBOT_VERIFICATION_FAILED`.
+- `ANTIBOT_TOKEN_HEADER` (private): the header name `humanChallengeGate` reads on gated requests.
 
 ## Relationships
-- `envelope.ts`: `isAntibotVerificationFailed` uses its `getFirstApiError` to pull the first structured error out of the caught value.
+- Imports `getFirstApiError` from `src/infrastructure/http/envelope.ts`. That function extracts the first structured error from a caught value, and `isAntibotVerificationFailed` compares its `code`.
+- Imports `ERROR_CODES` from `@api/error-codes` for the error code constant.
+- Takes the `AxiosRequestConfig` type from axios.
+- Its docs refer to the `HumanCheck` component, which emits the token, and to `orvalMutator`, which merges headers the same way. Neither is imported here.
 
 ## Notes
-- The header merge spreads `options?.headers`, which may be an `AxiosHeaders` instance. An ESLint disable for `no-misused-spread` covers this, and the comment says `orvalMutator` merges headers the same way.
-- Existing options such as `onUploadProgress` are preserved in the returned config.
+- Headers are merged with an object spread, so other per-call options such as `onUploadProgress` carry over. An ESLint `no-misused-spread` suppression on that line explains why the spread is safe.
+- Only the first API error is checked. A response that carries the antibot code in a later position would not be detected.

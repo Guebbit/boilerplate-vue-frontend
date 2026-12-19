@@ -6,53 +6,52 @@ tags:
 type: module
 module: docs/reference/
 files: 15
-updated: 2026-12-14T12:50:55.139548+00:00
+updated: 2026-12-19T06:51:02.177950+00:00
 ---
 
 # docs/reference/
 
 ## Purpose
 
-`docs/reference/` is the lookup section of the project documentation. It holds mostly reference-type pages, each covering one area of the repository: the API surface (contracts and endpoints), source-tree areas, tests, scripts and package metadata. It also holds a shared glossary and one concept page, `start.md`.
+`docs/reference/` is the lookup section of the documentation. It holds mostly `reference`-type pages, plus one `concept` page (`start.md`). The pages cover the project's contracts, endpoints, glossary, operations, package metadata, and the layout of the source and test trees. I couldn't read the files themselves, so this page is based on file names and declared types only.
 
 ## Key parts
 
-- **Source-tree pages** (`src-app.md`, `src-infrastructure.md`, `src-modules.md`, `src-ui.md`): one reference page for each of the `app`, `infrastructure`, `modules` and `ui` areas under `src/`.
-- **Interface pages** (`contracts.md`, `endpoints.md`): the project's contracts and endpoints.
-- **Tooling and packaging pages** (`package-dependencies.md`, `package-scripts.md`, `scripts.md`, `root.md`): package dependencies, package scripts, the scripts directory and the repository root.
-- **Testing pages** (`tests.md`, `tests-e2e.md`): the general test suite and the end-to-end tests.
-- **Operations and vocabulary** (`ops.md`, `glossary.md`): operational notes and shared terminology.
-- **Entry point** (`start.md`): the only page typed as a concept rather than a reference. It is the orientation page for this section.
+- **Entry point**
+  - `start.md` is the only `concept` page. The others are `reference`.
+- **Interfaces and vocabulary**
+  - `contracts.md` and `endpoints.md` appear to document the project's contracts and endpoints.
+  - `glossary.md` appears to define project terms.
+- **Source layout**
+  - `root.md`, `src-app.md`, `src-infrastructure.md`, `src-modules.md` and `src-ui.md` look like per-area references. They map to the repository root and to the app, infrastructure, modules and UI parts of `src/`.
+- **Tooling and packaging**
+  - `package-dependencies.md`, `package-scripts.md` and `scripts.md` appear to cover package dependencies, package scripts and repository scripts.
+  - `ops.md` appears to cover operations.
+- **Tests**
+  - `tests.md` and `tests-e2e.md` appear to reference the test suites, including end-to-end tests.
 
 ## How it connects
 
-- **`src/` and `src/infrastructure/`:** the `src-*.md` pages document the source tree, and `src-infrastructure.md` corresponds to `src/infrastructure/`.
-- **`/` (repository root):** `root.md`, `package-dependencies.md`, `package-scripts.md` and `scripts.md` cover root-level files and tooling.
-- **`docs/` and `docs/modules/`:** this section sits inside `docs/`. `docs/modules/` is a sibling documentation area, and the pages here are the reference-style companion to it.
-
-I could not open the files themselves, because `docs/reference/` does not exist in the environment I was given. These relationships come from the file names and the dependency list, not from the page contents.
+- The module is linked to the repository root (`/`) in the dependency graph. The `root.md` and `package-*.md` pages likely describe root-level files, but I couldn't confirm that.
+- It is also linked to `docs/modules/` and `docs/understand/`. This probably means it sits beside module-level and explanatory documentation, with reference pages complementing those. I haven't verified the specific cross-links.
 
 ## Where to start
 
-- `start.md`: it is the only concept page, so it is the likely orientation page for the section.
-- `glossary.md`: read it next so the terms on the other pages make sense.
+- `start.md`: it is the only concept-type page, so it is the likely orientation point for the section.
+- `glossary.md`: read it next, so the terms used in the other reference pages are familiar.
 
 ## Connected modules
 ```mermaid
 flowchart LR
     m_docs_reference["docs/reference/"]
-    m_docs["docs/<br/>10 files"]
     m_docs_modules["docs/modules/<br/>12 files"]
-    m_src["src/<br/>28 files"]
-    m_src_infrastructure["src/infrastructure/<br/>13 files"]
-    m_docs_reference --- m_docs
+    m_docs_understand["docs/understand/<br/>31 files"]
     m_docs_reference --- m_docs_modules
-    m_docs_reference --- m_src
-    m_docs_reference --- m_src_infrastructure
+    m_docs_reference --- m_docs_understand
     style m_docs_reference stroke-width:3px
 ```
 
-[[target-repo_ROOT|/ (repository root)]] · [[target-repo_docs|docs/]] · [[target-repo_docs_modules|docs/modules/]] · [[target-repo_src|src/]] · [[target-repo_src_infrastructure|src/infrastructure/]]
+[[target-repo_ROOT|/ (repository root)]] · [[target-repo_docs_modules|docs/modules/]] · [[target-repo_docs_understand|docs/understand/]]
 
 ## Files
 - `docs/reference/contracts.md` — type: reference

@@ -1,38 +1,39 @@
 ---
 source: openapi.yaml
-generated_at: 2026-12-14T09:24:29.351193+00:00
+source_sha256: a0a87277d06057ba09db205692be0aa89355c3b4d5cffe7ebc3c1bb70a849b9c
+context_sha256: fd2a7f893b997774b5e306bab4c8272f74c7cc3600a277690a12bc27c381ef56
+generated_at: 2026-12-19T05:57:44.496409+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # openapi.yaml
 
 ## Purpose
-The bundled OpenAPI 3.1.0 contract for the "Boilerplate API" (v0.1.0, AGPL-3.0-or-later). It is a generated artifact meant for codegen (client/server stubs, DTOs, SDKs) across multiple projects and languages. The file header says it is produced by `npm run contracts:bundle` and must not be edited by hand.
+The bundled OpenAPI 3.1.0 contract for the "Boilerplate API" (version 0.1.0, AGPL-3.0-or-later). It is a generated artifact built by `npm run contracts:bundle` from a root contract file and the per-module `src/modules/*/openapi.yaml` files, and it must not be edited by hand. It is meant to be codegen-oriented, so it can produce client and server stubs, DTOs and SDKs across projects and languages.
 
 ## Key elements
-- **Header/sources**: generated from a shared root OpenAPI file (`openapi.root.yaml`) plus each `src/modules/*/openapi.yaml`.
-- **`info.description`**: the cross-cutting contract that is deliberately not repeated per operation:
-  - `Accept-Language` negotiation. One language is picked per request from the languages enabled in `GET /locales`. It affects user-facing copy and translated fields such as `errors[].message`, never the response shape or `errors[].code`. Unsupported languages fall back to the default. `Content-Language` and `Vary: Accept-Language` report the pick.
-  - Exceptions: language-neutral reads (`GET /config`, `/locales` reads) set neither header. The dictionary reads (`/locales/{locale}/messages`, `/dictionary`) name the language of the path. Staff with `display:Locale` get draft-language answers with `Cache-Control: private, no-store`.
-  - Success shapes: no wrapper. Lists are objects, either `{ items, meta }` (`PaginationMeta`) or a named key. `204` means no body. A create returns `201` with `Location`.
-  - Errors: RFC 9457 `application/problem+json`, with `type: about:blank`, `title`, `status`, `detail`, `instance` (`urn:uuid:…`) and an `errors` extension carrying the machine `code`. This includes unmatched paths (404) and wrong methods (405 with `Allow`). A few statuses come from the HTTP server layer with no body (400, 431, 408, 413).
+- **`info.description`**: the cross-cutting contract that applies to every operation.
+  - **Language**: `Accept-Language` is honored on every endpoint. One language is picked per request from the languages switched on in `GET /locales`. It affects user-facing copy and translated fields, such as `title`, `description` and `errors[].message`. It never changes the response shape, the status code or `errors[].code`.
+  - **Language headers**: `Content-Language` and `Vary: Accept-Language` report the pick. `GET /config` and the `/locales` reads are language-neutral and set neither header.
+  - **Staff draft preview**: a caller with `display:Locale` whose first `Accept-Language` choice is a switched-off language gets draft text. That response is `Cache-Control: private, no-store`.
+  - **Successes**: a 2xx returns the resource with no wrapper. Lists are objects, either `{ items, meta }` (`PaginationMeta`) or a named key. An empty answer is `204`. A create is `201` with a `Location` header.
+  - **Errors**: every 4xx/5xx is RFC 9457 `application/problem+json` with `type: about:blank`, `title`, `status`, `detail`, `instance` (`urn:uuid:` plus the request id) and an `errors` extension whose `code` is the machine key. This includes unmatched paths (404) and wrong methods (405, with `Allow`).
+  - **HTTP server layer**: it may answer 400, 431, 408 and 413 itself, with no body.
 - **Servers**: `http://localhost:3000` (Local) and `https://api.example.com` (Production).
-- **Tags**: System, Auth, Account, Antibot, ApiKeys, Audit, Locales, Notes, Observability, Users, Webhooks. All except System carry `x-family: Core`.
+- **Tags**: `System`, `Auth`, `Account`, `Antibot`, `ApiKeys`, `Audit`, `Locales`, `Notes`, `Observability`, `Users` and `Webhooks`. All except `System` carry `x-family: Core`.
 - **System paths** (all `security: []`):
-  - `GET /` (`getHealth`): public ping for the frontend's API-down banner.
-  - `GET /config` (`getConfig`): pre-session public config, cached `public, max-age=60`, supports `304`.
-  - `GET /livez` (`getLivez`): liveness, empty body, no I/O.
-  - `GET /readyz` (`getReadyz`): readiness. Returns 200 when booted, not draining and the DB is reachable, otherwise 503. Marked `x-not-problem: true`.
-- **Reusable components** referenced throughout: headers (`RequestId`, `CacheControl`, `ContentLanguage`, `Vary`, `RateLimit-Policy`, `RateLimit`, `EntityTag`), responses (`TooManyRequests`, `InternalError`, `ServiceUnavailable`, `NotModified`), and schemas (`HealthPing`, `Config`).
-- Further module paths and components exist beyond the portion visible here.
+  - `GET /` (`getHealth`) is a public ping for the client's API-down banner and returns `HealthPing`.
+  - `GET /config` (`getConfig`) is the pre-session public configuration (`Config`). It is cached with `public, max-age=60`, has the `x-cache: "max-age: 60"` extension, and can return `304`.
+  - `GET /livez` (`getLivez`) is liveness. It has an empty body and does no I/O.
+  - `GET /readyz` (`getReadyz`) is readiness. It returns 200 when booted, not draining and able to reach the database. It returns 503 otherwise, marked `x-not-problem: true`.
+- **Reusable components** (referenced via `$ref`): headers (`RequestId`, `CacheControl`, `ContentLanguage`, `Vary`, `RateLimit-Policy`, `RateLimit`, `EntityTag`), responses (`TooManyRequests`, `InternalError`, `ServiceUnavailable`, `NotModified`) and schemas (`HealthPing`, `Config`).
 
 ## Relationships
-- **github/workflows/ci.yml**: the CI workflow is a likely place to check that the bundle matches its sources. This is not visible in the file itself.
-- **ARCHITECTURE.md, CLAUDE.md, README.md, SECURITY.md**: documentation neighbors. Nothing in the visible portion of the file references them directly.
+- `github/workflows/ci.yml` is the only listed neighbor. This file's header says it is produced by `npm run contracts:bundle`, so CI is the likely place to check that the bundle matches its sources. The visible content does not show how CI uses it.
 
 ## Notes
-- Do not edit directly. Change the root OpenAPI source or the module `openapi.yaml` files, then re-run `npm run contracts:bundle`.
-- `Accept-Language` is intentionally not declared as a parameter on any operation. Clients should set it once in an interceptor.
-- Non-problem responses (probes and other non-JSON answers) are flagged on their own operations, for example with `x-not-problem`.
-- `x-cache` and `x-family` are custom extensions.
-- Do not use `/readyz` as a container HEALTHCHECK. Use `/livez`.
+- Edit the sources and re-run `npm run contracts:bundle`. Direct edits will be overwritten.
+- The `Accept-Language` header is deliberately not declared on individual operations. The `info.description` is its contract, and clients are expected to set it once in an interceptor.
+- Probe-style operations (`/readyz`'s 503) are marked `x-not-problem: true`, because they are non-problem-details answers. The description says the non-JSON answers (probes, the Prometheus text, `security.txt`) are named on their own operations.
+- `/readyz` is for load balancers. `/livez` is for container HEALTHCHECK, so a database outage does not restart healthy containers.
+- The file is very large (about 476k characters). Search it by `operationId` or path instead of reading it whole.

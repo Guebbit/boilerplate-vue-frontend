@@ -6,57 +6,79 @@ tags:
 type: module
 module: src/modules/observability/
 files: 36
-updated: 2026-12-14T12:54:54.218481+00:00
+updated: 2026-12-19T06:54:31.044827+00:00
 ---
 
 # src/modules/observability/
 
 ## Purpose
 
-The observability module covers the app's operational visibility. It has a platform-operator admin console (health, KPIs, platform audit log), a site-level audit trail that also serves as a single record's history, and a realtime SSE playground over the metrics stream. It also gives each signed-in person a "who opened my data" panel on their profile page. The module registers itself through an `AppModule` manifest and talks to the backend through the generated `@api` client.
+The observability module covers the app's operational and audit visibility. It has three authenticated pages: a platform-operator admin console (health, KPIs, platform audit log), the site's own audit trail, and a realtime SSE playground that streams metrics. It also supplies the "Who opened my data" panel on the profile page. It is a self-registering `AppModule`, so its routes, nav entries, locales and response validation live in this directory.
 
 ## Key parts
 
-- **Manifest and wiring**: `module.ts` is the `AppModule` manifest. It registers routes, nav entries, response-schema validation, locale loaders, dev-only blocks, and a slot contribution to `account`. `routes.ts` defines three authenticated, lazy-loaded pages gated by `meta.access`/`meta.can`. `response-schemas.ts` collects the operations that the generated route table attributes to `observability`. `index.ts` is the public barrel for sibling modules.
-- **Views** (`views/`): `Admin.vue` is the dashboard shell and owns the active tab. `AuditLog.vue` is the site audit page, and `?target=<id>` pre-fills the target filter. `RealtimePlayground.vue` shows the live stream: connection status, controls, KPI tiles and an event feed.
-- **Audit components**: `AdminAuditTab.vue` is a self-fetching filter form, table and pager. Its `endpoint` prop lets one component serve the dashboard tab, a record's history and the site-wide page. `AuditMetadataDetail.vue` is a generic collapsible view of an entry's `metadata`, including the `changes` before/after table. `audit-target.ts` turns `targetType`/`targetId` into a detail-page link, if an enabled module declared one via `AppModule.auditTargets`, and shortens ids for display.
-- **Dashboard overview**: `AdminOverviewTab.vue` is stateless. It renders KPI cards and detail sections from the health and metrics payloads that the parent passes in.
-- **Profile panel**: `ProfileConsultations.vue` lists when staff opened the person's records, the kind of record and the purpose. It never shows the staff member, because the server doesn't send it.
-- **Data composables**: `use-admin-observability.ts` wraps the health and metrics-overview reads. `use-audit-trail.ts` fetches one page of an audit trail. `use-consultations.ts` reads `GET /account/consultations`. All three keep failures in an `error` ref instead of rejecting, so a panel that fails doesn't stop the others from rendering.
-- **Realtime**: `use-realtime-observability.ts` holds one module-level SSE connection and routes each typed event into `store.ts`, a Pinia store of connection status, latest payloads and a capped event feed.
-- **Types and enums**: `types.ts` has view-layer types such as KPI cards, audit filter state, feed entries and connection lifecycle. `enums.ts` re-exports runtime enums from `@api`, because `.vue` files can't import `@api` directly.
-- **Tests** (`tests/`): Vitest specs sit beside the code. `tests/e2e/` has co-located Cypress specs for a11y, visual regression, roles, consultations and the realtime stream, so removing the module also removes its coverage.
+- **Manifest and wiring**
+  - `module.ts` default-exports the `AppModule` manifest. It registers routes, nav entries, response-schema validation, locale loaders, dev-only blocks, and a slot contribution to `account`.
+  - `routes.ts` defines three lazy-loaded routes gated by `meta.access`/`meta.can`.
+  - `response-schemas.ts` collects the `observability` operations from the generated route table.
+  - `index.ts` is the public barrel for sibling modules.
+- **Views** (`views/`)
+  - `Admin.vue` is the dashboard shell. It owns the active tab and passes health and metrics state to the overview tab.
+  - `AuditLog.vue` is the site audit page. It reads `?target=` from the query string to scope a single record's history.
+  - `RealtimePlayground.vue` shows connection controls, KPI tiles and a feed of live events.
+- **Audit trail**
+  - `components/AdminAuditTab.vue` is a self-fetching filter form, table and pager. Its `endpoint` prop selects which of two contract-backed reads it uses, so one component serves the dashboard tab, a record's history and the site-wide page.
+  - `composables/use-audit-trail.ts` fetches one page of the trail for that component.
+  - `components/AuditMetadataDetail.vue` shows an entry's metadata generically, with `changes` as a before/after table.
+  - `audit-target.ts` turns `targetType`/`targetId` into a detail-page router location and a shortened id. A location is produced only when an enabled module declared the target through `AppModule.auditTargets`.
+- **Admin dashboard data**
+  - `composables/use-admin-observability.ts` wraps the health and metrics-overview endpoints. Each panel keeps its own error, so one failing endpoint doesn't block the other.
+  - `components/AdminOverviewTab.vue` is stateless. It renders the KPI cards, status dots and detail sections from props.
+- **Realtime stream**
+  - `use-realtime-observability.ts` holds one module-level SSE connection and routes each event into the store.
+  - `store.ts` is a Pinia store of pure state: connection status, latest payloads and a capped event feed.
+- **Profile consultations**
+  - `components/ProfileConsultations.vue` and `composables/use-consultations.ts` list when staff opened the signed-in person's records. They read `GET /account/consultations`, and the staff member is never shown.
+- **Shared types and enums**
+  - `types.ts` holds view-layer types: KPI card, audit filter form, SSE feed entry and connection lifecycle. Contract types come from `@types`.
+  - `enums.ts` re-exports runtime enums from `@api`, because `.vue` files can't import `@api` directly.
+- **Tests** (`tests/`)
+  - Vitest specs sit beside each component, composable, route table and the store.
+  - `tests/e2e/` holds Cypress specs for a11y, visual regression, roles, realtime and consultations. They live in the module so they are removed with it.
 
 ## How it connects
 
-- **`src/modules/account/`**: `ProfileConsultations.vue` fills the profile page's `profile-sections` slot, which the manifest contributes to `account`. The consultations data comes from the `/account/consultations` endpoint. `AuditLog.vue` takes its `?target=` value from "History" links on target components such as `UserTarget.vue`.
-- **`src/infrastructure/utils/`**: The composables use `useAsyncAction` for loading, data and error state. The realtime composable uses `createSseClient` for transport. Both are tested in `tests/unit/infrastructure/`.
-- **`src/` (kernel and generated code)**: The manifest registers with the kernel. Contract types come from `@types` and `@api`, which are generated from `openapi.yaml`. Realtime frames are validated against the AsyncAPI contract.
+- **`src/modules/account/`**: `module.ts` contributes a slot to `account`, and `ProfileConsultations.vue` fills the profile page's `profile-sections` slot. Its `use-consultations.ts` calls the account endpoint `GET /account/consultations`. The `UserTarget.vue` "History" link points into the audit page with `?target=`.
+- **`src/infrastructure/utils/`**: Composables rely on shared infrastructure. `useAsyncAction` handles loading and error state, and `createSseClient` provides the SSE transport. Their own tests live under `tests/unit/infrastructure/`.
+- **`src/` and the repository root**: The module depends on `@api` (generated client), `@types`, the kernel's `AppModule` contract, and the shared Cypress sweep helpers (a11y, `sweepVisual`). `response-schemas.ts` derives its rows from the generated route table, which comes from `openapi.yaml`'s `x-module` stamps.
+- **`scripts/mutation/`**: The dependency graph lists it, but the evidence here doesn't show how it is used.
 
 ## Where to start
 
-- `module.ts`: shows everything the module registers (routes, nav, slots, schemas) in one place.
-- `components/AdminAuditTab.vue` together with `composables/use-audit-trail.ts`: the main reusable piece, which serves three audit surfaces from one `endpoint` argument.
+- `module.ts`: shows everything the module registers in one place.
+- `views/Admin.vue` and `components/AdminAuditTab.vue`: the main screens, and the reuse pattern behind the audit pages.
 
 ## Connected modules
 ```mermaid
 flowchart LR
     m_src_modules_observability["src/modules/observability/"]
+    m_scripts_mutation["scripts/mutation/<br/>10 files"]
     m_src["src/<br/>28 files"]
     m_src_infrastructure_utils["src/infrastructure/utils/<br/>20 files"]
     m_src_modules_account["src/modules/account/<br/>99 files"]
+    m_src_modules_observability --- m_scripts_mutation
     m_src_modules_observability --- m_src
     m_src_modules_observability --- m_src_infrastructure_utils
     m_src_modules_observability --- m_src_modules_account
     style m_src_modules_observability stroke-width:3px
 ```
 
-[[target-repo_ROOT|/ (repository root)]] · [[target-repo_src|src/]] · [[target-repo_src_infrastructure_utils|src/infrastructure/utils/]] · [[target-repo_src_modules_account|src/modules/account/]]
+[[target-repo_ROOT|/ (repository root)]] · [[target-repo_scripts_mutation|scripts/mutation/]] · [[target-repo_src|src/]] · [[target-repo_src_infrastructure_utils|src/infrastructure/utils/]] · [[target-repo_src_modules_account|src/modules/account/]]
 
 ## Files
 - `src/modules/observability/audit-target.ts` — Decides how an audit-log row's target is displayed and linked. It turns a row's `targetType`/`targetId` into a router location for the target record's detail page (when an enabled module declared one via `AppModule.auditTargets`) and produces a short, table-friendly form of the target id.
 - `src/modules/observability/components/AdminAuditTab.vue` — A self-fetching audit-log tab: a filter form, a data table and a pager over one audit trail. The `endpoint` prop picks which of two contract-backed reads `useAuditTrail` drives, so the same component serves the platform dashboard's audit tab, a single record's history and the site-wide audit page.
-- `src/modules/observability/components/AdminOverviewTab.vue` — The "Overview" tab of the admin observability dashboard. It turns the health and metrics payloads fetched by the parent view into KPI cards (with status dots) and detail sections. It holds no state of its own: every status colour, glyph, and label is a pure function of its props.
+- `src/modules/observability/components/AdminOverviewTab.vue` — The Overview tab of the admin dashboard. It turns the health and metrics payloads that the parent view fetched into KPI cards, status dots and detail sections. It holds no state of its own. Every colour and glyph mapping is a pure function of the props.
 - `src/modules/observability/components/AuditMetadataDetail.vue` — A collapsible detail view for an audit entry's `metadata`. It lists every metadata key with its value, and shows the special `changes` object (field → `{ from, to }`) as its own small table. It is deliberately generic: it reads no action name, so new audited actions display their extra data without changes here. It renders nothing when there is no metadata to show.
 - `src/modules/observability/components/ProfileConsultations.vue` — A "who opened my data" panel for the signed-in person. It lists each time staff opened a record about them: when, which kind of record, and why. The staff member is never shown, because the server does not send it. It fills the profile page's `profile-sections` slot and reads no store.
 - `src/modules/observability/composables/use-admin-observability.ts` — Composable that wraps the admin dashboard's two read endpoints: health (`GET /observability/health`) and metrics overview (`GET /observability/metrics/overview`). Each call's loading, data and error state is handled by `useAsyncAction`, so a failure ends up in that panel's own error ref instead of rejecting. This lets a partially available stack still render the panel that responded. The audit trail is deliberately excluded: `AdminAuditTab.vue` fetches it through `useAuditTrail`, so that component can be reused for a record's history and the site-wide audit page.
@@ -69,10 +91,10 @@ flowchart LR
 - `src/modules/observability/routes.ts` — Route table for the observability domain. It defines three authenticated pages: the platform-operator admin console, the site's own audit log, and a realtime SSE playground over the same metrics stream. Each route is gated by `meta.access`/`meta.can` and its view is lazy-loaded, so a bundle only loads when a visitor with the matching rule navigates there.
 - `src/modules/observability/store.ts` — Pinia store holding the live state of the observability dashboard's SSE metrics stream: connection status, the latest payloads, and a capped event feed. It is pure state plus setters; the connection itself lives in `use-realtime-observability.ts`, which calls these actions.
 - `src/modules/observability/tests/admin-audit-tab.spec.ts` — Vitest spec for `AdminAuditTab.vue`, the self-fetching audit-trail tab. It covers what `use-audit-trail.spec.ts` does not: mounting fires the initial load, the `target` prop reaches the request, and the filter form's search re-fetches through the same `endpoint`. It also covers the target column and correlation ids rendering.
-- `src/modules/observability/tests/admin-overview-tab.spec.ts` — Vitest unit suite for `AdminOverviewTab.vue`. It covers only the parts of the tab that are read directly off the `health` and `metrics` payloads, not derived from a status: parked-jobs queues, the Jobs and Outbox cards, the database and in-flight rows in System, the locale-formatted error-rate KPI, and the Totals card filled from module `figures`. Other KPIs and sections are deliberately left to other suites.
-- `src/modules/observability/tests/audit-log-view.spec.ts` — Unit spec for the `AuditLog.vue` page. It checks one behavior: the page reads `target` from its own query string and passes it directly to `AdminAuditTab`. This means a "History" link (from `UserTarget.vue`) and the plain `/audit` nav entry both land on the same page, scoped correctly. `AdminAuditTab` is stubbed here, and its own fetching is covered by `admin-audit-tab.spec.ts`.
+- `src/modules/observability/tests/admin-overview-tab.spec.ts` — Vitest unit spec for `AdminOverviewTab.vue`. It covers only the parts of the tab that are read directly off the health and metrics payloads, not derived from a status. These are the parked-jobs card, the Jobs and Outbox cards, the database and in-flight rows of System, the locale-formatted error-rate KPI, and the Totals card filled by modules' `figures`. Other KPIs and sections are deliberately left to other suites.
+- `src/modules/observability/tests/audit-log-view.spec.ts` — Vitest spec for the `AuditLog.vue` page. It checks one thing: the page reads `target` from its own query string and passes it directly to `AdminAuditTab`. This means a "History" link (from `UserTarget.vue`) and the plain `/audit` nav entry both land on the same page, scoped correctly. `AdminAuditTab` is stubbed here, and its own fetching is tested in `admin-audit-tab.spec.ts`.
 - `src/modules/observability/tests/audit-metadata-detail.spec.ts` — Vitest unit spec for `AuditMetadataDetail.vue`, the generic "what changed" row of an audit entry. It renders every metadata key as a label/value pair and renders `changes` as a before/after table. The component reads no action name, so these tests pin the shape handling rather than any specific audited action.
-- `src/modules/observability/tests/audit-target.spec.ts` — Vitest spec for `auditTargetLocation` and `shortTargetId` from `src/modules/observability/audit-target.ts`. It pins down when an audit-log target gets a link to a detail page (only for types with a declared detail route that exists in the current build) and how target ids are shortened for display.
+- `src/modules/observability/tests/audit-target.spec.ts` — Vitest spec for `auditTargetLocation` and `shortTargetId` from `src/modules/observability/audit-target.ts`. It pins down which audit targets link to a detail page (types with a registered detail route, in a build that ships that route) and how target IDs are shortened for display.
 - `src/modules/observability/tests/e2e/a11y.cy.ts` — Cypress e2e spec that lists the observability module's own routes for accessibility checking. It is co-located with the module so that removing the module also removes its a11y coverage, instead of leaving a central list that names routes the app no longer serves. The file is only the route list. The sweep logic lives elsewhere.
 - `src/modules/observability/tests/e2e/admin.visual.cy.ts` — Cypress visual-regression spec for the observability module's admin screen (`/en/admin`). It is a screen list only: it declares which page to photograph and which volatile regions to mask, then hands everything to the shared sweep helper. Baseline PNGs are stored in `__snapshots__/` beside this file so they are removed together with the module.
 - `src/modules/observability/tests/e2e/consultations.cy.ts` — A Cypress end-to-end spec for the "Who opened my data" section of the profile page, run against the real API. It checks that when a staff member opens a customer's record, the customer's profile lists that visit with a purpose but without identifying the staff member, and that other users see nothing.
@@ -83,7 +105,7 @@ flowchart LR
 - `src/modules/observability/tests/routes.spec.ts` — A Vitest spec that pins the access requirements declared by every route in the observability module (the console, the site's audit trail and the realtime playground). It guards against a route silently losing its `meta.access`, which would leave it publicly reachable while every other test keeps passing. It checks that the declarations exist; enforcement is covered by the router spec.
 - `src/modules/observability/tests/store.spec.ts` — Vitest unit tests for the realtime observability Pinia store (`useObservabilityRealtimeStore`). They check each store action's effect on state, using a fresh Pinia instance for every test.
 - `src/modules/observability/tests/use-admin-observability.spec.ts` — Unit tests for the `useAdminObservability` composable that backs the Admin dashboard. The two endpoints are mocked at `@api`, so the tests cover composition: each fetcher writes only its own slice of state, and a failing endpoint shows an error message while the other panel still renders. Audit-trail behaviour is covered separately in `use-audit-trail.spec.ts`. Loading/error bookkeeping belongs to `useAsyncAction` and is tested in `tests/unit/infrastructure/utils/errors.spec.ts`. This file asserts only the fallback messages the composable configures.
-- `src/modules/observability/tests/use-audit-trail.spec.ts` — Vitest unit tests for the `useAuditTrail` composable, the fetcher that `AdminAuditTab.vue` uses for its three audit surfaces. The tests pin which contract call each `endpoint` reaches, how filters are mapped onto the request, how the response envelope is split, and that a failed call degrades to `error` state instead of rejecting.
+- `src/modules/observability/tests/use-audit-trail.spec.ts` — Vitest unit tests for the `useAuditTrail` composable. `AdminAuditTab.vue` uses it to fetch all three audit surfaces. The tests pin four behaviours:
 - `src/modules/observability/tests/use-realtime-observability.spec.ts` — Unit tests for the SSE composable `useRealtimeObservability` that feeds the observability dashboard. The transport is mocked (`createSseClient`), so the tests cover only the wiring. They check which URL is opened, which store action each event name reaches, and that the module-level singleton client is closed before a second connection replaces it. The transport itself is tested elsewhere, in `tests/unit/infrastructure/create-sse-client.*.spec.ts`.
 - `src/modules/observability/types.ts` — View-layer types for the observability domain. It defines the shapes that the admin dashboard and the realtime playground assemble themselves, because no single endpoint returns them. These include the KPI card, the audit filter form state, the SSE feed entry, and the SSE connection lifecycle. Contract types (`ObservabilityHealth`, `AuditEntryItem`, etc.) come from `@types`, which re-exports the generated `@api` client types. Only UI and composition-specific types belong in this file.
 - `src/modules/observability/use-realtime-observability.ts` — A Vue composable that manages a single module-level Server-Sent Events (SSE) connection feeding the observability dashboard. `connect` opens the stream and routes each typed event into the observability realtime store. `disconnect` tears the stream down. Because the client lives outside the composable's closure, re-mounting a consuming component never opens a second stream.

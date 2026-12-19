@@ -1,37 +1,43 @@
 ---
 source: scripts/mutation/baseline.ts
-generated_at: 2026-12-14T09:45:07.383425+00:00
+generated_at: 2026-12-19T06:04:54.875430+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/mutation/baseline.ts
 
 ## Purpose
-Implements a per-file mutation-score "ratchet" on top of Stryker's JSON report. Stryker's thresholds are global (`high`/`low`/`break`), so a strong file can mask a weak one in the pooled average. This module records each file's score in a committed baseline JSON file, fails files that drop below their record, locks in improvements, and records new files explicitly (including `0`).
+Implements a per-file mutation-score ratchet on top of Stryker. Stryker's `thresholds` are global only, so a strong file can hide a weak one in the pooled average. This module records each file's score in a committed baseline JSON file, then fails when a file drops, locks in improvements, and records new files explicitly (even at `0`). It never lowers a baseline on its own. Lowering one is a human decision made in a commit.
 
 ## Key elements
-- `MUTATION_REPORT_PATH` (`reports/mutation/mutation.json`) and `MUTATION_BASELINE_PATH` (`mutation-baseline.json`): the report location (where Stryker's `jsonReporter` writes) and the committed baseline location, both relative to the repo root. Neither file is checked in as source here. The report is a generated artifact, and the baseline is created by the `--update` flow.
-- `SCORE_TOLERANCE` (`1`): a measurement error bar, not slack. Some mutants hang, and whether Stryker records them as a timeout (counted as killed) or as a survivor depends on machine load.
-- `MutationBaseline`: `{ generatedAt, files }`, where `files` maps each file to its percentage score.
-- `FileVerdict` and `FileComparison`: the verdicts `held | improved | regressed | new | removed`, plus the per-file comparison record.
-- `scoresFromReport(report)`: converts a Stryker report into per-file percentages with two decimals. `Killed` and `Timeout` count as killed. `RuntimeError`, `CompileError` and `Ignored` are excluded from the denominator. A file with no viable mutants scores `100`.
-- `readReport(root?)`: reads the Stryker report and throws a helpful error if it is missing.
-- `readBaseline(root?)`: returns the committed baseline, or `undefined` if there is none.
-- `writeBaseline(baseline, root?)`: writes the baseline as 4-space-indented JSON with a trailing newline.
-- `compareToBaseline(current, baseline?)`: produces a sorted per-file verdict list. A file is `regressed` only if it falls below `baseline - SCORE_TOLERANCE`. It is `improved` if it is above the baseline. `removed` files are reported, not ignored.
-- `missingFromReport(current, baseline?)`: lists baselined files that are absent from the report. This is used to refuse recording a partial run.
-- `nextBaseline(current, baseline?)`: builds the baseline to commit using `max(before, current)` per file, so scores only go up. It stamps `generatedAt`.
-- `formatUnrecorded(comparisons)`: message for `new` files that have no baseline entry. It returns an empty string if there are none.
-- `formatRegressions(comparisons)`: message for `regressed` files, with baseline vs. current scores and a pointer to the generated HTML mutation report. It returns an empty string if there are none. The source continues past this point, so any further helpers are not covered here.
+- `MUTATION_REPORT_PATH` (`reports/mutation/mutation.json`): the path where Stryker's JSON reporter writes its report. It is a generated output path, not a committed file.
+- `MUTATION_BASELINE_PATH` (`mutation-baseline.json`): the path of the committed baseline, relative to the repo root.
+- `SCORE_TOLERANCE` (`1`): allowed drop before a file counts as regressed. It is a measurement error bar for hanging mutants, which may be recorded as timeouts or survivors depending on machine load. It is not slack.
+- Types: `MutationBaseline` (`generatedAt`, `files` map of percentages), `FileVerdict` (`held | improved | regressed | new | removed`) and `FileComparison`.
+- `scoresFromReport(report)`: computes per-file percentage scores, rounded to two decimals.
+  - `Killed` and `Timeout` count as killed.
+  - `RuntimeError`, `CompileError` and `Ignored` are excluded from the denominator.
+  - A file with no viable mutants scores 100.
+- `readReport(root)`: reads and scores the Stryker report. It throws a helpful error if the report is missing.
+- `readBaseline(root)`: returns the baseline, or `undefined` if none exists.
+- `writeBaseline(baseline, root)`: writes the baseline as 4-space-indented JSON with a trailing newline.
+- `compareToBaseline(current, baseline?)`: produces a sorted `FileComparison[]` over the union of baseline and current files.
+  - `new`: the file has no baseline entry.
+  - `removed`: the file is in the baseline but not in the run.
+  - `regressed`: the score is below baseline minus `SCORE_TOLERANCE`.
+  - `improved`: the score is above baseline.
+  - `held`: everything else.
+- `missingFromReport(current, baseline?)`: lists baseline files absent from the report. This guards against recording a partial run, which would drop other files from the baseline.
+- `nextBaseline(current, baseline?)`: builds the baseline to commit. Each file takes `max(previous, current)`, so scores only go up. New files are recorded at their measured score, and `generatedAt` is set to now.
+- `formatUnrecorded(comparisons)`: summary text for `new` files, or an empty string if there are none. It points to `npm run test:mutation:baseline`.
+- `formatRegressions(comparisons)`: summary text for `regressed` files, showing baseline and current score, or an empty string if there are none. Its message refers readers to the generated HTML mutation report for surviving mutants. The visible source cuts off partway through this function.
 
 ## Relationships
-- The neighbors `check-baseline.ts`, `pull-report.ts` and `run-tests.ts` sit in the same `scripts/mutation/` directory. They are presumably the scripts that use these helpers, but their contents are not visible here.
-- `tests/unit/scripts/mutation/baseline.spec.ts` is the unit test for this module.
-- The header comments refer to the npm scripts `test:mutation` and `test:mutation:baseline`.
-- `src/ui/organisms/FormCard.vue` is listed as a graph neighbor, but nothing in the visible content ties it to this file.
+The listed neighbors are the files in the dependency graph. The visible source shows no imports from them. It imports only `node:fs` and `node:path`. Based on the names, the CLI/orchestration scripts (`check-baseline.ts`, `pull-report.ts`, `run-diff.ts`, `run-tests.ts`) and the unit spec (`baseline.spec.ts`) probably consume these exports. That is not confirmed in the visible source.
 
 ## Notes
-- Nothing here lowers a baseline automatically. Lowering one is a deliberate human decision made in a commit.
-- A partial run (e.g. `stryker run --mutate <one file>`) must not be recorded, because `nextBaseline` builds from the report's keys and would drop every other file. `missingFromReport` guards against this.
-- Re-baselining with `--update` belongs in the same commit as any change to `mutate`, since the mutant population changes. Other baseline rewrites should be questioned in review.
-- The backend repo has its own copy of this file, with an extra `MUTATION_PROFILES` scope. Nothing compares the two, so `diff` them by hand when you change one.
+- Re-baselining: changing `mutate` changes the measured population. Run `--update` in the same commit as the `mutate` change, and question unexplained baseline rewrites in review.
+- A regression keeps the old, higher value in `nextBaseline`, so the file stays failing until it is genuinely fixed.
+- Partial runs, such as `stryker run --mutate <file>`, are fine to run but must not be recorded. Use `missingFromReport` to refuse them.
+- A `new` file is not a pass. A plain check is meant to surface it, and only `--update` accepts it into the record.
+- The backend has a separate copy of this module with a second scope, `MUTATION_PROFILES`. Nothing compares the two, so diff them by hand when you change this one.

@@ -1,43 +1,51 @@
 ---
 source: tests/cross-cutting/css-guidelines.spec.ts
-generated_at: 2026-12-14T11:36:40.224965+00:00
+source_sha256: 752e2ac800cb8a09bc70cfb642f7de2b6d1e92df1c7425d9e2fb49c695654a88
+context_sha256: 3b708707b4e086a7757e95c99d085ae4ab8867370e21f81d535c0ff1609abc09
+generated_at: 2026-12-19T06:26:12.129382+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/css-guidelines.spec.ts
 
 ## Purpose
-A Vitest spec that enforces the CSS half of the project's UI guidelines (sources: Vercel Web Interface Guidelines WIG:32, 33, 53, 54, 55, 69, 105, 120). It reads the CSS the app ships (`main.css`, every SFC `<style>` block, the splash in `index.html`) plus Vuetify's own CSS. Each rule is a function over CSS text. Each is tested twice: on a planted violation (it fires) and on the real files (nothing fires). Nothing is frozen, because today's CSS has no hits. A real exception goes in a reasoned allow-list in this file, never into a weaker rule. The register of all checks is `scripts/audit/ui-guidelines/register.yaml`, and the design notes are in `docs/understand/design-system.md`.
+A Vitest spec that enforces the CSS half of the project's UI guidelines (Vercel Web Interface Guidelines items WIG:32, 33, 53, 54, 55, 69, 105 and 120). It scans the CSS the app ships (`main.css`, every SFC `<style>` block, the splash in `index.html`) and Vuetify's own CSS. Each rule is a function over CSS text. It is tested on a planted violation, to show the rule fires, and on the real files, to show nothing fires. No violations are frozen as baseline. A real exception must go in a reasoned allow-list in this file, not into a weaker rule. The register of all checks is `scripts/audit/ui-guidelines/register.yaml`, and `docs/understand/design-system.md` has more background.
 
 ## Key elements
-- `LAYOUT_PROPERTY`: regex for properties that move or repaint other boxes when animated (width/height, inset, top/right/bottom/left, margin, padding, font-size, line-height, min/max sizes).
-- `Finding`: `{ rule, detail }`.
-- `transitionedProperties(value)`: extracts property names from a `transition` or `transition-property` value. It drops durations, curves and `none`.
-- `usesBareFocus(selector)`: uses `postcss-selector-parser` to detect a plain `:focus` pseudo. `:focus-visible` and `:focus-within` don't count.
-- `findingsIn(css)`: parses with PostCSS and returns rule-named findings:
+- `LAYOUT_PROPERTY`: regex of layout-affecting properties (width/height, inset, margin, padding, font-size, line-height, min/max sizes) that must not be animated.
+- `Finding`: `{ rule, detail }` record of a violation.
+- `transitionedProperties(value)`: extracts property names from a `transition` or `transition-property` value.
+- `usesBareFocus(selector)`: uses `postcss-selector-parser` to detect a bare `:focus` pseudo. `:focus-visible` and `:focus-within` are allowed.
+- `findingsIn(css)`: parses with PostCSS and returns findings for these rules:
   - `transition-all`
   - `layout-transition`
   - `layout-keyframe`
-  - `outline-none`: raised only when no `:focus-visible` rule draws a non-`none`/`0` outline, box-shadow or border.
+  - `outline-none`, which is skipped when a `:focus-visible` rule draws a non-`none`/`0` outline, box-shadow or border
   - `bare-focus`
 - `shipped`: `[...cssSources(), ...documentCssSources()]`.
-- `scriptFiles()`: recursively lists `.ts` and `.vue` files under `src/`, excluding `tests` folders and spec files (names ending in `.spec.ts`).
-- `SCRIPT_ANIMATION` and `animatesUnguarded(text)`: detect `.animate(` or `requestAnimationFrame(` in a file that never mentions `prefers-reduced-motion`.
-- `SCRIPT_ANIMATION_ALLOWED`: the reasoned exceptions list for script animation. It is empty today.
-- Test groups:
-  - **Planted violations**: each rule fires on bad input and stays quiet on good input.
-  - **Shipped CSS**: no findings, plus a canary that the scan reads more than one source and includes `MAIN_CSS`. It also checks that the global reduced-motion block in `main.css` sets `transition-duration` and `animation-duration` to `0.01ms !important`. Script-animation files must be guarded or listed, and the allow-list must have no stale entries.
-  - **Baseline**:
-    - `main.css` headings (`:is(h1…h6)`) use `text-wrap-style: balance`.
-    - Vuetify's `html` rule clears `-webkit-tap-highlight-color` to `rgba(0, 0, 0, 0)`, read from `node_modules/vuetify/lib/styles/main.css`.
-    - A further test on the browser colour scheme through the Vuetify theme. The visible content cuts off before it.
+- `scriptFiles(directory)`: recursively lists `.ts` and `.vue` files under `src/`, skipping `tests` folders and `*.spec.ts`.
+- `animatesUnguarded(text)`: true if the text calls `.animate(` or `requestAnimationFrame(` and never mentions `prefers-reduced-motion`.
+- `SCRIPT_ANIMATION_ALLOWED`: reasoned allow-list of script files exempt from the reduced-motion check. It is currently empty.
+
+Test groups:
+- **"the rules fire on a planted violation"**: positive and negative cases for each rule.
+- **"the CSS the app ships"**:
+  - Asserts no findings across `shipped`.
+  - Has a canary that some CSS was read and `MAIN_CSS` is among it.
+  - Checks `main.css` keeps the global `@media (prefers-reduced-motion: reduce)` block with `transition-duration` and `animation-duration` of `0.01ms !important`.
+  - Checks no unguarded script animation.
+  - Checks the allow-list has no stale entries.
+- **"the baseline"**:
+  - `main.css` heading rule `:is(h1…h6)` must set `text-wrap-style: balance`.
+  - Vuetify's `html` rule in `node_modules/vuetify/lib/styles/main.css` must set `-webkit-tap-highlight-color: rgba(0, 0, 0, 0)`.
+  - A further test declares the browser colour scheme through the Vuetify theme for light and dark. The visible content cuts off partway through it.
 
 ## Relationships
-- `scripts/css-sources.ts`: supplies `ROOT`, `MAIN_CSS`, `cssSources`, `documentCssSources` and `readRoot`. These define which CSS is scanned and how files are read.
-- `src/ui/vuetify/index.ts`: the default export (`vuetify`) is imported for the colour-scheme baseline check, which declares the browser colour scheme through the Vuetify theme for light and dark.
-- `scripts/lighthouse/evaluate.ts`: no interaction is visible in the shown portion of the file.
+- `scripts/css-sources.ts`: provides `ROOT`, `MAIN_CSS`, `cssSources`, `documentCssSources` and `readRoot`. They supply the CSS under test and file paths.
+- `src/ui/vuetify/index.ts`: its default export (`vuetify`) is imported for the colour-scheme/theme checks.
+- `scripts/lighthouse/evaluate.ts`: no interaction is visible in the shown portion of this file.
 
 ## Notes
-- The planted-violation cases are what prove a rule can fire. The shipped-CSS case alone would also pass if a rule were broken.
-- The "reads some CSS at all" canary guards against an empty scan passing everything.
-- `outline-none` is a per-source check. A `:focus-visible` replacement must exist within the same CSS text, and a `:focus-visible` rule that only removes the ring doesn't count.
+- The `outline-none` rule is evaluated per source, so a replacement `:focus-visible` style must be in the same CSS text. A `:focus-visible` rule that only sets `none` or `0` does not count as a replacement.
+- The `prefers-reduced-motion` check on script animation exists because the CSS kill switch in `main.css` cannot reach `.animate()` or `requestAnimationFrame` animations.
+- The "reads some CSS at all" canary guards against an empty scan passing every rule vacuously.

@@ -1,28 +1,33 @@
 ---
 source: src/modules/site/components/BrowserStorageTable.vue
-generated_at: 2026-12-14T11:08:52.699486+00:00
+source_sha256: d0a7767f0ab62721b730e1660739c3078367e9a7d9a8ceb64573f01fc36f1d58
+context_sha256: 0a141af22584ccf80ffa06af2e9c9cd5b7cd229e6979b9fc62504d4991a33d33
+generated_at: 2026-12-19T06:21:55.145488+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/site/components/BrowserStorageTable.vue
 
 ## Purpose
-Renders the "Cookies and storage" section (`#cookies`) of the privacy page: a table listing every cookie and storage key the app leaves in the browser, one row per item. The content is generated from code (`src/infrastructure/browser-storage.ts`), not placeholder text, so it remains even when the operator replaces the placeholder privacy text above it. Purpose and lifetime cells are translation keys, so admins can override them at runtime.
+Renders the "Cookies and storage" section (`#cookies`) of the privacy page. It lists every cookie and storage key the app leaves in the browser, one table row each, generated from `src/infrastructure/browser-storage.ts`. Because it is generated from code, it stays on the page when an operator replaces the placeholder text above it. The purpose and lifetime cells are translation keys, so admins can override them at runtime like other text.
 
 ## Key elements
-- **Named component block** (`<script lang="ts">`): exports `name: 'BrowserStorageTable'` for devtools and `<KeepAlive>`, since `<script setup>` cannot declare a name.
-- **`items`**: the shell's own storage items, computed once via `browserStorageFor({ analytics, faro })` and filtered to `owner === 'shell'`. `analytics` comes from `isAnalyticsConsentEnabled()` and `faro` from `readFaroConfig() !== undefined`. Items tied to analytics or crash reports are therefore omitted when the site configures neither.
-- **`contributions`**: `useSlot('privacy-storage')`, an array of components that each render a `<tbody>` of rows from other modules.
-- **Template**: a `<section id="cookies" data-test="browser-storage">` with a title and intro text, then a `v-table` with seven column headers (name, kind, setter, party, purpose, lifetime, necessity). The first `<tbody>` renders one `BrowserStorageRow` (imported from `@/ui/molecules/BrowserStorageRow.vue`) per shell item, keyed by `item.id`. Each slot contribution follows through `<component :is>`.
-- **`v-focusable-scroll`** directive: applied to the table and labelled with the section title.
-- All visible text uses `t('browser-storage.*')` keys via `vue-i18n`.
+- **Named script block**: a plain `<script>` exporting `name: 'BrowserStorageTable'`. `<script setup>` cannot declare a name, so this gives the component a stable name for devtools and `<KeepAlive>`.
+- **`items`**: the result of `browserStorageFor({ analytics: isAnalyticsConsentEnabled(), faro: readFaroConfig() !== undefined })`, filtered to `owner === 'shell'`. Items tied to analytics or crash reports are left out when the site has configured neither, so the page never lists a cookie the site cannot set.
+- **`contributions`**: `useSlot('privacy-storage')`. Each entry is a `<tbody>` supplied by another module.
+- **Template**:
+  - A `<section id="cookies" data-test="browser-storage">` with a translated title and intro.
+  - A `v-table` with seven translated column headers: name, kind, setter, party, purpose, lifetime and necessity.
+  - A first `<tbody>` with one `BrowserStorageRow` per shell item, keyed by `item.id`.
+  - After it, one dynamic `<component :is>` per slot contribution.
+- The table uses the `vFocusableScroll` directive, labelled with the section title.
 
 ## Relationships
-- **`src/modules/site/views/PrivacyPage.vue`**: the consumer. The page hosts this section as the `#cookies` block.
-- **`src/modules/site/index.ts`**: the module entry. It is a graph neighbor of this component.
-- **`src/modules/site/tests/browser-storage-table.spec.ts`**: tests for this component. The `data-test="browser-storage"` attribute is a hook for them.
+- **`src/modules/site/views/PrivacyPage.vue`**: the page that hosts this section. The `#cookies` anchor and the "stays when the placeholder is replaced" behaviour refer to it.
+- **`src/modules/site/index.ts`**: the site module's entry point and a graph neighbour. The file content doesn't show how the two connect.
+- **`src/modules/site/tests/browser-storage-table.spec.ts`**: the spec for this component, which can target it through `data-test="browser-storage"`.
 
 ## Notes
-- The shell owns only its own rows (`shared/rules/browser-storage.yaml`). Rows from other modules arrive through the `privacy-storage` slot, so a build without such a module lists nothing of it.
-- `items` is computed once at setup and is not reactive. Changes to the analytics or Faro configuration after setup will not update the table.
-- Contributed slot entries must render a `<tbody>`, because they are placed directly inside the `v-table`.
+- Only the shell's own rows (from `shared/rules/browser-storage.yaml`) are rendered directly. Rows for any other module's storage come in through the `privacy-storage` slot. A build without that module therefore lists none of its rows.
+- `items` is computed once at setup and is not reactive.
+- Slot contributions are keyed by their array index.

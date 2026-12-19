@@ -1,39 +1,33 @@
 ---
 source: tests/unit/i18n/pseudo.spec.ts
-generated_at: 2026-12-14T12:16:11.854727+00:00
+generated_at: 2026-12-19T06:35:58.506773+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/i18n/pseudo.spec.ts
 
 ## Purpose
-Vitest suite for the `en-XA` pseudo-locale, run against the app's real vue-i18n instance. It checks how the locale transforms plain, `{named}`, plural, `@:link` and `<i18n-t>` messages. It also checks what the locale leaves alone, and that it never becomes a language a visitor can pick.
+Vitest suite for the pseudo-locale `en-XA`, exercised against the app's real vue-i18n instance. It checks what the pseudo-localization hook does to plain messages, `{named}` placeholders, `|` plurals, `@:link` references and `<i18n-t>` components. It also checks what the hook leaves alone, and that `en-XA` is never offered as a selectable language.
 
 ## Key elements
-- `ENGLISH`: a small test dictionary with one message of each shape: `greet` (named), `apples` (plural), `seeGreet` (link), `rich` (slot) and `plain`.
-- `beforeEach`: records `loadedLanguages`, calls `installPseudoLocale(ENGLISH)`, then switches to `PSEUDO_LOCALE`.
-- `afterEach`: switches back to `en`, restores `loadedLanguages` to its prior contents, and clears the post-translation handler with `i18n.global.setPostTranslationHandler(null)`.
-- `pseudo(english)`: helper that builds the expected output. It runs `pseudoLocalizeString` with the `accented` strategy over the finished English text and wraps the result in one `⟦ ⟧` pair.
-- Test groups:
-  - **`t()`**:
-    - Plain, named, plural and link messages each produce a single bracket pair around accented, fully resolved text.
-    - `te()` returns true for known keys and false for unknown ones under `en-XA`.
-  - **`<i18n-t>`**:
-    - The text around a slot is accented, with `⟦` first and `⟧` last.
-    - The slot content (`<b>docs</b>`) is left untouched.
-  - **Left alone**:
-    - Under `en`, `generic.search` still returns `Search`.
-    - A component using `useI18n({ useScope: 'local' })` still renders plain `Hello`.
-  - **Who can pick it**: `loadedLanguages` contains `PSEUDO_LOCALE`, but `supportedLanguages` does not.
+- **`ENGLISH`**: a small test dictionary with one message per shape: `greet` (named), `apples` (plural), `seeGreet` (`@:greet` link), `rich` (slot, for `<i18n-t>`) and `plain`.
+- **`beforeEach`**: saves a copy of `loadedLanguages`, calls `installPseudoLocale(ENGLISH)`, then `changeLanguage(PSEUDO_LOCALE)`.
+- **`afterEach`**: switches back to `en`, restores `loadedLanguages` to the saved copy, and clears the post-translation handler with `i18n.global.setPostTranslationHandler(null)`.
+- **`pseudo(english)`**: helper that builds the expected output. It runs the `pseudo-localization` library's `accented` strategy over the finished English text and wraps the result in one `⟦…⟧` pair.
+- **`en-XA: t()`** tests:
+  - A plain message is accented and bracketed.
+  - `{name}` is filled in before accenting, so no placeholder is left.
+  - A plural renders the correct branch.
+  - An `@:link` renders as the resolved host message.
+  - `te()` returns true for known keys and false for unknown ones.
+- **`en-XA: <i18n-t>`**: mounts a component with a `#link` slot. The text starts with `⟦` and ends with `⟧`, and the surrounding text is accented. The slot content (`<b>docs</b>`) is left untouched.
+- **`en-XA: what it leaves alone`**: under `en`, `generic.search` still returns `Search`. A component using `useI18n({ useScope: 'local' })` still renders `Hello`.
+- **`en-XA: who can pick it`**: `PSEUDO_LOCALE` is in `loadedLanguages` but not in `supportedLanguages`.
 
 ## Relationships
-The dependency graph lists no neighbors for this file. From its imports, it relies on these modules:
-- `@/i18n`: `changeLanguage`, `i18n`, `loadedLanguages`, `supportedLanguages`.
-- `@/i18n/pseudo.ts`: `PSEUDO_LOCALE` and `installPseudoLocale`, the code under test.
-- `pseudo-localization`: `pseudoLocalizeString`, used to compute expected values.
-- `vue-i18n`, `@vue/test-utils` and `vue`: used to mount test components.
+This file has no dependency-graph neighbors. Outside the graph, it imports `changeLanguage`, `i18n`, `loadedLanguages` and `supportedLanguages` from `@/i18n`, and `PSEUDO_LOCALE` and `installPseudoLocale` from `@/i18n/pseudo.ts`, which is the module under test. It also uses `pseudoLocalizeString` from `pseudo-localization` to compute expected values, plus `mount` from `@vue/test-utils` and `useI18n` from `vue-i18n` for the component tests.
 
 ## Notes
-- The tests mutate global i18n state (current language, `loadedLanguages`, the post-translation handler). The hooks restore it so other specs see the app-wide state as it was.
-- Expected values come from the same library the hook uses, so the tests assert the wrapping and the order of operations, not hard-coded accented strings.
-- Local-scope components are not pseudo-localized, even if they define an `en-XA` message.
+- Tests mutate global i18n state. The `afterEach` restores the language, the loaded-languages list and the post-translation handler so other suites see the app as it was.
+- Each message is expected to get exactly one bracket pair around the whole resolved text, not around individual fragments or placeholders.
+- Components with a local i18n scope are not pseudo-localized, even when they define their own `en-XA` messages.

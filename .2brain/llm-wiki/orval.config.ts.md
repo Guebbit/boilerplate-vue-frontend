@@ -1,40 +1,35 @@
 ---
 source: orval.config.ts
-generated_at: 2026-12-14T09:24:43.295165+00:00
+generated_at: 2026-12-19T05:57:57.764716+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # orval.config.ts
 
 ## Purpose
-
-Orval configuration that generates the project's API client from `./openapi.yaml`. It defines two outputs: typed axios functions plus TypeScript types (`api`), and Zod schemas (`zodSchemas`). Both are written under `contracts/rest.generated/` and are meant to stay in sync with the spec rather than be hand-written.
+Orval configuration that generates the project's API client from the OpenAPI spec. It defines two generation targets: typed axios functions plus TS types, and Zod schemas that mirror the OpenAPI models. Both outputs are generated, never hand-written.
 
 ## Key elements
-
-- **`contentTypeOperationNames`** is a `transformer` for the `api` output. Eight operations accept the same payload as JSON or multipart. The `splitByContentType` option generates one function per content type, with a `WithJson` or `WithFormData` name suffix. The transformer strips the `WithJson` suffix from JSON operations, so existing call sites keep the plain name. It renames the `WithFormData` suffix to `WithMultipart`. Any other content type passes through unchanged.
-- **`api` output**
-  - Reads `./openapi.yaml`.
-  - Uses `mode: 'single'` and writes to a single generated `index.ts` under `contracts/rest.generated/`.
-  - Leaves `client` at orval's default, `axios-functions` (plain exported functions).
-  - Sets `override.mutator` to `orvalMutator` from `./src/infrastructure/http/index.ts`.
-  - Enables `splitByContentType` and the transformer above.
-- **`zodSchemas` output**
-  - Reads the same spec.
-  - Uses `client: 'zod'` and writes a `schemas.zod.ts` file under `contracts/rest.generated/`.
-  - Sets `override.zod.strict` to `true` for response, body, query, param and header. This emits `zod.strictObject`, so undeclared keys are rejected rather than stripped.
-- **Default export** is `defineConfig({ api, zodSchemas })`.
+- **`contentTypeOperationNames`**: an Orval `transformer` applied to the `api` output.
+  - Eight operations accept the same payload as JSON or multipart. Orval only emits FormData encoding for operations with a single content type.
+  - `splitByContentType` fixes that by generating one function per content type, with the suffixes `WithJson` and `WithFormData` appended to the operation name.
+  - The transformer strips a trailing `WithJson` (via the `/WithJson$/` regex), so JSON call sites keep the plain name. It renames a trailing `WithFormData` (via `/WithFormData$/`) to `WithMultipart`. Any other content type passes through unchanged.
+- **Default export (`defineConfig`)** with two targets:
+  - **`api`**
+    - Reads `./openapi.yaml`.
+    - Writes a single file, `./contracts/rest.generated/index.ts`.
+    - Uses orval's default `axios-functions` client: plain exported functions, no factory.
+    - Routes every call through the `orvalMutator` mutator from `./src/infrastructure/http/index.ts`. The mutator takes a second `options` argument, so each generated function has an `options?` parameter forwarded to axios. Image uploads use this to pass `onUploadProgress`.
+    - Enables `splitByContentType` and the transformer above.
+  - **`zodSchemas`**
+    - Reads the same spec.
+    - Writes `./contracts/rest.generated/schemas.zod.ts` with `client: 'zod'`.
+    - Sets `override.zod.strict` to `true` for response, body, query, param and header, so Orval emits `zod.strictObject`.
 
 ## Relationships
-
-No graph neighbors, so this file has no tracked dependencies on other files. It only refers to paths by string in its configuration:
-- `./openapi.yaml` is the input for both outputs.
-- `./src/infrastructure/http/index.ts` is named as the source of the `orvalMutator` function. The comments say it handles HTTP, auth headers and token refresh.
-- `contracts/rest.generated/` is the output location for generated code. The comments say the Zod schemas are imported through `@api/schemas`.
+No dependency-graph neighbors. The config only refers to other files by path and does not import them. Its comments say the Zod schemas are imported via `@api/schemas`.
 
 ## Notes
-
-- The mutator takes a second `options` parameter. Every generated function therefore accepts an optional `options?` argument forwarded to axios, which lets image uploads pass `onUploadProgress` through the generated client.
-- Orval only emits FormData encoding for operations with a single request content type. With two, it passes the body to the mutator unencoded, which is why `splitByContentType` is used.
-- Strict Zod mode is deliberate. The comments say all 92 object schemas in the spec are `additionalProperties: false`. The two free-form maps, `ErrorItem.details` and the audit `metadata`, generate as `zod.record` and are unaffected. The comments say not to turn it off. A schema that needs to accept unknown keys should be modelled as a free-form map in the spec.
-- There is intentionally no `mocks` block. Dev and e2e run against the backend's demo profile instead. The comment says that if a render-only mode is ever needed, the wiring would be `mode: 'split'` plus `mock: true`.
+- Strict mode rejects undeclared keys instead of silently stripping them. This matches the spec, where every object schema has `additionalProperties: false` (92 of them). The two free-form maps (`ErrorItem.details` and the audit `metadata`) generate as `zod.record` and are unaffected. The file says not to turn strict off. A schema that needs unknown keys should be modeled as a free-form map in the spec.
+- There is deliberately no `mocks` block. Dev and e2e run against the paired backend's demo profile (the real API, in-memory and seeded). If a backend-less mode is ever wanted, the file's comment suggests `mode: 'split'` plus `mock: true`. That emits MSW handlers into a separate `index.msw` file, to be pulled in only through a flag-guarded dynamic import.
+- Inline comments list the other output `mode` options (`single`, `split`, `tags`, `tags-split`). The current choice is `single`.

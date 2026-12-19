@@ -1,32 +1,43 @@
 ---
 source: src/infrastructure/create-sse-client.ts
-source_sha256: 2128c515644d2e40f94620c34500382b77929cc83c419f3fa71466ca92080aab
-context_sha256: 96796b21dfb2efa9cbf76092c1647e1ea8b42903b13fd469d758a8928232b6ff
-generated_at: 2026-12-14T09:55:58.983356+00:00
+generated_at: 2026-12-19T06:08:38.099133+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/create-sse-client.ts
 
 ## Purpose
-A thin wrapper around the browser's `EventSource`. It opens one SSE connection, registers a listener per typed event name, JSON-parses each frame, and drops frames that fail to parse. With contract validation on, it also drops frames that don't match the AsyncAPI payload schema declared for their event. It is the SSE counterpart of `orvalMutator`'s response validation and sits behind the same `VITE_VALIDATE_RESPONSES` flag. It also reopens the stream after the browser gives up on it.
+A thin wrapper around the browser's `EventSource`. It opens one SSE connection, registers a listener for each typed event name, JSON-parses each frame, and drops frames that fail to parse. With contract validation on, it also drops frames that don't match the AsyncAPI payload schema declared for their event. It also reopens the connection when the browser closes it for good, which the browser doesn't recover from by itself.
 
 ## Key elements
-- `createSseClient(url, eventNames, callbacks?)`: opens the connection with `withCredentials: true` so the auth cookie travels. It adds one listener per event name and returns an `SseClient`. `eventNames` and `callbacks` are generic over `TEventName`, which narrows what `onEvent` can receive.
-- `SseClientCallbacks<TEventName>`: optional `onOpen`, `onError(Event)` and `onEvent(eventName, payload)`. `payload` is typed as `SseEventPayload<TName>`.
-- `SseClient`: handle exposing `close()`. It sets a closed flag, clears any pending reopen timer and closes the current `EventSource`.
-- `payloadSchemaFor` (internal): converts the generated JSON Schema (`SSE_EVENT_PAYLOAD_SCHEMAS[eventName]`) to a Zod schema with `zod.fromJSONSchema`. Results are cached per event name in a map, built on first use, so builds with validation off never pay for the conversion.
-- `passesContract` (internal): returns `true` immediately when `shouldValidateResponses()` is false. Otherwise it runs `safeParse`. On a mismatch it logs `[contract] SSE frame ... ` via `logger.error` and returns `isReportOnly()`.
-- `REOPEN_DELAYS_MS`: backoff of 1s, 2s, 4s, 8s, 16s, then 30s, where the last value repeats.
+- **`createSseClient(url, eventNames, callbacks?)`**: the main export.
+  - It opens an `EventSource` with `withCredentials: true`, so the session cookie is sent.
+  - It adds one listener per event name.
+  - It returns an `SseClient`.
+- **`SseClientCallbacks<TEventName>`**: optional `onOpen`, `onError(Event)` and `onEvent(eventName, payload)`. The payload type is narrowed per event name through `SseEventPayload<TName>`.
+- **`SseClient`**: a handle with a single `close()` method. It marks the client closed, clears any pending reopen timer and closes the current source.
+- **`payloadSchemaFor`** (internal): builds a Zod schema from `SSE_EVENT_PAYLOAD_SCHEMAS[eventName]` with `zod.fromJSONSchema`. It builds lazily on first use and caches in a `Map`, so builds with validation off never pay for the conversion.
+- **`passesContract`** (internal): decides whether a parsed frame is forwarded.
+  - It returns `true` when `shouldValidateResponses()` is off.
+  - It returns `true` when the frame matches its schema.
+  - On a mismatch it logs an error using `formatContractIssues` and `CONTRACT_MISMATCH_TEXT`, then returns `isReportOnly()`.
+- **`REOPEN_DELAYS_MS`**: the backoff schedule of 1s, 2s, 4s, 8s, 16s and then 30s, which repeats at the last value.
 
 ## Relationships
-- Documented in `docs/reference/src-infrastructure.md`, the reference page for the infrastructure layer. That is its only graph neighbor.
-- Its other imports (`@types`, the HTTP validation helpers, `logger` and `parseJsonSafe`) are not graph neighbors of this page.
+The dependency graph lists no neighbors for this file. The file imports the following modules, and none of them are graph neighbors:
+- `@types`: the file imports `SSE_EVENT_PAYLOAD_SCHEMAS` and the `SseEventName` and `SseEventPayload` types from it. The schemas come from the AsyncAPI contract through `npm run gen:asyncapi`.
+- `@/infrastructure/http/validate.ts`: the file imports `shouldValidateResponses`, `isReportOnly` and `formatContractIssues` from it. It uses the same `VITE_VALIDATE_RESPONSES` gate as `orvalMutator`'s REST response validation.
+- `@/infrastructure/http/contract-mismatch-text.ts`: the file imports the shared mismatch wording for log messages from it.
+- `@/infrastructure/utils/logger.ts`: the file uses its `logger` for contract-mismatch errors.
+- `@/infrastructure/utils/safe-storage.ts`: the file uses its `parseJsonSafe` to parse each frame's `data`.
 
 ## Notes
-- **Reconnect behavior:** the browser reconnects itself after a dropped connection. After a refused one (e.g. 401, 429 or 503 on reconnect) it closes the source for good, with `readyState === 2`. Only then does the `error` handler call `scheduleReopen`, which opens a fresh `EventSource` after the next delay. A source still `CONNECTING` is left to the browser.
-- The failure counter resets on the `open` event. `close()` clears the pending reopen timer, and nothing is reopened once `closed` is set.
-- **Dev vs. production:** in dev, unit and e2e, a contract-mismatched frame is dropped. In production (`isReportOnly()`) it is only logged and still forwarded, so additive backend drift doesn't silence a stream. The e2e build opts out of report-only with `VITE_CONTRACT_THROW`.
-- `parseJsonSafe` returns `undefined` on failure, so only `undefined` is treated as malformed. `null`, `0`, `false` and `""` are valid payloads and are forwarded.
-- `onEvent` receives the payload cast to `SseEventPayload`. The cast is not checked at runtime unless validation is on.
-- `onError` fires on every error event, including ones the browser retries itself.
+- **Parse failure signal:** `parseJsonSafe` returns `undefined` on a parse failure, and that frame is dropped. `null`, `0`, `false` and `""` are valid payloads and are forwarded.
+- **Mismatch handling:** in dev, unit and e2e, a mismatching frame is dropped. In production (`isReportOnly()`) it is logged but still forwarded, so additive backend drift doesn't silence the stream. The e2e build opts out of report-only with `VITE_CONTRACT_THROW`.
+- **Reconnect logic:**
+  - The browser retries a dropped connection while `readyState` is `CONNECTING`.
+  - Once `readyState` is `CLOSED` (2), for example after a 401, 429 or 503 on reconnect, the client schedules a new source via `scheduleReopen`.
+  - The failure counter resets to 0 on a successful `open` event.
+  - `onError` fires on every error event, before any reopen is scheduled.
+- **Unvalidated cast:** the payload is cast to `SseEventPayload` after parsing. It is only checked against the schema when validation is on.
+- **Type quirk:** the event name is copied to a plain `string` before it goes into the log template. A contract with no SSE events makes the name type `never`, which a template literal refuses.

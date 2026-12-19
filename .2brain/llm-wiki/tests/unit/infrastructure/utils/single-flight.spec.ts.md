@@ -1,32 +1,28 @@
 ---
 source: tests/unit/infrastructure/utils/single-flight.spec.ts
-generated_at: 2026-12-14T12:25:40.468406+00:00
+generated_at: 2026-12-19T06:41:11.629855+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/single-flight.spec.ts
 
 ## Purpose
-Vitest unit tests for `singleFlight`, a guard that wraps an action so a second call made while the first is still running is dropped. The tests pin down the guard's behavior: dropping overlapping calls, releasing after success or failure, and releasing when the action had nothing to run.
+Vitest unit tests for `singleFlight`, imported via the `@/infrastructure/utils/single-flight.ts` path alias. The tests pin down its guard behavior: while a call is still running, further calls are dropped (the "second press" case).
 
 ## Key elements
-- **`noop`**: placeholder `() => undefined` that initializes the `finish` variable. The first test replaces it once the action starts.
-- **Test: drops an overlapping call and passes arguments through**
+- `noop`: a placeholder function that gives the `finish` variable an initial value. The first test replaces it once the action starts.
+- Test 1, "drops a call made while the first is unsettled…":
   - The wrapped action returns a promise that stays pending until the test calls `finish()`.
-  - The first call `guarded('a')` resolves to `'a'`, so arguments reach the action.
-  - A second call `guarded('b')` made while the first is pending returns `undefined`.
-  - The action is called exactly once.
-- **Test: releases after the first call settles, even on failure**
-  - The first call rejects with `'boom'`.
-  - The next call is allowed through and resolves to `'ok'`.
-- **Test: frees the guard when the action had nothing to run**
-  - The action returns `undefined` on the first call, so `guarded()` returns `undefined`.
-  - The next call runs and resolves to `'ran'`.
+  - A second call made in the meantime returns `undefined`.
+  - The first call still resolves with its own argument (`'a'`).
+  - The action runs exactly once.
+- Test 2, "lets the next call through once the first settled, even when it failed": the first call rejects with `boom` and the next call resolves with `'ok'`. So a rejection releases the guard.
+- Test 3, "frees the guard when the action had nothing to run": the action returns `undefined` on its first call, and `guarded()` returns `undefined`. The next call then runs and resolves with `'ran'`.
 
 ## Relationships
-No graph neighbors were listed for this file. It imports `singleFlight` from `@/infrastructure/utils/single-flight.ts`, the only unit under test, and uses `vitest` (`describe`, `expect`, `it`, `vi`) for the test structure and mock actions.
+The file imports only `singleFlight` from the module under test (the `@/infrastructure/utils/single-flight.ts` alias path) and `describe`, `expect`, `it` and `vi` from `vitest`. It has no other graph neighbors.
 
 ## Notes
-- The guarded function returns the action's promise for an accepted call. It returns `undefined` for a dropped call, and also when the action itself returns `undefined`.
-- The action's return type can be `Promise<T> | undefined`, as in the third test.
-- Failure and "nothing to run" must both release the guard, so a rejected or empty call can't block later presses.
+- The wrapped action may return a promise or `undefined`, as the third test's `Promise<string> | undefined` typing shows.
+- Dropped calls return `undefined`, not a rejected or shared promise.
+- Arguments are passed through to the action.

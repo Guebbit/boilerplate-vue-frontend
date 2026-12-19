@@ -1,33 +1,32 @@
 ---
 source: tests/unit/scripts/repo-root-resolution.spec.ts
 source_sha256: fc26a9d808eefb700bf0cabb65fc7192eedb018df9fe7bb4b70d7cff1f8efcfc
-context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
-generated_at: 2026-12-14T12:41:16.191757+00:00
+context_sha256: 75908159e6cd46790918ac6fd9aa511b63eded08338206754bbb063897f4d570
+generated_at: 2026-12-19T06:46:01.035382+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/repo-root-resolution.spec.ts
 
 ## Purpose
-A Vitest guard that every file under `scripts/` that walks up from its own directory to the repo root with a hard-coded number of `..` segments actually arrives there. Moving a script one folder deeper would silently retarget the walk. This test resolves each walk for real and requires the result to be the repo root, which must contain `package.json`.
+A Vitest guard that checks every `scripts/**/*.ts` file that climbs to the repo root with a hard-coded number of `..` segments actually ends up at the root. Moving a script one folder deeper would silently retarget the walk. The test resolves each walk for real and requires the result to equal the repo root and contain `package.json`.
 
 ## Key elements
-- `REPO_ROOT`: the repo root, computed as three levels above this test file.
+- `REPO_ROOT`: the repo root, resolved as three levels above this spec file.
 - `ROOT_WALK`: a regex matching `path.resolve(import.meta.dirname, ...)` and `path.join(import.meta.dirname, ...)`. It captures the argument list after the directory.
-- `RootWalk`: an interface of `{ file, levels }`, where `levels` is the number of `..` segments in the walk.
-- `rootWalks()`: globs `scripts/**/*.ts` from `REPO_ROOT`, normalizes separators to `/` and sorts the paths. It reads each file as text, finds every `ROOT_WALK` match, and counts the quoted `".."` or `'..'` arguments.
-- `describe` block "a script that walks up to the repo root lands on it":
-  - "finds the walks it is meant to check" asserts that `rootWalks()` returns at least one entry. This stops a regex that no longer matches from making the other assertions vacuous.
-  - A parameterized `it.each(rootWalks())` test runs once per walk. It resolves the script's directory plus `levels` `..` segments, then asserts two things:
-    - The resolved directory contains `package.json`, checked with `globSync`.
-    - The resolved directory equals `REPO_ROOT`.
+- `RootWalk`: an interface holding `file` (the script path) and `levels` (the number of `..` segments).
+- `rootWalks()`: globs `scripts/**/*.ts` from `REPO_ROOT`, normalises path separators to `/`, and sorts the paths. It reads each file as text, runs `ROOT_WALK`, and counts the quoted `".."` / `'..'` arguments.
+- Test `finds the walks it is meant to check`: asserts that at least one walk is found. This guards against the regex silently matching nothing, which would make the other tests pass vacuously.
+- Parameterised test (`it.each(rootWalks())`): for each walk, resolves `..` × `levels` from the script's directory. It asserts that the directory holds a `package.json` and that it equals `REPO_ROOT`.
 
 ## Relationships
-No graph neighbors. It reads the `scripts/` source files as text from disk and does not import them.
+- `tests/unit/scripts/mutation/ci/waves.spec.ts` is listed as a graph neighbour. This file has no imports from it and no visible interaction with it. Both are unit specs for `scripts/`.
+- It depends on `scripts/**/*.ts` as input data, read as text and never imported.
 
 ## Notes
-- Scripts are read as text and never imported, because they spawn processes and read `.env` at module scope. Importing one would run it.
-- The `package.json` check comes first and carries a message naming the file and its resolved path. A too-short walk can land on `scripts/`, which resolves cleanly as a path but holds no manifest.
-- Only walks written with `import.meta.dirname` and string-literal `".."` arguments are detected. Other ways of reaching the root are not covered. Because the regex's capture stops at the first `)`, a walk whose arguments contain a nested call would be counted incorrectly.
-- The test uses `globSync` from `node:fs` and `Array.prototype.toSorted`, so it needs a recent Node version that provides both.
-- `REPO_ROOT` depends on this file's location (`tests/unit/scripts/`). Moving the test would break the root calculation.
+- The scripts are read as text, not imported, because they spawn processes and read `.env` at module scope. Importing one would run it.
+- The `package.json` check is needed in addition to the `REPO_ROOT` equality check. A walk that is too short can resolve to a valid directory such as `scripts/`, which has no manifest.
+- The regex only recognises walks written as `path.resolve`/`path.join` with `import.meta.dirname`. Other ways of locating the root are not checked.
+- The `..` count only matches quoted `".."` or `'..'` arguments. A segment such as `'../..'` would not be counted.
+- `REPO_ROOT` assumes this file stays exactly three levels below the root, so moving the spec would break it.
+- `globSync` and `toSorted` are used, so a recent Node.js version is required.

@@ -1,23 +1,27 @@
 ---
 source: tests/unit/infrastructure/http/contract-issues.spec.ts
-generated_at: 2026-12-14T12:18:03.471304+00:00
+source_sha256: 0af6b858975fe1d310556cb3668ef02e67e0b9d148f2dccf884a0ae94b9b01a6
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-19T06:37:01.502571+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/contract-issues.spec.ts
 
 ## Purpose
-Unit tests for `formatContractIssues`, which produces the single-line-per-issue format used by all `[contract]` diagnostics (response, request and SSE-frame checks). The tests pin down that format so diagnostics stay grep-able and identical wherever a payload drifts from its schema.
+Unit tests for `formatContractIssues`, which produces the single-line-per-issue format used by every `[contract]` diagnostic (response, request and SSE-frame checks). The tests pin the format so these diagnostics stay grep-able and consistent wherever a payload drifts from its schema.
 
 ## Key elements
-- `describe('formatContractIssues')` contains two tests, both feeding real zod `safeParse` failures into the formatter:
-  - **Dotted path per line:** a nested schema (`id: string`, `user.age: number`) is given bad input. The output must have one line per issue, formatted `  - <dotted.path>: <message>`, with lines joined by `\n`. The expected lines are `  - id: Invalid input: expected string, received number` and `  - user.age: Invalid input: expected number, received string`.
-  - **Root issues:** a top-level `z.string()` parsed with `1` has an empty path. The output must be `  - (root): Invalid input: expected string, received number`.
+- **`formatContractIssues` test suite** (Vitest `describe`) with two cases:
+  - **Dotted-path listing:** parses `{ id: 1, user: { age: 'x' } }` against a Zod object schema. It expects one line per issue, indented with two spaces and a dash, joined by `\n`:
+    - `  - id: Invalid input: expected string, received number`
+    - `  - user.age: Invalid input: expected number, received string`
+  - **Root issues:** parses `1` against `z.string()`. An issue on the value itself is labelled `(root)`, giving `  - (root): Invalid input: expected string, received number`.
 
 ## Relationships
-- The dependency graph lists no neighbors for this file.
-- The test imports `formatContractIssues` from `@/infrastructure/http/validate.ts` (the unit under test), and uses `zod` and `vitest` as external libraries.
+- This file has no graph neighbors. It is a standalone spec that imports only `formatContractIssues` (the unit under test), plus Vitest and `zod`.
+- It uses real `zod` schemas and `safeParse` to generate the issues. Nothing is mocked.
 
 ## Notes
-- Expected strings include zod's own message text (`Invalid input: expected …, received …`). A zod upgrade that changes its wording would break these tests.
-- Each line starts with two spaces and `- `.
+- The expected strings include Zod's own message text ("Invalid input: expected … received …"). A change in Zod's wording would break these tests even if `formatContractIssues` is unchanged.
+- Issues are read via `result.error?.issues ?? []`, after asserting `success` is false in the first test.

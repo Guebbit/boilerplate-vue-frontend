@@ -1,36 +1,38 @@
 ---
 source: tests/unit/scripts/eslint/submit-button.spec.ts
-generated_at: 2026-12-14T12:38:08.741266+00:00
+source_sha256: 81fdc31bd107ecbc96c63899c482d6e7ab611f6f704d21f68116bf47fcc03c9e
+context_sha256: 4d1bf79556afe5d58a504f5d03e9ecd84aba03c10541bbabe682b8b28a9fe01f
+generated_at: 2026-12-19T06:44:43.808604+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/eslint/submit-button.spec.ts
 
 ## Purpose
-Unit tests for the custom ESLint rule `scripts/eslint/submit-button`. The rule reports a button that is greyed out by form validity (`isValid`). A button disabled while sending or while nothing changed is allowed. The tests run through ESLint's `RuleTester` against `.vue` sources, so the template is parsed.
+Unit tests for the custom ESLint rule `submitButton` (`scripts/eslint/submit-button`). The rule reports a button that is greyed out based on form validity (`isValid`). A button disabled while sending or while nothing has changed stays allowed.
 
 ## Key elements
-- **RuleTester wiring**: assigns vitest's `describe` and `it` to `RuleTester.describe` and `RuleTester.it`, because vitest has no globals.
-- **`tester`**: a `RuleTester` that uses `vue-eslint-parser`, with `@typescript-eslint/parser` for script blocks (`ecmaVersion: 'latest'`, `sourceType: 'module'`).
-- **`sfc(template)`**: helper that wraps a template string in `<template>…</template>` and returns `{ code, filename: 'a.vue' }`. The filename is a placeholder so the source is treated as a Vue file, not a file in the repository.
-- **`tester.run('submit-button', …)`**: the test suite.
-  - **Valid cases**:
+- **`RuleTester.describe` / `RuleTester.it`**: Set to vitest's `describe` and `it`. `RuleTester` looks for its runner on these statics, and vitest has no globals.
+- **`tester`**: A `RuleTester` that uses `vue-eslint-parser` with `@typescript-eslint/parser` for script blocks (`ecmaVersion: 'latest'`, `sourceType: 'module'`). This makes it parse `.vue` templates.
+- **`sfc(template)`**: Helper that wraps a template string in `<template>…</template>` and returns `{ code, filename }`. The filename is a `.vue` name, so the template parser is used.
+- **`tester.run('submit-button', submitButton as never, …)`**: Runs the rule against the cases below. The `as never` cast bypasses the rule's typing.
+  - **Valid**:
     - `<v-btn type="submit" />`
     - `:loading="loading"`
     - `:disabled="loading"`
     - `:disabled="!isDirty"`
-    - a static `disabled` attribute
+    - a bare `disabled` attribute
     - `<v-text-field :disabled="!isValid" />` (not a button)
-  - **Invalid cases**: each expects a single `disabledOnValidity` error.
+  - **Invalid** (each expects one `disabledOnValidity` error):
     - `:disabled="!isValid"`
-    - `loading || !isValid`
-    - `!form.isValid.value`
-    - `isValid === false` on a native `<button>`
+    - `:disabled="loading || !isValid"` (no `type="submit"`)
+    - `:disabled="!form.isValid.value"`
+    - `<button :disabled="isValid === false">`
 
 ## Relationships
-- Imports `submitButton` from `scripts/eslint/submit-button.ts` and runs it as the rule under test. The import is cast `as never` to satisfy `RuleTester`'s typing.
-- The tests rely on the rule's `disabledOnValidity` message ID.
+- Imports `submitButton` from `scripts/eslint/submit-button.ts`, the rule under test. It checks that rule's `disabledOnValidity` message ID and its handling of `v-btn` and native `button` elements.
 
 ## Notes
-- The rule applies to native `<button>` and `<v-btn>`, whether or not `type="submit"` is set. One invalid case has no `type` attribute.
-- Non-button elements such as `<v-text-field>` are not reported, even with `:disabled="!isValid"`.
+- The invalid cases include a `v-btn` and a `<button>` without `type="submit"`. So the rule is not limited to buttons that explicitly declare `type="submit"`.
+- Non-button elements such as `v-text-field` are not reported, even with `:disabled="!isValid"`.
+- Every case uses a `.vue` filename, so the template parser is always active.

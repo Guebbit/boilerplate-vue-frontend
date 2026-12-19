@@ -1,6 +1,6 @@
 ---
 source: tests/unit/infrastructure/utils/use-reset-on-viewer-change.spec.ts
-generated_at: 2026-12-14T12:27:08.528537+00:00
+generated_at: 2026-12-19T06:42:14.862015+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
@@ -10,19 +10,17 @@ model: claude-code:claude-sonnet-5-5
 Vitest unit tests for the `useResetOnViewerChange` composable. They check that a store's per-person state is reset only when the signed-in person leaves or is replaced. A first sign-in or a refresh of the same person's record must not trigger a reset.
 
 ## Key elements
-- `viewerOf(id)`: helper that builds a viewer object (`id`, `email`, `role: 'customer'`, `verified: true`).
-- `beforeEach`: activates a fresh Pinia instance, creates `reset` as a `vi.fn()` stub, and registers it with `useResetOnViewerChange(reset)`.
-- Test cases, each changing `useSessionStore().viewer` and awaiting `nextTick()` before asserting:
-  - First sign-in (`undefined` → viewer `a`): `reset` is not called.
+- **`viewerOf(id)`**: helper that builds a viewer object (`id`, `email` derived from the id, `role: 'customer'`, `verified: true`).
+- **`beforeEach` setup**: activates a fresh Pinia with `setActivePinia(createPinia())`, creates `reset` as a `vi.fn()` stub, and calls `useResetOnViewerChange(reset)`.
+- **Test cases**, each setting `useSessionStore().viewer` and awaiting `nextTick()` between changes:
+  - First sign-in (undefined → viewer `a`): `reset` is not called.
   - Sign-out (viewer `a` → `undefined`): `reset` is called once.
   - Replacement (viewer `a` → viewer `b`): `reset` is called once.
-  - Same-person refresh (viewer `a` → viewer `a` with a new email): `reset` is not called.
+  - Same person refreshed (viewer `a` → viewer `a` with a new email): `reset` is not called.
 
 ## Relationships
-- No graph neighbors are recorded for this file. It is a standalone spec.
-- It exercises `useResetOnViewerChange` (imported from the `use-reset-on-viewer-change` module under `@/infrastructure/utils/`) and drives it by assigning the `viewer` property of `useSessionStore` (from `@/infrastructure/session.ts`).
-- Uses `pinia` and Vue's `nextTick`.
+This file has no dependency-graph neighbors. It imports `useSessionStore` (from `@/infrastructure/session.ts`) and the composable under test (from `@/infrastructure/utils/use-reset-on-viewer-change.ts`), but neither is a tracked neighbor.
 
 ## Notes
-- The tests rely on `nextTick()` to let the composable's reactive reaction to `viewer` run. Each state change is followed by an await.
-- The tests imply that a viewer is treated as the same person when its `id` matches. A changed email alone does not count as a change.
+- The tests rely on `await nextTick()` after each `viewer` assignment, so the composable's reaction is asynchronous (flushed on the next tick).
+- The tests suggest the composable decides by viewer identity (`id`), not object identity or other fields. A new object with the same `id` and a changed email does not reset.

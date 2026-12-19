@@ -1,26 +1,26 @@
 ---
 source: src/modules/webhooks/tests/record-targets.spec.ts
-generated_at: 2026-12-14T11:21:55.306799+00:00
+generated_at: 2026-12-19T06:23:30.619047+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/tests/record-targets.spec.ts
 
 ## Purpose
-A Vitest spec that checks the `webhooks` module declares the staff page for each record type it owns. It reads the declaration the way the audit log and notification bell do: through the kernel registry, with only this module installed.
+A Vitest spec checking that the `webhooks` module declares the staff page for the records it owns. It reads the declaration the way the audit log and the notification bell do: through the kernel registry, with only this module installed.
 
 ## Key elements
-- **`describe('the audit targets webhooks declares')`**: the only suite in the file.
-- **`it.each([['webhook_subscription', 'WebhookTarget']])`**: a table of `(type, route)` pairs. Each pair becomes a test named "names the page of a %s". Currently the only entry maps `webhook_subscription` to the route `WebhookTarget`.
+- **`describe('the audit targets webhooks declares')`**: the single test suite.
+- **`it.each([['webhook_subscription', 'WebhookTarget']])`**: a parameterized case. Each row is a record type plus the route name expected for it. The only row maps `webhook_subscription` to `WebhookTarget`.
 - **Test body**:
-  1. Calls `collectModuleAuditTargets([appModule])`, so only the webhooks module is collected.
-  2. Passes the result to `registerAuditTargets(...)`.
-  3. Asserts that `auditTargetRouteOf(type)` equals the expected route.
+  - It calls `collectModuleAuditTargets([appModule])` to gather the module's declared targets.
+  - It passes the result to `registerAuditTargets(...)`.
+  - It asserts that `auditTargetRouteOf(type)` returns the expected route.
 
 ## Relationships
-- Imports the default export of `src/modules/webhooks/module.ts` as `appModule`. That module's audit target declarations are what the test exercises.
+- Imports the default export of `src/modules/webhooks/module.ts` as `appModule`. This is the module under test, and it is the only module passed to `collectModuleAuditTargets`.
+- The kernel helpers it calls (`collectModuleAuditTargets`, `registerAuditTargets`, `auditTargetRouteOf`) are imported from `@/kernel/registry.ts` and `@/kernel/record-routes.ts`. They are not graph neighbors of this file.
 
 ## Notes
-- To cover another record type, add a `[type, route]` row to the `it.each` table.
-- Registration is done inside each test case, not in a setup hook. The file does no cleanup or reset of the registry between cases.
-- The `collectModuleAuditTargets`, `registerAuditTargets` and `auditTargetRouteOf` helpers come from `@/kernel/registry.ts` and `@/kernel/record-routes.ts`.
+- Registration runs inside each test case. Anything beyond `webhook_subscription` would need another row in the `it.each` table.
+- Because only `appModule` is registered, the test fails if the webhooks module itself does not declare the target. It cannot pass because another module declared it.

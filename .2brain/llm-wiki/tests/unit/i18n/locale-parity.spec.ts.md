@@ -1,34 +1,32 @@
 ---
 source: tests/unit/i18n/locale-parity.spec.ts
-generated_at: 2026-12-14T12:15:59.385831+00:00
+generated_at: 2026-12-19T06:35:45.482120+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/i18n/locale-parity.spec.ts
 
 ## Purpose
-A Vitest spec that keeps the `en` and `it` locale dictionaries in sync. It also checks that every literal translation key the code reads exists in `en`. Each half asserts a minimum count of what it compared. If a glob stops matching, the test fails instead of passing with nothing to check.
+A Vitest suite that keeps the `en` and `it` locale dictionaries in step and checks that the code only reads keys that exist. It also asserts how many items it compared, so a glob that stops matching makes the test fail instead of passing without checking anything.
 
 ## Key elements
 - `read(file)`: parses a locale JSON file into a `Dictionary`.
-- `LOCALE_FOLDERS`: `src/locales` plus every folder matched by `src/modules/*/locales`.
-- `pairOf(folder)`: returns `{ folder, en, it }` with sorted leaf-path lists when the folder contains both an `en` and an `it` locale file (`en.json` and `it.json` inside that folder). It returns an empty array otherwise, so single-language folders are skipped.
+- `LOCALE_FOLDERS`: `src/locales` plus every `src/modules/*/locales` folder, found with `globSync`.
+- `pairOf(folder)`: returns the sorted leaf-path lists for the folder's English and Italian dictionaries (`en.json` and `it.json` inside that folder). It returns an empty array if the folder lacks either file.
 - `describe('locale parity')`:
-  - A guard test requires at least 2 compared pairs (the app dictionary plus one module).
-  - A per-folder `it.each` test asserts that the `en`-only and `it`-only key lists are both empty.
+  - Asserts at least 2 pairs were found (the app dictionary and one module).
+  - Runs `it.each` per folder and expects no keys that exist in only one language (`onlyEn` and `onlyIt` both empty).
 - `describe('keys the code reads')`:
-  - `OWNED_BY_AN_ABSENT_MODULE`: an exemption set containing `navigation.label-signup`.
-  - `known`: all leaf paths from every locale folder's `en` file.
-  - `literalKeys`: unique keys pulled by regex from `src/**/*.vue` and `src/**/*.ts`, excluding `*.generated.ts`. The regex matches `t`, `$t`, `tm`, `te` and `rt` calls whose argument is a plain quoted dotted key.
-  - A guard test requires more than 50 literal keys.
-  - A check that every literal key is declared in `en`.
+  - `OWNED_BY_AN_ABSENT_MODULE`: an allowlist, currently `navigation.label-signup`. A shared file reads this key behind a guard (`hasSignUp`) that is false when the module is absent.
+  - `known`: every leaf path from every `en` dictionary in the locale folders.
+  - `literalKeys`: a deduplicated set of keys taken by regex from `src/**/*.vue` and `src/**/*.ts`. Files whose names end in `.generated.ts` are skipped. The regex matches `t`, `$t`, `tm`, `te` and `rt` calls whose argument is a plain string literal.
+  - Asserts more than 50 keys were found, then asserts every key exists in `en`. A key counts as existing if it equals a leaf or is a prefix of one (`leaf.startsWith(key + '.')`).
 
 ## Relationships
-- Imports `leafPathsOf` and the `Dictionary` type from `scripts/audit/unused-locale-keys/scan.ts`. That is the same flattening of a dictionary into leaf key paths that the unused-key audit uses, so the two share one definition of what a key is.
+- Imports `leafPathsOf` and the `Dictionary` type from `scripts/audit/unused-locale-keys/scan.ts`. That is the only neighbor, and the test uses its leaf-path flattening to turn dictionaries into key lists.
 
 ## Notes
-- A key counts as declared if it equals a leaf path or is a prefix of one (`leaf.startsWith(`${key}.`)`). A `t()` call on a namespace node therefore passes.
-- Keys built with `${` are not checked, because the regex only matches plain string literals.
-- Only `en` is checked for missing keys. `it` is covered indirectly through the parity test.
-- `navigation.label-signup` is exempt. A shared file reads it behind a guard (`hasSignUp`) that is false when the module is absent, so it can be undeclared on tiers without that module.
-- Paths are repo-relative, so the test relies on being run from the repo root.
+- Only `en` is checked for the keys the code reads. `it` is covered indirectly through the parity check.
+- Keys built dynamically (a `${` in the argument) are not matched by the regex, so they are never checked.
+- Parity is checked only in folders where both the English and Italian dictionary files exist. A folder with one language is skipped.
+- Paths are repo-relative, so the test assumes it runs from the repo root.

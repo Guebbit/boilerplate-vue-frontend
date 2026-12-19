@@ -1,39 +1,43 @@
 ---
 source: tests/unit/scripts/e2e/live-shard.spec.ts
-generated_at: 2026-12-14T12:34:05.189976+00:00
+source_sha256: fec3a847b4d5170ac9143b893b6c2d9fad389f230d168eea89c5075af4b0c1c5
+context_sha256: bd0795056faa044434d8a2315154767f4ec91478a346b6d7e426b98bde05b557
+generated_at: 2026-12-19T06:43:51.982173+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/e2e/live-shard.spec.ts
 
 ## Purpose
-Vitest unit tests for the nightly live-suite splitting logic. They check that the slices together cover the whole Cypress suite exactly once, and that malformed slice requests are rejected. The last block also runs the real CLI entry point (`print-live-shard.ts`) as a subprocess.
+Vitest unit tests for the nightly live E2E split. They check that the slices together cover the whole suite exactly once, that duration-based balancing works, and that invalid slice requests are refused. A final test runs the real entry point end to end.
 
 ## Key elements
-- **`FILES` / `DURATIONS`**: fixtures of five fake spec file names (`a.cy.ts` through `e.cy.ts`) with measured durations, heaviest first. They are not real files.
 - **`liveShardFiles` tests**:
-  - Every spec lands in exactly one slice.
-  - The two heaviest specs go to different slices.
-  - The partition is the same whatever order the input is in.
-  - A suite with no recorded durations still splits (3 files and 2 files for 2 slices).
-  - Slice index or total values of `0`, out of range, non-integer, or total `0` throw `RangeError`.
-- **`liveShardSlices` tests**: it equals calling `liveShardFiles` once per slice, and it throws `RangeError` for a count that isn't a positive integer (`0`, `2.5`).
+  - Every spec lands in exactly one slice (3 slices over 5 fixture files).
+  - The two heaviest fixture specs go to different slices when the suite is split in two.
+  - The partition does not depend on input order.
+  - A suite with no recorded durations still splits (3 and 2 files across 2 slices).
+  - Slice index 0, an index above the total, a non-integer index, and a total of 0 all throw `RangeError`.
+- **`liveShardSlices` tests**:
+  - Its result equals calling `liveShardFiles` once per slice index.
+  - A slice count of 0 or 2.5 throws `RangeError`.
 - **`parseSliceRequest` tests**:
-  - `undefined`, `''` and whitespace-only input give `undefined`, meaning no slicing.
-  - `'antibot'` gives `{ kind: 'antibot' }`.
-  - `' 3/5 '` gives `{ kind: 'slice', index: 3, total: 5 }`.
-  - Malformed values throw `RangeError`: `0/5`, `6/5`, `1/0`, `2`, `a/b`, `1/2/3`, `-1/5`, `Antibot`.
-- **Entry-point test**: for each mode in `SESSION_MODES`, it spawns the `tsx` binary from the repository's installed dependencies, running the `print-live-shard.ts` script in `scripts/e2e` with arguments `all 8` and `E2E_SESSION_MODE` set. It then checks the following:
-  - The exit status is 0.
-  - There are 8 output lines.
-  - The comma-separated files printed across all lines equal the files `globSync(FUNCTIONAL_SPEC_GLOBS)` finds on disk.
+  - `undefined`, an empty string, and whitespace-only input all mean "no slicing" (`undefined`).
+  - `'antibot'` returns `{ kind: 'antibot' }`.
+  - `' 3/5 '` returns `{ kind: 'slice', index: 3, total: 5 }`.
+  - These inputs throw `RangeError`: `0/5`, `6/5`, `1/0`, `2`, `a/b`, `1/2/3`, `-1/5`, and `Antibot`.
+- **Entry-point test**:
+  - Runs once per `SESSION_MODES` entry.
+  - It spawns the `tsx` binary on the `print-live-shard.ts` script with arguments `all 8`, and sets `E2E_SESSION_MODE` to the mode.
+  - It expects exit status 0 and 8 output lines. The comma-separated files across those lines must equal the files found by `globSync(FUNCTIONAL_SPEC_GLOBS)`.
+- **Fixtures**: `FILES` (five synthetic spec names) and `DURATIONS` (100, 60, 50, 10, 5).
 
 ## Relationships
-- `scripts/e2e/live-shard.ts`: the module under test. It supplies `liveShardFiles`, `liveShardSlices` and `parseSliceRequest`. The entry-point script it is paired with is run through `tsx` in the last block but is not imported.
-- `scripts/e2e/cypress-spec-globs.ts`: supplies `FUNCTIONAL_SPEC_GLOBS`, the ground truth for which specs exist on disk.
-- `scripts/e2e/spec-durations.ts`: supplies `SESSION_MODES`, which parametrizes the entry-point test.
+- `scripts/e2e/live-shard.ts` provides `liveShardFiles`, `liveShardSlices`, and `parseSliceRequest`, which are the code under test.
+- `scripts/e2e/cypress-spec-globs.ts` provides `FUNCTIONAL_SPEC_GLOBS`. The entry-point test globs it to get the set of specs that exist on disk.
+- `scripts/e2e/spec-durations.ts` provides `SESSION_MODES`, which parameterizes the entry-point test.
 
 ## Notes
-- The entry-point test needs the installed `tsx` binary and the real repository spec files. It depends on the working tree, not only on fixtures.
-- Windows path separators in glob results are normalized to `/` before comparison.
-- Output is compared sorted, so the test checks coverage and uniqueness, not ordering.
+- The entry-point test needs the `tsx` binary installed under the repo's `node_modules`. It spawns a real subprocess, so it is slower than the pure-function tests.
+- Glob results are normalized to `/` separators before comparison.
+- The tests use `toSorted`/`toReversed`, so they need a Node version that supports them.

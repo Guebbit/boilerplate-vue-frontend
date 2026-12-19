@@ -1,43 +1,45 @@
 ---
 source: src/modules/observability/tests/use-audit-trail.spec.ts
 source_sha256: a92e3af2a2a0a7b0944df28bb2259452afda694da80725c16cdc72558bb37d10
-context_sha256: c9e54bd55bec54f40e62aeceaa7eb7a1f8a8d6f49ba5eb475148d6a8990e9fd8
-generated_at: 2026-12-14T11:07:18.128977+00:00
+context_sha256: 71d4d1e824c460360492a3b5eb264fe5f57376a216f9dbc84862a4126d49c288
+generated_at: 2026-12-19T06:21:42.990677+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/tests/use-audit-trail.spec.ts
 
 ## Purpose
-Vitest unit tests for the `useAuditTrail` composable, the fetcher that `AdminAuditTab.vue` uses for its three audit surfaces. The tests pin which contract call each `endpoint` reaches, how filters are mapped onto the request, how the response envelope is split, and that a failed call degrades to `error` state instead of rejecting.
+Vitest unit tests for the `useAuditTrail` composable. `AdminAuditTab.vue` uses it to fetch all three audit surfaces. The tests pin four behaviours:
+- Which API call each `endpoint` reaches.
+- How `target` and `credential` filters are routed.
+- How the response envelope is split into rows, total and pages.
+- A failed call degrades to `error` instead of rejecting.
 
 ## Key elements
-- **`vi.mock('@api', …)`**: replaces `listObservabilityAuditEntries` (platform) and `listAuditEntries` (tenant) with `vi.fn` stubs. Each resolves with a contract-valid response built by `contractResponse` from the matching `schemas.*Response`.
-- **`meta()`**: builds a one-page `PaginationMeta` (page 1, pageSize 50, totalItems 1, totalPages 1).
-- **`EVENT_ITEM` / `ENTRY_ITEM`**: `AuditEntryItem` fixtures. Both are `AuditEntryItem`, but only the tenant one carries `targetType` and `targetId`.
-- **`apiFailure(status, message)`**: wraps `aProblem` with a single `STUB_ERROR` entry to simulate a rejected API call.
-- **`describe('… platform endpoint')`**:
-  - Calls only `listObservabilityAuditEntries`.
-  - Checks that `entries`, `total` and `pages` come from the envelope.
-  - Checks that `target` and `credential` are never sent.
-  - Checks that `actor`, `action`, `outcome`, `since`, `until`, `page` and `pageSize` are passed through under their contract names.
-  - Checks that a timezone-less `datetime-local` `since` becomes an ISO instant.
-  - Checks that a rejected call leaves `entries` as `[]`, `total` and `pages` as 0, and `error` set to the problem's message.
-- **`describe('… tenant endpoint')`**:
-  - Calls only `listAuditEntries`.
-  - Checks that `target` and `actor` are sent.
-  - Checks that an empty `target` or `credential` becomes `undefined`.
-  - Checks that `credential` is sent when set.
-- **`it.each(['platform','tenant'])`**: checks that `until` is converted from `datetime-local` to an ISO instant on both trails. It sits inside the platform `describe` block but exercises both endpoints.
+- **`vi.mock('@api', ...)`** replaces `listObservabilityAuditEntries` (platform) and `listAuditEntries` (tenant). Each default resolves to a `contractResponse(...)` built from the generated Orval response schema, with `meta()` supplying pagination.
+- **`EVENT_ITEM` / `ENTRY_ITEM`** are `AuditEntryItem` fixtures for the platform and tenant trails. Only `ENTRY_ITEM` carries `targetType` and `targetId`.
+- **`apiFailure(status, message)`** builds a rejection with `aProblem(status, [{ code: 'STUB_ERROR', message }])`.
+- **`describe('useAuditTrail — platform endpoint')`** checks that:
+  - Only the platform call is made, and `entries`, `total` and `pages` are populated.
+  - `target` and `credential` are never sent.
+  - Every other filter (`actor`, `action`, `outcome`, `since`, `until`, `page`, `pageSize`) passes through under its contract name.
+  - A timezone-less `datetime-local` value for `since` or `until` becomes a real ISO string via `new Date(...).toISOString()`. The `until` case runs for both endpoints with `it.each`.
+  - A rejected call leaves `entries` as `[]`, `total` and `pages` as `0`, and sets `error` to the failure message.
+- **`describe('useAuditTrail — tenant endpoint')`** checks that:
+  - Only the tenant call is made, and the envelope is split the same way.
+  - `target` is sent alongside `actor`.
+  - An empty `target` or `credential` becomes `undefined`.
+  - A set `credential` is sent.
 
 ## Relationships
-- **`src/modules/observability/composables/use-audit-trail.ts`**: the unit under test. Its `useAuditTrail(endpoint)` returns `entries`, `total`, `pages`, `error` and `fetchPage`.
-- **`tests/support/unit/orval-fixture-schema.ts`**: provides `contractResponse`, which builds mock API responses validated against the generated schemas from `@api/schemas`.
-- **`tests/support/unit/fixtures.ts`**: provides `aProblem`, used to build the rejection value.
-- **`@api` / `@api/schemas`**: the generated API client and its response schemas. The client is mocked and the schemas are used for fixtures. Types come from `AuditEntryItem`.
+- Tests `useAuditTrail` from `src/modules/observability/composables/use-audit-trail.ts`, using the `fetchPage`, `entries`, `total`, `pages` and `error` members.
+- Imports `contractResponse` from `tests/support/unit/orval-fixture-schema.ts` to build mock responses that match the generated contract response schemas for the two list calls.
+- Imports `aProblem` from `tests/support/unit/fixtures.ts` to build error envelopes.
+- `scripts/mutation/ci/merge.ts` is a graph neighbor, but this file has no visible interaction with it.
 
 ## Notes
-- `beforeEach` runs `vi.clearAllMocks()`. A one-off failure is set with `mockRejectedValueOnce`, so it does not leak into later tests.
-- The tests return promises (`.then`) instead of using `async`/`await`.
-- The `eslint-disable` comments on the `expect.not.objectContaining({ … expect.anything() })` assertions are there because Vitest types `expect.anything()` as `any`.
-- The `EVENT_ITEM` doc comment calls it a "platform-trail row", but its type and shape are the same as the tenant row apart from the missing target fields.
+- `entries`, `total` and `pages` are asserted as values read from the envelope. The module doc says they are not separately tracked state that could disagree.
+- `vi.clearAllMocks()` runs in `beforeEach`. Failure tests use `mockRejectedValueOnce`, so they don't leak into other tests.
+- Tests return promises (`.then`) instead of using `async/await`.
+- The `expect.anything()` negative assertions carry an `eslint-disable` comment for `no-unsafe-assignment`, because Vitest types that matcher as `any`.
+- The `datetime-local` conversion test exists because the contract's `since` schema rejects values with no `Z` or offset.

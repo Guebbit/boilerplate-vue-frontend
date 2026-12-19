@@ -1,31 +1,37 @@
 ---
 source: src/modules/account/stores/sessions.ts
-generated_at: 2026-12-14T10:16:00.573240+00:00
+source_sha256: dadc83c9f535bd15d20af286d6451ee4ec219d52affbb55467af1831bd9a338a
+context_sha256: 4e47e30f92741e0f91ebb76443105346e679d429ede17bdf784395a8d7f0eb6b
+generated_at: 2026-12-19T06:13:19.168149+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/stores/sessions.ts
 
 ## Purpose
-Pinia store (`account-sessions`, Composition API form) holding the visitor's device-session list: who else is signed in, plus ending one session at a time. The list is a plain `ref` rather than the toolkit's record structure, because a session has no detail page and is only ever read whole.
+Pinia store (Composition API) holding the visitor's device-session list: who else is signed in, plus a one-at-a-time "end this session" action. It wraps `useStructureRestApi` for loading state and request wrapping, but keeps the sessions in a plain `ref`. A session has no detail page and the list is only read whole.
 
 ## Key elements
-- **`useAccountSessionsStore`**: the only export, a `defineStore('account-sessions', ...)`.
-- **`sessions`**: `ref<Session[]>`, one entry per refresh token, with the current one flagged.
-- **`loading`**: the loading flag from `useStructureRestApi<Session, string>` (resource key `account-sessions`, shared `queryClient`).
-- **`fetchSessions()`**: calls `apiListSessions()` through `fetchAny`. It writes `data.sessions` into `sessions` only if its request ticket is still valid, and resolves with the held sessions.
-- **`revokeSession(sessionId, { current? })`**: calls `apiRevokeSession(sessionId)` through `fetchAny`, then reloads via `fetchSessions()`. If `current` is true, it skips the reload and resolves with `undefined`.
-- **Viewer-change reset**: `useResetOnViewerChange` clears `sessions` and resets the tickets when the viewer changes.
+- `useAccountSessionsStore` — the store, with id `'account-sessions'`. It exposes `sessions`, `loading`, `fetchSessions` and `revokeSession`.
+- `sessions` — `ref<Session[]>`, one entry per refresh token, with the current one flagged.
+- `loading` — the loading flag from `useStructureRestApi`, configured with `resourceKey: 'account-sessions'` and the shared `queryClient`.
+- `fetchSessions()` — runs `apiListSessions` through `fetchAny`. It takes a request ticket, and only writes `sessions` if the ticket is still valid when the answer arrives. It resolves with the sessions held.
+- `revokeSession(sessionId, { current? })` — calls `apiRevokeSession`, then reloads the list via `fetchSessions()`. If `current` is true, it skips the reload and resolves with `undefined`.
+- Viewer-change reset — `useResetOnViewerChange` clears `sessions` and resets the tickets.
 
 ## Relationships
-- **`src/modules/account/components/ProfileSessions.vue`**: the only component this store is scoped to. It renders the list and offers the one-at-a-time end button.
-- **`src/modules/account/components/ProfilePasswordChange.vue`**: listed as a graph neighbor. This file shows no direct interaction with it.
-- **`src/modules/account/index.ts`**, **`src/modules/account/tests/sessions.spec.ts`** and **`src/modules/account/tests/confirm-once.spec.ts`**: graph neighbors. The file's content shows no interaction with any of them.
-- **`@api`**: supplies `listSessions` and `revokeSession`.
-- **Infrastructure helpers**: `queryClient`, `createRequestTickets` and `useResetOnViewerChange`.
+- `src/modules/account/components/ProfileSessions.vue` is the only component this store is scoped to. It renders the list and drives revocation.
+- `src/modules/account/components/ProfilePasswordChange.vue` is a graph neighbor, but nothing in this file ties the store to it.
+- `src/modules/account/index.ts` is the module entry. It is a neighbor in the dependency graph.
+- `src/modules/account/tests/sessions.spec.ts` and `src/modules/account/tests/confirm-once.spec.ts` are neighbor specs for this store and its related flows.
+- Infrastructure it uses:
+  - `queryClient`
+  - `createRequestTickets`
+  - `useResetOnViewerChange`
+  - the `@api` calls `listSessions` and `revokeSession`
+- Ending every session at once is `logoutEverywhere` in the auth store. This store deliberately doesn't call it.
 
 ## Notes
-- **Stale reads**: `createRequestTickets` stops a slow older `fetchSessions` response from overwriting a newer one. A viewer change invalidates reads still in flight for the previous person.
-- **Revoking your own session**: pass `{ current: true }`. The server has already cleared its cookies, so the follow-up list read would return a 401 and hide the sign-out the caller is about to see.
-- **Ending every session**: the doc comment says this is `logoutEverywhere` in `stores/auth.ts`, which this store deliberately does not call.
-- **`sessionId`**: a handle returned by `fetchSessions`, never a token value.
+- Revoking the caller's own session (`current: true`) skips the reload. The server has already cleared its cookies, so the list read would return a 401 and hide the sign-out the caller is about to see.
+- Request tickets keep ordering safe. A slow older response never overwrites a newer one, and a viewer change invalidates reads still in flight for the previous person.
+- `sessionId` is a handle returned by `fetchSessions`, never a token value.

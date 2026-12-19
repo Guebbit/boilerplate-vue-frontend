@@ -1,29 +1,30 @@
 ---
 source: tests/unit/kernel/inbox-notices.spec.ts
-generated_at: 2026-12-14T12:27:37.638859+00:00
+generated_at: 2026-12-19T06:42:24.661325+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/kernel/inbox-notices.spec.ts
 
 ## Purpose
-Vitest unit test for the kernel's `useInboxNotices` composable (imported via the `@/kernel/inbox-notices.ts` alias). It checks that the kernel reads, from the `@guebbit/vue-toolkit` notifications store, only the messages that the inbox stamped.
+Unit test for the kernel's `useInboxNotices` composable. It checks that the composable returns only the messages the inbox stamped in the `@guebbit/vue-toolkit` notifications store. Test rows are written directly into the toolkit store, in the same shape the notifications module uses (persistent, `meta.source: 'inbox'`). This means the test imports no sibling module.
 
 ## Key elements
-- **`put(id, code, readAt?)`**: test helper that adds one persistent message to the toolkit's `useNotificationsStore()` through `addMessage`. It sets `meta: { source: 'inbox', notification: { id, code, readAt } }`, which is the shape the inbox store writes.
-- **`beforeEach`**: calls `setActivePinia(createPinia())`, so each test starts with a fresh store.
-- **Test `lists only the messages the inbox stamped`**:
-  - Adds one inbox-stamped message with code `notifications.staff.task-opened`.
-  - Adds a second message with `meta.source: 'something-else'` and the same code.
+- `put(id, code, readAt?)`: test helper. It calls `useNotificationsStore().addMessage('text', EToastType.PRIMARY, -1, …)` with `persistent: true` and `meta: { source: 'inbox', notification: { id, code, readAt } }`. It simulates a row written by the inbox store.
+- `beforeEach`: sets a fresh Pinia with `setActivePinia(createPinia())`, so each test starts with an empty store.
+- `describe('reading the bell from the kernel')` with one test, `lists only the messages the inbox stamped`:
+  - Adds an inbox row with code `notifications.staff.task-opened`.
+  - Adds a second message with `meta.source: 'something-else'`.
   - Runs `useInboxNotices()` inside `effectScope().run(...)`.
-  - Expects the mapped codes to equal only `['notifications.staff.task-opened']`, so the foreign message is excluded.
+  - Expects the mapped `code` list to equal `['notifications.staff.task-opened']`.
 
 ## Relationships
-- Imports `useInboxNotices` through the `@/kernel/inbox-notices.ts` alias. This is the unit under test, and it is not a graph neighbor of this file.
-- Uses `useNotificationsStore` and `EToastType` from `@guebbit/vue-toolkit` to seed data.
-- Does not import the notifications module or the inbox store. The module doc says it writes messages the same way the notifications module does, so no sibling module is needed.
+- The file has no graph neighbors (no dependency-graph links to other files in the wiki).
+- Outside the graph, it imports `useInboxNotices` from `@/kernel/inbox-notices.ts` (the module under test), and `useNotificationsStore` and `EToastType` from `@guebbit/vue-toolkit`.
+- Uses Pinia for store setup, Vue's `effectScope` to run the composable, and Vitest as the runner.
+- The module doc comment says the notifications module is deliberately not imported. The test duplicates its message shape instead.
 
 ## Notes
-- The file's own doc comment says no sibling module is imported. This is why the test seeds the toolkit store directly instead of using the inbox store.
-- `useInboxNotices()` returns something with a `.value` (a ref or computed). The test reads it inside an `effectScope`, which gives the composable an active scope outside a component.
-- Filtering is on `meta.source === 'inbox'`. The test only covers that case. It doesn't cover `readAt` handling, even though `put` accepts a `readAt` argument.
+- `useInboxNotices()` returns something with a `.value` (a ref or computed) whose items expose `code`.
+- The test only exercises filtering by `meta.source`. The `readAt` parameter of `put` is not used in the current test.
+- The fixture shape (`persistent`, `meta.source: 'inbox'`, `meta.notification`) must be kept in sync by hand with what the notifications module writes.

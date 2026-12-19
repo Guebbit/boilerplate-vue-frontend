@@ -1,38 +1,43 @@
 ---
 source: tests/unit/infrastructure/http/response-schema-map.spec.ts
 source_sha256: baefccdc5b36166e265dec5ee7ce63b4100a5dc1d511cc7cbc947e9866b43c94
-context_sha256: 2f704335d40b6a28029544c59533b3457fd42e1f5688a9d96027ffff665fb89a
-generated_at: 2026-12-14T12:21:06.695096+00:00
+context_sha256: 90227c28f0921035ad701f2c64a72bf2c69cb3bf9b845bad1c555eba87952477
+generated_at: 2026-12-19T06:38:53.977258+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/response-schema-map.spec.ts
 
 ## Purpose
-Unit tests for the route → response-schema lookup in `src/infrastructure/http/response-schema-map.ts`. That lookup lets `orvalMutator` validate a live response without being told which operation it serves. The tests guard two properties that are hard to see in code review: **anchoring** (every pattern is anchored at both ends, so a `[^/]+` segment can't absorb adjacent literal segments) and **ordering** (`find()` returns the first match, so literal siblings must precede `{param}` siblings). The route table is generated, so the file now only checks that `resolveResponseSchema` respects whatever order it is given. It complements `http-validate-responses.spec.ts`, which covers the mutator's behaviour.
+Unit tests for the route → response-schema lookup in `src/infrastructure/http/response-schema-map.ts`. That lookup lets `orvalMutator` validate a live response without being told which operation it serves. The tests guard two properties that are easy to break and hard to spot in review: **anchoring** (patterns anchored at both ends, so `[^/]+` can't absorb adjacent segments) and **order** (`find()` returns the first match, so literal siblings must precede `{param}` ones). The route table is generated, so the ordering check here only confirms that `resolveResponseSchema` respects whatever order it is given. The file complements `http-validate-responses.spec.ts`, which covers the mutator's behaviour.
 
 ## Key elements
-- **`beforeEach(() => loadResponseSchemas(collectModuleResponseSchemas(enabledModules)))`**: installs the real module registry's rows before every test, as `src/main.ts` does. The `resolveResponseSchema` block swaps rows, so reloading per test keeps results correct under shuffled order. Without it, domain endpoints would resolve to `undefined` and the file would pass by testing nothing.
-- **`schemaByName(name)`**: looks up a generated schema in `@api/schemas` by export name. Tables are kept string-only because putting Zod schemas in `it.each` titles exhausts the worker heap.
-- **`ID`**: a representative ObjectId substituted for `{param}` placeholders.
-- **`SPEC_OPERATIONS`**: `[method, path, schemaName]` tuples built by parsing `openapi.yaml` (via `yaml`, read from `process.cwd()`). `{param}` is replaced by `ID`, and the name is `<OperationId>Response`.
-- **`ROUTE_KEYS`**: `method + pattern.source` for every row of the generated `ROUTES`.
-- **Source-scan helpers** (`listSourceFiles`, `importClauseNames`, `importedApiFunctionNames`, `IMPORTED_API_FUNCTION_NAMES`, `operationIdFromSchemaName`, `isImportedByApp`): scan `src/` (specs excluded) for names imported from `@api`. They map a schema name back to its operation ID, also accepting the `WithMultipart` spelling for content-type splits.
-- **`describe('routeSchemas table')`** tests:
-  - Every OpenAPI operation resolves to a schema, and the failing list is named.
-  - Every `bodySchemaName` exists in `@api/schemas`, with a canary of more than 40 body-bearing routes so the check can't pass vacuously.
-  - `resolveRequestSchema('PATCH', '/account')` returns `UpdateAccountBody`, and the `GET` returns `undefined`.
-  - No duplicate method and pattern rows. This is the regression of webhooks rows registered twice.
-  - Per-operation `it.each` checks: each operation resolves to its expected schema, does not claim a `/deeper` path, does not claim a `/prefixed` path, and (for parameterised routes) requires a non-empty id segment, so a trailing slash is not matched.
-- A further describe block follows the first one. It covers "every operation the app actually calls resolves correctly", using the import scan.
+- **`beforeEach`**: calls `loadResponseSchemas(collectModuleResponseSchemas(enabledModules))`, wiring modules in as `src/main.ts` does. Without it, domain endpoints would resolve to `undefined` and the tests would pass while testing nothing. It runs before every test because the `resolveResponseSchema` block swaps the rows, and shuffled test order would otherwise leak that state.
+- **`schemaByName(name)`**: looks up a generated schema export by its string name. Test tables stay string-only because putting a Zod schema in an `it.each` title exhausts the worker's heap.
+- **`ID`**: a representative ObjectId, substituted for every `{param}` placeholder.
+- **`operationIdFromSchemaName` / `isImportedByApp`**: map a `…Response` schema name back to its operation id. They check for the `WithMultipart` spelling too, because orval splits some operations on content type.
+- **`listSourceFiles`, `importClauseNames`, `importedApiFunctionNames`, `IMPORTED_API_FUNCTION_NAMES`**: scan `src/` (specs and `tests/` directories excluded) for names imported from `@api`. This shows which generated client functions the app actually calls.
+- **`ROUTE_KEYS`**: `method pattern.source` for every row in the generated `ROUTES`.
+- **`SPEC_OPERATIONS`**: `[method, path, schemaName]` tuples generated by parsing `openapi.yaml`. `{param}` placeholders become `ID`, and the schema name is `<OperationId>Response`. Generating it from the spec means it can't drift from the table.
+- **`describe('routeSchemas table')`** covers:
+  - every `openapi.yaml` operation resolves to a schema;
+  - every route's `bodySchemaName` exists in `@api/schemas`, plus a canary that more than 40 routes name one;
+  - `resolveRequestSchema('PATCH', '/account')` returns `UpdateAccountBody`, and `GET` returns `undefined`;
+  - no duplicate method+pattern rows;
+  - per-operation `it.each` checks that each operation resolves to its expected schema, does **not** claim `${path}/deeper` (trailing anchor), does **not** claim `/prefixed${path}` (leading anchor), and requires a non-empty id segment.
+- A later block (cut off in the visible content) is described as checking that every operation the app actually calls resolves correctly.
 
 ## Relationships
-- **`tests/support/stub.ts`**: provides `asStub`, used in `schemaByName` to treat the `@api/schemas` namespace as an indexable record.
-- **`src/modules/locales/tests/use-dictionary-aggregation.spec.ts`**: no direct import is visible here. The header's `requires-module: account, notes, locales` marker ties this spec to the locales module being enabled.
-- Production code under test: `@/infrastructure/http/response-schema-map` (`loadResponseSchemas`, `resolveRequestSchema`, `resolveResponseSchema`), `@/kernel/registry` (`collectModuleResponseSchemas`), `@/modules` (`enabledModules`), and the generated `@api/routes` and `@api/schemas`.
+- Imports `asStub` from `tests/support/stub.ts` to treat the `@api/schemas` namespace as a name-indexed record.
+- Tests `loadResponseSchemas`, `resolveRequestSchema`, `resolveResponseSchema` and the `ResponseSchemaRoute` type from `@/infrastructure/http/response-schema-map`.
+- Reads the generated `ROUTES` from `@api/routes` and schemas from `@api/schemas`.
+- Builds the real registry via `collectModuleResponseSchemas` (`@/kernel/registry`) and `enabledModules` (`@/modules`).
+- The listed neighbours `src/modules/locales/tests/use-dictionary-aggregation.spec.ts` and `tests/unit/scripts/mutation/ci/waves.spec.ts` appear only as graph neighbours. The visible content shows no direct interaction with them.
 
 ## Notes
-- Assertions are generated from the spec and the generated table, not hand-copied mirrors, so they can't drift from the code under test. There is no exclusion list for operations the client doesn't call, because rows are claimed for every operation by construction.
-- The spec and `src/` are read from disk using `process.cwd()` as the project root, because `import.meta.url` isn't a file URL after the jsdom transform.
-- The import scan mirrors the one in `tests/cross-cutting/module-coupling.spec.ts`.
-- The first `it.each` family keeps titles as plain strings for heap reasons. Don't pass schema objects into table rows.
+- The header comment `// requires-module: account, notes, locales` declares the modules this spec depends on.
+- `process.cwd()` is used instead of `import.meta.url`, because the latter is not a file URL after the jsdom transform.
+- Coverage of every spec operation holds by construction, because module rows claim every operation their `x-module` names. There is no hand-kept exclusion list.
+- The duplicate-row test exists because 7 webhook rows were once registered twice, so `find()` silently used the first and the second became dead weight.
+- The route table is produced by `scripts/contracts/generate-route-table.ts`, and the import-scanning approach mirrors `tests/cross-cutting/module-coupling.spec.ts`.
+- `openapi.yaml` and the `src/` tree are read from disk relative to `process.cwd()`.

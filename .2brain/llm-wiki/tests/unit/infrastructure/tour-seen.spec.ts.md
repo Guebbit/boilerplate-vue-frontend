@@ -1,33 +1,33 @@
 ---
 source: tests/unit/infrastructure/tour-seen.spec.ts
-generated_at: 2026-12-14T12:23:33.482404+00:00
+generated_at: 2026-12-19T06:40:06.765484+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/tour-seen.spec.ts
 
 ## Purpose
-Vitest unit tests for `src/infrastructure/tour-seen.ts`, which records that a browser has already shown a given product tour. The tests pin down the record's behavior: keys are scoped by account, tour and version; everything lives in one `localStorage` record; the list is capped; the record expires after about six months; and a damaged record is harmless.
+Vitest unit tests for `src/infrastructure/tour-seen.ts`, the module that records which onboarding tours a browser has already shown. The tests pin down how keys are built, how they persist in a single `localStorage` record, and how the record is capped, expired and tolerated when damaged.
 
 ## Key elements
-- `beforeEach` — clears `localStorage` so each test starts clean.
-- `tourSeenKey` tests:
-  - Keys differ by account, tour name and version.
+- **`beforeEach`**: clears `localStorage` so every test starts clean.
+- **`tourSeenKey` tests**:
+  - The key differs by account, tour and version.
   - A guest (`undefined` account) gets the key `guest:welcome:1`, never an account id.
-- `markTourSeen` / `hasSeenTour` tests:
-  - A marked key is remembered, and other accounts' keys are not.
-  - A bumped version counts as unseen, so the tour shows once more.
-  - Adding a key keeps earlier ones, and repeating a key adds no duplicate.
-  - Past the cap, the oldest keys are dropped. After 45 marks, `a:tour0:1` is gone and `a:tour44:1` remains.
-  - A malformed JSON record under the `toursSeen` key reads as empty rather than throwing. Marking afterwards works.
-  - A parameterized `it.each` ignores structurally invalid records: a non-record object, a record with no `savedAt`, and a record whose `keys` is not a list.
-  - Expiry: a record is forgotten six months after its last change (true at 182 days, false at 184 days), and a new `markTourSeen` restarts the clock.
+- **`markTourSeen` / `hasSeenTour` tests**:
+  - A marked key is remembered, and other keys are not.
+  - Bumping the version makes the tour unseen again.
+  - Adding keys keeps earlier ones. Repeating a key does not duplicate it.
+  - Cap: after marking 45 keys, the oldest (`a:tour0:1`) is dropped and the newest (`a:tour44:1`) is kept.
+  - Damaged data: invalid JSON in the `toursSeen` item reads as empty and doesn't throw, and a later `markTourSeen` works normally.
+  - Malformed shapes (`it.each`): a non-record object, a record missing `savedAt`, and a record whose `keys` is not an array are all ignored.
+  - Expiry: a record is seen at 182 days and forgotten at 184 days after its last change. Marking another key at day 100 restarts the clock, so the first key is still seen at day 250.
 
 ## Relationships
-It imports only `hasSeenTour`, `markTourSeen` and `tourSeenKey` from the module under test, `src/infrastructure/tour-seen.ts` (imported as `@/infrastructure/tour-seen.ts`). It has no other graph neighbors.
+The file has no graph neighbors. It imports `hasSeenTour`, `markTourSeen` and `tourSeenKey` from `src/infrastructure/tour-seen.ts`, the module under test.
 
 ## Notes
-- The stored record has the shape `{ savedAt, keys }` under the `localStorage` key `toursSeen`.
-- Both `markTourSeen` and `hasSeenTour` take an optional "now" timestamp as a last argument (in ms). This makes the expiry tests deterministic without fake timers.
-- The invalid-record cases pass a "now" of `2`, so a record without a time is rejected on its shape, not merely treated as expired.
-- The exact cap value is not stated in the tests. They only show that 45 marks push out the first key.
+- Storage lives under the `localStorage` key `toursSeen`. The record has the shape `{ savedAt, keys: string[] }`.
+- `markTourSeen` and `hasSeenTour` take an optional time argument (ms), so expiry is tested with explicit timestamps rather than fake timers.
+- The test never states the exact cap or expiry values. It shows only that 45 marks overflow the cap and that six months is between 182 and 184 days.
+- The test needs a `localStorage` implementation in the test environment, such as jsdom.

@@ -1,35 +1,37 @@
 ---
 source: src/modules/antibot/tests/human-check.spec.ts
-generated_at: 2026-12-14T10:38:00.792454+00:00
+source_sha256: 57ed5f6514071bae452ffd1cb4a01e4f850590e137e6c50cc7848441dc132599
+context_sha256: d0fc5d08c88dddef8e9459c9bbad77d9b4f030685516ba259d560959619d2473
+generated_at: 2026-12-19T06:18:40.533043+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/antibot/tests/human-check.spec.ts
 
 ## Purpose
-Vitest unit tests for `HumanCheck.vue`, the provider-neutral human-challenge widget. The tests verify that the component picks the correct branch (nothing, ALTCHA, or Turnstile) based on the answer from `GET /config`. The vendor widgets themselves (`altcha`'s web component, Cloudflare's `window.turnstile`) are mocked out, because testing them would test a library rather than this component.
+Vitest unit tests for `src/modules/antibot/components/HumanCheck.vue`, the provider-neutral human-challenge widget. The tests check that the component picks the correct branch (nothing, ALTCHA, or Turnstile) from the answer of `GET /config`. The vendor widgets themselves are mocked, because testing them would test a library and not this component.
 
 ## Key elements
-- `vi.mock('altcha', () => ({}))`: replaces the side-effect-only import that registers `<altcha-widget>`. No real custom-element or proof-of-work code runs.
-- `vi.mock` of `src/modules/antibot/config.ts`: keeps the real module exports but replaces `fetchAntibotConfig` with a `vi.fn()`.
-- `vi.mock` of `src/modules/antibot/challenge.ts`: replaces `fetchAntibotChallenge` with a `vi.fn()`.
-- `beforeEach`: gives `fetchAntibotChallenge` a resolved dummy challenge (PBKDF2/SHA-256 parameters plus a signature). The `altcha` branch always fetches a challenge on mount, so without this default the other cases would hit an "undefined" rejection.
-- `config(provider, parameters)`: helper that builds a `GET /config` response body. It sets `rungs` to `{ identityBudgets: true, emailPolicy: 'off' }`.
-- `afterEach`: removes any `script[data-antibot-vendor]` elements from the document and calls `vi.clearAllMocks()`.
-- `describe('HumanCheck — provider branching')`:
-  - Provider `none` renders neither the altcha nor the turnstile element.
-  - Provider `altcha` renders `[data-test=human-check-altcha]` and an `altcha-widget` element, with no turnstile element.
-  - Provider `turnstile` renders `[data-test=human-check-turnstile]` and injects a `script[data-antibot-vendor=<scriptUrl>]` tag into the document, with no altcha element.
-  - Dispatching a `verified` CustomEvent with `detail.payload` on `altcha-widget` makes the component emit `solved` with that token. Nothing is emitted before the event.
-- `describe('HumanCheck — an API that cannot be reached')`: when `fetchAntibotConfig` rejects with an `aProblem(0, [{ code: 'NETWORK_ERROR', ... }])`, no widget renders and the logger's `warn` method is called exactly once.
+- **Module mocks**
+  - `altcha` is mocked to an empty module. HumanCheck imports it only to register `<altcha-widget>`, so no real custom-element or proof-of-work code runs.
+  - The antibot config module keeps its real exports, but `fetchAntibotConfig` is replaced with `vi.fn()`.
+  - The antibot challenge module is replaced with a mocked `fetchAntibotChallenge`.
+- **`beforeEach`**: resolves `fetchAntibotChallenge` with a canned PBKDF2/SHA-256 challenge and signature. The altcha branch always fetches a challenge after mount. Without this default, every other case would also hit a `.then()` on `undefined`.
+- **`config(provider, parameters)`**: helper that builds a `GET /config` body. It sets `rungs` to `{ identityBudgets: true, emailPolicy: 'off' }`.
+- **`afterEach`**: removes any `script[data-antibot-vendor]` elements from the document and calls `vi.clearAllMocks()`.
+- **`HumanCheck — provider branching`** tests:
+  - With provider `none`, neither `[data-test=human-check-altcha]` nor `[data-test=human-check-turnstile]` renders.
+  - With `altcha`, the altcha wrapper and an `altcha-widget` element render, and the turnstile wrapper does not.
+  - With `turnstile` (given `siteKey` and `scriptUrl`), the turnstile wrapper renders, the altcha wrapper does not, and a `script[data-antibot-vendor="<scriptUrl>"]` is added to the document.
+  - When a `verified` `CustomEvent` with `detail.payload` is dispatched on `altcha-widget`, the component emits `solved` with that payload. Nothing is emitted before the event.
+- **`HumanCheck — an API that cannot be reached`**: `fetchAntibotConfig` rejects with `aProblem(0, [{ code: 'NETWORK_ERROR', ... }])`. The test expects no widget, exactly one warning logged through a spy on the logger's `warn`, and no unhandled rejection.
 
 ## Relationships
 - `src/modules/antibot/components/HumanCheck.vue`: the component under test, mounted with `@vue/test-utils`.
-- `src/modules/antibot/config.ts`: `fetchAntibotConfig` is mocked per test to drive the provider branch. The other exports are kept via `importOriginal`.
-- `src/modules/antibot/challenge.ts`: `fetchAntibotChallenge` is fully mocked.
-- `tests/support/unit/fixtures.ts`: supplies `aProblem`, which builds the rejection used in the unreachable-API test.
+- `src/modules/antibot/config.ts`: provides `fetchAntibotConfig`, which is mocked per test to select the provider.
+- `src/modules/antibot/challenge.ts`: provides `fetchAntibotChallenge`, which is mocked to return a fixed challenge.
+- `tests/support/unit/fixtures.ts`: provides `aProblem`, used to build the network-error rejection.
 
 ## Notes
-- Cleanup of `script[data-antibot-vendor]` tags in `afterEach` stops the Turnstile test's injected vendor script from leaking into later tests.
-- The test name for the unreachable-API case says it leaves no unhandled rejection behind. The assertions only check that no widget renders and that the warning is logged once.
-- The unreachable-API test spies on the logger's `warn` method (imported from `@/infrastructure/utils/logger.ts`) and stubs its implementation.
+- Tests rely on `flushPromises()` after `mount` so the async config fetch settles before assertions.
+- The `afterEach` script cleanup stops injected Turnstile `<script>` tags from leaking between tests.

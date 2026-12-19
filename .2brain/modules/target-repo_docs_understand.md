@@ -6,53 +6,50 @@ tags:
 type: module
 module: docs/understand/
 files: 31
-updated: 2026-12-14T12:51:09.507745+00:00
+updated: 2026-12-19T06:51:17.815159+00:00
 ---
 
 # docs/understand/
 
 ## Purpose
 
-`docs/understand/` is the "how the boilerplate thinks" section of the docs. It covers patterns and structure rather than product details: the architecture, how code is split into tiers and modules, how a request moves through the app, and the design, security and content conventions. The app is a Vue front end driven by OpenAPI/AsyncAPI contracts. The pages are mostly concept pages. There is one reference page (`extension-points.md`) and one task page (`modules-adding-and-deleting.md`).
+`docs/understand/` is the "theory" section of the docs. It explains how the frontend boilerplate is structured and why: the architecture, the layer and module rules, the design system, the request flow, security and the tooling choices. It covers patterns and structure rather than product details or step-by-step how-tos. Most pages are `concept` pages. There is one `reference` page (`extension-points.md`) and one `task` page (`modules-adding-and-deleting.md`).
 
 ## Key parts
 
-- **Entry and orientation**
-  - `start.md` is the section's landing page, with a one-screen theory diagram.
-  - `reading-path.md` names the files to read in the first hour and what to skip.
-  - `tools-explained.md` and `tool-map.md` cover the tool stack.
-  - `sitemap.md` holds the route table and access control. The table is generated from the enabled modules' route records, and a test fails when it drifts.
-- **Structure and boundaries**
-  - `architecture.md` describes the big blocks and their boundaries.
-  - `layers.md` is the folder map: tiers (app, registry, infrastructure, modules) against layers (route, view, store, schema). `layers-decisions.md` is its companion.
-  - `modules.md` is the module contract. The stated goal is that deleting a domain means removing one folder and running `npm run regenerate`.
-  - `modules-adding-and-deleting.md` is the task page for adding or deleting a module.
-  - `extension-points.md` lists the places a module can plug in, such as navigation entries, slots and audit flags.
-- **Domain modelling**
-  - `domain-layer.md`, `domain-layer-ddd.md` and `strategic-ddd.md` cover the domain layer and DDD.
-  - `shared-rules.md` also belongs to this group.
-- **Runtime behaviour**
-  - `request-flow.md` and `request-flow-strategies.md` cover how requests flow.
-  - `state-and-routing.md`, `loading-state.md`, `realtime.md`, `runtime.md` and `browser-storage.md` cover state, routing, loading, realtime and browser storage.
-  - `i18n.md` covers internationalisation.
-  - `tours.md` covers the driver.js guided tours.
-- **Security**: `security.md` and `web-attack-defences.md`.
-- **Design and content**: `design-system.md`, `design-system-touch-and-layout.md`, `design-judgement.md` and `content-style.md`.
-- **Direction**: `roadmap.md`.
+- **Orientation:** `start.md` (the section's entry page), `reading-path.md` (the nine files to read in the first hour, in order), `tours.md` (the in-app guided tours built on driver.js) and `roadmap.md` (planned work that isn't built yet).
+- **Architecture and structure:** `architecture.md` (the big blocks and their boundaries), `layers.md` and `layers-decisions.md` (the folder map and the reasoning behind it), and `modules.md` (what a module may know and what it costs to add or delete one). `modules-adding-and-deleting.md` is the task version, and `extension-points.md` lists where a module can plug into the kernel or shell.
+- **Domain modelling:** `domain-layer.md`, `domain-layer-ddd.md` and `strategic-ddd.md`.
+- **Data, state and runtime behaviour:** `request-flow.md` and `request-flow-strategies.md`, `state-and-routing.md`, `loading-state.md`, `realtime.md`, `browser-storage.md` and `i18n.md`.
+- **Rules and routes:** `shared-rules.md` (data rules kept in YAML under `shared/rules/` and turned into generated TypeScript by `npm run regenerate`) and `sitemap.md` (the route table and access control, kept in sync by a test).
+- **Design and content:** `design-system.md`, `design-system-touch-and-layout.md`, `design-judgement.md` and `content-style.md`.
+- **Security:** `security.md` and `web-attack-defences.md`.
+- **Tooling:** `tool-map.md`, `tools-explained.md` and `runtime.md` (why each dependency exists and where it fits).
 
 ## How it connects
 
-The dependency graph lists no connections for this module. It is a self-contained documentation set that cross-links internally, for example `architecture.md` to `layers.md` and `modules.md` to `layers.md`. The pages also point at source paths such as `src/kernel/registry.ts`, `src/modules/*` and `src/infrastructure/`. Several pages cite tests that guard what they describe, such as `tests/cross-cutting/sitemap-document.spec.ts` for the sitemap and per-point specs for `extension-points.md`. `sitemap.md` also links to per-module pages under `docs/modules/`.
+- **`docs/modules/`:** Pages here link to it heavily, about 48 links. The `understand` pages give the general rules, and `docs/modules/` holds the per-module detail.
+- **`docs/reference/`:** A handful of links point there for exact lookups.
+- **Other sibling doc sections:** The most-linked sibling is `docs/build/`, with about 57 links. `docs/operate/` also gets some links. Neither is in the dependency list above.
+- **Repository root:** These pages describe the code in `src/` (for example `src/kernel/registry.ts`) and the tests under `tests/`. They also mention the root-level `shared/rules/` and the `npm run regenerate` script. Some of those tests, such as the sitemap spec, check that the docs haven't drifted from the code.
 
 ## Where to start
 
-- `start.md`: the section's overview and diagram of how contracts, architecture, layers and request flow relate.
-- `reading-path.md`: an ordered list of the few files that carry the shape of the codebase. Read it before opening the source.
-
-After those two, read `layers.md` and `modules.md` for the structural rules.
+- `start.md`: the section's entry page, with a one-screen overview of the theory.
+- `reading-path.md`: names the few files that carry the shape of the whole codebase, in reading order, and says what to skip. Read `architecture.md` and `layers.md` after it.
 
 ## Connected modules
-_(none)_
+```mermaid
+flowchart LR
+    m_docs_understand["docs/understand/"]
+    m_docs_modules["docs/modules/<br/>12 files"]
+    m_docs_reference["docs/reference/<br/>15 files"]
+    m_docs_understand --- m_docs_modules
+    m_docs_understand --- m_docs_reference
+    style m_docs_understand stroke-width:3px
+```
+
+[[target-repo_ROOT|/ (repository root)]] · [[target-repo_docs_modules|docs/modules/]] · [[target-repo_docs_reference|docs/reference/]]
 
 ## Files
 - `docs/understand/architecture.md` — type: concept

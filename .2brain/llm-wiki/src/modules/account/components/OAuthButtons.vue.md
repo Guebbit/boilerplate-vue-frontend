@@ -1,30 +1,32 @@
 ---
 source: src/modules/account/components/OAuthButtons.vue
-generated_at: 2026-12-14T10:07:38.195765+00:00
+source_sha256: 83cbe7430cf893acc9bda4cf7554e0f9ef6b432d59758ec935547f30c8ada86d
+context_sha256: 0f1a1dd7e39794c2a4b78b4447872281586f0db907d93a00ffa87120006c7821
+generated_at: 2026-12-19T06:11:11.129304+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/components/OAuthButtons.vue
 
 ## Purpose
-The shared "Continue with <provider>" block used by the Login and Signup views. It renders a divider, one button per enabled OAuth provider, and a terms/privacy notice. A first sign-in with a provider creates the account, so the notice is where the terms are shown to the visitor (the backend records the acceptance when it creates the account). It renders nothing when no provider is enabled.
+The shared "Continue with <provider>" block used by the Login and Signup views. It renders a divider, one button per enabled OAuth provider, and a notice linking to the terms and privacy pages. A first sign-in with a provider creates the account, so the notice is where the visitor is shown the terms. The backend stamps the acceptance when it creates the account. The component renders nothing when no provider is enabled.
 
 ## Key elements
-- `useAccountOAuthProvidersStore()` / `providers` (via `storeToRefs`): the list of enabled providers. `fetchProviders()` is called on setup (`void`, fire-and-forget).
-- `continueTo` (computed): `route.query.continue`, only if `isSameOriginPath` accepts it, otherwise `undefined`.
-- `privacyLink` (computed): `localizedLinkIfRouted(router, 'StaticPrivacy')`. It is `undefined` when the build has no `site` module.
-- Template:
-  - A `v-btn` per provider, with `data-test="oauth-<provider>"`. Its `href` comes from `oauthStartUrl(provider, { continueTo, locale })`, and its label is `oauth.continue-with` with `providerLabel(provider)`.
-  - An `i18n-t` notice (`oauth.text-terms-notice`, `data-test="oauth-terms-notice"`) with `terms` and `privacy` slots that hold `RouterLink`s.
+- **`oauthProviders`**: a ref taken with `storeToRefs` from `useAccountOAuthProvidersStore()`. It controls whether the block renders and which buttons appear.
+- **`fetchProviders()`**: called fire-and-forget (`void`) on setup. The inline lint-disable comment says it falls back to the providers already held. The store's own doc explains why a later mount does not trigger a second request.
+- **`continueTo`**: a computed that returns `route.query.continue` only if `isSameOriginPath` accepts it. Otherwise it is `undefined`. It is forwarded onto the OAuth start URL so the provider round trip ends where a plain login would have.
+- **`privacyLink`**: a computed from `localizedLinkIfRouted(router, 'StaticPrivacy')`. It is `undefined` when the build has no `site` module.
+- **Provider buttons**: a `v-btn` per provider with `data-test="oauth-<provider>"`. Its `href` is `oauthStartUrl(provider, { continueTo, locale })` and its label is `t('oauth.continue-with', { provider: providerLabel(provider) })`.
+- **Terms notice**: an `<i18n-t>` with keypath `oauth.text-terms-notice` and `data-test="oauth-terms-notice"`. It has `#terms` and `#privacy` slots.
 
 ## Relationships
-- `src/modules/account/stores/oauth-providers.ts`: supplies `useAccountOAuthProvidersStore`, `oauthStartUrl` and `providerLabel`. The store's own docs explain why a later mount doesn't trigger a second fetch.
-- `src/modules/account/views/Login.vue` and `src/modules/account/views/Signup.vue`: the consumers that share this block.
-- `src/modules/account/tests/oauth-buttons.spec.ts`: the component's tests. The `data-test` attributes are the likely hooks.
-- `src/modules/account/index.ts`: listed as a graph neighbor, but this file doesn't import it directly.
+- `src/modules/account/stores/oauth-providers.ts`: the source of `useAccountOAuthProvidersStore`, `oauthStartUrl` and `providerLabel`.
+- `src/modules/account/views/Login.vue` and `src/modules/account/views/Signup.vue`: the consumers of this block.
+- `src/modules/account/tests/oauth-buttons.spec.ts`: the component's spec.
+- `src/modules/account/index.ts`: the account module's entry point, listed as a graph neighbor.
+- It also imports helpers from outside the account module: `isSameOriginPath`, `routerLinkI18n` and `localizedLinkIfRouted`.
 
 ## Notes
-- The buttons use `v-btn`'s `href` so they render as real `<a href>` elements. The OAuth redirect needs a genuine top-level navigation, which a `RouterLink` or click handler can't provide.
-- The terms link is always a `RouterLink` to `StaticTerms`, built with `routerLinkI18n` from `@/i18n/router-link.ts`. The privacy link is only a link if the router has a `StaticPrivacy` route. Otherwise the title is shown as plain text, because `site` is not a dependency of this module.
-- Only a same-origin `?continue=` (checked with `isSameOriginPath`) is forwarded onto the OAuth start URL, so the provider round trip ends where a plain login would have.
-- The current `locale` is also passed to `oauthStartUrl`.
+- The buttons use `v-btn`'s `href` prop to produce a real `<a href>`. The OAuth redirect needs a genuine top-level navigation, which a `RouterLink` or a click handler can't provide.
+- The `site` module is not a dependency of this module. The privacy link is therefore looked up through the router, and when the route is absent the privacy title is shown as plain text.
+- The terms link always uses `routerLinkI18n({ name: 'StaticTerms' })` and has no fallback.

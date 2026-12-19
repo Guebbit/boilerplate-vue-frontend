@@ -1,38 +1,37 @@
 ---
 source: contracts/authorization-keys.generated.yaml
-generated_at: 2026-12-14T09:20:54.129455+00:00
+source_sha256: da08a58e3c57efc5a9e692363a3f838825afffea4a2523ba60f3a6ae3b3508b1
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-19T05:55:50.217059+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # contracts/authorization-keys.generated.yaml
 
 ## Purpose
-The single catalogue of every permission rule and permission set in the app. It is generated (`npm run regenerate`) by splicing one fragment per owning module (`src/modules/<name>/authorization.yaml`) with a root residual for app-level `core` rules. `--check`, wired into `complete`, fails the build if the bundle drifts from its fragments. The file is committed byte-identical in `boilerplate-node-backend` and `boilerplate-php-laravel-backend`. Its principle is "roles are data, permissions are code": roles can be created at runtime, but rules cannot be invented, and assignment validates against this file.
+The single, generated catalogue of every permission rule and permission set in the app. `npm run regenerate` splices it from per-module fragments (`src/modules/<name>/authorization.yaml`) plus a root residual for app-level `core` rules. It is committed byte-identical in `boilerplate-node-backend` and `boilerplate-php-laravel-backend`, so both backends share one authorization vocabulary. Role assignment validates against this file rather than free-form strings.
 
 ## Key elements
-- **`version`**: schema version (`1`).
-- **`actions`**: the action vocabulary: `read`, `create`, `update`, `delete`, `ban`, `assign`, `display`, `admin`. `manage` and `write` are deliberately absent. Each module's own `actions:` is joined in at a marker.
-- **`implies`**: staff actions that also answer plain ones. `display` implies `read`. `admin` implies `update` and `delete`. This lets one query serve both the own-rows rule and the staff rule.
-- **`scopes`**: `tenant` and `platform`. A caller resolves to exactly one. A tenant rule is never satisfied by a platform caller, and the reverse.
-- **`stepUp`**: tier windows in seconds, `critical: 300` and `sensitive: 900`. A rule may carry `stepUp: critical | sensitive`, and `requirePermission` then demands a recent sign-in.
-- **`rules`**: the rule list. Each has `action`, `subject`, `module`, `scope`, `description`, and optional `conditions`, `stepUp` and `credential`. The visible rules cover:
-  - `Locale`: `read` (with `active: true`), `display`, `create`, `update`, `delete`.
-  - `Translation` (owned by `core`): `read`, `update`.
-  - `User`: `read`, `create`, `update` and more, which continue past the visible portion.
-- **Conditions**: filter fragments. `$caller.<field>` is the only placeholder syntax, with no expression language.
-- **`credential: false`**: marks a rule that an API key cannot be minted with.
+- `version`: schema version (`1`).
+- `actions`: the action vocabulary: `read`, `create`, `update`, `delete`, `ban`, `assign`, `display`, `admin`. `manage` and `write` are deliberately absent, and there are no wildcards. Each module's own `actions:` is joined in at a marker.
+- `implies`: maps staff actions to the plain actions they also answer. `display` implies `read`. `admin` implies `update` and `delete`.
+- `scopes`: `tenant` and `platform`. A caller resolves to exactly one.
+- `stepUp`: re-authentication windows in seconds, `critical: 300` and `sensitive: 900`. A rule can carry `stepUp: critical | sensitive`.
+- `rules`: the rule list. Each entry has `action`, `subject`, `module`, `scope`, `description` and optional `conditions`. The id is `<action>:<subject>` and is unique. Visible rules cover `Locale` (module `locales`), `Translation` (module `core`) and the start of `User` (module `users`).
+- Optional rule fields documented in comments: `conditions`, `stepUp` and `credential: false`.
+- Permission sets (e.g. `NoteDisplay`) are described as bundles of rules per module.
 
 ## Relationships
-- Per-module fragments (`src/modules/<name>/authorization.yaml`) are the source for this bundle; the file is never edited directly.
-- The neighbouring docs (`docs/modules/locales.md`, `users.md`, `notes.md`, `api-keys.md`, `account.md`, `observability.md`, `docs/operate/admin-dashboard.md`, `docs/reference/contracts.md`, `docs/reference/glossary.md`) describe the modules and concepts whose rules and vocabulary appear here. The `account` module is explicitly rule-less, and `api-keys` relates to the `credential` flag.
-- `npm run regenerate` also writes a step-up file from `stepUp`, and `npm run gen:api` turns the vocabulary into generated permission-vocabulary code for the backend and the frontend.
+No graph neighbors are listed, so no dependency-graph interactions are recorded for this file. Its own comments mention other artefacts (per-module fragments, a roles file, generated TypeScript outputs, formatter exclusions), but these are not graph neighbors.
 
 ## Notes
-- Do not hand-edit it. A verb, rule or set is introduced in its owning module fragment, never in the bundle.
-- Neither repo's formatter touches it. It is excluded in `.prettierignore` and the dprint configuration, because two formatters over one shared artefact would fork it silently.
-- There are no `self` or `any` names. "Own rows" is a condition such as `userId: $caller.id`. Staff doors are separate actions (`display` vs `read`, `admin` vs `update`/`delete`).
-- Tenancy is not written in rules. The resolver injects `tenantId: $caller.tenantId` into every tenant-scope rule.
-- `deletedAt: null` appears only on narrow reads. Staff wide reads still see soft-deleted rows so they can restore them.
-- A rule with a `stepUp` tier, or a platform rule, is never mintable on an API key.
-- Condition field names are the model's own, and each backend maps them to its own columns.
-- `Translation` is owned by `core`, not `locales`, so removing `locales` does not remove the ability to gate rewording.
+- Do not edit by hand. Introduce verbs, rules and sets in the owning module fragment. `--check`, wired into `complete`, fails the build if the bundle drifts.
+- Roles are data and permissions are code. Roles can be created at runtime, but rules cannot.
+- Core invariant: a tenant rule is never satisfied by a platform-scope caller, and a platform rule is never satisfied by a tenant-scope caller.
+- Names never contain `self` or `any`. "Own rows" is a condition such as `userId: $caller.id`. Staff doors use `display` and `admin`, and `read`, `update` and `delete` mean the caller's own rows.
+- Conditions use only the `$caller.<field>` placeholder, with no expression language. Field names are the model's, and each backend maps them to its own columns.
+- Tenant-scope rules get `tenantId: $caller.tenantId` injected by the resolver, so it is never written in the file.
+- `deletedAt: null` appears on narrow reads only, so staff can still see and restore soft-deleted rows.
+- Rules with a `stepUp` tier, and platform rules, cannot be minted into API keys. `credential: false` also blocks minting.
+- Modules whose rows are only the caller's own things (e.g. `account`) have no rules.
+- `Translation` is a separate subject from `Locale` and from the translated entity. It is owned by `core` so it survives removal of `locales`.

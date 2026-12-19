@@ -1,36 +1,31 @@
 ---
 source: src/modules/webhooks/badge-store.ts
-generated_at: 2026-12-14T11:18:30.477705+00:00
+source_sha256: 007a10c77b649ee88a576485c1bd37d55e5597f170a04a2df84a10379e38fb7e
+context_sha256: e0c23b83b889baac65ba0bd576c820f578d8756989668afcd363599985ae532c
+generated_at: 2026-12-19T06:23:12.135655+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/badge-store.ts
 
 ## Purpose
-A small Pinia store that holds only the count shown on the webhooks nav badge: how many webhook subscriptions the failure guard has auto-disabled. It is separate from the CRUD store (`store.ts`) on purpose. The badge accessor runs in the shell's entry chunk, and the CRUD store pulls in the generated schemas, which must stay in the webhooks route chunk.
+A small Pinia store that holds only the count shown on the webhooks nav badge: how many webhook subscriptions the failure guard has auto-disabled. It is separate from the CRUD store in `store.ts` so the shell's entry chunk, which runs the badge accessor, doesn't pull in the generated schemas. Those schemas must stay in the webhooks route chunk.
 
 ## Key elements
-- **`useWebhooksBadgeStore`**: Pinia setup store with id `webhooks-badge`.
-- **`autoDisabledTotal`**: `ref<number>()`. It is `undefined` until the count is read, and again after sign-out.
-- **`loadAutoDisabledTotal(forced = false)`**: Fetches the count and stores it in `autoDisabledTotal`.
-  - It calls `listWebhookSubscriptions({ pageSize: 1, autoDisabled: true }, asPassive())` and reads only `meta.totalItems`, so one row is enough.
-  - The call goes through the toolkit's `fetchAny`, with the query key `['auto-disabled-total', viewerId ?? 'guest']` and `staleTime: BADGE_FRESH_MS`.
-  - `forced` skips the freshness window.
-  - `asPassive()` marks the request as app-initiated rather than user-initiated.
-  - If the fetch resolves with no page, the stored value is left unchanged.
+- **`useWebhooksBadgeStore`**: Pinia store with the id `'webhooks-badge'`, defined with the setup syntax.
+- **`autoDisabledTotal`**: a `ref<number>()`. It is `undefined` until the count is read, and after sign-out.
+- **`loadAutoDisabledTotal(forced = false)`**: fetches the count and returns a `Promise<void>`.
+  - It calls `listWebhookSubscriptions({ pageSize: 1, autoDisabled: true }, asPassive())`. One row is enough because only `meta.totalItems` is read.
+  - The request goes through `fetchAny` from `useStructureRestApi`, with the shared `queryClient` and `resourceKey: 'webhooks-badge'`.
+  - The cache key is `['auto-disabled-total', viewerId ?? 'guest']`, taken from `useSessionStore().viewer?.id`.
+  - `staleTime` is `BADGE_FRESH_MS`. Passing `forced = true` skips the freshness window.
+  - If a page comes back, `autoDisabledTotal` is set to `page.meta.totalItems`.
 
 ## Relationships
-- **`src/modules/webhooks/composables/use-auto-disabled-badge.ts`** and **`src/modules/webhooks/index.ts`** are its graph neighbors. Neither file's content is shown, so how they use the store is not described here.
-- The file also imports from the following modules, which are not graph neighbors:
-  - `@/infrastructure/session.ts`: `useSessionStore().viewer?.id` scopes the query key per user.
-  - `@/infrastructure/query-client.ts`: supplies the shared `queryClient`.
-  - `@/infrastructure/http/passive.ts`: supplies `asPassive`.
-  - `@/kernel/use-badge-refresh.ts`: supplies `BADGE_FRESH_MS`.
-  - `@api` and `@types`: supply `listWebhookSubscriptions` and the `WebhookSubscription` type.
-  - `@guebbit/vue-toolkit`: supplies `useStructureRestApi`, used only for `fetchAny`.
+- Neighbors `src/modules/webhooks/composables/use-auto-disabled-badge.ts` and `src/modules/webhooks/index.ts` are in the dependency graph with this file. The file content does not show how they use it.
 
 ## Notes
-- `useStructureRestApi` is configured with `resourceKey: 'webhooks-badge'`, but the count is not a record, so only `fetchAny` is used.
-- Do not import `store.ts` or the generated schemas here. Doing so would pull them into the shell's entry chunk.
-- The query key includes the viewer id, falling back to `'guest'`. Cached counts are therefore not shared between users.
-- The doc comment says the value is `undefined` after sign-out, but this file has no reset logic. Any clearing must happen elsewhere.
+- Requests are marked passive (`asPassive()`) because the app triggers them, not the person.
+- `fetchAny` is used because the count is not a record. The `WebhookSubscription` generic on the REST slice is only there to satisfy the toolkit.
+- The cache key includes the viewer id, or `'guest'` when there is no viewer, so cached counts are not shared across users.
+- The comment says the count resets to `undefined` after sign-out, but nothing in this file does that reset.

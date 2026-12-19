@@ -1,36 +1,36 @@
 ---
 source: tests/unit/kernel/use-badge-refresh.spec.ts
-generated_at: 2026-12-14T12:28:45.286426+00:00
+generated_at: 2026-12-19T06:42:48.457443+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/kernel/use-badge-refresh.spec.ts
 
 ## Purpose
-Unit tests for the `useBadgeRefresh` composable in `src/kernel/use-badge-refresh.ts` (imported as `@/kernel/use-badge-refresh.ts`). They pin down when a staff badge re-reads its number: which triggers force a read, which ask a normal read, which ask nothing, when it clears, and how read failures are handled.
+Vitest unit spec for the `useBadgeRefresh` composable (`src/kernel/use-badge-refresh.ts`, imported as `@/kernel/use-badge-refresh.ts`). It pins down when a staff badge re-reads its number: which triggers force a read, which ask a normal one, which do nothing, when state is cleared, and how read failures are surfaced.
 
 ## Key elements
-- `wireModulesIntoCore()`: called at module load, before any test runs.
-- `beforeEach`: installs a fresh Pinia with `setActivePinia(createPinia())`.
-- `start(id = 'u1')`: test helper. It builds a `readerId` ref (`undefined` when `id` is `null`), a `read` mock that resolves, and a `clear` mock. It mounts `useBadgeRefresh({ readerId, read, clear })` through `mountBadge`, flushes promises, and returns the host plus `readerId`, `read` and `clear`.
-- `ring(id, code)`: test helper. It adds a persistent bell row to the toolkit `useNotificationsStore`, with `meta.source = 'inbox'` and `meta.notification = { id, code }`, as the inbox does.
-- `describe('the badge triggers')` covers these cases:
-  - **Initial read:** one forced read (`read(true)`) when a reader is present, and none when there is no reader.
-  - **Reader change:** switching `readerId` to another user forces another read.
+- `wireModulesIntoCore()`: called once at module load to set up the module wiring the composable needs.
+- `beforeEach`: installs a fresh Pinia (`setActivePinia(createPinia())`) for each test.
+- `start(id = 'u1')`: helper that mounts a host via `mountBadge`, calling `useBadgeRefresh({ readerId, read, clear })` with a ref reader id, a `vi.fn` `read(forced)` that resolves, and a `vi.fn` `clear`. It flushes promises and returns the host plus `readerId`, `read` and `clear`. Passing `null` means nobody is reading.
+- `ring(id, code)`: adds a persistent bell row to the toolkit `useNotificationsStore`. It has `meta.source: 'inbox'` and a `notification` carrying `id` and `code`, which mimics the inbox.
+- Test group `the badge triggers` covers these behaviors:
+  - **Initial read:** one forced read (`true`) for a present reader, none for nobody.
+  - **Reader change:** changing `readerId` to another user forces another read.
   - **Sign-out:** setting `readerId` to `undefined` calls `clear` once and does not read.
-  - **Route change:** a route push asks a normal read (`read(false)`), but only when someone is reading.
-  - **Visibility:** a tab becoming visible asks a normal read, and hiding it asks nothing.
-  - **Notices:** the code `shop-tasks.staff.low-stock` forces a read. The code `shop-tasks.fulfillment-delayed` (a buyer message) is ignored.
-  - **Unmount:** after `wrapper.unmount()`, a visibility change no longer triggers a read.
-  - **Failing reads:** with `read` rejecting, the test expects 3 calls in total, exactly one entry in the notifications `history`, and `readerId` unchanged.
+  - **Route change:** `router.push` triggers a normal read (`false`), but only if someone is present.
+  - **Tab visibility:** becoming `visible` triggers a normal read, and `hidden` triggers nothing.
+  - **Notifications:** a staff notice (`shop-tasks.staff.low-stock`) forces a read. A buyer message (`shop-tasks.fulfillment-delayed`) is ignored.
+  - **Teardown:** after `wrapper.unmount()`, visibility changes no longer trigger reads.
+  - **Failing reads:** with a rejecting `read`, three reads happen over two route changes, and only one message ends up in `messages.history`. The `readerId` stays `'u1'`.
 
 ## Relationships
-- `tests/support/unit/badge-host.ts` provides `mountBadge`, which mounts the composable in a host with a router and returns `wrapper` and `router`. It also provides `setVisibility`, which changes tab visibility.
-- `tests/support/unit/wire-modules.ts` provides `wireModulesIntoCore`, which sets up module wiring before the composable is exercised.
-- `tests/cross-cutting/badge-name.spec.ts` and `tests/cross-cutting/form-idiom.spec.ts` are graph neighbors. This file does not import them or call into them directly.
-- It uses `useNotificationsStore` and `EToastType` from `@guebbit/vue-toolkit` to simulate inbox notices and to check the failure toast.
+- `tests/support/unit/badge-host.ts`: supplies `mountBadge`, which mounts the composable in a host with a router, and `setVisibility`, which simulates tab visibility changes.
+- `tests/support/unit/wire-modules.ts`: supplies `wireModulesIntoCore`.
+- `tests/cross-cutting/badge-name.spec.ts` and `tests/cross-cutting/form-idiom.spec.ts` are graph neighbors. Nothing in this file references them directly.
+- Depends on `@guebbit/vue-toolkit` (`useNotificationsStore`, `EToastType`) for the notification trigger and the error message check.
 
 ## Notes
-- The first read is forced (`true`). Route and visibility reads are normal (`false`). Staff notices and reader changes force again.
-- Reads that fail must not clear or change the reader. The user is told only once, however many reads fail.
-- After `ring(...)`, the tests call `nextTick()` and then `flushPromises()`, so the store-driven trigger has time to fire before the assertions.
+- Notification classification is by `code`. Only the staff code in these tests forces a read, and the buyer code does not trigger one.
+- The failure test checks that the user is told once across repeated failures, and that the existing value is not cleared. The reader id staying set is the only assertion on that.
+- `start` is called more than once in some tests, creating separate hosts in the same Pinia.

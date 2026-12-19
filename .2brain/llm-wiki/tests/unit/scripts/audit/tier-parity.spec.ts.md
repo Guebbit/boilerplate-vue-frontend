@@ -1,38 +1,39 @@
 ---
 source: tests/unit/scripts/audit/tier-parity.spec.ts
 source_sha256: 8619e8d4a1f276c9cb59e302e4522304ada60c06cca8c603d691d29dd07e7229
-context_sha256: 9cf06c560bffe230ef438680f0d3967af658cd27bb204fe6fa3bcf884b9b7ac5
-generated_at: 2026-12-14T12:30:35.291864+00:00
+context_sha256: a22751cf38690a098cf5f8f41a67daf49aa38f79aaff268958445b88a1b60e3f
+generated_at: 2026-12-19T06:43:19.258617+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/audit/tier-parity.spec.ts
 
 ## Purpose
-Unit tests for the tier-parity audit (`scripts/audit/tier-parity/tier-parity.ts`). The audit compares tier branches of a git repo, ignoring `src/modules/`, counted prefixes and allow-listed paths. Each test builds a real throwaway git repo in the OS temp dir, so the tests exercise actual git behavior instead of mocks.
+Unit tests for `scripts/audit/tier-parity/tier-parity.ts`. Each case builds a real temporary git repo with tier branches (`empty`, then `core`), runs the audit, and checks which files differ between tiers outside `src/modules/`, after removing counted prefixes and allow-listed paths.
 
 ## Key elements
-- `repo`: path of the temp repo for the current test. `beforeEach` creates it and `afterEach` deletes it.
-- `git(...args)`: runs `git` in the repo with a fixed test identity and `gitEnvironment()`. Output is ignored.
-- `commit(files)`: writes the given repo-relative files, then runs `git add .` and `git commit` on the current branch.
-- `BASE`: a `TierParityConfig` with tiers `empty` and `core`, counted prefix `notes/`, and an empty allow-list. Cases spread it and add their own entries.
-- Setup: the `empty` branch gets three files in the temp repo: a kernel file, a file under `src/modules/notes/`, and a file under `notes/`. The test then checks out a `core` branch from it.
-- `describe('tierParity')` covers these cases:
-  - A module-only change gives no unexplained files.
+- `repo`: module-level path of the current case's throwaway repo.
+- `git(...args)`: runs git in `repo` with a fixed test identity and `gitEnvironment()`, with stdio ignored.
+- `commit(files)`: writes repo-relative files (creating directories), then runs `git add .` and commits on the current branch.
+- `BASE`: a `TierParityConfig` with tiers `empty` and `core`, `counted: ['notes/']` and an empty allow-list. Cases spread it and add their own entries.
+- `beforeEach`: initializes the temp repo on branch `empty` and commits a kernel file, a module file under `src/modules/notes/`, and a file under the counted `notes/` prefix. It then checks out a new `core` branch. `afterEach` removes the repo.
+- `describe('tierParity')` covers:
+  - A change only under a module produces no unexplained files.
   - A changed shared file is listed as unexplained.
-  - A file present in only one tier is listed.
+  - A file present in only one tier is listed as unexplained.
   - A change under a counted prefix increments `counted` and is not listed.
-  - An allow-list entry moves a difference into `allowed` and keeps its `reason`.
-  - An entry written for a different tier pair (`between`) is not applied.
-  - An entry that no difference needs is reported in `staleEntries`.
+  - An allow-list entry moves the file to `allowed` and keeps its `reason`.
+  - An entry written for another tier pair (`between`) is not applied.
+  - An entry that no difference needs appears in `staleEntries`.
   - A missing tier branch makes `tierParity` throw.
-- `describe('formatReport')`: checks that the output has a `## empty → core` heading and lists each unexplained file in backticks.
-- `describe('loadConfig')`: loads the repo's real tier-parity config file, passed to `loadConfig` as a path relative to the working directory. It expects at least 2 tiers and a non-empty `reason` on every allow-list entry.
+- `describe('formatReport')`: the output has a `## empty → core` heading and lists the changed kernel file in backticks.
+- `describe('loadConfig')`: loads the repo's real tier-parity YAML config (in `scripts/audit/tier-parity/`). It expects at least two tiers and a non-empty `reason` on every allow-list entry.
 
 ## Relationships
-- Imports `tierParity`, `formatReport`, `loadConfig` and the `TierParityConfig` type from `scripts/audit/tier-parity/tier-parity.ts`, and tests all three functions.
-- Imports `gitEnvironment` from `scripts/git-base.ts` and passes it as the `env` for the git commands it runs.
+- Imports `tierParity`, `formatReport`, `loadConfig` and the `TierParityConfig` type from `scripts/audit/tier-parity/tier-parity.ts`, the module under test.
+- Imports `gitEnvironment` from `scripts/git-base.ts` so the test's git subprocesses use the same environment as the scripts.
+- `tests/unit/scripts/mutation/ci/waves.spec.ts` is a neighboring script spec. This file does not import it or share code with it.
 
 ## Notes
-- `tierParity` returns one report per tier pair after the first tier. The tests read `[report]`, the first report.
-- The `loadConfig` test uses a path relative to the working directory, so it assumes the tests run from the repo root. It checks the real config, so it can fail when that file changes.
+- `tierParity` returns one report per tier pair. The tests destructure the first with `const [report]`, so the `empty → core` pair comes first.
+- The `loadConfig` test reads a path relative to the process working directory. It depends on the repo root being the cwd and on the real config file.

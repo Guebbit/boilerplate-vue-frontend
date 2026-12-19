@@ -6,60 +6,55 @@ tags:
 type: module
 module: scripts/eslint/
 files: 16
-updated: 2026-12-14T12:52:07.518068+00:00
+updated: 2026-12-19T06:52:03.147299+00:00
 ---
 
 # scripts/eslint/
 
 ## Purpose
 
-`scripts/eslint/` is the project-local ESLint plugin and config for the design system. It holds custom `local/*` rules that encode conventions specific to this repo, such as UI guidelines, theme and accessibility rules, and comment hygiene. It also holds the flat-config blocks that wire up Tailwind and UI-guideline linting. The rules have one consumer, so they live here and not in a published plugin.
+`scripts/eslint/` is the project-local ESLint plugin for the design system. It holds custom rules that encode this repo's conventions: UI guidelines (Vercel Web Interface Guidelines, GOV.UK), theme and colour discipline, and code-structure limits. It also holds the flat-config blocks that apply them. The rules have one consumer, so they live here and not in a published plugin.
 
 ## Key parts
 
-- **Plugin entry**
-  - `index.ts` collects every custom rule into a single rule table.
-  - Each rule has its own file so it can be unit-tested with `RuleTester` (see `tests/unit/scripts/eslint/`).
-- **Vue template UI-guideline rules**, mostly based on Vercel Web Interface Guidelines (WIG) items:
-  - `field-autofill.ts` flags text fields that don't say what they are (WIG:39/40/43/48). It only offers suggestions and never autofixes.
-  - `img-dimensions.ts` flags images that don't reserve their box, which causes layout shift (WIG:80).
-  - `navigation-is-a-link.ts` flags `@click` handlers that only call `router.push` or `router.replace` (WIG:19/98).
-  - `no-hover-only.ts` flags interactions a phone or keyboard can't reach.
-  - `no-number-input.ts` forbids `type="number"`.
-  - `submit-button.ts` forbids disabling a button because the form is invalid.
-  - `mobile-strategy.ts` checks that components needing a phone strategy carry one.
-- **Template helpers and meta-rules**
-  - `template-elements.ts` is the shared helper for the template rules. It types `vue-eslint-parser` elements and attributes, adds lookup helpers, and provides a visitor that walks every template element.
-  - `template-directive-description.ts` requires a reason on every `<!-- eslint-disable… -->` in a template.
-- **Theme and class rules**
-  - `theme-token.ts` requires every colour to be a named theme colour.
-  - `stylesheet-classes.ts` discovers the app's own CSS classes from the stylesheets under `src/`, so `no-unknown-classes` needs no hand-kept list. It tells global classes from SFC-scoped ones.
-- **Code-structure and comment rules**
-  - `max-depth-through-closures.ts` counts block nesting through callbacks, where the built-in `max-depth` resets inside each function.
-  - `comment-links.ts` reports `.ts`/`.tsx` references in comments that don't resolve to a real file.
-- **Config builders**
-  - `design-config.ts` builds the Tailwind flat-config blocks using `eslint-plugin-better-tailwindcss`. It reads the `@theme` in `src/styles/main.css` live. Stylistic rules are left off on purpose.
-  - `ui-guidelines-config.ts` holds the UI-guideline rules that are plain configuration. These are shared selectors, the Vue style guide, and a ban on hand-rolled locale formatting. It exports flat-config blocks and two selector lists that other `src/**` blocks reuse.
+- **`index.ts`**: the plugin entry point. It collects every custom rule into one rule table, exposed as `local/*`.
+- **Vue template UI rules**: each rule has its own file so it can be tested with `RuleTester`.
+  - `field-autofill.ts`: flags text fields that don't say what they are, and only offers suggestions.
+  - `img-dimensions.ts`: flags images that don't reserve their box, which causes layout shift.
+  - `mobile-strategy.ts`: checks that components needing a phone strategy carry one.
+  - `navigation-is-a-link.ts`: flags `@click` handlers that only call `router.push` or `router.replace`.
+  - `no-hover-only.ts`: flags interactions that can't be reached on a phone or with a keyboard.
+  - `no-number-input.ts`: forbids `type="number"`.
+  - `submit-button.ts`: forbids disabling a button because the form is invalid.
+  - `template-directive-description.ts`: requires a reason on `<!-- eslint-disable… -->` comments in templates.
+- **`template-elements.ts`**: a shared helper for the template rules. It names the `vue-eslint-parser` element and attribute shapes, provides lookup helpers, and exposes a visitor hook that walks every template element.
+- **Colour and class rules**:
+  - `theme-token.ts`: requires every colour to be a named theme colour.
+  - `stylesheet-classes.ts`: discovers the app's CSS classes from stylesheets under `src/`, separating global classes from SFC-scoped ones. This backs the `no-unknown-classes` rule.
+- **Code and comment rules**:
+  - `max-depth-through-closures.ts`: counts block nesting through callbacks and closures, unlike the built-in `max-depth`.
+  - `comment-links.ts`: reports `.ts`/`.tsx` file references in comments that don't resolve to a real file.
+- **Config builders**:
+  - `design-config.ts`: builds the Tailwind half of the design lint using `eslint-plugin-better-tailwindcss`, reading the live `@theme` in `src/styles/main.css`.
+  - `ui-guidelines-config.ts`: holds the rules that are plain configuration. These are shared selectors, the Vue style guide, and a ban on hand-rolled locale formatting. It exports flat-config blocks plus two selector lists that other `src/**` blocks reuse.
 
 ## How it connects
 
-- **Repository root:** `eslint.config.ts` consumes the config builders (`design-config.ts`, `ui-guidelines-config.ts`) and registers the plugin from `index.ts`. It reads the Tailwind `@theme` in `src/styles/main.css`, and `stylesheet-classes.ts` reads the stylesheets under `src/`.
-- **`scripts/`:**
-  - `design-config.ts` takes its severities and root font size from `scripts/design-policy.ts`.
-  - `theme-token.ts` takes its valid colour names from `scripts/design-policy.ts`, which derives them from `src/ui/vuetify/theme.ts`.
-  - `comment-links.ts` is the source-comment counterpart of the docs reference check in `scripts/docs/check-references.ts`.
-- **Backend:** the paired backend uses the same layout in its own `scripts/eslint/`.
+- **Repository root**: `eslint.config.ts` consumes the flat-config blocks from `design-config.ts` and `ui-guidelines-config.ts`, along with the plugin from `index.ts`.
+- **`scripts/`**: `design-config.ts` takes its severities and root font size from `scripts/design-policy.ts`. `theme-token.ts` takes its valid colour names from the same file, which derives them from `src/ui/vuetify/theme.ts`. `comment-links.ts` is the source-comment counterpart of `scripts/docs/check-references.ts`.
+- **Tests and backend**: the rules are unit-tested in `tests/unit/scripts/eslint/`. The paired backend uses the same layout in its own `scripts/eslint/`.
+- **Reads from `src/`**: `design-config.ts` and `stylesheet-classes.ts` read `src/` stylesheets, and `theme-token.ts` depends on the theme in `src/ui/vuetify/`.
 
 ## Where to start
 
-- `index.ts` shows the full set of custom rules and how they are registered.
-- `template-elements.ts` explains the shared template-walking helpers. Read it before a template rule such as `no-number-input.ts`, which is a good small example of a rule.
+- `index.ts`: shows the full set of rules in one table.
+- `template-elements.ts`, then a small rule such as `no-number-input.ts`: together they show how the Vue template rules are built.
 
 ## Connected modules
 ```mermaid
 flowchart LR
     m_scripts_eslint["scripts/eslint/"]
-    m_scripts["scripts/<br/>27 files"]
+    m_scripts["scripts/<br/>25 files"]
     m_scripts_eslint --- m_scripts
     style m_scripts_eslint stroke-width:3px
 ```
@@ -68,7 +63,7 @@ flowchart LR
 
 ## Files
 - `scripts/eslint/comment-links.ts` — Defines an ESLint rule, `commentLinks`, that checks every comment in a file for `.ts`/`.tsx` file references and reports any that don't resolve to a real file. This stops renamed or deleted files from leaving comments that point at nothing. It is the source-comment counterpart of the `docs/*.md` reference check in `scripts/docs/check-references.ts`.
-- `scripts/eslint/design-config.ts` — Builds the Tailwind half of the project's design lint as ESLint flat-config blocks for `eslint.config.ts`, using `eslint-plugin-better-tailwindcss`. It reads the Tailwind `@theme` in `src/styles/main.css` live, so a newly added token is a valid class at once and the canonicaliser can rewrite an equal arbitrary value into it. Severities and the root font size come from `scripts/design-policy.ts`. Stylistic rules (class order, line wrapping, variable syntax) are deliberately left off, since they are formatting rather than design.
+- `scripts/eslint/design-config.ts` — Builds the Tailwind half of the project's design lint as ESLint flat-config blocks for `eslint.config.ts`. It configures `eslint-plugin-better-tailwindcss` to read the live Tailwind `@theme` in `src/styles/main.css`. A token added there is therefore a valid class immediately, and arbitrary values that equal a token get rewritten to it. Severities and the root font size come from `scripts/design-policy.ts`.
 - `scripts/eslint/field-autofill.ts` — Defines the custom ESLint rule `local/field-autofill`. It flags text fields in Vue templates that don't say what they are, so browsers and password managers can autofill them and mobile keyboards fit. It is based on Vercel Web Interface Guidelines items WIG:39, 40, 43 and 48. It only offers suggestions and never autofixes, because `eslint --fix` in lint-staged would otherwise rewrite frozen hits in every file someone touches.
 - `scripts/eslint/img-dimensions.ts` — Defines the custom ESLint rule `local/img-dimensions`. It reports images that do not reserve their box before loading, so the page does not jump (layout shift). The rule is sourced from WIG:80 of the Vercel Web Interface Guidelines. It checks Vue template elements.
 - `scripts/eslint/index.ts` — Entry point for the design system's project-local ESLint plugin. It collects every custom rule into a single rule table. The rules encode conventions specific to this repo and have only one consumer, so they live here instead of in a published plugin. Each rule has its own file so it can be unit-tested with `RuleTester` (see `tests/unit/scripts/eslint/`). The paired backend uses the same layout in its own `scripts/eslint/`.

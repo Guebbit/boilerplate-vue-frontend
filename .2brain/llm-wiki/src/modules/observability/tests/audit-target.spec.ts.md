@@ -1,34 +1,33 @@
 ---
 source: src/modules/observability/tests/audit-target.spec.ts
-generated_at: 2026-12-14T11:05:40.082645+00:00
+generated_at: 2026-12-19T06:21:28.917051+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/tests/audit-target.spec.ts
 
 ## Purpose
-Vitest spec for `auditTargetLocation` and `shortTargetId` from `src/modules/observability/audit-target.ts`. It pins down when an audit-log target gets a link to a detail page (only for types with a declared detail route that exists in the current build) and how target ids are shortened for display.
+Vitest spec for `auditTargetLocation` and `shortTargetId` from `src/modules/observability/audit-target.ts`. It pins down which audit targets link to a detail page (types with a registered detail route, in a build that ships that route) and how target IDs are shortened for display.
 
 ## Key elements
-- `routerWith(...names)`: test helper returning a minimal router stub whose `hasRoute(name)` is true only for the given route names.
-- `describe('auditTargetLocation')`:
-  - `beforeEach` registers a target-type-to-route-name map through `registerAuditTargets`: `order` → `OrderTarget`, `user` → `UserTarget`, `product` → `ProductTarget`, `webhook_subscription` → `WebhookTarget`.
-  - A parameterized test checks each registered type resolves to `{ name, params: { id } }`.
-  - Tests use `toBeUndefined` for these cases:
+- **`routerWith(...names)`**: test helper. It returns a fake router whose `hasRoute(name)` is true only for the names given.
+- **`describe('auditTargetLocation')`**:
+  - `beforeEach` calls `registerAuditTargets` with the mapping `order→OrderTarget`, `user→UserTarget`, `product→ProductTarget` and `webhook_subscription→WebhookTarget`. The comment says the owning modules' own specs prove these declarations.
+  - A parameterized test checks that each registered type resolves to `{ name, params: { id } }` when the router has that route.
+  - Tests assert `toBeUndefined()` in four cases:
     - a type with no page (`api_key`);
-    - a type no enabled module declared (registry reset with `registerAuditTargets({})`);
-    - a route the router doesn't have;
-    - a missing target type or id (called with no arguments, or with only the type).
-- `describe('shortTargetId')`:
-  - A record id shows its last eight characters (`'6adc83737c230dfde46df72f'` → `'e46df72f'`).
-  - A short language tag (`'es'`) is returned whole.
-  - A 64-character digest shows its first eight characters.
+    - a type no enabled module registered (after `registerAuditTargets({})`);
+    - a build without the route (empty router);
+    - a row with no target, meaning the type or the id is missing.
+- **`describe('shortTargetId')`**:
+  - A 24-character record id shortens to its last 8 characters (`'6adc83737c230dfde46df72f'` → `'e46df72f'`).
+  - A short language tag such as `'es'` is returned whole.
+  - A 64-character digest shortens to its first 8 characters.
 
 ## Relationships
-- Tests `auditTargetLocation` and `shortTargetId` from `src/modules/observability/audit-target.ts`.
-- Also imports `registerAuditTargets` from `@/kernel/record-routes.ts` to set up the type-to-route registry that `auditTargetLocation` reads. The spec relies on this registry rather than on the owning modules' own declarations.
+- Tests `auditTargetLocation` and `shortTargetId` in `src/modules/observability/audit-target.ts`, its only graph neighbor.
+- Calls `registerAuditTargets` (imported from `@/kernel/record-routes.ts`) to set up the type-to-route-name mapping. This mapping is global state, so the spec re-registers it before each test.
 
 ## Notes
-- The registry is re-registered in `beforeEach`, so the `registerAuditTargets({})` call in one test is undone for the next.
-- The registration in `beforeEach` is a stand-in for what the owning modules declare. Their own specs are stated to verify those declarations.
-- The `shortTargetId` tests suggest the shortening rule depends on the id's shape: long ids show the tail, digests show the head, and short tags stay whole. The exact rule lives in `audit-target.ts`.
+- A target is linkable only if both conditions hold: the type is registered and the router has the route.
+- `shortTargetId` has no single rule. The tests show last-8 for a record id, the whole value for a short tag, and first-8 for a 64-character digest. The spec's own comment says this matches how log lines start.

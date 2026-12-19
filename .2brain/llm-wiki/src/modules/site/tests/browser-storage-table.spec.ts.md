@@ -1,31 +1,33 @@
 ---
 source: src/modules/site/tests/browser-storage-table.spec.ts
-generated_at: 2026-12-14T11:10:04.431046+00:00
+source_sha256: 4c230ef3248a734cdb2b4a61b5822dc7fd2e98fd78820e6b9d678f51482cdb51
+context_sha256: ca23aa50a33081efeb3c701d2b211b85b1f2f23bba203d1d7fb78318e938f35b
+generated_at: 2026-12-19T06:22:15.100369+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/site/tests/browser-storage-table.spec.ts
 
 ## Purpose
-Vitest spec for the `BrowserStorageTable` component, the privacy page's "Cookies and storage" section. It checks that the section lists one row per storage item the shell itself sets, shows config-dependent rows only when enabled, and renders extra `<tbody>` blocks that modules contribute through the `privacy-storage` slot.
+Vitest spec for the `BrowserStorageTable` component, the privacy page's "Cookies and storage" section. It checks that the table lists the items the shell itself sets, hides rows that belong to modules, shows analytics-related rows only when configured, and renders module-contributed `<tbody>` blocks from the `privacy-storage` slot.
 
 ## Key elements
-- **`mountTable(slots)`**: mounts `BrowserStorageTable` with the Vuetify plugin. It provides `slots` under `SLOTS_KEY` (default `{}`) to simulate module contributions.
-- **`analytics` / `faro` (via `vi.hoisted`)**: mutable flags that drive the mocked config. Both are reset to `false` in `beforeEach`.
-- **Mocks**:
-  - `vue-i18n`: `useI18n().t` returns the key itself. When parameters are passed, it appends them as JSON. This lets tests assert on translation keys.
-  - `src/infrastructure/analytics-consent.ts`: `isAnalyticsConsentEnabled` returns the `analytics` flag.
-  - `src/infrastructure/observability/config.ts`: `readFaroConfig` returns `{ url: 'https://faro.test' }` when `faro` is set, otherwise `undefined`.
+- **`mountTable(slots)`**: mounts `BrowserStorageTable` with the Vuetify plugin. It provides `slots` under `SLOTS_KEY`, defaulting to `{}`.
+- **`vi.hoisted` flags (`analytics`, `faro`)**: mutable booleans that drive the mocked config. `beforeEach` resets both to `false`.
+- **`vue-i18n` mock**: `useI18n().t` returns the key unchanged. If parameters are passed, it appends their JSON. Assertions therefore match on translation keys, not translated text.
+- **`@/infrastructure/analytics-consent.ts` mock**: `isAnalyticsConsentEnabled` returns `analytics.value`.
+- **`@/infrastructure/observability/config.ts` mock**: `readFaroConfig` returns `{ url: 'https://faro.test' }` when `faro.value` is true, otherwise `undefined`.
 - **Test cases**:
-  - Renders `section#cookies` and a `storage-row-toursSeen` row. The row contains the `toursSeen` name plus the `browser-storage.rows.toursSeen.purpose` and `.lifetime` keys.
-  - `storage-row-session` and `storage-row-guestCart` are absent when no module contributes them.
-  - `storage-row-analyticsConsent` and `storage-row-faroNavigation` appear only when analytics and faro are enabled.
-  - Two `privacy-storage` slot components each render their own `<tbody>`, giving 3 `<tbody>` elements in total (the shell's plus 2).
+  - The root is `section#cookies`. The `toursSeen` row (`data-test="storage-row-toursSeen"`) contains its name plus the `browser-storage.rows.toursSeen.purpose` and `.lifetime` keys.
+  - With no slot contributions, the `session` and `guestCart` rows are absent.
+  - `analyticsConsent` and `faroNavigation` rows appear only when both analytics and Faro are enabled.
+  - Two `privacy-storage` slot entries render their own `<tbody>`, giving 3 `tbody` elements in total (the shell's plus the two modules').
 
 ## Relationships
-- Tests `src/modules/site/components/BrowserStorageTable.vue`, which is the only graph neighbor and the component under test. Rows are located by `data-test="storage-row-<name>"` attributes.
+- Tests `src/modules/site/components/BrowserStorageTable.vue`, mounting it directly.
+- Uses the `@/ui/vuetify` plugin and `SLOTS_KEY` plus the `Slots` type to simulate module contributions. These are imported dependencies, not graph neighbors.
 
 ## Notes
-- Cell text is asserted as raw translation keys, not translated strings, because `t` is mocked to return the key.
-- The slot contributions in the test are plain `{ template: ... }` component definitions that each render a `<tbody>`.
-- Besides the component, the spec imports `SLOTS_KEY` and the `Slots` type from `@/kernel/slots.ts` and the Vuetify instance from `@/ui/vuetify`.
+- Rows are located with `data-test="storage-row-<id>"` selectors.
+- `SLOTS_KEY` is cast `as symbol` when used as a `provide` key.
+- Slot contributions are inline component definitions with a `template` string. They are not real module components.

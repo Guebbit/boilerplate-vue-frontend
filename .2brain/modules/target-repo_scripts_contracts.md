@@ -54,7 +54,7 @@ updated: 2026-12-14T12:51:44.854858+00:00
 ```mermaid
 flowchart LR
     m_scripts_contracts["scripts/contracts/"]
-    m_scripts["scripts/<br/>27 files"]
+    m_scripts["scripts/<br/>25 files"]
     m_scripts_lighthouse["scripts/lighthouse/<br/>13 files"]
     m_scripts_contracts --- m_scripts
     m_scripts_contracts --- m_scripts_lighthouse

@@ -1,42 +1,51 @@
 ---
 source: tests/cross-cutting/ui-guidelines-register.spec.ts
-generated_at: 2026-12-14T11:42:01.513507+00:00
+source_sha256: ea070296e63b5534c008cba415db9e7d174433d4e89dfff2cefb65adac80e612
+context_sha256: ab23b8067ae68d6adb07a10874d58d02b31591ad6fccc2131d5b4d78ed123f08
+generated_at: 2026-12-19T06:28:16.714586+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/ui-guidelines-register.spec.ts
 
 ## Purpose
-A Vitest spec that keeps the UI-guidelines register (`scripts/audit/ui-guidelines/register.yaml`) from going stale. Every row must name something that exists: a configured ESLint rule, an existing Vitest or Cypress file, or a real audit item. Every triaged Vercel guideline line must also have a row. If any of these checks fails, the test fails.
+A Vitest spec that keeps the UI-guidelines register (`scripts/audit/ui-guidelines/register.yaml`) from rotting. Every row must name something that exists: a configured ESLint rule, an existing spec or Cypress file, or a real audit item. Every triaged line of Vercel's web-interface guidelines must also be covered by a row.
 
 ## Key elements
-- **`WIG_LINES`**: hard-coded list of line numbers of Vercel's guidelines file that the register triages. Add a line here when the register triages a new one. Lines not in the list are treated as non-rules (headings, prose).
-- **`rawRegister` / `register`**: the YAML is parsed with `yaml`, then validated with `registerSchema`.
-- **`skillText`**: contents of `scripts/audit/ui-guidelines/SKILL.md`, used to look up this audit's items.
-- **`linesOf(source)`**: expands a `wig:N` or `wig:N-M` source into line numbers. Any other source, such as `wcag:2.4.11`, gives `[]`.
-- **`rowsOf(check)`**: filters register rows by check kind.
-- **`configuredRules()`**: asks ESLint (`calculateConfigForFile`) for the config of a probe `.vue` file under `src/` (`PROBE_FILE`). It returns the set of rule ids that are not `off` or severity `0`.
-- **`auditItemExists(where)`**: resolves an `audit:item` reference.
-  - For the `ui-guidelines` audit, it looks for `**<item>` in `SKILL.md`.
-  - For the entries in `EXTERNAL_AUDITS`, it checks that the directory exists. `lighthouse` maps to `scripts/lighthouse`, and `compliance-frontend` has no local check, so it always passes.
-  - For any other audit, it requires `scripts/audit/<audit>/SKILL.md` to exist and contain the item text.
-- **Test groups**:
-  - *Rows name real things*:
-    - The register has more than 100 rows, and no check kind in `CHECKS` is empty.
-    - Every `eslint` row names a configured rule.
-    - Every `vitest` and `cypress` row names an existing file.
-    - Every `audit` row names an existing item.
-    - Every `excluded` row has a `where` reason of at least 20 characters.
-  - *Every Vercel line has a row*: every line in `WIG_LINES` is covered, and no row references a line outside the list, so typos in a source fail.
-  - *The checks bite*: sanity tests for the checks themselves. They use a renamed ESLint rule, `ui-guidelines:G99`, `design-manual:D99` and a `wig:126-127` range.
+- `ROOT`: `process.cwd()`. Tests are expected to run from the repo root.
+- `PROBE_FILE`: `src/modules/notes/views/NoteEdit.vue`. ESLint resolves the active rules for this file.
+- `OWN_AUDIT`: `'ui-guidelines'`.
+- `EXTERNAL_AUDITS`: audits that live outside `scripts/audit/`. `lighthouse` maps to the directory `scripts/lighthouse`. `compliance-frontend` maps to `undefined`, meaning the paired backend holds it and nothing is checked here.
+- `WIG_LINES`: the hard-coded list of line numbers of Vercel's guidelines file that the register triages. Headings and prose lines are left out. Add a line here when the register triages a new one.
+- `rawRegister` / `register`: the YAML is parsed, then validated with `registerSchema`.
+- `skillText`: the contents of the ui-guidelines audit's `SKILL.md`.
+- `linesOf(source)`: expands a `wig:N` or `wig:N-M` source into line numbers. Any other source, such as `wcag:2.4.11`, gives `[]`.
+- `rowsOf(check)`: filters register rows by check kind.
+- `configuredRules()`: uses `ESLint.calculateConfigForFile` on the probe file. It returns the ids of rules whose severity is not `0` or `'off'`.
+- `auditItemExists(where)`: resolves an `audit:item` reference in one of three ways.
+  - For `ui-guidelines`, it matches `**<item>` (word boundary) in its `SKILL.md`.
+  - For an external audit, it checks that the mapped directory exists, or passes when the mapping is `undefined`.
+  - For any other audit, it checks that that audit's `SKILL.md` exists under `scripts/audit/` and contains the item text.
+- Test groups:
+  - **Rows name real things**
+    - The register has more than 100 rows, and every check kind in `CHECKS` has at least one row.
+    - `eslint` rows name configured rules.
+    - `vitest` and `cypress` rows name files that exist.
+    - `audit` rows name items that exist.
+    - `excluded` rows have a reason of at least 20 characters.
+  - **Every Vercel line has a row**
+    - Every `WIG_LINES` entry is covered by some row.
+    - No row's source references a line outside `WIG_LINES`, so a typo fails.
+  - **The checks bite**
+    - `local/field-autofill` is configured and a renamed variant is not.
+    - `ui-guidelines:G1` exists, while `ui-guidelines:G99` and `design-manual:D99` do not.
+    - `linesOf` expands ranges correctly.
 
 ## Relationships
-- Reads `scripts/audit/ui-guidelines/register.yaml`, the file under test. It also reads the `SKILL.md` in the same directory, and sibling audits' `SKILL.md` files under `scripts/audit/`.
-- Imports `CHECKS`, `registerSchema` and the `RegisterRow` type from `tests/cross-cutting/ui-guidelines-register.schema.ts`. The schema defines the row shape and the valid check kinds.
-- Uses the repo's ESLint config, which must configure `local/field-autofill`. It also reads the files that `vitest` and `cypress` rows point to.
+- Reads `scripts/audit/ui-guidelines/register.yaml`, the register under test.
+- Imports `CHECKS`, `registerSchema`, and the `RegisterRow` type from `tests/cross-cutting/ui-guidelines-register.schema.ts`. It uses them to validate the parsed YAML and to enumerate check kinds.
+- Also queries the project's ESLint config, reads audit skill documents, and checks that referenced spec and Cypress files exist.
 
 ## Notes
-- Paths resolve against `process.cwd()`, so tests must run from the repo root.
-- The "checks bite" tests assume `local/field-autofill` is configured and `ui-guidelines:G1` exists in `SKILL.md`. Removing either breaks those tests, even if the register itself is fine.
-- Audit items for `ui-guidelines` are matched by the regex `\*\*<item>\b`, so `SKILL.md` must bold-prefix item ids. Sibling audits only need the item text to appear anywhere in their `SKILL.md`.
-- The file's header comment points to an AI-auditing doc for background.
+- The "checks bite" tests depend on the `local/field-autofill` rule and the `G1` item existing, so a legitimate rename in the lint config or in the audit's skill document fails them too.
+- Failures report `id: where` lists, because each assertion compares a list of offenders to `[]`.

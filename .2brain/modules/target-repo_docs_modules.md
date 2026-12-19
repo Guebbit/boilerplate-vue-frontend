@@ -44,14 +44,14 @@ Both recommendations come from the file names alone. I did not read either file.
 ```mermaid
 flowchart LR
     m_docs_modules["docs/modules/"]
-    m_docs["docs/<br/>10 files"]
     m_docs_reference["docs/reference/<br/>15 files"]
-    m_docs_modules --- m_docs
+    m_docs_understand["docs/understand/<br/>31 files"]
     m_docs_modules --- m_docs_reference
+    m_docs_modules --- m_docs_understand
     style m_docs_modules stroke-width:3px
 ```
 
-[[target-repo_ROOT|/ (repository root)]] · [[target-repo_docs|docs/]] · [[target-repo_docs_reference|docs/reference/]]
+[[target-repo_ROOT|/ (repository root)]] · [[target-repo_docs_reference|docs/reference/]] · [[target-repo_docs_understand|docs/understand/]]
 
 ## Files
 - `docs/modules/account.md` — type: concept

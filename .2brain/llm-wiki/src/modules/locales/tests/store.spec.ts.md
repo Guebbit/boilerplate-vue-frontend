@@ -1,53 +1,53 @@
 ---
 source: src/modules/locales/tests/store.spec.ts
-generated_at: 2026-12-14T10:48:56.087544+00:00
+source_sha256: 009d982c664a8fbad0449514bbf5896f00ea91f7b450098ef4d6567d738e7886
+context_sha256: a05f0eec3aaa19d9e03746ed01958e63df98ed78e631dd1470e31cea0d451949
+generated_at: 2026-12-19T06:19:22.070251+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/tests/store.spec.ts
 
 ## Purpose
-Vitest spec for `useLocalesStore`, imported from the locales module's `store.ts` (the sibling file one directory up). It mocks the HTTP transport `orvalMutator` and asserts on the `METHOD path` calls the store makes, using canned responses. It pins these behaviours:
-- A language has one shape everywhere, so language writes fold their answer into the list without refetching the manifest.
-- Entry writes keep the toolkit's search cache honest. Create resets it. Edit patches the record in place.
+Vitest unit tests for the locales Pinia store (`useLocalesStore`). They mock the HTTP transport (`orvalMutator`) with canned responses keyed by `METHOD path`, then assert on the store's state and on which requests were made. This is the same transport-mock pattern as the inventory spec.
+
+The header says the tests pin two behaviours:
+- A language has one shape everywhere, so a write folds its answer into the list without refetching the manifest.
+- Entry writes keep the toolkit's search cache honest. Create resets it, and edit patches the record in place.
 
 ## Key elements
-- `LANGUAGE` and `ENTRY`: fixtures for a Spanish language and a stored entry row.
-- `responses`: a `Record<string, unknown>` keyed by `METHOD path`, rebuilt in `beforeEach`. It covers the language endpoints, `/locales/apps`, the per-app entry endpoints, and the all-apps `GET /locales/es/entries` page.
-- `vi.mock('@/infrastructure/http', ...)`: replaces `orvalMutator` with a function that looks up `responses[key]` and passes it through `parseOrvalFixture`.
-- `requestedUrls()`: returns every `METHOD path` the mock received, in order.
-- `readAllAppsList(tag)`: simulates a read of the all-apps list by feeding an ETag to `onEtagResponse`.
-- Test groups:
-  - `fetchLanguages`: replaces the manifest and sets the default and fallback locales.
-  - `fetchLanguage`: reads one language and folds it into the list, without the manifest.
-  - `language writes`: create, edit, replace-by-tag and remove.
-    - Create adds the answer with no refetch.
-    - Edit never sends the tag in the body.
-    - Edit replaces the row of the same tag rather than adding a second.
+- `LANGUAGE` and `ENTRY` are fixture objects (Spanish language, `locale-entry-1`) that the mocked endpoints return.
+- `responses` is a per-test table of canned replies, rebuilt in `beforeEach`. It covers the `/locales` endpoints, the per-app entry endpoints, and the all-apps `GET /locales/es/entries` page. The DELETE endpoints have no body (`undefined`).
+- `vi.mock('@/infrastructure/http')` replaces `orvalMutator`. It looks up `responses[METHOD url]` and passes the result through `parseOrvalFixture`.
+- `requestedUrls()` returns the ordered list of `METHOD path` strings the mock received.
+- `readAllAppsList(tag)` simulates a read of the all-apps list by feeding an ETag to `onEtagResponse`.
+- `describe` blocks:
+  - `fetchLanguages`: replaces the manifest and sets `defaultLocale` and `fallbackLocale`.
+  - `fetchLanguage`: reads one language into the list with no manifest call.
+  - `language writes`:
+    - Create adds the answer to the list with a single POST.
+    - Edit never sends `tag` in the body (checked with `contractRequest` against `schemas.UpdateLocaleBody`).
+    - Edit replaces the row of the same tag instead of adding a second.
     - Remove drops the language from the list.
   - `entry writes`:
-    - `addEntry` POSTs, then re-reads `GET /locales/es/entries`.
-    - `editEntry` sends only `value`.
-    - `importEntries` routes `merge` to PATCH and `replace` to PUT.
-    - The app is named in the path, once per batch, and the body is `{ entries: { key: value } }`.
+    - `addEntry` does a POST, then re-reads `GET /locales/es/entries`.
+    - `editEntry` sends only `value` (checked against `ReplaceLocaleEntryBody`).
+    - `importEntries` sends a merge as PATCH and a replace as PUT.
+    - The app id goes in the path, and the body is `{ entries: { key: text } }` (checked against `UpdateLocaleEntriesBody`).
   - `importEntries and If-Match`:
-    - An import sends no `If-Match` header, even when a tag is held.
-    - An import drops the transport's held tag for the target app.
-    - `addEntry` and `editEntry` still resolve when the refresh read fails with a 500.
-    - A further test, cut off in the source shown, covers sending no refresh read when the write itself failed.
+    - Neither merge nor replace sends an `If-Match` header, even when an ETag is held.
+    - The ETag held for the target app's entries URL is dropped after an import.
+    - `addEntry` and `editEntry` still resolve when the refresh read rejects with a 500.
+    - A further test, "sends no refresh read when the write itself failed", is cut off in the source provided, so its body is not described here.
 
 ## Relationships
-- `src/modules/locales/store.ts`: the unit under test, via `useLocalesStore`.
-- `src/infrastructure/http/index.ts`: `orvalMutator` is mocked here. The spec also imports the real `clearEtags`, `knownEtag` and `onEtagResponse` from the transport's `etag.ts` to seed and inspect ETags.
-- `tests/support/unit/orval-fixture-schema.ts`:
-  - `parseOrvalFixture` validates the canned responses.
-  - `contractRequest` checks request bodies against the generated schemas (`UpdateLocaleBody`, `ReplaceLocaleEntryBody`, `UpdateLocaleEntriesBody` from `@api/schemas`).
-- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called once at load.
-- `tests/support/stub.ts`: `asStub` builds partial `AxiosResponse` objects for the ETag helpers.
+- `src/modules/locales/store.ts`: the unit under test (`useLocalesStore`).
+- `src/infrastructure/http/index.ts`: its `orvalMutator` is mocked.
+- `tests/support/stub.ts`: `asStub` builds partial `AxiosResponse` objects for `onEtagResponse`.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called once at module load, before the tests.
+- `tests/support/unit/orval-fixture-schema.ts`: `parseOrvalFixture` validates the canned responses. `contractRequest` validates request bodies against the `@api/schemas` Zod schemas.
 
 ## Notes
-- `beforeEach` uses `vi.resetAllMocks()` rather than `clear`. The paging test swaps the mock implementation, and a reset restores the table-driven one for later tests.
-- The `DELETE` endpoints answer `undefined`, matching a bodyless real contract, unlike the write endpoints.
-- `GET /locales/es/entries` is the minimal all-apps page that an entry write re-reads. It holds the dictionary's new tag.
-- A fresh Pinia is created per test.
-- Tests return promises (`.then` chains) instead of using `async/await`.
+- `beforeEach` uses `vi.resetAllMocks()` rather than `clear`. The 500 test swaps the mock implementation, and a reset restores the table-driven one for later tests.
+- The `DELETE` endpoints deliberately return no `data`, matching the real contract.
+- Test names are in `describe`/`it` form, and the tests return promises (`.then` chains) instead of using `async`/`await`.

@@ -1,36 +1,35 @@
 ---
 source: tests/cross-cutting/locale-plurals.spec.ts
 source_sha256: 94df7b968df7de2b449601321e199c178468fd29eb1830ea1d23ac65bc80f6b1
-context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
-generated_at: 2026-12-14T11:38:27.891547+00:00
+context_sha256: 75908159e6cd46790918ac6fd9aa511b63eded08338206754bbb063897f4d570
+generated_at: 2026-12-19T06:26:54.705657+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/locale-plurals.spec.ts
 
 ## Purpose
-A Vitest guard that enforces correct pluralization of counted messages across the app. Every locale message containing `{count}` must be a vue-i18n plural (`one | many`), and every `t()` call that passes `count` must also pass the plural number as its third argument. Without that argument, vue-i18n always picks the last form, so "1 order" would never be rendered. The rule is sourced from Emil Kowalski's `break-ui` ("a count of exactly 1").
+A Vitest guard that keeps count-bearing messages grammatically correct ("1 order", never "1 orders"). It scans the app's locale JSON files and its source files, and fails if a `{count}` message lacks a vue-i18n plural form. It also fails if a `t()` call passes `count` without the plural number as its third argument. The rules come from Emil Kowalski's `break-ui` guidance and the vue-i18n pluralization docs.
 
 ## Key elements
 - `localeFiles()`: lists `src/locales/{en,it}.json` plus `src/modules/<name>/locales/{en,it}.json`, keeping only files that exist.
-- `flatten(value, key)`: flattens a locale JSON tree into `[dottedKey, string]` pairs.
-- `singularCounts(files)`: returns `<file> <key>` for each message that has `{count}` but no `|`.
-- `sourceFiles(directory)`: recursively lists `.ts` and `.vue` files under `src/`. It skips any `tests` directory and any file with `.generated.` in its name.
-- `CLOSERS`: maps each opening bracket to its closing character.
-- `argumentsAt(text, start)`: a small scanner that splits a call's top-level arguments. It tracks bracket nesting and skips whole string literals (including escaped quotes), so commas inside strings or nested brackets are ignored.
-- `countsWithoutPlural(file, text)`: finds each `t(` call. It returns `<file>:<line>` when the second argument is an object literal with a `count` key and the call has no third argument.
-- The `describe('locale plurals')` block has four tests:
-  - No locale message with `{count}` lacks a plural form.
-  - No `t()` call passes `count` without the plural number.
-  - A sanity check that more than 10 locale files and more than 100 source files are found, so an empty scan cannot pass.
-  - Unit checks of the detector on inline snippets: a multi-line call is flagged, and calls with a third argument, without `count`, or with a template-literal key are not.
+- `flatten()`: turns a locale tree into `[dottedKey, string]` pairs.
+- `singularCounts(files)`: returns `<file> <key>` for each message that contains `{count}` but no `|`.
+- `sourceFiles(directory = 'src')`: recursively lists `.ts` and `.vue` files under `src/`. It skips directories named `tests` and any file with `.generated.` in its name.
+- `CLOSERS`: maps each opening bracket to its closing one.
+- `argumentsAt(text, start)`: a small hand-written parser. It returns the top-level arguments of a call, tracking bracket nesting and skipping quoted strings (including backtick and escaped quotes), so commas inside strings or brackets don't split arguments.
+- `countsWithoutPlural(file, text)`: finds every `t(` call. It flags `<file>:<line>` when the second argument is an object literal containing `count` and the call has no more than two arguments.
+- Tests:
+  - Every `{count}` message has a plural form.
+  - Every `t()` call that passes a count also passes the plural number.
+  - A sanity check on scan size: more than 10 locale files and more than 100 source files.
+  - Unit cases for the detector: a multi-line call is flagged; calls with a plural number, with no `count`, or with a template-literal key are not.
 
 ## Relationships
-No graph neighbors. The test is self-contained: it reads the repo's locale and source files directly from disk using `node:fs` and `node:path`, and uses only `vitest`. It does not import any application modules.
+The graph lists `tests/unit/scripts/mutation/ci/waves.spec.ts` as a neighbor. This file does not import it or share any code with it. It is self-contained and uses only `vitest`, `node:fs` and `node:path`.
 
 ## Notes
-- It must run from the repo root, because `ROOT` is `process.cwd()`.
+- Paths resolve against `process.cwd()`, so tests must run from the repo root.
+- Detection is regex and text based, not AST based. It matches `\bt\(` and requires the second argument to start with `{` and contain `count` as a key. A call that passes its options through a variable is not caught.
 - Only the `en` and `it` locales are checked.
-- Detection is regex and text based. Only calls matching `\bt\(` whose second argument starts with `{` and contains `count` are flagged. A call that passes a variable as its options object is not caught.
-- A message is treated as a plural if it contains `|` anywhere.
-- The sanity thresholds (more than 10 locale files, more than 100 source files) will need updating if the codebase shrinks below them.
+- The "reads the real files" test stops an empty or misconfigured scan from passing silently.

@@ -1,39 +1,40 @@
 ---
 source: src/modules/account/tests/profile-connected-accounts.spec.ts
-generated_at: 2026-12-14T10:26:04.875310+00:00
+generated_at: 2026-12-19T06:15:51.799085+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/profile-connected-accounts.spec.ts
 
 ## Purpose
-Vitest unit tests for the `ProfileConnectedAccounts` panel. They cover the list of linked OAuth providers (label and date per row), the empty state, removal gated by a confirmation dialog, and connecting a new provider through a server-issued consent URL.
+Vitest unit spec for the `ProfileConnectedAccounts` panel. It covers the list of linked providers (label and date), the empty state, confirmed removal, and connecting a new provider through a server-issued consent URL.
 
 ## Key elements
-- **`unlinkProvider` / `startLink`**: `vi.fn()` mocks for the store's removal action and for `startProviderLink`, which resolves the consent URL.
-- **`links` / `offered`**: mutable module-level variables that the mocked stores read. Each test sets them to choose the linked providers and the providers the deployment offers.
-- **`vi.mock('../stores/oauth-links.ts')`**: replaces `useAccountOAuthLinksStore` with a plain object (`links`, `fetchLinks`, `unlinkProvider`) and replaces `startProviderLink`.
-- **`vi.mock('../stores/oauth-providers.ts')`**: keeps the original exports and overrides `useAccountOAuthProvidersStore` with `{ providers: offered, fetchProviders }`.
-- **`vi.mock('pinia')`**: overrides `storeToRefs` with an identity function, because the mocked stores are plain objects.
+- **Mocked stores**: `vi.mock` replaces `src/modules/account/stores/oauth-links.ts` and `src/modules/account/stores/oauth-providers.ts`.
+  - `useAccountOAuthLinksStore` returns a plain object with `links`, `fetchLinks` and `unlinkProvider`.
+  - `startProviderLink` forwards to the `startLink` spy.
+  - `useAccountOAuthProvidersStore` returns `providers` and `fetchProviders`. The rest of the real module is kept via `importOriginal`.
+- **Mocked `pinia`**: `storeToRefs` is replaced with an identity function, because the mocked stores are plain objects and not real Pinia stores.
+- **Test state**: `unlinkProvider` and `startLink` are `vi.fn()` spies. `links` and `offered` are mutable module variables that the mocks read.
 - **`mountPanel()`**: mounts the component with `createPinia()`, `vuetify` and `i18n`.
-- **`beforeEach`**: clears mocks, resets `links` to one GitHub link and `offered` to `[]`, and awaits `loadLocale('en')`.
-- **`describe('ProfileConnectedAccounts')`** tests:
-  - The GitHub row is labelled "GitHub".
-  - The empty state (`connected-empty`) shows when there are no links.
+- **`beforeEach`**: clears the mocks. It then resets `links` to one GitHub link (`connectedAt: '2026-01-01T00:00:00.000Z'`) and `offered` to `[]`, and loads the `en` locale.
+- **`ProfileConnectedAccounts` tests**:
+  - Each provider is labelled the way the login buttons do (`GitHub`).
+  - An empty list shows `connected-empty`.
   - Declining the confirmation does not call `unlinkProvider`.
   - Accepting it calls `unlinkProvider('github')`.
-  - Two rapid clicks on the remove button produce one `confirm` call and one `unlinkProvider` call.
-- **`describe('… — connecting a provider')`** tests:
-  - Only offered providers that are not already linked get a connect button. With `google` and `github` offered and GitHub linked, only `connected-connect-google` appears, with the text "Connect Google".
-  - Clicking connect calls `startLink('google', { continueTo: '/en/profile', locale: 'en' })`, then `location.assign` with the returned URL.
-  - If the server rejects the request, `location.assign` is not called and the error message ("No such provider.") shows in `connected-action-error`.
+  - Two clicks before the first answer give one `confirm` call and one unlink.
+- **`ProfileConnectedAccounts — connecting a provider` tests**:
+  - Only offered providers that are not already connected get a button. With `['google', 'github']` offered and GitHub linked, only `Connect Google` appears.
+  - Clicking connect calls `startLink('google', { continueTo: '/en/profile', locale: 'en' })`. It then calls `location.assign` with the returned URL.
+  - If `startLink` rejects with an error carrying `errors[].message`, the page does not navigate. The message appears in `connected-action-error`.
 
 ## Relationships
-- **`src/modules/account/components/ProfileConnectedAccounts.vue`**: the component under test. Tests find its elements through `data-test` attributes: `connected-item`, `connected-empty`, `connected-remove`, `connected-connect-<provider>` and `connected-action-error`.
-- **`tests/support/unit/wire-modules.ts`**: `wireModulesIntoCore()` is called once at import time, before the tests run, to wire the modules into the core app.
+- **`src/modules/account/components/ProfileConnectedAccounts.vue`**: the component under test. The spec drives it through its `data-test` hooks: `connected-item`, `connected-empty`, `connected-remove`, `connected-connect-<provider>` and `connected-action-error`.
+- **`tests/support/unit/wire-modules.ts`**: `wireModulesIntoCore()` is called once at import time, before the mocks and tests.
 
 ## Notes
-- The stores are mocked as plain objects, so the component's reactivity to store changes is not exercised.
-- The two connect tests that stub `location` call `vi.unstubAllGlobals()` at the end of the test body. If an assertion fails first, the stub is not removed.
-- The "declined" test awaits `flushPromises()` and then asserts that nothing was called. The "accepted" test uses `vi.waitFor` instead.
-- The test spies on `confirm` of `useDialogStore` (from `@/ui/dialog.ts`) and uses `i18n`/`loadLocale` from `@/i18n` and `vuetify` from `@/ui/vuetify`.
+- Removal is gated by the dialog store's `confirm` (`useDialogStore` from `@/ui/dialog.ts`). Each test spies on it and sets the result it needs.
+- The connect tests stub `location` with `vi.stubGlobal` and call `vi.unstubAllGlobals()` at the end of the test body. If an assertion fails first, the stub is not removed.
+- The `links` and `offered` values are read when the mocked store factory is called. Tests therefore set them before calling `mountPanel()`.
+- The spec also uses `i18n` and `loadLocale` from `@/i18n`, and `vuetify` from `@/ui/vuetify`.

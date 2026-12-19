@@ -24,15 +24,15 @@ Artifacts describe commit `d80f8749cb7d9c4b072fdde51ae798daba3fbff8`. Before rel
 ## Most-used code
 Change these with care — widely depended on:
 - `wireModulesIntoCore()` (101 edges)
-- `error()` (84 edges)
+- `error()` (85 edges)
 - `asStub()` (80 edges)
-- `scripts` (61 edges)
+- `scripts` (68 edges)
+- `file()` (60 edges)
 - `aProblem()` (51 edges)
 - `orvalMutator()` (50 edges)
 - `parseOrvalFixture()` (47 edges)
 - `useAccountProfileStore` (34 edges)
 - `key()` (31 edges)
-- `signInForTest()` (30 edges)
 
 ## Cross-cutting flows
 - Workflows that report a red streak via the notify-failure action
@@ -55,10 +55,10 @@ Change these with care — widely depended on:
 - Browser-storage declarations joined by regenerate
 
 ## Index Metadata
-- Provider: `ollama`
-- Model: `qwen3.8:27b`
-- Index revision: `c2c1296eddc26a8749baf06b061bc41f5f021ed54f77b2ed6ceae2adccf5e739`
-- Indexed chunks: `7415`
+- Provider: `claude-code`
+- Model: `claude-sonnet-5-5`
+- Index revision: `641271a49ed6331d3104091d9f0b325a47e6308f3c71954228fa7ddac556a8dd`
+- Indexed chunks: `7517`
 - Memory entries: `0`
 
 ## Query

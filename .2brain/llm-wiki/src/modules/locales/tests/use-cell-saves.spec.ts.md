@@ -1,32 +1,34 @@
 ---
 source: src/modules/locales/tests/use-cell-saves.spec.ts
-generated_at: 2026-12-14T10:49:12.742946+00:00
+source_sha256: 494f0b1af8c59581c7d0c914c4e9edfae25ced62cab4d565bab7599040f3601c
+context_sha256: ad2bda54d91f6598061f620cb1c9412d9be5c76da80259b860aaccf3a5736153
+generated_at: 2026-12-19T06:19:33.148751+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/tests/use-cell-saves.spec.ts
 
 ## Purpose
-Vitest spec for the `useCellSaves` composable. It checks the "one write per cell at a time" rule: while a write for a cell id is in flight, further saves for that id are queued rather than sent, and what happens after the write settles. A deferred promise stands in for the in-flight request.
+Vitest spec for the `useCellSaves` composable. It checks the "one write per cell at a time" rule. A held `write` stands in for a request in flight. The tests assert what a second save for the same id does while that write is pending and after it settles.
 
 ## Key elements
-- `held()` — test helper that builds a promise the test settles manually. It returns `{ promise, resolve, reject }`, using `Promise.withResolvers`.
-- `signIn(id)` — signs a viewer in through `useSessionStore().setViewer`, passing a stub `SessionViewer` with only an `id`.
-- `beforeEach` — installs a fresh Pinia and signs in `'ada'`.
+- `held()` — test helper that returns a promise plus `resolve` and `reject` controls, so a test decides when a write settles.
+- `signIn(id)` — test helper that sets a viewer in `useSessionStore()`. It builds the viewer with `asStub<SessionViewer>({ id })`.
+- `beforeEach` — installs a fresh Pinia and signs in as `'ada'`.
 - Test cases in `describe('useCellSaves')`:
-  - **Coalescing:** several saves of one id send a single `write`. The extra calls return `undefined`. After the first write resolves, the first save's promise resolves `true`, `again` is called once, and `saves.running` no longer has the id.
-  - **Parallel ids:** different ids each start their own write.
-  - **Failure:** a rejected write resolves the save as `false` and calls `onFailure` with the error. The waiting save is dropped (`again` is not called) and the id is freed for a new save.
-  - **`isSettling` / `forgetFailure`:** after a failure, `isSettling(id)` is `false`. It stays `false` while a retry runs, until `forgetFailure(id)` is called, which makes it `true` again.
-  - **Scope disposal:** a waiting save still runs `again` after the `effectScope` that created the composable is stopped.
-  - **Viewer change:** if a different viewer signs in while a write is in flight, the waiting save does not run `again`.
+  - **Coalescing:** Three saves of one id send one `write`. The later calls return `undefined`. After the first resolves, `again` is called once, the first call's promise resolves to `true`, and `running` no longer has the id.
+  - **Independent ids:** Different ids (`a`, `b`) each start their own write.
+  - **Failure:** A rejected write calls `onFailure` once with the error and resolves to `false`. The waiting save is dropped (`again` is not called). The id is freed, so a new save is accepted.
+  - **`isSettling` and `forgetFailure`:** A cell that failed and is being retried reads as not settling. It stays that way until `forgetFailure(id)` is called.
+  - **Scope disposal:** A waiting save still triggers `again` after the `effectScope` that made the composable is stopped.
+  - **Viewer change:** If the viewer changes (`'grace'` signs in) while a write is in flight, the waiting save's `again` is not called.
 
 ## Relationships
-- Tests `useCellSaves` from `src/modules/locales/composables/use-cell-saves.ts`. It exercises `save(id, { write, again, onFailure })`, `running`, `isSettling` and `forgetFailure`.
+- Tests `useCellSaves` from `src/modules/locales/composables/use-cell-saves.ts`. It uses `save`, `running`, `isSettling` and `forgetFailure`.
 - Uses `asStub` from `tests/support/stub.ts` to build a partial `SessionViewer`.
+- Also imports `useSessionStore` and `SessionViewer` from the session module and uses Pinia to simulate sign-in and a change of user. Neither is a graph neighbor.
 
 ## Notes
-- `save` returns a promise only for the save that actually runs. Queued saves return `undefined`, so the tests use `running!` on the first call.
-- Only one waiting save is kept per id. Several queued saves lead to a single `again` call.
-- The session store (`useSessionStore`, `SessionViewer`) comes from `@/infrastructure/session.ts`; the last test changes the signed-in viewer through it.
-- Tests return promises instead of using `async/await`.
+- `save` returns a promise for the write that actually starts. It returns `undefined` when the id is already running, so tests use `running!` to assert on the first call.
+- The result is `true` when the write landed and `false` when it failed.
+- Tests return their promises rather than using `async`/`await`.

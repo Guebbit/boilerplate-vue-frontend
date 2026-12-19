@@ -6,53 +6,46 @@ tags:
 type: module
 module: src/modules/notes/
 files: 40
-updated: 2026-12-14T12:54:44.016219+00:00
+updated: 2026-12-19T06:54:20.420946+00:00
 ---
 
 # src/modules/notes/
 
 ## Purpose
 
-The `notes` module is the template ("copy-me") domain of the app: a full note lifecycle with list, create, edit, detail and a public published page. It owns the notes Pinia store, routes, form schema, status-transition logic and a small domain rule for reading publication state. It also bundles its own unit and Cypress tests, so deleting the module deletes its coverage too.
+The `notes` module is the notes feature of the app. It covers the note lifecycle: writing a note as a draft, editing it, moving it through server-defined status transitions, publishing it, and showing published notes on a public page. It is also the "copy-me" template module. Its shape, its `domain/` folder and its e2e tables are meant to be copied by new modules.
 
 ## Key parts
 
-- **Manifest and surface**
-  - `module.ts` is what the app loads. It registers routes, the nav entry, response schemas and locale loaders, and declares the store's loading keys.
-  - `index.ts` is the public barrel for sibling modules.
-  - `routes.ts` pairs each path with a lazy view and `meta` rules. `meta.can` is a coarse gate, and each record's `actions` decide per row.
-  - `response-schemas.ts` declares the response-envelope schemas for the notes backend module, so contract validation turns on with the domain.
-- **Views (`views/`)**
-  - `NotesList` is a server-sorted table with filters, page and sort kept in the URL.
-  - `NoteCreate` and `NoteEdit` are the forms. Edit saves only changed fields, accepts an optional cover image, and handles HTTP 412 with a "reload latest" option.
-  - `NoteTarget` is the detail screen and handles deletion.
-  - `NotePublished` is the public page. It reads through a session-free store call into local state, and a 404 sends the user to the Error page.
-- **State and API**
-  - `store.ts` is the Pinia store and the only caller of the generated API client. Generic CRUD comes from `useStructureCrudApi`. Hand-written actions cover lifecycle transitions, cover upload, the public read and a retry-safe create.
-  - `enums.ts` re-exports runtime enums from `@api`, because `.vue` files may not import `@api` directly.
-- **Status transitions**
-  - `composables/use-note-transition.ts` applies a lifecycle event, reports the outcome, and re-reads the note on a 409. The detail and edit screens share it.
-  - `provided.ts` is a typed provide/inject pair that passes the current note and one mutation down.
-  - `components/NoteStatusActions.vue` renders one button per event the server lists as open. It decides nothing itself.
-- **Forms and domain rules**
-  - `schemas.ts` holds one Zod schema for create and edit. Status is not a form field. Messages are i18n thunks, and length bounds come from the generated API contract.
-  - `domain/publication.ts` (re-exported by `domain/index.ts`) defines `publicationOf`, which turns `status` and `publishedAt` into a verdict. `publishedAt` is never cleared, so the status decides whether a note is live.
-- **Tests**
-  - `tests/*.spec.ts` are Vitest specs for views, store, composable, schemas, routes and the domain rule.
-  - `tests/e2e/` holds Cypress specs for the full loop, roles, failure-path actions, a11y, visual and resilience sweeps.
-  - `tests/lighthouse.ts` declares the module's Lighthouse case.
+- **Manifest and wiring**: `module.ts` is the file the app loads. It registers the routes, the navigation entry, the response schemas and the locale loaders, and declares the loading keys the stores use. `routes.ts` holds lazy-loaded views with `meta` that the router checks. `response-schemas.ts` declares the response-envelope schemas for the `note` backend operations, which turns contract validation on. `index.ts` is the public barrel for sibling modules.
+- **Store**: `store.ts` is the Pinia store. It makes every call to the generated API client. It builds on the toolkit's `useStructureCrudApi` for list, read, create, edit and delete. Its hand-written actions cover transitions, cover upload, the public read and a retry-safe create.
+- **Views** (`views/`):
+  - `NotesList` is the list screen. Its filters, page and sort live in the URL.
+  - `NoteTarget` is the detail screen.
+  - `NoteCreate` and `NoteEdit` are the forms.
+  - `NotePublished` is the public, session-free page.
+  - Controls follow each record's server-sent `actions`.
+- **Status transitions**: `composables/use-note-transition.ts` is the shared "ask the server for an event, report the outcome, re-read on a 409" logic. `provided.ts` is a typed provide/inject pair. `NoteTarget` provides the note and a transition function through it. `components/NoteStatusActions.vue` injects them and renders one button per open event. It decides nothing itself.
+- **Domain rules**: `domain/publication.ts` (exported through `domain/index.ts`) defines `publicationOf`. It turns `status` and `publishedAt` into a single verdict. `publishedAt` is never cleared, so the date alone doesn't mean "live".
+- **Forms and enums**: `schemas.ts` holds `noteFormSchema`, a Zod schema shared by create and edit. Its length limits come from the API contract and its messages are i18n thunks. `enums.ts` re-exports generated enums, because `.vue` files may not import `@api` directly.
+- **Tests** (`tests/`):
+  - Vitest specs cover the views, the store, the composable, the schema, the domain rule, the routes and the record targets.
+  - `tests/e2e/` has Cypress specs for the main flow, failure-path action rows, roles, a11y, resilience and visual regression.
+  - `lighthouse.ts` is the module's Lighthouse case.
+  - The e2e specs sit inside the module so that deleting the module also deletes its coverage.
 
 ## How it connects
 
-- **`src/infrastructure/http/`**: the store's calls go through the generated client and the `orvalMutator` transport. `store.spec.ts` mocks that transport and validates fixtures against the real contract schema.
-- **`src/infrastructure/utils/`** and **the repository root**: the module's shared helpers and root-level files, such as the e2e specs and the `openapi.yaml` contract. The evidence here doesn't say which helpers it uses.
-- **`src/modules/account/views/`**: the dependency graph lists it, but nothing in the evidence describes how the two relate.
-- **Registry and shell**: `module.ts` registers into the shared registry. `record-targets.spec.ts` checks that the module's staff-page routes can be read through that registry, as the audit log and notification bell read them. `NoteTarget` also shows History and Public links depending on the viewer's abilities and on whether the build's router has the target screen.
+- **`src/infrastructure/http/`**: the store calls the generated API client. The store spec mocks the HTTP transport `orvalMutator` and checks fixtures against the real contract.
+- **`src/infrastructure/utils/`**: this is listed as a dependency, but the supplied material doesn't say which utilities are used.
+- **`src/modules/account/views/`**: this is listed as a dependency, but the supplied material doesn't say how it is used. The views do read the viewer's abilities, for example through `session.can('create', 'Note')`.
+- **Repository root**: `module.ts` registers with the application registry, and the shared shell supplies the Error page, `FormCard`, the detail skeleton and `DataTable`. The shared e2e helpers (`sweepA11y`, `sweepVisual`, `actionTable`) and the central resilience sweep are also at the shell level. Notes also appears in the audit log and notification bell as staff-page record targets.
+- **Observability module (optional)**: `NoteTarget` can show a History button that links to the `AuditLog` route when that module is present.
 
 ## Where to start
 
-- `module.ts` shows how the module plugs into the app, and it is the copy-me template.
-- `store.ts` shows how data and API calls flow. Read it next, then `views/NoteTarget.vue` to see the server-driven `actions`, provide/inject and transition pieces working together.
+- `module.ts`: shows how the module registers routes, navigation, schemas and locales.
+- `views/NoteTarget.vue`: the detail screen. It shows how `actions`-driven controls, the transition composable and the provide/inject pair fit together.
 
 ## Connected modules
 ```mermaid
@@ -79,7 +72,7 @@ flowchart LR
 - `src/modules/notes/module.ts` — The manifest for the `notes` domain, the file the application loads directly for this module. It registers the domain's routes, navigation entry, response schemas and locale loaders with the registry, and declares the loading keys its stores use. It is the "copy-me" template module and the anchor of the core tests, so its shape should not change lightly.
 - `src/modules/notes/provided.ts` — Defines a typed provide/inject pair that hands the note a screen is showing, plus one permitted mutation, down to that screen's descendant components. It uses a `Symbol`-based `InjectionKey`, so the value's type is checked on both the provider and the consumer side, and a rename is a compile error.
 - `src/modules/notes/response-schemas.ts` — Declares the response-envelope schemas for the `notes` backend module. It lets the generated response-schema table pick up every `note` operation automatically, without a line per route. Registering it through the module manifest means enabling the domain turns contract validation on, and deleting the folder turns it off.
-- `src/modules/notes/routes.ts` — Defines the route table for the notes module. Each path is paired with a lazy-loaded view and `meta` rules the router checks. The `meta.can` entry is a coarse permission that lets a caller in, and each record's own `actions` decide per row. No route guard fetches data, because every view loads its own record.
+- `src/modules/notes/routes.ts` — Declares the route table for the notes module as an array of `RouteRecordRaw` entries. Each route pairs a path with a lazy-loaded view and `meta` that the router checks. Views load their own records, so no route guard fetches data. The `meta.can` rule is a coarse gate that lets a caller in. The record's own `actions` then decide per row.
 - `src/modules/notes/schemas.ts` — Defines the Zod validation schema for the note form. A single schema serves both creating and editing a note, because the status is not a form field. A new note is always a draft, and status changes go through a separate path. Error messages are i18n thunks, resolved at parse time. Length bounds come from the generated API contract rather than being restated here.
 - `src/modules/notes/store.ts` — Pinia store for the notes domain. It holds note state and makes every call to the generated API client. The generic list/read/create/edit/delete behavior comes from the toolkit's `useStructureCrudApi`. Hand-written actions cover what doesn't fit: lifecycle transitions, cover upload, the public read, and a retry-safe create.
 - `src/modules/notes/tests/e2e/a11y.cy.ts` — Cypress accessibility sweep for the notes module. It declares the module's routes and hands them to the shared `sweepA11y` helper, covering the signed-in screens as the demo editor and the one public screen as an anonymous visitor. It sits inside the module so that deleting the module also deletes its a11y coverage.

@@ -1,31 +1,35 @@
 ---
 source: tests/unit/app/menu-focus-on-open.spec.ts
-generated_at: 2026-12-14T12:12:09.636552+00:00
+generated_at: 2026-12-19T06:33:55.162373+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/menu-focus-on-open.spec.ts
 
 ## Purpose
-Unit test checking that the two app-bar menus, `AppNavMenu` and `AppLanguageSwitcher`, move focus onto their first item once the menu has finished opening. It also checks that a `v-list` that rendered no element (a text or comment node) is left alone. In that case the menu must not crash on a missing `querySelector`, because the list is found through its component instance's loosely typed `$el`.
+Unit test verifying that the two app-bar menus (`AppNavMenu`, `AppLanguageSwitcher`) move focus onto their first item once the menu has finished opening. It also verifies that a list that rendered no element (for example a text node) is left alone instead of crashing the open on a missing `querySelector`. The menus locate the list through its component instance's loosely typed `$el`.
 
 ## Key elements
-- `ListKind` (`'element' | 'text'`): what the stubbed `v-list` renders. It is either a real `div` containing a `button[role=menuitem]`, or the bare string `'only text'`.
-- `openMenu(component, props, list)`: the test helper.
-  - It mounts the menu attached to a real `document.body` host and installs a Vue `errorHandler` that collects raised errors.
-  - It stubs `VMenu` so that on mount it emits `update:modelValue` true. It then emits `afterEnter` on the next tick, after the list's ref is bound. This imitates the real `v-menu` transition ending.
-  - It stubs `VList` with `inheritAttrs: false`, because a text root has nowhere to put the attributes the menu passes. It also stubs `AppNavIconButton`.
-  - After two `nextTick`s it reads whether `document.activeElement` has `role="menuitem"`, unmounts, removes the host, and returns `{ errors, focused }`.
-- `menus`: the two cases under test, with the props each needs. `AppNavMenu` gets `{ items: [], label: 'menu', icon: {} }`. `AppLanguageSwitcher` gets `{}`.
-- `describe.each(menus)` with two tests per menu:
-  - With an element list: no errors, and focus lands on the first item.
-  - With a text list: no errors, and nothing is focused.
+- `ListKind` (`'element' | 'text'`): what the stubbed `v-list` renders. Either a div containing a `role="menuitem"` button, or a bare text string.
+- `openMenu(component, props, list)`: helper that does the following.
+  - Mounts the menu attached to a real `document.body` host.
+  - Stubs `VMenu` so that on mount it emits `update:modelValue` true and then, after `nextTick`, `afterEnter`. This imitates the real transition ending.
+  - Stubs `VList` with `inheritAttrs: false`, because a text root cannot take attributes.
+  - Stubs `AppNavIconButton`.
+  - Collects errors through the app `errorHandler`.
+  - After two `nextTick`s, reads whether `document.activeElement` has `role="menuitem"`, then unmounts and removes the host.
+  - Resolves `{ errors, focused }`.
+- `menus`: table of `[name, component, props]` for `AppNavMenu` (`items: []`, `label`, `icon`) and `AppLanguageSwitcher` (no props).
+- `describe.each(menus)` runs two cases per menu:
+  - With an element list, there are no errors and focus is on the first item.
+  - With a text list, there are no errors and nothing is focused.
+- Module mocks: `vue-router` (`useRoute`, `useRouter`), `src/infrastructure/session.ts` (`sessionCredential`), `src/infrastructure/locale-overrides.ts` (`isDraftLanguage`), and `vue-i18n` (`useI18n` returns the key as the translation, with `locale` set to `'en'`).
 
 ## Relationships
-- Mounts `AppNavMenu.vue` and `AppLanguageSwitcher.vue` (from `@/app/components/`) with the shared `@/ui/vuetify` plugin.
-- Mocks `vue-router`, `@/infrastructure/session.ts`, `@/infrastructure/locale-overrides.ts`, and `vue-i18n`. The `vue-i18n` mock keeps the original exports but overrides `useI18n` so that `t` returns the key.
-- `src/infrastructure/utils/logger.ts` is a graph neighbor, but this file does not import or reference it directly.
+- Mounts the `AppNavMenu.vue` and `AppLanguageSwitcher.vue` components (under `@/app/components/`), with the real `@/ui/vuetify` plugin installed.
+- The graph lists `src/infrastructure/utils/logger.ts` as a neighbor. This file does not import or mock it. Any link is indirect, through the components under test.
 
 ## Notes
-- Focus is asserted against the real `document.activeElement`, so the component is mounted with `attachTo` in the document. A detached mount would not report focus.
-- The helper is promise-based (`.then` chains) rather than `async/await`. The floating `nextTick` inside the `VMenu` stub carries an eslint-disable comment.
+- Tests are promise-chained, not `async`/`await`. Each returns the promise from `openMenu`.
+- The `nextTick` that fires `afterEnter` carries an eslint-disable for `no-floating-promises`, with a justification comment in the source.
+- `focused` is true only when the active element has `role="menuitem"`. In the text case that means focus was never moved.

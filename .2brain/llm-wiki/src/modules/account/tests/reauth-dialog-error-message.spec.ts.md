@@ -1,34 +1,35 @@
 ---
 source: src/modules/account/tests/reauth-dialog-error-message.spec.ts
-generated_at: 2026-12-14T10:27:55.417574+00:00
+source_sha256: b144d308ee234874bbe544c0341013cc92c50aebc19df2421a7201d8d138fad9
+context_sha256: 09550ef469e0ff4697f2eda8d2aab01483e856e2ad0c72c1b3dd505acd4005ed
+generated_at: 2026-12-19T06:16:19.458233+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/reauth-dialog-error-message.spec.ts
 
 ## Purpose
-Vitest spec pinning one branch of `src/modules/account/components/ReauthDialog.vue`: which error message is shown when re-authentication fails. Only a 422 is treated as a wrong password (401 means the session is dead). Any other failure shows its own message, so a network drop or 5xx no longer sends the user to retype a correct password. It is kept separate from the general dialog spec because it needs a real (unstubbed) `VDialog` and an identity `t`, which don't fit that spec's stubbed mount and real locale.
+Regression tests for the error message that `ReauthDialog.vue` shows after a failed re-authentication. Previously every failure showed "wrong password", so a network drop or 5xx sent the user to retype a password that was never the problem. Now only a 422 is treated as a wrong password. The API keeps 401 for a dead session, so 401 isn't treated as one. Any other failure shows its own message.
 
 ## Key elements
-- `reauthMock` — `vi.fn()` standing in for the reauth store's `reauth`; reset in `beforeEach`.
-- `vi.mock('../stores/reauth.ts')` — replaces the store module (`src/modules/account/stores/reauth.ts`) with `reauthSendRetryAfter`, `reauthMethods` (resolves `['password']`) and `useReauthStore` (returns `reauthMock` and `reauthing: ref(false)`).
-- `vi.mock('vue-i18n')` — keeps the real module but overrides `useI18n` with an identity `t`, so assertions check the dictionary key rather than translated text.
-- `openDialog()` — creates and activates a fresh Pinia, calls `useReauthPromptStore().requestStepUp()` (rejection swallowed), and mounts `ReauthDialog` with `attachTo: document.body` plus the Pinia and Vuetify plugins.
-- `passwordInput()` — returns the `[data-test=reauth-dialog-password] input` element from `document`. Throws if the form hasn't rendered yet.
-- `submitPassword(password)` — waits for the input via `vi.waitFor`, sets its value, then triggers `submit` on the `form`.
-- `rejectsWith(envelope)` — returns a function that rejects with a plain `{ status, message? }` object, mimicking the API's reject envelope (not an `Error`).
-- `afterEach` — `document.body.replaceChildren()` clears Vuetify's overlay container between tests.
-- Test cases:
-  - A 422 shows `reauth-dialog.error-wrong-password`.
-  - A 500 with a message shows that message, not the wrong-password key.
-  - A 401 shows its own message, not the wrong-password key.
-  - The password field is empty after a failed attempt.
+- **`reauthMock`**: a `vi.fn()` that stands in for the reauth store's `reauth`. It is reset in `beforeEach`.
+- **`vi.mock('../stores/reauth.ts')`**: replaces the store with `reauthSendRetryAfter`, `reauthMethods` (resolves `['password']`) and `useReauthStore` (returns `reauthMock` and `reauthing: ref(false)`).
+- **`vi.mock('vue-i18n')`**: keeps the real module but overrides `useI18n` with an identity `t`. Assertions then check which dictionary key was chosen, not its translated text.
+- **`openDialog()`**: creates and activates a fresh Pinia, calls `useReauthPromptStore().requestStepUp()` (rejection swallowed), and mounts `ReauthDialog` with `attachTo: document.body` and the real Vuetify plugin.
+- **`passwordInput()`**: queries `[data-test=reauth-dialog-password] input` on `document` and throws if the form hasn't rendered.
+- **`submitPassword(password)`**: uses `vi.waitFor` to wait for the input, sets its value, then triggers `submit` on the document's `form`.
+- **`rejectsWith(envelope)`**: returns a function that rejects with a plain `{ status, message? }` object, matching the API's reject envelope. It is lazy so the rejection only happens when the dialog calls it.
+- **Tests** (`describe('ReauthDialog — a failed attempt')`):
+  - a 422 shows `reauth-dialog.error-wrong-password`
+  - a 500 shows its own message ("Server exploded") and not the wrong-password key
+  - a 401 shows its own message ("Unauthorized") and not the wrong-password key
+  - the password field is cleared after a failure, so a retry starts empty
 
 ## Relationships
-- Mounts `src/modules/account/components/ReauthDialog.vue`, the component under test, and asserts on the text it renders into `document.body`.
+- Mounts and tests `src/modules/account/components/ReauthDialog.vue` directly. It uses the real component, with the reauth store and `vue-i18n`'s `t` mocked.
 
 ## Notes
-- `v-dialog` teleports its content to `<body>`, so `wrapper.find()` can't see it. All queries read `document` directly.
-- Dialog content mounts a tick after `mount()`, so the tests rely on `vi.waitFor`.
-- The clear-field test checks `error-wrong-password` as a substring, so it matches the full key.
-- Each test returns its promise chain rather than using `async`/`await`.
+- This file needs a real, unstubbed `VDialog` because Vuetify teleports dialog content to `document.body`. So all queries use `document` rather than `wrapper.find()`.
+- It uses an identity `t` so assertions don't depend on the locale, which a stubbed mount with the real locale would not allow.
+- `afterEach` runs `document.body.replaceChildren()` so one test's overlay container doesn't leak into the next test's queries.
+- The rejection value is a plain object, not an `Error`. The `prefer-promise-reject-errors` lint rule is disabled on that line on purpose.

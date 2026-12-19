@@ -1,43 +1,37 @@
 ---
 source: tests/unit/infrastructure/utils/errors.spec.ts
-generated_at: 2026-12-14T12:24:01.491620+00:00
+source_sha256: 121aef2f14260bf29c44c1fafa5f67ad5f4de147e7b3462a1ac0066e87c7011b
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-19T06:40:32.335236+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/errors.spec.ts
 
 ## Purpose
-Vitest unit tests for the error helpers in `src/infrastructure/utils/errors.ts`. They cover how errors are turned into user-facing messages, how they are reported to observability, and how HTTP/transport failures are classified (transport failure, unknown outcome, gateway failure, absence, precondition failure, and others).
+Vitest unit tests for the error helpers in `src/infrastructure/utils/errors.ts`. They cover how errors become user-facing messages, and how API and transport errors are classified so callers can decide whether to retry, reload, treat the result as absence, or report it to analytics.
 
 ## Key elements
-- **Test setup**
-  - `beforeAll(() => loadLocale('en'))` loads the English dictionary. The fallback copy is translated, so assertions compare against `enMessages['api-errors'].unknown` instead of a raw key.
-  - `vi.mock` of the observability store module (`src/infrastructure/observability/store.ts`) replaces `useObservabilityStore` with a stub that exposes `captureExceptionMock`. The real `captureException` is a no-op until Faro connects, so reporting assertions would otherwise pass vacuously.
-  - The `notifyErrorMessages` suite creates a fresh Pinia and clears the mocks in `beforeEach`.
-- **`notifyErrorMessages`**
-  - Shows string messages, `Error.message`, and an object's `message` string.
-  - Falls back to the generic `api-errors.unknown` message for non-error values (`42`), empty strings, empty `Error` messages, empty `message` properties, non-string `message` values, and `null`. The `null` case must not throw.
-  - Reports the original value, such as the `Error` instance or `42`, to `captureException`, not the derived message. It also reports when the message could not be derived.
-- **`isTransportFailure`**
-  - True for `undefined`, `null`, strings, numbers, envelopes with no status, envelopes with a non-numeric status, and `status: 0`.
-  - False for answered statuses (400, 401, 404, 422, 500, 503).
-  - The comments say the point is to avoid double-reporting to Umami, since both repos write to one Umami website and the server already records anything it answered. `status: 0` is what `onResponseReject` in `src/infrastructure/http/interceptors.ts` writes for offline, timeout, CORS or cancel.
-- **`isOutcomeUnknown`**: true only for status 409 with an error code `IDEMPOTENCY_OUTCOME_UNKNOWN`. False for other 409 codes (including `IDEMPOTENCY_IN_FLIGHT`), a 500, a 409 without errors, `status: 0`, and `undefined`.
-- **`hasErrorCode`**: true if any entry in `errors` has one of the given codes. False when `errors` is missing or not a list, an entry has no `code`, or the input is a lost connection or `undefined`.
-- **`isGatewayFailure`**: true for 502, 504 and 503 answers that lack the API's own occurrence id. False for a 500 carrying an `instance` urn:uuid, a 4xx, `status: 0`, and `undefined`.
-- **`absentIs`**: true when the status matches one of the named statuses. False for unnamed statuses, for transport failures however statuses are named, and when no status is named.
-- **`rethrowUnlessAbsent`**: returns quietly when the status is a named absence status. Otherwise it rethrows the original value unchanged, including transport failures.
-- **`isPreconditionFailed`**: tested for 412 being true. The visible tests also include non-412 statuses such as 409 and 422.
+- **Setup**: `beforeAll` loads the `en` locale with `loadLocale`. The fallback text is translated copy, so without the dictionary the tests would compare against a raw key. Expected fallback text is read from `enMessages['api-errors'].unknown`.
+- **Observability mock**: `vi.mock` replaces `useObservabilityStore` with a stub that exposes `captureExceptionMock`. The real `captureException` is a no-op until Faro connects, so assertions about reporting would otherwise pass vacuously. A fresh Pinia is set up before each `notifyErrorMessages` test.
+- **`notifyErrorMessages`**:
+  - Shows string messages, `Error.message`, and `{ message }` objects.
+  - Falls back to the generic message for non-recognized values: numbers, `null` (without throwing), empty strings, empty `Error` messages, empty `message` properties, and non-string `message` values.
+  - Always reports the original value to observability (`captureException`), including when the message could not be derived.
+- **`isTransportFailure`**: True when there is no usable numeric status. This covers `undefined`, `null`, strings, numbers, envelopes with no status, and string or null statuses. A numeric `status: 0` also counts as a transport failure. Answered statuses such as 400, 401, 404, 422, 500 and 503 are not.
+- **`isOutcomeUnknown`**: True only for a 409 carrying the `IDEMPOTENCY_OUTCOME_UNKNOWN` error code. It is false for other 409 codes, a 500, a 409 with no errors, status 0, and `undefined`.
+- **`hasErrorCode`**: Matches any of the given codes in the `errors` list. It is false for missing or non-array `errors`, entries with no `code`, status 0, and `undefined`.
+- **`isGatewayFailure`**: True for 502, 504 and 503 answers that have no `instance` occurrence id, meaning the API did not write them. It is false for a 500 carrying an `instance` URN, a 4xx, status 0, and `undefined`.
+- **`absentIs`**: True when the error's status is one of the named statuses. It is always false for transport failures and when no statuses are named.
+- **`rethrowUnlessAbsent`**: Returns quietly for named absence statuses. Otherwise it rethrows the original value unchanged, including transport failures.
+- **`isPreconditionFailed`**: Tested for a 412 answer, with 409 and 422 as negative cases.
+- **Imported but not shown**: `isRetryableFailure` is imported, but the visible part of the file contains no tests for it.
 
 ## Relationships
-- This file has no dependency-graph neighbors.
-- It imports and tests the helpers from the `@/infrastructure/utils/errors.ts` alias (source: `src/infrastructure/utils/errors.ts`).
-- It mocks the observability store module (`useObservabilityStore`).
-- It uses `loadLocale` from `@/i18n` and the English locale JSON for the expected fallback text.
-- It uses Pinia (`createPinia`, `setActivePinia`).
-- A comment mentions the HTTP interceptors as the source of `status: 0`. The file does not import them.
+This file has no dependency-graph neighbors. It imports the module under test, an observability store that it mocks, and the i18n loader and English locale dictionary, but none of these are tracked as graph neighbors. Comments also mention an HTTP interceptor (`onResponseReject`) that writes `status: 0`, and the stores that call `rethrowUnlessAbsent`. Neither is imported.
 
 ## Notes
-- Many comments explain why a case exists. Examples are guards against showing empty or `[object Object]` messages to users, `typeof null === 'object'`, and an outage rendering as an empty cart.
-- Several suites use `it.each` tables of falsy or malformed shapes, so each guard has its own case.
-- The `rethrowUnlessAbsent` comment says three stores call it. Its value is the rethrow, because swallowing a 500 would show an empty state during an outage.
+- The classifiers encode the rule that anything the server answered is already recorded in the shared Umami website. Only "no answer at all" is reported from the browser, so an answered error is not recorded twice.
+- A transport failure must never read as "absence", so an outage cannot render as an empty state. `absentIs` and `rethrowUnlessAbsent` are tested specifically for this.
+- Each falsy-message shape has its own test case so that dropping any single guard (`&& error`, `&& error.message`) fails a test.
+- The empty `new Error('')` case carries an `eslint-disable` for `unicorn/error-message`, because the empty message is the input under test.

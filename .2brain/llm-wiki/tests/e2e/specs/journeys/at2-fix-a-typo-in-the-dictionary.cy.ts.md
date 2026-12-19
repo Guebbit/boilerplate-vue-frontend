@@ -1,43 +1,42 @@
 ---
 source: tests/e2e/specs/journeys/at2-fix-a-typo-in-the-dictionary.cy.ts
-generated_at: 2026-12-14T11:48:17.475939+00:00
+generated_at: 2026-12-19T06:29:17.971067+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/at2-fix-a-typo-in-the-dictionary.cy.ts
 
 ## Purpose
-Cypress end-to-end journey "AT2 · Fix a typo in the dictionary". It covers an editor working the multi-language dictionary board in the `locales` module: editing, clearing and completing cells, replacing a language's dictionary by file import, and leaving the board with Back without losing typed text. The file starts with `// requires-module: locales`, so it only applies when that module is present.
+Cypress end-to-end journey "AT2 · Fix a typo in the dictionary". An editor uses the dictionary board of the `locales` module, where each language is a column. The spec checks that cell edits save and show up on the frontend, that clearing a cell falls back to another language, that completing a key removes it from the "incomplete only" view, and that a replace-import behaves correctly. It also checks that leaving the board with Back never loses typed text. The file is marked `// requires-module: locales`.
 
 ## Key elements
-- **Constants**
-  - `HERO_KEY` is `static-pages.legal.title`, the legal notice title that core ships.
-  - `HERO_ENGLISH` is the English fallback text, "Legal notice".
-  - `HERO_SPANISH` is the corrected Spanish text, "Aviso legal".
-  - `NEW_KEY` is `e2e.at2.typo`, a key that exists nowhere yet.
-  - `COLUMNS` lists the five native language names: English, Español, Français, Italiano, 日本語.
-- **`cellOf(key, nativeName)`** finds the board's `dictionary-cell` input for a key and language. It matches the language's native name in the input's `aria-label`.
-- **`filterBoardTo(key)`** clears the text filter, types the key and presses Enter, then waits for that key's cell to exist.
-- **Test 1: edit, clear, complete, replace**
-  - It logs in as `editor` and checks that Spanish starts as `data-state=missing`.
-  - It types the Spanish fix with Enter, sees the saved tick, and checks that `/es/legal` shows the new h1.
-  - It clears the cell (the clear icon needs `force`, because it only shows on hover) and confirms the dialog. `/es/legal` then falls back to English.
-  - It adds `NEW_KEY` and fills all five columns. The "incomplete only" filter then hides the key, and unchecking the filter shows it again.
-  - It opens the Spanish entries page, filters to the Frontend app, and imports an in-memory JSON file named `es.json` in replace mode. That leaves 1 entry in Frontend, while the API app keeps its 2.
-  - It checks that pasted non-JSON shows an error and disables submit, that a duplicate key shows "That key is already on the board.", that the API board has no `dictionary-no-baseline` notice, and that an unmatched filter shows "No key matches".
-- **Test 2: Back behaviour**
-  - It reaches the board through the `dictionary-link` on the languages list, so Back stays in the app.
-  - Typed text that is not yet saved gets saved on `cy.go('back')`. There is no dialog, and the POST returns 201.
-  - With the PUT stubbed to return 500, the cell shows "This cell could not be saved", and Back opens the dialog.
-  - Cancel ("Stay") keeps the text in the field.
-  - Once the PUT is passed through again, Enter saves it (200) and Back leaves silently.
+- `HERO_KEY` (`static-pages.legal.title`), `HERO_ENGLISH` ("Legal notice") and `HERO_SPANISH` ("Aviso legal"): the key and strings used for the typo fix and the clear.
+- `NEW_KEY` (`e2e.at2.typo`): a key that exists nowhere yet. The test completes it in every language.
+- `COLUMNS`: the native names of the five language columns (English, Español, Français, Italiano, 日本語).
+- `cellOf(key, nativeName)`: finds a board cell's input by `data-key` and by an `aria-label` containing the language's native name.
+- `filterBoardTo(key)`: types the key into the text filter, so its row is the only one shown.
+- Test 1, "edits a cell, clears it back to English, completes a key and replaces a dictionary":
+  - Fixes the Spanish legal title with Enter and checks `/es/legal`.
+  - Clears the cell, confirms in the dialog, and expects `/es/legal` to fall back to English.
+  - Creates a new key, fills all five languages, and toggles the incomplete-only filter.
+  - Runs a "replace" import of an in-memory JSON file (named `es.json` in the upload, not a repository file) on the Frontend app, which leaves one entry.
+  - Checks that the API app's two entries are untouched.
+  - Checks that invalid pasted JSON is refused, with the submit button disabled.
+  - Checks that a duplicate key is rejected with "That key is already on the board."
+  - Checks that the API app's board shows no "no-baseline" notice.
+  - Checks that a filter matching nothing shows an empty state ("No key matches").
+- Test 2, "saves a typed cell on Back without asking, and asks only about text that failed to save":
+  - Back after typing saves the cell silently, and the test expects a POST to `**/locales/es/apps/*/entries` to return 201.
+  - A forced 500 on the PUT keeps the text, shows "This cell could not be saved", and makes Back open a dialog.
+  - Cancelling the dialog keeps the text in the field.
+  - Once the PUT works again, Enter saves it (200) and Back leaves silently.
 
 ## Relationships
-The file has no dependency-graph neighbors. It drives the app through `data-test` attributes and the `/en/locales`, `/en/locales/dictionary` and `/es/legal` routes.
+No graph neighbors. The spec is self-contained in the dependency graph. It calls Cypress commands (`cy.step`, `cy.restore`, `cy.loginAs`, `cy.pickOption`) and relies on `data-test` hooks in the dictionary and locales UI, but it imports nothing.
 
 ## Notes
-- `beforeEach` visits `/en`, calls `cy.restore()`, then visits `/en` again, so each test starts from restored state.
-- Spanish ships no file, so a cleared cell falls back to English. Italian has its own shipped file, so a cleared Italian cell falls back to that.
-- The replace import removes only the chosen app's entries. The API app's dictionary belongs to another app and stays untouched.
-- Several checkboxes and file inputs are driven with `{ force: true }`.
-- The save-tick check asserts that the tick exists and then that it is gone, so each cell save finishes before the next one starts.
+- `beforeEach` visits `/en`, calls `cy.restore()`, then visits `/en` again to reset state.
+- The header comment says a cleared cell falls back to the language's own shipped file when it has one (Italian does). It falls back to English only when it has none (Spanish ships no file).
+- The Vuetify clear icon appears only on hover, so the test clicks it with `{ force: true }`.
+- The replace import removes entries the file omits, but only for the selected app. The API app's dictionary is a separate app and is left alone.
+- The test types `{{}not json` because `{{}` is Cypress's escape for a literal `{`.

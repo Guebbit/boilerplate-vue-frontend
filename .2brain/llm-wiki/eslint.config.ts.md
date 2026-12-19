@@ -1,53 +1,43 @@
 ---
 source: eslint.config.ts
-source_sha256: 980fab762721a2e6ce14f67b8fa81ace9ba7b32fa6948eaaf5276d8ce8255192
+source_sha256: 2e32d8b5d1be89e69c172cf6d587c1303dcecd11f60db1c07f0940b841b279c3
 context_sha256: 78d5a3672e6c8ac7be98c4eee475948ed14018f2282bdefb00db3102475fdbdc
-generated_at: 2026-12-14T09:23:43.704608+00:00
+generated_at: 2026-12-19T05:57:26.346502+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # eslint.config.ts
 
 ## Purpose
-The ESLint flat config for the repository's front end (Vue + TypeScript). It assembles the plugin stack and the project-local rules. It also encodes the architecture as lint rules: tiered module boundaries, blank-line layout conventions, design policy and UI guidelines. The visible part of the file builds the module and layer dependency policies for `eslint-plugin-boundaries`.
+The flat ESLint configuration for the frontend. It combines the standard plugins (Vue, TypeScript, Vitest, Cypress, a11y, JSDoc, unicorn, regexp, stylistic) with this repo's own rules. Its main job is enforcing architectural boundaries between `src/` tiers and between feature modules, using `eslint-plugin-boundaries`. Those boundaries are computed from the module manifest, so adding a module doesn't require editing this file.
 
 ## Key elements
-- **Imports**: `@eslint/js`, `typescript-eslint`, `@vue/eslint-config-typescript`, Vue, Vue a11y, Vitest, Cypress, JSDoc, unicorn, regexp, stylistic, eslint-comments and boundaries plugins, plus `globals`.
-- **`OWNING_BODY`, `LAYOUT_LEVEL`, `LAYOUT_DECLARATION`, `LAYOUT_STATEMENT`, `LAYOUT_OVERLOAD`**: AST selector strings for a blank-line layout rule, for use with `padding-line-between-statements`. They target declarations at the file's top level and inside composable (`useX`) or setup-style `defineStore` bodies. Function overload signatures are exempt.
-- **`localPlugin`**: a single `{ rules: localRules }` object shared by every block that uses `local/*`. Flat config refuses two different objects under one plugin key.
-- **`shopModuleNames`**: the modules whose tier in `moduleTiers` is `shop`.
-- **`assertAcyclicModuleEdges(moduleDependsOn)`**: called at config load, so a dependency cycle fails every lint run.
-- **`moduleDependencyPolicies`**: per-module `boundaries` policies, built from `moduleFolderNames`.
-  - A module may import only the `index.ts` of its `dependsOn` siblings.
-  - A module's `spec`-category files may also import those siblings' `tests/**`.
-  - A `core` module is explicitly disallowed from importing any `shop` module.
-  - `dependsOn` values with no matching front-end folder are filtered out.
-- **`boundariesElements`**: `boundaries/elements` descriptors for `domain`, `module`, `kernel`, `ui`, `infrastructure`, `i18n`, `app` and `types`. `module` and `domain` capture the module name.
-- **`boundariesFiles`**: `boundaries/files` categories for individual files, such as `composition-root`, `registry`, `ambient`, `spec` and `infra-app-state`.
-- **`layerDependencyPolicies`**: the tier ladder as `boundaries/dependencies` policies, starting from a default-disallow stance. Visible entries allow:
-  - external packages;
-  - `types` for every tier;
-  - `i18n` to reach only itself;
-  - `infrastructure` to reach `infrastructure` and `i18n`.
-  
-  The rest of the array, and the rest of the config, are not shown here.
+- **`OWNING_BODY`, `LAYOUT_LEVEL`, `LAYOUT_DECLARATION`, `LAYOUT_STATEMENT`, `LAYOUT_OVERLOAD`**: AST selector strings for a blank-line layout rule (`padding-line-between-statements`). They target declarations at file level and directly inside composable (`useX`) or `defineStore` setup bodies. Function overload signatures are excluded. The comments in the file cite a code-layout convention document.
+- **`localPlugin`**: wraps the project's local rules (`localRules`) as one plugin object, so every `local/*` block shares it. Flat config rejects two different objects under the same plugin key.
+- **`shopModuleNames`**: the modules tagged `tier:shop` in their module manifest, taken from `moduleTiers`.
+- **`assertAcyclicModuleEdges(moduleDependsOn)`**: runs at load time, so a module dependency cycle fails every lint run.
+- **`moduleDependencyPolicies`**: per-module `boundaries/dependencies` policies, generated from `moduleFolderNames`.
+  - A module may import only the `index.ts` of the siblings in its `dependsOn`.
+  - A module's `spec` files may also reach those siblings' `tests/**`.
+  - A `core` module may not import any `shop` module.
+- **`boundariesElements`**: element descriptors for the tiers `domain`, `module`, `kernel`, `ui`, `infrastructure`, `i18n`, `app` and `types`. `module` and `domain` capture the module name from the path.
+- **`boundariesFiles`**: individually named files with categories (`composition-root`, `registry`, `ambient`, `spec`, `infra-app-state`).
+- **`layerDependencyPolicies`**: the tier-ladder policies. The visible part allows external npm packages and `types` for everyone. It also limits `i18n` to itself and `infrastructure` to itself plus `i18n`. The rest of the array is not visible in the content I was given.
 
 ## Relationships
-- `scripts/module-manifest.ts` supplies `moduleDependsOn`, `moduleFolderNames`, `moduleTiers` and `assertAcyclicModuleEdges`. These drive the module policies and the shop/core rule.
-- `scripts/eslint/index.ts` provides the project-local rules, which are registered as `localPlugin`.
-- `scripts/e2e/cypress-spec-globs.ts` provides `ALL_SPEC_GLOBS`, imported for the Cypress/spec file globs.
-- `scripts/design-policy.ts` provides `DESIGN_POLICY`.
-- `scripts/eslint/design-config.ts` provides `designLintConfig`.
-- `scripts/eslint/ui-guidelines-config.ts` provides `uiGuidelinesConfig`, `bannedGluedTranslations` and `bannedLayoutReads`.
+- `scripts/module-manifest.ts` supplies `assertAcyclicModuleEdges`, `moduleDependsOn`, `moduleFolderNames` and `moduleTiers`. They drive the generated module policies.
+- `scripts/eslint/index.ts` supplies the local rules, which become `localPlugin`.
+- `scripts/eslint/design-config.ts` exports `designLintConfig`, and `scripts/design-policy.ts` exports `DESIGN_POLICY`. Both are imported for the design-related lint configuration.
+- `scripts/eslint/ui-guidelines-config.ts` exports `uiGuidelinesConfig`, `bannedGluedTranslations` and `bannedLayoutReads`.
+- `scripts/e2e/cypress-spec-globs.ts` supplies `ALL_SPEC_GLOBS`, the Cypress spec file globs.
 
-  The last three are imported for the design and UI-guideline rules, but their wiring is outside the visible portion.
+The visible part of the file doesn't show how these imports are used, apart from the module-manifest ones.
 
 ## Notes
-- **Module-driven policies**: they are read from the module manifest, so adding a module folder does not require editing this file.
-- **Order matters in two places**:
-  - In `boundariesElements`, the first matching descriptor wins, so `domain` must precede `module`.
-  - In `layerDependencyPolicies`, the last matching policy wins, so narrower overrides must come after broader allows.
-- **Anchored patterns**: element patterns use `partialMatch: false`, anchored at the repo root.
-- **Explicit file classification**: `boundariesFiles` lists files one by one, with no wildcards, so a new file must be classified before it can import anything (`boundaries/no-unknown-files`).
-- **Backend module names**: `dependsOn` values are backend module names. Ones like `addresses`, `audit-logs` and `invoicing` have no front-end folder and are dropped.
-- **Imports outside `src/`**: `@api`, `contracts/` and `tests/support/` match no element and are invisible to the boundaries rule.
+- **Policy order:** in `layerDependencyPolicies`, the last matching policy wins. Narrower overrides, such as `ui` being barred from `session.ts` and `observability`, must come after the broader allows.
+- **Descriptor order:** in `boundariesElements`, the first matching descriptor wins, so `domain` must precede `module`.
+- **Anchoring:** `partialMatch: false` anchors patterns at the repo root.
+- **File classification:** `boundariesFiles` names files one by one rather than with wildcards. That way `boundaries/no-unknown-files` forces each new file to be classified.
+- **Tier ladder:** `i18n → infrastructure → ui → kernel → modules(+domain) → app`. A tier may import the tiers below it. Nothing may import `app`.
+- **Backend names:** `dependsOn` values are backend module names. Any with no matching frontend folder (for example `addresses`, `audit-logs`, `invoicing`) are filtered out.
+- **Unclassified imports:** imports that resolve outside `src/` match no element, so the boundaries rule doesn't see them.
