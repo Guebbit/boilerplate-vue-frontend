@@ -321,12 +321,39 @@ describe('TwoFactorChallenge — while the code is being checked', () => {
                     expect(loginTwoFactor).toHaveBeenCalledTimes(1);
                     expect(submit.attributes('disabled')).toBeDefined();
                 })
-                // The held login call settles as undefined once the query cache is cleared and the view then
-                // redirects: clear it here, so that stray push lands in this case and not in the next one.
+                // Release the held login call (clearing the cache cancels it) so it does not outlive the case.
                 .finally(() => {
                     queryClient.clear();
                     return flushPromises().then(() => wrapper.unmount());
                 })
         );
+    });
+
+    it('a cancelled check shows the error and sends the visitor nowhere', () => {
+        useAccountTwoFactorStore().beginLoginChallenge(
+            challengeExpiring(new Date(Date.now() + 300_000).toISOString()),
+            false
+        );
+        const wrapper = mountChallenge({ attachTo: document.body });
+        loginTwoFactor.mockClear();
+        push.mockClear();
+
+        return wrapper
+            .get('[data-test=two-factor-challenge-code] input')
+            .setValue('123456')
+            .then(() => wrapper.get('form').trigger('submit'))
+            .then(flushPromises)
+            .then(() => {
+                // Clearing the query cache cancels the held call: `fetchAny` then settles empty.
+                queryClient.clear();
+                return flushPromises();
+            })
+            .then(() => {
+                expect(wrapper.find('[data-test=two-factor-challenge-submit-error]').exists()).toBe(
+                    true
+                );
+                expect(push).not.toHaveBeenCalled();
+            })
+            .finally(() => wrapper.unmount());
     });
 });

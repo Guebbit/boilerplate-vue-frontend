@@ -163,8 +163,9 @@ export const onUnauthorized = (
         if (credential.mode === 'cookie') return endCookieSession(error);
         /**
          * A late 401: the request left under a token the shared refresh has since replaced or
-         * ended, so refreshing again would rotate it for nothing. A request that sent no token
-         * still refreshes, so a call made before the session restore finished is rescued.
+         * ended (or under none, while a token is set now), so refreshing again would rotate it
+         * for nothing. A tokenless request with no token set yet still joins the shared refresh,
+         * so a call made before the session restore finished is rescued.
          * `AxiosHeaders.from` copies the header bag: https://axios-http.com/docs/req_config
          */
         const sentAuthorization = AxiosHeaders.from(
@@ -173,8 +174,9 @@ export const onUnauthorized = (
         ).get('Authorization');
         if (
             originalRequest &&
-            sentAuthorization &&
-            sentAuthorization !== `Bearer ${credential.accessToken}`
+            (sentAuthorization
+                ? sentAuthorization !== `Bearer ${credential.accessToken}`
+                : Boolean(credential.accessToken))
         ) {
             const replay: AxiosRequestConfigWithRetry = { ...originalRequest, _refreshed: true };
             return credential.hasSession

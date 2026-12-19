@@ -444,11 +444,13 @@ export const useAccountTwoFactorStore = defineStore('account-two-factor', () => 
      * @param code - The 6-digit code, or a backup code.
      * @returns A promise resolving with `session` once it is established, or `deletion-pending`
      *  once the restore offer is open.
+     * @throws {Error} If `fetchAny` resolves without a value (a cancelled request): the same
+     *  error the plain `login` throws, so no caller reads a missing outcome as `'session'`.
      */
-    const submitLoginCode = (code: string) => {
+    const submitLoginCode = (code: string): Promise<'session' | 'deletion-pending'> => {
         if (!challenge.value) return Promise.reject(new Error('NO_ACTIVE_CHALLENGE'));
         const { challenge: challengeToken, remember } = challenge.value;
-        return fetchAny(() =>
+        return fetchAny<'session' | 'deletion-pending'>(() =>
             apiLoginTwoFactor({
                 challenge: challengeToken,
                 code,
@@ -477,7 +479,10 @@ export const useAccountTwoFactorStore = defineStore('account-two-factor', () => 
                     .fetchProfile(true, data.account)
                     .then(finishSession);
             })
-        );
+        ).then((outcome) => {
+            if (!outcome) throw new Error('login(): fetchAny resolved without a value');
+            return outcome;
+        });
     };
 
     return {

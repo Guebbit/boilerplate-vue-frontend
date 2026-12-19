@@ -511,6 +511,73 @@ describe('a late 401: it arrives after the shared refresh has ended', () => {
     });
 });
 
+describe('a 401 of a request that sent no token', () => {
+    it('is resent with the token set since, without a second refresh', () => {
+        scenario.protectedAccepts = true;
+        const gate = Promise.withResolvers<undefined>();
+        scenario.heldOrders = gate.promise;
+
+        return loadHttp()
+            .then(() => import('@/infrastructure/http'))
+            .then(({ orvalMutator }) => {
+                // Sent before any session exists, and held at the server.
+                const early = orvalMutator<{ items: unknown[] }>({ url: '/orders', method: 'GET' });
+                return vi
+                    .waitFor(() => {
+                        expect(requestLog).toHaveLength(1);
+                    })
+                    .then(() => useCredentialStore().refreshToken())
+                    .then(() => {
+                        // The restore's refresh has finished; now the held 401 arrives.
+                        gate.resolve(undefined);
+                        return early;
+                    });
+            })
+            .then((result) => {
+                expect(result.items).toEqual([]);
+                expect(requestLog[0]?.authorization).toBeUndefined();
+                expect(timesRequested('POST /account/refresh')).toBe(1);
+                expect(requestLog.at(-1)?.authorization).toBe(`Bearer ${FRESH_TOKEN}`);
+            });
+    });
+
+    it('joins the restore refresh that is still running: no second refresh, the request rescued', () => {
+        scenario.protectedAccepts = true;
+        const gate = Promise.withResolvers<undefined>();
+        scenario.heldRefresh = gate.promise;
+
+        return loadHttp()
+            .then(() => import('@/infrastructure/http'))
+            .then(({ orvalMutator }) => {
+                const restore = useCredentialStore().refreshToken();
+                return vi
+                    .waitFor(() => {
+                        expect(timesRequested('POST /account/refresh')).toBe(1);
+                    })
+                    .then(() => {
+                        // No token is set while the restore runs, so this 401 must wait for it.
+                        const early = orvalMutator<{ items: unknown[] }>({
+                            url: '/orders',
+                            method: 'GET'
+                        });
+                        return vi
+                            .waitFor(() => {
+                                expect(timesRequested('GET /orders')).toBe(1);
+                            })
+                            .then(() => {
+                                gate.resolve(undefined);
+                                return Promise.all([restore, early]);
+                            });
+                    });
+            })
+            .then(([, result]) => {
+                expect(result.items).toEqual([]);
+                expect(timesRequested('POST /account/refresh')).toBe(1);
+                expect(requestLog.at(-1)?.authorization).toBe(`Bearer ${FRESH_TOKEN}`);
+            });
+    });
+});
+
 /** The person who takes over from the one {@link signIn} signs in, with a token of their own. */
 const switchToB = () => {
     useCredentialStore().setAccessToken('b-token');
