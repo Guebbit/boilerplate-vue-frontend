@@ -117,7 +117,7 @@ Adding a fifth is cheap. Adding a fiftieth is how the suite dies.
 
 Both live in `tests/support/e2e/visual-task.ts`, deliberately spelled out rather than hidden in a plugin's options.
 
-**`PIXEL_THRESHOLD` (0.15)** — per-pixel colour tolerance. How different two pixels must be before `pixelmatch` counts them as different _at all_. This absorbs antialiasing and sub-pixel font rendering, which differ between machines with nothing having changed.
+**`PIXEL_THRESHOLD` (0.15)** — per-pixel colour tolerance. How different two pixels must be before [`pixelmatch`](https://github.com/mapbox/pixelmatch) counts them as different _at all_. This absorbs antialiasing and sub-pixel font rendering, which differ between machines with nothing having changed.
 
 **`MAX_DIFFERING_RATIO` (0.002)** — how much of the image may differ before the test fails. This is the one that separates classes of change:
 

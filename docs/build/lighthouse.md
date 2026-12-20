@@ -6,7 +6,7 @@ audience: [developer]
 # Lighthouse
 
 ::: tip Module names in examples
-This page describes the Cypress apparatus. An example that names a module (`products`, `account`) shows the pattern: use a module your build has, `notes` on every build.
+This page describes the [Cypress](https://www.cypress.io/) apparatus. An example that names a module (`products`, `account`) shows the pattern: use a module your build has, `notes` on every build.
 :::
 
 A local [Lighthouse](https://github.com/GoogleChrome/lighthouse) run over six representative routes, two of them signed in, under a phone profile. It is the **lab** half of performance. The **field** half is already there: Faro reports real users' Web Vitals to your own collector (consent-gated). Lab and field answer different questions, and neither replaces the other.
@@ -122,6 +122,27 @@ flowchart TB
     Timing -- no --> Warn["warning row · stays green"]
     Timing -- yes --> Green["exit 0"]
     Eval --> Out["reports/lighthouse/<br/>summary table · median HTML"]
+```
+
+## What a baseline row holds
+
+From `scripts/lighthouse/baseline.ts`: the medians of one case, in the units Lighthouse reports.
+
+```ts
+export interface CaseMetrics {
+    /** Largest Contentful Paint, ms. */
+    lcp: number;
+    /** First Contentful Paint, ms. */
+    fcp: number;
+    /** Total Blocking Time, ms (the lab stand-in for INP). */
+    tbt: number;
+    /** Speed Index, ms. */
+    si: number;
+    /** Cumulative Layout Shift, unitless. */
+    cls: number;
+    /** The performance category score, 0-100. */
+    performance: number;
+}
 ```
 
 ## Baseline and ratchet

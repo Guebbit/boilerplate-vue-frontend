@@ -41,4 +41,5 @@ flowchart LR
 - [Unit](./unit-testing.md), [component](./component-testing.md) and [property](./property-testing.md) tests
 - [Live E2E](./live-e2e.md), [Lighthouse](./lighthouse.md) and [Mutation Testing](./mutation-testing.md)
 - Interface checks: [accessibility](./accessibility-testing.md), [layout](./layout-sweep.md), [touch](./touch-testing.md), [design lint](./design-lint.md), [visual regression](./visual-regression.md)
+- Security and static checks: [static gates](./static-gates.md), [dependency audit](./dependency-audit.md), [CodeQL](./codeql.md), [image scan](./image-scan.md)
 - Review with an AI: [AI Auditing](./ai-auditing.md), [Design Review](./design-review.md)
