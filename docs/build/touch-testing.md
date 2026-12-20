@@ -67,12 +67,12 @@ sequenceDiagram
 
 ## The commands
 
-| Command               | What it does                                                                                                   |
-| --------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `cy.enableTouch()`    | Emulation on, with the self-check.                                                                             |
-| `cy.resetTouch()`     | Emulation off, if this spec turned it on.                                                                      |
-| `.shouldBeTappable()` | Visible, enabled, and the topmost element at its centre. Fails naming what covers it.                          |
-| `.tap()`              | `shouldBeTappable()`, a wait for the box to hold still for two frames, then `realTouch` (cypress-real-events). |
+| Command               | What it does                                                                                                                                                           |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cy.enableTouch()`    | Emulation on, with the self-check.                                                                                                                                     |
+| `cy.resetTouch()`     | Emulation off, if this spec turned it on.                                                                                                                              |
+| `.shouldBeTappable()` | Visible, enabled, and the topmost element at its centre. Fails naming what covers it.                                                                                  |
+| `.tap()`              | `shouldBeTappable()`, a wait for the box to hold still for two frames, then `realTouch` ([cypress-real-events](https://github.com/dmtrKovalenko/cypress-real-events)). |
 
 `.click()` is not a tap. It is a synthetic mouse event: no `touchstart`, and Vuetify's touch paths never run.
 `realTouch` checks nothing itself and does not wait for an element to stop moving, which is why `.tap()` runs the actionability checks and waits for the box to settle first: a bar that re-flows when the bell arrives would send the finger to its neighbour.
@@ -147,6 +147,20 @@ keyboard covering a field, gesture velocity, long-press callouts, safe areas, mo
 | `touch.cy.ts`               | one spec, a few seconds per case in the demo profile |
 | The scan                    | one DOM pass per audited state; no network           |
 | Every `applyViewport` phone | two extra CDP calls                                  |
+
+## A real case
+
+From `tests/e2e/specs/touch.cy.ts`: the phone really reports a finger.
+
+```ts
+applyViewport('phone');
+cy.visit('/en');
+
+mediaMatches('(hover: none)').should('eq', true);
+mediaMatches('(any-hover: hover)').should('eq', false);
+mediaMatches('(pointer: coarse)').should('eq', true);
+cy.window({ log: false }).its('navigator.maxTouchPoints').should('eq', 5);
+```
 
 ## Files
 

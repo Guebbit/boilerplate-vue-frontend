@@ -255,6 +255,10 @@ export default defineConfig({
                         },
                         { text: 'Lighthouse', link: '/build/lighthouse' },
                         { text: 'CI across the tier repositories', link: '/build/fork-tiers' },
+                        { text: 'Static gates', link: '/build/static-gates' },
+                        { text: 'Dependency audit', link: '/build/dependency-audit' },
+                        { text: 'CodeQL', link: '/build/codeql' },
+                        { text: 'Image scan', link: '/build/image-scan' },
                         {
                             text: 'Mutation Testing',
                             link: '/build/mutation-testing',

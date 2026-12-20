@@ -171,8 +171,8 @@ export const useWebhooksStore = defineStore('webhooks', () => {
      *
      * The scrub-and-cache sits INSIDE the call handed to `fetchAny`, where the response is known
      * to exist, rather than in a `.then` on its result. `fetchAny` widens its return to
-     * `| undefined`: with no `key` here there is no cached path, yet a cancelled request (the
-     * query cache cleared mid-call) settles empty on this uncached path too.
+     * `| undefined`: no `key`, so no cached path; a cancelled read resolves empty, and only a
+     * `dependsOn` change or a `resetAll` on this resource cancels one. This store has neither.
      *
      * @param data - url, description and event types for the new subscription
      * @returns The full response, including the plaintext `secret` — the caller must not persist

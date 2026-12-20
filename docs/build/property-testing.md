@@ -38,7 +38,7 @@ This is a short list, and that is the honest shape of it on a client. The functi
 
 ## Two rules, both about determinism
 
-**Seed every run.** `fast-check` defaults to a random seed. That makes a failure irreproducible and, worse, makes a test that fails one run in fifty look like flake — and flake teaches a team to press retry. Every property file here fixes a seed at the top. The generated-payload helper (`tests/support/unit/contract-data.ts`) is the one random source: it takes `RANDOM_DATA_SEED`, or draws a fresh seed and prints it on first use.
+**Seed every run.** [`fast-check`](https://fast-check.dev/) defaults to a random seed. That makes a failure irreproducible and, worse, makes a test that fails one run in fifty look like flake — and flake teaches a team to press retry. Every property file here fixes a seed at the top. The generated-payload helper (`tests/support/unit/contract-data.ts`) is the one random source: it takes `RANDOM_DATA_SEED`, or draws a fresh seed and prints it on first use.
 
 **Commit every counterexample.** When generation finds a failure, the property stays as the general rule and the specific input becomes an ordinary example with its seed in a comment. The property states what must be true; the example remembers what once was not.
 
@@ -59,6 +59,21 @@ A fact asserted twice is a fact maintained twice — and it costs more than it l
 `numRuns` is deliberately modest. These execute on the pre-commit path, which is already the slower of the two repos' gates, and a property that needs ten thousand cases to find its bug belongs in a nightly, not a commit hook. Raise it while hunting something specific, not as a default.
 
 The count is one knob, `TEST_PROPERTY_RUNS` (default 200, floor 10), set in `.env` or the shell (the shell wins) and read by `vitest.config.ts`, which hands it to the workers. `setup.ts` passes it to `fc.configureGlobal`, so a property file does not pin its own `numRuns`. `RANDOM_DATA_SEED` does the same for the seed of anything that pins none. The backend has the same knob by the same name (`knobs.ts` in its test support folder); this one is a fork, not kept in step.
+
+## A real property
+
+From `tests/unit/infrastructure/utils/formatters.property.spec.ts`: the rule for every input, stated as a biconditional.
+
+```ts
+it('returns the fallback for exactly the inputs that carry no text', () =>
+    fc.assert(
+        fc.property(fc.option(fc.string(), { nil: undefined }), (value) => {
+            const isBlank = value === undefined || value.trim().length === 0;
+            expect(formatText(value) === EMPTY_VALUE).toBe(isBlank || value === EMPTY_VALUE);
+        }),
+        RUN
+    ));
+```
 
 ## File map
 

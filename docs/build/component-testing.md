@@ -79,6 +79,22 @@ Prefer the accessible value where one exists — `aria-valuenow` on a progress b
 
 So the sequence is: component tests first, `.vue` into the mutation scope second.
 
+## A real component test
+
+From `tests/unit/ui/list-pagination.spec.ts`: one boundary, one case on each side of it.
+
+```ts
+it('renders nothing for a single page', () => {
+    // The `>= 1` failure, and the common one: a filter that narrowed to a handful of rows.
+    expect(isRendered(mountPager({ length: 1 }))).toBe(false);
+});
+
+it('renders as soon as there are two pages', () => {
+    // The `> 2` failure, on the other side of the same comparison.
+    expect(isRendered(mountPager({ length: 2 }))).toBe(true);
+});
+```
+
 ## File map
 
 | Path                                      | Contents                                                                                                                                                                                                                           |

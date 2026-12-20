@@ -129,9 +129,9 @@ export const useAccountAuthStore = defineStore('account-auth', () => {
      *  a solved `HumanCheck` token through it on the retry after an `ANTIBOT_VERIFICATION_FAILED`
      *  refusal (rung 3 only engages once the per-identity failure budget is mostly spent).
      * @returns A promise resolving with the {@link LoginOutcome}.
-     * @throws {Error} If `fetchAny` resolves without a value: a cancelled request (the query
-     *  cache cleared mid-call) settles empty even on this uncached path. Failing loudly beats a
-     *  caller silently treating a missing outcome as `'session'`.
+     * @throws {Error} If `fetchAny` resolves without a value: a cancelled read
+     *  resolves empty. Only a `dependsOn` change or a `resetAll` on this resource cancels one, and
+     *  this store has neither today. Failing loudly beats a caller treating it as `'session'`.
      */
     const login = (
         email: string,
