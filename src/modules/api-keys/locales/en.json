@@ -10,6 +10,7 @@
         "page-title": "API keys",
         "button-create": "New credential",
         "column-name": "Name",
+        "column-owner": "Owner",
         "column-public-prefix": "Prefix",
         "column-permissions": "Permissions",
         "column-status": "Status",
@@ -25,10 +26,11 @@
         "status-suspended": "Suspended",
         "button-revoke": "Revoke",
         "button-revoke-named": "Revoke credential {name}",
-        "confirm-revoke": "Revoke {name}? Anything still using it will stop authenticating immediately. What it already set up, such as a webhook, keeps running.",
+        "confirm-revoke": "Revoke {name}? Anything still using it will stop authenticating immediately. What it already set up, such as a webhook, keeps running. Its owner and the other people who manage keys are told by email.",
         "link-key-trail": "Recorded actions of this key (opens in a new tab)",
         "note-key-trail": "Entries are kept for 180 days by default and ordinary reads are not recorded, so an empty list does not prove the key is safe.",
-        "success-revoke": "Credential revoked"
+        "success-revoke": "Credential revoked",
+        "owner-erased": "Account erased"
     },
     "api-key-create-page": {
         "page-title": "New API key",
@@ -40,7 +42,8 @@
         "button-submit": "Mint credential",
         "button-go-to-list": "Back to API keys",
         "success-create": "Credential minted",
-        "error-permission-refused": "Cannot be given to this key: {key}"
+        "error-permission-refused": "Cannot be given to this key: {key}",
+        "note-permissions-fixed": "The permissions are fixed once the key is created. To change them, mint a new key and revoke the old one."
     },
     "api-key-secret-modal": {
         "title": "Save this credential now",

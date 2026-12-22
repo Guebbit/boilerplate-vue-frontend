@@ -33,6 +33,26 @@ describe('API keys', () => {
         });
     });
 
+    describe('A key created by someone else', () => {
+        it('names its owner, and the admin who revokes it sees it Revoked', () => {
+            // Seeded by the backend's api-keys scenario, owned by the demo editor.
+            const name = "The editor's content integration";
+            cy.visit('/en/api-keys');
+            cy.pickOption('[data-test=page-size]', '50');
+
+            cy.contains('[data-test=list-row]', name).within(() => {
+                cy.get('[data-test=api-key-owner]').should('have.text', 'editor');
+                cy.get('[data-test=row-revoke]').click();
+            });
+            cy.get('[data-test=app-dialog-message]').should('contain.text', 'are told by email');
+            cy.get('[data-test=app-dialog-confirm]').click();
+
+            cy.contains('[data-test=list-row]', name).within(() => {
+                cy.get('[data-test=api-key-status]').should('have.attr', 'data-status', 'revoked');
+            });
+        });
+    });
+
     describe('Mint and revoke', () => {
         it('mints a credential through the real form, reveals the secret once, then revokes it', () => {
             const name = `e2e-key-${unique()}`;

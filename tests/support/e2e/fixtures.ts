@@ -105,9 +105,8 @@ declare global {
 
             /**
              * Mints a machine-to-machine credential as admin, server-side, and yields it as the
-             * API serialised it (secret included) — the api-keys module has no seeded demo
-             * fixture, so a page exercising an existing credential's row needs one minted rather
-             * than found.
+             * API serialised it (secret included). The seeded key's secret is never kept, so a
+             * spec that needs to present a key mints one rather than finding it.
              *
              * @param overrides - fields to send instead of, or beside, the defaults
              */

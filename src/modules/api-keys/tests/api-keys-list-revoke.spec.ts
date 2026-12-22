@@ -100,12 +100,12 @@ beforeEach(() => {
 });
 
 describe('ApiKeysList revoke question', () => {
-    it('says what a revoke leaves running, whoever asks', () => {
+    it('says what a revoke leaves running and who is told, whoever asks', () => {
         signIn(false);
 
         return askRevoke(makeRouter(true)).then((request) => {
             expect(request?.message).toBe(
-                'Revoke CI key? Anything still using it will stop authenticating immediately. What it already set up, such as a webhook, keeps running.'
+                'Revoke CI key? Anything still using it will stop authenticating immediately. What it already set up, such as a webhook, keeps running. Its owner and the other people who manage keys are told by email.'
             );
         });
     });

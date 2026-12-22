@@ -14,7 +14,8 @@ export default {
  * Machine-to-machine credentials list. No filter form — `ListApiKeysParams` takes only
  * `page`/`pageSize` and `sort`, so the one criterion is the header's sort — just a `DataTable`, pagination,
  * and a revoke action per row. Revoked rows stay in the list rather than dropping out of view; the
- * status chip is the server's `status`, not derived here.
+ * status chip is the server's `status`, not derived here. The owner column names the account that
+ * created the key, or says it was erased.
  */
 import { computed } from 'vue';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
@@ -104,6 +105,8 @@ const rowActionSize = useTouchFriendlySize();
  */
 const tableHeaders = computed<CoreDataTableHeader<ApiKey>[]>(() => [
     { title: t('api-keys-list-page.column-name'), key: 'name' },
+    // The owner is a nested object: the cell is the `item.owner` slot below.
+    { title: t('api-keys-list-page.column-owner'), key: 'owner', synthetic: true },
     { title: t('api-keys-list-page.column-public-prefix'), key: 'publicPrefix' },
     { title: t('api-keys-list-page.column-permissions'), key: 'permissions' },
     { title: t('api-keys-list-page.column-status'), key: 'status', synthetic: true },
@@ -146,7 +149,7 @@ const { sortBy } = useServerSort({ filters, apply: handleSearch });
 
 /**
  * The status chip's colour, one per `ApiKey.status` the server can answer. The server decides the
- * status (a banned minter suspends their keys); this only chooses how it looks.
+ * status (a banned owner suspends their keys); this only chooses how it looks.
  */
 const statusColor = {
     active: 'success',
@@ -240,6 +243,15 @@ const handleRevoke = (apiKey: ApiKey) => {
         >
             <template #[`item.name`]="{ item }">
                 <span :class="{ 'opacity-muted': item.status === 'revoked' }">{{ item.name }}</span>
+            </template>
+
+            <template #[`item.owner`]="{ item }">
+                <span
+                    data-test="api-key-owner"
+                    :class="{ 'opacity-muted': item.status === 'revoked' }"
+                >
+                    {{ item.owner ? item.owner.username : t('api-keys-list-page.owner-erased') }}
+                </span>
             </template>
 
             <template #[`item.publicPrefix`]="{ item }">

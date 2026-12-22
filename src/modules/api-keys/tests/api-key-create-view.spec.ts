@@ -97,6 +97,14 @@ describe('ApiKeyCreate: a refused permission', () => {
         );
     });
 
+    it('says the permissions are fixed once the key is created', () => {
+        const wrapper = mountPage();
+
+        expect(wrapper.get('[data-test=api-key-fixed-permissions]').text()).toBe(
+            'The permissions are fixed once the key is created. To change them, mint a new key and revoke the old one.'
+        );
+    });
+
     it('names the refused key on the permissions field', () => {
         const wrapper = mountPage();
 

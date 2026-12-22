@@ -254,8 +254,11 @@ const handleSecretDone = () => {
                 :hint="t('api-key-create-page.hint-permissions')"
                 persistent-hint
                 v-bind="fieldErrorProps(showFormErrors ? formErrors.permissions : [])"
-                class="mb-4"
+                class="mb-2"
             />
+            <p class="mb-4 text-sm opacity-muted" data-test="api-key-fixed-permissions">
+                {{ t('api-key-create-page.note-permissions-fixed') }}
+            </p>
             <v-text-field
                 v-model="form.expiresAt"
                 type="datetime-local"

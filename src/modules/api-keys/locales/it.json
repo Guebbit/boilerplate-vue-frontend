@@ -10,6 +10,7 @@
         "page-title": "Chiavi API",
         "button-create": "Nuova credenziale",
         "column-name": "Nome",
+        "column-owner": "Proprietario",
         "column-public-prefix": "Prefisso",
         "column-permissions": "Permessi",
         "column-status": "Stato",
@@ -25,10 +26,11 @@
         "status-suspended": "Sospesa",
         "button-revoke": "Revoca",
         "button-revoke-named": "Revoca la credenziale {name}",
-        "confirm-revoke": "Revocare {name}? Chi la sta ancora usando smetterà immediatamente di autenticarsi. Ciò che ha già creato, per esempio un webhook, continua a funzionare.",
+        "confirm-revoke": "Revocare {name}? Qualunque cosa la usi ancora smetterà subito di autenticarsi. Ciò che ha già configurato, come un webhook, continua a funzionare. Il proprietario e le altre persone che gestiscono le chiavi vengono avvisati via email.",
         "link-key-trail": "Azioni registrate di questa chiave (si apre in una nuova scheda)",
         "note-key-trail": "Le voci restano 180 giorni per impostazione predefinita e le normali letture non vengono registrate: un elenco vuoto non prova che la chiave sia sicura.",
-        "success-revoke": "Credenziale revocata"
+        "success-revoke": "Credenziale revocata",
+        "owner-erased": "Account cancellato"
     },
     "api-key-create-page": {
         "page-title": "Nuova chiave API",
@@ -40,7 +42,8 @@
         "button-submit": "Genera credenziale",
         "button-go-to-list": "Torna alle chiavi API",
         "success-create": "Credenziale generata",
-        "error-permission-refused": "Non assegnabile a questa chiave: {key}"
+        "error-permission-refused": "Non assegnabile a questa chiave: {key}",
+        "note-permissions-fixed": "I permessi sono fissi dopo la creazione della chiave. Per cambiarli, genera una nuova chiave e revoca la vecchia."
     },
     "api-key-secret-modal": {
         "title": "Salva subito questa credenziale",

@@ -30,9 +30,11 @@ no detail page either, since a key's fields all fit a list row.
 **Minting asks for a fresh session and an expiry.** `POST /api-keys` is a critical step-up, so the
 shared [reauth prompt](./account.md) opens before the mint goes through; the form requires an
 expiry (in the future and at most one year ahead, the bounds the server enforces), because a key that never
-expires never gets rotated. The server also revokes a person's keys in four cases, which show up
-here as `Revoked` rows: they log out everywhere, they reset their password, they report an email
-change as not theirs, or a staff member loses their last authenticator app.
+expires never gets rotated. The server also revokes a person's keys in three cases, which show up
+here as `Revoked` rows: they log out everywhere, they reset their password, or they report an email
+change as not theirs. A key does not follow its owner otherwise: a demotion, a lost authenticator app,
+a deletion request or an erasure leave it working (a ban suspends it), and the key managers are mailed
+to replace it.
 
 **The revoke question says what a revoke leaves running, and links to what the key did.** Revoking
 takes the key's access away and nothing else: a webhook it created keeps running, because it belongs
@@ -56,6 +58,14 @@ rules the server refuses. A `v-combobox` (multiple,
 chips, no fixed `:items`) is the honest V1; a `422` naming the refused keys (`details.permissions`) lands on the
 field directly rather than as a toast.
 
+**The list names each key's owner and says what a revoke sends.** The `Owner` column is the server's
+`owner.username` (the account that created the key), or "Account erased" when the account is gone and
+the server sends none. A key acts as itself and keeps working when its owner leaves, so the list is
+also where it gets replaced: create a new key with what it needs, put it in the program, revoke the
+old one. The revoke question says the owner and the other people who manage keys are told by email
+(the backend's `api-keys.revoked-by-manager` mail). The create form says the permissions are fixed
+once the key exists: there is no edit, only a new key.
+
 **The list sorts on the server** by creation, expiry or last use (the contract's `ApiKeySort`): a header click
 writes `sort` into the URL and searches again from page 1. It is the list's only criterion, so there is no filter form.
 
@@ -78,11 +88,12 @@ and its line in `src/modules.ts`; the backend module is unaffected.
 
 The words this module uses, as it means them.
 
-| Term        | What it means here                                                                                    |
-| ----------- | ----------------------------------------------------------------------------------------------------- |
-| **API key** | A machine credential a caller uses in place of a session. Its fields are fixed when it is minted.     |
-| **Mint**    | Creating a key. The plaintext secret comes back once, in the reveal dialog, and is never stored here. |
-| **Revoke**  | Ending a key. The list is where it happens; there is no edit page.                                    |
+| Term        | What it means here                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------------------------- |
+| **API key** | A machine credential a caller uses in place of a session. Its fields are fixed when it is minted.                   |
+| **Mint**    | Creating a key. The plaintext secret comes back once, in the reveal dialog, and is never stored here.               |
+| **Revoke**  | Ending a key. The list is where it happens; there is no edit page. Its owner and the other key managers are mailed. |
+| **Owner**   | The account that created the key. The key does not follow it: it keeps its rules when they leave or change.         |
 
 ## State
 
