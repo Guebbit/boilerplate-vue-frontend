@@ -54,7 +54,7 @@
         "audit-filter-since": "Dal",
         "audit-filter-until": "Fino al",
         "audit-filter-target": "Destinazione (id del record)",
-        "audit-filter-credential": "Chiave API (es. sk_a1b2c3d4)",
+        "audit-filter-credential": "Chiave API o token (es. sk_a1b2c3d4 o pat_a1b2c3d4)",
         "audit-filter-flag": "Segnalazione",
         "audit-filter-flag-all": "Tutte le voci",
         "audit-showing": "Mostrando {shown} di {total} eventi",

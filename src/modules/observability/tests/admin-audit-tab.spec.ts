@@ -497,6 +497,26 @@ describe('the API key filter and column (tenant trail)', () => {
             });
     });
 
+    it('cuts a pasted whole personal token to `pat_` and its 8, never its secret', () => {
+        const wholeToken = `pat_a1b2c3d4_${'x'.repeat(43)}`;
+        const wrapper = mountTab({ endpoint: 'tenant' });
+
+        return flushPromises()
+            .then(() => {
+                vi.mocked(listAuditEntries).mockClear();
+                return wrapper.get('[data-test=filter-credential] input').setValue(wholeToken);
+            })
+            .then(() => wrapper.get('form').trigger('submit'))
+            .then(() => flushPromises())
+            .then(() => {
+                expect(listAuditEntries).toHaveBeenCalledWith(
+                    expect.objectContaining({ credential: 'pat_a1b2c3d4' })
+                );
+                expect(router.currentRoute.value.query['audit-credential']).toBe('pat_a1b2c3d4');
+                expect(router.currentRoute.value.fullPath).not.toContain('xxxx');
+            });
+    });
+
     it('keeps only the name of a whole key a link carried', () =>
         router
             .push(`/en/audit?audit-credential=sk_a1b2c3d4_${'x'.repeat(43)}`)

@@ -44,6 +44,23 @@ describe('ProfilePermissions', () => {
         ]);
     });
 
+    it('words the account group and the personal tokens, with the write verb', () => {
+        useSessionStore().setAbilities({
+            tenant: [
+                ['read', 'Account', { userId: 'u1' }],
+                ['write', 'Account', { userId: 'u1' }],
+                ['read', 'PersonalToken', { userId: 'u1' }]
+            ]
+        });
+
+        const rows = mountCard().findAll('[data-test=permission-row]');
+
+        expect(rows.map((row) => [row.get('dt').text(), row.get('dd').text()])).toEqual([
+            ['Your account', 'read (your own only), change (your own only)'],
+            ['Personal tokens', 'read (your own only)']
+        ]);
+    });
+
     it('shows a subject nobody worded as the contract spells it', () => {
         useSessionStore().setAbilities({ tenant: [['read', 'Unworded']] });
 

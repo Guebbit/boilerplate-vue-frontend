@@ -57,7 +57,7 @@ export interface AdminAuditFilters {
     until?: string;
     /** Tenant trail only: the id of the record the action was taken on. */
     target?: string;
-    /** Tenant trail only: the API key behind the entry, by its public name (`sk_` + 8). */
+    /** Tenant trail only: the API key or personal token behind the entry, by its public name (`sk_` or `pat_`, + 8). */
     credential?: string;
     /** Tenant trail only: keeps the entries carrying this flag (`metadata.<flag>` is `true`). */
     flag?: AuditFlagParameter;

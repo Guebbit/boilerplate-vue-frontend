@@ -309,6 +309,7 @@
         "read": "read",
         "readAll": "read everyone's",
         "create": "create",
+        "write": "change",
         "update": "edit",
         "delete": "delete",
         "ban": "block",
@@ -321,5 +322,9 @@
         "receive": "receive",
         "sweep": "run the clean-up",
         "checkout": "check out"
+    },
+    "permission-subject": {
+        "Account": "Your account",
+        "PersonalToken": "Personal tokens"
     }
 }

@@ -54,7 +54,7 @@
         "audit-filter-since": "Since",
         "audit-filter-until": "Until",
         "audit-filter-target": "Target (record id)",
-        "audit-filter-credential": "API key (e.g. sk_a1b2c3d4)",
+        "audit-filter-credential": "API key or token (e.g. sk_a1b2c3d4 or pat_a1b2c3d4)",
         "audit-filter-flag": "Flag",
         "audit-filter-flag-all": "All entries",
         "audit-showing": "Showing {shown} of {total} events",

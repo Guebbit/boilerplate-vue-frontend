@@ -342,7 +342,10 @@ paths:
         moves on every read (`lastActiveAt`).
       operationId: getAccount
       security:
-        - bearerAuth: []
+        - bearerAuth:
+            - read:Account
+        - personalTokenAuth:
+            - read:Account
         - cookieAuth: []
       responses:
         "200":
@@ -368,6 +371,8 @@ paths:
               $ref: "#/components/headers/RateLimit"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -375,6 +380,9 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
       x-module: account
+      x-error-codes:
+        "403":
+          - FORBIDDEN
     put:
       tags:
         - Account
@@ -382,7 +390,10 @@ paths:
       description: Replaces every writable field of the authenticated user's own profile — username, locale (RFC 9110 §9.3.4, an omitted optional field is cleared). The image is outside the representation — set by an upload, cleared by an explicit `imageUrl` null, kept when a PUT never mentions it. `analyticsConsent` is required — it has no cleared state, so a PUT always states it and consent is never reset or withdrawn by a forgotten field. Role, account state, email and password are out of scope — the first two belong to the admin `/users` endpoints, the email to `POST /account/email-change`, the password to `POST /account/password`. An `email` in the body is refused with 422 like any unknown field.
       operationId: replaceAccount
       security:
-        - bearerAuth: []
+        - bearerAuth:
+            - write:Account
+        - personalTokenAuth:
+            - write:Account
         - cookieAuth: []
       requestBody:
         required: true
@@ -439,6 +450,9 @@ paths:
       parameters:
         - $ref: "#/components/parameters/IfMatchHeader"
       x-module: account
+      x-error-codes:
+        "403":
+          - FORBIDDEN
     patch:
       tags:
         - Account
@@ -446,7 +460,10 @@ paths:
       description: Merges the given fields into the authenticated user's own profile — username, locale, image (RFC 7396, an omitted field is left unchanged, `null` clears an optional one). Role, account state, email and password are out of scope — the first two belong to the admin `/users` endpoints, the email to `POST /account/email-change`, the password to `POST /account/password`. An `email` in the body is refused with 422 like any unknown field.
       operationId: updateAccount
       security:
-        - bearerAuth: []
+        - bearerAuth:
+            - write:Account
+        - personalTokenAuth:
+            - write:Account
         - cookieAuth: []
       requestBody:
         required: true
@@ -508,6 +525,9 @@ paths:
       parameters:
         - $ref: "#/components/parameters/IfMatchHeader"
       x-module: account
+      x-error-codes:
+        "403":
+          - FORBIDDEN
     delete:
       tags:
         - Account
@@ -632,7 +652,10 @@ paths:
       description: Discards a pending `pendingEmail` change started by `POST /account/email-change`, without proving it. A no-op when nothing is pending — a client does not need to check `GET /account` first.
       operationId: cancelPendingEmailChange
       security:
-        - bearerAuth: []
+        - bearerAuth:
+            - write:Account
+        - personalTokenAuth:
+            - write:Account
         - cookieAuth: []
       responses:
         "204":
@@ -650,6 +673,9 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
       x-module: account
+      x-error-codes:
+        "403":
+          - FORBIDDEN
   /account/email-change/resend:
     post:
       tags:
@@ -658,12 +684,17 @@ paths:
       description: Mails the NEW (pending) address a fresh confirmation link — and only that address; the old one is not told again. The previous link stops working, since only the newest one counts. Answers 200 with `resendAfter`, the seconds a client counts down before offering the button again — the same shape as `POST /account/email-verification/resend`. A no-op, answering 200 with `resendAfter` 0 and mailing nothing, when nothing is pending, so a client does not need to check `GET /account` first. Sending the pending address again through `POST /account/email-change` is refused with 409, which is why this route exists. Answers 429 inside the previous send's cooldown (the same 60 seconds as `POST /account/email-verification/resend`, with `details.retryAfter` naming the wait) and spends the same per-account budget on a failure, so a client that waits never sees one. No fresh-auth guard — it mails an address the caller already asked for and changes nothing about the account.
       operationId: resendPendingEmail
       x-error-codes:
+        "403":
+          - FORBIDDEN
         "409":
           - EMAIL_ALREADY_VERIFIED
         "429":
           - EMAIL_VERIFY_RESEND_TOO_SOON
       security:
-        - bearerAuth: []
+        - bearerAuth:
+            - write:Account
+        - personalTokenAuth:
+            - write:Account
         - cookieAuth: []
       responses:
         "200":
@@ -1405,7 +1436,10 @@ paths:
         Unpaged: only live sign-ins are listed, and each ends when it expires.
       operationId: listSessions
       security:
-        - bearerAuth: []
+        - bearerAuth:
+            - read:Account
+        - personalTokenAuth:
+            - read:Account
         - cookieAuth: []
       responses:
         "200":
@@ -1431,6 +1465,8 @@ paths:
               $ref: "#/components/headers/EntityTag"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -1438,6 +1474,9 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
       x-module: account
+      x-error-codes:
+        "403":
+          - FORBIDDEN
     delete:
       tags:
         - Auth
@@ -1520,7 +1559,10 @@ paths:
       description: "One of the caller's own live sessions, by the id `GET /account/sessions` gave out. Scoped like the list: another account's session, a session that has ended, an invented id and a malformed one are the same 404. The `current` marker is judged against the credential this request carries."
       operationId: getSession
       security:
-        - bearerAuth: []
+        - bearerAuth:
+            - read:Account
+        - personalTokenAuth:
+            - read:Account
         - cookieAuth: []
       parameters:
         - name: sessionId
@@ -1553,6 +1595,8 @@ paths:
               $ref: "#/components/headers/EntityTag"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "429":
@@ -1562,6 +1606,9 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
       x-module: account
+      x-error-codes:
+        "403":
+          - FORBIDDEN
     delete:
       tags:
         - Account
@@ -1607,12 +1654,17 @@ paths:
       description: Sends a one-time verification token to the authenticated user's email address. The token must then be submitted to `/account/email-verification/confirm`. Signup already sends one automatically; this endpoint re-sends it for the mail that never arrived. Answers 429 inside the previous send's cooldown, so a client that respects `resendAfter` never sees one — unlike a login guess, a SUCCESSFUL call here is the expensive one, since each publishes mail.
       operationId: resendEmailVerification
       x-error-codes:
+        "403":
+          - FORBIDDEN
         "409":
           - EMAIL_ALREADY_VERIFIED
         "429":
           - EMAIL_VERIFY_RESEND_TOO_SOON
       security:
-        - bearerAuth: []
+        - bearerAuth:
+            - write:Account
+        - personalTokenAuth:
+            - write:Account
         - cookieAuth: []
       responses:
         "200":
@@ -2580,7 +2632,10 @@ paths:
         An account has one export, so there is no id to name. `404` only when there is none: never asked for, already deleted, or past its retention and not yet swept (that last one counts as none). A `building` export older than the build limit reads as `failed`. The file itself is at `GET /account/export/file`.
       operationId: getAccountExport
       security:
-        - bearerAuth: []
+        - bearerAuth:
+            - read:Account
+        - personalTokenAuth:
+            - read:Account
         - cookieAuth: []
       responses:
         "200":
@@ -2606,6 +2661,8 @@ paths:
               $ref: "#/components/headers/EntityTag"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "429":
@@ -2615,6 +2672,9 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
       x-module: account
+      x-error-codes:
+        "403":
+          - FORBIDDEN
   /account/export/file:
     get:
       tags:
@@ -3068,7 +3128,10 @@ paths:
         no longer.
       operationId: listAccountConsultations
       security:
-        - bearerAuth: []
+        - bearerAuth:
+            - read:Account
+        - personalTokenAuth:
+            - read:Account
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/PageParam"
@@ -3097,6 +3160,8 @@ paths:
               $ref: "#/components/headers/EntityTag"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/ValidationError"
         "429":
@@ -3106,6 +3171,9 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
       x-module: audit-logs
+      x-error-codes:
+        "403":
+          - FORBIDDEN
   /locales:
     x-versioned:
       - post
