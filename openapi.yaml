@@ -343,6 +343,8 @@ paths:
             - read:Note
         - apiKeyAuth:
             - read:Note
+        - personalTokenAuth:
+            - read:Note
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/PageParam"
@@ -420,6 +422,8 @@ paths:
             - create:Note
         - apiKeyAuth:
             - create:Note
+        - personalTokenAuth:
+            - create:Note
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdempotencyKeyHeader"
@@ -491,6 +495,8 @@ paths:
             - read:Note
         - apiKeyAuth:
             - read:Note
+        - personalTokenAuth:
+            - read:Note
         - cookieAuth: []
       requestBody:
         required: true
@@ -558,6 +564,7 @@ paths:
         - {}
         - bearerAuth: []
         - apiKeyAuth: []
+        - personalTokenAuth: []
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -606,6 +613,8 @@ paths:
         - bearerAuth:
             - update:Note
         - apiKeyAuth:
+            - update:Note
+        - personalTokenAuth:
             - update:Note
         - cookieAuth: []
       parameters:
@@ -674,6 +683,8 @@ paths:
         - bearerAuth:
             - update:Note
         - apiKeyAuth:
+            - update:Note
+        - personalTokenAuth:
             - update:Note
         - cookieAuth: []
       parameters:
@@ -748,6 +759,8 @@ paths:
             - delete:Note
         - apiKeyAuth:
             - delete:Note
+        - personalTokenAuth:
+            - delete:Note
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -795,6 +808,8 @@ paths:
         - bearerAuth:
             - update:Note
         - apiKeyAuth:
+            - update:Note
+        - personalTokenAuth:
             - update:Note
         - cookieAuth: []
       parameters:
@@ -860,6 +875,8 @@ paths:
             - update:Note
         - apiKeyAuth:
             - update:Note
+        - personalTokenAuth:
+            - update:Note
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -924,6 +941,8 @@ paths:
             - update:Note
         - apiKeyAuth:
             - update:Note
+        - personalTokenAuth:
+            - update:Note
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -979,6 +998,8 @@ paths:
         - bearerAuth:
             - update:Note
         - apiKeyAuth:
+            - update:Note
+        - personalTokenAuth:
             - update:Note
         - cookieAuth: []
       parameters:
@@ -1042,11 +1063,15 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
-      description: "A session credential: an access JWT (`jwt` mode), an opaque `ses_…` session id (`cookie` mode, for a client that asked for `transport: bearer`), or an `sk_…` API key (see `apiKeyAuth`). In `cookie` mode the `__Host-session` cookie authenticates the same routes without a header (see `cookieAuth`)."
+      description: "A session credential: an access JWT (`jwt` mode), an opaque `ses_…` session id (`cookie` mode, for a client that asked for `transport: bearer`), or an `sk_…` API key (see `apiKeyAuth`) or a `pat_…` personal token (see `personalTokenAuth`). In `cookie` mode the `__Host-session` cookie authenticates the same routes without a header (see `cookieAuth`)."
     apiKeyAuth:
       type: http
       scheme: bearer
       description: An opaque `sk_...` machine-to-machine credential, minted via `POST /api-keys`.
+    personalTokenAuth:
+      type: http
+      scheme: bearer
+      description: An opaque `pat_...` personal token, made by a person in their own account. It acts as that person, holding at most the rules it was made with and at most what the person holds at the moment of each call; it never counts as a fresh login.
     cookieAuth:
       type: apiKey
       in: cookie
