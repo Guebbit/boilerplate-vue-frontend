@@ -59,6 +59,7 @@ const EXPORT_DOCUMENT = contractBody(schemas.DownloadAccountExportResponse, {
     sessions: [],
     signInMethods: { providers: [], twoFactor: [] },
     apiKeys: [],
+    personalTokens: [],
     roles: [],
     notes: []
 });

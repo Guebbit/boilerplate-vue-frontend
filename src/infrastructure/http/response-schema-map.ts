@@ -68,12 +68,14 @@ export interface ResponseSchemaRoute {
  * `audit-logs`' shop-scoped trail (`GET /audit`: `observability`'s `use-audit-trail` reads it) and the
  * person's own consultations (`GET /account/consultations`: `observability`'s `use-consultations`;
  * no module's own `<module>/response-schemas.ts` claims either, so they stay on this shelf) and `sitemap`'s XML
- * files (read by search engines, never by this app's own client). A row here moves
+ * files (read by search engines, never by this app's own client) and `personal-tokens`' account and staff
+ * routes (no screen calls them yet). A row here moves
  * out the day some module's own file starts claiming it.
  */
 const UNCLAIMED_BACKEND_MODULES: ReadonlySet<string> = new Set([
     'antibot',
     'audit-logs',
+    'personal-tokens',
     'sitemap'
 ]);
 
