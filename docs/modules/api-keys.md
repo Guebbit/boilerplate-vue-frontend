@@ -31,10 +31,13 @@ no detail page either, since a key's fields all fit a list row.
 shared [reauth prompt](./account.md) opens before the mint goes through; the form requires an
 expiry (in the future and at most one year ahead, the bounds the server enforces), because a key that never
 expires never gets rotated. The server also revokes a person's keys in three cases, which show up
-here as `Revoked` rows: they log out everywhere, they reset their password, or they report an email
-change as not theirs. A key does not follow its owner otherwise: a demotion, a lost authenticator app,
-a deletion request or an erasure leave it working (a ban suspends it), and the key managers are mailed
-to replace it.
+here as `Revoked` rows, and the key managers are mailed: they log out everywhere, they reset their
+password, or they report an email change as not theirs. A key does not follow its owner otherwise:
+a demotion, a deletion request, a staff removal or an erasure leave it working (a ban suspends it),
+and the key managers are mailed to replace it; a demotion mails only for keys holding a rule the
+owner lost. Losing an authenticator app mails no key manager and changes nothing (the owner gets
+the two-factor mail). The one exception is an erasure of a banned owner: their live keys are
+revoked with it.
 
 **The revoke question says what a revoke leaves running, and links to what the key did.** Revoking
 takes the key's access away and nothing else: a webhook it created keeps running, because it belongs
