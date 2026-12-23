@@ -148,7 +148,7 @@ export interface CaseMetrics {
 ## Baseline and ratchet
 
 - `lighthouse-baseline.json` (repo root, beside `mutation-baseline.json`) holds the medians per case and the machine they were taken on. It is created by the first update, not committed empty.
-- It is **the CI image's**. The nightly uploads the proposed baseline as the `lighthouse-baseline` artifact (the nightly has no write access); `npm run test:lighthouse:pull` brings it home, and `npm run test:lighthouse:baseline` ratchets it. A local run prints the deltas, but its timings are not compared (the benchmark warning says why).
+- It is **the CI image's**. The nightly uploads the proposed baseline as the `lighthouse-baseline` artifact, and core's own run as `lighthouse-baseline-core` (the nightly has no write access); `npm run test:lighthouse:pull` brings it home (`-- --core` for core's, from a `core` checkout), and `npm run test:lighthouse:baseline` ratchets it. A local run prints the deltas, but its timings are not compared (the benchmark warning says why).
 - The ratchet only rises: a metric is recorded when it improves, a new case is recorded at what it first measures, and a case no file declares any more is dropped. Raising a number is a person's commit with a reason, the same rule as the mutation baseline.
 - This is the answer to "a fork inherits our thresholds": timing never gates, so a fork inherits a report, not a verdict.
 - The first baseline comes from a dispatch of the nightly with `mode: measure` after the code is pushed (it needs a GitHub run).

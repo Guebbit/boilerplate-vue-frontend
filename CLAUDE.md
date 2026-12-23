@@ -130,8 +130,8 @@ can offer a sibling. See `docs/understand/strategic-ddd.md` §5.
 - **Stage.** With `Stage: pre-release` at the top of this file: no deprecations, bridges, aliases or
   compatibility layers; replace directly, and remove old compatibility code you touch. Without it, a
   breaking change asks the user whether to keep the old version, and how.
-- **Tiers and updates.** empty, core and the shop are branches today and become three linked repos,
-  each a fork of the one below.
+- **Tiers and updates.** empty and core are branches of this repo and the shop is its own repo; each is
+  a fork of the one below.
   - A change to shared code (kernel, infrastructure, `shared/`, docs) is built on the lowest tier
     that has it and merged up to core; the shop pulls it from core like any fork.
   - Module work stays on its own tier.

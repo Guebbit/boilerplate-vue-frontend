@@ -234,4 +234,36 @@ describe('useTour', () => {
         await expect(tour.startTour('nonsense')).resolves.toBe(false);
         wrapper.unmount();
     });
+
+    it('leaves no timer, and frees the way for the next tour, when its screen goes before any anchor shows', async () => {
+        vi.useFakeTimers();
+        try {
+            const host = defineComponent({ setup: () => useTour(), render: () => h('div') });
+            const gone = mount(host, { attachTo: document.body, global: { plugins: [i18n] } });
+            const pending = gone.vm.startTour('welcome');
+            expect(vi.getTimerCount()).toBe(1);
+
+            gone.unmount();
+
+            expect(vi.getTimerCount()).toBe(0);
+            await expect(pending).resolves.toBe(false);
+
+            const wrapper = mountTour();
+            await expect(wrapper.vm.startTour('welcome')).resolves.toBe(true);
+            await closeWithEscape();
+            wrapper.unmount();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('opens nothing when its screen goes while driver.js is still loading', async () => {
+        const wrapper = mountTour();
+        const pending = wrapper.vm.startTour('welcome');
+
+        wrapper.unmount();
+
+        await expect(pending).resolves.toBe(false);
+        expect(document.querySelector('.driver-popover')).toBeNull();
+    });
 });

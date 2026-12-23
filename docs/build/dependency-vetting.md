@@ -18,7 +18,7 @@ Open source first. In this order:
     - released in the last ~12 months,
     - issues answered,
     - typed (or has `@types/*`),
-    - a usable licence,
+    - a usable licence ([the licence report](./dependency-audit.md#licence-report) lists what needs a look),
     - a sane dependency tree.
 3. **Only then write it ourselves**, and say why in one line.
 

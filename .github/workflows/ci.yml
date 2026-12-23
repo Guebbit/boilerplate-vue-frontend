@@ -15,6 +15,10 @@ name: CI
 #   - correctness     typecheck, build, test-unit, test-e2e
 #   - supply chain    audit — report-only: it is not in the `ci` job's `needs:`; the same audit
 #                     also runs weekly in audit.yml, which opens an issue when it goes red
+#                     licences — the licence report: report-only, it lists what needs a person's look and
+#                     never fails a build
+#                     dependency-review — on a pull request, refuses a newly added package with a known
+#                     high vulnerability
 #   - publishing      publish-image — where `vars.PUBLISH_IMAGE` is `true` (the shop's repositories only), pushes the
 #                     image once `ci` is green; off until a registry is set, and not in the `ci` job's
 #                     `needs:`
@@ -276,6 +280,52 @@ jobs:
 
             - name: Audit production dependencies
               run: npm audit --omit=dev --audit-level=moderate
+
+    licences:
+        # The packages whose licence needs a person's look, what we ship first, in the job summary. It never
+        # fails a build over a licence (`scripts/ci/licence-check.ts` exits 0 with findings), so it is NOT in the
+        # `ci` gate's `needs:`. What is allowed, corrected or excepted: `.github/licence-allow.yml`.
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            contents: read
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Setup Node and install
+              uses: ./.github/actions/setup-node-and-install
+              with:
+                  ignore-scripts: 'true' # the script reads package-lock.json; no tool here needs a built binary
+
+            - name: Report the licences to review
+              run: npx tsx scripts/ci/licence-check.ts >> "$GITHUB_STEP_SUMMARY"
+
+    dependency-review:
+        # On a pull request only: refuses a package the PR ADDS (or moves to a new version) that has a known high
+        # vulnerability. It judges the change, so an old advisory cannot block an unrelated PR, and it is in the
+        # `ci` gate's `needs:` (auto-merge looks at `ci`). `audit` above reports what is already here.
+        # `fail-on-scopes`: the default is runtime only, which would let a vulnerable dev tool pass.
+        # Licences are not judged here (`license-check: false`): `licences` above does that, report-only.
+        if: github.event_name == 'pull_request'
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            contents: read
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Review the dependencies the pull request adds
+              uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+              with:
+                  fail-on-severity: high
+                  fail-on-scopes: runtime, development
+                  license-check: false
 
     typecheck:
         # `vue-tsc` — types across .ts and .vue alike. `build` below repeats it as part of its
@@ -544,6 +594,7 @@ jobs:
               uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
               with:
                   node-version-file: .nvmrc
+                  check-latest: true
                   cache: npm
                   cache-dependency-path: package-lock.json
 
@@ -671,7 +722,8 @@ jobs:
             - test-e2e
             - test-e2e-live
             - check
-            # `audit` is deliberately excluded — see its own comment above.
+            - dependency-review
+            # `audit` and `licences` are deliberately excluded — see their own comments above.
         runs-on: ubuntu-latest
         timeout-minutes: 5
         permissions:

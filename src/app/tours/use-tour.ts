@@ -5,6 +5,7 @@
  * closes — finished, skipped or dismissed with Esc all count. driver.js and its stylesheet load
  * on first use, so they never join the boot bundle. See `docs/understand/tours.md`.
  */
+import { onScopeDispose } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { DriveStep } from 'driver.js';
 import { hasSeenTour, markTourSeen, tourSeenKey } from '@/infrastructure/tour-seen.ts';
@@ -73,6 +74,28 @@ export const useTour = () => {
         tourSeenKey(session.viewer?.id, tourId, TOURS[tourId].version);
 
     /**
+     * Set when the owning scope is disposed: a late driver.js import must not open a tour on a
+     * screen that is gone.
+     */
+    let disposed = false;
+
+    /**
+     * Ends the anchor wait of the request in flight, if any, with no steps.
+     */
+    let stopWaiting: (() => void) | undefined;
+
+    /**
+     * The placeholder this instance holds in `active` while it waits, so a dispose releases only its own.
+     */
+    let held: typeof active;
+
+    onScopeDispose(() => {
+        disposed = true;
+        stopWaiting?.();
+        if (active === held) active = undefined;
+    });
+
+    /**
      * Whether this browser already showed the current account this version of the tour.
      *
      * @param tourId - A catalogue id.
@@ -93,25 +116,32 @@ export const useTour = () => {
 
     /**
      * Resolves with the tour's visible steps once at least one anchor is on screen, or with none
-     * after {@link ANCHOR_WAIT_MS}. A screen's anchors arrive a moment after its route does (the
-     * session restores, the cart loads), so asking once at navigation time would find nothing.
+     * after {@link ANCHOR_WAIT_MS}, or at once when the screen goes away. A screen's anchors arrive
+     * a moment after its route does (the session restores, the cart loads), so asking once at
+     * navigation time would find nothing.
      *
      * @param tourId - A catalogue id.
      */
     const whenAnchored = (tourId: string): Promise<DriveStep[]> =>
         new Promise((resolve) => {
             const startedAt = Date.now();
+            let timer: ReturnType<typeof setTimeout> | undefined;
+            stopWaiting = () => {
+                clearTimeout(timer);
+                resolve([]);
+            };
             const look = () => {
                 const steps = driveSteps(tourId);
                 if (steps.length > 0 || Date.now() - startedAt >= ANCHOR_WAIT_MS) resolve(steps);
-                else setTimeout(look, ANCHOR_POLL_MS);
+                else timer = setTimeout(look, ANCHOR_POLL_MS);
             };
             look();
         });
 
     /**
      * Shows a tour. Resolves `false`, and shows nothing, when tours are off, the id is unknown,
-     * another tour is open or no step ever gets an anchor on this screen.
+     * another tour is open, no step ever gets an anchor on this screen or the screen goes away
+     * during the wait or the driver.js import.
      *
      * @param tourId - A catalogue id.
      * @returns Whether a tour opened.
@@ -120,7 +150,8 @@ export const useTour = () => {
         if (!readToursEnabled() || !isKnownTour(tourId) || active?.isActive())
             return Promise.resolve(false);
         // Held while waiting for anchors, so a second request in the same tick is dropped.
-        active = { isActive: () => true };
+        held = { isActive: () => true };
+        active = held;
 
         const seenKey = seenKeyOf(tourId);
 
@@ -133,8 +164,8 @@ export const useTour = () => {
                       )
             )
             .then((loaded) => {
-                if (!loaded) {
-                    active = undefined;
+                if (!loaded || disposed) {
+                    if (active === held) active = undefined;
                     return false;
                 }
                 // Recorded on open, not on close: a reload mid-tour must not bring it straight back.

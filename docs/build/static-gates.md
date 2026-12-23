@@ -22,15 +22,15 @@ flowchart LR
     A[check:contracts] --> B[check:pairing] --> C[check:docs-links] --> D[check:architecture] --> E[check:workflows] --> F[check:expiry] --> G[check:unpushed]
 ```
 
-| Script               | Catches                                                                                                       |
-| -------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `check:contracts`    | The module registry or the shared rules out of date with their sources                                        |
-| `check:pairing`      | The shared contract files differing from the paired backend's                                                 |
-| `check:docs-links`   | A docs page citing a file path that no longer exists                                                          |
-| `check:architecture` | An import the module boundaries forbid ([dependency-cruiser](https://github.com/sverweij/dependency-cruiser)) |
-| `check:workflows`    | A workflow or action that is valid YAML but not a valid workflow, read with GitHub's own parser               |
-| `check:expiry`       | A "known until" or "Review by" date that is near or past                                                      |
-| `check:unpushed`     | Warns, never fails, when a commit has waited more than a day for a push                                       |
+| Script               | Catches                                                                                                                                                |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `check:contracts`    | The module registry or the shared rules out of date with their sources                                                                                 |
+| `check:pairing`      | The shared contract files differing from the paired backend's                                                                                          |
+| `check:docs-links`   | A docs page citing a file path that no longer exists                                                                                                   |
+| `check:architecture` | An import the module boundaries forbid ([dependency-cruiser](https://github.com/sverweij/dependency-cruiser))                                          |
+| `check:workflows`    | A workflow or action that is valid YAML but not a valid workflow, read with GitHub's own parser; a grouped Dependabot entry that sets `commit-message` |
+| `check:expiry`       | A "known until" or "Review by" date that is near or past                                                                                               |
+| `check:unpushed`     | Warns, never fails, when a commit has waited more than a day for a push                                                                                |
 
 From `package.json`:
 

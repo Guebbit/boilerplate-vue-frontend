@@ -2,7 +2,8 @@ version: 2
 
 # One weekly PR for the infrastructure: Docker and GitHub Actions, on the same day as npm (Tuesday, 07:35 UTC,
 # half an hour after the backend's, so the pair's pull requests do not start together). The entries below name
-# the group and take every dependency (`patterns`); their own `commit-message` and `cooldown` stay.
+# the group and take every dependency (`patterns`); their own `cooldown` stays. `commit-message` is the
+# group's alone: GitHub rejects the whole file when a grouped entry sets it, and so does `check:workflows`.
 # https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file#multi-ecosystem-groups
 multi-ecosystem-groups:
     infrastructure:
@@ -11,6 +12,10 @@ multi-ecosystem-groups:
             day: tuesday
             time: '07:35'
             timezone: Etc/UTC
+        # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
+        commit-message:
+            prefix: build
+            include: scope
 
 updates:
     # Empty (`main`) and core (`core`) share this repository and the shop has its own. Dependabot reads the
@@ -78,10 +83,6 @@ updates:
           - /.github/actions/*
       multi-ecosystem-group: infrastructure
       patterns: ['*']
-      # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
-      commit-message:
-          prefix: build
-          include: scope
       cooldown:
           default-days: 7
 
@@ -90,9 +91,5 @@ updates:
       directory: /docker
       multi-ecosystem-group: infrastructure
       patterns: ['*']
-      # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
-      commit-message:
-          prefix: build
-          include: scope
       cooldown:
           default-days: 7
