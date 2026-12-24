@@ -55,8 +55,8 @@ no GitHub Release. `release.yml` and the
 - It needs the registry settings: the variable `IMAGE_REGISTRY` (host and namespace), the variable
   `IMAGE_REGISTRY_USER` and the secret `IMAGE_REGISTRY_TOKEN`. With `IMAGE_REGISTRY` unset the job is skipped, not failed.
 - A scan of the pushed digest is report only; it never holds a merge back.
-- Every Friday `image-scan.yml` re-scans the digest each moving `<branch>` tag points at, one cell per tier. A
-  missing tag, a login error or a fixable High finding turns that cell red and opens the tracking issue.
+- Every Friday `image-scan.yml` re-scans the digest the moving `latest` tag points at. A
+  missing tag, a login error or a fixable High finding turns that job red and opens the tracking issue.
 
 ## When `scan` is red
 

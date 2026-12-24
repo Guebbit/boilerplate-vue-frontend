@@ -36,7 +36,7 @@ export default {
                       },
                       { text: 'Mint one, with a curl line to try it', route: 'ApiKeyCreate' },
                       {
-                          text: 'A key never exceeds its maker, is fixed once created, and ends on log-out everywhere, a reset or an undone email change; four mails',
+                          text: 'A new key gets only rules its maker holds, kept after a demotion or departure; ends on log-out everywhere, a reset or an undone email change; four mails',
                           serverOnly: true
                       }
                   ]
