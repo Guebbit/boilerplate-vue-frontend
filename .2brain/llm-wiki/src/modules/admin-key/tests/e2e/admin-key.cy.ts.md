@@ -1,34 +1,35 @@
 ---
 source: src/modules/admin-key/tests/e2e/admin-key.cy.ts
-source_sha256: 775d552c6234ce9700b8637adc2dc8ff9acd20b0cccca99a9fb6971868de1df6
+source_sha256: 7907654c59d32085fba5c166fd11d8715845eec9558531eb38fe2a9cdea479cb
 context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
-generated_at: 2026-12-15T05:21:10.119413+00:00
+generated_at: 2026-12-24T23:20:40.237807+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/admin-key/tests/e2e/admin-key.cy.ts
 
 ## Purpose
-Cypress end-to-end spec for the admin-key sign-in flow, run against the real app. According to its header comment, this is the one sign-in this test tier has. A key published by the backend is typed into the key screen and opens the signed-in shell. A key the backend doesn't know is refused on the key screen, and nothing is kept.
+Cypress end-to-end spec for the admin-key sign-in flow, run against the real app. It covers the one real sign-in in this test tier: typing the key the backend published into the key screen opens the signed-in shell, while an unknown key is refused on the key screen and nothing is stored.
 
 ## Key elements
-The file has one `describe('Admin key')` block. Its `beforeEach` runs `cy.visit('/en')` and then `cy.restore()`. It contains five tests:
-
-- **Sign in with the published key**: `cy.loginAs('admin')` shows `[data-test=user-menu]`. Visiting `/en/notes` then shows `#notes-list-page`.
-- **Sign in without the form**: `cy.loginAsFast('admin')`, described as "as the sweeps do". It then checks that `/en/notes` loads.
-- **Wrong key**: on `/en/login`, it types `not-the-key` into `[data-test=admin-key-input] input` and submits the form. It then asserts:
+- `describe('Admin key')`: the suite. Its `beforeEach` visits `/en` and then calls `cy.restore()`.
+- **Sign in with the published key**: `cy.loginAs('admin')` signs in through the form. The test then expects `[data-test=user-menu]` to exist and `/en/notes` to render `#notes-list-page`.
+- **Sign in without the form**: `cy.loginAsFast('admin')` is described as "as the sweeps do". The test then expects the notes list page to load.
+- **Wrong key**: the test types `not-the-key` at `/en/login` and submits the form. It expects:
   - `[data-test=admin-key-error]` contains "That key is not right".
-  - The input keeps its value and has focus.
-  - `#admin-key-page` is still shown.
-  - `[data-test=user-menu]` does not exist.
-  - `sessionStorage['app:admin-key']` is `null`.
-- **Guest redirect**: a guest visiting `/en/notes` ends up on a URL containing `/login`. The test gets the key with `cy.adminKeyOf('admin')` and types it with `log: false`. After submitting, it expects `/en/notes` and `#notes-list-page`.
-- **Forgets the key**: after `loginAs('admin')` and `cy.logout()`, visiting `/en/notes` redirects to `/login`.
+  - The input keeps its value and keeps focus.
+  - `#admin-key-page` is still shown and there is no user menu.
+  - `sessionStorage` `app:admin-key` is `null`.
+- **Guest redirect**: a guest visiting `/en/notes` lands on a URL containing `/login`. The test gets the key with `cy.adminKeyOf('admin')`, types it with `log: false` and submits. It then expects to return to `/en/notes`.
+- **Sign out**: the test opens `[data-test=user-menu]` and clicks `[data-test=logout]`. It expects the URL to include `/en/login`, `sessionStorage` `app:admin-key` to be `null`, and the user menu to be gone.
+- **Forgotten key**: after `cy.loginAs('admin')` and `cy.logout()`, a visit to `/en/notes` redirects to `/login`.
 
 ## Relationships
-The graph lists no neighbors, so this file has no tracked dependencies on other files. It calls custom Cypress commands (`restore`, `loginAs`, `loginAsFast`, `adminKeyOf`, `logout`) whose definitions are not visible here. It also depends on app routes and DOM hooks: `/en`, `/en/login`, `/en/notes`, `data-test` attributes, and the `#notes-list-page` and `#admin-key-page` ids.
+No graph neighbors, and the file imports nothing. It is a standalone spec that drives the running app through the browser, using app selectors such as `[data-test=admin-key-input]`, `#admin-key-page` and `#notes-list-page`.
 
 ## Notes
-- The key is read from `sessionStorage` under `app:admin-key`. The last test is titled "forgets the key once the tab drops it".
+- The spec calls the Cypress commands `cy.restore`, `cy.loginAs`, `cy.loginAsFast`, `cy.adminKeyOf` and `cy.logout`. None of them is defined in this file.
+- The key is stored in `sessionStorage` under `app:admin-key`. The tests assert it is cleared on a wrong key and on logout.
 - The key is typed with `{ log: false }` so it stays out of the Cypress command log.
-- Tests use the locale-prefixed `/en` routes.
+- All routes use the `/en` locale prefix.
+- The last test is titled "forgets the key once the tab drops it", but it simulates this by calling `cy.logout()`. It does not close a tab.

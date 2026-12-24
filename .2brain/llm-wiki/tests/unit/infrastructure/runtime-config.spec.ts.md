@@ -1,30 +1,30 @@
 ---
 source: tests/unit/infrastructure/runtime-config.spec.ts
-generated_at: 2026-12-19T04:42:25.102068+00:00
+generated_at: 2026-12-24T23:30:11.299046+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/runtime-config.spec.ts
 
 ## Purpose
-Vitest unit tests for `runtimeValue` and `readToursEnabled` from `src/infrastructure/runtime-config.ts`. They pin down how the app reads container-injected runtime settings from `globalThis.__APP_CONFIG` (the object `config.js` sets).
+Vitest unit tests for `runtimeValue` and `readToursEnabled` from `src/infrastructure/runtime-config.ts`. They check how the app reads values from the runtime `config.js` that a container injects as `globalThis.__APP_CONFIG`.
 
 ## Key elements
-- **`afterEach` cleanup** — deletes `globalThis.__APP_CONFIG` after every test, so tests don't leak state into each other.
-- **`describe('runtimeValue')`** — covers these cases:
-  - Returns `undefined` when `config.js` never loaded (dev, unit tests, vite preview).
-  - Returns the value the container set, such as `API_URL`.
+- **`afterEach` cleanup**: deletes `globalThis.__APP_CONFIG` after every test so tests don't leak state.
+- **`describe('runtimeValue')`**:
+  - Returns `undefined` when `__APP_CONFIG` was never set (dev, unit tests, vite preview).
+  - Returns the value the container set, e.g. `API_URL`.
   - Trims surrounding whitespace, so `'  My Shop  '` becomes `'My Shop'`.
-  - Treats a blank or whitespace-only string as unset, so it never produces an empty override.
-  - Returns `undefined` for a key that wasn't set, even when other keys are present.
-- **`describe('readToursEnabled')`** — covers these cases:
+  - Treats a blank or whitespace-only string as unset (`undefined`), never as an empty override.
+  - Returns `undefined` for a key that isn't set, even when other keys are present.
+- **`describe('readToursEnabled')`**:
   - Returns `true` by default.
-  - Returns `false` when `TOURS_ENABLED` is `'false'`.
-  - Returns `true` for any other value, such as `'true'`.
+  - Returns `false` only when `TOURS_ENABLED` is `'false'`.
+  - Stays `true` for any other value, such as `'true'`.
 
 ## Relationships
-The graph lists no neighbors for this file. It imports `runtimeValue` and `readToursEnabled` from `src/infrastructure/runtime-config.ts` (the module under test, via the `@/` alias) and nothing else from the project.
+The dependency graph lists no neighbors for this file. The only module it exercises is `src/infrastructure/runtime-config.ts`, which it imports (via the `@/` alias) for `readToursEnabled` and `runtimeValue`.
 
 ## Notes
-- Tests set config by casting `globalThis` to `{ __APP_CONFIG?: object }` and assigning directly. They don't go through any loader.
-- Only the exact string `'false'` disables tours in the cases tested. The test name "any other value" is backed by just one example, `'true'`.
+- Tests set config by assigning `__APP_CONFIG` directly on `globalThis` with a cast. They don't load a real `config.js`.
+- The tests only cover `'false'` as the off value for tours. They don't test casing variants.

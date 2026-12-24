@@ -1,26 +1,22 @@
 ---
 source: tests/unit/ui/field-error.spec.ts
-generated_at: 2026-12-19T04:48:33.482674+00:00
+generated_at: 2026-12-24T23:33:13.554185+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/field-error.spec.ts
 
 ## Purpose
-Vitest unit tests for `fieldErrorProps`, the helper in `src/ui/vuetify/field-error.ts` that produces the binding for a field's error state. The tests pin down one rule: `aria-invalid` must follow the error messages exactly. It is present when there is a message and absent when there is none. Screen readers announce `aria-invalid`, and the toolkit's `revealErrors()` focuses on it.
+Vitest unit tests for `fieldErrorProps`, the helper in `src/ui/vuetify/field-error.ts` (imported as `@/ui/vuetify/field-error.ts`) that builds a single binding for a field's error state. The tests ensure `aria-invalid` tracks the error messages exactly: present when there is a message, absent when there isn't. A screen reader announces this attribute, and the toolkit's `revealErrors()` focuses on it.
 
 ## Key elements
-- `describe('fieldErrorProps')`: the single test suite, with two cases.
-- **"marks the field invalid while there is a message"**:
-  - `fieldErrorProps(['Required'])` equals `{ 'error-messages': ['Required'], 'aria-invalid': 'true' }`.
-  - A plain string input (`'Required'`) also yields `aria-invalid` of `'true'`.
-- **"leaves the field unmarked when the list is empty or absent"**:
-  - `fieldErrorProps([])` gives an `aria-invalid` of `undefined`.
-  - `fieldErrorProps(undefined)` equals `{ 'error-messages': [], 'aria-invalid': undefined }`. So an absent input is normalized to an empty `error-messages` array.
+- **`fieldErrorProps` tests** (`describe` block) with two cases:
+  - **Marks invalid with a message:** `fieldErrorProps(['Required'])` returns `{ 'error-messages': ['Required'], 'aria-invalid': 'true' }`. A plain string (`'Required'`) also yields `aria-invalid === 'true'`.
+  - **Leaves unmarked when empty or absent:** `fieldErrorProps([])` gives an `undefined` `aria-invalid`. `fieldErrorProps(undefined)` returns `{ 'error-messages': [], 'aria-invalid': undefined }`.
 
 ## Relationships
-It has no graph neighbors. It imports `fieldErrorProps` from `@/ui/vuetify/field-error.ts` (the `@` alias), which is the only module under test.
+- No graph neighbors. The file imports only `fieldErrorProps` (the unit under test) from the `@/ui/vuetify/field-error.ts` module, plus `describe`, `expect` and `it` from `vitest`.
 
 ## Notes
-- `aria-invalid` is the string `'true'`, not a boolean. When there are no messages it is `undefined`, so the key is present with an undefined value in the `undefined` case and not the string `'false'`.
-- The function accepts either a string or an array of strings, as well as `undefined`.
+- `aria-invalid` is the string `'true'`, not a boolean. When there are no messages, the key is still present but set to `undefined`. The `undefined` input case uses `toEqual`, which treats an `undefined` property as equal to a missing one.
+- A string input is accepted alongside arrays. The output is only asserted for `aria-invalid` in that case, so how the string is normalized in `error-messages` is not covered.

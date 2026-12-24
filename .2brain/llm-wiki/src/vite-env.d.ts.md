@@ -1,30 +1,33 @@
 ---
 source: src/vite-env.d.ts
-source_sha256: 332beee72f8e86ac5c78a8bda15dac984d4711748ef44dc99948dfffc30a0bd1
+source_sha256: b7e21e03c6c08a1a98a00a13a81e016d3781888b1d1e793b3d6d97837104292a
 context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
-generated_at: 2026-12-14T08:37:28.814748+00:00
+generated_at: 2026-12-24T23:22:00.541161+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/vite-env.d.ts
 
 ## Purpose
-Ambient TypeScript declarations that type every `import.meta.env.VITE_*` variable the app reads. It turns on strict mode for Vite's env typing, so reading an undeclared `VITE_*` key is a compile error instead of an implicit `any`.
+Ambient TypeScript declarations that give every `import.meta.env.VITE_*` variable the app reads a type. It also turns on Vite's strict env typing, so reading an undeclared `VITE_*` key is a compile error instead of an implicit `any`.
 
 ## Key elements
-- **`ViteTypeOptions`**: declares `strictImportMetaEnv: unknown`. This switches off Vite's `Record<string, any>` fallback for undeclared keys.
-- **`ImportMetaEnv`**: extends Vite's own interface (the module-augmentation pattern) rather than replacing it. Vite still supplies `BASE_URL`, `MODE`, `DEV`, `PROD` and `SSR`. Every declared key is `readonly` and optional `string`. The keys fall into these groups:
-  - API: `VITE_API_URL`, `VITE_API_SSE`, `VITE_AXIOS_TIMEOUT`, `VITE_MAX_UPLOAD_BYTES`
-  - App and locale: `VITE_APP_NAME`, `VITE_APP_LOGO`, `VITE_APP_EMPTY_VALUE`, `VITE_APP_DEFAULT_LOCALE`, `VITE_APP_FALLBACK_LOCALE`, `VITE_LOCALE_APP`, `VITE_I18N_PSEUDO`
+- **`ViteTypeOptions`**: sets `strictImportMetaEnv: unknown`. This switches off Vite's fallback of `Record<string, any>` for undeclared keys.
+- **`ImportMetaEnv`**: extends Vite's built-in interface, using the module-augmentation pattern, and does not replace it. Every key is `readonly` and optional (`?: string`).
+- **Declared keys**, grouped by area:
+  - API and app: `VITE_API_SSE`, `VITE_API_URL`, `VITE_APP_NAME`, `VITE_APP_LOGO`, `VITE_APP_EMPTY_VALUE`, `VITE_AXIOS_TIMEOUT`, `VITE_MAX_UPLOAD_BYTES`
+  - Locale and i18n: `VITE_APP_DEFAULT_LOCALE`, `VITE_APP_FALLBACK_LOCALE`, `VITE_LOCALE_APP`, `VITE_I18N_PSEUDO`
   - Logging: `VITE_APP_LOG_LEVEL`, `VITE_APP_LOG_SCOPES`
-  - Faro: `VITE_FARO_URL`, `VITE_FARO_APP_NAME`, `VITE_FARO_APP_VERSION`, `VITE_FARO_ENVIRONMENT`
+  - Faro: `VITE_FARO_APP_NAME`, `VITE_FARO_APP_VERSION`, `VITE_FARO_ENVIRONMENT`, `VITE_FARO_URL`
   - Umami: `VITE_UMAMI_SRC`, `VITE_UMAMI_WEBSITE_ID`, `VITE_UMAMI_REQUIRE_CONSENT`
-  - Feature and validation flags: `VITE_TOURS_ENABLED`, `VITE_CONTRACT_THROW`, `VITE_VALIDATE_REQUESTS`, `VITE_VALIDATE_RESPONSES`
+  - Flags: `VITE_CONTRACT_THROW`, `VITE_E2E`, `VITE_TOURS_ENABLED`, `VITE_VALIDATE_REQUESTS`, `VITE_VALIDATE_RESPONSES`
 
 ## Relationships
-No graph neighbors. This is a global declaration file with no imports and no dependency-graph connections. The file's comments name `.env-example` as the source of truth for what each variable means and its defaults. This file only states the type.
+The graph shows no dependency neighbors. The file has no imports or exports. TypeScript picks it up globally as ambient declarations.
+
+The file's comments name `.env-example` as the source of truth for what each variable means and its default. This file only states the types.
 
 ## Notes
-- Every key is optional because an unset `.env` entry is `undefined` at runtime. Per the file's comments, existing reads chain a fallback such as `?? '10000'` or `|| 'Guebbit'`.
-- All values are typed `string`, because Vite only supplies strings. Numeric and boolean settings (timeouts, byte limits, flags) must be parsed by the consumer.
-- To add a new `VITE_*` variable, declare it here. Otherwise strict mode rejects the read.
+- **Adding a variable:** add the key here as well as to `.env-example`. Otherwise reading it fails to compile under strict mode.
+- **Values are strings:** Vite only supplies strings, and an unset entry is `undefined` at runtime. Booleans and numbers must be parsed by the caller. According to the file's comments, reads already chain fallbacks such as `?? '10000'` or `|| 'Guebbit'`.
+- **Vite built-ins:** `BASE_URL`, `MODE`, `DEV`, `PROD` and `SSR` still come from Vite's own interface, so they are not redeclared here.

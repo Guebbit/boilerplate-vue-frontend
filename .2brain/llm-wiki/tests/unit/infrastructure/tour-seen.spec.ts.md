@@ -1,32 +1,31 @@
 ---
 source: tests/unit/infrastructure/tour-seen.spec.ts
-generated_at: 2026-12-19T04:42:53.062798+00:00
+generated_at: 2026-12-24T23:30:30.647660+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/tour-seen.spec.ts
 
 ## Purpose
-Vitest unit tests for `src/infrastructure/tour-seen.ts`, which records that a browser has already shown a given tour. The tests cover how keys are built, how they persist in a single `localStorage` record, the cap on stored keys, six-month expiry, and tolerance of damaged data.
+Vitest unit tests for `tour-seen.ts` (imported as `@/infrastructure/tour-seen.ts`), which records that a browser has already shown a given onboarding tour. The tests cover how keys are built, how they are stored in a single `localStorage` record, the cap on stored keys, expiry after six months, and tolerance of damaged data.
 
 ## Key elements
-- `beforeEach` clears `localStorage` so every test starts clean.
-- `tourSeenKey` tests:
+- **`beforeEach`**: clears `localStorage` so every test starts clean.
+- **`tourSeenKey` tests**:
   - The key differs by account, tour and version.
   - A guest (`undefined` account) gets the key `guest:welcome:1`, never an account id.
-- `markTourSeen` / `hasSeenTour` tests:
-  - A marked key is remembered, and other accounts' keys are not.
-  - A bumped version counts as unseen, so the tour shows once more.
-  - Adding keys keeps earlier ones, and marking a key twice does not duplicate it.
-  - Once 45 keys have been marked, the oldest (`a:tour0:1`) is dropped and the newest (`a:tour44:1`) is kept.
-  - A malformed JSON record under the `toursSeen` storage key reads as empty and does not throw. A later `markTourSeen` then works normally.
-  - Structurally invalid records are ignored, via `it.each`. These are an object that is not a record, a record without a time, and a record whose `keys` is not a list.
-  - Expiry is tested with an injected "now" timestamp. A record is still valid at 182 days and gone at 184 days. A new `markTourSeen` at day 100 restarts the clock, so the older key is still seen at day 250.
+- **`markTourSeen` / `hasSeenTour` tests**:
+  - A marked key is remembered, and only that exact key.
+  - Bumping the version makes the tour count as unseen.
+  - Adding a new key keeps earlier ones, and repeating a key doesn't duplicate it.
+  - Marking 45 keys drops the oldest (`tour0`) and keeps the newest (`tour44`). This implies a cap below 45, but the test doesn't state the exact number.
+  - A malformed JSON record under the `toursSeen` storage key reads as empty without throwing, and a later `markTourSeen` works normally.
+  - A parameterized `it.each` shows that a record is ignored if it is not an object with the expected shape. The three cases are an object with no `savedAt`/`keys`, a record with no time, and a record whose `keys` isn't a list.
+  - Expiry: a record is still valid at 182 days and gone at 184 days after its last change. Marking a new key at day 100 restarts the clock, so the older key is still seen at day 250.
 
 ## Relationships
-It has no graph neighbors. It imports only `hasSeenTour`, `markTourSeen` and `tourSeenKey` from the module under test, `src/infrastructure/tour-seen.ts`.
+It imports `hasSeenTour`, `markTourSeen` and `tourSeenKey` from `@/infrastructure/tour-seen.ts`, the only module under test. It has no other graph neighbors.
 
 ## Notes
-- The record lives under the `localStorage` key `toursSeen`. Its shape, as the tests show, is `{ savedAt, keys: string[] }`.
-- `hasSeenTour` and `markTourSeen` take an optional timestamp argument (`hasSeenTour(key, now)`, `markTourSeen(key, now)`), which the tests use to simulate time passing.
-- The exact cap value is not stated. The test only shows that 45 marks push out the first key.
+- `hasSeenTour` and `markTourSeen` take an optional timestamp argument (`now`, in ms) as their last parameter. The tests use it to simulate time passing instead of using fake timers.
+- The storage format is visible from the tests: a `toursSeen` entry shaped like `{ savedAt, keys: string[] }`.

@@ -1,33 +1,34 @@
 ---
 source: tests/unit/infrastructure/utils/sort.spec.ts
-generated_at: 2026-12-19T04:43:59.418988+00:00
+generated_at: 2026-12-24T23:31:43.759563+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/sort.spec.ts
 
 ## Purpose
-Vitest unit tests for the client-side `sort` helpers in `src/infrastructure/utils/sort.ts`. The module is the client half of the `sort` grammar. It converts between the CSV string held in a URL, Vuetify's `{ key, order }[]` sort model, and the API contract's token list. The server half is documented separately, in the backend's sorting reference.
+Vitest unit tests for the client-side `sort` helpers in `src/infrastructure/utils/sort.ts`. They cover the client half of the `sort` grammar, which converts between the CSV held in a URL, Vuetify's `{ key, order }[]` sort model, and the token list allowed by the API contract. The header comment says the server half is documented in a separate backend reference doc, which is outside this repository.
 
 ## Key elements
-- `allowed` — a fixture sort-token table, `{ a: 'price', b: '-price', c: 'title', d: '-title' }`. Each key maps to a wire value.
-- `firstSortOf` — reads the first token of a CSV into `{ key, descending }`.
-  - `-` marks descending, and surrounding whitespace is trimmed.
+- `allowed`: a fixture sort-token table, `{ a: 'price', b: '-price', c: 'title', d: '-title' }`, mapping keys to wire values.
+- `firstSortOf` tests: read the first token of a CSV into `{ key, descending }`.
+  - `-` marks descending.
+  - Whitespace is trimmed.
   - `undefined`, `''`, `'-'` and `',price'` all give `undefined`.
-- `sortToken` — turns `{ key, descending }` back into a token, with a `-` prefix for descending.
-- `sortByFromCsv` — turns a CSV into a one-entry Vuetify array, with `order` as `'asc'` or `'desc'`. Absent input gives `[]`.
-- `csvFromSortBy` — turns a Vuetify sort array back into a token.
-  - An empty array gives `undefined`.
-  - A boolean `order` or a missing `order` also gives `undefined`.
-- `sortTokensOf` — validates a CSV against the `allowed` table. It returns the token list only if every token is in the table.
-  - Any unknown token drops the whole sort, giving `undefined`.
-  - Absent or blank input (`undefined`, `' , '`) also gives `undefined`.
-- `sortFieldsOf` — lists each field once, without the `-` twin (`['price', 'title']`).
+- `sortToken` tests: spell descending as a `-` prefix and ascending as the bare key.
+- "the table model" tests:
+  - `sortByFromCsv` returns one Vuetify entry (`order: 'desc'` or `'asc'`), or `[]` when there is no sort.
+  - `csvFromSortBy` turns a header-click entry back into a token, and an empty list into `undefined`.
+  - A boolean or missing `order` is not read as a direction, so the result is `undefined`.
+- `sortTokensOf` tests:
+  - Return the token list when every token is in the allowed table.
+  - Return `undefined` for the whole sort if any token is unknown, for example `password` or `nope`. The point is not to send what the API would refuse.
+  - Return `undefined` for absent or blank input (`undefined`, `' , '`).
+- `sortFieldsOf` tests: list each field once, without its `-` twin (`['price', 'title']`).
 
 ## Relationships
-It imports only from `src/infrastructure/utils/sort.ts` (the `@/infrastructure/utils/sort.ts` alias), plus `describe`, `it` and `expect` from `vitest`. It has no graph neighbors.
+The file has no graph neighbors. Its only import is the module under test, `src/infrastructure/utils/sort.ts` (imported as `@/infrastructure/utils/sort.ts`), from which it pulls `csvFromSortBy`, `firstSortOf`, `sortByFromCsv`, `sortFieldsOf`, `sortToken` and `sortTokensOf`.
 
 ## Notes
-- `sortTokensOf` is all-or-nothing by design. A sort with any unknown token (for example `password`) is discarded, so the client never sends a value the API would refuse.
-- Only the first token of a CSV is used for the table model, and the Vuetify model holds a single entry.
-- The `describe('the table model')` block covers both `sortByFromCsv` and `csvFromSortBy`.
+- Validation is all-or-nothing: one unknown token drops the entire sort instead of filtering it.
+- Only the first token matters for `firstSortOf`; later tokens in the CSV are ignored.

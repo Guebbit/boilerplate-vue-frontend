@@ -1,59 +1,46 @@
 ---
 source: package.json
-source_sha256: 5cec0ea9677232e60c1ee7bd9904b73e477a91310e959b06923f06c2c1fe323e
+source_sha256: f5f857195fcaf89c774f9f5c240ac51a7d113ac138ba82056ea07313f2ba96b9
 context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
-generated_at: 2026-12-19T04:20:19.504918+00:00
+generated_at: 2026-12-24T23:13:57.686637+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # package.json
 
 ## Purpose
-The npm manifest for `boilerplate-vue-frontend` (v3.0.0, private, ESM, AGPL-3.0-or-later). It declares the Vue 3 + Vuetify frontend's dependencies and the npm scripts for development, building, linting, contract code generation, testing, auditing and docs.
+npm manifest for `boilerplate-vue-frontend` (v3.0.0, private, ESM, AGPL-3.0-or-later). It declares the Vue 3 + Vuetify frontend's dependencies and a large set of npm scripts covering dev, build, linting, contract code generation, auditing, unit/E2E/mutation/Lighthouse testing, docs, and container tooling.
 
 ## Key elements
-- **Dev and build scripts**
-  - `dev`, `preview`: run Vite.
+- **Runtime dependencies**: Vue 3, vue-router, Pinia, vue-i18n, Vuetify, Tailwind CSS 4, TanStack Vue Query, axios, zod, CASL (`@casl/ability`) for permissions, Grafana Faro (observability), mermaid, altcha, zxcvbn-ts, driver.js, lodash-es, and the in-house `@guebbit/js-toolkit` and `@guebbit/vue-toolkit`.
+- **Dev dependencies** (visible portion): ESLint 10 with many plugins (boundaries, vue, unicorn, jsdoc, tailwind, a11y), Prettier, commitlint, husky, lint-staged, Cypress (with axe, grep, real-events), Vitest, jsdom, msw, fast-check, Stryker (mutation), Lighthouse, knip, jscpd, dependency-cruiser, orval, `@asyncapi/modelina`, `tsx`-style TypeScript tooling, `@vitejs/plugin-vue`, and `@tailwindcss/vite`.
+- **Core scripts**:
+  - `dev`, `preview`: Vite dev server and preview.
   - `build`: runs `type-check-only` (`vue-tsc --build --force`) in parallel with `build-only` (`vite build`) via `run-p`.
-  - `build:e2e`: builds to `dist-e2e` with the `VITE_VALIDATE_RESPONSES`, `VITE_VALIDATE_REQUESTS`, `VITE_CONTRACT_THROW` and `VITE_I18N_PSEUDO` flags set.
-  - `backend:demo`: starts a demo backend with `tsx scripts/demo/run-backend.ts`.
-- **Quality gates**
-  - `lint` and `lint:fix`: ESLint with an 8 GB heap and `--max-warnings 0`. `lint:fix` also passes `--prune-suppressions`.
-  - `prettier:check` and `prettier:fix`.
-  - `check:*`: contracts, spec pairing, docs links, architecture (dependency-cruiser on `src`), workflows, expiry and unpushed commits.
-  - `verify:consistency`: runs all the `check:*` scripts in sequence.
-- **Audits**: `audit:*` scripts cover design-manual capture/plan/check, CSS, unused locale keys, shallow-module candidates, unused code (knip), duplicates (jscpd), test-honesty candidates, check-clean and tier-parity.
-- **Tests**
-  - `test:unit` and `test:unit:ci`: Vitest. The CI variant also writes a JSON report.
-  - `test:e2e` and its variants (`serial`, `antibot`, `visual`, `visual:update`, `live`, `dev`): Cypress against a Vite preview server. They use `scripts/e2e/with-ports.ts` and `start-server-and-test`, with `{E2E_APP_PORT}` and `{E2E_BACKEND_PORT}` placeholders.
-  - `test:lighthouse*`: Lighthouse run, baseline update and baseline pull.
-  - `test:mutation*`: Stryker run, diff, baseline check, baseline update and report pull.
-  - `test:report`: reports test results.
-- **Code generation**
-  - `gen:module-registry`.
-  - `gen:api`: runs `orval`, then several post-processing scripts that write generated schema, operation-module, error-code, route-table and upload-type files into `contracts/rest.generated/`.
-  - `gen:asyncapi`, `gen:permission-vocabulary` and `gen:shared-rules`.
-  - `regenerate`: runs all the generators.
-- **Docs**: `docs:dev`, `docs:build` and `docs:preview` use VitePress on `docs`.
-- **Containers**: `compose` uses `${CONTAINER_ENGINE:-podman} compose`. `compose:restart` and `compose:rebuild` build on it.
-- **Aggregates**: `complete` runs lint, prettier check, consistency checks, build, docs build and tests. `complete:fix` is the same with the fixing variants of lint and prettier. `complete:light:fix` swaps the build, docs build and tests for a type-check and unit tests.
-- **Lifecycle hooks**: `postinstall` runs `regenerate`. `prepare` runs `husky`.
-- **Dependencies**: Vue 3, vue-router, pinia, vuetify, vue-i18n, `@tanstack/vue-query`, axios, zod, `@casl/ability`, tailwindcss, mermaid, Grafana Faro, altcha, zxcvbn-ts, driver.js, lodash-es, lucide-vue-next and the `@guebbit` toolkits.
-- **Dev dependencies**: Vite and Vue plugins, ESLint with many plugins, Vitest, Cypress, Stryker, orval, knip, jscpd, dependency-cruiser, Lighthouse, commitlint, husky, lint-staged, msw and fast-check. The listing is cut off partway through the dev dependencies.
+  - `build:e2e`: builds into `dist-e2e` with `VITE_VALIDATE_RESPONSES`, `VITE_VALIDATE_REQUESTS`, `VITE_CONTRACT_THROW`, `VITE_I18N_PSEUDO` and `VITE_E2E` set.
+  - `backend:demo`: runs `scripts/demo/run-backend.ts`.
+- **Quality scripts**: `lint` and `lint:fix` (ESLint with `--max-warnings 0` and an 8 GB heap), `prettier:check` and `prettier:fix`, and `check:*` scripts (contracts, pairing, docs-links, architecture via depcruise, workflows, expiry, unpushed). `verify:consistency` chains all of them.
+- **Audit scripts** (`audit:*`): design manual, CSS, unused locale keys, shallow code, knip, jscpd, test candidates, check-clean.
+- **Test scripts**:
+  - `test` runs `test:unit` (Vitest) and then `test:e2e`.
+  - `test:e2e` builds the E2E bundle, serves it with `vite preview`, and runs `scripts/e2e/run-shards.ts`.
+  - `test:e2e:serial` runs Cypress against the demo backend.
+  - Other E2E variants: `:antibot`, `:visual`, `:visual:update`, `:live`, `:dev`.
+  - Further families: `test:lighthouse*`, `test:mutation*`, `test:report`.
+  - Ports are templated as `{E2E_APP_PORT}` and `{E2E_BACKEND_PORT}`, resolved by `scripts/e2e/with-ports.ts`.
+- **Codegen scripts**:
+  - `gen:module-registry`, `gen:api` (orval plus several post-processing generators writing to `contracts/rest.generated/`), `gen:asyncapi`, `gen:permission-vocabulary`, `gen:shared-rules`.
+  - `regenerate` runs all of them.
+- **Docs and containers**: `docs:dev`, `docs:build` and `docs:preview` use VitePress on `docs`. `compose*` scripts wrap `${CONTAINER_ENGINE:-podman} compose`.
+- **Aggregate scripts**: `complete` and `complete:fix` run the full lint, format, consistency, build, docs and test pipeline. `complete:light:fix` runs a lighter version that skips the build, the docs build and E2E, and ends with unit tests.
+- **Lifecycle hooks**: `postinstall` runs `regenerate`, and `prepare` runs `husky`.
 
 ## Relationships
-No graph neighbors are listed. The scripts reference these paths:
-- `scripts/` holds the `tsx` tooling for contracts, e2e, audit, lighthouse, mutation, CI and docs.
-- `contracts/` receives the generated REST, AsyncAPI and permission-vocabulary outputs.
-- `dist-e2e` and `dist-lighthouse` are build output directories.
-- `docs/` is the VitePress site root.
-- `src/modules/*/tests/e2e` and `tests/e2e/specs` hold the Cypress specs.
+No graph neighbors are listed. The scripts reference files and directories that this page cannot verify: `scripts/**` (tsx tooling), `contracts/` (generated output), `docs/` (VitePress), `src/`, and `tests/e2e/`. They also reference `src/modules/*/tests/e2e/`, `dist-e2e`, and `dist-lighthouse`.
 
 ## Notes
-- `npm install` triggers `postinstall`, which runs `regenerate` and all the generators. The generated contract files therefore depend on the install step.
-- `build` type-checks and builds in parallel, and extra arguments are forwarded to `build-only`.
-- E2E ports are templated as `{E2E_APP_PORT}` and `{E2E_BACKEND_PORT}`, resolved by `scripts/e2e/with-ports.ts`.
-- Spec filtering follows the filename suffixes `*.antibot.cy.ts` and `*.visual.cy.ts`. The default and live e2e runs exclude both, and the serial run excludes only antibot.
-- `test:e2e` runs `scripts/e2e/run-shards.ts` against the preview server alone, with no `backend:demo` start. `test:e2e:serial` starts the demo backend explicitly.
-- `compose` defaults to Podman unless `CONTAINER_ENGINE` is set.
-- Several dependencies are pinned with `~` or exact versions, for example vuetify, driver.js, cypress and lighthouse.
+- `postinstall` runs `npm run regenerate`, so every `npm install` regenerates the contract and registry files. The generators must work for installation to succeed.
+- Default container engine is Podman. Set `CONTAINER_ENGINE` to override it.
+- `--max-warnings 0` makes any ESLint warning fail the lint run.
+- Antibot and visual E2E specs are excluded from the default Cypress spec glob. Each has its own script. Visual runs disable Umami analytics with a dummy `VITE_UMAMI_SRC`.
+- `E2E_SPEC` can override the spec glob in `test:e2e:serial` and `test:e2e:live`.

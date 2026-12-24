@@ -1,37 +1,39 @@
 ---
 source: src/modules/admin-key/tests/session.spec.ts
-source_sha256: 7471dc5c3b234d1bfb8be9eda37778d8ba789c27b7679dfac3cc8a6a5f6d40a0
-context_sha256: f1dcd26038c46187103221c2b8b655c476006c56f429c38a6421d85755838077
-generated_at: 2026-12-19T04:32:38.240390+00:00
+generated_at: 2026-12-24T23:21:03.070203+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/admin-key/tests/session.spec.ts
 
 ## Purpose
-Vitest spec that tests the admin-key session end to end. It uses the real interceptor chain and a real HTTP server (MSW's node interceptor). It checks that the key goes out as the bearer token, that no account call is made, and that a key the server refuses is forgotten.
+Vitest spec that verifies the admin key works as the app's session credential. It runs through the real axios interceptor chain against a real HTTP server (MSW's node interceptor). It checks that the key is sent as the bearer token, that no account call is made, and that a refused key is forgotten.
 
 ## Key elements
-- `API`, `KEY`: the base URL `http://api.test`, and a 64-character hex key (`'ab'` repeated 32 times) standing in for what the visitor types.
-- `arrived` / `accepts`: module-level test state. `arrived` records the path and `Authorization` header of each request the server receives. `accepts` is a switch: when `false`, every request gets a 401 with an `UNAUTHORIZED` error body.
-- `beforeEach`: resets `arrived` and `accepts`, clears `sessionStorage`, installs a fresh Pinia, and registers a catch-all `GET ${API}/*` MSW handler that records requests and answers according to `accepts`.
-- `load()`: calls `vi.resetModules()`, stubs `VITE_API_URL`, and dynamically imports the http plugin, the shell session module and the admin-key session module. It registers `adminKeySession` with `shell.registerSessionCredential`, awaits `installInterceptors()`, and returns the http plugin exports (`orvalMutator`), `shell` and `session`. Each test therefore starts with no key.
-- Test cases in the `the admin key as the session` suite:
-  - A 401 that asks for a step-up (`REAUTH_REQUIRED`) keeps the key. This test calls `adminKeySession.onUnauthorized` directly with a hand-built `AxiosError`, and the call must reject.
-  - A non-401 failure (500 on `/boom`) keeps the key.
-  - After `signInWithKey`, the next request carries `Authorization: Bearer <KEY>`, and the only request that reaches the server is `/notes`.
-  - Before any key is entered, requests carry no `Authorization` header (`null`).
-  - After sign-in, the store reports `isAuth` and `can('create', 'Note')`, and `sessionStorage['app:admin-key']` holds the JSON-encoded key.
-  - A key the server refuses with 401 is forgotten. `isAuth` becomes `false` and the storage entry is removed.
-  - A 401 on a request that already carries a typed `Authorization: Bearer` header does not change `expiredSignal`, so it is not reported as an expired session.
+- `API`, `KEY`: the base URL (`http://api.test`) and a 64-character hex key (`'ab'` repeated 32 times) that stands in for the visitor's typed key.
+- `arrived` / `accepts`: module-level state. `arrived` records each request's path and `Authorization` header. `accepts` makes the MSW handler return 200 (`{ items: [] }`) or 401 (`UNAUTHORIZED`).
+- `beforeEach`: resets the state, clears `sessionStorage`, creates a fresh Pinia, and mounts a catch-all `GET ${API}/*` handler via `server.use`.
+- `load()`: calls `vi.resetModules()` and stubs `VITE_API_URL`. It then dynamically imports the http plugin, the session shell, analytics consent, the admin-key session module and the admin-key routes module. It registers `adminKeySession` with `shell.registerSessionCredential`, runs `installInterceptors()`, and returns everything together, with `routes` set to the routes module's default export.
+- Test cases:
+  - A step-up 401 (`REAUTH_REQUIRED`), passed straight to `adminKeySession.onUnauthorized`, rejects and keeps the key.
+  - A 500 keeps the key.
+  - The key is sent as `Bearer <KEY>`, and only the requested path is hit.
+  - No `Authorization` header is sent before a key is entered.
+  - After `signInWithKey`, `isAuth` is true, `can('create', 'Note')` is true, and the key is stored under `app:admin-key`.
+  - A 401 on a stored key clears `isAuth` and the storage entry, and calls `syncTracker` once.
+  - The `Logout` route's `beforeRouteEnter` guard forgets the key, clears `viewer`, calls `syncTracker`, and returns `{ name: 'Login', params: { locale: 'en' } }`.
+  - A 401 on an explicitly supplied `Authorization` header does not change `expiredSignal`.
 
 ## Relationships
-- `src/modules/admin-key/session.ts` is the module under test. The spec uses `signInWithKey` and `adminKeySession`, including its `onUnauthorized` hook.
-- `tests/support/unit/fixtures.ts` supplies `aProblem`, which builds the problem payload for the step-up test.
-- `tests/support/unit/install-interceptors.ts` supplies `installInterceptors`, which wires the interceptors onto the freshly imported http plugin.
-- `tests/support/unit/msw-server.ts` supplies the shared MSW `server`. Each test adds its handlers to it.
+- `src/modules/admin-key/session.ts`: provides `adminKeySession` (with its `onUnauthorized`) and `signInWithKey`, the code under test.
+- `src/modules/admin-key/routes.ts`: its default export is searched for the `Logout` route, and that route's guard is called directly.
+- `tests/support/unit/fixtures.ts`: `aProblem` builds the 401 problem payload.
+- `tests/support/unit/install-interceptors.ts`: `installInterceptors` wires the real interceptor chain into the freshly loaded http plugin.
+- `tests/support/unit/msw-server.ts`: `server` is the MSW server that the per-test handlers are added to.
+- It also imports `@/infrastructure/http`, `@/infrastructure/session.ts` and `@/infrastructure/analytics-consent.ts` (none of them are graph neighbors).
 
 ## Notes
-- Modules are re-imported for every test, so the session store and interceptors never carry state over between cases.
-- The step-up test calls `onUnauthorized` directly because, through the interceptor chain, the step-up flow handles that 401 first and waits for a prompt. `onUnauthorized` only sees such a 401 when that flow has nothing left to do.
-- The tests use `.then` chains, not `async/await`. Rejection cases throw in the success branch so that an unexpected success fails the test.
+- Modules are re-imported for every case, so each test gets fresh module state and no key.
+- The step-up test calls `onUnauthorized` directly. Through the interceptor chain, the step-up flow handles that 401 first and waits for a prompt. `onUnauthorized` only sees it when that flow has nothing left to do.
+- The `Logout` guard is called with `this` as `undefined`, as the router does, and with `START_LOCATION` plus a `locale` param.
+- The last test passes the `Authorization` header explicitly. It has no stored key.

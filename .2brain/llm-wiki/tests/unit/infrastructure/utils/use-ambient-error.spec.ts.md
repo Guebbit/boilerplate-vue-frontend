@@ -1,35 +1,33 @@
 ---
 source: tests/unit/infrastructure/utils/use-ambient-error.spec.ts
-generated_at: 2026-12-19T04:44:08.886876+00:00
+generated_at: 2026-12-24T23:31:53.222844+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/use-ambient-error.spec.ts
 
 ## Purpose
-Unit tests for `useAmbientError` (imported via the `@/infrastructure/utils/use-ambient-error.ts` alias). The composable handles fire-and-forget reads that fail and have no view to display an error in. It shows a toast, and the real error still goes to the observability store. The toast and observability dependencies are stubbed.
+Unit tests for `useAmbientError`, the handler for fire-and-forget reads that fail. Such reads have no view to show an error in, so the handler shows a toast. The real error is still sent to the observability store.
 
 ## Key elements
-- `addMessageMock`: stub for the notifications store's `addMessage` (the toast dispatcher).
-- `captureExceptionMock`: stub for the observability store's `captureException`.
-- `vi.mock` calls:
-  - `@guebbit/vue-toolkit` returns `useNotificationsStore` with `addMessage`.
-  - The `@/infrastructure/observability/store.ts` alias returns `useObservabilityStore` with `captureException`.
-  - `@/i18n` returns `translate` as an identity function (it returns the key).
+- `addMessageMock`: a stub for the toast dispatcher (`addMessage`).
+- `captureExceptionMock`: a stub for the observability store's `captureException`.
+- `vi.mock('@guebbit/vue-toolkit', ...)`: replaces `useNotificationsStore` with an object whose `addMessage` is `addMessageMock`.
+- `vi.mock('@/infrastructure/observability/store.ts', ...)`: replaces `useObservabilityStore` with an object whose `captureException` is `captureExceptionMock`.
+- `vi.mock('@/i18n', ...)`: replaces `translate` with an identity function that returns the key.
 - `beforeEach`: calls `vi.clearAllMocks()` so call counts don't carry over between tests.
 - Test "toasts the API message and reports the original error":
-  - Passes an API-shaped error, `{ status: 500, errors: [{ message: 'boom' }] }`.
+  - Input is an API-style error, `{ status: 500, errors: [{ message: 'boom' }] }`.
   - Expects `addMessage` to be called with `'boom'`.
   - Expects `captureException` to be called with the original error object.
 - Test "toasts a failure that never got an answer":
-  - Passes `new Error('offline')`.
+  - Input is `new Error('offline')`.
   - Expects `addMessage` to be called exactly once.
 
 ## Relationships
-- The graph lists no neighbors for this file.
-- It tests `useAmbientError`, imported through an alias. Calling `useAmbientError()` returns a handler that takes the error.
-- It replaces three modules with mocks: `@guebbit/vue-toolkit` (notifications store), the observability store module and `@/i18n` (`translate`).
+- This file has no graph neighbors. It imports `useAmbientError` (the module under test, via the `@/infrastructure/utils/use-ambient-error.ts` alias), and `useAmbientError()` returns a function that takes the error.
+- It mocks `useNotificationsStore` from the `@guebbit/vue-toolkit` package, `useObservabilityStore` from the `@/infrastructure/observability/store.ts` alias path, and `translate` from `@/i18n`. No real store or i18n code runs.
 
 ## Notes
-- The second test only checks that a toast is shown once. It doesn't check the toast text or whether `captureException` is called.
-- The `translate` mock returns its key unchanged, so any translated text appears as the raw key.
+- The second test doesn't check the toast text, so it doesn't show which message is used for a non-API error. The `translate` stub suggests a translation key may be used, but the file doesn't confirm this.
+- The second test doesn't check whether `captureException` is called for the plain `Error`.

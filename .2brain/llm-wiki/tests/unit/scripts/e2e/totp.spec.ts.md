@@ -1,38 +1,39 @@
 ---
 source: tests/unit/scripts/e2e/totp.spec.ts
-source_sha256: 7adeafdcf173fb256b483021fbbeeec7b06cd69bb8cfac3b2f381ebaba3d8ee6
+source_sha256: 0efd6cdcc864447fc8b6a138b233b01debb71d67e55a5b5eca5603a77d841cf5
 context_sha256: 87ac6be47ed94fb9e02976cbd068f285da90c059459cbb020314008097684c29
-generated_at: 2026-12-14T09:19:50.666812+00:00
+generated_at: 2026-12-24T23:32:26.889507+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/e2e/totp.spec.ts
 
 ## Purpose
-Vitest unit tests for `scripts/e2e/totp.ts`, which produces the authenticator (TOTP) codes that end-to-end journeys type at login. The tests pin the code generation to RFC 6238 vectors, check compatibility with the `otplib` library the backend verifies with, and cover the "never reuse a step" bookkeeping used for logins.
+Vitest unit tests for `scripts/e2e/totp.ts`, which produces the authenticator (TOTP) codes that end-to-end journeys type at login. The tests pin the code generation to known RFC 6238 vectors, to the verifier library the backend uses, and to the one-time-use bookkeeping of login codes.
 
 ## Key elements
-- `SECRET`: the RFC 6238 test secret (ASCII `12345678901234567890`, base32), used throughout.
+- `SECRET`: RFC 6238's SHA-1 test secret (base32 of ASCII `12345678901234567890`), used throughout.
+- `noSleep`: a wait stub that resolves immediately.
 - `describe('totpCode')`:
-  - Codes are six digits.
-  - At T=59 s the code is `287082` (the RFC SHA-1 vector, truncated to six digits).
-  - `stepsFromNow: 1` gives a different code from `stepsFromNow: 0`.
-  - At 1,111,111,109,000 ms the code is `081804`, and `verify` from `otplib` accepts it.
-- `describe('loginTotpCode')`: uses an injected clock and an injected `noSleep` (an immediately resolving promise) so no real time passes.
-  - Hands out the current step first, then the next. The two codes differ and match `totpCode` with `stepsFromNow` 0 and 1.
-  - Once both steps are spent, it sleeps exactly once (more than 24 s) for the next step and then returns a six-digit code.
-  - `forgetLoginCodes(AT)` marks the step in progress as spent (a live reseed), so the first login takes the next step.
-  - `forgetLoginCodes()` with no argument clears the memory, so the same first code is returned again.
-- `describe('loginTotpCodeFor')`: stubs global `fetch` with `vi.stubGlobal`.
-  - Mints from the `now` timestamp the backend serves, so a jumped demo clock still verifies.
-  - Falls back to the local machine clock when the response is not `ok` (no clock route).
-  - An `afterEach` calls `forgetLoginCodes()`.
+  - Checks that the code is six digits when no time is given.
+  - Checks that `T = 59 s` gives `287082`, the six-digit truncation of the RFC vector `94287082`.
+  - Checks that `stepsFromNow: 1` differs from `0`.
+  - Checks that a code minted at `1_111_111_109_000` is `081804` and that `verify` from `otplib` accepts it for the same epoch.
+- `describe('loginTotpCode')`: uses injected clock and sleep functions and a fixed clock `AT` (5 s into step 100).
+  - Each step is handed out once, current step first and then the next. The two codes differ and match `totpCode` at `stepsFromNow` 0 and 1.
+  - When both steps are spent, it sleeps once (more than 24 s) and then mints a six-digit code from a later step.
+  - `forgetLoginCodes(AT)` marks the step a live reseed spent, so the first login takes the next step.
+  - A plain `forgetLoginCodes()` resets the memory, so the same first code is handed out again.
+- `describe('loginTotpCodeFor')`: takes a secret and a base URL, with `fetch` stubbed via `vi.stubGlobal`.
+  - When the backend serves `{ now: <ISO string> }`, the code is minted from that served clock, so a jumped demo clock still verifies.
+  - When the response is `ok: false`, it falls back to the local machine clock and still returns a six-digit code.
+  - An `afterEach` hook calls `forgetLoginCodes()`.
 
 ## Relationships
-Tests the exports of `scripts/e2e/totp.ts`: `totpCode`, `loginTotpCode`, `loginTotpCodeFor` and `forgetLoginCodes`. It also imports `verify` from `otplib` as an independent check of the generated codes.
+- Imports `totpCode`, `loginTotpCode`, `loginTotpCodeFor` and `forgetLoginCodes` from `scripts/e2e/totp.ts`, the only module under test.
+- Uses `otplib`'s `verify` as an independent check that codes are valid for the library the backend verifies with.
 
 ## Notes
-- `totpCode` takes an optional second argument, the epoch in milliseconds, to pin the time. `loginTotpCode` takes an injectable clock function and sleep function.
-- Each `loginTotpCode` test calls `forgetLoginCodes()` first, because the spent-step memory is module-level state shared between tests.
-- The `fetch` stub is installed with `vi.stubGlobal` and is not explicitly unstubbed in this file. Only `forgetLoginCodes()` runs in `afterEach`.
-- The tests assume a 30-second step. `AT` is 5 s into step 100.
+- Each `loginTotpCode` test calls `forgetLoginCodes()` first, because used-step memory is module state shared across tests.
+- `loginTotpCodeFor` stubs the global `fetch`. These tests never call `vi.unstubAllGlobals()`, so the stub is not restored automatically.
+- The `loginTotpCodeFor` test asserts the code from the served clock, with only a comment noting that the step could shift by a few milliseconds of test runtime.

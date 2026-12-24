@@ -1,24 +1,25 @@
 ---
 source: src/modules/admin-key/routes.ts
-generated_at: 2026-12-19T04:32:23.244605+00:00
+generated_at: 2026-12-24T23:20:12.818451+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/admin-key/routes.ts
 
 ## Purpose
-Declares the admin-key module's single route: the screen where a visitor enters the key. The route is named `Login` because the app shell redirects unauthenticated visitors to a route with that name.
+Defines the two routes of the admin-key module: the screen where a visitor enters the admin key (`Login`) and a sign-out route (`Logout`) that forgets the key. The route is named `Login` because the app shell redirects unauthenticated visitors to that name.
 
 ## Key elements
-- **Default export**: a `RouteRecordRaw[]` (checked with `satisfies`) holding one record:
-  - `path: 'login'`, `name: 'Login'`
-  - `meta.access: 'guest'`, so the screen is for visitors who hold no key
-  - `meta.title: 'admin-key-page.page-title'`, which looks like an i18n key
-  - `component`: lazy-loaded with `() => import('./views/AdminKey.vue')`, which resolves to `src/modules/admin-key/views/AdminKey.vue`
+- **Default export**: an array of `RouteRecordRaw` (checked with `satisfies`), made up of two routes:
+  - `login` (name `Login`): `meta.access` is `'guest'` and the title key is `admin-key-page.page-title`. It lazy-loads the `views/AdminKey.vue` view in the same module directory.
+  - `logout` (name `Logout`): the title key is `navigation.label-logout`. It has no view. Its inline component only defines a `beforeRouteEnter` guard. The guard calls `dropKey()` and then redirects to `Login`, passing along the current `locale` param.
 
 ## Relationships
-- `src/modules/admin-key/module.ts` is the module's neighbor in the dependency graph. The file itself doesn't show how the two connect. Its default export is presumably what the module definition registers as the module's routes.
+- `src/modules/admin-key/session.ts`: supplies `dropKey`, which `Logout` calls to forget the key in the current tab.
+- `src/modules/admin-key/module.ts`: no import appears in this file. Presumably the module definition registers this route array, but this file doesn't show that.
+- `src/modules/admin-key/tests/session.spec.ts`: tests the session logic that `dropKey` belongs to. The spec isn't imported here.
 
 ## Notes
-- The route name `Login` is a contract with the shell. Renaming it would break the redirect for unauthenticated visitors.
-- The path `'login'` has no leading slash, so it is relative. The final URL depends on where the module's routes are mounted.
+- Paths are relative (`login`, `logout`). The parent route must supply the prefix and the `:locale` param, because the redirect reads `to.params.locale`.
+- `Logout` does its work in a navigation guard and never renders anything. Every visit clears the key and redirects.
+- Only `Login` has `access: 'guest'`. `Logout` sets no `access` meta.

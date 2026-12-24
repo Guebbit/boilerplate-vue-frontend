@@ -1,19 +1,30 @@
 ---
 source: tsconfig.app.json
-generated_at: 2026-12-19T04:50:15.129899+00:00
+generated_at: 2026-12-24T23:34:28.842724+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tsconfig.app.json
 
 ## Purpose
-TypeScript project configuration for the application code: the Vue app under `src/` plus the generated API/contract files. It is type-check only (`noEmit`) and deliberately excludes test support code, which belongs to separate Cypress and Vitest projects with their own ambient types.
+TypeScript project configuration for the application code: the Vue source in `src/` plus the generated API/contract files. It extends the Vue DOM base config and is type-check only (`noEmit`). Tests are deliberately left out because they need their own ambient types (Cypress for e2e, Vitest for unit) and belong to separate projects.
 
 ## Key elements
-- **`extends`**: the Vue DOM base config from the external `@vue/tsconfig` package.
-- **`include`**: `contracts/rest.generated/**/*`, `contracts/asyncapi.generated.ts`, `contracts/permission-vocabulary.generated.ts`, `src/**/*`, `src/**/*.vue`.
+- **`extends`**: the `@vue/tsconfig` package's `tsconfig.dom.json` base config.
+- **`include`**:
+  - `contracts/rest.generated/**/*`
+  - `contracts/asyncapi.generated.ts`
+  - `contracts/permission-vocabulary.generated.ts`
+  - `src/**/*` and `src/**/*.vue`
 - **`exclude`**: `src/modules/*/tests/**`.
-- **Compiler options**: `target: ESNext`, `lib: ["ESNext", "DOM"]`, `strict`, `composite`, `noEmit`. `tsBuildInfoFile` is `./node_modules/.tmp/tsconfig.app.tsbuildinfo`. `types` is limited to `vite/client`.
+- **Compiler options**:
+  - `target: ESNext`
+  - `lib: ["ESNext", "DOM"]`
+  - `strict: true`
+  - `composite: true`
+  - `noEmit: true`
+  - `tsBuildInfoFile` set to `./node_modules/.tmp/tsconfig.app.tsbuildinfo`
+  - `types: ["vite/client"]`
 - **`paths` aliases**:
   - `@/*` maps to `./src/*`.
   - `@types` maps to `./src/types`.
@@ -25,10 +36,13 @@ TypeScript project configuration for the application code: the Vue app under `sr
   - `@api/permission-vocabulary` maps to `contracts/permission-vocabulary.generated`.
 
 ## Relationships
-No graph neighbors are listed. It refers by path to the generated `contracts/` files and to `src/`. It extends the external `@vue/tsconfig` package.
+No graph neighbors are listed. The file refers to these things by path or name:
+- The generated files under `contracts/`.
+- `src/` and the per-module `tests/` folders it excludes.
+- The `@vue/tsconfig` base config.
+- The `vite/client` types.
 
 ## Notes
-- The `@api*` aliases are the single place that locates the generated client and its Zod schemas. Per the file's comments, modules import them from different folder depths, so relocating the generated output only needs a change in `paths`.
-- The `paths` aliases only affect type resolution. Whether the bundler or test runner resolves them the same way depends on their own configuration, which this file doesn't show.
-- `composite: true` is combined with `noEmit` and a build-info file kept in a temporary location.
-- Tests under `src/modules/*/tests/**` are excluded from this project.
+- The `@api/*` aliases keep the generated client reachable from any module depth. Per the file's comments, moving the generated output later only requires editing the alias entries here.
+- The file contains `//` comments, so it relies on JSONC parsing, which TypeScript supports.
+- `composite` together with `noEmit` writes only the build-info file, to the `tsBuildInfoFile` path under `node_modules`.

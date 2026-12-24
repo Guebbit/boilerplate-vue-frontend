@@ -1,28 +1,31 @@
 ---
 source: tests/unit/scripts/mutation/mutate-scope.spec.ts
-generated_at: 2026-12-19T04:47:33.436823+00:00
+source_sha256: a32f4f4c1e4835a8a28f101deb755c1b2e00a739a00aa4c42dda55f5673a2ac4
+context_sha256: a63ccaa96fad492a67dd37a0f6912ac9e2f8b35ddf9fa469a194b78d2a0647fa
+generated_at: 2026-12-24T04:29:05.580731+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/mutation/mutate-scope.spec.ts
 
 ## Purpose
-Unit tests for the two pure helpers in `scripts/mutation/mutate-scope.ts`. These decide whether a path falls inside Stryker's `mutate` scope, and which diff-changed files are also in that scope. The file's header says `run-diff.ts`'s CLI wrapper uses the result to pick files for `--mutate`, and that the CLI stays a thin, untested wrapper while these tests cover the logic.
+Unit tests for `scripts/mutation/mutate-scope.ts`. The module decides whether a path falls inside Stryker's `mutate` scope. It also computes the intersection of a git diff with that scope, which the CLI wrapper passes to `--mutate`. The tests exercise pure input/output logic only. The CLI itself stays a thin, untested wrapper.
 
 ## Key elements
-- `PATTERNS`: a small stand-in for `stryker.config.json`'s `mutate` array. It has include globs for `src/infrastructure/**`, `src/ui/dialog.ts`, `src/kernel/**` and `src/modules/*/**/*.ts`. It also has negated globs that exclude `src/modules/*/index.ts` and `src/modules/*/tests/**`.
-- `describe('isMutable')` checks that:
-  - module, infrastructure and kernel files are accepted;
-  - a module barrel (`index.ts`) and a module test file are rejected even though the include globs match them;
-  - one named file in a folder (`src/ui/dialog.ts`) is accepted but a neighbouring file in the same folder is not;
-  - files that no include glob covers (such as `src/types/rate-limit-budget.ts`) are rejected.
-- `describe('changedMutable')` checks that:
-  - the result is only the files named by both the changed list and the mutable list. A changed file that is excluded (a barrel) or not in the list (a doc) is dropped.
-  - the result is `[]` when the two lists share no file.
+- `PATTERNS`: a small stand-in for the `mutate` array in `stryker.config.json`. It has include globs for `src/infrastructure/**`, `src/ui/dialog.ts`, `src/kernel/**` and `src/modules/*/**`. It has negated globs for `src/modules/*/index.ts` and `src/modules/*/tests/**`.
+- `describe('isMutable')` covers these cases:
+  - A module file matched by the include globs is accepted.
+  - Infrastructure and kernel files are accepted.
+  - A module barrel (`index.ts`) and a module test file are excluded, even though the include globs would match them.
+  - A single named file (`src/ui/dialog.ts`) is accepted, but a neighbouring file in the same folder is not.
+  - Files that no include glob covers (such as a file under `src/types/` or a top-level file under `src/`) are rejected.
+- `describe('changedMutable')` covers these cases:
+  - Given a changed-file list and a mutable-file list, only files present in both are returned.
+  - It returns `[]` when the two lists share no file.
 
 ## Relationships
-- Imports `isMutable` and `changedMutable` from `scripts/mutation/mutate-scope.ts`, the only module under test. It uses no mocks.
+- Imports `isMutable` and `changedMutable` from `scripts/mutation/mutate-scope.ts`, the only module under test.
 
 ## Notes
-- `changedMutable` takes the already-computed mutable file list as its second argument (the test names it `mutable`). It does not take patterns.
-- A comment in the test says a changed file missing from the mutable list can mean two different things: it was deleted since (so `mutableFiles()` never walked it), or Stryker's globs exclude it. The test keeps the two cases apart.
+- `changedMutable` takes the changed files and a `mutable` list. The test comment refers to `mutableFiles()` as the source of that list. A changed file can be missing from it for two reasons: the file was deleted since the diff, or Stryker's own globs exclude it. The test keeps these two cases apart.
+- The tests use a hand-sized pattern list, not the real `stryker.config.json`. They therefore will not catch drift in the real config.

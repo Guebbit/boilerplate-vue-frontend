@@ -1,33 +1,29 @@
 ---
 source: tests/unit/app/main-boot-failure.spec.ts
-generated_at: 2026-12-19T04:38:17.465130+00:00
+generated_at: 2026-12-24T23:26:55.629206+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/main-boot-failure.spec.ts
 
 ## Purpose
-Unit test for the failure path of app startup. `index.html` ships a spinner (`.app-splash`) that a successful mount replaces. If boot fails first, the spinner would spin forever. This spec checks that `main.ts` instead replaces it with an error message and a reload link.
+Unit test for the boot-failure path of `src/main.ts`. `index.html` ships a spinner (`.app-splash`) that a successful mount normally replaces. If boot fails first, the spinner would spin forever, so `main.ts` swaps it for an error message and a reload link. This spec checks that behavior.
 
 ## Key elements
-- **`vi.mock` of the locale-overrides module**: keeps the real module but makes `mergeRemoteLocales` reject with `Error('boot dependency down')`. This is the first async step of the boot chain, so the rejection reaches the `.catch` at the end of `main.ts`.
-- **`logged`**: a spy on `logger.error`. Its implementation is silenced, and it records that the failed boot logged an error.
-- **`beforeEach`**: calls `vi.resetModules()`, then imports the logger from the fresh registry and spies on it. This ensures the re-imported `main.ts` logs through the spied instance.
-- **`afterEach`**: restores the spy and clears `document.body`.
-- **Test "replaces the splash with a message and a link that reloads the page"**:
-  - Sets up a body containing `#app > .app-splash[role=status]`, then imports `main.ts`.
-  - Uses `vi.waitFor` to assert that `.app-splash` is gone.
-  - Asserts that `.app-boot-failure` exists with `role="alert"` and text `The app could not start. Reload the page`.
-  - Asserts that its `<a>` has an `href` equal to `location.href`.
-- **Test "leaves the page alone when the splash is already gone"**:
-  - Sets the body to `#app > main` ("the app") with no splash.
-  - Waits until `logged` has been called.
-  - Asserts that the `main` content is untouched and no `.app-boot-failure` was added.
+- **`vi.mock('@/infrastructure/locale-overrides.ts')`**: keeps the real module but makes `mergeRemoteLocales` reject with `Error('boot dependency down')`. This is the first async step of the boot chain, so its rejection reaches the final `.catch` in `main.ts`.
+- **`logged`**: a spy on `logger.error` from `src/infrastructure/utils/logger.ts`. It silences the failed boot's error output and records that it ran.
+- **`beforeEach`**: calls `vi.resetModules()`, then re-imports the logger and spies on it. This means `main.ts`, imported fresh in each test, logs through the spied instance.
+- **`afterEach`**: restores the spy and empties `document.body`.
+- **Test "replaces the splash with a message and a link that reloads the page"**: sets up `#app` containing `.app-splash`, then imports `main.ts`. It waits (`vi.waitFor`) until:
+  - `.app-splash` is gone.
+  - `.app-boot-failure` exists with `role="alert"` and text `The app could not start. Reload the page`.
+  - The failure element's `<a>` has an `href` equal to `location.href`.
+- **Test "leaves the page alone when the splash is already gone (the app mounted)"**: sets up `#app` containing only `<main>the app</main>`. It waits for `logger.error` to be called, then asserts the `main` content is unchanged and no `.app-boot-failure` was added.
 
 ## Relationships
-This file has no dependency-graph neighbors. It is a self-contained spec that works only through module imports and mocks (`main.ts`, the locale-overrides module, and the logger) and has no graph-level links to other files.
+No graph neighbors are listed, so no dependency-graph interactions are documented. The spec exercises `main.ts` by dynamically importing it, and it mocks and spies on boot dependencies as described above.
 
 ## Notes
-- Each case relies on `vi.resetModules()` so that `main.ts` runs again on import.
-- The assertions are asynchronous because the boot failure is handled in a promise `.catch`, which is why they use `vi.waitFor`.
-- The second test waits on the logger call rather than on DOM changes, since it expects no DOM change.
+- `main.ts` runs its boot as a side effect of being imported. This is why each test calls `vi.resetModules()` and imports it dynamically.
+- The failure UI only appears if the splash element is still present. The second test covers the case where the app has already mounted.
+- Both tests rely on `vi.waitFor` because the boot rejection is asynchronous.

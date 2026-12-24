@@ -47,7 +47,7 @@ Run pattern: `docker compose -f docker-compose.production.yml run --rm <service>
 - `preview` → `vite preview`
 - `backend:demo` → `tsx scripts/demo/run-backend.ts`
 - `build-only` → `vite build`
-- `build:e2e` → `cross-env VITE_VALIDATE_RESPONSES=true VITE_VALIDATE_REQUESTS=true VITE_CONTRACT_THROW=true VITE_I18N_PSEUDO=true vite build --outDir dist-e2e`
+- `build:e2e` → `cross-env VITE_VALIDATE_RESPONSES=true VITE_VALIDATE_REQUESTS=true VITE_CONTRACT_THROW=true VITE_I18N_PSEUDO=true VITE_E2E=true vite build --outDir dist-e2e`
 - `type-check-only` → `vue-tsc --build --force`
 - `lint` → `node --max-old-space-size=8192 node_modules/eslint/bin/eslint.js --max-warnings 0`
 - `lint:fix` → `node --max-old-space-size=8192 node_modules/eslint/bin/eslint.js --max-warnings 0 --fix --prune-suppressions`
@@ -69,7 +69,6 @@ Run pattern: `docker compose -f docker-compose.production.yml run --rm <service>
 - `audit:duplicates` → `jscpd`
 - `audit:test-candidates` → `eslint --no-config-lookup -c scripts/audit/test-honesty/eslint.candidates.config.ts -f json`
 - `audit:check-clean` → `tsx scripts/audit/run-check-clean.ts`
-- `audit:tier-parity` → `tsx scripts/audit/tier-parity/run-tier-parity.ts`
 - `prettier:check` → `prettier --check .`
 - `prettier:fix` → `prettier . --write`
 - `test` → `npm run test:unit && npm run test:e2e`
@@ -125,8 +124,8 @@ Run pattern: `docker compose -f docker-compose.production.yml run --rm <service>
   - `run: docker logs frontend-smoke && docker logs frontend-indexed`
   - `run: docker rm -f frontend-smoke frontend-indexed || true`
   - `run: npm audit --omit=dev --audit-level=moderate`
+  - `run: npx tsx scripts/ci/licence-check.ts >> "$GITHUB_STEP_SUMMARY"`
   - `run: npm run type-check-only`
-  - `run: npm run build-only`
 - `.github/workflows/codeql.yml` — CodeQL
   - `run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"`
 - `.github/workflows/e2e-live.yml` — E2E (live backend)

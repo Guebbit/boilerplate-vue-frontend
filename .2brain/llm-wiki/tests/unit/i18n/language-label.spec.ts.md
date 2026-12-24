@@ -1,29 +1,27 @@
 ---
 source: tests/unit/i18n/language-label.spec.ts
-generated_at: 2026-12-19T04:39:15.031038+00:00
+generated_at: 2026-12-24T23:27:47.428052+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/i18n/language-label.spec.ts
 
 ## Purpose
-Vitest unit tests for `languageLabel`, which produces the display label for a language in the language switcher. The tests guard against a regression where a language added by the API at runtime, with no `generic.<code>` translation in this build, was shown as the raw dictionary key.
+Vitest unit tests for `languageLabel`, which produces the display label for a language in the language switcher. It guards against a regression where a language the API added at runtime, with no `generic.<code>` translation in this build, was rendered as the raw dictionary key.
 
 ## Key elements
-- `describe('languageLabel')`: the single suite. It calls `languageLabel(code, currentLang, { te, t })`, where `te` and `t` are stubbed translation helpers.
-- `afterEach`: deletes `localeNativeNames.es` so manifest state set in one test doesn't leak into the next.
-- Test cases, one for each step of the fallback chain:
-  1. If `te` says `generic.<code>` exists, the label is the result of `t` (the app's own translated name).
-  2. If nothing is translated, the label is the manifest's native name from `localeNativeNames` (e.g. `'Español'`).
-  3. If the manifest has no native name, the label comes from `Intl.DisplayNames` in the current viewing language, and it is not the raw `generic.es` key.
-  4. `Intl.DisplayNames` uses the current viewing language (the second argument), not the language being labelled. Labelling `es` while viewing `it` gives the Italian display name.
-  5. If `Intl.DisplayNames` finds nothing, as with `'made-up-code'`, the bare code is returned.
+- **`describe('languageLabel')`** holds five cases covering the fallback chain, in order:
+  1. If the app has its own translation (`te(key)` is true for `generic.it`), it uses the result of `t()`.
+  2. Otherwise it uses the manifest's native name from `localeNativeNames` (the test sets `localeNativeNames.es = 'Español'`).
+  3. Otherwise it uses `Intl.DisplayNames` for the language.
+  4. That `Intl.DisplayNames` lookup uses the current viewing language, not the language being labelled. For example, labelling `es` while viewing `it` gives the Italian name for Spanish.
+  5. If nothing resolves (`'made-up-code'` with `t` returning `''`), it returns the bare code.
+- **`afterEach`** deletes `localeNativeNames.es`, so the mutation in case 2 doesn't leak into other tests.
+- **Call signature used:** `languageLabel(code, currentLang, { te, t })`. `te` and `t` are stubbed in place of a real i18n instance.
 
 ## Relationships
-This file has no graph neighbors. Its only dependencies are imports:
-- `localeNativeNames` from `@/i18n`, which the tests mutate directly to simulate the manifest's native names.
-- `languageLabel` from `@/i18n/language-label.ts`, the unit under test.
+This file has no graph neighbors. It imports `languageLabel` (the unit under test) from `@/i18n/language-label.ts` and `localeNativeNames` from `@/i18n`, which it mutates directly to simulate the manifest.
 
 ## Notes
-- `localeNativeNames.es` must be absent for the `Intl.DisplayNames` tests. The `afterEach` cleanup ensures this.
-- The `Intl.DisplayNames` expectations are computed at runtime, so they depend on the host's ICU data rather than hard-coded strings.
+- The expected `Intl.DisplayNames` values are computed in the test rather than hard-coded, so the tests don't depend on a particular ICU output.
+- The `Intl.DisplayNames` test relies on `localeNativeNames.es` being unset, which the `afterEach` cleanup ensures.

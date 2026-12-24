@@ -1,45 +1,46 @@
 ---
 source: tests/unit/infrastructure/http/http-request.spec.ts
-generated_at: 2026-12-19T04:40:55.059788+00:00
+source_sha256: 0ff8405c57b5ee86524cf9dd5cb99dd59bcc3d83719078e06729b855a894071b
+context_sha256: e79411de353296116c9afed31130912461620dd08d0e26309b4759960b6e6af0
+generated_at: 2026-12-24T23:29:05.066409+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/http-request.spec.ts
 
 ## Purpose
-Unit tests for the request interceptors (`onRequest`, `onRequestReject`) in the HTTP infrastructure's `interceptors.ts`. They check that every outgoing request gets the bearer token (via the session credential), the active `Accept-Language`, and the guest `Analytics-Consent` header when it applies. The file's header comment explains why these matter: a missing token looks like a logout to the API, and a missing language serves the fallback locale.
+Unit tests for the request interceptor (`onRequest` and `onRequestReject`) of the HTTP layer. They check that each outgoing request gets the session credential's bearer token, the active language, an `Analytics-Consent` header where it applies, and a viewer stamp. They also check that setup failures are forwarded unchanged.
 
 ## Key elements
-- **Module mocks** (set up before the dynamic `await import` of the interceptors):
-  - `@/infrastructure/session` is mocked with `useSessionStore` (a `viewer` getter) and `sessionCredential()`.
-  - `pinia`'s `storeToRefs` is mocked to return the `hasSession` ref.
-  - The analytics-consent module under `src/infrastructure/` is mocked with the consent store `choice` and `isAnalyticsConsentEnabled`.
-  - `@/i18n` is mocked with `getCurrentLocale` returning `'it'`, plus `translate` and `i18n`.
-- **Mutable test state**: `hasSession`, `registered` (the credential), `viewer`, `analyticsConsentChoice`, and `analyticsGuestConsentEnabled`. `beforeEach` resets all of them and calls `vi.clearAllMocks()`.
-- **`signIn(token)`**: registers a stub `SessionCredential` that has a session. It writes `Authorization: Bearer <token>` unless the token is empty, which simulates cookie mode.
-- **`makeConfig(headers)`**: builds a minimal `InternalAxiosRequestConfig` with `asStub`.
-- **`noteActivity`**: a spy for the credential's activity hook.
-- **Test groups**:
-  - `onRequest`:
-    - `Bearer` header present or absent.
-    - `Accept-Language` is always `'it'`, including for anonymous users.
-    - The same config object is returned.
-    - The `_askedBy` viewer stamp is set, kept on a replay, and absent for guests.
-    - `noteActivity` is called for a normal request but not for a request with `Session-Passive: true`.
-    - The `Analytics-Consent` matrix.
-  - `onRequest in cookie mode`: no `Authorization` header is sent, and no consent "yes" is added.
-  - `onRequestReject`: rejects with the same error it was given.
+- **Mocks** (set up before the dynamic import of the interceptors):
+  - `@/infrastructure/session` is mocked. `useSessionStore().viewer` reads the hoisted `viewer` value, and `sessionCredential()` returns the hoisted `registered` credential.
+  - `pinia`'s `storeToRefs` is overridden to return the `hasSession` ref.
+  - The analytics-consent module (`src/infrastructure/analytics-consent.ts`) is mocked. `useAnalyticsConsentStore().choice` reads `analyticsConsentChoice`, and `isAnalyticsConsentEnabled()` reads `analyticsGuestConsentEnabled`.
+  - `@/i18n` is mocked. `getCurrentLocale` returns `'it'`, and `translate` is included because `onResponseReject` calls it.
+- **`signIn(token)`**: registers a fake `SessionCredential` that holds a session. Its `authorize` adds `Authorization: Bearer <token>`, or adds nothing when the token is empty (cookie mode). It also exposes the `noteActivity` spy.
+- **`makeConfig(headers)`**: builds a minimal `InternalAxiosRequestConfig` stub with `asStub`.
+- **`beforeEach`**: resets the session, viewer, consent state and all mocks.
+- **`describe('onRequest')`** covers:
+  - activity counting, where a request with `Session-Passive: true` is not counted;
+  - the bearer token, which is attached when signed in and omitted when anonymous or when the credential has no token;
+  - `Accept-Language`, which is always sent, including when anonymous;
+  - the interceptor returning the same config object it was given;
+  - the `_askedBy` viewer stamp, which is set on first send, kept on a replay and absent for guests;
+  - the `Analytics-Consent` matrix, described under Notes.
+- **`describe('onRequest in cookie mode')`**: with an empty-token credential, no `Authorization` header is sent and no consent "yes" is added.
+- **`describe('onRequestReject')`**: rejects with the same error it was given.
 
 ## Relationships
-- Imports `asStub` from `tests/support/stub.ts` to build typed partial configs and errors.
-- The header comment points to a module-level `session-refresh.spec.ts`, which drives the real interceptor chain against MSW to cover the refresh-exclusion list.
+- `tests/support/stub.ts` supplies `asStub`, which builds the partial config and error objects.
+- The header comment says the refresh-exclusion list is tested separately in a module-level session-refresh spec. That spec drives the real interceptor chain against MSW.
 - `src/infrastructure/utils/logger.ts` and `tests/unit/app/forget-viewer-queries.spec.ts` are graph neighbors, but this file doesn't reference either directly.
 
 ## Notes
-- `Analytics-Consent` rules the tests encode:
-  - A guest who granted consent gets `'true'`, but only if consent is enabled.
-  - A denial sends `'false'` for guests and for signed-in callers in either credential mode.
-  - Unknown consent, or the feature being off, sends nothing.
-  - A signed-in caller never gets a "yes" from a stale guest `granted` choice.
-- `translate` must stay in the `@/i18n` mock. `onResponseReject` uses it to build the 401 message, so without it the import path would throw before the refresh logic runs.
-- The `Bearer ` prefix matters because the backend splits on a space. A missing header is deliberate, because `Bearer undefined` is malformed.
+- The interceptors are imported with top-level `await import(...)` after the `vi.mock` calls. `registered` and `viewer` use `vi.hoisted` so the mock factories can reach them.
+- `Analytics-Consent` rules, as tested:
+  - A guest with the flag on gets `'true'` when granted and `'false'` when denied.
+  - No header is sent when consent is unknown or when the flag is off.
+  - A signed-in caller who denied gets `'false'` in both credential modes.
+  - A signed-in caller never gets a `'true'`, even with a stale granted guest choice.
+- The `Bearer ` prefix is asserted because the backend splits on a space and takes index 1.
+- An absent `Authorization` header is expected, not `Bearer undefined`, because some servers answer a malformed credential with 400.

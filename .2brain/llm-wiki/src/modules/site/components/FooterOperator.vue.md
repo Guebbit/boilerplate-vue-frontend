@@ -1,26 +1,27 @@
 ---
 source: src/modules/site/components/FooterOperator.vue
-generated_at: 2026-12-19T04:32:47.410798+00:00
+generated_at: 2026-12-24T23:21:44.796773+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/site/components/FooterOperator.vue
 
 ## Purpose
-Renders the footer's operator line on every page: "© legal name · VAT number", or just the legal name when the operator has no VAT number. It exists for legal compliance (e-Commerce Directive Art. 5, and Italy's requirement that the VAT number be visible). The data comes from the public config (`GET /config`, `operator`). It is contributed to the shell's `app-footer` slot.
+A Vue single-file component that renders the footer's operator line on every page. The line reads "© legal name · VAT number", or just the legal name when the operator has no VAT number. It exists for e-Commerce Directive Art. 5 compliance, and Italy also wants the VAT number visible. It is contributed to the shell's `app-footer` slot.
 
 ## Key elements
-- **`<script setup lang="ts">`**: the component has no props or emits.
-- **`t` (from `useI18n`)**: translates the line.
-- **`loadConfig()`**: imported from `@/infrastructure/config.ts` and called once at setup, deliberately not awaited. It dedupes against the boot-time config load, so a page opened directly still gets the config. The ESLint floating-promise rule is disabled for it because `loadConfig` never rejects. It logs and leaves the config empty instead.
-- **`publicConfig`**: the reactive config, also imported from `@/infrastructure/config.ts`.
-- **`operatorLine` (computed)**: uses the `footer.operator` message with `legalName` and `vatNumber` when `operator.vatNumber` is set. Otherwise it uses `footer.operator-no-vat` with `legalName` only, falling back to `''`.
-- **Template**: a `<p data-test="footer-operator">` styled `w-full text-center opacity-80`. It renders only when `publicConfig?.operator` exists.
+- **`<script setup lang="ts">`**: the component's whole logic.
+- **`loadConfig()` call**: runs at setup, so a page opened directly still triggers the config request. It dedupes against the boot-time load. It is called with `void`, and an ESLint disable comment notes that `loadConfig` never rejects: it logs and leaves the config empty.
+- **`operatorLine` (computed)**: builds the text with vue-i18n.
+  - With a `vatNumber`, it uses the `footer.operator` message with `legalName` and `vatNumber`.
+  - Without one, it uses the `footer.operator-no-vat` message with `legalName`, falling back to `''`.
+- **Template**: a `<p data-test="footer-operator">` styled `w-full text-center opacity-80`. It is rendered only when `publicConfig?.operator` is truthy.
 
 ## Relationships
-- **`src/modules/site/index.ts`**: the site module, which contributes this component to the shell's `app-footer` slot.
-- **`src/modules/site/tests/footer-operator.spec.ts`**: the spec for this component. It can target the `data-test="footer-operator"` hook.
+- **`src/modules/site/index.ts`**: the site module's entry point. The header comment says this component is contributed to the shell's `app-footer` slot.
+- **`src/modules/site/tests/footer-operator.spec.ts`**: the spec for this component.
 
 ## Notes
+- The component reads its data from `loadConfig` and `publicConfig` in `@/infrastructure/config.ts` (the `operator` value comes from `GET /config`) and resolves its text with `useI18n().t`.
 - The component draws nothing until the config has loaded, and nothing while `operator` is unset.
-- The "©" and "·" separators are not in this file. They presumably live in the `footer.operator` and `footer.operator-no-vat` translation strings.
+- The `data-test="footer-operator"` attribute is the hook for tests.

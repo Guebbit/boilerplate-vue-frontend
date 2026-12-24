@@ -1,28 +1,30 @@
 ---
 source: tests/unit/infrastructure/session.spec.ts
-generated_at: 2026-12-19T04:42:42.989526+00:00
+source_sha256: 6c8a518002c405c2b70c8dc2e419dcac090740ca02f274604b276144201be263
+context_sha256: f3aee53747232d7c18eceecf33421717fe382c64e130385a84bab846c6f174f4
+generated_at: 2026-12-24T04:25:29.544667+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/session.spec.ts
 
 ## Purpose
-Vitest unit spec for the core session store (`src/infrastructure/session.ts`), which tracks who is signed in and what they may do. It doesn't test how a session is proven, since that belongs to the registered credential (covered in `account`'s own specs). It uses a test credential instead, so `isAuth` means "a session is held AND a viewer is known".
+Vitest unit spec for the core session store in `src/infrastructure/session.ts`, which tracks who is signed in and what they may do. It doesn't test how a session is proven. That belongs to the registered credential, which is covered in `account`'s own specs. This file uses a test credential and checks how the store combines "a held session" with "a viewer".
 
 ## Key elements
-- `VIEWER` and `RULES`: fixtures. The viewer is a customer, and the packed rules let the tenant `read` `Translation`.
-- `beforeEach`: installs a fresh Pinia with `setActivePinia(createPinia())`, so each test gets a clean store.
-- **No credential registered**: after `setViewer`, `hasSession` and `isAuth` are false and `can('read', 'Translation')` is false.
+- `VIEWER` is a fixture visitor (`id: 'u1'`, role `customer`).
+- `RULES` is a fixture of packed rules, `{ tenant: [['read', 'Translation']], platform: [] }`. It lets the customer read translations.
+- `beforeEach` installs a fresh Pinia with `setActivePinia(createPinia())`, so each test gets a new store.
+- **No credential registered**: after `setViewer(VIEWER, RULES)`, `hasSession`, `isAuth` and `can('read', 'Translation')` are all `false`.
 - **Credential holding a session**:
-  - Once a viewer is set, `isAuth` is true. `can` answers from the published rules: `read` is allowed and `update` is not.
-  - `hasSession` follows a credential registered later, and goes false again after `registerSessionCredential(undefined)`, all on the same store instance.
-  - `setViewer()` with no arguments clears the viewer and its rules together.
-  - `signalExpired()` and `signalAbilitiesChanged()` bump `expiredSignal` and `abilitiesSignal` to 1.
+  - Once `signInForTest()` has run and a viewer is set, `isAuth` is `true`. `can()` answers from the published rules: `read` is allowed and `update` isn't. Before the viewer is set, `isAuth` is `false`.
+  - `hasSession` reacts to a credential registered later, with no new store. `registerSessionCredential(undefined)` flips it back to `false`.
+  - `setViewer()` with no arguments clears both `viewer` and its rules, so `can()` returns `false`.
+  - `signalExpired()` and `signalAbilitiesChanged()` each bump `expiredSignal` and `abilitiesSignal` to `1`. These are the two signals the shell watches.
 
 ## Relationships
-- Imports `signInForTest` from `tests/support/unit/fake-session.ts`, which the spec uses to register a credential that holds a session.
-- The module under test, `useSessionStore` and `registerSessionCredential` from `src/infrastructure/session.ts`, is imported through the `@/` alias.
+- It imports `signInForTest` from `tests/support/unit/fake-session.ts`. That helper is used by the "holds a session" cases so they can run without a real credential.
 
 ## Notes
-- The signal test doesn't call `signInForTest`, so the signals work without a session.
-- Registering a credential after the store exists updates `hasSession` reactively. The tests rely on this and don't recreate the store.
+- `isAuth` requires both a held session and a viewer. A viewer alone is not enough.
+- The tests rely on the credential registration being reset between tests. The file doesn't reset it itself, and presumably `fake-session.ts` or the test setup handles that. The signal test and the "follows a credential registered later" test both start without calling `signInForTest()` first.

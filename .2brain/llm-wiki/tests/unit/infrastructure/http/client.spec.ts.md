@@ -1,27 +1,30 @@
 ---
 source: tests/unit/infrastructure/http/client.spec.ts
-generated_at: 2026-12-19T04:39:56.041728+00:00
+source_sha256: 1ccf8051c4d80885ac3b8c6fc961b3e003d00c0b799496fda66a6c423d488b10
+context_sha256: 6be23e3bfaa666b6f70ec9bb48c88b61ac392eecdf5754e49fcc87bba25ed34b
+generated_at: 2026-12-24T04:23:25.406382+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/client.spec.ts
 
 ## Purpose
-Unit tests for the shared axios instance exported from `src/infrastructure/http/client.ts`. The client reads its base URL and timeout from configuration at import time and has fallbacks for both. A missing value would fail silently: relative calls would hit the dev server, or a hung request would never time out. Each branch is therefore tested by importing the module fresh.
+Unit tests for the shared axios instance in `src/infrastructure/http/client.ts`. The client reads its base URL and timeout from the environment at import time, and each has a fallback. A silently missing value would send relative calls to the dev server or leave requests hanging with no timeout. The tests load the module fresh for each scenario so each configuration path is checked on its own.
 
 ## Key elements
-- `loadClient(environment)`: calls `vi.resetModules()`, stubs each given variable with `vi.stubEnv` (`undefined` unsets it), then dynamically imports the client module through the `@/infrastructure/http/client.ts` alias. The import re-runs the module-scope env reads.
+- `loadClient(environment)`: calls `vi.resetModules()`, stubs each given env var with `vi.stubEnv` (an `undefined` value unsets it), then dynamically imports the client module (`src/infrastructure/http/client.ts`, via the `@/` alias). This makes the module-scope env reads run again.
 - `afterEach` hook: deletes `globalThis.__APP_CONFIG` so runtime config doesn't leak between tests.
-- Test cases in the `axios instance defaults` suite:
-  - `VITE_API_URL` and `VITE_AXIOS_TIMEOUT` set to `http://api.test` and `'2500'` give `baseURL` `'http://api.test'` and `timeout` `2500` (a number).
-  - With both unset, `baseURL` is `''` and `timeout` is `10_000`.
+- Test cases on `instance.defaults`:
+  - `VITE_API_URL` and `VITE_AXIOS_TIMEOUT` set to `http://api.test` and `'2500'` give `baseURL` `'http://api.test'` and `timeout` `2500`, which is a number.
+  - With both variables unset, `baseURL` is `''` and `timeout` is `10_000`. The empty string is deliberate: an `undefined` baseURL would give the same result only by accident.
   - `withCredentials` is `true`, so the httpOnly refresh cookie is sent with every call.
-  - A runtime `globalThis.__APP_CONFIG` (`API_URL`, `AXIOS_TIMEOUT`) takes precedence over the build-time `VITE_*` values.
+  - A `globalThis.__APP_CONFIG` with `API_URL` and `AXIOS_TIMEOUT` overrides the build-time `VITE_*` values. The test expects `http://runtime.test` and `5000`.
 
 ## Relationships
-The module under test is the client module, whose `instance` export is inspected. Neither listed neighbor (`scripts/lighthouse/evaluate.ts`, `tests/cross-cutting/module-map.spec.ts`) is referenced in this file's content, so no direct interaction is visible here.
+- Tests the client module's exported `instance`.
+- The listed neighbors, `scripts/lighthouse/evaluate.ts` and `tests/cross-cutting/module-map.spec.ts`, are related only through the dependency graph. This file has no visible code interaction with either.
 
 ## Notes
-- The fallback `baseURL` is asserted as an empty string, not `undefined`. A comment explains that axios treats `undefined` as "no prefix", which gives the same result only by accident, so the test pins the decision.
-- `vi.stubEnv` is not undone in `afterEach`. Only `__APP_CONFIG` is cleaned up here, so any env restoration depends on the Vitest config, which isn't visible in this file.
-- Runtime-config values are given as strings (`'5000'`) and the test expects a numeric timeout (`5000`).
+- Fresh module loads are essential. Without `vi.resetModules()`, the first import would be cached and later env changes would have no effect.
+- Runtime config (`__APP_CONFIG`) takes precedence over the `VITE_*` build-time variables.
+- `AXIOS_TIMEOUT` and `VITE_AXIOS_TIMEOUT` are given as strings and are expected to be parsed to numbers.
