@@ -22,12 +22,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { installInterceptors } from '../../../../tests/support/unit/install-interceptors.ts';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../../../tests/support/unit/msw-server.ts';
-import { deleteCookie } from '@guebbit/js-toolkit';
+import { deleteCookie, setCookie } from '@guebbit/js-toolkit';
 import { createPinia, setActivePinia } from 'pinia';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { useCredentialStore } from '../stores/credential.ts';
 import { useReauthPromptStore } from '@/infrastructure/http/reauth-prompt.ts';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
+import { configAnswer } from '../../../../tests/support/unit/config-answer.ts';
 import { ROUTES } from '@api/routes';
 
 /** Base URL the axios instance is built against; also what the handlers below are mounted on. */
@@ -352,6 +353,15 @@ const signIn = async () => {
     useSessionStore().viewer = { id: '1', email: 'a@b.c', role: 'customer' };
     return session;
 };
+
+/**
+ * The route guard's restore, on a store imported after {@link loadHttp}, so its own API calls go
+ * through the intercepted instance.
+ *
+ * @returns A promise resolving once the restore has settled.
+ */
+const restoreAfterLoad = () =>
+    import('../stores/credential.ts').then((fresh) => fresh.useCredentialStore().restore());
 
 describe('a session that ended under a request that carried its token', () => {
     it('replays an idle 401 once as a guest: the public page still answers, one idle notice', () => {
@@ -986,6 +996,40 @@ describe('401 in cookie mode', () => {
                 expect(routes()).toEqual(['GET /orders']);
                 expect(useCredentialStore().hasSession).toBe(false);
                 expect(useSessionStore().expiredSignal).toBe(1);
+            });
+    });
+
+    it('drops the isAuth hint a dead session left, so the next restore asks nothing', () => {
+        server.use(
+            http.get(`${API}/config`, () => {
+                requestLog.push({ route: 'GET /config' });
+                return HttpResponse.json(
+                    configAnswer({
+                        session: {
+                            mode: 'cookie',
+                            lifetimeSeconds: { short: 86_400, medium: 604_800, long: 2_592_000 }
+                        }
+                    })
+                );
+            }),
+            http.get(`${API}/account`, () => {
+                requestLog.push({ route: 'GET /account' });
+                return unauthorized('Unauthorized');
+            })
+        );
+        // The backend cleared the dead session cookie and left this hint behind.
+        setCookie('isAuth', 'true');
+
+        return loadHttp()
+            .then(restoreAfterLoad)
+            .then(() => {
+                expect(routes()).toEqual(['GET /config', 'GET /account']);
+                expect(useSessionStore().expiredSignal).toBe(1);
+                expect(document.cookie).not.toContain('isAuth');
+                return restoreAfterLoad();
+            })
+            .then(() => {
+                expect(routes()).toEqual(['GET /config', 'GET /account']);
             });
     });
 

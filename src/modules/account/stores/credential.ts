@@ -165,9 +165,9 @@ export const useCredentialStore = defineStore('credential', () => {
     /**
      * Records a freshly issued token.
      *
-     * The `isAuth` hint cookie is the backend's: it sets it beside the session cookie with the
-     * same lifetime, so the two always expire together. This store only reads it (to decide
-     * whether a restore is worth attempting) and clears it on sign-out.
+     * The `isAuth` hint cookie is the backend's, with the session cookie's lifetime: both expire
+     * together, but in `cookie` mode a dead session's cookie is cleared alone and the hint waits
+     * for the next `401`. This store reads it (restore or not?) and clears it with a session.
      *
      * @param token - Access token from a login or refresh response.
      * @param remember - Whether to (re)start the `rememberMe` marker. `true`/`false` at

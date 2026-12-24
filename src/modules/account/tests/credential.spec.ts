@@ -838,6 +838,9 @@ describe('session modes', () => {
 
         it('clearSession drops the held session and its hint cookie', () => {
             useCredentialStore().adoptSession({}, false);
+            // The hint is the backend's to set, so the test writes it.
+            setCookie('isAuth', 'true');
+            expect(cookieJar().isAuth).toBe('true');
 
             useCredentialStore().clearSession();
 

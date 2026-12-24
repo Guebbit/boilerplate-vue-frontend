@@ -277,7 +277,7 @@ slow network greys things out rather than opening them.
 
 ## Cookies and consent
 
-- **`isAuth` is the backend's.** It sets the cookie beside the session cookie with the same lifetime; the frontend only reads it (to decide whether a restore is worth trying) and clears it on sign-out.
+- **`isAuth` is the backend's.** It sets the cookie beside the session cookie with the same lifetime; the frontend only reads it (to decide whether a restore is worth trying) and clears it on sign-out. A dead session is different: in `cookie` mode the backend clears its session cookie alone, and the hint stays until the frontend next gets a `401` (a request in an open tab, or the restore after a reload), which reports the session expired and removes it.
 - **`sameSite=lax`** (set by the backend) reduces cross-site cookie sending in common CSRF scenarios.
 - **"Remember me (uses a cookie)"**: the checkbox is the visitor's own request for the persistent session, which is why the cookie it sets is exempt from consent (WP29 Opinion 04/2012).
 
