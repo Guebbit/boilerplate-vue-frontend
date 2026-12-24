@@ -107,13 +107,6 @@ This page is per-repo in the same way. It names this repo's own tools and its ow
 
 An audit is read-only. `npm run audit:check-clean` snapshots both repos (HEAD, refs, the stash list, `git status --ignored`, the index hashes) before the run and diffs them after, ignoring the run's own report folder. It also hashes the content of what git cannot show changing: the gitignored generated outputs (`contracts/rest.generated/`, `*.generated.ts`), the report roots, `.work/`, every untracked file and every tracked file already edited, so a regenerate or a second edit shows. It reports a write after the fact; it does not stop one. A peer session in the same worktree shows up as a change, and the reader judges.
 
-### Tier parity
-
-`npm run audit:tier-parity` is a script, not a prompt: it lists the files outside `src/modules/` that differ
-between the tier branches (`main`, `core`), minus the differences
-`scripts/audit/tier-parity/tier-parity.yaml` allows with a reason. It reports and exits 0. The `ddd-drift`
-audit runs it and cites the output.
-
 ### The reports are disposable
 
 `reports/` is gitignored on purpose. A report is working evidence: once its conclusions land as a fixed test, a commit message or a tracked issue, the file has done its job. The prompts are the durable asset, not their output.

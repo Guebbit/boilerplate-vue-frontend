@@ -62,15 +62,10 @@ the report with each module the skill names that is **absent** here. A row about
 
 ### The parity of the shared files
 
-Words are one half of "a shared file reads the same on each tier". The other half is a script:
-`npm run audit:tier-parity` compares the files outside `src/modules/` across the tier branches
-(`main`, `core`), minus what `scripts/audit/tier-parity/tier-parity.yaml` allows
-with a reason. It needs those two branches in this checkout; a missing one stops it, and the report
-says `not run` and why.
-
-Paste its output as a _Tier parity_ section of the report. Every unexplained difference is a
-candidate for the judging step. A stale allow-list entry is a finding too. The script reports, it never
-edits a branch.
+Words are one half of "a shared file reads the same on each tier". The other half is the files themselves:
+`git diff --stat main core -- src scripts shared ':!src/modules'` lists the shared files the two tiers hold differently
+(`origin/core` where `core` is only a remote branch; with neither, the report says `not run`).
+A difference is fine when only core's own modules need it. Else it is a finding: the change belongs on empty.
 
 ## The drift classes
 
