@@ -10,9 +10,11 @@
  * `granted`, a withdrawal pauses it), and the browsing events the page sends to Umami
  * (`trackBrowsing`).
  *
- * While signed in the account's own answer is the effective one (`accountChoice`), the banner
- * opens only when that answer is unknown, and the buttons write the account (the profile store
- * listens to `grant`/`deny`) instead of the guest cookie. See `docs/operate/umami.md#consent`.
+ * While signed in with an account, the account's own answer is the effective one (`accountChoice`):
+ * the banner opens only while that answer is unknown, and the buttons write the account (on a tier
+ * with a profile store, it listens to `grant`/`deny`). A credential with no account, such as the
+ * dev/e2e admin key, has no answer: no tracker starts (one a guest's yes already started runs until
+ * a reload), and the banner's answer is not kept. See `docs/operate/umami.md#consent`.
  */
 import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';

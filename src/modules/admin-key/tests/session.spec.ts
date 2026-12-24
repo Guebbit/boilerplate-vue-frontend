@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { http, HttpResponse } from 'msw';
 import { createPinia, setActivePinia } from 'pinia';
+import { START_LOCATION } from 'vue-router';
 import type { AxiosResponseErrorData } from '@/infrastructure/http/types.ts';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 import { installInterceptors } from '../../../../tests/support/unit/install-interceptors.ts';
@@ -55,10 +56,18 @@ const load = () => {
     return Promise.all([
         import('@/infrastructure/http'),
         import('@/infrastructure/session.ts'),
-        import('../session.ts')
-    ]).then(([httpPlugin, shell, session]) => {
+        import('@/infrastructure/analytics-consent.ts'),
+        import('../session.ts'),
+        import('../routes.ts')
+    ]).then(([httpPlugin, shell, consent, session, routes]) => {
         shell.registerSessionCredential(session.adminKeySession);
-        return installInterceptors().then(() => ({ ...httpPlugin, shell, session }));
+        return installInterceptors().then(() => ({
+            ...httpPlugin,
+            shell,
+            consent,
+            session,
+            routes: routes.default
+        }));
     });
 };
 
@@ -147,8 +156,9 @@ describe('the admin key as the session', () => {
 
     it('forgets a key the server refuses, and the identity it gave', () => {
         accepts = false;
-        return load().then(({ orvalMutator, shell, session }) => {
+        return load().then(({ orvalMutator, shell, consent, session }) => {
             session.signInWithKey(KEY);
+            const syncTracker = vi.spyOn(consent.useAnalyticsConsentStore(), 'syncTracker');
             return orvalMutator({ url: '/notes', method: 'GET' }).then(
                 () => {
                     throw new Error('the refused key was accepted');
@@ -156,10 +166,30 @@ describe('the admin key as the session', () => {
                 () => {
                     expect(shell.useSessionStore().isAuth).toBe(false);
                     expect(sessionStorage.getItem('app:admin-key')).toBeNull();
+                    expect(syncTracker).toHaveBeenCalledTimes(1);
                 }
             );
         });
     });
+
+    it('forgets the key, clears the viewer, re-syncs the trackers and opens the key screen on Logout', () =>
+        load().then(({ shell, consent, session, routes }) => {
+            session.signInWithKey(KEY);
+            const syncTracker = vi.spyOn(consent.useAnalyticsConsentStore(), 'syncTracker');
+            const logout = routes.find((route) => route.name === 'Logout')?.component;
+            if (typeof logout !== 'object') throw new TypeError('the Logout record has no guard');
+
+            // The router calls a guard with no `this`; its type says the same.
+            const destination = logout.beforeRouteEnter.call(undefined, {
+                ...START_LOCATION,
+                params: { locale: 'en' }
+            });
+
+            expect(destination).toEqual({ name: 'Login', params: { locale: 'en' } });
+            expect(sessionStorage.getItem('app:admin-key')).toBeNull();
+            expect(shell.useSessionStore().viewer).toBeUndefined();
+            expect(syncTracker).toHaveBeenCalledTimes(1);
+        }));
 
     it('does not call a refusal of a typed key an expired session', () => {
         accepts = false;

@@ -251,9 +251,10 @@ const menuItems = computed(() => ({
 const accountBadge = computed(() => menuItems.value.account.find((item) => item.badge)?.badge);
 
 /**
- * Navigates to the logout route, ending the session — or Home when this build carries no
- * `account` module at all, same reasoning as {@link hasSignIn}: an unresolvable route name
- * throws inside vue-router rather than landing anywhere.
+ * Navigates to the installed sign-in module's `Logout` route, which ends the session (or forgets
+ * the admin key) — or Home when this build carries no sign-in module, same reasoning as
+ * {@link hasSignIn}: an unresolvable route name throws inside vue-router rather than landing
+ * anywhere.
  */
 const logout = () =>
     router.push(

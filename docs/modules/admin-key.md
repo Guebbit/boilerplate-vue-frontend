@@ -9,7 +9,7 @@ group: generic
 One field that takes the shared admin key. The empty tier's only way to sign in.
 
 ::: tip At a glance
-**Owns** — In dev and e2e builds only: the key screen (route `Login`), the key kept in `sessionStorage` for the tab, and the `session` credential that sends it as the bearer.
+**Owns** — In dev and e2e builds only: the key screen (route `Login`), the `Logout` route, the key kept in `sessionStorage` for the tab, and the `session` credential that sends it as the bearer.
 **Depends on** — no sibling. The backend's `admin-key` module checks the key; this one only asks it (`GET /admin-key`) and sends it.
 **Breaks if you change** — the route name `Login`: the shell sends an unauthenticated visitor there.
 :::
@@ -38,7 +38,11 @@ every right shown, and the server still decides every request.
 - **Accepted:** the visitor goes to the page they were headed for. That is the `?continue=` the shell
   attached, when it is a path on this site (`isSameOriginPath`); anything else, or no `continue`, goes Home.
 - **Later 401:** a key the server stops accepting (changed while a tab is open) is forgotten and the
-  visitor is sent back to the key screen. There is no sign-out.
+  visitor is sent back to the key screen. `Logout` (the account menu) forgets the key in this tab and
+  returns to the key screen; the key stays valid on the server until it is rotated.
+
+With the key held, no tracker starts (one already running from a guest's yes runs until a reload)
+and the banner's answer is not kept: the key has no account to hold it.
 
 A fork that adds a real sign-in module removes this one: the shell accepts one `session` credential.
 

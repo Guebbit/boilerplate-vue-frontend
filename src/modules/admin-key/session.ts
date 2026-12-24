@@ -2,13 +2,15 @@
  * @module
  * The shared admin key as this app's session: kept in `sessionStorage` (gone when the tab
  * closes), sent as the bearer on every request, never in a query string or a `VITE_` variable.
- * There is no sign-out, no refresh and no idle clock: the key either works or the first 401 drops it.
+ * `Logout` forgets the key in this tab; there is no refresh and no idle clock: the key either works
+ * or the first 401 drops it.
  *
  * @see docs/modules/admin-key.md#what-it-does
  */
 import { ref } from 'vue';
 import { checkAdminKey } from '@api';
 import { ERROR_CODES } from '@api/error-codes';
+import { useAnalyticsConsentStore } from '@/infrastructure/analytics-consent.ts';
 import { BROWSER_STORAGE_NAME } from '@/infrastructure/browser-storage.ts';
 import { getFirstApiError } from '@/infrastructure/http/envelope.ts';
 import { onResponseReject } from '@/infrastructure/http/interceptors.ts';
@@ -73,10 +75,11 @@ export const signInWithKey = (key: string): void => {
 /**
  * Drops the key and the identity it gave, so the shell treats the visitor as a guest again.
  */
-const dropKey = (): void => {
+export const dropKey = (): void => {
     adminKey.value = undefined;
     writeJson('session', BROWSER_STORAGE_NAME.adminKey);
     useSessionStore().setViewer();
+    useAnalyticsConsentStore().syncTracker();
 };
 
 /**
