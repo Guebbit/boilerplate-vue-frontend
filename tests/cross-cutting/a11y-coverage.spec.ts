@@ -53,7 +53,7 @@ const SHELL_SWEEP = path.resolve(ROOT, 'tests/e2e/specs/a11y.cy.ts');
  * route unaudited, which is why the reason for each sits beside it.
  */
 const EXEMPT = new Set<string>([
-    // account: logs out in `beforeRouteEnter` and returns Home — renders nothing of its own.
+    // sign-in module: ends the session in `beforeRouteEnter` and leaves — renders nothing of its own.
     'logout',
     // tasks: leaves for the helpdesk URL in `beforeRouteEnter` — renders nothing of its own.
     'helpdesk',

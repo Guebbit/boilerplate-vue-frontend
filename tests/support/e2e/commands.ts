@@ -202,7 +202,7 @@ declare global {
              */
             navigateViaMenu(menu: 'account' | 'admin', path: string): Chainable<void>;
 
-            /** Ends the session: the tier has no sign-out control, so the held key is dropped and the page reloaded. */
+            /** Ends the session without the account menu: the held key is dropped and the page reloaded. */
             logout(): Chainable<void>;
 
             /**

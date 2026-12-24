@@ -9,7 +9,7 @@ group: generic
 One field that takes the shared admin key. The empty tier's only way to sign in.
 
 ::: tip At a glance
-**Owns** — the key screen (route `Login`), the key kept in `sessionStorage` for the tab, and the `session` credential that sends it as the bearer.
+**Owns** — In dev and e2e builds only: the key screen (route `Login`), the `Logout` route, the key kept in `sessionStorage` for the tab, and the `session` credential that sends it as the bearer.
 **Depends on** — no sibling. The backend's `admin-key` module checks the key; this one only asks it (`GET /admin-key`) and sends it.
 **Breaks if you change** — the route name `Login`: the shell sends an unauthenticated visitor there.
 :::
@@ -21,6 +21,10 @@ One field that takes the shared admin key. The empty tier's only way to sign in.
 | **Storage**   | `sessionStorage` `app:admin-key`, declared in the module's own `browser-storage.yaml` |
 
 ## What it does
+
+A production build has none of this: no `Login` route, no key storage, no storage row on the privacy
+page, so the website shows no sign-in. The backend key stays for scripts (see the backend's admin-key
+page). The key screen exists in `npm run dev` and in `build:e2e` (`VITE_E2E=true`).
 
 The visitor types the key once. The key is trimmed, then checked with the server (`GET /admin-key`,
 the typed key as the bearer). Only a 204 keeps it: it is stored for the tab (gone when the tab
@@ -34,7 +38,11 @@ every right shown, and the server still decides every request.
 - **Accepted:** the visitor goes to the page they were headed for. That is the `?continue=` the shell
   attached, when it is a path on this site (`isSameOriginPath`); anything else, or no `continue`, goes Home.
 - **Later 401:** a key the server stops accepting (changed while a tab is open) is forgotten and the
-  visitor is sent back to the key screen. There is no sign-out.
+  visitor is sent back to the key screen. `Logout` (the account menu) forgets the key in this tab and
+  returns to the key screen; the key stays valid on the server until it is rotated.
+
+With the key held, no tracker starts (one already running from a guest's yes runs until a reload)
+and the banner's answer is not kept: the key has no account to hold it.
 
 A fork that adds a real sign-in module removes this one: the shell accepts one `session` credential.
 

@@ -83,14 +83,15 @@ for `docker run -e`.
 
 ### What stays build-time
 
-| Value                                               | Why a container cannot change it                                                                               |
-| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `VITE_APP_BASE_URL`                                 | Vite bakes it into every emitted asset URL; it is a build arg of `docker/Dockerfile.production`                |
-| `MODE`, `DEV`                                       | Vite decides them while bundling, and dead code is removed on them                                             |
-| `VITE_VALIDATE_REQUESTS`, `VITE_VALIDATE_RESPONSES` | Not on the whitelist: read from `import.meta.env` only                                                         |
-| `VITE_I18N_PSEUDO`                                  | Decides at build time whether the pseudo-locale `en-XA` is in the bundle at all                                |
-| `VITE_CONTRACT_THROW`                               | Decides at build time whether a production build rejects a contract mismatch; read from `import.meta.env` only |
-| `VITE_APP_PORT`                                     | The dev server's port, read in `vite.config.ts`; a production container serves on 8080                         |
+| Value                                               | Why a container cannot change it                                                                                                        |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_APP_BASE_URL`                                 | Vite bakes it into every emitted asset URL; it is a build arg of `docker/Dockerfile.production`                                         |
+| `MODE`, `DEV`                                       | Vite decides them while bundling, and dead code is removed on them                                                                      |
+| `VITE_VALIDATE_REQUESTS`, `VITE_VALIDATE_RESPONSES` | Not on the whitelist: read from `import.meta.env` only                                                                                  |
+| `VITE_I18N_PSEUDO`                                  | Decides at build time whether the pseudo-locale `en-XA` is in the bundle at all                                                         |
+| `VITE_CONTRACT_THROW`                               | Decides at build time whether a production build rejects a contract mismatch; read from `import.meta.env` only                          |
+| `VITE_E2E`                                          | Decides at build time whether the admin key screen, its session and its storage row are in the bundle; read from `import.meta.env` only |
+| `VITE_APP_PORT`                                     | The dev server's port, read in `vite.config.ts`; a production container serves on 8080                                                  |
 
 `VITE_SECURITY_*` is a third case: `docker/docker-entrypoint.d/41-generate-security-txt.sh` reads
 them from the container at start, but it writes a file for nginx, not `config.js`
@@ -136,6 +137,7 @@ Which languages the app offers is not configured here. `src/locales/*.json` is t
 | `VITE_MAX_UPLOAD_BYTES`   | Client-side upload ceiling. A UX affordance only — the server re-checks                                                                                                                                                                                                                                                                                                                                                                  |
 | `VITE_I18N_PSEUDO`        | `true` registers the pseudo-locale `en-XA` (accented, bracketed English) in a production build; only `build:e2e` sets it, for the design capture. A dev server has it regardless, and it is never offered as a language                                                                                                                                                                                                                  |
 | `VITE_CONTRACT_THROW`     | `true` makes a production build **reject** a contract mismatch (response, request body, SSE frame) instead of reporting it: no stripping, a `[contract]` line on `console.error`, a rejected call. Only `build:e2e` sets it, because the e2e bundle is a production build and would otherwise ignore drift. Setting it on a deployed build does exactly what report-only mode exists to avoid: one added backend field becomes an outage |
+| `VITE_E2E`                | `true` keeps the admin key screen in a production build; only `build:e2e` sets it                                                                                                                                                                                                                                                                                                                                                        |
 | `VITE_VALIDATE_REQUESTS`  | Validate every outgoing JSON body against its generated request schema, before it is sent. Same three states as the response flag. Dev, unit and e2e **throw**, naming the field and the rule; production **reports to Faro (once the visitor consented to it) and sends anyway** — the backend answers a real 422. A multipart body is not checked                                                                                      |
 | `VITE_VALIDATE_RESPONSES` | Validate every REST response and SSE frame against its generated contract schema. Unset means ON everywhere but the unit tests, which default to off. In production the validation is **report-only** unless `VITE_CONTRACT_THROW` is set: unknown keys are stripped, and a mismatch reports to Faro (once the visitor consented to it) without rejecting the call. This flag alone never makes production block                         |
 

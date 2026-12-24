@@ -53,6 +53,19 @@ describe('Admin key', () => {
         cy.get('#notes-list-page').should('exist');
     });
 
+    it('signs out from the account menu, forgets the key and opens the key screen', () => {
+        cy.loginAs('admin');
+
+        cy.get('[data-test=user-menu]').click();
+        cy.get('[data-test=logout]').click();
+
+        cy.url().should('include', '/en/login');
+        cy.window().then((win) =>
+            expect(win.sessionStorage.getItem('app:admin-key')).to.equal(null)
+        );
+        cy.get('[data-test=user-menu]').should('not.exist');
+    });
+
     it('forgets the key once the tab drops it', () => {
         cy.loginAs('admin');
         cy.logout();

@@ -82,15 +82,15 @@ flowchart LR
 
 ### Error routing
 
-| Situation                              | Outcome                                                               |
-| -------------------------------------- | --------------------------------------------------------------------- |
-| Unknown path                           | Redirect to `Error` with `status=404`                                 |
-| Anonymous visitor on a protected route | `Login` with `?continue=<path>` (access guard)                        |
-| Signed in but not permitted            | `Home` with a "forbidden" message, no `continue` (access guard)       |
-| Navigation error carrying `status` 401 | `Login` with `?continue=<path>` (`router.onError`)                    |
-| Navigation error carrying `status` 403 | `Error` with `status=403`                                             |
-| Other 4xx navigation error             | `Error` with that status; the exception is captured for Grafana Faro  |
-| No status, or 5xx                      | `Error` with `status=500`; the exception is captured for Grafana Faro |
+| Situation                              | Outcome                                                                                                                  |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Unknown path                           | Redirect to `Error` with `status=404`                                                                                    |
+| Anonymous visitor on a protected route | `Login` with `?continue=<path>`; `Home` without it in a build with no `Login` route (access guard, `signInLocation`)     |
+| Signed in but not permitted            | `Home` with a "forbidden" message, no `continue` (access guard)                                                          |
+| Navigation error carrying `status` 401 | `Login` with `?continue=<path>`; `Home` without it in a build with no `Login` route (`router.onError`, `signInLocation`) |
+| Navigation error carrying `status` 403 | `Error` with `status=403`                                                                                                |
+| Other 4xx navigation error             | `Error` with that status; the exception is captured for Grafana Faro                                                     |
+| No status, or 5xx                      | `Error` with `status=500`; the exception is captured for Grafana Faro                                                    |
 
 ### External references
 

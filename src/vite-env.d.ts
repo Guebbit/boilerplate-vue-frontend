@@ -38,6 +38,7 @@ interface ImportMetaEnv {
     readonly VITE_LOCALE_APP?: string;
     readonly VITE_MAX_UPLOAD_BYTES?: string;
     readonly VITE_CONTRACT_THROW?: string;
+    readonly VITE_E2E?: string;
     readonly VITE_UMAMI_SRC?: string;
     readonly VITE_UMAMI_WEBSITE_ID?: string;
     readonly VITE_UMAMI_REQUIRE_CONSENT?: string;

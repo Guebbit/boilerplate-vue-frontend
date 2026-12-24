@@ -14,11 +14,15 @@ Every screen the enabled modules contribute, generated from their route records 
 `UPDATE_SITEMAP=1 npx vitest run tests/cross-cutting/sitemap-document.spec.ts`, then
 `npx prettier --write docs/understand/sitemap.md`.
 
+Where the sign-in module is `admin-key`, its `Login` and `Logout` routes are in dev and e2e builds only; the
+table is built with them in.
+
 <!-- sitemap:start -->
 
 | Module                                 | Path                  | Route name      | Access   | Permission    | View                      |
 | -------------------------------------- | --------------------- | --------------- | -------- | ------------- | ------------------------- |
 | [`admin-key`](../modules/admin-key.md) | `login`               | `Login`         | `guest`  | —             | `views/AdminKey.vue`      |
+| [`admin-key`](../modules/admin-key.md) | `logout`              | `Logout`        | `public` | —             | `—`                       |
 | [`notes`](../modules/notes.md)         | `notes`               | `NotesList`     | `auth`   | `read Note`   | `views/NotesList.vue`     |
 | [`notes`](../modules/notes.md)         | `notes/create`        | `NoteCreate`    | `auth`   | `create Note` | `views/NoteCreate.vue`    |
 | [`notes`](../modules/notes.md)         | `notes/published/:id` | `NotePublished` | `public` | —             | `views/NotePublished.vue` |
@@ -27,7 +31,7 @@ Every screen the enabled modules contribute, generated from their route records 
 | [`site`](../modules/site.md)           | `privacy`             | `StaticPrivacy` | `public` | —             | `views/PrivacyPage.vue`   |
 | [`site`](../modules/site.md)           | `legal`               | `StaticLegal`   | `public` | —             | `views/LegalPage.vue`     |
 
-8 screens across 3 modules.
+9 screens across 3 modules.
 
 <!-- sitemap:end -->
 
@@ -88,7 +92,7 @@ flowchart TD
     GuestCheck -- no --> Locale
 
     Guard -->|auth| AuthCheck{Logged in?}
-    AuthCheck -- no --> AuthLogin[Redirect → /login?continue=…]
+    AuthCheck -- no --> AuthLogin["Redirect → /login?continue=… (Home when the build has no sign-in route)"]
     AuthCheck -- yes --> Locale
 
     Guard -->|"can: [action, subject]"| RuleCheck{"Holds the rule?"}
