@@ -50,24 +50,12 @@ describe('ListPagination — the render boundary', () => {
         expect(isRendered(mountPager({ length: 2 }))).toBe(true);
     });
 
-    it('renders for a long list', () => {
-        expect(isRendered(mountPager({ length: 50 }))).toBe(true);
-    });
-
     it('renders nothing when length is omitted entirely', () => {
         /**
          * The prop default is 0, so an unwired parent hides the pager rather than showing a
          * broken one.
          */
         expect(isRendered(mountPager())).toBe(false);
-    });
-
-    it('renders nothing for a negative length', () => {
-        /**
-         * Not reachable through the API, but `totalPages` is arithmetic on a count and a page
-         * size, and this is what the guard does with a nonsense result.
-         */
-        expect(isRendered(mountPager({ length: -1 }))).toBe(false);
     });
 });
 

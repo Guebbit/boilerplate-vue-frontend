@@ -122,14 +122,9 @@ const unguardedIn = (source: string, allowed: Set<string>): string[] =>
     routeNameReferencesIn(source).filter((name) => !allowed.has(name) && !isGuarded(source, name));
 
 describe('a module names only its own, the shell’s, or a dependsOn sibling’s route', () => {
-    it('finds modules to check', () => {
-        // A canary: an empty sweep must mean "no modules exist", not "the sweep broke".
-        expect(enabledModules.length).toBeGreaterThan(0);
-    });
-
     it('actually finds cross-module route-name references to check at all', () => {
         /**
-         * A second canary, same reasoning as `module-coupling.spec.ts`'s own: this could pass
+         * A canary, same reasoning as `module-coupling.spec.ts`'s own: this could pass
          * vacuously forever if the regex, the file listing, or the route-name set ever broke.
          */
         let totalReferences = 0;

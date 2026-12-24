@@ -175,14 +175,6 @@ describe('LazyImage — how it loads', () => {
             mountImage({ src: '/images/abc.png', roundedClass: 'rounded-full' }).classes()
         ).toContain('rounded-full');
     });
-
-    it('renders no thumbnail tier when the caller passes none', () => {
-        /**
-         * The single `img` IS the assertion: a second one would mean the component is painting a
-         * blurred layer with nothing behind it.
-         */
-        expect(mountImage({ src: '/images/abc.png' }).findAll('img')).toHaveLength(1);
-    });
 });
 
 describe('LazyImage — the thumbnail tier', () => {

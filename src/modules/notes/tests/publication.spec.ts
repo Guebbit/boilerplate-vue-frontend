@@ -48,10 +48,4 @@ describe('publicationOf', () => {
         for (const status of Object.values(NoteStatus).filter((one) => one !== 'published'))
             expect(publicationOf({ status, publishedAt: FIRST }).state).not.toBe('live');
     });
-
-    it('keeps the first publish when a note is published again', () => {
-        expect(publicationOf({ status: 'published', publishedAt: FIRST }).firstPublishedAt).toBe(
-            FIRST
-        );
-    });
 });

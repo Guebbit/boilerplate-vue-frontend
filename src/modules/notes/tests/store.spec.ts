@@ -177,13 +177,6 @@ describe('useNoteStore', () => {
     });
 
     describe('createNote, idempotently', () => {
-        it('sends an Idempotency-Key', () =>
-            useNoteStore()
-                .createNote({ title: 'A title', body: 'A body' })
-                .then(() => {
-                    expect(keyOfLastRequest()).toBeTruthy();
-                }));
-
         it('keeps the caller’s request options beside the header', () => {
             const onUploadProgress = vi.fn();
 

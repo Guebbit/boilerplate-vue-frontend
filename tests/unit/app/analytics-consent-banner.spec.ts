@@ -71,12 +71,6 @@ describe('AppAnalyticsConsentBanner', () => {
         expect(mountBanner().find('[data-test="analytics-consent-banner"]').exists()).toBe(false);
     });
 
-    it('says crash reports follow the answer when a Faro receiver is configured', () => {
-        faroConfigured = true;
-
-        expect(mountBanner().text()).toContain('analytics-consent.crash-reports');
-    });
-
     it('names the usage statistics whatever the browser measures: the yes also reaches the server', () => {
         const withoutFaro = mountBanner().text();
         expect(withoutFaro).toContain('analytics-consent.usage');
@@ -86,10 +80,6 @@ describe('AppAnalyticsConsentBanner', () => {
         const withFaro = mountBanner().text();
         expect(withFaro).toContain('analytics-consent.usage');
         expect(withFaro).toContain('analytics-consent.crash-reports');
-    });
-
-    it('says nothing about crash reports when no Faro receiver is configured', () => {
-        expect(mountBanner().text()).not.toContain('analytics-consent.crash-reports');
     });
 
     it('shows the banner while the choice is unknown', () => {

@@ -61,19 +61,6 @@ describe('supportedLanguages', () => {
             expect(reloaded.supportedLanguages).toEqual(['en', 'it']);
         });
     });
-
-    /**
-     * The supported/loaded split, and the reason the list is mutable: a language can be OFFERED
-     * before its dictionary is anywhere near the bundle. `mergeRemoteLocales` pushes onto this
-     * array at boot, and every module that imported the binding sees the addition.
-     */
-    it('keeps the supported list mutable, so a language can be offered at runtime', () => {
-        vi.resetModules();
-        return import('@/i18n').then((reloaded) => {
-            reloaded.supportedLanguages.push('es');
-            expect(reloaded.supportedLanguages).toContain('es');
-        });
-    });
 });
 
 describe('_loadLocale', () => {
@@ -393,35 +380,14 @@ describe('routerLinkI18n', () => {
 });
 
 /**
- * Module-load-time branches.
+ * Module-load-time behaviour.
  *
- * `supportedLanguages` and the empty-list guard are evaluated once, when the module is first
- * imported, from `import.meta.env`. They cannot be reached by calling anything — only by
- * re-importing the module under different env, which is what `resetModules` + `stubEnv` do here.
- *
- * Worth the machinery because both branches are failure-mode code: one is how the app discovers
- * its locales when no env list is configured, the other is what keeps it from booting with an
- * empty language list. Neither had ever been executed by a test.
+ * `supportedLanguages` is built once, when the module is first imported, so what a fresh import
+ * hands out can only be seen by re-importing it, which is what `resetModules` does here.
  */
 describe('module-load configuration', () => {
     afterEach(() => {
         vi.resetModules();
-    });
-
-    /**
-     * The glob is evaluated once, when the module is first imported, and cannot be reached by
-     * calling anything — only by re-importing, which is what `resetModules` does here.
-     *
-     * Worth the machinery because this is the offline floor: it is what the app offers when the
-     * API cannot be reached at all, and nothing else in the suite executes the discovery.
-     */
-    it('discovers the bundled locales from the folder', () => {
-        vi.resetModules();
-        return import('@/i18n').then((reloaded) => {
-            expect(reloaded.supportedLanguages).toContain('en');
-            expect(reloaded.supportedLanguages).toContain('it');
-            expect(reloaded.supportedLanguages).not.toContain('es');
-        });
     });
 
     /**

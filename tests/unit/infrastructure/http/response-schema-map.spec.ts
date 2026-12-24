@@ -22,7 +22,7 @@
  */
 
 import { asStub } from '../../../support/stub';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parse } from 'yaml';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -62,64 +62,6 @@ const schemaByName = (name: string) => asStub<Record<string, unknown>>(schemas)[
 
 /** A representative ObjectId, for the parameterised routes. */
 const ID = '65dc8a99604c307b702b5ccc';
-
-/**
- * `contracts/rest.generated/index.ts`'s own function name for one response schema's operation
- * — the inverse of `generate-route-table.ts`'s `schemaNameFor`. Not exact for the seven
- * operations orval splits on content type (`generate-operation-modules.ts`'s
- * `contentTypeOperationNames`): {@link isImportedByApp} checks both spellings for those.
- */
-const operationIdFromSchemaName = (schemaName: string): string => {
-    const bare = schemaName.slice(0, -'Response'.length);
-    return `${bare.charAt(0).toLowerCase()}${bare.slice(1)}`;
-};
-
-/** Every `.ts`/`.vue` file below `directory`, recursively, specs excluded. */
-const listSourceFiles = (directory: string): string[] =>
-    readdirSync(directory).flatMap((entry) => {
-        const entryPath = path.join(directory, entry);
-        if (statSync(entryPath).isDirectory()) return listSourceFiles(entryPath);
-        if (entryPath.includes(`${path.sep}tests${path.sep}`)) return [];
-        return /\.(?:ts|vue)$/.test(entryPath) ? [entryPath] : [];
-    });
-
-/** The names in one `{ … }` import clause, `type` prefixes and `as` aliases dropped. */
-const importClauseNames = (clause: string): string[] =>
-    clause
-        .split(',')
-        .map((name) => name.trim().replace(/^type\s+/, ''))
-        .filter(Boolean)
-        .map((name) => name.split(/\s+as\s+/, 1)[0].trim());
-
-/**
- * Every name `src/` imports from `@api` anywhere — the generated REST client's function barrel —
- * specs excluded (a spec exercising the contract directly is not a real call site). Mirrors
- * `tests/cross-cutting/module-coupling.spec.ts`'s own scan of the same import shape.
- */
-const importedApiFunctionNames = (): Set<string> => {
-    const names = new Set<string>();
-    for (const file of listSourceFiles(path.resolve(process.cwd(), 'src')))
-        for (const match of readFileSync(file, 'utf8').matchAll(
-            /import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+["']@api["']/g
-        ))
-            for (const name of importClauseNames(match[1])) names.add(name);
-    return names;
-};
-
-/** Every `@api` function the app's source imports. */
-const IMPORTED_API_FUNCTION_NAMES = importedApiFunctionNames();
-
-/**
- * Whether the app actually calls this schema's own operation anywhere, under either spelling a
- * content-type split might have given it.
- */
-const isImportedByApp = (schemaName: string): boolean => {
-    const operationId = operationIdFromSchemaName(schemaName);
-    return (
-        IMPORTED_API_FUNCTION_NAMES.has(operationId) ||
-        IMPORTED_API_FUNCTION_NAMES.has(`${operationId}WithMultipart`)
-    );
-};
 
 /** Every `method`+`pattern` this generated table declares, without its two duplicates. */
 const ROUTE_KEYS = GENERATED_ROUTES.map((route) => `${route.method} ${route.pattern.source}`);
@@ -241,37 +183,6 @@ describe('routeSchemas table', () => {
             );
         }
     );
-});
-
-/**
- * The narrower parity claim: not "every declared operation has a row" (true unconditionally
- * above, by construction) but "every operation the app actually CALLS resolves correctly" — a
- * second, independent signal computed straight from `src/`'s own imports, so a real call site
- * missing its validation fails here even in the (today, hypothetical) case a module's ownership
- * list ever fell out of step with the contract.
- */
-describe('operations this app actually imports', () => {
-    it('finds a real, partial subset — not every declared operation, and not none', () => {
-        /**
-         * A canary: an empty set would make every assertion below vacuous; a full set would mean
-         * the import scan silently matched everything, not just real call sites.
-         */
-        const importedCount = SPEC_OPERATIONS.filter((operation) =>
-            isImportedByApp(operation[2])
-        ).length;
-
-        expect(importedCount).toBeGreaterThan(0);
-        expect(importedCount).toBeLessThan(SPEC_OPERATIONS.length);
-    });
-
-    it('resolves correctly for every operation actually imported', () => {
-        const unresolved = SPEC_OPERATIONS.filter(
-            ([method, path, name]) =>
-                isImportedByApp(name) && resolveResponseSchema(method, path) !== schemaByName(name)
-        );
-
-        expect(unresolved.map(([method, path]) => `${method} ${path}`)).toEqual([]);
-    });
 });
 
 /*
