@@ -99,7 +99,8 @@ export const loadedLanguages: string[] = [];
 /**
  * Writing direction per language tag, as the API's manifest reports it.
  *
- * Filled by `mergeRemoteLocales` at boot; empty offline, and every bundled language is
+ * Filled by every read of the API's manifest (`mergeRemoteLocales` at boot, or
+ * `fetchRemoteLocales`); empty offline, and every bundled language is
  * left-to-right, so a tag missing here is `ltr`. Read by {@link _changeLanguage} to set
  * `<html dir>`: a right-to-left language laid out left-to-right is unreadable, and the attribute
  * is the one switch the whole page follows.
@@ -109,7 +110,7 @@ export const localeDirections: Record<string, 'ltr' | 'rtl'> = {};
 /**
  * A language's own name for itself, as the API's manifest reports it — "Español", not "Spanish".
  *
- * Filled by `mergeRemoteLocales` at boot, same as {@link localeDirections}; empty offline, and for
+ * Filled by the same manifest reads as {@link localeDirections}; empty offline, and for
  * a language the manifest has not been fetched for yet. `AppLanguageSwitcher.vue` reads it so a
  * language this build has no translated `generic.*` entry for — one the API added at runtime —
  * shows its own name rather than the raw dictionary key.
