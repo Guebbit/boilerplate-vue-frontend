@@ -230,8 +230,9 @@ describe('fetchRemoteLocales', () => {
     });
 
     /**
-     * this is a boot-blocking read — `main.ts` awaits it before the app can mount — so it
-     * must not sit on the client's ordinary 10s default while the first paint waits behind it.
+     * this is a boot-blocking read — `main.ts` awaits `mergeRemoteLocales`, which runs this same
+     * read, before the app can mount — so it must not sit on the client's ordinary 10s default
+     * while the first paint waits behind it.
      */
     it('asks with a short, boot-specific timeout', () => {
         // eslint-disable-next-line @typescript-eslint/no-floating-promises -- fetchRemoteLocales never rejects (an unreachable API resolves an empty list)
