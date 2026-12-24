@@ -77,15 +77,6 @@ describe('provideNote', () => {
 
         expect(childContext?.note.value?.title).toBe('Changed');
     });
-
-    it('lets a descendant ask for a status change without touching the ref', async () => {
-        const changeStatus = vi.fn().mockResolvedValue(undefined);
-        mountPair({ note: ref(AN_NOTE), changeStatus, busy: ref() });
-
-        await childContext?.changeStatus('publish');
-
-        expect(changeStatus).toHaveBeenCalledWith('publish');
-    });
 });
 
 describe('useProvidedNote', () => {

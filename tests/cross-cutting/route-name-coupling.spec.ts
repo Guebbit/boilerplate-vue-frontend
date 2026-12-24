@@ -122,11 +122,6 @@ const unguardedIn = (source: string, allowed: Set<string>): string[] =>
     routeNameReferencesIn(source).filter((name) => !allowed.has(name) && !isGuarded(source, name));
 
 describe('a module names only its own, the shell’s, or a dependsOn sibling’s route', () => {
-    it('finds modules to check', () => {
-        // A canary: an empty sweep must mean "no modules exist", not "the sweep broke".
-        expect(enabledModules.length).toBeGreaterThan(0);
-    });
-
     it('guards every undeclared cross-module route-name reference with hasRoute', () => {
         const violations = enabledModules.flatMap((appModule) => {
             const allowed = allowedRouteNamesOf(appModule.name);

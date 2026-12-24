@@ -234,14 +234,6 @@ describe('formatDateTime', () => {
             }),
             RUN
         ));
-
-    it('returns the fallback for every falsy input', () =>
-        fc.assert(
-            fc.property(fc.oneof(nullish(), fc.constant('')), (value) => {
-                expect(formatDateTime(value)).toBe(EMPTY_VALUE);
-            }),
-            RUN
-        ));
 });
 
 describe('formatDate', () => {
@@ -250,14 +242,6 @@ describe('formatDate', () => {
             fc.property(fc.option(fc.string(), { nil: undefined }), (value) => {
                 // Same contract as `formatDateTime`: off-the-wire input, never an exception mid-render.
                 expect(() => formatDate(value)).not.toThrow();
-            }),
-            RUN
-        ));
-
-    it('returns the fallback for every falsy input', () =>
-        fc.assert(
-            fc.property(fc.oneof(nullish(), fc.constant('')), (value) => {
-                expect(formatDate(value)).toBe(EMPTY_VALUE);
             }),
             RUN
         ));

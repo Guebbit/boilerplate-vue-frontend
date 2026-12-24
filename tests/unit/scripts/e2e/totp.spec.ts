@@ -14,7 +14,7 @@ import {
 const SECRET = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
 
 describe('totpCode', () => {
-    it('is six digits', () =>
+    it('mints a six-digit code from the current clock when no time is given', () =>
         totpCode({ secret: SECRET, stepsFromNow: 0 }).then((code) => {
             expect(code).toMatch(/^\d{6}$/);
         }));

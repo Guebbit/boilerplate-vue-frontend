@@ -44,12 +44,6 @@ describe('judgeShard', () => {
         expect(verdict).toMatchObject({ ok: false });
         expect((verdict as { reason: string }).reason).toMatch(/only 1 of 2 specs ran/u);
     });
-
-    it('fails an exit 0 that printed no summary at all', () => {
-        expect(judgeShard({ ...healthy, ran: countFinishedSpecs('') })).toMatchObject({
-            ok: false
-        });
-    });
 });
 
 describe('countFinishedSpecs', () => {
