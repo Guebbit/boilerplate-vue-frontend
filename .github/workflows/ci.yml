@@ -770,13 +770,17 @@ jobs:
         # paired backend's `boilerplate-node-backend/docs/operate/deploy-and-rollback.md`, "With a registry".
         # Image: `<registry>/<repository name>`; tags `<sha>` (immutable in practice) and the moving `latest`,
         # which the Friday re-scan in image-scan.yml reads. docs/build/fork-tiers.md
-        # Not in the `ci` job's `needs:`: a registry outage must never turn the merge gate red. `ci` runs with
-        # `if: always()`, so the `needs.ci.result == 'success'` term below is what holds the publish back.
+        # Not in the `ci` job's `needs:`: a registry outage must never turn the merge gate red.
         # After the push: a signed provenance attestation on the digest, and a REPORT-ONLY scan of it
         # (alert, never gate: this repo publishes on every push to `main` and has no release to hold back).
         # The paired backend's `boilerplate-node-backend/docs/operate/deployment-hardening.md`, "Supply-chain provenance".
+        # `!cancelled()`: without a status function GitHub adds `success()`, which looks at every job up
+        # the `needs` chain, so a job skipped on a push (the pull-request checks) would skip this one too.
+        # The `needs.ci.result == 'success'` term below is what holds the publish back.
+        # https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idneeds
         if: >-
-            github.event_name == 'push'
+            !cancelled()
+            && github.event_name == 'push'
             && github.ref == 'refs/heads/main'
             && vars.PUBLISH_IMAGE == 'true'
             && vars.IMAGE_REGISTRY != ''
