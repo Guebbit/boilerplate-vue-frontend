@@ -14,8 +14,8 @@ Every screen the enabled modules contribute, generated from their route records 
 `UPDATE_SITEMAP=1 npx vitest run tests/cross-cutting/sitemap-document.spec.ts`, then
 `npx prettier --write docs/understand/sitemap.md`.
 
-Where the sign-in module is `admin-key`, its `Login` route is in dev and e2e builds only; the table
-is built with it in.
+Where the sign-in module is `admin-key`, its `Login` and `Logout` routes are in dev and e2e builds only; the
+table is built with them in.
 
 <!-- sitemap:start -->
 
