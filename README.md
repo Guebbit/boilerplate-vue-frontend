@@ -11,7 +11,7 @@ Run `npm run docs:dev`, or read `docs/`.
 ## This repository: the empty tier
 
 This is `boilerplate-vue-frontend`, the empty tier: the shell, one example module to copy (`notes`),
-`admin-key`, one field that takes the shared key the backend signs in with, and `site`, who runs the site (the footer line, the privacy page and the legal notice). There are no accounts, no
+`admin-key`, one field that takes the shared key the backend signs in with, in dev and e2e builds, and `site`, who runs the site (the footer line, the privacy page and the legal notice). There are no accounts, no
 admin screens, no storefront.
 
 Two more tiers build on this one:
@@ -40,8 +40,8 @@ npm run dev               # http://localhost:8080
 
 The empty tier ships everything below switched off. One line and one command or variable each:
 
-- **Sign-in (the admin key)** — `openssl rand -hex 32` into the backend's `NODE_ADMIN_KEY`, then open the Login route
-  (the key screen) and paste it. The key stays in `sessionStorage` for that tab and goes out as the bearer.
+- **Sign-in (the admin key)** — `openssl rand -hex 32` into the backend's `NODE_ADMIN_KEY`, then, in `npm run dev` or an e2e build, open the
+  Login route (the key screen) and paste it. A production build has no key screen. The key stays in `sessionStorage` for that tab and goes out as the bearer.
 - **Umami analytics** — the backend's `npm run compose:up:full` starts it; set `VITE_UMAMI_SRC` and
   `VITE_UMAMI_WEBSITE_ID` here (an empty id keeps the tracker out of the page). Events wait for a yes unless
   `VITE_UMAMI_REQUIRE_CONSENT` is `false`.

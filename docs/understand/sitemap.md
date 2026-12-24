@@ -14,6 +14,9 @@ Every screen the enabled modules contribute, generated from their route records 
 `UPDATE_SITEMAP=1 npx vitest run tests/cross-cutting/sitemap-document.spec.ts`, then
 `npx prettier --write docs/understand/sitemap.md`.
 
+Where the sign-in module is `admin-key`, its `Login` route is in dev and e2e builds only; the table
+is built with it in.
+
 <!-- sitemap:start -->
 
 | Module                                 | Path                  | Route name      | Access   | Permission    | View                      |
@@ -88,7 +91,7 @@ flowchart TD
     GuestCheck -- no --> Locale
 
     Guard -->|auth| AuthCheck{Logged in?}
-    AuthCheck -- no --> AuthLogin[Redirect → /login?continue=…]
+    AuthCheck -- no --> AuthLogin["Redirect → /login?continue=… (Home when the build has no sign-in route)"]
     AuthCheck -- yes --> Locale
 
     Guard -->|"can: [action, subject]"| RuleCheck{"Holds the rule?"}
