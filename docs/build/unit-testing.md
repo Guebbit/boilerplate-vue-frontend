@@ -92,7 +92,7 @@ the response-validation spec unit-tests the load-bearing piece behind both e2e p
 
 ### Same-origin by default
 
-Every unit spec runs with the page at the API's own origin (`http://api.test/`, set in `vitest.config.ts`), because jsdom's `XMLHttpRequest` enforces CORS and a mocked MSW answer carries no CORS headers. A spec therefore cannot exercise a cross-origin call; only the session spec does, by echoing the CORS headers itself.
+Every unit spec runs with the page at the API's own origin (`https://api.test/`, set in `vitest.config.ts`), because jsdom's `XMLHttpRequest` enforces CORS and a mocked MSW answer carries no CORS headers. A spec therefore cannot exercise a cross-origin call; only the session spec does, by echoing the CORS headers itself.
 
 ## What the harness enforces for every spec
 

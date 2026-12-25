@@ -115,7 +115,7 @@ describe('loginTotpCodeFor', () => {
             )
         );
 
-        const code = await loginTotpCodeFor(SECRET, 'http://api.test');
+        const code = await loginTotpCodeFor(SECRET, 'https://api.test');
 
         // The step the served clock sits in, give or take the few milliseconds the test took.
         expect(code).toBe(await totpCode({ secret: SECRET, stepsFromNow: 0 }, served));
@@ -128,6 +128,6 @@ describe('loginTotpCodeFor', () => {
             vi.fn(() => Promise.resolve({ ok: false, json: () => Promise.resolve(null) }))
         );
 
-        expect(await loginTotpCodeFor(SECRET, 'http://api.test')).toMatch(/^\d{6}$/);
+        expect(await loginTotpCodeFor(SECRET, 'https://api.test')).toMatch(/^\d{6}$/);
     });
 });

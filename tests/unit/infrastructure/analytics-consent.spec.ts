@@ -191,15 +191,15 @@ describe('syncTracker while a signed-in account answer is still on its way', () 
     });
 
     afterEach(() => {
-        deleteCookie('isAuth');
+        setCookie('__Host-isAuth', '', { days: -1, path: '/', secure: true });
     });
 
-    it('starts no tracker from a stale guest grant when the isAuth hint cookie is present', async () => {
+    it('starts no tracker from a stale guest grant when the __Host-isAuth hint cookie is present', async () => {
         const store = useAnalyticsConsentStore();
         store.grant();
         document.head.replaceChildren();
         localStorage.clear();
-        setCookie('isAuth', 'true', { path: '/' });
+        setCookie('__Host-isAuth', 'true', { path: '/', secure: true });
         setActivePinia(createPinia());
         const setFaroConsent = await spiedObservability();
 
@@ -213,7 +213,7 @@ describe('syncTracker while a signed-in account answer is still on its way', () 
 
     it('holds Umami back while the answer is on its way, also when VITE_UMAMI_REQUIRE_CONSENT is false', () => {
         vi.stubEnv('VITE_UMAMI_REQUIRE_CONSENT', 'false');
-        setCookie('isAuth', 'true', { path: '/' });
+        setCookie('__Host-isAuth', 'true', { path: '/', secure: true });
         setActivePinia(createPinia());
 
         useAnalyticsConsentStore().syncTracker();
@@ -223,7 +223,7 @@ describe('syncTracker while a signed-in account answer is still on its way', () 
     });
 
     it('follows the account once the profile has pushed its answer', async () => {
-        setCookie('isAuth', 'true', { path: '/' });
+        setCookie('__Host-isAuth', 'true', { path: '/', secure: true });
         setActivePinia(createPinia());
         const setFaroConsent = await spiedObservability();
         const store = useAnalyticsConsentStore();

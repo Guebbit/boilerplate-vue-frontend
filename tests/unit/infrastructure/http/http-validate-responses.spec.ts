@@ -12,7 +12,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { useObservabilityStore } from '@/infrastructure/observability/store.ts';
 
 /** Origin of the stub API. */
-const API = 'http://api.test';
+const API = 'https://api.test';
 
 /** The one note every read below asks for. */
 const NOTE_ID = '65f000000000000000000001';

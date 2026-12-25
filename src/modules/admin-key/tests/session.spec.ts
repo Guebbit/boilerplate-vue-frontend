@@ -15,7 +15,7 @@ import { installInterceptors } from '../../../../tests/support/unit/install-inte
 import { server } from '../../../../tests/support/unit/msw-server.ts';
 
 /** Base URL the axios instance is built against; also what the handlers below are mounted on. */
-const API = 'http://api.test';
+const API = 'https://api.test';
 
 /** The key the visitor types. */
 const KEY = 'ab'.repeat(32);

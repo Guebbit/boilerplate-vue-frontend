@@ -28,9 +28,9 @@ afterEach(() => {
 
 describe('axios instance defaults', () => {
     it('takes the base URL and timeout from the environment', () => {
-        return loadClient({ VITE_API_URL: 'http://api.test', VITE_AXIOS_TIMEOUT: '2500' }).then(
+        return loadClient({ VITE_API_URL: 'https://api.test', VITE_AXIOS_TIMEOUT: '2500' }).then(
             ({ instance }) => {
-                expect(instance.defaults.baseURL).toBe('http://api.test');
+                expect(instance.defaults.baseURL).toBe('https://api.test');
                 expect(instance.defaults.timeout).toBe(2500);
             }
         );
