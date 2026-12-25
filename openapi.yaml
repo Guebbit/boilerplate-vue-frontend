@@ -56,7 +56,7 @@ tags:
     description: Public system endpoints (ping, liveness).
   - name: Auth
     x-family: Core
-    description: Sign up, log in, refresh and end a session, and recover or verify an account by email.
+    description: "Sign up, log in, refresh and end a session, and recover or verify an account by email. The bearer credential is an access JWT (`jwt` mode) or an opaque `ses_…` session id (`cookie` mode, for a client that asked for `transport: bearer`)."
   - name: Account
     x-family: Core
     description: The signed-in user's own account - profile, credentials, two-factor, data export and deletion. Re-authenticate at `POST /account/reauth` (`REAUTH_REQUIRED`). Enrol an authenticator at `POST /account/2fa/methods/totp/setup` (`SECOND_FACTOR_ENROLLMENT_REQUIRED`). Its wrong-code budget is the 2FA lock (`RATE_LIMITED`). Mails it sends on request spend a per-mailbox budget (`RATE_LIMITED`).
@@ -8055,7 +8055,7 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
-      description: "A session credential: an access JWT (`jwt` mode), an opaque `ses_…` session id (`cookie` mode, for a client that asked for `transport: bearer`), or an `sk_…` API key (see `apiKeyAuth`) or a `pat_…` personal token (see `personalTokenAuth`). In `cookie` mode the `__Host-session` cookie authenticates the same routes without a header (see `cookieAuth`)."
+      description: A bearer credential of the module that signs a person in, when one is installed; that module's tags say which forms it takes.
     cookieAuth:
       type: apiKey
       in: cookie
