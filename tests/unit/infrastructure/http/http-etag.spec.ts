@@ -17,7 +17,7 @@ import { aProblem } from '../../../support/unit/fixtures.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 
 /** Base URL the axios instance is built against; also what the handlers below are mounted on. */
-const API = 'http://api.test';
+const API = 'https://api.test';
 
 /** The version the server currently holds for `/products/p1`; a case may move it under the client. */
 let serverVersion = 100;

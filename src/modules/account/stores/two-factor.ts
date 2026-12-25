@@ -437,7 +437,7 @@ export const useAccountTwoFactorStore = defineStore('account-two-factor', () => 
 
     /**
      * Submits a code (or an unused backup code) against the live login challenge. On success,
-     * adopts the session exactly as a plain login does — token, `isAuth` cookie, and the freshly
+     * adopts the session exactly as a plain login does — token, `__Host-isAuth` cookie, and the freshly
      * fetched profile — then clears the challenge. An account in the grace of its own deletion gets
      * no session: the restore offer is opened on the deletion store instead.
      *

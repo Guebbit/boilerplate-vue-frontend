@@ -208,17 +208,17 @@ Every row above marked **shared** has its other half on the backend's page. This
 cross-reference, so a reader following one thread does not have to guess where the rest of it
 lives.
 
-| Row                                 | This repo's half                                                                     | Backend's half                                                                    |
-| ----------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
-| CSRF                                | Bearer-token transport, attached explicitly per request                              | no ambient cookie authenticates a mutation; the refresh cookie only mints a token |
-| Login CSRF on the OAuth callback    | fixed, hard-coded start URL; no client-controlled redirect target                    | the double-submit `state` cookie, minted and checked server-side                  |
-| Clickjacking                        | `X-Frame-Options` on this app's own nginx responses                                  | `helmet()` on the API's JSON responses                                            |
-| Content-Security-Policy             | not set — depends on choices only the reverse proxy can make                         | `helmet()`'s default CSP on its own JSON responses — governs no script            |
-| Permissive CORS                     | `withCredentials: true` on every call, which is what makes an allowlist load-bearing | the explicit origin allowlist itself                                              |
-| Missing security headers            | `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` on the static site | the same three (plus more `helmet()` defaults) on the API                         |
-| Cookie flag omissions               | `isAuth`/`rememberMe` — non-credential hints, `SameSite=Lax` and `Secure` over https | the refresh token cookie — `HttpOnly`, `SameSite=Lax`, `Secure` in production     |
-| Spam via forms                      | the honeypot field's markup                                                          | deciding what a filled honeypot means, and answering 201 either way               |
-| Unsafe consumption of upstream APIs | validates every inbound response against the shared OpenAPI contract                 | validates every inbound request body against the same contract                    |
+| Row                                 | This repo's half                                                                                                              | Backend's half                                                                    |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| CSRF                                | Bearer-token transport, attached explicitly per request                                                                       | no ambient cookie authenticates a mutation; the refresh cookie only mints a token |
+| Login CSRF on the OAuth callback    | fixed, hard-coded start URL; no client-controlled redirect target                                                             | the double-submit `state` cookie, minted and checked server-side                  |
+| Clickjacking                        | `X-Frame-Options` on this app's own nginx responses                                                                           | `helmet()` on the API's JSON responses                                            |
+| Content-Security-Policy             | not set — depends on choices only the reverse proxy can make                                                                  | `helmet()`'s default CSP on its own JSON responses — governs no script            |
+| Permissive CORS                     | `withCredentials: true` on every call, which is what makes an allowlist load-bearing                                          | the explicit origin allowlist itself                                              |
+| Missing security headers            | `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` on the static site                                          | the same three (plus more `helmet()` defaults) on the API                         |
+| Cookie flag omissions               | `__Host-isAuth`/`rememberMe` — non-credential hints, `SameSite=Lax`; `Secure` always for the first, over https for the second | the refresh token cookie — `HttpOnly`, `SameSite=Lax`, `Secure` in production     |
+| Spam via forms                      | the honeypot field's markup                                                                                                   | deciding what a filled honeypot means, and answering 201 either way               |
+| Unsafe consumption of upstream APIs | validates every inbound response against the shared OpenAPI contract                                                          | validates every inbound request body against the same contract                    |
 
 ## Keeping this page true
 

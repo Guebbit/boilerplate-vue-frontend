@@ -14,7 +14,7 @@ import { useObservabilityStore } from '@/infrastructure/observability/store.ts';
 import { accountView } from '../../../support/unit/account-view.ts';
 
 /** Origin of the stub API. */
-const API = 'http://api.test';
+const API = 'https://api.test';
 
 /**
  * Load a fresh `@/infrastructure/http` and wire the enabled modules' response schemas into it, exactly as

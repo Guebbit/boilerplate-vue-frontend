@@ -136,7 +136,7 @@ export default {
     session,
     /**
      * The public config (`GET /config`: session mode, OAuth providers, human check), read once at
-     * boot. A sign-in on a fresh tab adopts its session by the mode, and no `isAuth` cookie exists
+     * boot. A sign-in on a fresh tab adopts its session by the mode, and no `__Host-isAuth` cookie exists
      * yet to trigger the read in the restore guard. Every other reader shares this one request;
      * never rejects.
      */

@@ -12,7 +12,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { useObservabilityStore } from '@/infrastructure/observability/store.ts';
 
 /** Origin of the stub API. */
-const API = 'http://api.test';
+const API = 'https://api.test';
 
 /** What the stub endpoint received, so a test can prove the body went out untouched. */
 let received: unknown;

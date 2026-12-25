@@ -22,7 +22,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { installInterceptors } from '../../../../tests/support/unit/install-interceptors.ts';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../../../tests/support/unit/msw-server.ts';
-import { deleteCookie, setCookie } from '@guebbit/js-toolkit';
+import { setCookie } from '@guebbit/js-toolkit';
 import { createPinia, setActivePinia } from 'pinia';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { useCredentialStore } from '../stores/credential.ts';
@@ -32,7 +32,7 @@ import { configAnswer } from '../../../../tests/support/unit/config-answer.ts';
 import { ROUTES } from '@api/routes';
 
 /** Base URL the axios instance is built against; also what the handlers below are mounted on. */
-const API = 'http://api.test';
+const API = 'https://api.test';
 
 /** The token a successful refresh hands back, and therefore what the replay must carry. */
 const FRESH_TOKEN = 'fresh-token';
@@ -293,11 +293,12 @@ const loadHttp = () => {
 };
 
 /**
- * Clears the `isAuth` cookie with js-toolkit's `deleteCookie`, the way `session.ts` clears it.
+ * Clears the `__Host-isAuth` cookie the way the store does: an expired `Secure` write, since a
+ * browser refuses any other delete of a `__Host-` cookie.
  *
  * @returns Nothing; the cookie is cleared as a side effect.
  */
-const clearAuthCookie = () => deleteCookie('isAuth');
+const clearAuthCookie = () => setCookie('__Host-isAuth', '', { days: -1, path: '/', secure: true });
 
 /**
  * Every request the server saw, as `METHOD /pathname`.
@@ -999,7 +1000,7 @@ describe('401 in cookie mode', () => {
             });
     });
 
-    it('drops the isAuth hint a dead session left, so the next restore asks nothing', () => {
+    it('drops the __Host-isAuth hint a dead session left, so the next restore asks nothing', () => {
         server.use(
             http.get(`${API}/config`, () => {
                 requestLog.push({ route: 'GET /config' });
@@ -1018,14 +1019,14 @@ describe('401 in cookie mode', () => {
             })
         );
         // The backend cleared the dead session cookie and left this hint behind.
-        setCookie('isAuth', 'true');
+        setCookie('__Host-isAuth', 'true', { path: '/', secure: true });
 
         return loadHttp()
             .then(restoreAfterLoad)
             .then(() => {
                 expect(routes()).toEqual(['GET /config', 'GET /account']);
                 expect(useSessionStore().expiredSignal).toBe(1);
-                expect(document.cookie).not.toContain('isAuth');
+                expect(document.cookie).not.toContain('__Host-isAuth');
                 return restoreAfterLoad();
             })
             .then(() => {

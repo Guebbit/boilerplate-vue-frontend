@@ -18,7 +18,7 @@ import { resetConfig } from '@/infrastructure/config.ts';
 import { knownEtag, onEtagResponse } from '@/infrastructure/http/etag.ts';
 import { asStub } from '../../../../tests/support/stub.ts';
 import type { AxiosResponse } from 'axios';
-import { deleteCookie, setCookie } from '@guebbit/js-toolkit';
+import { setCookie } from '@guebbit/js-toolkit';
 import { wireSessionCredential } from '../../../../tests/support/unit/fake-session.ts';
 
 /** `GET /account`'s answer carrying exactly the given tenant rules, proven against the contract. */
@@ -107,7 +107,7 @@ const cookieJar = () =>
             .map((pair) => pair.split('=') as [string, string])
     );
 
-describe('setAccessToken — the rememberMe marker, with the isAuth hint left to the backend', () => {
+describe('setAccessToken — the rememberMe marker, with the __Host-isAuth hint left to the backend', () => {
     beforeEach(() => {
         /**
          * Tests earlier in this file call `signedIn()`, which sets these cookies as a side
@@ -117,10 +117,10 @@ describe('setAccessToken — the rememberMe marker, with the isAuth hint left to
         useCredentialStore().clearSession();
     });
 
-    it('writes no isAuth cookie of its own: the backend sets it beside the session cookie', () => {
+    it('writes no __Host-isAuth cookie of its own: the backend sets it beside the session cookie', () => {
         useCredentialStore().setAccessToken('token', true);
 
-        expect(cookieJar().isAuth).toBeUndefined();
+        expect(cookieJar()['__Host-isAuth']).toBeUndefined();
     });
 
     it('sets no marker when remember was not chosen', () => {
@@ -169,10 +169,9 @@ describe('setAccessToken — the rememberMe marker, with the isAuth hint left to
     });
 
     /*
-     * jsdom's own cookie jar enforces the Secure flag against the document's actual (http)
-     * origin, so a raw `document.cookie` read cannot tell us whether the app asked for it — it
-     * would just look absent either way. Spying on the underlying setter, forwarded to the real
-     * one so the jar itself is unaffected, is what lets these two see the literal string.
+     * A raw `document.cookie` read returns names and values only, so it cannot tell us whether the
+     * app asked for `Secure`. Spying on the underlying setter, forwarded to the real one so the jar
+     * itself is unaffected, is what lets these two see the literal string.
      */
     describe('the Secure attribute follows the page scheme', () => {
         const nativeSetter = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie')!.set!;
@@ -352,7 +351,7 @@ describe('loadViewer', () => {
 /**
  * local state must go whether or not the server call succeeds. A network error, a 5xx, the
  * D16 503, or a 429 must never leave the visitor believing they logged out while the access
- * token, viewer and `isAuth` cookie are all still live.
+ * token, viewer and `__Host-isAuth` cookie are all still live.
  */
 describe.each(['logout', 'logoutAll'] as const)('%s fails open', (method) => {
     it('clears local state even when the API call rejects', () => {
@@ -365,7 +364,7 @@ describe.each(['logout', 'logoutAll'] as const)('%s fails open', (method) => {
             .then(() => {
                 expect(useSessionStore().isAuth).toBe(false);
                 expect(useCredentialStore().accessToken).toBeUndefined();
-                expect(cookieJar().isAuth).toBeUndefined();
+                expect(cookieJar()['__Host-isAuth']).toBeUndefined();
             });
     });
 
@@ -805,7 +804,7 @@ describe('session modes', () => {
 
             expect(useCredentialStore().hasSession).toBe(true);
             expect(useCredentialStore().accessToken).toBeUndefined();
-            expect(cookieJar().isAuth).toBeUndefined();
+            expect(cookieJar()['__Host-isAuth']).toBeUndefined();
             expect(cookieJar().rememberMe).toBe('true');
         });
 
@@ -839,13 +838,13 @@ describe('session modes', () => {
         it('clearSession drops the held session and its hint cookie', () => {
             useCredentialStore().adoptSession({}, false);
             // The hint is the backend's to set, so the test writes it.
-            setCookie('isAuth', 'true');
-            expect(cookieJar().isAuth).toBe('true');
+            setCookie('__Host-isAuth', 'true', { path: '/', secure: true });
+            expect(cookieJar()['__Host-isAuth']).toBe('true');
 
             useCredentialStore().clearSession();
 
             expect(useCredentialStore().hasSession).toBe(false);
-            expect(cookieJar().isAuth).toBeUndefined();
+            expect(cookieJar()['__Host-isAuth']).toBeUndefined();
         });
 
         it('adopts a re-proof the same way, keeping the remember-me marker login left', () => {
@@ -1033,10 +1032,10 @@ describe('restore', () => {
     beforeEach(() => {
         answerMode('jwt');
         refreshTokenMock.mockResolvedValue({ token: 'restored' });
-        deleteCookie('isAuth');
+        setCookie('__Host-isAuth', '', { days: -1, path: '/', secure: true });
     });
 
-    it('touches nothing for a guest with no isAuth cookie', () =>
+    it('touches nothing for a guest with no __Host-isAuth cookie', () =>
         useCredentialStore()
             .restore()
             .then(() => {
@@ -1047,7 +1046,7 @@ describe('restore', () => {
             }));
 
     it('reads the mode, restores, then loads who the session belongs to', () => {
-        setCookie('isAuth', 'true');
+        setCookie('__Host-isAuth', 'true', { path: '/', secure: true });
 
         return useCredentialStore()
             .restore()
@@ -1063,7 +1062,7 @@ describe('restore', () => {
     });
 
     it('loads no viewer when the restore left no session', () => {
-        setCookie('isAuth', 'true');
+        setCookie('__Host-isAuth', 'true', { path: '/', secure: true });
         refreshTokenMock.mockResolvedValue({});
 
         return useCredentialStore()
@@ -1075,7 +1074,7 @@ describe('restore', () => {
     });
 
     it('skips the refresh for a held session but still loads a viewer not known yet', () => {
-        setCookie('isAuth', 'true');
+        setCookie('__Host-isAuth', 'true', { path: '/', secure: true });
         useCredentialStore().setAccessToken('held');
 
         return useCredentialStore()
@@ -1087,7 +1086,7 @@ describe('restore', () => {
     });
 
     it('does not reload an already-known viewer on a later navigation', () => {
-        setCookie('isAuth', 'true');
+        setCookie('__Host-isAuth', 'true', { path: '/', secure: true });
         signedIn();
 
         return useCredentialStore()
@@ -1099,7 +1098,7 @@ describe('restore', () => {
     });
 
     it('resolves rather than rejecting when the mode, the refresh or the viewer read fails', () => {
-        setCookie('isAuth', 'true');
+        setCookie('__Host-isAuth', 'true', { path: '/', secure: true });
         getConfigMock.mockRejectedValue(new Error('500'));
 
         return expect(useCredentialStore().restore())

@@ -70,7 +70,7 @@ declare global {
 
             /**
              * Signs in without the UI: one `POST /account/login`, whose cookies land in the
-             * browser's jar, plus the `isAuth` hint cookie the app reads to try a restore. The next
+             * browser's jar, plus the `__Host-isAuth` hint cookie the app reads to try a restore. The next
              * `cy.visit()` restores the session from the refresh cookie, as a returning visitor's
              * would. It exists for sweeps that sign in once per persona and walk many pages, where
              * the form's seconds add up. A journey about signing in uses `loginAs`.
@@ -896,7 +896,7 @@ Cypress.Commands.add('loginAsFast', (role: E2ERole = 'user') => {
             );
         });
     });
-    cy.setCookie('isAuth', 'true');
+    cy.setCookie('__Host-isAuth', 'true', { secure: true });
 });
 
 Cypress.Commands.add('switchUser', (role: E2ERole = 'user') => {

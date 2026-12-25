@@ -71,7 +71,7 @@ describe('Authentication', () => {
          * The session cookie's expiry is the one observable effect of "remember me": unchecked,
          * it is a browser-session cookie (no `expiry` at all); checked, it lasts 30 days. It is
          * `__Host-session` in both session modes — the refresh token in one, the session id in
-         * the other — rather than the readable `isAuth` twin: Cypress reads httpOnly cookies, a
+         * the other — rather than the readable `__Host-isAuth` twin: Cypress reads httpOnly cookies, a
          * page script could not.
          */
         it('keeps the session only until the browser closes unless asked to remember', () => {

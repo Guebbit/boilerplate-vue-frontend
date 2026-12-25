@@ -37,7 +37,7 @@ const modeAnswer = (mode: 'jwt' | 'cookie') => answer(200, { session: { mode } }
 
 /** A `jwt`-mode device: an access token and a refresh cookie. */
 const device: Device = {
-    apiUrl: 'http://api.test',
+    apiUrl: 'https://api.test',
     mode: 'jwt',
     token: 'access-1',
     cookie: '__Host-session=refresh-1'
@@ -45,7 +45,7 @@ const device: Device = {
 
 /** A `cookie`-mode device: the cookie is the whole credential, there is no token. */
 const cookieDevice: Device = {
-    apiUrl: 'http://api.test',
+    apiUrl: 'https://api.test',
     mode: 'cookie',
     token: '',
     cookie: '__Host-session=ses_abc'
@@ -54,7 +54,7 @@ const cookieDevice: Device = {
 describe('sessionCookieFrom', () => {
     it('reads the __Host-session cookie out of several Set-Cookie headers, attributes dropped', () => {
         const headers = new Headers();
-        headers.append('Set-Cookie', 'isAuth=true; Path=/');
+        headers.append('Set-Cookie', '__Host-isAuth=true; Path=/; Secure');
         headers.append('Set-Cookie', '__Host-session=abc.def; Path=/; HttpOnly; Max-Age=60');
 
         expect(sessionCookieFrom(headers)).toBe('__Host-session=abc.def');
@@ -80,7 +80,7 @@ describe('deviceLogin', () => {
         );
 
         await expect(
-            deviceLogin({ apiUrl: 'http://api.test', email: 'a@b.c', password: 'pw' })
+            deviceLogin({ apiUrl: 'https://api.test', email: 'a@b.c', password: 'pw' })
         ).resolves.toEqual(device);
     });
 
@@ -88,7 +88,7 @@ describe('deviceLogin', () => {
         stubFetch(modeAnswer('cookie'), answer(200, {}, ['__Host-session=ses_abc; Path=/']));
 
         await expect(
-            deviceLogin({ apiUrl: 'http://api.test', email: 'a@b.c', password: 'pw' })
+            deviceLogin({ apiUrl: 'https://api.test', email: 'a@b.c', password: 'pw' })
         ).resolves.toEqual(cookieDevice);
     });
 
@@ -96,7 +96,7 @@ describe('deviceLogin', () => {
         stubFetch(answer(200, { mode: 'other' }));
 
         await expect(
-            deviceLogin({ apiUrl: 'http://api.test', email: 'a@b.c', password: 'pw' })
+            deviceLogin({ apiUrl: 'https://api.test', email: 'a@b.c', password: 'pw' })
         ).rejects.toThrow('no known mode');
     });
 
@@ -104,7 +104,7 @@ describe('deviceLogin', () => {
         stubFetch(modeAnswer('jwt'), answer(401, { message: 'no' }));
 
         await expect(
-            deviceLogin({ apiUrl: 'http://api.test', email: 'a@b.c', password: 'pw' })
+            deviceLogin({ apiUrl: 'https://api.test', email: 'a@b.c', password: 'pw' })
         ).rejects.toThrow('a@b.c got 401');
     });
 
@@ -112,7 +112,7 @@ describe('deviceLogin', () => {
         stubFetch(modeAnswer('jwt'), answer(200, { mfaRequired: true }, ['__Host-session=x']));
 
         await expect(
-            deviceLogin({ apiUrl: 'http://api.test', email: 'a@b.c', password: 'pw' })
+            deviceLogin({ apiUrl: 'https://api.test', email: 'a@b.c', password: 'pw' })
         ).rejects.toThrow('no token');
     });
 });
@@ -125,7 +125,7 @@ describe('deviceRefresh', () => {
 
         const refreshed = await deviceRefresh(device);
 
-        expect(calls[0].url).toBe('http://api.test/account/refresh');
+        expect(calls[0].url).toBe('https://api.test/account/refresh');
         expect(calls[0].init?.headers).toEqual({ Cookie: '__Host-session=refresh-1' });
         expect(refreshed.status).toBe(200);
         expect(refreshed.device).toEqual({
@@ -140,7 +140,7 @@ describe('deviceRefresh', () => {
 
         const refreshed = await deviceRefresh(cookieDevice);
 
-        expect(calls[0].url).toBe('http://api.test/account');
+        expect(calls[0].url).toBe('https://api.test/account');
         expect(calls[0].init).toMatchObject({ method: 'GET' });
         expect(calls[0].init?.headers).toEqual({ Cookie: '__Host-session=ses_abc' });
         expect(refreshed.device).toEqual(cookieDevice);
@@ -173,7 +173,7 @@ describe('deviceRequest', () => {
             body: { why: 'test' }
         });
 
-        expect(calls[0].url).toBe('http://api.test/account/sessions');
+        expect(calls[0].url).toBe('https://api.test/account/sessions');
         expect(calls[0].init?.headers).toMatchObject({
             Authorization: 'Bearer access-1',
             Cookie: '__Host-session=refresh-1'

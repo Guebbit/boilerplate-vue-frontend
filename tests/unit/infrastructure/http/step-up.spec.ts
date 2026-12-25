@@ -20,7 +20,7 @@ import { useCredentialStore } from '@/modules/account/stores/credential.ts';
 import { aProblem } from '../../../support/unit/fixtures.ts';
 
 /** Origin of the stub API. */
-const API = 'http://api.test';
+const API = 'https://api.test';
 
 /** One request the stub server saw: its route and the authorization it carried. */
 interface LoggedRequest {

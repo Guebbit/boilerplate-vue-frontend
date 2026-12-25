@@ -114,7 +114,7 @@ export const useAccountAuthStore = defineStore('account-auth', () => {
 
     /**
      * Authenticates the user. A plain account adopts the session (the access token in `jwt` mode,
-     * the granted cookie in `cookie` mode), flags the `isAuth` cookie
+     * the granted cookie in `cookie` mode), flags the `__Host-isAuth` cookie
      * and loads the profile; an account with two-factor armed resolves with the step-up challenge
      * instead — nothing here touches the session store on that branch, since an `MfaChallenge`
      * response carries no token to store.
@@ -280,11 +280,11 @@ export const useAccountAuthStore = defineStore('account-auth', () => {
      * ending everything is {@link logoutEverywhere}, offered from the sessions panel.
      *
      * @returns A promise resolving once the API call succeeds and the local
-     *  token, cached records and `isAuth` cookie have been cleared. The httpOnly
+     *  token, cached records and `__Host-isAuth` cookie have been cleared. The httpOnly
      *  jwt cookie can only be cleared server-side.
      */
     const logout = () => {
-        // The httpOnly jwt cookie can only be cleared server-side; isAuth is JS-accessible.
+        // The httpOnly jwt cookie can only be cleared server-side; the hint is JS-accessible.
         return credential.logout().then(() => {
             useAccountProfileStore().resetAll();
             // Back to the guest cookie's answer: the account's no longer applies.

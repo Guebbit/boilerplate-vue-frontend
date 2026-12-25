@@ -17,7 +17,7 @@ import { aProblem } from '../../support/unit/fixtures.ts';
 import { asStub } from '../../support/stub.ts';
 
 /** Base URL the axios instance is built against. */
-const API = 'http://api.test';
+const API = 'https://api.test';
 
 /** How the server answers `GET /orders`, set by each case. */
 const scenario = { publicRead: false };

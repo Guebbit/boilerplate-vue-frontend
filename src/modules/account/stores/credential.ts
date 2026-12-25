@@ -165,7 +165,7 @@ export const useCredentialStore = defineStore('credential', () => {
     /**
      * Records a freshly issued token.
      *
-     * The `isAuth` hint cookie is the backend's, with the session cookie's lifetime: both expire
+     * The `__Host-isAuth` hint cookie is the backend's, with the session cookie's lifetime: both expire
      * together, but in `cookie` mode a dead session's cookie is cleared alone and the hint waits
      * for the next `401`. This store reads it (restore or not?) and clears it with a session.
      *
@@ -183,7 +183,7 @@ export const useCredentialStore = defineStore('credential', () => {
      * Records that a `cookie`-mode session was granted.
      *
      * The counterpart of {@link setAccessToken} for a deployment whose credential never reaches
-     * script: nothing to store but the fact. The backend's `isAuth` hint cookie is what lets the
+     * script: nothing to store but the fact. The backend's `__Host-isAuth` hint cookie is what lets the
      * restore guard ask `GET /account` after a reload, instead of guessing.
      *
      * @param remember - As for {@link setAccessToken}: the login's "remember me" choice, omitted
@@ -411,7 +411,7 @@ export const useCredentialStore = defineStore('credential', () => {
      * Rehydrates the session after a reload and loads who it belongs to, in whichever mode the
      * deployment runs. Called by the route guard on every navigation.
      *
-     * The session restore is only attempted when the `isAuth` hint cookie is present — it avoids a
+     * The session restore is only attempted when the `__Host-isAuth` hint cookie is present — it avoids a
      * pointless round-trip for every guest page view; the backend writes it when it opens a
      * session, so its presence means one existed on this browser. The viewer is read when a
      * session is held and nobody is identified yet: a FIRST-navigation cost, since once known the
@@ -447,7 +447,7 @@ export const useCredentialStore = defineStore('credential', () => {
     };
 
     /**
-     * Drops every trace of the session held here: token, viewer and the `isAuth` cookie, without
+     * Drops every trace of the session held here: token, viewer and the `__Host-isAuth` cookie, without
      * telling the other tabs — {@link clearSession} is the public action; this is the half a
      * cross-tab broadcast also needs, since re-broadcasting what arrived AS a broadcast would loop.
      *
@@ -467,10 +467,12 @@ export const useCredentialStore = defineStore('credential', () => {
         idle.value = undefined;
         lifetimeEndsAt.value = undefined;
         /**
-         * The httpOnly jwt cookie can only be cleared server-side; isAuth/rememberMe are JS-accessible.
-         * js-toolkit `deleteCookie(name)`: rewrites it already expired on `path=/`, where both live.
+         * The httpOnly jwt cookie can only be cleared server-side; the hint and `rememberMe` are
+         * JS-accessible. A browser refuses a non-`Secure` delete of a `__Host-` cookie, so the hint
+         * is rewritten already expired (js-toolkit `setCookie`, `days: -1`, `secure`).
+         * `deleteCookie(name)` does the same for `rememberMe`, on `path=/`, where both live.
          */
-        deleteCookie(BROWSER_STORAGE_NAME.isAuth);
+        setCookie(BROWSER_STORAGE_NAME.isAuth, '', { days: -1, path: '/', secure: true });
         deleteCookie(BROWSER_STORAGE_NAME.rememberMe);
         /**
          * A refresh that started before this must not act on its result once it lands — see

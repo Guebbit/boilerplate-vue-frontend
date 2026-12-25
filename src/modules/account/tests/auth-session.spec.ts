@@ -106,7 +106,7 @@ describe('login', () => {
     });
 
     /**
-     * The boot reads the mode once (`main.ts`); a fresh tab has no `isAuth` cookie to trigger it
+     * The boot reads the mode once (`main.ts`); a fresh tab has no `__Host-isAuth` cookie to trigger it
      * anywhere else, and a login adopted before the answer would behave as `jwt` and hold nothing.
      */
     it('signs in on a fresh tab whose deployment answered cookie mode at boot', () => {
@@ -123,8 +123,8 @@ describe('login', () => {
             .then(() => useAccountAuthStore().login('ada@example.com', 'hunter2hunter2'))
             .then(() => {
                 expect(useSessionStore().isAuth).toBe(true);
-                // The `isAuth` hint is the backend's cookie; the frontend writes none.
-                expect(document.cookie).not.toContain('isAuth=');
+                // The `__Host-isAuth` hint is the backend's cookie; the frontend writes none.
+                expect(document.cookie).not.toContain('__Host-isAuth=');
             });
     });
 
