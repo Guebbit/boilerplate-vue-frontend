@@ -11,7 +11,7 @@ The backend checks the credential and decides every rule; none of that is visibl
 
 ## Sign-in: the session credential
 
-The sign-in module owns the way in and hands the shell one credential (`src/infrastructure/session.ts`). The shell attaches it to every request as `Authorization: Bearer <credential>` and never puts it in a query string or a `VITE_` variable.
+The sign-in module owns the way in and hands the shell one credential (`src/infrastructure/session.ts`). In `jwt` mode the shell attaches it to every request as `Authorization: Bearer <credential>`; in `cookie` mode there is nothing to attach, and the browser sends the `HttpOnly` session cookie itself. The shell never puts a credential in a query string or a `VITE_` variable.
 
 What a `401` means is the sign-in module's choice, through the credential's `onUnauthorized`: refresh and replay the request, end the session, or reject. Where the credential is kept, how a visitor obtains it and what a refusal does are on the sign-in module's own page.
 
@@ -66,11 +66,11 @@ The client's copy has no authority: it decides what to RENDER, never what is all
 
 ## Interceptor error handling
 
-A `401` goes to the credential's `onUnauthorized` (see above). A `403` is shown as a "forbidden" message, never as a server error. After a `403` the interceptor re-reads `GET /account` (single flight, sent passive) and the store bumps `abilitiesSignal`, so a role taken away shows without a reload. A `5xx` is reported through `captureException()` and shown where the call site chose to show it (a toast or an in-place alert).
+A failure that asks for no step-up goes to the credential's `onUnauthorized` (see above), whatever its status. A `403` is shown as a "forbidden" message, never as a server error. On a tier with accounts, after a `403` the credential re-reads `GET /account` (single flight, sent passive) and the store bumps `abilitiesSignal`, so a role taken away shows without a reload. A `5xx` is reported through `captureException()` and shown where the call site chose to show it (a toast or an in-place alert).
 
 ## Security properties provided
 
-- **Bearer transport**: the credential is not auto-attached by the browser; every protected request explicitly includes it.
+- **Transport**: in `jwt` mode a Bearer token the browser never attaches on its own; in `cookie` mode an `HttpOnly` cookie it does attach, which the backend guards with its `Origin` check.
 - **No PII in the trackers**: the browser never identifies the visitor to Faro or Umami (`setUser` and `identify` are never called).
 
 ## External references

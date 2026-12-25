@@ -34,8 +34,8 @@ export const useUserSummary = (
     const heroDescription = computed(() => formatText(user.value?.email));
 
     /**
-     * Role chip: the role's own name, untranslated. Roles are data a deployment may add to, and
-     * only the rules say what each one may do.
+     * Role chip: the role's own name, untranslated. Roles are data in the shared files, which a
+     * fork may change, and only the rules say what each one may do.
      */
     const userRole = computed(() => formatText(user.value?.role));
 

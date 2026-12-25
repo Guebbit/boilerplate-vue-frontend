@@ -329,9 +329,9 @@ export const useObservabilityStore = defineStore('observability', () => {
                      */
                     ignoreUrls: config.ignoreUrls,
                     /**
-                     * A one-time email token is the only credential for its action, and it arrives as
-                     * a URL query param — this keeps it out of every page-meta and trace-span URL Faro
-                     * ships. See `stripTokensFromTelemetry`.
+                     * A one-time email token is the only credential for its action, and it arrives in
+                     * the URL fragment (`#token=`) — this keeps it out of every page-meta and
+                     * trace-span URL Faro ships. See `stripTokensFromTelemetry`.
                      */
                     beforeSend: stripTokensFromTelemetry,
                     /**

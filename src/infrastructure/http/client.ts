@@ -13,8 +13,8 @@ import { readApiUrl, runtimeValue } from '@/infrastructure/runtime-config';
  * Deliberately imports nothing of this app: it is the leaf of the http tier, so importing it can
  * never re-enter `index.ts` mid-evaluation.
  *
- * `withCredentials` is what carries the httpOnly refresh cookie, so the refresh flow works
- * without the token ever being readable from JS.
+ * `withCredentials` is what carries an httpOnly session cookie, where the sign-in uses one; JS can
+ * never read that cookie.
  */
 export const instance = axiosClient.create({
     headers: {

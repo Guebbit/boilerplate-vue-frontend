@@ -9,9 +9,9 @@ import { useI18n } from 'vue-i18n';
 import { useSessionStore } from '@/infrastructure/session.ts';
 
 /**
- * One `v-select` option. A role's value and title are the same raw name: roles are data a
- * deployment may rename or add to, not an enum with translated titles. The one translated option
- * is the empty value, which means "no staff role": a plain customer.
+ * One `v-select` option. A role's value and title are the same raw name: roles are data in the
+ * shared files, which a fork may change, not an enum with translated titles. The one translated
+ * option is the empty value, which means "no staff role": a plain customer.
  */
 export interface RoleOption {
     value: string;

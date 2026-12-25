@@ -1,7 +1,9 @@
 /**
  * @module
- * The account's answer to a 401 (`SessionCredential.onUnauthorized`): on a 401 (outside the
- * excluded auth endpoints), renews the token once and replays the original request exactly once.
+ * The account's `SessionCredential.onUnauthorized`, which receives every failure step-up did not
+ * take. On a 401 (outside the excluded auth endpoints) it renews the token once and replays the
+ * original request exactly once; on a 403 it also re-reads the rules. Whatever it does not replay
+ * it rejects.
  *
  * In `cookie` mode there is nothing to renew (`POST /account/refresh` is a 404 there): a 401 means
  * the session cookie is gone, so the session ends at once and the request is not replayed.
@@ -121,7 +123,8 @@ const endCookieSession = (error: AxiosError<AxiosResponseErrorData, AxiosRespons
 };
 
 /**
- * The 401 answer with refresh support: on a 401, renew the token and replay the request once.
+ * The failure handler: on a 401, renew the token and replay the request once; on a 403, re-read the
+ * rules.
  *
  * @param error - Axios error that triggered the interceptor.
  * @param body - The error's response body, already read by the caller (`readProblemBody`).

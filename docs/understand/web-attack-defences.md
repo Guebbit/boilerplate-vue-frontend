@@ -30,8 +30,8 @@ actually runs, not which repo "owns" the feature it protects:
 
 A handful of rows need both halves to close: the browser enforces what the server declares (CORS,
 clickjacking, cookie flags), or the frontend's architecture is what makes a backend control
-sufficient (Bearer-token transport is what makes the backend's CSRF surface small in the first
-place). Those rows are marked **shared** below and appear, with their own half of the story, on
+sufficient (in `jwt` mode Bearer-token transport is what keeps the backend's CSRF surface small; in
+`cookie` mode its `Origin` check and `SameSite=Lax` stand in for it). Those rows are marked **shared** below and appear, with their own half of the story, on
 both pages — see [Shared with the backend](#shared-with-the-backend) for the full cross-reference.
 
 ## How far this page goes
@@ -72,7 +72,7 @@ Silence is not one of the three.
 Families: authentication, client-side.
 
 The sign-in is described in [Security](./security.md). The one fact
-worth repeating here, because most of the client-side rows below trace back to it: the shell sets no cookie, and attaches the credential explicitly per request, never in a URL. A sign-in module's own cookies are on its own page.
+worth repeating here, because most of the client-side rows below trace back to it: the credential never goes in a URL: in `jwt` mode the app attaches it per request, in `cookie` mode the browser sends the session cookie. The shell's own cookies (theme, analytics consent) hold no credential. A sign-in module's own cookies are on its own page.
 
 | Attack | Control | Where |
 | ------ | ------- | ----- |
@@ -117,7 +117,7 @@ Families: client-side, infrastructure.
 Families: authentication, plus the redirect and autocomplete rows from
 client-side and disclosure.
 
-The shell sets no cookie of its own, so a sign-in module's cookie, redirect-target and OAuth rows are on that module's page.
+The shell's own two cookies (theme, analytics consent) hold no credential; a sign-in module's cookie, redirect-target and OAuth rows are on that module's page.
 
 ## Information disclosure — what ships in the bundle
 
@@ -208,17 +208,17 @@ Every row above marked **shared** has its other half on the backend's page. This
 cross-reference, so a reader following one thread does not have to guess where the rest of it
 lives.
 
-| Row                                 | This repo's half                                                                                                              | Backend's half                                                                    |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| CSRF                                | Bearer-token transport, attached explicitly per request                                                                       | no ambient cookie authenticates a mutation; the refresh cookie only mints a token |
-| Login CSRF on the OAuth callback    | fixed, hard-coded start URL; no client-controlled redirect target                                                             | the double-submit `state` cookie, minted and checked server-side                  |
-| Clickjacking                        | `X-Frame-Options` on this app's own nginx responses                                                                           | `helmet()` on the API's JSON responses                                            |
-| Content-Security-Policy             | not set — depends on choices only the reverse proxy can make                                                                  | `helmet()`'s default CSP on its own JSON responses — governs no script            |
-| Permissive CORS                     | `withCredentials: true` on every call, which is what makes an allowlist load-bearing                                          | the explicit origin allowlist itself                                              |
-| Missing security headers            | `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` on the static site                                          | the same three (plus more `helmet()` defaults) on the API                         |
-| Cookie flag omissions               | `__Host-isAuth`/`rememberMe` — non-credential hints, `SameSite=Lax`; `Secure` always for the first, over https for the second | the refresh token cookie — `HttpOnly`, `SameSite=Lax`, `Secure` in production     |
-| Spam via forms                      | the honeypot field's markup                                                                                                   | deciding what a filled honeypot means, and answering 201 either way               |
-| Unsafe consumption of upstream APIs | validates every inbound response against the shared OpenAPI contract                                                          | validates every inbound request body against the same contract                    |
+| Row                                 | This repo's half                                                                                                                                                                   | Backend's half                                                                                                                                                                        |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CSRF                                | `jwt` mode: a Bearer token, attached per request; `cookie` mode: the browser sends the session cookie itself                                                                       | an unsafe request a session cookie authenticates (every route in `cookie` mode, refresh and logout in `jwt` mode) is refused when it names a foreign `Origin`; `SameSite=Lax` besides |
+| Login CSRF on the OAuth callback    | fixed, hard-coded start URL; no client-controlled redirect target                                                                                                                  | the double-submit `state` cookie, minted and checked server-side                                                                                                                      |
+| Clickjacking                        | `X-Frame-Options` on this app's own nginx responses                                                                                                                                | `helmet()` on the API's JSON responses                                                                                                                                                |
+| Content-Security-Policy             | not set — depends on choices only the reverse proxy can make                                                                                                                       | `helmet()`'s default CSP on its own JSON responses — governs no script                                                                                                                |
+| Permissive CORS                     | `withCredentials: true` on every call, which is what makes an allowlist load-bearing                                                                                               | the explicit origin allowlist itself                                                                                                                                                  |
+| Missing security headers            | `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` on the static site                                                                                               | the same three (plus more `helmet()` defaults) on the API                                                                                                                             |
+| Cookie flag omissions               | `__Host-isAuth` (set by the API); `rememberMe`, theme and analytics consent (written here) — no credential, `SameSite=Lax`; `Secure` always for the first, over https for the rest | the `__Host-session` cookie (refresh token in `jwt` mode, session id in `cookie` mode) — `HttpOnly`, `SameSite=Lax`, `Secure`                                                         |
+| Spam via forms                      | the honeypot field's markup                                                                                                                                                        | deciding what a filled honeypot means, and answering 201 either way                                                                                                                   |
+| Unsafe consumption of upstream APIs | validates every inbound response against the shared OpenAPI contract                                                                                                               | validates every inbound request body against the same contract                                                                                                                        |
 
 ## Keeping this page true
 

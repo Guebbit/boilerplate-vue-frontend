@@ -47,8 +47,9 @@ export interface SessionCredential {
      */
     restore(): Promise<void>;
     /**
-     * Answers a 401 that the step-up flow did not take: refresh and replay, end the session, or
-     * reject. Also the 403 that may mean the rules changed.
+     * Receives every failure the step-up flow did not take, whatever its status, or with none: on a
+     * 401 it may refresh and replay, or end the session. What it does not handle it rejects with
+     * `onResponseReject`.
      *
      * @param error - the failed request
      * @param body - its body, already read
@@ -157,9 +158,8 @@ export type { ActionOn, PermissionAction, PermissionSubject } from '@api/permiss
 /**
  * The least the app shell and the guards need to know about the signed-in visitor.
  *
- * Deliberately a minimal projection — `{ id, email, role }` — rather than the domain `User`,
- * which lives in `src/modules/account`. See `docs/understand/layers.md` for the split and for which
- * `/account` calls belong here.
+ * Deliberately a minimal projection rather than a domain `User`, which belongs to the module that
+ * owns accounts. See `docs/understand/layers.md` for the split.
  */
 export interface SessionViewer {
     /**
@@ -175,9 +175,8 @@ export interface SessionViewer {
      * backend's `shared/rules/authorization-roles.generated.yaml`. Absent for a plain customer: `customer` and
      * `unverified` are computed by the server from `verified`, never stored.
      *
-     * Read by the route guards, so it is the one field here that decides what is RENDERED rather
-     * than describing a person. It decides nothing else: the server re-evaluates every request,
-     * and a client that believed itself an admin would still be refused.
+     * It decides nothing: the route guards and the menus ask `can`, and the server re-evaluates
+     * every request, so a client that believed itself an admin would still be refused.
      */
     role?: string;
     /**
@@ -192,10 +191,9 @@ export interface SessionViewer {
      */
     thumbnailUrl?: string;
     /**
-     * Whether the address on file has been proven — `verifiedAt` being set on the record. The one
-     * field here read by something OTHER than a route guard: `AppVerificationBanner` keys on it
-     * directly, deliberately not on a shop permission (an unverified operator on a platform-only
-     * site must see it too).
+     * Whether the address on file has been proven — `verifiedAt` being set on the record. On a tier
+     * with accounts, the verification banner keys on it directly, deliberately not on a permission
+     * (an unverified operator on a platform-only site must see it too).
      *
      * Optional rather than required: every real projection (`loadViewer`, `publishViewer`) always
      * sets it, but widening it to required would force `verified: true` onto every other module's
@@ -315,7 +313,7 @@ export const useSessionStore = defineStore('session', () => {
      * A subject nothing declares matches no rule and answers `false` — the fail-closed direction.
      *
      * @param action - a CASL action: `read`, `create`, `update`, `delete`
-     * @param subject - the CASL subject type the key names, e.g. `Product`, `WebhookSubscription`
+     * @param subject - the CASL subject type the key names, e.g. `Note`
      */
     const can = <TSubject extends PermissionSubject>(
         action: ActionOn<TSubject>,
