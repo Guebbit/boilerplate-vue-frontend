@@ -13,3 +13,5 @@
 [include]
 
 [exclude]
+*.spec.ts
+*.cy.ts

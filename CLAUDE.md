@@ -23,13 +23,15 @@ Anything else needs the user's yes for that exact item.
 Ignored files belong to the folder, not to the branch. A worktree reused for another tier keeps the
 previous tier's ignored state, and a tool that reads it works on the wrong tier.
 
-- **2brain** keeps its state ignored in `.2brain/`: `graphify-out/` (`graph.json`, `manifest.json`,
-  `.graphify_labels.json`), `repo-index.json`, `map/`, `view/`. Run it only where that state was
-  built from the same tier, or where there is none (then a full `graph .`). On another tier's graph,
-  `2brain .` and `--update` build on the wrong files and the wiki then prunes pages whose files exist.
-- **Never delete `graphify-out/cache/`**: it holds AI results already paid for, keyed by file content
-  and path, safe to reuse on any tier.
-- Commit with `git add -- .2brain`, never `-f`: the ignored files stay out of git.
+- **2brain** commits what costs money to make again: its pages, the saved AI answers
+  (`graphify-out/cache/semantic/`) and the module notes (`modules/.modules-cache.json`). The graph,
+  its manifest and its labels stay ignored: `2brain .` and `2brain graph .` rebuild them. After a tier
+  change run one of the two before `2brain wiki`.
+- On a merge each tier keeps its own answers and notes (`.gitattributes`); for the pages, keep the
+  receiving tier's. Commit with `git add -- .2brain`, never `-f`.
+- What 2brain reads: `.graphifyignore` leaves a file out of everything, `.2brainignore` only out of
+  the wiki and the search.
+- **Never delete `graphify-out/cache/`**: it holds AI results already paid for.
 
 ## Changing a contract
 
