@@ -399,14 +399,15 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
      * Starts an email change through its own door — `POST /account/email-change`. The new address
      * is parked in `pendingEmail` (`email` and the verification state stay untouched until
      * `POST /account/email-change/confirm` proves it), and the old address is mailed a notice, with
-     * an undo link only when it was proved. The door always asks for a fresh session (an armed account also for a code), so
-     * a stale one rejects with `REAUTH_REQUIRED`, which the shell's step-up dialog answers before
-     * the call is retried.
+     * an undo link only when it was proved. The door always asks for a fresh session (an armed
+     * account also for a code), so a stale one rejects with `REAUTH_REQUIRED`, which the shell's
+     * step-up dialog answers before the call is retried.
      *
      * @param email - The address to move the account to.
      * @returns A promise resolving once the request is accepted and the profile refetched, so
      *  `pendingEmail` shows. A 409 (`EMAIL_ALREADY_CURRENT`, `EMAIL_CHANGE_FROZEN`,
-     *  `EMAIL_CHANGE_ALREADY_PENDING`, `EMAIL_ALREADY_USED`) or a 429 (`EMAIL_CHANGE_TOO_SOON`) rejects instead.
+     *  `EMAIL_CHANGE_ALREADY_PENDING`, `EMAIL_ALREADY_USED`) or a 429 (`EMAIL_CHANGE_TOO_SOON`)
+     *  rejects instead.
      */
     const requestEmailChange = (email: string) =>
         fetchAny(
@@ -504,7 +505,8 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
      * Spends the undo link mailed to the OLD address when an email change was requested — public,
      * the token is the credential. The server cancels a pending change or restores the previous
      * address and ends every session, so there is nothing to refetch: this tab's own session is
-     * torn down locally too (it is dead server-side) and the visitor signs in again.
+     * torn down locally too (it is dead server-side). The password is gone as well: the person
+     * first chooses a new one from the mailed link, then signs in.
      *
      * @param token - One-time token from the undo link.
      * @returns A promise resolving once the change is undone.

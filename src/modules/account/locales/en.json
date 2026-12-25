@@ -222,11 +222,11 @@
     },
     "email-change-undo-page": {
         "page-title": "Undo email change",
-        "intro": "Use the one-time link from the notice we sent to your old address to undo an email change you did not ask for. Every device is signed out, and you can sign in again.",
+        "intro": "Use the one-time link from the notice we sent to your old address to undo an email change you did not ask for. Every device is signed out, your password is cancelled and your Google or GitHub sign-ins are disconnected. We then email you a link to choose a new password. Only fixing a typo? If the change is not confirmed yet, cancel it from your profile and keep your password.",
         "label-token": "Undo token",
         "token-required": "The undo token is required",
         "button-submit": "Undo the change",
-        "success": "The email change was undone. Sign in again."
+        "success": "The email change was undone. Check your inbox: we sent you a link to choose a new password."
     },
     "oauth": {
         "divider": "or",
