@@ -30,7 +30,7 @@
         "pending-email-resent": "Confirmation email resent.",
         "label-new-email": "New email",
         "button-change-email": "Change email",
-        "email-change-requested": "Check both inboxes: confirm the new address with the link we sent, or undo from the notice sent to the old one.",
+        "email-change-requested": "Confirm the new address with the link we sent to it. Changed your mind? Cancel the change here.",
         "pending-email-canceled": "Email change cancelled.",
         "label-phone": "Phone Number",
         "label-website": "Website",

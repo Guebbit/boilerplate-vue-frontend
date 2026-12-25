@@ -262,6 +262,27 @@ describe('the email field, and a pending change', () => {
             });
     });
 
+    it('shows a frozen address change in the server’s own words', () => {
+        const wrapper = mountProfile();
+        const message =
+            "Your email address was changed recently, so it can't be changed again until December 31, 2026.";
+
+        return flushPromises()
+            .then(() =>
+                wrapper.get('[data-test=profile-new-email] input').setValue('next@example.com')
+            )
+            .then(() => {
+                vi.mocked(orvalMutator).mockRejectedValueOnce(
+                    aProblem(409, [{ code: 'EMAIL_CHANGE_FROZEN', message }])
+                );
+                return wrapper.get('[data-test=email-change-form]').trigger('submit');
+            })
+            .then(flushPromises)
+            .then(() => {
+                expect(wrapper.get('[data-test=pending-email-error]').text()).toContain(message);
+            });
+    });
+
     it('shows no pending-email notice when none is parked', () => {
         const wrapper = mountProfile();
 

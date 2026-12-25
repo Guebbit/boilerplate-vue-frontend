@@ -4,17 +4,18 @@
  * AC21 · It was not me. Someone with a stolen session changes the account's address. The old
  * address is told, and its undo link takes the account back: while the change is pending, and
  * after it was confirmed. Only the newest request's link counts, a spent link is dead, and a
- * session that was signed in under the thief's address is cut by the undo.
+ * session that was signed in under the thief's address is cut by the undo. While the link of a
+ * confirmed change lives, the thief can neither change the address again nor take the old one.
  *
  * The story needs a mailbox (the notice goes to the OLD address, the proof to the new one). Time
  * passes with `letTimePass`, because two changes must be a minute apart; a live run waits it out.
- * The seven-day expiry of the undo link and the freed-address race are not walked here: the
- * backend's integration tests pin them, and a week's jump would end every session of the shard.
+ * The seven-day expiry of the undo link is not walked here: the backend's integration tests pin
+ * it, and a week's jump would end every session of the shard.
  */
 import { loginDevice, refreshDevice, requestAsDevice } from '../../../support/e2e/harness';
 import { byTemplate, expectMailTemplate, mailedLinkUrl } from '../../../support/e2e/commands';
 import { letTimePass, loginDeviceWith, submitLoginForm } from '../../../support/e2e/security-steps';
-import { carriesAnotherLink } from '../../../support/e2e/steps';
+import { carriesAnotherLink, fillSignupForm } from '../../../support/e2e/steps';
 import { mailMentions } from '../../../../scripts/e2e/mail-message';
 
 /** Where the first, honest-looking change goes. */
@@ -25,6 +26,12 @@ const SECOND = 'ac21-second@example.com';
 
 /** The thief's address, which gets confirmed. */
 const THIEF = 'ac21-thief@example.com';
+
+/** Where the thief would move the account next, to cut the owner's link. */
+const THIEF_NEXT = 'ac21-thief-next@example.com';
+
+/** The password of the account the thief tries to open on the owner's old address. */
+const SQUATTER_PASSWORD = 'Ac21-squatter-password-9!';
 
 /** The backend refuses two changes closer than a minute (`EMAIL_CHANGE_TOO_SOON`). */
 const ONE_CHANGE_APART_MS = 61_000;
@@ -167,6 +174,22 @@ describe('AC21 · It was not me', () => {
                                     requestAsDevice(thiefDevice, 'GET', '/account')
                                         .its('status')
                                         .should('equal', 200);
+
+                                    cy.step('while the link lives the thief cannot move it again');
+                                    requestAsDevice(thiefDevice, 'POST', '/account/email-change', {
+                                        email: THIEF_NEXT
+                                    }).then(({ status, body }) => {
+                                        expect(status).to.equal(409);
+                                        expect(body).to.have.nested.property(
+                                            'errors[0].code',
+                                            'EMAIL_CHANGE_FROZEN'
+                                        );
+                                    });
+
+                                    cy.step('nor open an account on the old address');
+                                    cy.visit('/en/signup');
+                                    fillSignupForm(seed, SQUATTER_PASSWORD);
+                                    cy.get('[data-test=signup-error]').should('not.be.empty');
 
                                     cy.step('undoing after the confirm gives the address back');
                                     spendUndo(thiefUndo);

@@ -398,15 +398,15 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
     /**
      * Starts an email change through its own door — `POST /account/email-change`. The new address
      * is parked in `pendingEmail` (`email` and the verification state stay untouched until
-     * `POST /account/email-change/confirm` proves it), and the old address is mailed a notice with
-     * an undo link. The door always asks for a fresh session (an armed account also for a code), so
+     * `POST /account/email-change/confirm` proves it), and the old address is mailed a notice, with
+     * an undo link only when it was proved. The door always asks for a fresh session (an armed account also for a code), so
      * a stale one rejects with `REAUTH_REQUIRED`, which the shell's step-up dialog answers before
      * the call is retried.
      *
      * @param email - The address to move the account to.
      * @returns A promise resolving once the request is accepted and the profile refetched, so
-     *  `pendingEmail` shows. A 409 (`EMAIL_ALREADY_CURRENT`, `EMAIL_CHANGE_ALREADY_PENDING`,
-     *  `EMAIL_ALREADY_USED`) or a 429 (`EMAIL_CHANGE_TOO_SOON`) rejects instead.
+     *  `pendingEmail` shows. A 409 (`EMAIL_ALREADY_CURRENT`, `EMAIL_CHANGE_FROZEN`,
+     *  `EMAIL_CHANGE_ALREADY_PENDING`, `EMAIL_ALREADY_USED`) or a 429 (`EMAIL_CHANGE_TOO_SOON`) rejects instead.
      */
     const requestEmailChange = (email: string) =>
         fetchAny(
