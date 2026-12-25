@@ -23,7 +23,6 @@
         "button-create": "Nuova nota",
         "column-title": "Titolo",
         "column-status": "Stato",
-        "column-owner": "Proprietario",
         "column-created-at": "Creato",
         "column-actions": "Azioni",
         "filter-text": "Cerca",
@@ -51,7 +50,6 @@
     "note-target-page": {
         "page-title": "Nota",
         "label-body": "Testo",
-        "label-owner": "Proprietario",
         "label-status": "Stato",
         "label-cover": "Copertina",
         "cover-alt": "Immagine di copertina di {title}",

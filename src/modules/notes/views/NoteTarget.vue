@@ -21,7 +21,7 @@ import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
-import { Calendar, Clock, FileText, ImageIcon, NotebookPen, User } from 'lucide-vue-next';
+import { Calendar, Clock, FileText, ImageIcon, NotebookPen } from 'lucide-vue-next';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { useHistoryLink } from '@/kernel/history-link.ts';
@@ -221,11 +221,6 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                         :value="currentNote.body"
                         :icon="FileText"
                         full-width
-                    />
-                    <ItemDetailField
-                        :label="t('note-target-page.label-owner')"
-                        :value="currentNote.userId"
-                        :icon="User"
                     />
                     <ItemDetailField
                         v-if="currentNote.imageUrl"

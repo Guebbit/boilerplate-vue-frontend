@@ -23,7 +23,6 @@
         "button-create": "New note",
         "column-title": "Title",
         "column-status": "Status",
-        "column-owner": "Owner",
         "column-created-at": "Created",
         "column-actions": "Actions",
         "filter-text": "Search",
@@ -51,7 +50,6 @@
     "note-target-page": {
         "page-title": "Note",
         "label-body": "Body",
-        "label-owner": "Owner",
         "label-status": "Status",
         "label-cover": "Cover",
         "cover-alt": "Cover image of {title}",

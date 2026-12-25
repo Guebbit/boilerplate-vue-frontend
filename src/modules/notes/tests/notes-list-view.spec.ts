@@ -76,7 +76,7 @@ describe('NotesList — sorting on the server', () => {
             expect.objectContaining({ sort: ['title'], page: 1 })
         );
         expect(head('Title')?.classes()).toContain('v-data-table__th--sortable');
-        expect(head('Owner')?.classes()).not.toContain('v-data-table__th--sortable');
+        expect(head('Publication')?.classes()).not.toContain('v-data-table__th--sortable');
     });
 
     it('sends no sort until one is chosen', async () => {
