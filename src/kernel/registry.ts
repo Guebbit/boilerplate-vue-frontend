@@ -354,8 +354,8 @@ export interface AppModule {
 
     /**
      * How a session is proved: the bearer header, the refresh on a 401, the restore after a reload,
-     * the idle clock. At most one module declares it (`account`): with none, the app is a guest
-     * everywhere and sends no credential.
+     * the idle clock. At most one module declares it (the sign-in module): with none, the app is a
+     * guest everywhere and sends no credential.
      */
     session?: SessionCredential;
 

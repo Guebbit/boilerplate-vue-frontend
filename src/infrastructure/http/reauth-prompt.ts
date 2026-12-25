@@ -4,8 +4,8 @@
  * uses, but resolving `void` rather than `boolean` — a step-up answers "a fresh session now
  * exists", not a yes/no. Lives in `infrastructure/` rather than `ui/` because `step-up.ts` reads
  * it directly and the infrastructure tier may not import `ui` — see `eslint.config.ts`'s tier
- * rules. `modules/account/components/ReauthDialog.vue` is the only renderer; the actual
- * `POST /account/reauth` call and token adoption happen there, through `useReauthStore().reauth()`.
+ * rules. A sign-in module that has a step-up contributes the dialog, through the `app-dialogs`
+ * slot; the dialog makes the re-authentication call and adopts the fresh session.
  */
 
 import { ref, computed } from 'vue';
@@ -46,7 +46,7 @@ export const useReauthPromptStore = defineStore('reauth-prompt', () => {
     const pending = ref<PendingStepUp>();
 
     /**
-     * Whether `ReauthDialog.vue` should be showing.
+     * Whether the prompt should be showing.
      */
     const isOpen = computed(() => Boolean(pending.value));
 

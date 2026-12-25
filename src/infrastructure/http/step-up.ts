@@ -1,15 +1,15 @@
 /**
  * @module
  * Response interceptor for the step-up flow: a `REAUTH_REQUIRED` 401 is parked, answered by one
- * `ReauthDialog.vue` prompt (single-flight, like the credential's own refresh call), and the parked
- * request is replayed once a fresh session exists. Delegates every OTHER 401 to the credential's
- * `onUnauthorized` unchanged — this file only ever intercepts the one error code. With no
- * credential registered, the rejection is returned as it is.
+ * prompt (single-flight, like the credential's own refresh call), and the parked request is
+ * replayed once a fresh session exists. Delegates every OTHER failure, whatever its status, to the
+ * credential's `onUnauthorized` unchanged — this file only ever intercepts the one error code. With
+ * no credential registered, the rejection is returned as it is.
  *
- * Ordering matters: a `REAUTH_REQUIRED` 401 is still a 401, and the credential's `onUnauthorized`
- * would happily "fix" it by refreshing — the refresh cookie IS valid, so the refresh succeeds,
- * the request replays, and answers `REAUTH_REQUIRED` again with nothing left to do about it. This
- * interceptor has to see the error CODE before that branch ever runs.
+ * Ordering matters: a `REAUTH_REQUIRED` 401 is still a 401, and a credential that can refresh
+ * would happily "fix" it that way: the refresh succeeds, the request replays, and answers
+ * `REAUTH_REQUIRED` again with nothing left to do about it. This interceptor has to see the error
+ * CODE before that branch ever runs.
  */
 
 import { instance } from './client.ts';
@@ -64,8 +64,8 @@ const methodsOf = (details: unknown): readonly string[] => {
  * @param error - Axios error that triggered the interceptor.
  * @returns The replayed request's response once a fresh session exists; the replay's own
  *  rejection when it fails for another reason (its field error, conflict, rate limit or 5xx); the
- *  credential's answer (refresh-and-retry) for every other 401; the normalized rejection when the
- *  visitor closes the prompt without re-proving their password.
+ *  credential's answer for every other failure; the normalized rejection when the visitor closes
+ *  the prompt without re-proving their password.
  */
 export const onResponseRejectWithStepUp = (
     error: AxiosError<AxiosResponseErrorData, AxiosResponseErrorBody>
