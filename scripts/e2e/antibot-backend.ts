@@ -3,9 +3,10 @@
  * switched on.
  *
  * The provider is `altcha` — self-hosted proof-of-work, so it needs no vendor and no network. A
- * low cost keeps a solve fast; a fixed secret is required when `altcha` is selected, and this one
- * guards nothing (a throwaway demo backend on loopback). The variables are the backend's
- * `NODE_ANTIBOT_*` set (`.env-example`, "Anti-automation — rung 4").
+ * low cost keeps a solve fast; a fixed secret of 32 bytes is required when `altcha` is selected
+ * (the backend's boot refuses a shorter one), and this one guards nothing (a throwaway demo
+ * backend on loopback). The variables are the backend's `NODE_ANTIBOT_*` set (`.env-example`,
+ * "Anti-automation — rung 4").
  *
  * One more variable is not the provider's: the per-account login budget. The login check engages
  * once half of it is spent, and the run's other backends raise it far past reach, so this one
@@ -18,7 +19,7 @@
 /** The environment that turns the provider on. */
 export const ANTIBOT_BACKEND_ENV: Readonly<Record<string, string>> = {
     NODE_ANTIBOT_PROVIDER: 'altcha',
-    NODE_ANTIBOT_ALTCHA_SECRET: 'e2e-not-a-secret-altcha-key',
+    NODE_ANTIBOT_ALTCHA_SECRET: 'e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0',
     // PBKDF2 iterations a solver works through: far below the 100000 default, so a spec solves in milliseconds.
     NODE_ANTIBOT_ALTCHA_COST: '1000',
     /**

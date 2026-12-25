@@ -21,8 +21,8 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 describe('ANTIBOT_BACKEND_ENV', () => {
     it('selects altcha with a secret and a cost low enough to solve in a spec', () => {
         expect(ANTIBOT_BACKEND_ENV.NODE_ANTIBOT_PROVIDER).toBe('altcha');
-        // The backend requires a secret of its own when altcha is selected.
-        expect(ANTIBOT_BACKEND_ENV.NODE_ANTIBOT_ALTCHA_SECRET).not.toBe('');
+        // The backend's boot refuses a secret of fewer than 32 bytes.
+        expect(ANTIBOT_BACKEND_ENV.NODE_ANTIBOT_ALTCHA_SECRET).toMatch(/^[\da-f]{64}$/);
         // Its default is 100000.
         expect(Number(ANTIBOT_BACKEND_ENV.NODE_ANTIBOT_ALTCHA_COST)).toBeLessThan(100_000);
     });
