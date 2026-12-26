@@ -5,9 +5,7 @@
  * typed, and work again once the stub is gone.
  */
 import { actionTable } from '../../../../../tests/support/e2e/action-table';
-
-/** A name unique per run, so two specs on one backend cannot collide. */
-const unique = () => `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+import { unique } from '../../../../../tests/support/e2e/unique';
 
 actionTable('users', [
     {

@@ -6,9 +6,7 @@
  */
 
 import { byTemplate } from '../../../../../tests/support/e2e/commands';
-
-/** A value unique enough per run that two specs racing the same backend cannot collide. */
-const unique = () => `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+import { unique } from '../../../../../tests/support/e2e/unique';
 
 /**
  * Fresh navigation to the users list, filtered to exactly one username.
