@@ -6,13 +6,16 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
+import { nextTick } from 'vue';
 import { flushPromises } from '@vue/test-utils';
 import { orvalMutator } from '@/infrastructure/http';
 import { queryClient } from '@/infrastructure/query-client.ts';
+import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
 import { usePersonalTokensStore } from '../stores/own.ts';
 import { useAllPersonalTokensStore } from '../stores/all.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { parseOrvalFixture } from '../../../../tests/support/unit/orval-fixture-schema.ts';
+import { asStub } from '../../../../tests/support/stub.ts';
 import { aToken, aTokenPage } from './fixtures.ts';
 
 wireModulesIntoCore();
@@ -100,6 +103,53 @@ describe('usePersonalTokensStore', () => {
             .then(() => {
                 expect(requests().filter((call) => call.url.endsWith('/options'))).toHaveLength(2);
                 expect(store.options).toEqual(OPTIONS);
+            });
+    });
+});
+
+/** A signed-in person, by id. */
+const person = (id: string) => asStub<SessionViewer>({ id, email: `${id}@x.y` });
+
+describe('the options of the person who left', () => {
+    it("forgets the previous person's options when they leave, and keeps them on a refresh", () => {
+        const store = usePersonalTokensStore();
+        useSessionStore().setViewer(person('a'));
+
+        return store
+            .loadOptions()
+            .then(() => {
+                useSessionStore().setViewer(asStub<SessionViewer>({ id: 'a', email: 'new@x.y' }));
+                return nextTick();
+            })
+            .then(() => {
+                expect(store.options).toEqual(OPTIONS);
+                useSessionStore().setViewer(person('b'));
+                return nextTick();
+            })
+            .then(() => {
+                expect(store.options).toBeUndefined();
+            });
+    });
+
+    it("keeps a read still on the wire for the previous person out of the next person's form", () => {
+        const late = Promise.withResolvers<unknown>();
+        vi.mocked(orvalMutator).mockImplementationOnce(() => late.promise);
+        const store = usePersonalTokensStore();
+        useSessionStore().setViewer(person('a'));
+
+        const read = store.loadOptions();
+
+        return flushPromises()
+            .then(() => {
+                useSessionStore().setViewer(person('b'));
+                return nextTick();
+            })
+            .then(() => {
+                late.resolve(parseOrvalFixture('GET', '/account/personal-tokens/options', OPTIONS));
+                return read;
+            })
+            .then(() => {
+                expect(store.options).toBeUndefined();
             });
     });
 });

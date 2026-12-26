@@ -249,7 +249,7 @@ describe('PersonalTokensAll: the revoke question', () => {
     it('names the owner and says they are told', () =>
         askToRevoke().then((request) => {
             expect(request?.message).toBe(
-                'Revoke carla script, which belongs to carla? Any script using it stops at once, and carla is told by email who revoked it.'
+                'Revoke carla script, which belongs to carla? Any script using it stops at once. What it already set up, such as a webhook, keeps running. carla is told by email who revoked it.'
             );
         }));
 
@@ -260,7 +260,7 @@ describe('PersonalTokensAll: the revoke question', () => {
 
         return askToRevoke().then((request) => {
             expect(request?.message).toBe(
-                'Revoke orphan? Any script using it stops at once, and its owner is told by email who revoked it.'
+                'Revoke orphan? Any script using it stops at once. What it already set up, such as a webhook, keeps running. Its owner is told by email who revoked it.'
             );
         });
     });

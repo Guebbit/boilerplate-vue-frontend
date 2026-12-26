@@ -14,7 +14,9 @@ import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { queryClient } from '@/infrastructure/query-client.ts';
+import { createRequestTickets } from '@/infrastructure/utils/request-ticket.ts';
 import { sortTokensOf } from '@/infrastructure/utils/sort.ts';
+import { useResetOnViewerChange } from '@/infrastructure/utils/use-reset-on-viewer-change.ts';
 import {
     listPersonalTokens,
     getPersonalTokenOptions,
@@ -40,6 +42,12 @@ export const usePersonalTokensStore = defineStore('personal-tokens', () => {
      * What a creation accepts from this caller right now, as the last `loadOptions` answered it.
      */
     const options = ref<PersonalTokenOptions>();
+
+    /**
+     * Orders the answers that write {@link options}: a slow older answer never lands over a newer
+     * one, and a viewer change kills every read still on the wire for the previous person.
+     */
+    const tickets = createRequestTickets();
 
     /**
      * Own tokens: search only. No `list`/`get`/`update`: the screen reads the list and never one
@@ -86,11 +94,15 @@ export const usePersonalTokensStore = defineStore('personal-tokens', () => {
      * Reads what a new token may hold. `fetchAny` without a key caches nothing: the answer follows
      * the caller's rules of this moment.
      *
-     * @returns A promise settling once {@link options} holds the answer; rejects when the read fails
+     * @returns A promise settling once the answer has been applied, or dropped as outdated;
+     *  rejects when the read fails
      */
     const loadOptions = () =>
-        fetchAny(() => getPersonalTokenOptions()).then((answer) => {
-            options.value = answer;
+        fetchAny(() => {
+            const claim = tickets.take();
+            return getPersonalTokenOptions().then((answer) => {
+                if (claim()) options.value = answer;
+            });
         });
 
     /**
@@ -149,6 +161,14 @@ export const usePersonalTokensStore = defineStore('personal-tokens', () => {
                 false
             );
         });
+
+    /**
+     * Forgets the previous person's options and any read still on the wire for them.
+     */
+    useResetOnViewerChange(() => {
+        options.value = undefined;
+        tickets.reset();
+    });
 
     return {
         options,

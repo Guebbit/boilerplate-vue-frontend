@@ -60,8 +60,8 @@ an opened link is rewritten.
 **An owner's name in a row narrows the list to that account.** It is a button, not a link: it sets `owner`, drops the
 token filter and searches, and the address follows. The `users` detail page opens the same view with `?owner=`.
 
-**Revoking asks first.** Staff are told that the owner gets a mail; revoking one's own token asks the own list's
-question, since the server sends none. A viewer who may read the audit log also gets a link to the trail filtered on
+**Revoking asks first.** Staff are told that what the token already set up, such as a webhook, keeps running, and
+that the owner gets a mail; revoking one's own token asks the own list's question, since the server sends none. A viewer who may read the audit log also gets a link to the trail filtered on
 that token (`audit-credential=pat_<publicPrefix>`), on the same conditions as the [`api-keys`](./api-keys.md) link.
 
 **Copied from `api-keys`, not shared**: the curl line, the latest-expiry conversion and the reading of a refused

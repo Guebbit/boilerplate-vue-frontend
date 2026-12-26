@@ -43,8 +43,8 @@
         "filter-credential": "Token (pat_ e 8 caratteri)",
         "chip-owner": "Proprietario: {owner}",
         "button-remove-owner": "Togli il filtro del proprietario",
-        "confirm-revoke": "Revocare {name}, di {owner}? Ogni script che lo usa smette subito di funzionare e {owner} riceve un'email con il nome di chi lo ha revocato.",
-        "confirm-revoke-unknown-owner": "Revocare {name}? Ogni script che lo usa smette subito di funzionare e il proprietario riceve un'email con il nome di chi lo ha revocato.",
+        "confirm-revoke": "Revocare {name}, di {owner}? Ogni script che lo usa smette subito di funzionare. Ciò che ha già configurato, come un webhook, continua a funzionare. {owner} riceve un'email con il nome di chi lo ha revocato.",
+        "confirm-revoke-unknown-owner": "Revocare {name}? Ogni script che lo usa smette subito di funzionare. Ciò che ha già configurato, come un webhook, continua a funzionare. Il proprietario riceve un'email con il nome di chi lo ha revocato.",
         "link-token-trail": "Azioni registrate di questo token (si apre in una nuova scheda)",
         "note-token-trail": "Le voci restano 180 giorni per impostazione predefinita e le normali letture non vengono registrate: un elenco vuoto non prova che il token sia sicuro."
     },

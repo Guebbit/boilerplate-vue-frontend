@@ -43,8 +43,8 @@
         "filter-credential": "Token (pat_ and 8 characters)",
         "chip-owner": "Owner: {owner}",
         "button-remove-owner": "Remove the owner filter",
-        "confirm-revoke": "Revoke {name}, which belongs to {owner}? Any script using it stops at once, and {owner} is told by email who revoked it.",
-        "confirm-revoke-unknown-owner": "Revoke {name}? Any script using it stops at once, and its owner is told by email who revoked it.",
+        "confirm-revoke": "Revoke {name}, which belongs to {owner}? Any script using it stops at once. What it already set up, such as a webhook, keeps running. {owner} is told by email who revoked it.",
+        "confirm-revoke-unknown-owner": "Revoke {name}? Any script using it stops at once. What it already set up, such as a webhook, keeps running. Its owner is told by email who revoked it.",
         "link-token-trail": "Recorded actions of this token (opens in a new tab)",
         "note-token-trail": "Entries are kept for 180 days by default and ordinary reads are not recorded, so an empty list does not prove the token is safe."
     },
