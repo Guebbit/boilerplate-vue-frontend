@@ -44,6 +44,15 @@ const router = createRouter({
     ]
 });
 
+/**
+ * Waits for the address to hold the name. The write is a navigation, and one flush does not always
+ * see the end of it.
+ */
+const addressNamed = () =>
+    vi.waitFor(() => {
+        expect(router.currentRoute.value.query['audit-credential']).toBe('pat_a1b2c3d4');
+    });
+
 /** Mounts the tenant trail. */
 const mountTab = () => {
     const pinia = createPinia();
@@ -67,10 +76,9 @@ describe('the audit credential filter and the address', () => {
             .then(() => wrapper.get('[data-test=filter-credential] input').setValue(WHOLE))
             .then(() => {
                 emitOn(wrapper.findComponent(ListPagination), 'update:modelValue', 2);
-                return flushPromises();
+                return addressNamed();
             })
             .then(() => {
-                expect(router.currentRoute.value.query['audit-credential']).toBe('pat_a1b2c3d4');
                 expect(router.currentRoute.value.fullPath).not.toContain('xxxx');
             });
     });
@@ -80,10 +88,9 @@ describe('the audit credential filter and the address', () => {
             .push(`/en/audit?audit-credential=${WHOLE}`)
             .then(() => {
                 mountTab();
-                return flushPromises();
+                return addressNamed();
             })
             .then(() => {
-                expect(router.currentRoute.value.query['audit-credential']).toBe('pat_a1b2c3d4');
                 expect(router.currentRoute.value.fullPath).not.toContain('xxxx');
             }));
 
