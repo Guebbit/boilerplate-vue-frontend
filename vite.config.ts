@@ -123,7 +123,7 @@ export default defineConfig(({ mode }) => ({
         alias: {
             '@': fileURLToPath(new URL('src', import.meta.url)),
             '@types': fileURLToPath(new URL('src/types', import.meta.url)),
-            // '@api/schemas', '@api/error-codes', '@api/routes', '@api/upload-types' and '@api/permission-vocabulary' must all be declared before
+            // '@api/schemas', '@api/error-codes', '@api/routes', '@api/route-hints', '@api/upload-types' and '@api/permission-vocabulary' must all be declared before
             // '@api': Vite matches a string alias against both the exact key and `key + '/'` as a
             // prefix, in declaration order, so the shorter '@api' would otherwise shadow any of them.
             '@api/schemas': fileURLToPath(
@@ -134,6 +134,9 @@ export default defineConfig(({ mode }) => ({
             ),
             '@api/routes': fileURLToPath(
                 new URL('contracts/rest.generated/routes', import.meta.url)
+            ),
+            '@api/route-hints': fileURLToPath(
+                new URL('contracts/rest.generated/route-hints', import.meta.url)
             ),
             '@api/upload-types': fileURLToPath(
                 new URL('contracts/rest.generated/upload-types', import.meta.url)

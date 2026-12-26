@@ -171,6 +171,25 @@ describe('entry chunk budget', () => {
         expect(html).not.toContain(schemaChunk);
     });
 
+    it('does not eagerly load the generated route table', () => {
+        /**
+         * The table (`contracts/rest.generated/routes.ts`) grows with every operation, and only the
+         * response checks read it, after mount. `schemaName:` is how one of its rows is written;
+         * the code that reads a row writes `.schemaName`.
+         */
+        const assets = path.join(buildOutputDirectory, 'assets');
+        const chunks = readdirSync(assets).filter(
+            (file) =>
+                file.endsWith('.js') &&
+                readFileSync(path.join(assets, file), 'utf8').includes('schemaName:')
+        );
+        // Canary: the mark must be in the build, or a table written differently passes on nothing.
+        expect(chunks, 'no chunk of the build carries the route table').not.toEqual([]);
+
+        const firstPaint = new Set(firstPaintScripts(html).map((script) => path.basename(script)));
+        expect(chunks.filter((file) => firstPaint.has(file))).toEqual([]);
+    });
+
     it('carries no development panel, in a chunk of its own or inside another', () => {
         const panelSource = path.join(ROOT, 'src', 'app', 'dev', 'DevelopmentPanel.vue');
         const assets = path.join(buildOutputDirectory, 'assets');

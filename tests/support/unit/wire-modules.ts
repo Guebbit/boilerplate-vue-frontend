@@ -23,7 +23,7 @@
  * own freshly imported instances. The http-validate-responses unit spec is the
  * example.
  */
-import { loadResponseSchemas } from '@/infrastructure/http/response-schema-map';
+import { loadResponseSchemas } from '@/infrastructure/http/response-schema-lookup';
 import { shouldValidateResponses } from '@/infrastructure/http/validate';
 import { registerLocaleContributors } from '@/i18n';
 import { registerLocaleOverrides } from '@/infrastructure/locale-overrides.ts';

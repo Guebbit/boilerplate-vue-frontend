@@ -36,7 +36,7 @@ import '@/styles/main.css';
 import vuetify from '@/ui/vuetify/index.ts';
 import { logger } from '@/infrastructure/utils/logger.ts';
 import { registerSessionCredential, useSessionStore } from '@/infrastructure/session.ts';
-import { loadResponseSchemas } from '@/infrastructure/http/response-schema-map.ts';
+import { loadResponseSchemas } from '@/infrastructure/http/response-schema-lookup.ts';
 import { shouldValidateResponses } from '@/infrastructure/http/validate.ts';
 import { installHttpInterceptors } from '@/infrastructure/http/install.ts';
 import { onLocaleLoadError, registerLocaleContributors } from '@/i18n';
