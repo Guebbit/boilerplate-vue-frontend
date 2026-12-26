@@ -725,7 +725,7 @@ paths:
       tags:
         - Auth
       summary: Change password
-      description: Changes the authenticated user's password. Unlike the reset flow this proves possession of the current password rather than of the mailbox, so it needs no email round-trip. Every session is revoked and every pending one-time link and login challenge is purged; the response carries a fresh access token for the calling session, and sets fresh session cookies. An account with a second factor armed also needs a fresh session that proved an `otp` (`401 REAUTH_REQUIRED` with `details.methods`); an account without one is asked nothing new.
+      description: Changes the authenticated user's password. Unlike the reset flow this proves possession of the current password rather than of the mailbox, so it needs no email round-trip. Every session is revoked and the pending password-reset, verification and email-change links and sign-in challenges are purged; the response carries a fresh access token for the calling session, and sets fresh session cookies. An account with a second factor armed also needs a fresh session that proved an `otp` (`401 REAUTH_REQUIRED` with `details.methods`); an account without one is asked nothing new.
       operationId: changePassword
       x-error-codes:
         "401":
@@ -1997,7 +1997,7 @@ paths:
       tags:
         - Auth
       summary: Send a login code
-      description: Delivers a fresh code for one armed delivered method, against a live challenge. Public like the rest of the login flow — the challenge token is the credential. Answers 429 while the previous code is still inside its cooldown, so a client that respects `resendAfter` never sees one; the cooldown exists because this endpoint sends mail on an unauthenticated caller's say-so.
+      description: Delivers a fresh code for one armed delivered method, against a live challenge. Public like the rest of the login flow — the challenge token is the credential. Answers 429 while the previous code is still inside its cooldown (`resendAfter`), once this challenge's delivery budget is spent, and once an address (or its network block) has failed too many credential attempts; the first two exist because this endpoint sends mail on an unauthenticated caller's say-so.
       operationId: sendTwoFactorCode
       x-error-codes:
         "429":
@@ -9692,7 +9692,7 @@ components:
           type: boolean
           enum:
             - true
-          description: Present, and true, only while too many wrong codes in a row have switched the authenticator app and emailed codes off. Only a backup code works until one is used, and it switches them back on. Absent otherwise.
+          description: Present, and true, only while too many wrong codes in a row have switched the authenticator app and emailed codes off. Only a backup code works until one is used, and it switches them back on; so does an email-change undo that leaves no authenticator app on. Absent otherwise.
     TwoFactorSetupRequest:
       type: object
       additionalProperties: false
@@ -13070,7 +13070,7 @@ x-error-codes:
     description: The derived code of a status-only 429, one no budget named. Nothing sends it today; it keeps the status-to-code rule total.
   TWO_FACTOR_FACTORS_OFF:
     status: 422
-    description: "The running total of wrong codes switched the app and emailed codes off: only a backup code works until one is used."
+    description: "The running total of wrong codes switched the app and emailed codes off: only a backup code works, until one is used or an email-change undo leaves no authenticator app on."
   TWO_FACTOR_RESEND_TOO_SOON:
     status: 429
     description: A two-factor code was already sent recently — carries `details.retryAfter`.

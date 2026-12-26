@@ -6,7 +6,8 @@
  * outcome splits success from failure, an API key that made nothing empties the page (the key's own
  * rows are read in `in7-a-key-has-limits`), a `since` in the future empties it too, so does an
  * `until` in the past, and reset brings the trail back. Every assertion reads the row's own cells,
- * since the page has no other handle.
+ * since the page has no other handle. A whole key typed, pasted or linked into the key box leaves
+ * only its public name in the address.
  */
 
 import { auditHas } from '../../../support/e2e/steps';
@@ -20,6 +21,16 @@ interface UserLike {
 const search = (): void => {
     cy.get('[data-test=search-submit]').click();
     cy.settleNetwork();
+};
+
+/** A key's public name, and a whole key under it: the shape the page cuts, not a minted secret. */
+const KEY_NAME = 'sk_a1b2c3d4';
+
+const WHOLE_KEY = `${KEY_NAME}_${'Z'.repeat(43)}`;
+
+/** The address carries the name and no character of the secret. */
+const addressHoldsOnlyTheName = (): void => {
+    cy.location('search').should('eq', `?audit-credential=${KEY_NAME}`);
 };
 
 describe('AT5 · Audit page filters (action, actor, outcome, API key, since, until)', () => {
@@ -125,5 +136,31 @@ describe('AT5 · Audit page filters (action, actor, outcome, API key, since, unt
                 }
             );
         });
+    });
+
+    it('a whole key, typed, pasted or linked, leaves only its public name in the address', () => {
+        cy.loginAs('admin');
+        cy.trackNetwork();
+        cy.visit('/en/audit');
+        cy.settleNetwork();
+
+        cy.step('typed, one key at a time');
+        cy.get('[data-test=filter-credential] input').type(WHOLE_KEY);
+        cy.get('[data-test=filter-credential] input').should('have.value', KEY_NAME);
+        search();
+        addressHoldsOnlyTheName();
+        cy.get('[data-test=search-reset]').click();
+        cy.settleNetwork();
+
+        cy.step('pasted, in one input event');
+        cy.get('[data-test=filter-credential] input').invoke('val', WHOLE_KEY).trigger('input');
+        cy.get('[data-test=filter-credential] input').should('have.value', KEY_NAME);
+        search();
+        addressHoldsOnlyTheName();
+
+        cy.step('carried by an opened link: the address is rewritten');
+        cy.visit(`/en/audit?audit-credential=${WHOLE_KEY}`);
+        cy.get('[data-test=filter-credential] input').should('have.value', KEY_NAME);
+        addressHoldsOnlyTheName();
     });
 });

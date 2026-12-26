@@ -1,7 +1,7 @@
 /**
  * @module
- * `toKeyName`: a pasted whole key or personal token is cut to its public name, so the secret never
- * reaches an address or a request; anything else is only trimmed.
+ * `toKeyName`: a whole key or personal token, pasted or typed, is cut to its public name, so the
+ * secret never reaches an address or a request; anything else is only trimmed.
  */
 import { describe, expect, it } from 'vitest';
 import { toKeyName } from '@/infrastructure/utils/credential-name.ts';
@@ -24,6 +24,10 @@ describe('toKeyName', () => {
 
     it('keeps a `_` that is one of the 8', () => {
         expect(toKeyName(`sk_ab_d1234_${SECRET}`)).toBe('sk_ab_d1234');
+    });
+
+    it.each(['_', 'x', '7', '-'])('cuts as soon as a ninth character follows: %j', (next) => {
+        expect(toKeyName(`sk_a1b2c3d4${next}`)).toBe('sk_a1b2c3d4');
     });
 
     it.each(['pat_a1b2c3d4', 'sk_a1b2', 'carla', ''])('leaves %j as it is', (value) => {
