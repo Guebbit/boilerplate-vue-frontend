@@ -14,7 +14,8 @@ export default {
  * Public confirm page for an email change: the token mailed to the NEW address is the credential.
  * The server checks it as a different token type from the verify-email confirm, never the
  * other's, but the form is the same `LinkTokenConfirmCard`.
- * Success lands on Home, where a live session shows the new address.
+ * The server ends every session when the address swaps, this tab's included: the next sign-in
+ * uses the new address.
  */
 import { useAccountProfileStore } from '../stores/profile.ts';
 import LinkTokenConfirmCard from '../components/LinkTokenConfirmCard.vue';
