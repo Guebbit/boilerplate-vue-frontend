@@ -6028,6 +6028,53 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
       x-module: personal-tokens
+  /account/personal-tokens/options:
+    get:
+      tags:
+        - PersonalTokens
+      summary: What a new personal token of the caller's may hold
+      description: A form offers these without copying the rule; the creation checks again. No fresh session is needed.
+      operationId: getPersonalTokenOptions
+      security:
+        - bearerAuth:
+            - read:PersonalToken
+        - cookieAuth: []
+      responses:
+        "200":
+          description: The permissions on offer and the latest expiry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonalTokenOptions"
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+            ETag:
+              $ref: "#/components/headers/EntityTag"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: personal-tokens
+      x-error-codes:
+        "403":
+          - FORBIDDEN
   /account/personal-tokens/{id}:
     get:
       tags:
@@ -6116,7 +6163,7 @@ paths:
     get:
       tags:
         - PersonalTokens
-      summary: List every person's personal tokens
+      summary: List every person's personal tokens; `credential` and `owner` combine
       description: The staff list, each row with the owner's id and name. Newest first unless `sort` says otherwise. Never returns a secret.
       operationId: listAllPersonalTokens
       security:
@@ -6124,6 +6171,20 @@ paths:
             - readAll:PersonalToken
         - cookieAuth: []
       parameters:
+        - name: credential
+          in: query
+          required: false
+          description: "Only the token with this public name, e.g. `pat_a1b2c3d4`: whole, and with its own capitals. The same spelling as `credential` on `GET /audit`."
+          schema:
+            type: string
+            maxLength: 32
+        - name: owner
+          in: query
+          required: false
+          description: Only the tokens of the account with this id.
+          schema:
+            type: string
+            maxLength: 64
         - $ref: "#/components/parameters/PageParam"
         - $ref: "#/components/parameters/PageSizeParam"
         - name: sort
@@ -11979,7 +12040,6 @@ components:
       required:
         - items
         - meta
-        - maxExpiresAt
       properties:
         items:
           type: array
@@ -11987,10 +12047,6 @@ components:
             $ref: "#/components/schemas/PersonalToken"
         meta:
           $ref: "#/components/schemas/PaginationMeta"
-        maxExpiresAt:
-          type: string
-          format: date-time
-          description: The latest `expiresAt` a creation accepts right now (one calendar year from this response), so a form can bound its date picker without copying the rule.
     CreatePersonalTokenRequest:
       type: object
       additionalProperties: false
@@ -12057,6 +12113,22 @@ components:
         secret:
           type: string
           description: The new token in plaintext, `pat_<prefix>_<secret>`. Shown here once, on creation, and never again.
+    PersonalTokenOptions:
+      type: object
+      additionalProperties: false
+      required:
+        - permissions
+        - maxExpiresAt
+      properties:
+        permissions:
+          type: array
+          items:
+            type: string
+          description: The rules a creation accepts from this caller right now, each spelled `<action>:<Subject>`, sorted.
+        maxExpiresAt:
+          type: string
+          format: date-time
+          description: The latest `expiresAt` a creation accepts right now (one calendar year from this response), so a form can bound its date picker without copying the rule.
     UserSort:
       type: array
       minItems: 1
