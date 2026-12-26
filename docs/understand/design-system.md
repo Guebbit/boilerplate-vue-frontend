@@ -83,8 +83,9 @@ is refused: write `rounded-md`.
 ## Adding a custom Tailwind token
 
 1. Add the variable to `@theme` in `src/styles/main.css`, in the namespace the utility reads:
-   `--container-*` (widths), `--z-index-*`, `--tracking-*`, `--grid-template-columns-*`. A colour that
-   follows the theme goes in `@theme inline` as an alias of a `--v-theme-*` variable.
+   `--container-*` (widths), `--max-height-*`, `--z-index-*`, `--tracking-*`,
+   `--grid-template-columns-*`. A colour that follows the theme goes in `@theme inline` as an alias
+   of a `--v-theme-*` variable.
 2. Run `npm run lint:fix`. The canonicaliser rewrites every arbitrary value equal to the new token
    into the token.
 3. The class is valid, and nothing else needs registering.
