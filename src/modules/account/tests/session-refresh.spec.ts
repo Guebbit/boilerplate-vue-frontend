@@ -29,7 +29,7 @@ import { useCredentialStore } from '../stores/credential.ts';
 import { useReauthPromptStore } from '@/infrastructure/http/reauth-prompt.ts';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 import { configAnswer } from '../../../../tests/support/unit/config-answer.ts';
-import { ROUTES } from '@api/routes';
+import { NO_REFRESH_ROUTES } from '@api/route-hints';
 
 /** Base URL the axios instance is built against; also what the handlers below are mounted on. */
 const API = 'https://api.test';
@@ -39,8 +39,7 @@ const FRESH_TOKEN = 'fresh-token';
 
 /**
  * Endpoints that must never trigger a refresh. The contract marks them (`x-no-refresh`, which
- * the generated route table carries as `noRefresh`); the first test below holds this list equal
- * to those rows.
+ * is generated as `NO_REFRESH_ROUTES`); the first test below holds this list equal to that one.
  *
  * A 401 from any of them is a normal business outcome — wrong password, expired reset link, a
  * session already invalidated — so refreshing there turns a clean error message into an extra
@@ -883,14 +882,39 @@ describe('401 refresh flow', () => {
      */
     describe('when the 401 comes from an excluded endpoint', () => {
         it('is exactly the operations the contract marks x-no-refresh', () => {
-            const marked = ROUTES.filter((route) => route.noRefresh);
-
-            expect(marked).toHaveLength(EXCLUDED_PATHS.length);
+            expect(NO_REFRESH_ROUTES).toHaveLength(EXCLUDED_PATHS.length);
             for (const path of EXCLUDED_PATHS)
                 expect(
-                    marked.some((route) => route.method === 'POST' && route.pattern.test(path))
+                    NO_REFRESH_ROUTES.some(
+                        (route) => route.method === 'POST' && route.pattern.test(path)
+                    )
                 ).toBe(true);
         });
+
+        /**
+         * The harm of a missing route in `cookie` mode: there is nothing to renew, so the 401
+         * itself ends the session. A wrong password must not.
+         */
+        it.each(EXCLUDED_PATHS)('signs nobody out in cookie mode for a 401 from %s', (url) =>
+            loadHttp()
+                .then(signIn)
+                .then(() => {
+                    useCredentialStore().mode = 'cookie';
+                    useCredentialStore().startCookieSession();
+                    return import('@/infrastructure/http');
+                })
+                .then(({ orvalMutator }) =>
+                    expect(orvalMutator({ url, method: 'POST', data: {} })).rejects.toMatchObject({
+                        status: 401
+                    })
+                )
+                .then(() => {
+                    expect(routes()).toEqual([`POST ${url}`]);
+                    expect(useCredentialStore().hasSession).toBe(true);
+                    expect(useSessionStore().isAuth).toBe(true);
+                    expect(useSessionStore().expiredSignal).toBe(0);
+                })
+        );
 
         it.each([
             ...EXCLUDED_PATHS,

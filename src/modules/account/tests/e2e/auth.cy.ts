@@ -99,6 +99,26 @@ describe('Authentication', () => {
             cy.get('#home-page').should('exist');
         });
 
+        it('answers a wrong password with the reason, and asks for no refresh', () => {
+            cy.intercept('POST', '**/account/refresh').as('refresh');
+
+            cy.accountOf('user').then(({ email, password }) => {
+                cy.get('[type=email]').should('not.be.disabled').type(email);
+                cy.get('[type=password]').should('not.be.disabled').type(`${password}-wrong`);
+                cy.get('form').submit();
+
+                cy.get('[data-test=login-error]').should('be.visible');
+                cy.location('pathname').should('equal', '/en/login');
+                // The error shows only once the refusal is final, so a refresh would be here by now.
+                cy.get('@refresh.all').should('have.length', 0);
+
+                cy.get('[type=password]').should('not.be.disabled').clear();
+                cy.get('[type=password]').type(password);
+                cy.get('form').submit();
+                cy.get('#home-page').should('exist');
+            });
+        });
+
         /*
          * The session cookie's expiry is the one observable effect of "remember me": unchecked,
          * it is a browser-session cookie (no `expiry` at all); checked, it lasts 30 days. It is

@@ -189,9 +189,12 @@ describe('PersonalTokensList', () => {
                     .findComponent({ name: 'ListPagination' })
                     .setValue(2)
                     .then(flushPromises)
-                    .then(() => {
-                        expect(router.currentRoute.value.query.page).toBe('2');
-                    });
+                    .then(() =>
+                        // The write is a navigation, and one flush does not always see the end of it.
+                        vi.waitFor(() => {
+                            expect(router.currentRoute.value.query.page).toBe('2');
+                        })
+                    );
             }
         ));
 });

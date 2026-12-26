@@ -52,10 +52,11 @@ the server's too; its refusal shows inside the form, above the submit button, wi
 one call where any valid token answers 200 and an unknown one 401). The secret lives only in the view: the store strips
 it before caching, and nothing writes it to the address, a log or storage.
 
-**A whole token never reaches the address or the request.** The staff search takes a token's public name
-(`pat_` and eight characters). Whatever is typed, pasted or carried by an opened link is cut to it by
-`toKeyName` (`src/infrastructure/utils/credential-name.ts`, shared with the audit trail) before it reaches the filters, and
-an opened link is rewritten.
+**A whole token is cut to its public name.** The staff search takes that name (`pat_` and eight characters).
+`toKeyName` (`src/infrastructure/utils/credential-name.ts`, shared with the audit trail) cuts a token pasted or
+typed into the filter before it reaches the address or the request. A link that carries a whole one already has
+the secret in the address when the page opens: the page replaces its own address with the name, and asks by the
+name only.
 
 **An owner's name in a row narrows the list to that account.** It is a button, not a link: it sets `owner`, drops the
 token filter and searches, and the address follows. The `users` detail page opens the same view with `?owner=`.

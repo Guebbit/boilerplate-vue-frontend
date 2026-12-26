@@ -18,7 +18,7 @@ export type BodySchemaName = {
 
 /**
  * The generated schemas namespace, type only — a value import would pull the ~350 KB contract
- * chunk into every entry bundle (see `response-schema-map.ts`).
+ * chunk into every entry bundle (see `response-schema-lookup.ts`).
  */
 type BodySchemas = typeof import('@api/schemas');
 

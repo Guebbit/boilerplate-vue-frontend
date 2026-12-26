@@ -1,6 +1,7 @@
 // requires-module: account, notes, locales
 /**
- * Route → response-schema lookup — `src/infrastructure/http/response-schema-map.ts`.
+ * Route → response-schema lookup — `src/infrastructure/http/response-schema-lookup.ts` over the rows
+ * `src/infrastructure/http/response-schema-map.ts` builds.
  *
  * This table is what lets `orvalMutator` validate a live response without being told which
  * operation it is serving. Two properties in it are load-bearing and easy to break silently:
@@ -30,7 +31,7 @@ import {
     loadResponseSchemas,
     resolveRequestSchema,
     resolveResponseSchema
-} from '@/infrastructure/http/response-schema-map';
+} from '@/infrastructure/http/response-schema-lookup';
 import type { ResponseSchemaRoute } from '@/infrastructure/http/response-schema-map';
 import { ROUTES as GENERATED_ROUTES } from '@api/routes';
 import { collectModuleResponseSchemas } from '@/kernel/registry';

@@ -41,6 +41,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { enabledModules } from '@/modules';
+import { NO_REFRESH_ROUTES } from '@api/route-hints';
 
 /**
  * Raw bytes the first paint's JavaScript must stay under: the entry script plus every
@@ -170,6 +171,44 @@ describe('entry chunk budget', () => {
          */
         expect(html).not.toContain(schemaChunk);
     });
+
+    it('does not eagerly load the generated route table', () => {
+        /**
+         * The table (`contracts/rest.generated/routes.ts`) grows with every operation, and only the
+         * response checks read it, after mount. `schemaName:` is how one of its rows is written;
+         * the code that reads a row writes `.schemaName`.
+         */
+        const assets = path.join(buildOutputDirectory, 'assets');
+        const chunks = readdirSync(assets).filter(
+            (file) =>
+                file.endsWith('.js') &&
+                readFileSync(path.join(assets, file), 'utf8').includes('schemaName:')
+        );
+        // Canary: the mark must be in the build, or a table written differently passes on nothing.
+        expect(chunks, 'no chunk of the build carries the route table').not.toEqual([]);
+
+        const firstPaint = new Set(firstPaintScripts(html).map((script) => path.basename(script)));
+        expect(chunks.filter((file) => firstPaint.has(file))).toEqual([]);
+    });
+
+    // A fork without the account module has no sign-in to renew, and its short list is empty.
+    it.runIf(enabledModules.some(({ session }) => session))(
+        'carries the routes whose 401 must not renew the sign-in',
+        () => {
+            /**
+             * Loaded later, the list would be missing for a wrong password typed at once: a refresh
+             * would start, and end the session.
+             */
+            expect(NO_REFRESH_ROUTES).not.toEqual([]);
+
+            const firstPaint = firstPaintScripts(html)
+                .map((script) => readFileSync(path.join(buildOutputDirectory, script), 'utf8'))
+                .join('');
+            expect(
+                NO_REFRESH_ROUTES.filter(({ pattern }) => !firstPaint.includes(pattern.source))
+            ).toEqual([]);
+        }
+    );
 
     it('carries no development panel, in a chunk of its own or inside another', () => {
         const panelSource = path.join(ROOT, 'src', 'app', 'dev', 'DevelopmentPanel.vue');

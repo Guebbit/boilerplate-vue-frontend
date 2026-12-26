@@ -31,6 +31,7 @@
             "@api/schemas": ["./contracts/rest.generated/schemas.zod"],
             "@api/error-codes": ["./contracts/rest.generated/error-codes"],
             "@api/routes": ["./contracts/rest.generated/routes"],
+            "@api/route-hints": ["./contracts/rest.generated/route-hints"],
             "@api/upload-types": ["./contracts/rest.generated/upload-types"],
             "@api/permission-vocabulary": ["./contracts/permission-vocabulary.generated"]
         }

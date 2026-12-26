@@ -26,7 +26,7 @@ const loadHttp = () => {
     vi.stubEnv('VITE_API_URL', API);
     return Promise.all([
         import('@/infrastructure/http'),
-        import('@/infrastructure/http/response-schema-map'),
+        import('@/infrastructure/http/response-schema-lookup'),
         import('@/kernel/registry'),
         import('@/modules')
     ]).then(

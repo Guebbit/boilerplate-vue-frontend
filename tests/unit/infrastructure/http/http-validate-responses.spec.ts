@@ -31,7 +31,7 @@ const loadHttp = () => {
     vi.stubEnv('VITE_API_URL', API);
     return Promise.all([
         import('@/infrastructure/http'),
-        import('@/infrastructure/http/response-schema-map'),
+        import('@/infrastructure/http/response-schema-lookup'),
         import('@/kernel/registry'),
         import('@/modules')
     ]).then(
@@ -328,7 +328,7 @@ describe('orvalMutator contract validation', () => {
         return loadHttp()
             .then(async ({ orvalMutator }) => {
                 const { registerResponseSchemas } =
-                    await import('@/infrastructure/http/response-schema-map');
+                    await import('@/infrastructure/http/response-schema-lookup');
                 registerResponseSchemas([
                     {
                         method: 'GET',
@@ -409,7 +409,7 @@ describe('orvalMutator contract validation', () => {
         vi.stubEnv('VITE_API_URL', API);
         return Promise.all([
             import('@/infrastructure/http'),
-            import('@/infrastructure/http/response-schema-map'),
+            import('@/infrastructure/http/response-schema-lookup'),
             import('@/kernel/registry'),
             import('@/modules'),
             installInterceptors()

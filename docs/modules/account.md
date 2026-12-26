@@ -466,7 +466,7 @@ Three rules fall out of that shape and are easy to break:
   login form's "remember me" choice, so `beginLoginChallenge` takes it as a second argument and
   `submitLoginCode` applies it. Nothing else remembers it across the two steps.
 - **The credential-taking doors are excluded from refresh-and-retry** — the operations the contract marks
-  `x-no-refresh`, listed as `noRefresh: true` in `contracts/rest.generated/routes.ts` (login and its 2FA steps,
+  `x-no-refresh`, listed as `NO_REFRESH_ROUTES` in `contracts/rest.generated/route-hints.ts` (login and its 2FA steps,
   restore, signup, password reset). A
   wrong or expired code answers 401 like any other business outcome. Without the exclusion, a
   visitor still holding a valid refresh cookie from an earlier session gets a silent

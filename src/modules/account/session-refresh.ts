@@ -21,7 +21,7 @@
  */
 
 import { ERROR_CODES } from '@api/error-codes';
-import { ROUTES } from '@api/routes';
+import { NO_REFRESH_ROUTES } from '@api/route-hints';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { instance } from '@/infrastructure/http/client.ts';
 import { getFirstApiError } from '@/infrastructure/http/envelope.ts';
@@ -36,13 +36,8 @@ import type {
 } from '@/infrastructure/http/types.ts';
 
 /**
- * Operations that must never trigger the refresh-and-retry flow: a 401 there is a genuine
- * credential failure, not an expired token. The contract marks them (`x-no-refresh`).
- */
-const NO_REFRESH_ROUTES = ROUTES.filter((route) => route.noRefresh);
-
-/**
- * Tells whether a failed request should skip the token refresh flow.
+ * Tells whether a failed request should skip the token refresh flow: a 401 on an operation the
+ * contract marks `x-no-refresh` is a genuine credential failure, not an expired token.
  *
  * @param url - Request URL, absolute or relative.
  * @param method - Request method; the route table is keyed on it as well.

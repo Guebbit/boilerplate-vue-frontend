@@ -1,7 +1,7 @@
 /**
  * @module
- * The staff list: a whole token never reaches the request or the address (typed, pasted or carried
- * by a link), the owner filter, the three revoke questions and the audit link.
+ * The staff list: a whole token typed or pasted never reaches the request or the address and one a
+ * link carried is rewritten, the owner filter, the three revoke questions and the audit link.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
@@ -75,7 +75,11 @@ const box = (wrapper: Awaited<ReturnType<typeof open>>) =>
 /** The token filter of the last request. */
 const sentCredential = () => vi.mocked(listAllPersonalTokens).mock.lastCall?.[0]?.credential;
 
-/** What left the page: the request's token filter, the address's, and whether a secret is in it. */
+/**
+ * What left the page: the request's token filter, the address's, and whether a secret is in it.
+ * The address write is a navigation, and one flush does not always see the end of it: a case that
+ * reads it does so inside `vi.waitFor`.
+ */
 const sent = () => ({
     request: sentCredential(),
     address: router.currentRoute.value.query.credential,
@@ -110,9 +114,11 @@ describe('PersonalTokensAll: a whole token in the filter', () => {
                 .setValue(` ${name}_${SECRET}\n`)
                 .then(() => wrapper.get('form').trigger('submit'))
                 .then(flushPromises)
-                .then(() => {
-                    expect(sent()).toEqual(onlyTheName(name));
-                })
+                .then(() =>
+                    vi.waitFor(() => {
+                        expect(sent()).toEqual(onlyTheName(name));
+                    })
+                )
         )
     );
 
@@ -143,10 +149,12 @@ describe('PersonalTokensAll: a whole token in the filter', () => {
                     emitOn(wrapper.findComponent(PageSizeSelect), 'update:modelValue', 20);
                     return flushPromises();
                 })
-                .then(() => {
-                    expect(router.currentRoute.value.query.credential).toBe('pat_a1b2c3d4');
-                    expect(router.currentRoute.value.fullPath).not.toContain('xxxx');
-                })
+                .then(() =>
+                    vi.waitFor(() => {
+                        expect(router.currentRoute.value.query.credential).toBe('pat_a1b2c3d4');
+                        expect(router.currentRoute.value.fullPath).not.toContain('xxxx');
+                    })
+                )
         ));
 
     it('sends and writes only the name on a sort before any search', () =>
@@ -159,9 +167,11 @@ describe('PersonalTokensAll: a whole token in the filter', () => {
                     ]);
                     return flushPromises();
                 })
-                .then(() => {
-                    expect(sent()).toEqual(onlyTheName('pat_a1b2c3d4'));
-                })
+                .then(() =>
+                    vi.waitFor(() => {
+                        expect(sent()).toEqual(onlyTheName('pat_a1b2c3d4'));
+                    })
+                )
         ));
 
     it('writes only the name on a page change before any search', () =>
@@ -172,17 +182,21 @@ describe('PersonalTokensAll: a whole token in the filter', () => {
                     emitOn(wrapper.findComponent(ListPagination), 'update:modelValue', 2);
                     return flushPromises();
                 })
-                .then(() => {
-                    expect(router.currentRoute.value.query.credential).toBe('sk_a1b2c3d4');
-                    expect(router.currentRoute.value.fullPath).not.toContain('xxxx');
-                })
+                .then(() =>
+                    vi.waitFor(() => {
+                        expect(router.currentRoute.value.query.credential).toBe('sk_a1b2c3d4');
+                        expect(router.currentRoute.value.fullPath).not.toContain('xxxx');
+                    })
+                )
         ));
 
     it('rewrites an opened link that carries a whole token', () =>
-        open(`/en/personal-tokens?credential=pat_a1b2c3d4_${SECRET}`).then((wrapper) => {
-            expect(sent()).toEqual(onlyTheName('pat_a1b2c3d4'));
-            expect(box(wrapper).element).toHaveProperty('value', 'pat_a1b2c3d4');
-        }));
+        open(`/en/personal-tokens?credential=pat_a1b2c3d4_${SECRET}`).then((wrapper) =>
+            vi.waitFor(() => {
+                expect(sent()).toEqual(onlyTheName('pat_a1b2c3d4'));
+                expect(box(wrapper).element).toHaveProperty('value', 'pat_a1b2c3d4');
+            })
+        ));
 });
 
 describe('PersonalTokensAll: the rows and the box', () => {
@@ -228,13 +242,15 @@ describe('PersonalTokensAll: the owner filter', () => {
                         credential: undefined,
                         sort: ['-createdAt']
                     });
-                    expect(router.currentRoute.value.query).toEqual({
-                        owner: 'c1',
-                        sort: '-createdAt'
+                    return vi.waitFor(() => {
+                        expect(router.currentRoute.value.query).toEqual({
+                            owner: 'c1',
+                            sort: '-createdAt'
+                        });
+                        expect(wrapper.get('[data-test=personal-token-owner-chip]').text()).toBe(
+                            'Owner: carla'
+                        );
                     });
-                    expect(wrapper.get('[data-test=personal-token-owner-chip]').text()).toBe(
-                        'Owner: carla'
-                    );
                 })
         ));
 
@@ -260,7 +276,9 @@ describe('PersonalTokensAll: the owner filter', () => {
                     expect(vi.mocked(listAllPersonalTokens).mock.lastCall?.[0]).toMatchObject({
                         owner: undefined
                     });
-                    expect(router.currentRoute.value.query).toEqual({});
+                    return vi.waitFor(() => {
+                        expect(router.currentRoute.value.query).toEqual({});
+                    });
                 });
         });
     });

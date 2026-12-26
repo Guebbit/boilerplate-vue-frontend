@@ -484,17 +484,19 @@ describe('the API key filter and column (tenant trail)', () => {
             })
             .then(() => wrapper.get('form').trigger('submit'))
             .then(() => flushPromises())
-            .then(() => {
-                expect(listAuditEntries).toHaveBeenCalledWith(
-                    expect.objectContaining({ credential: 'sk_a1b2c3d4' })
-                );
-                expect(router.currentRoute.value.query['audit-credential']).toBe('sk_a1b2c3d4');
-                expect(router.currentRoute.value.fullPath).not.toContain('xxxx');
-                expect(wrapper.get('[data-test=filter-credential] input').element).toHaveProperty(
-                    'value',
-                    'sk_a1b2c3d4'
-                );
-            });
+            .then(() =>
+                // The write is a navigation, and one flush does not always see the end of it.
+                vi.waitFor(() => {
+                    expect(listAuditEntries).toHaveBeenCalledWith(
+                        expect.objectContaining({ credential: 'sk_a1b2c3d4' })
+                    );
+                    expect(router.currentRoute.value.query['audit-credential']).toBe('sk_a1b2c3d4');
+                    expect(router.currentRoute.value.fullPath).not.toContain('xxxx');
+                    expect(
+                        wrapper.get('[data-test=filter-credential] input').element
+                    ).toHaveProperty('value', 'sk_a1b2c3d4');
+                })
+            );
     });
 
     it('cuts a pasted whole personal token to `pat_` and its 8, never its secret', () => {
@@ -508,13 +510,18 @@ describe('the API key filter and column (tenant trail)', () => {
             })
             .then(() => wrapper.get('form').trigger('submit'))
             .then(() => flushPromises())
-            .then(() => {
-                expect(listAuditEntries).toHaveBeenCalledWith(
-                    expect.objectContaining({ credential: 'pat_a1b2c3d4' })
-                );
-                expect(router.currentRoute.value.query['audit-credential']).toBe('pat_a1b2c3d4');
-                expect(router.currentRoute.value.fullPath).not.toContain('xxxx');
-            });
+            .then(() =>
+                // The write is a navigation, and one flush does not always see the end of it.
+                vi.waitFor(() => {
+                    expect(listAuditEntries).toHaveBeenCalledWith(
+                        expect.objectContaining({ credential: 'pat_a1b2c3d4' })
+                    );
+                    expect(router.currentRoute.value.query['audit-credential']).toBe(
+                        'pat_a1b2c3d4'
+                    );
+                    expect(router.currentRoute.value.fullPath).not.toContain('xxxx');
+                })
+            );
     });
 
     it('keeps only the name of a whole key a link carried', () =>

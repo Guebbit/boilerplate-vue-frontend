@@ -48,12 +48,12 @@ flowchart LR
 
 ## Path aliases
 
-| Alias          | Resolves to                                                                                        |
-| -------------- | -------------------------------------------------------------------------------------------------- |
-| `@/`           | `src/`                                                                                             |
-| `@api`         | `contracts/rest.generated/index.ts`                                                                |
-| `@api/schemas` | `contracts/rest.generated/schemas.zod.ts`                                                          |
-| `@api/*`       | `error-codes`, `routes`, `upload-types` and `permission-vocabulary`, each a sibling generated file |
+| Alias          | Resolves to                                                                                                       |
+| -------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `@/`           | `src/`                                                                                                            |
+| `@api`         | `contracts/rest.generated/index.ts`                                                                               |
+| `@api/schemas` | `contracts/rest.generated/schemas.zod.ts`                                                                         |
+| `@api/*`       | `error-codes`, `routes`, `route-hints`, `upload-types` and `permission-vocabulary`, each a sibling generated file |
 
 ## Related pages
 

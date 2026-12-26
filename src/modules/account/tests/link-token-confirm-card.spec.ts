@@ -79,7 +79,8 @@ describe('LinkTokenConfirmCard', () => {
                     VerifyEmailConfirm,
                     'confirmEmailVerification'
                 );
-                return flushPromises().then(() => {
+                // The scrub is a navigation, and one flush does not always see the end of it.
+                return vi.waitFor(() => {
                     expect(
                         (wrapper.get('[data-test=verify-token] input').element as HTMLInputElement)
                             .value

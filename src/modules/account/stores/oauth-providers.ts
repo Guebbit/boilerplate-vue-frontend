@@ -12,7 +12,7 @@ import { loadConfig } from '@/infrastructure/config.ts';
 import { instance } from '@/infrastructure/http/client.ts';
 import { queryClient } from '@/infrastructure/query-client.ts';
 import type { StartOAuthLoginParams } from '@types';
-import { REDIRECT_QUERY_ENUMS } from '@api/routes';
+import { REDIRECT_QUERY_ENUMS } from '@api/route-hints';
 
 /**
  * The closed set of codes the backend's OAuth callback redirects with in `?error=`, read from the

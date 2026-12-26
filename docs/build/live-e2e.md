@@ -192,11 +192,11 @@ The resolved value is always an absolute path, so `npm --prefix` errors name a r
 
 ## Response validation
 
-`orvalMutator` (`src/infrastructure/http/index.ts`) normally just unwraps `response.data`. Behind `VITE_VALIDATE_RESPONSES`, it additionally parses every response through the Zod schema matching its route (`src/infrastructure/http/response-schema-map.ts`, built from the generated route table `contracts/rest.generated/routes.ts`) and throws on a mismatch — the client-side mirror of the backend's own `toSatisfyApiSpec()` contract tests.
+`orvalMutator` (`src/infrastructure/http/index.ts`) normally just unwraps `response.data`. Behind `VITE_VALIDATE_RESPONSES`, it additionally parses every response through the Zod schema matching its route (looked up by `src/infrastructure/http/response-schema-lookup.ts`, in rows `response-schema-map.ts` builds from the generated route table `contracts/rest.generated/routes.ts`) and throws on a mismatch — the client-side mirror of the backend's own `toSatisfyApiSpec()` contract tests.
 
 - `build:e2e` bakes it to `true`, so every e2e profile carries it.
 - Otherwise it defaults to on (`MODE !== 'test'`) — so it also fires during ordinary local development against a live API — but off inside Vitest, where plenty of unit tests exercise `orvalMutator` against deliberately partial fixtures.
-- A route with no entry in `response-schema-map.ts` logs a dev-only warning rather than throwing: a missing map entry means the generated route table is stale (run `npm run regenerate`), not that the response is wrong.
+- A route with no row in that table logs a dev-only warning rather than throwing: a missing row means the generated route table is stale (run `npm run regenerate`), not that the response is wrong.
 
 This is the single highest-value piece of this profile: it converts all five pre-existing specs into live contract tests for free, closing the exact bug class that has previously shipped (an `_id`/`id` mismatch, a leaked password field) unnoticed by a green suite.
 
@@ -212,20 +212,21 @@ The check lives there, not here: the slowest harness available, in the repo that
 
 ## File map
 
-| Path                                             | Contents                                                            |
-| ------------------------------------------------ | ------------------------------------------------------------------- |
-| `scripts/pairing/paired-backend-path.ts`         | `resolveBackendPath()`, read by `cypress.config.ts`                 |
-| `src/infrastructure/http/index.ts`               | `orvalMutator`, `VITE_VALIDATE_RESPONSES` gate                      |
-| `src/infrastructure/http/response-schema-map.ts` | Route → Zod schema table `orvalMutator` validates against           |
-| `tests/support/e2e/commands.ts`                  | `cy.restore()`'s live branch, `cy.skipUnlessLive()`, `cy.emailTo()` |
-| `scripts/e2e/mail-message.ts`                    | A Mailpit message read back into the outbox's shape                 |
-| `scripts/e2e/mail-filters.ts`                    | `byTemplate` and `inLocale`, the matchers `cy.emailTo()` takes      |
-| `scripts/e2e/declared-statuses.ts`               | The statuses the contract declares for one operation                |
-| `src/modules/account/tests/e2e/auth.cy.ts`       | Live session-refresh case (alongside the demo-profile auth specs)   |
-| `scripts/e2e/webhook-tester.ts`                  | A `webhook-tester` session, read in the demo sink's shape           |
-| `scripts/e2e/webhook-tls.ts`, `scripts/e2e/tls/` | The demo webhook sink's test CA and leaf (backend-owned copies)     |
-| `tests/support/e2e/scenario.ts`                  | the accounts and subject ids, from the route or the described file  |
-| `cypress.config.ts`                              | `env.backendPath`, `env.liveProfile`, `env.apiUrl`                  |
+| Path                                                | Contents                                                            |
+| --------------------------------------------------- | ------------------------------------------------------------------- |
+| `scripts/pairing/paired-backend-path.ts`            | `resolveBackendPath()`, read by `cypress.config.ts`                 |
+| `src/infrastructure/http/index.ts`                  | `orvalMutator`, `VITE_VALIDATE_RESPONSES` gate                      |
+| `src/infrastructure/http/response-schema-lookup.ts` | Route → Zod schema lookup `orvalMutator` validates against          |
+| `src/infrastructure/http/response-schema-map.ts`    | Builds the lookup's rows, loaded after mount                        |
+| `tests/support/e2e/commands.ts`                     | `cy.restore()`'s live branch, `cy.skipUnlessLive()`, `cy.emailTo()` |
+| `scripts/e2e/mail-message.ts`                       | A Mailpit message read back into the outbox's shape                 |
+| `scripts/e2e/mail-filters.ts`                       | `byTemplate` and `inLocale`, the matchers `cy.emailTo()` takes      |
+| `scripts/e2e/declared-statuses.ts`                  | The statuses the contract declares for one operation                |
+| `src/modules/account/tests/e2e/auth.cy.ts`          | Live session-refresh case (alongside the demo-profile auth specs)   |
+| `scripts/e2e/webhook-tester.ts`                     | A `webhook-tester` session, read in the demo sink's shape           |
+| `scripts/e2e/webhook-tls.ts`, `scripts/e2e/tls/`    | The demo webhook sink's test CA and leaf (backend-owned copies)     |
+| `tests/support/e2e/scenario.ts`                     | the accounts and subject ids, from the route or the described file  |
+| `cypress.config.ts`                                 | `env.backendPath`, `env.liveProfile`, `env.apiUrl`                  |
 
 ## Related pages
 

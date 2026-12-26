@@ -1,7 +1,7 @@
 /**
  * @module
  * Contract validation for `orvalMutator`: a feature flag plus a Zod parse against the schema
- * `response-schema-map.ts` resolves for the request, throwing loudly on a real mismatch and
+ * `response-schema-lookup.ts` resolves for the request, throwing loudly on a real mismatch and
  * logging (not throwing) on an unmapped route.
  */
 
@@ -13,7 +13,7 @@ import {
     isResponseSchemaTableLoading,
     resolveRequestSchema,
     resolveResponseSchema
-} from './response-schema-map.ts';
+} from './response-schema-lookup.ts';
 import { syntheticProblem } from './problem.ts';
 import { CONTRACT_MISMATCH_TEXT } from './contract-mismatch-text.ts';
 import type { AxiosRequestConfig } from 'axios';
