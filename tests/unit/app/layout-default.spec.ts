@@ -12,9 +12,11 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createRouter, createMemoryHistory, type Router } from 'vue-router';
 import LayoutDefault from '@/app/layouts/LayoutDefault.vue';
+import { loadFreshPageWhenNobody } from '@/app/router/fresh-page.ts';
 import { i18n, loadLocale, translate } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
+import { useListUrlState } from '@/ui/composables/use-list-url-state.ts';
 import { useLeaveGuard } from '@/ui/composables/use-leave-guard.ts';
 import { useDialogStore } from '@/ui/dialog.ts';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
@@ -322,6 +324,21 @@ const DirtyStaff = defineComponent({
     }
 });
 
+/** What a list store keeps while the tab lives. */
+const kept = { filters: ref<{ text?: string }>({}), page: ref(1) };
+
+/** What the list asked the server for, each time it was built. */
+const asked: { text?: string; page: number }[] = [];
+
+/** A staff list: its search lives in a store and in the URL. */
+const StaffList = defineComponent({
+    setup() {
+        useListUrlState({ ...kept, params: { text: 'string' } });
+        asked.push({ ...kept.filters.value, page: kept.page.value });
+        return renderStaff;
+    }
+});
+
 /** What the staff page asks of a person: the right to see notes. */
 const NOTES = { tenant: [['readAll', 'Note']], platform: [] };
 
@@ -331,6 +348,7 @@ const pagesRouter = () =>
         history: createMemoryHistory(),
         routes: [
             { path: '/:locale/leaf', name: 'Leaf', component: TypedLeaf },
+            { path: '/:locale/list', name: 'List', component: StaffList },
             {
                 path: '/:locale/private',
                 name: 'Private',
@@ -374,6 +392,7 @@ describe('LayoutDefault — the person on the page changes', () => {
     beforeEach(() => {
         built.leaf = 0;
         built.staff = 0;
+        asked.length = 0;
         signOutForTest();
     });
 
@@ -394,6 +413,41 @@ describe('LayoutDefault — the person on the page changes', () => {
         expect(wrapper.get<HTMLInputElement>('[data-test=typed]').element.value).toBe('');
         expect(document.activeElement).toBe(document.querySelector('main[data-main-content]'));
         wrapper.unmount();
+    });
+
+    it('brings the page back without the search of the person who was replaced', async () => {
+        const pages = pagesRouter();
+        await pages.push('/en/list?text=smith&page=3');
+        become('a');
+        const wrapper = mountOn(pages);
+        expect(asked).toEqual([{ text: 'smith', page: 3 }]);
+
+        become('b');
+
+        await vi.waitFor(() => expect(asked).toEqual([{ text: 'smith', page: 3 }, { page: 1 }]));
+        expect(pages.currentRoute.value.fullPath).toBe('/en/list');
+        wrapper.unmount();
+    });
+
+    it('takes the page off while the end of a session is pending, and puts it back on a silent site', async () => {
+        setActivePinia(createPinia());
+        const site = Promise.withResolvers<{ status: number }>();
+        vi.stubGlobal('fetch', () => site.promise);
+        const pages = pagesRouter();
+        await pages.push('/en/leaf');
+        loadFreshPageWhenNobody(pages);
+        become('a');
+        const wrapper = mountOn(pages);
+
+        signOutForTest();
+        await flushPromises();
+        expect(wrapper.find('[data-test=typed]').exists()).toBe(false);
+
+        site.resolve({ status: 502 });
+        await flushPromises();
+        expect(wrapper.find('[data-test=typed]').exists()).toBe(true);
+        wrapper.unmount();
+        vi.unstubAllGlobals();
     });
 
     it('does not remount for a first sign-in, a sign-out or a refresh of the same person', async () => {

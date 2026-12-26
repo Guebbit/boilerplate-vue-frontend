@@ -80,13 +80,11 @@ declare global {
             loginAsFast(role?: E2ERole): Chainable<void>;
 
             /**
-             * Logs the current visitor out and a different one in, in the SAME tab and
-             * without a `cy.visit()` reload — through the account menu's real logout, the nav
-             * bar's own login link, and the login form, exactly as a visitor clicking through
-             * would. `loginAs` always starts from `/en/login` via `cy.visit`, which is a fresh
-             * page load and so never actually proves a same-tab handoff works: the session
-             * store, the router guards and every locale-sensitive module's cache all have to
-             * drop the first visitor's state on nothing more than the UI's own reactivity.
+             * Logs the current visitor out and a different one in, in the SAME tab and with no
+             * `cy.visit()` of its own — through the account menu's real logout, the nav bar's own
+             * login link, and the login form, exactly as a visitor clicking through would.
+             * `loginAs` starts from `/en/login` via `cy.visit`, so it never proves the app's own
+             * sign-out leaves nothing behind: here the fresh page that sign-out loads has to.
              *
              * @param role - which seeded account to log in as; `user` by default
              */
@@ -209,6 +207,14 @@ declare global {
 
             /** Ends the session through the account menu, as a visitor would. */
             logout(): Chainable<void>;
+
+            /**
+             * Runs what ends the page, then waits until the fresh page that follows has booted: a
+             * sign-out loads one, as a visit does.
+             *
+             * @param leave - what ends the page, e.g. the click on "Logout"
+             */
+            throughFreshPage(leave: () => void): Chainable<void>;
 
             /**
              * Opens a Vuetify select/autocomplete through its activator and picks the option
@@ -415,8 +421,9 @@ Cypress.Commands.add(
 );
 
 /**
- * After every `cy.visit()`, wait until the app has fully bootstrapped: Vue mounted and the
- * initial router navigation resolved.
+ * Runs `leave` and waits until the page that follows has fully bootstrapped: Vue mounted and the
+ * initial router navigation resolved. Every `cy.visit()` goes through here, and so does anything
+ * else that loads a page: a sign-out. A property set on `window` before is gone after.
  *
  * ── Why `_appReady` alone is not enough ───────────────────────────────────────────────────────
  * `_appReady` is set on `window` by `src/main.ts` once the app has booted, and the outgoing
@@ -433,7 +440,7 @@ Cypress.Commands.add(
  * even though the app is sitting there perfectly healthy.
  *
  * Marking the OUTGOING window has no such hole. `_supersededByVisit` is set on whatever is
- * currently loaded, immediately before the visit is issued, and the wait then asks only that the
+ * currently loaded, immediately before `leave` runs, and the wait then asks only that the
  * window it sees is *not* that one and *is* ready. A fresh document has the property absent,
  * whoever loaded it, so the guard recognises the new page instead of hanging on it.
  *
@@ -443,6 +450,34 @@ Cypress.Commands.add(
  * that reads the page ONCE — a screenshot, `cy.document()`, `location.href` — which is why the
  * visual and accessibility specs are the ones that depend on this being right.
  */
+const throughFreshPage = (leave: () => void) => {
+    /**
+     * Enqueued before `leave`, so it always runs against the page being navigated away from.
+     * `log: false` because one of these per visit would double the length of the command log.
+     */
+    cy.window({ log: false }).then((outgoingWindow) => {
+        (
+            outgoingWindow as Cypress.AUTWindow & { _supersededByVisit?: boolean }
+        )._supersededByVisit = true;
+    });
+
+    leave();
+
+    cy.window({ timeout: APP_READY_TIMEOUT_MS }).should((contentWindow) => {
+        const marked = contentWindow as Cypress.AUTWindow & {
+            _supersededByVisit?: boolean;
+            _appReady?: boolean;
+        };
+        expect(
+            marked._supersededByVisit,
+            'the page on screen is the new one, not the previous'
+        ).to.not.equal(true);
+        expect(marked._appReady, 'the app has finished bootstrapping').to.equal(true);
+    });
+};
+
+Cypress.Commands.add('throughFreshPage', throughFreshPage);
+
 /**
  * The replacement `visit`, written against the overload Cypress actually calls it with.
  *
@@ -462,32 +497,12 @@ const visitAndAwaitApp = (
     options?: Partial<Cypress.VisitOptions>
 ) => {
     /**
-     * Enqueued before the visit below, so it always runs against the page being navigated away
-     * from. `log: false` because one of these per visit would double the length of the command log.
-     */
-    cy.window({ log: false }).then((outgoingWindow) => {
-        (
-            outgoingWindow as Cypress.AUTWindow & { _supersededByVisit?: boolean }
-        )._supersededByVisit = true;
-    });
-
-    /**
      * Options are passed through untouched — the `__APP_CONFIG` injection lives in the
      * `window:before:load` hook below, so a caller's own `onBeforeLoad` reaches Cypress
      * exactly as they wrote it.
      */
-    originalFunction(url, options);
-
-    cy.window({ timeout: APP_READY_TIMEOUT_MS }).should((contentWindow) => {
-        const marked = contentWindow as Cypress.AUTWindow & {
-            _supersededByVisit?: boolean;
-            _appReady?: boolean;
-        };
-        expect(
-            marked._supersededByVisit,
-            'the visited page is the current one, not the previous'
-        ).to.not.equal(true);
-        expect(marked._appReady, 'the app has finished bootstrapping').to.equal(true);
+    throughFreshPage(() => {
+        originalFunction(url, options);
     });
 };
 
@@ -768,8 +783,10 @@ Cypress.Commands.add('pickOption', (activatorSelector: string, label: string | R
 });
 
 Cypress.Commands.add('logout', () => {
-    cy.get(MENU_ACTIVATOR.account).click();
-    cy.get('[role=menu] [data-test=logout]').should('be.visible').click();
+    throughFreshPage(() => {
+        cy.get(MENU_ACTIVATOR.account).click();
+        cy.get('[role=menu] [data-test=logout]').should('be.visible').click();
+    });
     // Logout always ends on Home. Wait for it, or `switchUser` clicks "Log in" on the old route and
     // carries its `?continue=`; `#home-page` alone would pass at once when logout starts on Home.
     cy.location('pathname').should('match', /^\/[a-z]{2}\/?$/);

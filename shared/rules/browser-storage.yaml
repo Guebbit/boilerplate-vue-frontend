@@ -36,6 +36,12 @@ items:
         kind: sessionStorage
         necessity: necessary
         group: choices
+    sessionFarewell:
+        name: 'app:session-farewell'
+        setter: frontend
+        kind: sessionStorage
+        necessity: necessary
+        group: sign-in
     umamiDisabled:
         name: umami.disabled
         setter: library

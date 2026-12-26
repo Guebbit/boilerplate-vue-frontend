@@ -213,6 +213,10 @@
                 "purpose": "Evita che la pagina si ricarichi da sola più di una volta dopo la messa online di una nuova versione.",
                 "lifetime": "Finché non chiudi la scheda"
             },
+            "sessionFarewell": {
+                "purpose": "Dopo l'uscita, porta l'ultimo messaggio (per esempio che la sessione è scaduta) alla pagina che si apre.",
+                "lifetime": "Fino all'apertura di quella pagina, o alla chiusura della scheda"
+            },
             "umamiDisabled": {
                 "purpose": "L'interruttore «non inviare» del tracker di analisi, impostato quando rifiuti o ritiri il consenso.",
                 "lifetime": "Finché non accetti di nuovo"

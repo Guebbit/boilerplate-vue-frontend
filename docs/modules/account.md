@@ -37,7 +37,9 @@ misleadingly ordinary-looking domain. Five things about it are worth knowing bef
 **The credential is in here, and the shell asks for it through one declaration.** The credential
 (an access token in `jwt` mode, a held-cookie flag in `cookie` mode: the backend's `NODE_SESSION_MODE`,
 read from `GET /config`) lives in `stores/credential.ts`, with the refresh, the idle and lifetime
-clocks, cross-tab sign-out and every way a session ends. A sign-out in another tab also makes the page on screen be checked again: a private page goes to Login, a public one stays. An answer asked for by one person is
+clocks, cross-tab sign-out and every way a session ends. Each end this module starts goes on to
+[a fresh page](../understand/security.md#end-of-a-session); a sign-out in another tab does too, a private page by way of Login. A sign-out the server did not confirm keeps the page
+(`unconfirmedEnd`, set before the session is cleared), and revoking the session the tab is using signs out before it says so. An answer asked for by one person is
 dropped when another (or nobody) is signed in by the time it lands: a profile or abilities read
 stores nothing, a re-proof or password change is refused (`REAUTH_VIEWER_CHANGED`) before its token
 is adopted, and the viewer id decides it, since a cross-tab `login` swaps the person with no epoch
@@ -139,7 +141,7 @@ flowchart TD
     J --> J401{"401?"}
     J401 -- yes --> Refresh["POST /account/refresh\nthen replay once"]
     C --> C401{"401?"}
-    C401 -- yes --> End["session ends\nthe route guard decides"]
+    C401 -- yes --> End["session ends\nfresh page, the route guard decides"]
 
     classDef step fill:#dbeafe,stroke:#2563eb,color:#111827;
     classDef decision fill:#fef3c7,stroke:#d97706,color:#111827;
@@ -174,7 +176,7 @@ flowchart TD
     H --> I{Valid?}
     I -- yes --> J[New access token]
     J --> E
-    I -- no --> K[Session ends, the route guard decides]
+    I -- no --> K[Session ends: fresh page,\nthe route guard decides]
 
     classDef entry fill:#f0fdf4,stroke:#16a34a,color:#111827;
     classDef token fill:#dcfce7,stroke:#16a34a,color:#111827;
@@ -226,6 +228,8 @@ flowchart TD
   joins the shared refresh, so a call made before the session restore finished is rescued.
 - The notice is the credential store's own, one per ending (the refresh is single-flight), and is
   not repeated per request. A refresh that failed in passing keeps the session and replays nothing.
+- A session that ended this way takes its page with it: [a fresh page](../understand/security.md#end-of-a-session)
+  loads once the replay and the other running calls have settled, or after 2 s.
 
 ### A staff session has a lifetime cap, and the idle prompt warns about it
 
@@ -242,17 +246,17 @@ The server enforces both limits either way; the dialog is the courtesy.
 
 ## Where token logic lives
 
-| Concern                                                | File                                                                                                                                                                                                                                                                                                                        |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Token or cookie session, refresh, idle clock, sign-out | `src/modules/account/stores/credential.ts` — the mode, the token or cookie session, the idle and lifetime clocks, cross-tab sync                                                                                                                                                                                            |
-| Who is signed in                                       | `src/infrastructure/session.ts` — a `{ id, email, role, … }` projection, the caller's own rules, `isAuth`, and the `SessionCredential` a module registers                                                                                                                                                                   |
-| What account hands the shell                           | `src/modules/account/module.ts` — the `session` credential: `authorize`, `restore`, `onUnauthorized`, `noteActivity`, `persistLocale`                                                                                                                                                                                       |
-| The visitor's own account record                       | `src/modules/account/stores/profile.ts`                                                                                                                                                                                                                                                                                     |
-| Attaching Bearer token to requests                     | `src/infrastructure/http/interceptors.ts` (request interceptor) → the credential's `authorize`                                                                                                                                                                                                                              |
-| Handling `401` responses                               | `src/modules/account/session-refresh.ts` → the credential's `onUnauthorized` (refresh and replay in `jwt` mode, end the session in `cookie` mode; a replay as a guest once the session ended); a request remembers who asked it, and once another person is there its 401 is final (no prompt, refresh, replay or sign-out) |
-| Restoring auth on page reload                          | `src/app/guards/authentications.ts` → `tryRestoreAuth` → the credential's `restore`, on every navigation                                                                                                                                                                                                                    |
-| Route guards                                           | `src/app/guards/authentications.ts` → `enforceRouteAccess`, which asks `canAccess` (`src/kernel/route-access.ts`)                                                                                                                                                                                                           |
-| The next person starts empty                           | `src/app/forget-viewer-queries.ts` (the query cache and held `ETag`s), `src/app/layouts/LayoutDefault.vue` (the page remount, open questions), `useResetOnViewerChange` (a store's own refs) — see [When the person changes](../understand/security.md#when-the-person-changes)                                             |
+| Concern                                                | File                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Token or cookie session, refresh, idle clock, sign-out | `src/modules/account/stores/credential.ts` — the mode, the token or cookie session, the idle and lifetime clocks, cross-tab sync                                                                                                                                                                                                |
+| Who is signed in                                       | `src/infrastructure/session.ts` — a `{ id, email, role, … }` projection, the caller's own rules, `isAuth`, and the `SessionCredential` a module registers                                                                                                                                                                       |
+| What account hands the shell                           | `src/modules/account/module.ts` — the `session` credential: `authorize`, `restore`, `onUnauthorized`, `noteActivity`, `persistLocale`                                                                                                                                                                                           |
+| The visitor's own account record                       | `src/modules/account/stores/profile.ts`                                                                                                                                                                                                                                                                                         |
+| Attaching Bearer token to requests                     | `src/infrastructure/http/interceptors.ts` (request interceptor) → the credential's `authorize`                                                                                                                                                                                                                                  |
+| Handling `401` responses                               | `src/modules/account/session-refresh.ts` → the credential's `onUnauthorized` (refresh and replay in `jwt` mode, end the session in `cookie` mode; a replay as a guest once the session ended); a request remembers who asked it, and once another person is there its 401 is final (no prompt, refresh, replay or sign-out)     |
+| Restoring auth on page reload                          | `src/app/guards/authentications.ts` → `tryRestoreAuth` → the credential's `restore`, on every navigation                                                                                                                                                                                                                        |
+| Route guards                                           | `src/app/guards/authentications.ts` → `enforceRouteAccess`, which asks `canAccess` (`src/kernel/route-access.ts`)                                                                                                                                                                                                               |
+| The next person starts empty                           | `src/app/forget-viewer-queries.ts` (the query cache and held `ETag`s), `src/app/layouts/LayoutDefault.vue` (the page remount, open questions), `useResetOnViewerChange` (a store's own refs) — see [When the person changes](../understand/security.md#when-the-person-changes), `src/app/router/fresh-page.ts` (a session end) |
 
 ## The two ability scopes
 

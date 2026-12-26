@@ -237,6 +237,7 @@ flowchart LR
 - By default, e2e tests run against per-shard demo backends — the real API, in-memory. `npm run test:e2e:live` runs the same specs against the fully-composed stack — see [Live E2E](./live-e2e.md).
 - Specs start **logged out**: `cy.restore()` puts the shard's own demo backend back (demo profile) or re-seeds the real database (live profile). Call `cy.loginAs('admin')` when a spec needs elevated visibility — that account holds the backend's elevated roles, so it reaches every staff screen the build has.
 - Specs move through the chrome by **path, never by label**: `cy.navigateTo('/en/notes')` for the bar, `cy.navigateViaMenu('account' | 'admin', path)` for an entry folded into a menu, `cy.logout()` to end the session. A label is translated copy; the `href` is what the entry is in every locale.
+- **A sign-out through the app loads a new page.** Wrap what causes it in `cy.throughFreshPage(() => …)`, so the commands after it run against the new one.
 - **An assertion on a count is an assertion about a role.** A non-admin sees fewer notes than an admin (drafts and archived ones are staff-only). If you change an expected count, confirm you are still describing what the backend would return.
 
 ## Documentation rule of thumb

@@ -235,7 +235,10 @@ describe('Profile self-service', () => {
                 expectMailTemplate(email, 'account.verify-request');
                 cy.visit(mailedLinkUrl(email));
             });
-            cy.get('[data-test=email-change-submit]').click();
+            // This tab is signed in: the confirm ends its session, and the toast crosses the load.
+            cy.throughFreshPage(() => {
+                cy.get('[data-test=email-change-submit]').click();
+            });
             cy.contains('Email address changed').should('exist');
 
             /**
@@ -258,7 +261,9 @@ describe('Profile self-service', () => {
         it('locks the account at once, and the emailed link restores it', () => {
             cy.skipUnlessMailbox();
             cy.get('[data-test=profile-delete-account] button').click();
-            cy.get('[data-test=app-dialog-confirm]').click();
+            cy.throughFreshPage(() => {
+                cy.get('[data-test=app-dialog-confirm]').click();
+            });
             // The session is gone with the lock: the visitor lands Home and is told when.
             cy.get('#home-page').should('exist');
             cy.contains('Your account is locked and will be erased on').should('exist');
@@ -281,7 +286,9 @@ describe('Profile self-service', () => {
         it('lets the owner sign in during the grace period and restore the account from the sign-in', () => {
             cy.skipUnlessMailbox();
             cy.get('[data-test=profile-delete-account] button').click();
-            cy.get('[data-test=app-dialog-confirm]').click();
+            cy.throughFreshPage(() => {
+                cy.get('[data-test=app-dialog-confirm]').click();
+            });
             cy.get('#home-page').should('exist');
 
             // The same credentials are not refused: the sign-in offers to restore instead.

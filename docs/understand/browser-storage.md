@@ -42,8 +42,8 @@ without both keys in both languages fails `tests/unit/infrastructure/browser-sto
 ## Who lists which row
 
 The table is the shell's, and it lists only what the shell itself
-sets: the theme, the consent choice, the tour record, the stale-deploy reload guard and the two tracker
-switches. Every other row belongs to the module whose code sets it and arrives as a `<tbody>` through
+sets: the theme, the consent choice, the tour record, the stale-deploy reload guard, the message
+carried over the end of a session and the two tracker switches. Every other row belongs to the module whose code sets it and arrives as a `<tbody>` through
 the `privacy-storage` slot, drawn with the shared `ui/molecules/BrowserStorageRow.vue`:
 
 | Module    | Rows                                                                                               |

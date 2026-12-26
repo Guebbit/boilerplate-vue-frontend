@@ -37,6 +37,7 @@ import { useDialogStore } from '@/ui/dialog.ts';
 import { useSlot } from '@/kernel/slots.ts';
 import { linkIfRouted } from '@/kernel/route-link.ts';
 import { hideFormNotice } from '@/ui/composables/use-form-notice.ts';
+import { forgetListSearches } from '@/ui/composables/use-list-url-state.ts';
 import { enforceRouteAccess } from '@/app/guards/authentications.ts';
 import { collectModuleLoadingKeys } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
@@ -288,8 +289,8 @@ const { expiredSignal, abilitiesSignal } = storeToRefs(session);
 /**
  * A session that died on its own: say so, then re-enter the current route. A forced `replace` to
  * the same address runs the route guard again, which sends a protected page to login with `?continue=` and
- * leaves a public one where it is, so the visitor is never left on a signed-in-looking page whose
- * every request fails.
+ * leaves a public one where it is. `app/router/fresh-page.ts` turns that navigation into a page
+ * load, and carries the message over.
  */
 watch(expiredSignal, () => {
     useNotificationsStore().addMessage(t('session-expired.message'));
@@ -313,14 +314,9 @@ watch(abilitiesSignal, () => {
 });
 
 /**
- * Bumped when one person straightforwardly replaces another, and bound as the page's `key`: the
- * page remounts, so nothing the first person typed, or was shown once (a TOTP secret, an API key),
- * is still in a component when the second one is looking.
- */
-const pageOwner = ref(0);
-
-/**
- * True for one tick while a page the new person may not be on is taken off the screen.
+ * True while the page of the person who was replaced is off the screen. It is built again for the
+ * new one, so nothing the first typed, or was shown once (a TOTP secret, an API key), is still in a
+ * component.
  */
 const pageLeft = ref(false);
 
@@ -331,39 +327,32 @@ const pageLeft = ref(false);
 useResetOnViewerChange(useDialogStore().declineAll);
 
 /**
- * Leaves a page the person may no longer be on. Unmounted first: its leave guard would otherwise
- * ask the new person about values that are not theirs.
- *
- * @returns `true` when the page is being left.
- */
-const leaveForbiddenPage = (): boolean => {
-    const verdict = enforceRouteAccess(router.currentRoute.value, router);
-    if (!verdict) return false;
-    pageLeft.value = true;
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises -- vue-router reports a failed navigation through router.onError (app/router/index.ts)
-    void nextTick()
-        .then(() => router.replace(verdict))
-        .finally(() => {
-            pageLeft.value = false;
-        });
-    return true;
-};
-
-/**
  * One person replaced another with no sign-out in between (a sign-in in another tab): the page is
- * left if the new person may not be on it, else remounted, and focus goes back to the main region
- * if the removed page held it. A sign-out or a first sign-in is not a replacement.
+ * taken off the screen, the searches of the lists are emptied, and it comes back without its query,
+ * or the new person is sent where they may be. Off first: a leave guard would ask the new person
+ * about values that are not theirs. Focus goes back to the main region if the removed page held it.
+ * A sign-out or a first sign-in is not a replacement.
  */
 watch(
     () => session.viewer?.id,
     (current, previous) => {
-        if (current === undefined || previous === undefined || leaveForbiddenPage()) return;
-        pageOwner.value += 1;
-        // eslint-disable-next-line @typescript-eslint/no-floating-promises -- nextTick never rejects
-        void nextTick().then(() => {
-            if (document.activeElement === document.body)
-                document.querySelector<HTMLElement>(MAIN_CONTENT)?.focus();
-        });
+        if (current === undefined || previous === undefined) return;
+        const { path } = router.currentRoute.value;
+        const next = enforceRouteAccess(router.currentRoute.value, router) ?? { path };
+        pageLeft.value = true;
+        // eslint-disable-next-line @typescript-eslint/no-floating-promises -- vue-router reports a failed navigation through router.onError (app/router/index.ts)
+        void nextTick()
+            .then(() => {
+                forgetListSearches();
+                return router.replace(next);
+            })
+            .finally(() => {
+                pageLeft.value = false;
+                return nextTick(() => {
+                    if (document.activeElement === document.body)
+                        document.querySelector<HTMLElement>(MAIN_CONTENT)?.focus();
+                });
+            });
     }
 );
 
@@ -424,7 +413,7 @@ watch(
             <PageHeader v-if="!customHero && heroTitle" :title="heroTitle" />
 
             <div class="mx-auto w-full max-w-7xl px-4 pb-12" :class="centered && CENTERED_CLASSES">
-                <RouterView v-if="!pageLeft" :key="pageOwner" />
+                <RouterView v-if="!pageLeft && !session.isEnding" />
             </div>
         </v-main>
 

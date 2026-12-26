@@ -30,7 +30,9 @@ describe('AC4 · My laptop was stolen', () => {
 
             cy.step('log out everywhere, confirmed');
             cy.get('[data-test=sessions-logout-everywhere]').click();
-            cy.get('[data-test=app-dialog-confirm]').click();
+            cy.throughFreshPage(() => {
+                cy.get('[data-test=app-dialog-confirm]').click();
+            });
             cy.get('[data-test=nav-login-link]').should('exist');
 
             cy.step('the other device can no longer renew: its session is gone');
@@ -56,7 +58,9 @@ describe('AC4 · My laptop was stolen', () => {
 
             cy.step('the tab’s session is already dead: its next click is refused');
             cy.intercept('POST', '**/account/refresh').as('refresh');
-            cy.navigateViaMenu('account', '/en/profile');
+            cy.throughFreshPage(() => {
+                cy.navigateViaMenu('account', '/en/profile');
+            });
             // Only `jwt` mode tries to renew first; a `cookie` session has nothing to renew.
             cy.env(['sessionMode']).then(({ sessionMode }) => {
                 if (sessionMode === 'jwt')
@@ -81,11 +85,14 @@ describe('AC4 · My laptop was stolen', () => {
         cy.step('the customer revokes the session this tab is using');
         cy.loginAs('user');
         cy.visit('/en/profile');
-        cy.get(
-            '[data-test=session-item]:has([data-test=session-current]) [data-test=session-revoke]'
-        ).click();
+        cy.throughFreshPage(() => {
+            cy.get(
+                '[data-test=session-item]:has([data-test=session-current]) [data-test=session-revoke]'
+            ).click();
+        });
 
-        cy.step('the tab is signed out, not left showing a dead session');
+        cy.step('the tab is signed out, not left showing a dead session, and says what was done');
+        cy.contains('Session revoked.').should('exist');
         cy.get('[data-test=nav-login-link]').should('exist');
         cy.getCookie('__Host-session').should('not.exist');
 

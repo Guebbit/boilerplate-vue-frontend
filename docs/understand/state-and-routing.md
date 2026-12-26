@@ -41,8 +41,9 @@ const doSomething = () => {
 ```
 
 A ref that holds what a signed-in read answered takes `useResetOnViewerChange`; a toolkit resource
-needs nothing, because the app empties the whole query cache when the person changes
-([When the person changes](./security.md#when-the-person-changes)).
+needs nothing, because the app empties the whole query cache when the person changes. A session
+that ends loads a new page, but the reset is still what covers a sign-in in another tab, and a
+page that could not be loaded ([When the person changes](./security.md#when-the-person-changes)).
 
 ### External references
 

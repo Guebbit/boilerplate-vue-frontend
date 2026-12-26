@@ -56,8 +56,9 @@ const router = useRouter();
 /**
  * A staff session that ended for inactivity: a toast with the sentence that says why, then a
  * forced `replace` to the same address, which runs the route guard again (a protected page goes to
- * login, a public one stays). Lives here, not in the shell: this dialog is always mounted, and the
- * clock is this module's.
+ * login). `app/router/fresh-page.ts` turns that navigation into a page load, and carries the
+ * message over. Lives here, not in the shell: this dialog is always mounted, and the clock is
+ * this module's.
  */
 watch(idleSignal, () => {
     useNotificationsStore().addMessage(t('idle-session.ended'));

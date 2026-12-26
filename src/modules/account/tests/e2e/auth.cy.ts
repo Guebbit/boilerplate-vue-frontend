@@ -1,10 +1,15 @@
 /**
  * @module
  * End-to-end authentication flows: login, signup, the route guards that gate `/profile`,
- * `/admin` and `/users`, logout, and a live-only session-refresh case that crosses the app/API
- * origin boundary.
+ * `/admin` and `/users`, logout and the fresh page every end of a session loads, and a live-only
+ * session-refresh case that crosses the app/API origin boundary.
  */
-import { skipUnlessSessionMode } from '../../../../../tests/support/e2e/harness';
+import {
+    loginDevice,
+    otherTab,
+    requestAsDevice,
+    skipUnlessSessionMode
+} from '../../../../../tests/support/e2e/harness';
 import { answerChallengePage } from '../../../../../tests/support/e2e/login-challenge';
 import { rejectEnvelope } from '../../../../../tests/support/e2e/envelope';
 
@@ -197,32 +202,174 @@ describe('Authentication', () => {
         });
 
         /**
-         * `cy.switchUser` — logout then login as someone else, in the SAME tab. A page
-         * reload (`cy.visit`, `cy.reload`) hands the app iframe a fresh `window`, so a marker
-         * planted before the switch surviving it IS the proof there was none — the same
-         * technique `resilience.cy.ts` uses to catch console noise across a page's lifetime.
+         * `cy.switchUser` — logout then login as someone else, in the SAME tab. The sign-out loads
+         * a fresh page, so a marker planted before the switch is gone after it: nothing the first
+         * account had in memory is left.
          *
          * Admin-only UI is the identity check: `admin-menu` exists for `admin` and not for
          * `user`, so seeing it disappear is seeing the SECOND account's own session take over,
          * not just "some session, still logged in".
          */
-        it('switches from an admin to a different account without reloading the page', () => {
+        it('switches from an admin to a different account, on a fresh page', () => {
             cy.loginAs('admin');
             cy.get('[data-test=admin-menu]').should('exist');
 
-            cy.window().then((win) => {
-                (win as typeof win & { __switchUserMarker?: true }).__switchUserMarker = true;
-            });
+            cy.window().then((win) => Object.assign(win, { sameDocument: true }));
 
             cy.switchUser('user');
 
-            cy.window().should((win) => {
-                expect(
-                    (win as typeof win & { __switchUserMarker?: true }).__switchUserMarker
-                ).to.equal(true);
-            });
+            cy.window().should('not.have.property', 'sameDocument');
             cy.get('[data-test=admin-menu]').should('not.exist');
             cy.get('[data-test=user-menu]').should('exist');
+        });
+
+        it('loads one page for a sign-out, and none for a guest who moves between pages', () => {
+            cy.loginAs('user');
+            const loads: string[] = [];
+            // Queued, so the sign-in's own page is not counted: `cy.on` itself takes effect at once.
+            cy.then(() => {
+                cy.on('window:before:load', () => loads.push('load'));
+            });
+
+            cy.logout();
+            cy.get('[data-test=nav-login-link]').click();
+            cy.get('#login-page').should('exist');
+            cy.navigateTo('/en');
+            cy.get('#home-page').should('exist');
+
+            cy.wrap(loads).should('have.length', 1);
+            // A call the page load cuts short must not be told as a failure: errors are carried over.
+            cy.get('body').should('not.contain.text', 'Could not reach the server');
+        });
+
+        it('loads afresh when the server refuses the session, says why and keeps the way back', () => {
+            cy.loginAs('user');
+            loginDevice('user').then((device) => {
+                requestAsDevice(device, 'DELETE', '/account/sessions')
+                    .its('status')
+                    .should('equal', 204);
+            });
+
+            cy.throughFreshPage(() => {
+                cy.navigateViaMenu('account', '/en/profile');
+            });
+
+            cy.url().should('include', '/en/login?continue=/en/profile');
+            cy.contains('.toast-stack [role=status]', 'Your session has expired').should(
+                'be.visible'
+            );
+        });
+
+        // Not `cy.logout` in the next two: it waits for a new page, and here there is none.
+        it('stays in the same page when the site does not answer', () => {
+            cy.loginAs('user');
+            cy.intercept('HEAD', '/', { forceNetworkError: true }).as('siteCheck');
+            cy.window().then((win) => Object.assign(win, { sameDocument: true }));
+
+            cy.get('[data-test=user-menu]').click();
+            cy.get('[data-test=logout]').click();
+
+            cy.wait('@siteCheck');
+            cy.get('#home-page').should('exist');
+            cy.get('[data-test=nav-login-link]').should('exist');
+            cy.window().should('have.property', 'sameDocument', true);
+        });
+
+        it('goes Home in the same page when the server does not answer the sign-out', () => {
+            cy.loginAs('user');
+            cy.intercept('POST', '**/account/logout', { forceNetworkError: true }).as('logout');
+            cy.window().then((win) => Object.assign(win, { sameDocument: true }));
+
+            cy.get('[data-test=user-menu]').click();
+            cy.get('[data-test=logout]').click();
+
+            cy.wait('@logout');
+            cy.location('pathname').should('equal', '/en');
+            cy.get('#home-page').should('exist');
+            cy.get('[data-test=nav-login-link]').should('exist');
+            cy.window().should('have.property', 'sameDocument', true);
+        });
+
+        it('keeps a second factor step when another tab signs out meanwhile', () => {
+            cy.visit('/en/login');
+            cy.accountOf('admin').then(({ email, password, totpSecret }) => {
+                cy.get('[type=email]').type(email);
+                cy.get('[type=password]').type(password);
+                cy.get('form').submit();
+                cy.get('#two-factor-challenge-page').should('exist');
+                cy.window().then((win) => Object.assign(win, { sameDocument: true }));
+
+                otherTab.post({ type: 'logout' });
+                answerChallengePage(String(totpSecret));
+
+                cy.url().should('not.include', '/login');
+                cy.window().should('have.property', 'sameDocument', true);
+            });
+        });
+
+        it('loads the page it owes only after the next person answered their second factor', () => {
+            cy.loginAs('user');
+            cy.intercept('POST', '**/account/logout', { forceNetworkError: true }).as('logout');
+            cy.window().then((win) => Object.assign(win, { sameDocument: true }));
+            cy.get('[data-test=user-menu]').click();
+            cy.get('[data-test=logout]').click();
+            cy.wait('@logout');
+            cy.get('[data-test=nav-login-link]').click();
+
+            cy.accountOf('admin').then(({ email, password, totpSecret }) => {
+                cy.get('[type=email]').type(email);
+                cy.get('[type=password]').type(password);
+                cy.get('form').submit();
+                // The step's challenge lives in this page's memory: no load before it is answered.
+                cy.get('#two-factor-challenge-page').should('exist');
+                cy.window().should('have.property', 'sameDocument', true);
+
+                cy.throughFreshPage(() => {
+                    answerChallengePage(String(totpSecret));
+                });
+            });
+
+            cy.url().should('not.include', '/login');
+            cy.get('[data-test=user-menu]').should('exist');
+        });
+
+        it('shows no page of the person who left on Back after a sign-out', () => {
+            cy.loginAs('user');
+            cy.visit('/en/profile');
+            cy.get('#profile-page').should('exist');
+            // Signed out from another page: the one on screen at the sign-out leaves the history.
+            cy.navigateTo('/en');
+            cy.get('#home-page').should('exist');
+            cy.logout();
+
+            // The sign-out's fresh page serves this entry too, or the browser loads one for it:
+            // either way no memory of the person who left is there to show.
+            cy.go('back');
+
+            cy.url().should('include', '/en/login?continue=/en/profile');
+            cy.get('#login-page').should('exist');
+            cy.get('#profile-page').should('not.exist');
+        });
+
+        it('leaves a half-filled form for Login when another tab signs out, asking nothing', () => {
+            cy.loginAs('user');
+            cy.visit('/en/profile');
+            cy.get('[data-test=profile-username] input').should('not.be.disabled').type('unsaved');
+            const prompted: boolean[] = [];
+            // Added after the app's own listener, so it sees whether that one asked for a prompt.
+            cy.window().then((win) => {
+                win.addEventListener('beforeunload', (event) => {
+                    prompted.push(event.defaultPrevented);
+                });
+            });
+
+            cy.throughFreshPage(() => {
+                otherTab.post({ type: 'logout' });
+            });
+
+            cy.get('#login-page').should('exist');
+            cy.get('[data-test=app-dialog-confirm]').should('not.exist');
+            cy.wrap(prompted).should('deep.equal', [false]);
         });
     });
 

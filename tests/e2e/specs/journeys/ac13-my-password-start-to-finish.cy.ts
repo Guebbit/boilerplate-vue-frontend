@@ -178,7 +178,10 @@ describe('AC13 · My password, start to finish', () => {
             ).then((mail) => {
                 cy.visit(mailedLinkUrl(mail));
                 cy.get('#password-reset-confirm-page').should('exist');
-                submitReset('Signed_In_Reset1!');
+                cy.throughFreshPage(() => {
+                    submitReset('Signed_In_Reset1!');
+                });
+                cy.contains('Password updated successfully').should('exist');
                 cy.get('#login-page').should('exist');
                 cy.get('[data-test=user-menu]').should('not.exist');
             });

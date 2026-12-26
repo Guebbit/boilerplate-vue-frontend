@@ -107,15 +107,16 @@ const {
 const handleRevoke = (sessionId: string, current: boolean) => {
     revokingId.value = sessionId;
     clearSessionsActionError();
-    return revokeSession(sessionId, { current })
-        .then(() => {
-            addMessage(t('profile-page.sessions-revoked'));
-            if (current) return router.push(routerLinkI18n({ name: 'Logout' }));
-        })
-        .catch((error) => reportSessionsActionError(error))
-        .finally(() => {
-            revokingId.value = undefined;
-        });
+    return (
+        revokeSession(sessionId, { current })
+            .then(() => (current ? router.push(routerLinkI18n({ name: 'Logout' })) : undefined))
+            // After the sign-out: what was said before it goes with the person.
+            .then(() => addMessage(t('profile-page.sessions-revoked')))
+            .catch((error) => reportSessionsActionError(error))
+            .finally(() => {
+                revokingId.value = undefined;
+            })
+    );
 };
 
 /**

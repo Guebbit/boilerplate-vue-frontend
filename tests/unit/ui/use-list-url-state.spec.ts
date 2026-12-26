@@ -9,7 +9,11 @@ import { describe, it, expect, vi } from 'vitest';
 import { defineComponent, nextTick, ref } from 'vue';
 import { mount } from '@vue/test-utils';
 import { createRouter, createMemoryHistory, type LocationQuery } from 'vue-router';
-import { parseUrlParameter, useListUrlState } from '@/ui/composables/use-list-url-state.ts';
+import {
+    forgetListSearches,
+    parseUrlParameter,
+    useListUrlState
+} from '@/ui/composables/use-list-url-state.ts';
 import { useListSearch } from '@/ui/composables/use-list-search.ts';
 
 /**
@@ -205,6 +209,29 @@ describe('useListUrlState — prefix', () => {
                     'two-text': 'b'
                 });
             });
+        }));
+});
+
+describe('forgetListSearches', () => {
+    it('empties the search a left page kept in its store, and leaves the URL alone', () =>
+        mountList({ text: 'smith', page: '3' }).then(async ({ wrapper, filters, page, router }) => {
+            wrapper.unmount();
+            const replace = vi.spyOn(router, 'replace');
+            forgetListSearches();
+            await nextTick();
+
+            expect(filters.value).toEqual({});
+            expect(page.value).toBe(1);
+            expect(replace).not.toHaveBeenCalled();
+        }));
+
+    it('empties each of two lists on one page', () =>
+        mountTwoLists({ 'one-text': 'a', 'two-text': 'b' }).then(({ wrapper, first, second }) => {
+            wrapper.unmount();
+            forgetListSearches();
+
+            expect(first.filters.value).toEqual({});
+            expect(second.filters.value).toEqual({});
         }));
 });
 

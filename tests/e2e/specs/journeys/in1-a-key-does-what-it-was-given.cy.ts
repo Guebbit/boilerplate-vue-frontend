@@ -160,7 +160,9 @@ describe('IN1 · A key can do exactly what it was given', { tags: '@smoke' }, ()
                         .should('equal', 200);
                     cy.visit('/en/profile');
                     cy.get('[data-test=sessions-logout-everywhere]').click();
-                    cy.get('[data-test=app-dialog-confirm]').click();
+                    cy.throughFreshPage(() => {
+                        cy.get('[data-test=app-dialog-confirm]').click();
+                    });
                     cy.location('pathname').should('equal', '/en');
                     requestWithKey(second?.secret ?? '', 'GET', '/webhooks/subscriptions')
                         .its('status')

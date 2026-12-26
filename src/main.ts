@@ -22,6 +22,7 @@ import App from './App.vue';
 import router from '@/app/router';
 import { handleUncaughtVueError } from '@/app/vue-error-handler.ts';
 import { forgetQueriesOnViewerChange } from '@/app/forget-viewer-queries.ts';
+import { loadFreshPageWhenNobody } from '@/app/router/fresh-page.ts';
 
 /**
  * Global CSS
@@ -219,6 +220,9 @@ const bootstrapApp = () =>
              * leaves or is replaced. Registered before the watch below, so it runs first.
              */
             forgetQueriesOnViewerChange(router);
+
+            /** A session that ends, in any tab, ends its page too: the next person gets a fresh one. */
+            loadFreshPageWhenNobody(router);
 
             /**
              * The language manifest differs per caller (staff also see draft languages), but the

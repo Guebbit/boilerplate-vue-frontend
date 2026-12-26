@@ -213,7 +213,12 @@ describe('AC21 · It was not me', () => {
                                 requestChangeTo(THIEF);
                                 newUndoLink(seed, [firstUndo, secondUndo]).then((thiefUndo) => {
                                     confirmLinkOf(THIEF).then((thiefConfirm) => {
-                                        spendConfirm(thiefConfirm);
+                                        // This tab is signed in: the confirm ends its session.
+                                        cy.visit('/en');
+                                        cy.visit(thiefConfirm);
+                                        cy.throughFreshPage(() => {
+                                            cy.get('[data-test=email-change-submit]').click();
+                                        });
                                         cy.contains('Email address changed').should('exist');
                                     });
                                     submitLoginForm(seed, OWNER_PASSWORDS[0]);

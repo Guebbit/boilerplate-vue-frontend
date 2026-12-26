@@ -119,6 +119,21 @@ const positiveInteger = (raw: string | undefined): number | undefined => {
 };
 
 /**
+ * How to empty each list this tab has shown, by its page and prefix: a store keeps its search after
+ * its page is left.
+ */
+const shownLists = new Map<string, () => void>();
+
+/**
+ * Empties the search of every list this tab has shown, for a different person. Called while no list
+ * is on screen: a mounted one would write the change into the URL.
+ */
+export const forgetListSearches = (): void => {
+    for (const forget of shownLists.values()) forget();
+    shownLists.clear();
+};
+
+/**
  * Wires a list page's filters, page and page size to its own URL query string.
  *
  * On load, when the URL names at least one of the page's own parameters, the store's filters are
@@ -172,6 +187,13 @@ export const useListUrlState = <TFilters extends object>(
     };
 
     hydrate(route.query);
+
+    shownLists.set(`${String(route.name)} ${options.prefix ?? ''}`, () => {
+        // `AllOptional` on the option makes `{}` a valid `TFilters`; re-typed as `Partial` so the write is checked.
+        const filters: Ref<Partial<TFilters>> = options.filters;
+        filters.value = {};
+        options.page.value = 1;
+    });
 
     const sync = () => {
         const query: Record<string, string> = {};
