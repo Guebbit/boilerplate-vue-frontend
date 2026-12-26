@@ -12,7 +12,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createRouter, createMemoryHistory, type Router } from 'vue-router';
 import LayoutDefault from '@/app/layouts/LayoutDefault.vue';
-import { i18n, loadLocale } from '@/i18n';
+import { i18n, loadLocale, translate } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
 import { useLeaveGuard } from '@/ui/composables/use-leave-guard.ts';
@@ -162,6 +162,45 @@ describe('LayoutDefault — a session that died on its own', () => {
                 expect(replace).not.toHaveBeenCalled();
             });
         }));
+});
+
+/** Mounts the layout with the notice and another toast showing; returns the texts still shown. */
+const mountWithNotice = () => {
+    const wrapper = mountLayout();
+    const notifications = useNotificationsStore();
+    notifications.addMessage(translate('generic.fix-errors'));
+    notifications.addMessage('Note created');
+    return { wrapper, shown: () => notifications.messages.map(({ message }) => message) };
+};
+
+describe('LayoutDefault — the "fix the errors" notice', () => {
+    it('goes when a form is sent again, before the form answers', async () => {
+        await router.push('/plain');
+        const { wrapper, shown } = mountWithNotice();
+        const form = document.createElement('form');
+        document.body.append(form);
+        // The form answering as a real one does: still wrong, so it raises the notice afresh.
+        form.addEventListener('submit', () => {
+            useNotificationsStore().addMessage(translate('generic.fix-errors'));
+        });
+
+        form.dispatchEvent(new Event('submit', { bubbles: true }));
+
+        // The old notice went first: hidden after the answer, the fresh one would be gone too.
+        expect(shown()).toEqual(['Note created', translate('generic.fix-errors')]);
+        form.remove();
+        wrapper.unmount();
+    });
+
+    it('goes when the page is left', async () => {
+        await router.push('/plain');
+        const { wrapper, shown } = mountWithNotice();
+
+        await router.push('/custom');
+
+        expect(shown()).toEqual(['Note created']);
+        wrapper.unmount();
+    });
 });
 
 describe('LayoutDefault — the footer links', () => {

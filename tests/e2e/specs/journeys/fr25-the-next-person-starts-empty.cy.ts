@@ -5,7 +5,7 @@
  * takes over the same tab with no reload: the list the administrator opened must not be what the
  * next person is served from memory, and the list asks the server again. Then a logout in another
  * tab: a private page leaves for sign-in, with a notice, and no row of the person who left is
- * left on screen.
+ * left on screen. Last, a guest who loads that page directly reads the notice in their language.
  *
  * The administrator sees every note; `support` holds `NoteAuthoring` and owns none of the seeded
  * ones, so any seeded row on the screen of the second person is a leak.
@@ -58,4 +58,16 @@ describe('FR25 · The next person starts empty', () => {
         cy.contains('You must be logged to access this page').should('exist');
         cy.contains('[data-test=list-row]', ADMIN_ROW).should('not.exist');
     });
+
+    for (const [locale, sentence] of [
+        ['en', 'You must be logged to access this page'],
+        ['it', 'Devi essere loggato per accedere a questa pagina']
+    ]) {
+        it(`says why in ${locale} when a guest opens a private page directly`, () => {
+            cy.visit(`/${locale}/notes`);
+
+            cy.contains('.toast-stack [role=status]', sentence).should('be.visible');
+            cy.get('body').should('not.contain.text', 'navigation.');
+        });
+    }
 });

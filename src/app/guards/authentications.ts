@@ -15,7 +15,7 @@ import { canAccess } from '@/kernel/route-access';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { readLocaleParameter, signInLocation } from '@/app/router/navigation';
 import { translate } from '@/i18n';
-import type { RouteLocationNormalized } from 'vue-router';
+import type { RouteLocationNormalized, Router } from 'vue-router';
 
 /**
  * What a visitor must be to enter a route. Absent means public.
@@ -127,7 +127,7 @@ export const tryRestoreAuth = (): Promise<void> =>
  */
 export const enforceRouteAccess = (
     to: RouteLocationNormalized,
-    router: { hasRoute: (name: string) => boolean }
+    router: Pick<Router, 'hasRoute' | 'isReady'>
 ) => {
     const session = useSessionStore();
     const { isAuth } = storeToRefs(session);
@@ -141,9 +141,22 @@ export const enforceRouteAccess = (
     const locale = readLocaleParameter(to);
     const { addMessage } = useNotificationsStore();
 
+    /**
+     * Said once the first navigation has landed: on a direct page load the dictionary arrives after
+     * this check, with the page the visitor is sent to, and until then a key translates to itself.
+     * https://router.vuejs.org/api/interfaces/Router.html#isReady
+     */
+    const tell = (key: string): void => {
+        void router
+            .isReady()
+            .then(() => addMessage(translate(key)))
+            // A first navigation that failed opens the error page, which says why by itself.
+            .catch(() => undefined);
+    };
+
     // An authenticated visitor on a guests-only page: already where they wanted to be.
     if (to.meta.access === 'guest') {
-        addMessage(translate('navigation.error-already-logged'));
+        tell('navigation.error-already-logged');
         return { name: 'Home', params: { locale } };
     }
 
@@ -152,11 +165,11 @@ export const enforceRouteAccess = (
      * build with no `account` module at all.
      */
     if (!visitor.isAuth) {
-        addMessage(translate('navigation.error-not-logged'));
+        tell('navigation.error-not-logged');
         return signInLocation(router, to.fullPath, locale);
     }
 
     // Authenticated but not permitted: logging in again cannot help, so no `continue` target.
-    addMessage(translate('navigation.error-forbidden'));
+    tell('navigation.error-forbidden');
     return { name: 'Home', params: { locale } };
 };

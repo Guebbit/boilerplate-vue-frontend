@@ -63,6 +63,8 @@ export default createVuetify({
     defaults: {
         VBtn: { rounded: 'lg', class: 'text-none', variant: 'flat' },
         VCard: { rounded: 'xl' },
+        // The class `main.css` pads below `sm`, so a toast never lies on a dialog's buttons.
+        VDialog: { contentProps: { class: 'dialog-content' } },
         VTextField: { variant: 'outlined', density: 'comfortable', color: 'primary' },
         VTextarea: { variant: 'outlined', density: 'comfortable', color: 'primary' },
         VSelect: { variant: 'outlined', density: 'comfortable', color: 'primary' },
