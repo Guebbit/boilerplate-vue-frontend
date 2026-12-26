@@ -8,7 +8,7 @@ import { getFirstApiError } from '@/infrastructure/http/envelope.ts';
 
 /**
  * Whether a refusal is the 2FA stop: too many wrong codes in a row switched the app and emailed
- * codes off, and only a backup code works until one is used.
+ * codes off until a backup code works or an email undo leaves no app on.
  *
  * @param value - Whatever a `.catch` caught, still unknown at this boundary.
  */
