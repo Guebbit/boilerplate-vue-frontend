@@ -28,6 +28,7 @@ import {
 } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 
 import * as schemas from '@api/schemas';
+import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 import { accountView } from '../../../../tests/support/unit/account-view.ts';
 import type { AccountView } from '@types';
 
@@ -98,12 +99,28 @@ vi.mock('@/infrastructure/http', () => ({
 const requestedUrls = () =>
     vi.mocked(orvalMutator).mock.calls.map((call) => (call[0] as { url: string }).url);
 
+/** Makes the next `GET /account` answer with a refusal. */
+const refuseAccountRead = (status: number) => {
+    const answer = Promise.withResolvers<undefined>();
+    held['GET /account'] = answer.promise;
+    answer.reject(aProblem(status, [{ code: 'REFUSED', message: 'Refused' }]));
+};
+
+/** Spends an email-change link, and answers the calls it made. */
+const confirmNewAddress = () => {
+    const before = requestedUrls().length;
+    return useAccountProfileStore()
+        .confirmEmailChange('a-token')
+        .then(() => requestedUrls().slice(before));
+};
+
 beforeEach(() => {
     setActivePinia(createPinia());
     vi.clearAllMocks();
     held = {};
     responses = {
         'POST /account/login': { token: 'jwt-token' },
+        'POST /account/sessions/current/touch': { lastActiveAt: '2026-10-24T10:00:00.000Z' },
         'GET /account': accountView(USER),
         /**
          * The rules the server would publish for this viewer. The store unpacks them with CASL's
@@ -441,26 +458,51 @@ describe('the self-service actions', () => {
             });
     });
 
-    it('confirmEmailChange refetches the profile only for a live session', () => {
-        const profile = useAccountProfileStore();
-        /**
-         * Guest first: spend a token with no session — no profile call may follow. Same shape as
-         * confirmEmailVerification above — the two prove different tokens, never each other's.
-         */
-        return profile
-            .confirmEmailChange('a-token')
-            .then(() => {
-                expect(requestedUrls()).toEqual(['/account/email-change/confirm']);
-            })
-            .then(() => useAccountAuthStore().login('ada@example.com', 'hunter2hunter2'))
-            .then(() => profile.confirmEmailChange('a-token'))
-            .then(() => {
-                /**
-                 * Authenticated: the freshly swapped-in address is pulled back in, and the rules
-                 * that go with it follow — same sorted-tail reasoning as the verification case.
-                 */
-                expect(requestedUrls().slice(-3)).toEqual(expect.arrayContaining(['/account']));
+    describe('confirmEmailChange', () => {
+        beforeEach(() => useAccountAuthStore().login('ada@example.com', 'hunter2hunter2'));
+
+        it('asks nothing more for a guest', () => {
+            useCredentialStore().clearSession();
+
+            return confirmNewAddress().then((urls) => {
+                expect(urls).toEqual(['/account/email-change/confirm']);
             });
+        });
+
+        /** What a signed-in confirm sends, in order: the token is renewed while it still can be. */
+        const SIGNED_IN_CALLS = [
+            '/account/sessions/current/touch',
+            '/account/email-change/confirm',
+            '/account'
+        ];
+
+        it("ends this tab's session quietly when the server ended it", () => {
+            refuseAccountRead(401);
+
+            return confirmNewAddress().then((urls) => {
+                expect(urls).toEqual(SIGNED_IN_CALLS);
+                // The mark that keeps the 401 from a refresh and from "your session has expired".
+                expect(vi.mocked(orvalMutator).mock.calls.at(-1)?.[1]).toMatchObject({
+                    _refreshed: true
+                });
+                expect(useSessionStore().isAuth).toBe(false);
+                expect(useSessionStore().expiredSignal).toBe(0);
+                expect(useAccountProfileStore().profile).toBeUndefined();
+            });
+        });
+
+        it.each([
+            ["the session is somebody else's and still alive", undefined],
+            ['the server could not say', 503]
+        ])('keeps the session when %s', (_name, status) => {
+            if (status) refuseAccountRead(status);
+
+            return confirmNewAddress().then((urls) => {
+                // Nothing changed for whoever is signed in here: the answer is not fetched again.
+                expect(urls).toEqual(SIGNED_IN_CALLS);
+                expect(useSessionStore().isAuth).toBe(true);
+            });
+        });
     });
 });
 

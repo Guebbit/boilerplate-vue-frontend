@@ -2,11 +2,13 @@
  * @module
  * The account module's route table — one array of `RouteRecordRaw`, spliced into the app router
  * by the kernel. Each entry pairs a path with an access requirement the route guard reads;
- * `Logout` is a routeless component whose `beforeRouteEnter` does the work instead of rendering.
+ * `Logout` is a routeless component whose `beforeRouteEnter` does the work instead of rendering,
+ * and stays at its address when the server did not confirm (`unfinished-sign-out.ts`).
  */
 import { staticPageRouteName } from '@/infrastructure/static-pages.ts';
+import { START_LOCATION, useRouter, type RouteRecordRaw } from 'vue-router';
 import { useAccountAuthStore } from './stores/auth.ts';
-import type { RouteRecordRaw } from 'vue-router';
+import { hidePageUntilNext, offerToFinishSignOut, whileSigningOut } from './unfinished-sign-out.ts';
 
 /**
  * Every route this module contributes: the login/signup/reset/verify/delete/email-change flows,
@@ -153,14 +155,22 @@ export default [
              * callback style is deprecated in Vue Router 4 and logs a warning on every hit.
              *
              * @param to - Route being entered; only its `locale` param is used.
-             * @returns A promise resolving to `Home`, whether the logout call succeeds or fails.
+             * @param from - Route being left: `START_LOCATION` on a direct visit.
+             * @returns A promise resolving to `Home`, or to `false` (stay, behind the window) when
+             *  the call fails on a page the visitor was already on.
              */
-            beforeRouteEnter: (to) => {
-                const { logout } = useAccountAuthStore();
-                const locale = to.params.locale as string;
-                return logout()
-                    .then(() => ({ name: 'Home', params: { locale } }))
-                    .catch(() => ({ name: 'Home', params: { locale } }));
+            beforeRouteEnter: (to, from) => {
+                const router = useRouter();
+                const home = { name: 'Home', params: { locale: to.params.locale as string } };
+                hidePageUntilNext(router);
+                return whileSigningOut(useAccountAuthStore().logout())
+                    .then(() => home)
+                    .catch(() => {
+                        // eslint-disable-next-line @typescript-eslint/no-floating-promises -- offerToFinishSignOut never rejects
+                        void offerToFinishSignOut(router);
+                        // A direct visit has no page to stay on, nor a layout to show the window.
+                        return from === START_LOCATION ? home : false;
+                    });
             }
         }
     }

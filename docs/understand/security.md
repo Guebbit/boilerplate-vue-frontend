@@ -31,7 +31,7 @@ account, and a fork's own way of ending one.
 ```mermaid
 flowchart TD
     A[the viewer goes] --> B{did the server confirm the sign-out?}
-    B -- no --> F[the page stays, as a guest's]
+    B -- no --> F["no page is loaded: the app goes on as a guest's"]
     B -- yes --> C[take the page off the screen]
     C --> D{does this site answer within 2 s?}
     D -- yes --> E[load where the app was going, or the address on screen]
@@ -39,6 +39,8 @@ flowchart TD
     F --> G[load at the first navigation after the next sign-in]
 ```
 
+- A sign-out the server did not confirm also takes the page off the screen and offers to try again:
+  [account](../modules/account.md#unfinished-sign-out).
 - What the person was told before is hidden. What is said from then on, errors too, is carried to
   the new page and said once; kept notices are not.
 - A page the browser brings back from memory (`pageshow`) is loaded again.

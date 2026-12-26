@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { ref } from 'vue';
-import { useNotificationsStore } from '@guebbit/vue-toolkit';
+import { useCoreStore, useNotificationsStore } from '@guebbit/vue-toolkit';
 import IdleSessionDialog from '../components/IdleSessionDialog.vue';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
@@ -39,6 +39,18 @@ const signalIdle = vi.fn();
 const signalExpired = vi.fn();
 
 const logout = vi.fn();
+
+/** What takes the page away. */
+const hidePageUntilNext = vi.fn<() => void>();
+
+/** The one function every failed sign-out goes to; its own file tests it. */
+const offerToFinishSignOut = vi.fn<() => Promise<void>>();
+
+vi.mock('../unfinished-sign-out.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('../unfinished-sign-out.ts')>()),
+    hidePageUntilNext: () => hidePageUntilNext(),
+    offerToFinishSignOut: () => offerToFinishSignOut()
+}));
 
 vi.mock('vue-router', () => ({
     useRoute: () => ({ path: '/plain', query: { tab: '1' }, hash: '' }),
@@ -94,7 +106,9 @@ beforeEach(() => {
     touchSession.mockReset().mockResolvedValue(undefined);
     signalIdle.mockReset();
     signalExpired.mockReset();
-    logout.mockReset();
+    logout.mockReset().mockResolvedValue(undefined);
+    offerToFinishSignOut.mockReset().mockResolvedValue(undefined);
+    hidePageUntilNext.mockReset();
     return loadLocale('en');
 });
 
@@ -161,6 +175,36 @@ describe('IdleSessionDialog', () => {
         await wrapper.find('[data-test="idle-session-leave"]').trigger('click');
 
         expect(logout).toHaveBeenCalledTimes(1);
+        expect(offerToFinishSignOut).not.toHaveBeenCalled();
+    });
+
+    it('takes the page away and blocks the screen before the server answers', async () => {
+        const answer = Promise.withResolvers<undefined>();
+        logout.mockReturnValue(answer.promise);
+        withSecondsLeft(60);
+        const wrapper = mountDialog();
+        await vi.advanceTimersByTimeAsync(1000);
+
+        await wrapper.find('[data-test="idle-session-leave"]').trigger('click');
+
+        expect(hidePageUntilNext).toHaveBeenCalledBefore(logout);
+        expect(useCoreStore().isLoading(['core'])).toBe(true);
+
+        answer.resolve(undefined);
+        await flushPromises();
+        expect(useCoreStore().isLoading(['core'])).toBe(false);
+    });
+
+    it('offers to finish a sign-out the server did not confirm', async () => {
+        logout.mockRejectedValue(new Error('offline'));
+        withSecondsLeft(60);
+        const wrapper = mountDialog();
+        await vi.advanceTimersByTimeAsync(1000);
+
+        await wrapper.find('[data-test="idle-session-leave"]').trigger('click');
+        await flushPromises();
+
+        expect(offerToFinishSignOut).toHaveBeenCalledTimes(1);
     });
 
     it('ends the session here when the clock runs out', async () => {

@@ -23,8 +23,9 @@ import {
     logoutAll as apiLogoutAll,
     touchSession as apiTouchSession
 } from '@api';
+import { ERROR_CODES } from '@api/error-codes';
 import { loadConfig } from '@/infrastructure/config.ts';
-import { isObjectRecord } from '@/infrastructure/http/envelope.ts';
+import { getFirstApiError, isObjectRecord } from '@/infrastructure/http/envelope.ts';
 import { clearEtags } from '@/infrastructure/http/etag.ts';
 import { asPassive } from '@/infrastructure/http/passive.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
@@ -593,21 +594,29 @@ export const useCredentialStore = defineStore('credential', () => {
      * behind, unrevoked.
      *
      * Local state clears even when the call fails (a network error, a 5xx): a visitor who asked to
-     * sign out sees themselves signed out on THIS device whether or not the server could be reached.
-     * The page then stays (`unconfirmedEnd`) and the caller reports the failure.
+     * sign out sees themselves signed out on THIS device whether or not the server could be reached,
+     * and `unconfirmedEnd` says the server did not confirm. Two failures change nothing here:
+     *
+     * - the password question was closed (`REAUTH_REQUIRED`): the server did nothing;
+     * - the session ended by itself meanwhile: its own notice and fresh page are on their way.
      *
      * @param call - The request that revokes the session, or all of them.
-     * @returns A promise resolving once the call succeeds, or rejecting with its error; either way
-     *  after local state has cleared.
+     * @returns A promise resolving once the call succeeds, or rejecting with its error; local state
+     *  has cleared by then, except after the two failures above.
      */
     const signOutWith = (call: () => Promise<void>) =>
-        (refreshInFlight ?? Promise.resolve())
-            .then(call)
-            .catch((error: unknown) => {
-                useSessionStore().unconfirmedEnd = true;
+        (refreshInFlight ?? Promise.resolve()).then(() => {
+            const epochAtStart = sessionEpoch.value;
+            return call().then(clearSession, (error: unknown) => {
+                const isStillSignedIn =
+                    getFirstApiError(error)?.code === ERROR_CODES.REAUTH_REQUIRED;
+                if (!isStillSignedIn && epochAtStart === sessionEpoch.value) {
+                    useSessionStore().unconfirmedEnd = true;
+                    clearSession();
+                }
                 throw error;
-            })
-            .finally(clearSession);
+            });
+        });
 
     /**
      * Ends THIS session only: the refresh cookie's token is revoked server-side. Other devices keep

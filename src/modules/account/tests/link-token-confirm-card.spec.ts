@@ -1,18 +1,21 @@
 /**
  * @module
- * Mounts the real verify-email, email-change-undo and account-restore pages, which share `LinkTokenConfirmCard`:
- * the token is read from the `#token=` fragment and scrubbed off the URL, nothing is spent on
- * mount, a submit spends exactly that token and lands on the page's own route, and a refusal
- * blocks the form in place. The store calls are spied at the profile store.
+ * Mounts the real verify-email, email-change-confirm, email-change-undo and account-restore pages,
+ * which share `LinkTokenConfirmCard`: the token is read from the `#token=` fragment and scrubbed off
+ * the URL, nothing is spent on mount, a submit spends exactly that token and lands on the page's own
+ * route, and a refusal blocks the form in place. The store calls are spied at the profile store.
  */
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
 import VerifyEmailConfirm from '../views/VerifyEmailConfirm.vue';
+import EmailChangeConfirm from '../views/EmailChangeConfirm.vue';
 import EmailChangeUndo from '../views/EmailChangeUndo.vue';
 import AccountRestore from '../views/AccountRestore.vue';
 import { useAccountProfileStore } from '../stores/profile.ts';
+import { useCredentialStore } from '../stores/credential.ts';
+import { useSessionStore } from '@/infrastructure/session.ts';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { collectModuleRoutes } from '@/kernel/registry';
@@ -41,7 +44,7 @@ const router = createRouter({
  */
 const mountPage = (
     page: typeof VerifyEmailConfirm,
-    action: 'confirmEmailVerification' | 'undoEmailChange' | 'restoreAccount'
+    action: 'confirmEmailVerification' | 'confirmEmailChange' | 'undoEmailChange' | 'restoreAccount'
 ) => {
     const spend = vi.spyOn(useAccountProfileStore(), action).mockResolvedValue(undefined);
     const wrapper = mount(page, { global: { plugins: [router, vuetify, i18n] } });
@@ -133,6 +136,30 @@ describe('LinkTokenConfirmCard', () => {
                 );
             });
         }));
+
+    it.each([
+        ['Login once the session here is over', false, 'Login'],
+        ['Home for somebody else who is signed in here', true, 'Home']
+    ])('lands on %s after an email change', (_name, isSomebodyHere, landing) =>
+        router.push('/en/email-change/confirm#token=new1').then(() => {
+            useCredentialStore().setAccessToken('token');
+            useSessionStore().setViewer({ id: 'a', email: 'a@x.y' });
+            const { wrapper, spend, navigate } = mountPage(
+                EmailChangeConfirm,
+                'confirmEmailChange'
+            );
+            // The answer comes while the page is open: where to go is asked after it, not before.
+            spend.mockImplementation(() => {
+                if (!isSomebodyHere) useSessionStore().setViewer();
+                return Promise.resolve();
+            });
+            return submit(wrapper).then(() => {
+                expect(navigate).toHaveBeenCalledExactlyOnceWith(
+                    expect.objectContaining({ name: landing })
+                );
+            });
+        })
+    );
 
     describe('the account-restore page', () => {
         it('uses the ordinary tone, with no warning and no way back to a profile that is gone', () =>

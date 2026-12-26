@@ -11,6 +11,9 @@
  */
 import { loginDevice, refreshDevice, requestAsDevice } from '../../../support/e2e/harness';
 
+/** Past the sensitive window (900 s): the password is asked again. */
+const PAST_SENSITIVE_MS = 1_000_000;
+
 describe('AC4 · My laptop was stolen', () => {
     beforeEach(() => {
         cy.visit('/en');
@@ -42,6 +45,45 @@ describe('AC4 · My laptop was stolen', () => {
             cy.visit('/en/profile');
             cy.url().should('include', '/login');
         });
+    });
+
+    it('a sign-out from everywhere that fails takes the page away and says what is left', () => {
+        cy.step('the customer asks to sign out everywhere, and the server fails');
+        cy.loginAs('user');
+        cy.visit('/en/profile');
+        cy.intercept('DELETE', '**/account/sessions', { statusCode: 500, body: {} });
+        cy.get('[data-test=sessions-logout-everywhere]').click();
+        cy.get('[data-test=app-dialog-confirm]').click();
+
+        cy.step('the page is gone, and the window names the other devices');
+        cy.get('#profile-page').should('not.exist');
+        cy.get('[data-test=app-dialog-message]')
+            .should('be.visible')
+            .and('contain.text', 'and on the others');
+        cy.get('[data-test=app-dialog-cancel]').click();
+        cy.get('#home-page').should('exist');
+    });
+
+    it('closing the password question of "Log out everywhere" changes nothing', () => {
+        cy.skipUnlessDemo();
+        cy.step('the customer comes back to an old sign-in, and is asked for the password');
+        cy.loginAs('user');
+        cy.visit('/en/profile');
+        cy.get('[data-test=sessions-list] [data-test=session-item]').should('have.length', 1);
+        cy.travel(PAST_SENSITIVE_MS);
+        cy.get('[data-test=sessions-logout-everywhere]').click();
+        cy.get('[data-test=app-dialog-confirm]').click();
+        cy.get('[data-test=reauth-dialog-cancel]').click();
+
+        cy.step('the page is as before: no window, no alert, still signed in');
+        cy.get('[data-test=reauth-dialog-cancel]').should('not.exist');
+        cy.get('#profile-page').should('exist');
+        cy.get('[data-test=sessions-list] [data-test=session-item]').should('have.length', 1);
+        cy.get('[data-test=user-menu]').should('exist');
+        cy.get('[data-test=app-dialog-message]').should('not.exist');
+        cy.get('[data-test=sessions-action-error]').should('not.exist');
+        cy.visit('/en/profile');
+        cy.get('#profile-page').should('exist');
     });
 
     it('the stolen device is cut at once and cannot renew its session', () => {

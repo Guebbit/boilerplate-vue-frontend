@@ -283,6 +283,12 @@
         "lifetime-message": "For your security a session has a maximum length, however active you are. This one ends in {time}. Save your work now, then sign in again.",
         "button-dismiss": "I'll save my work"
     },
+    "unfinished-sign-out": {
+        "title": "The sign-out did not finish",
+        "message": "You may still be signed in on this device.",
+        "message-everywhere": "You may still be signed in on this device and on the others. \"Try again\" signs out this device. To sign out the others too, sign in and select \"Log out everywhere\".",
+        "button-leave": "Go to the home page"
+    },
     "profile-about": {
         "title": "About your account",
         "label-role": "Role",

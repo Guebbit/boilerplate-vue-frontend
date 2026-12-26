@@ -411,6 +411,33 @@ describe.each(['logout', 'logoutAll'] as const)('%s fails open', (method) => {
     });
 });
 
+describe("a sign-out from every device that is not this session's end", () => {
+    it('changes nothing when the password question is closed', async () => {
+        const closed = aProblem(401, [{ code: 'REAUTH_REQUIRED', message: 'Prove it is you' }]);
+        logoutAllMock.mockRejectedValue(closed);
+        const store = signedIn();
+
+        await expect(store.logoutAll()).rejects.toBe(closed);
+
+        expect(useSessionStore().isAuth).toBe(true);
+        expect(store.accessToken).toBe('token');
+        expect(useSessionStore().unconfirmedEnd).toBe(false);
+    });
+
+    it('is not an unfinished sign-out when the session expired by itself meanwhile', async () => {
+        const store = signedIn();
+        logoutAllMock.mockImplementation(() => {
+            store.signalExpired();
+            return Promise.reject(new Error('unauthorized'));
+        });
+
+        await expect(store.logoutAll()).rejects.toThrow('unauthorized');
+
+        expect(useSessionStore().isAuth).toBe(false);
+        expect(useSessionStore().unconfirmedEnd).toBe(false);
+    });
+});
+
 /**
  * the refresh cookie rotates on every renewal, so ending the session while one is still in
  * flight risks revoking the OLD cookie and leaving a rotated one behind, unrevoked.

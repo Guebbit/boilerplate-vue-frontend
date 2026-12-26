@@ -219,6 +219,7 @@ describe('AC21 · It was not me', () => {
                                         cy.throughFreshPage(() => {
                                             cy.get('[data-test=email-change-submit]').click();
                                         });
+                                        cy.get('#login-page').should('exist');
                                         cy.contains('Email address changed').should('exist');
                                     });
                                     submitLoginForm(seed, OWNER_PASSWORDS[0]);
