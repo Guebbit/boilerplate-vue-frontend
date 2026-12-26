@@ -104,8 +104,9 @@ const localeLessRedirects = [
 
 /**
  * How far below the top of the viewport an anchor lands: the page's `scroll-padding-top`
- * (`main.css`), which is the app bar's height. Vue Router's `el` scroll ignores it, so a hash
- * link would otherwise slide its target under the bar.
+ * (`main.css`), which is the app bar's room, plus a raised notice's while one stands under the
+ * bar. Vue Router's `el` scroll ignores it, so a hash link would otherwise slide its target
+ * under them.
  * https://router.vuejs.org/guide/advanced/scroll-behavior.html#scrolling-to-anchors
  *
  * @returns The padding in px, `0` when none is set.
