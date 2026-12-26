@@ -2,11 +2,11 @@
  * @module
  * Keeps a store that holds ONE PERSON'S data from outliving that person's session.
  *
- * Pinia stores live as long as the tab does. A cart or a wishlist loaded for one visitor would
- * otherwise still be in memory when the next one signs in on the same tab, and show through until
- * a refetch lands. The hook watches who the viewer is and calls the store's own reset when the
- * person changes or leaves: a logout here, a logout in another tab (which clears the viewer the
- * same way), or a different account taking over.
+ * Pinia stores live as long as the page does. A cart or a wishlist loaded for one visitor would
+ * otherwise still be in memory when the next one signs in, and show through until a refetch lands.
+ * The hook calls the store's own reset when the viewer changes or leaves. The end of a session also
+ * loads a new page (`app/router/fresh-page.ts`), so the hook is what covers a sign-in in another tab
+ * and a load that could not be made.
  */
 import { watch } from 'vue';
 import { useSessionStore } from '@/infrastructure/session.ts';

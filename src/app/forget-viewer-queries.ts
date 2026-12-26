@@ -7,7 +7,7 @@
  *              list one person read is served to the next with no request.
  * Owns:        the query cache, for every module. A CRUD module needs no code of its own.
  * Not owned:   a store's own refs (`useResetOnViewerChange`) and a page's own values (the layout
- *              remounts the page).
+ *              rebuilds the page, and the end of a session loads a new one).
  *
  * @see docs/understand/security.md#when-the-person-changes
  */

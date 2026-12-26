@@ -206,6 +206,14 @@ declare global {
             logout(): Chainable<void>;
 
             /**
+             * Runs what ends the page, then waits until the fresh page that follows has booted: a
+             * sign-out loads one, as a visit does.
+             *
+             * @param leave - what ends the page, e.g. the click on "Logout"
+             */
+            throughFreshPage(leave: () => void): Chainable<void>;
+
+            /**
              * Opens a Vuetify select/autocomplete through its activator and picks the option
              * matching `label` — by ARIA role rather than a Vuetify implementation class, since
              * the overlay renders outside the field itself.
@@ -410,8 +418,9 @@ Cypress.Commands.add(
 );
 
 /**
- * After every `cy.visit()`, wait until the app has fully bootstrapped: Vue mounted and the
- * initial router navigation resolved.
+ * Runs `leave` and waits until the page that follows has fully bootstrapped: Vue mounted and the
+ * initial router navigation resolved. Every `cy.visit()` goes through here, and so does anything
+ * else that loads a page: a sign-out. A property set on `window` before is gone after.
  *
  * ── Why `_appReady` alone is not enough ───────────────────────────────────────────────────────
  * `_appReady` is set on `window` by `src/main.ts` once the app has booted, and the outgoing
@@ -428,7 +437,7 @@ Cypress.Commands.add(
  * even though the app is sitting there perfectly healthy.
  *
  * Marking the OUTGOING window has no such hole. `_supersededByVisit` is set on whatever is
- * currently loaded, immediately before the visit is issued, and the wait then asks only that the
+ * currently loaded, immediately before `leave` runs, and the wait then asks only that the
  * window it sees is *not* that one and *is* ready. A fresh document has the property absent,
  * whoever loaded it, so the guard recognises the new page instead of hanging on it.
  *
@@ -438,6 +447,34 @@ Cypress.Commands.add(
  * that reads the page ONCE — a screenshot, `cy.document()`, `location.href` — which is why the
  * visual and accessibility specs are the ones that depend on this being right.
  */
+const throughFreshPage = (leave: () => void) => {
+    /**
+     * Enqueued before `leave`, so it always runs against the page being navigated away from.
+     * `log: false` because one of these per visit would double the length of the command log.
+     */
+    cy.window({ log: false }).then((outgoingWindow) => {
+        (
+            outgoingWindow as Cypress.AUTWindow & { _supersededByVisit?: boolean }
+        )._supersededByVisit = true;
+    });
+
+    leave();
+
+    cy.window({ timeout: APP_READY_TIMEOUT_MS }).should((contentWindow) => {
+        const marked = contentWindow as Cypress.AUTWindow & {
+            _supersededByVisit?: boolean;
+            _appReady?: boolean;
+        };
+        expect(
+            marked._supersededByVisit,
+            'the page on screen is the new one, not the previous'
+        ).to.not.equal(true);
+        expect(marked._appReady, 'the app has finished bootstrapping').to.equal(true);
+    });
+};
+
+Cypress.Commands.add('throughFreshPage', throughFreshPage);
+
 /**
  * The replacement `visit`, written against the overload Cypress actually calls it with.
  *
@@ -457,32 +494,12 @@ const visitAndAwaitApp = (
     options?: Partial<Cypress.VisitOptions>
 ) => {
     /**
-     * Enqueued before the visit below, so it always runs against the page being navigated away
-     * from. `log: false` because one of these per visit would double the length of the command log.
-     */
-    cy.window({ log: false }).then((outgoingWindow) => {
-        (
-            outgoingWindow as Cypress.AUTWindow & { _supersededByVisit?: boolean }
-        )._supersededByVisit = true;
-    });
-
-    /**
      * Options are passed through untouched — the `__APP_CONFIG` injection lives in the
      * `window:before:load` hook below, so a caller's own `onBeforeLoad` reaches Cypress
      * exactly as they wrote it.
      */
-    originalFunction(url, options);
-
-    cy.window({ timeout: APP_READY_TIMEOUT_MS }).should((contentWindow) => {
-        const marked = contentWindow as Cypress.AUTWindow & {
-            _supersededByVisit?: boolean;
-            _appReady?: boolean;
-        };
-        expect(
-            marked._supersededByVisit,
-            'the visited page is the current one, not the previous'
-        ).to.not.equal(true);
-        expect(marked._appReady, 'the app has finished bootstrapping').to.equal(true);
+    throughFreshPage(() => {
+        originalFunction(url, options);
     });
 };
 

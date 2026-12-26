@@ -106,7 +106,9 @@ describe('Analytics consent', () => {
             });
 
             // No `force`: a banner lying on the entry fails the click.
-            cy.contains('#app-drawer [role=button]', 'Logout').click();
+            cy.throughFreshPage(() => {
+                cy.contains('#app-drawer [role=button]', 'Logout').click();
+            });
             cy.get('[data-test=user-menu]').should('not.exist');
         });
     }

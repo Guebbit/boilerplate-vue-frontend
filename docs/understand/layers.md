@@ -189,7 +189,8 @@ A call to the generated client has two homes, and one question picks between the
   (Composable → Client in the diagram above, for one-shot calls only).
 - Never a component or `src/ui` (the lint above).
 - A store ref that holds what a signed-in read answered takes `useResetOnViewerChange`; a keyed
-  resource needs nothing ([When the person changes](./security.md#when-the-person-changes)).
+  resource needs nothing. It matters with no page load: a sign-in in another tab, or no network
+  ([When the person changes](./security.md#when-the-person-changes)).
 
 Stores-only would add one-line pass-through actions for state nothing else reads. The standard
 this follows is the same split server-state libraries make: a keyed cache reached by thin

@@ -39,9 +39,10 @@ every right shown, and the server still decides every request.
   attached, when it is a path on this site (`isSameOriginPath`); anything else, or no `continue`, goes Home.
 - **Later 401:** a key the server stops accepting (changed while a tab is open) is forgotten and the
   visitor is sent back to the key screen. `Logout` (the account menu) forgets the key in this tab and
-  returns to the key screen; the key stays valid on the server until it is rotated.
+  returns to the key screen; the key stays valid on the server until it is rotated. Either way the
+  key screen is a [fresh page](../understand/security.md#end-of-a-session).
 
-With the key held, no tracker starts (one already running from a guest's yes runs until a reload)
+With the key held, no tracker starts (one already running from a guest's yes runs until a page load)
 and the banner's answer is not kept: the key has no account to hold it.
 
 A fork that adds a real sign-in module removes this one: the shell accepts one `session` credential.

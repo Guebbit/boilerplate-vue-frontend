@@ -4,6 +4,12 @@
  * backend published is typed into the key screen and opens the signed-in shell; a key the backend
  * does not know is refused on the key screen itself, and nothing is kept.
  */
+/** Signs out the way a person does: the account menu, then "Logout". */
+const signOut = () => {
+    cy.get('[data-test=user-menu]').click();
+    cy.get('[data-test=logout]').click();
+};
+
 describe('Admin key', () => {
     beforeEach(() => {
         cy.visit('/en');
@@ -68,14 +74,78 @@ describe('Admin key', () => {
     it('signs out from the account menu, forgets the key and opens the key screen', () => {
         cy.loginAs('admin');
 
-        cy.get('[data-test=user-menu]').click();
-        cy.get('[data-test=logout]').click();
+        cy.throughFreshPage(signOut);
 
         cy.url().should('include', '/en/login');
         cy.window().then((win) =>
             expect(win.sessionStorage.getItem('app:admin-key')).to.equal(null)
         );
         cy.get('[data-test=user-menu]').should('not.exist');
+        // A call the page load cuts short must not be told as a failure: errors are carried over.
+        cy.get('body').should('not.contain.text', 'Could not reach the server');
+    });
+
+    it('loads afresh when the server refuses the key, says why and keeps the way back', () => {
+        cy.loginAs('admin');
+        cy.intercept(
+            { method: 'GET', url: '**/notes?*', times: 1 },
+            {
+                statusCode: 401,
+                body: { type: 'about:blank', title: 'Unauthorized', status: 401 }
+            }
+        );
+
+        cy.throughFreshPage(() => {
+            cy.navigateViaMenu('admin', '/en/notes');
+        });
+
+        cy.url().should('include', '/en/login?continue=/en/notes');
+        cy.contains('.toast-stack [role=status]', 'Your session has expired').should('be.visible');
+    });
+
+    it('opens the key screen in the same page when the site does not answer', () => {
+        cy.loginAs('admin');
+        cy.intercept('HEAD', '/', { forceNetworkError: true }).as('siteCheck');
+        cy.window().then((win) => Object.assign(win, { sameDocument: true }));
+
+        signOut();
+
+        cy.wait('@siteCheck');
+        cy.get('#admin-key-page').should('exist');
+        cy.url().should('include', '/en/login');
+        cy.window().should('have.property', 'sameDocument', true);
+    });
+
+    it('loads one page for a sign-out, and none for a guest who moves between pages', () => {
+        cy.loginAs('admin');
+        const loads: string[] = [];
+        // Queued, so the sign-in's own page is not counted: `cy.on` itself takes effect at once.
+        cy.then(() => {
+            cy.on('window:before:load', () => loads.push('load'));
+        });
+
+        cy.throughFreshPage(signOut);
+        cy.get('#admin-key-page').should('exist');
+        cy.get('footer a').first().click();
+        cy.url().should('not.include', '/login');
+        cy.wrap(loads).should('have.length', 1);
+    });
+
+    it('shows the key screen on Back after a sign-out, never the list', () => {
+        cy.loginAs('admin');
+        cy.visit('/en/notes');
+        cy.get('#notes-list-page').should('exist');
+        // Signed out from another page: the one on screen at the sign-out leaves the history.
+        cy.navigateTo('/en');
+        cy.get('#home-page').should('exist');
+        cy.throughFreshPage(signOut);
+
+        cy.throughFreshPage(() => {
+            cy.go('back');
+        });
+
+        cy.get('#admin-key-page').should('exist');
+        cy.get('#notes-list-page').should('not.exist');
     });
 
     it('forgets the key once the tab drops it', () => {

@@ -17,11 +17,41 @@ What a `401` means is the sign-in module's choice, through the credential's `onU
 
 ## When the person changes {#when-the-person-changes}
 
-Pinia stores, the query cache and a page's own components live as long as the tab does. When one
-person leaves and another takes the same tab (a logout and a login with no reload, or another
-tab's login), nothing of the first may be on screen or in a request for the second: not a list
-the toolkit cached for an hour, not a one-time value a form held, not an `ETag` the next write would
-send.
+Several people can use one tab, one after the other. Nothing of the first may be on screen or in a
+request for the second: not a list the toolkit cached for an hour, not a one-time value a form
+held, not an `ETag` the next write would send. There are two cases.
+
+### A session ends: the page is loaded afresh {#end-of-a-session}
+
+Whenever somebody becomes nobody, in this tab or another, the browser loads a new page, so nothing
+survives in memory, whatever a page or a store kept. One place does it:
+`src/app/router/fresh-page.ts`. It covers a sign-out, a refused or expired session, a deleted
+account, and a fork's own way of ending one.
+
+```mermaid
+flowchart TD
+    A[the viewer goes] --> B{did the server confirm the sign-out?}
+    B -- no --> F[the page stays, as a guest's]
+    B -- yes --> C[take the page off the screen]
+    C --> D{does this site answer within 2 s?}
+    D -- yes --> E[load where the app was going, or the address on screen]
+    D -- no --> F
+    F --> G[load at the first navigation after the next sign-in]
+```
+
+- What the person was told before is hidden. What is said from then on, errors too, is carried to
+  the new page and said once; kept notices are not.
+- A page the browser brings back from memory (`pageshow`) is loaded again.
+- An address keeps its search, also in `?continue=`: the next person reads it on the login page.
+- **Hosting:** a content security policy needs `connect-src 'self'`, and `HEAD` on the app's base
+  address must answer below 500. Else no page loads when the session ends: the load is made after
+  the next sign-in, as in the diagram.
+
+### A person is replaced, or the page stayed {#replacement}
+
+With no end in between (another tab's sign-in), the app forgets what it holds, all of the table
+below. When no page could load it forgets the same except a list's search and what a page that
+stayed on screen holds: those two go with the load after the next sign-in.
 
 ```mermaid
 flowchart TD
@@ -37,12 +67,13 @@ flowchart TD
     G -- no --> I[ask nothing: the page leaves by itself]
 ```
 
-| What holds the person's data                         | Who forgets it                                                                                                                                    |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The query cache (every toolkit list, record, search) | The app, once: `forgetQueriesOnViewerChange` (`src/app/forget-viewer-queries.ts`). A module writes nothing for it.                                |
-| A store's own refs (an address book, a ledger)       | The store: `useResetOnViewerChange`, plus a ticket (`createRequestTickets`) so an answer still on the wire for the person who left cannot land.   |
-| A page's own refs (a form, a one-time secret)        | The route: the layout remounts the page when one person replaces another, and takes it off the screen first when the new person may not be on it. |
-| A keyed `fetchAny` (a write, a one-time secret)      | Its key ends in the viewer id, so a call of the person who left is never joined by the next person's.                                             |
+| What holds the person's data                         | Who forgets it                                                                                                                                  |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| The query cache (every toolkit list, record, search) | The app, once: `forgetQueriesOnViewerChange` (`src/app/forget-viewer-queries.ts`). A module writes nothing for it.                              |
+| A store's own refs (an address book, a ledger)       | The store: `useResetOnViewerChange`, plus a ticket (`createRequestTickets`) so an answer still on the wire for the person who left cannot land. |
+| A page's own refs (a form, a one-time secret)        | The route: the layout takes the page off and builds it again, without its query, or goes where the new person may be.                           |
+| A list's search, kept in a store and in the URL      | `useListUrlState` (`forgetListSearches`): the layout empties every list this tab has shown.                                                     |
+| A keyed `fetchAny` (a write, a one-time secret)      | Its key ends in the viewer id, so a call of the person who left is never joined by the next person's.                                           |
 
 A running `fetchAny` is never cancelled: a session that dies does so inside the failing call, and
 cancelling it would make its caller see a success with nothing in it. Its cache entry goes once it
