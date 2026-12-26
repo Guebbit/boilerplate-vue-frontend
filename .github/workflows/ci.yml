@@ -1,8 +1,8 @@
 name: CI
 
 # The merge gate. Everything here runs on every PR and on every push to `main` and `core`, and the aggregate
-# `ci` job at the bottom is the single check to require in branch protection. That rule is a GitHub
-# setting, not a file: nothing here enforces it until the repository owner creates it.
+# `ci` job at the bottom is, with `pr-title` (`pr-title.yml`), one of the two checks to require in branch
+# protection. That rule is a GitHub setting, not a file: nothing enforces it until the repository owner creates it.
 #
 # Deliberately many small jobs rather than one `npm run complete`: they run in parallel, and
 # a red square names the thing that broke (formatting? contract? e2e?) without anyone opening a
@@ -703,7 +703,7 @@ jobs:
         secrets: inherit
 
     ci:
-        # Single status check to require in branch protection, so adding/renaming
+        # The one check of this file to require in branch protection (`pr-title` is the other), so adding/renaming
         # jobs above doesn't require updating the required-checks list every time.
         if: always()
         # Every gating job above belongs in this list, `commitlint` included. It is skipped on a pull
