@@ -27,6 +27,8 @@ describe('Analytics consent', () => {
     beforeEach(function () {
         // The global hook answers "denied" for every spec; this one starts as a first-time visitor.
         cy.clearCookies();
+        // An earlier spec's sign-in may have put its cookie answer on the account: no banner then.
+        cy.restore();
         cy.visit('/en');
         cy.get('#home-page').should('exist');
         cy.get('body').then(($body) => {
