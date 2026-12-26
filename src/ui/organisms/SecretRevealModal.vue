@@ -14,8 +14,8 @@ export default {
  * The one-time secret-reveal dialog: a plaintext secret shown once and never retrievable again.
  * It owns its `DialogShell` — open exactly while `secret` is set, persistent, titled by its own
  * heading. Shared by every module that mints a machine credential — webhooks' subscription
- * secret, the api-keys module's minted key — the mechanism is identical, only the wording differs
- * at the call site. Modeled on `account/components/TwoFactorBackupCodes.vue`: blocking, the
+ * secret, the api-keys module's minted key, a personal token — the mechanism is identical, only the
+ * wording differs at the call site. Modeled on `account/components/TwoFactorBackupCodes.vue`: blocking, the
  * checkbox is the only way out. The default slot is what else the caller shows with the secret,
  * between it and the checkbox.
  */

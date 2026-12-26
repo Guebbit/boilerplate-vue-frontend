@@ -276,7 +276,15 @@ const handleRowClick = (_event: Event, { item }: { item: T }) => select(item);
                     :value="getValue(slotProps.item, header.key)"
                     :column="header"
                 >
-                    {{ getValue(slotProps.item, header.key) ?? EMPTY_VALUE }}
+                    <!--
+                        Reached when the slot renders nothing (a row with no action left). A
+                        synthetic column reads no field, so there is none to fall back to.
+                    -->
+                    {{
+                        ('synthetic' in header
+                            ? undefined
+                            : getValue(slotProps.item, header.key)) ?? EMPTY_VALUE
+                    }}
                 </slot>
             </template>
         </v-data-table>

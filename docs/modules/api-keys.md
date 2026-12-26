@@ -72,9 +72,9 @@ once the key exists: there is no edit, only a new key.
 **The list sorts on the server** by creation, expiry or last use (the contract's `ApiKeySort`): a header click
 writes `sort` into the URL and searches again from page 1. It is the list's only criterion, so there is no filter form.
 
-**The secret-reveal modal is shared with `webhooks`, not copied.** Minting a credential returns a
+**The secret-reveal modal is shared with `webhooks` and `personal-tokens`, not copied.** Minting a credential returns a
 plaintext secret exactly once, the same shape webhooks' subscription-create/rotate flow already
-had — `src/ui/organisms/SecretRevealModal.vue` is the module-agnostic reveal dialog both modules
+had — `src/ui/organisms/SecretRevealModal.vue` is the module-agnostic reveal dialog they all
 share, with `title`/`intro` as overridable props and a default slot for what else the caller shows with the
 secret. The key's dialog uses the slot for a curl line that tries the key on `GET /locales`: the one call of the
 API where any valid key answers 200 and an unknown one 401, whatever the key may do (`/config` takes no credential,
@@ -83,7 +83,7 @@ lives and dies with the dialog and is never stored, logged or put in a URL.
 
 ::: tip Deleting this module
 Nothing outside `src/modules/api-keys/` references it — no store, no schema, no component beyond
-the shared `SecretRevealModal`, which webhooks also uses and keeps regardless. `rm -rf` the folder
+the shared `SecretRevealModal`, which webhooks and `personal-tokens` also use and keep regardless. `rm -rf` the folder
 and its line in `src/modules.ts`; the backend module is unaffected.
 :::
 

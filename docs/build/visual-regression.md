@@ -65,18 +65,19 @@ The same argument settles what has **no** photograph: reflow at 320 px (WCAG 1.4
 
 The screens on core, by owner (a tier with more modules adds rows to this table, never to another page):
 
-| Screen                                                                        | Owner           | Viewports      | Layout family it stands for            |
-| ----------------------------------------------------------------------------- | --------------- | -------------- | -------------------------------------- |
-| `login`                                                                       | `account`       | desktop, phone | centred narrow form at full width      |
-| `login, 2FA challenge`                                                        | `account`       | desktop        | second step                            |
-| `profile, 2FA panel off`, `profile, 2FA backup codes`                         | `account`       | desktop        | settings card, modal over a page       |
-| `users-list`                                                                  | `users`         | desktop        | admin data table                       |
-| `locales-list`, `locales-dictionary`, `locale-entries`, `entity-translations` | `locales`       | desktop        | admin tables, wide matrix, tabbed form |
-| `admin-dashboard`                                                             | `observability` | desktop        | KPI tiles, dense numbers               |
-| `realtime-playground`                                                         | `observability` | desktop        | live-updating panels                   |
-| `list`, `detail`, `published`                                                 | `notes`         | desktop        | list, detail, public view              |
+| Screen                                                                        | Owner             | Viewports      | Layout family it stands for            |
+| ----------------------------------------------------------------------------- | ----------------- | -------------- | -------------------------------------- |
+| `login`                                                                       | `account`         | desktop, phone | centred narrow form at full width      |
+| `login, 2FA challenge`                                                        | `account`         | desktop        | second step                            |
+| `profile, 2FA panel off`, `profile, 2FA backup codes`                         | `account`         | desktop        | settings card, modal over a page       |
+| `users-list`                                                                  | `users`           | desktop        | admin data table                       |
+| `personal-tokens-list`                                                        | `personal-tokens` | desktop        | a person's own table with chips        |
+| `locales-list`, `locales-dictionary`, `locale-entries`, `entity-translations` | `locales`         | desktop        | admin tables, wide matrix, tabbed form |
+| `admin-dashboard`                                                             | `observability`   | desktop        | KPI tiles, dense numbers               |
+| `realtime-playground`                                                         | `observability`   | desktop        | live-updating panels                   |
+| `list`, `detail`, `published`                                                 | `notes`           | desktop        | list, detail, public view              |
 
-That is 15 images: 14 desktop and 1 phone.
+That is 16 images: 15 desktop and 1 phone.
 
 ## Phone, tablet and dark baselines
 

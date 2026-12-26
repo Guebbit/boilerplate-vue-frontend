@@ -1,0 +1,80 @@
+{
+    "personal-tokens-form": {
+        "rule-words": "{subject}: {action}",
+        "name-required": "Il nome è obbligatorio",
+        "name-too-long": "Il nome è troppo lungo",
+        "permissions-required": "Scegli almeno un permesso",
+        "expires-at-past": "La scadenza deve essere nel futuro",
+        "expires-at-required": "La scadenza è obbligatoria",
+        "expires-at-too-far": "La scadenza può essere al massimo tra un anno."
+    },
+    "personal-tokens-list-page": {
+        "page-title": "Token personali",
+        "intro": "Un token permette a un tuo script di usare questo sito a tuo nome, con i permessi che gli dai.",
+        "button-create": "Nuovo token",
+        "column-name": "Nome",
+        "column-owner": "Proprietario",
+        "column-public-prefix": "Prefisso",
+        "column-permissions": "Permessi",
+        "column-status": "Stato",
+        "column-last-used-at": "Ultimo utilizzo",
+        "column-created-at": "Creato il",
+        "column-expires-at": "Scade il",
+        "column-revoked-at": "Revocato il",
+        "column-actions": "Azioni",
+        "table-caption": "Token personali",
+        "status-active": "Attivo",
+        "status-expired": "Scaduto",
+        "status-revoked": "Revocato",
+        "status-suspended": "Sospeso",
+        "last-used-never": "Mai",
+        "empty": "Non hai ancora token personali.",
+        "button-revoke": "Revoca",
+        "button-revoke-named": "Revoca il token {name}",
+        "confirm-revoke": "Revocare {name}? Ogni script che lo usa smette subito di funzionare.",
+        "success-revoke": "Token revocato",
+        "owner-erased": "Account cancellato",
+        "button-owner-named": "Mostra solo i token di {owner}"
+    },
+    "personal-tokens-all-page": {
+        "page-title": "Token personali di tutti",
+        "table-caption": "Token personali di tutti",
+        "empty": "Nessun token corrisponde.",
+        "filter-credential": "Token (pat_ e 8 caratteri)",
+        "chip-owner": "Proprietario: {owner}",
+        "button-remove-owner": "Togli il filtro del proprietario",
+        "confirm-revoke": "Revocare {name}, di {owner}? Ogni script che lo usa smette subito di funzionare e {owner} riceve un'email con il nome di chi lo ha revocato.",
+        "confirm-revoke-unknown-owner": "Revocare {name}? Ogni script che lo usa smette subito di funzionare e il proprietario riceve un'email con il nome di chi lo ha revocato.",
+        "link-token-trail": "Azioni registrate di questo token (si apre in una nuova scheda)",
+        "note-token-trail": "Le voci restano 180 giorni per impostazione predefinita e le normali letture non vengono registrate: un elenco vuoto non prova che il token sia sicuro."
+    },
+    "personal-token-create-page": {
+        "page-title": "Nuovo token personale",
+        "label-name": "Nome",
+        "label-permissions": "Permessi",
+        "hint-permissions": "Un token non può mai fare più di te: un permesso che perdi, lo perde anche lui. Dopo la creazione non si cambiano.",
+        "item-own": "{title} (solo i tuoi)",
+        "note-second-factor": "I tuoi permessi di staff compaiono qui quando un'app di autenticazione è attiva.",
+        "error-permission-refused": "Non assegnabile a questo token: {permission}",
+        "options-failed": "Impossibile caricare i permessi disponibili.",
+        "label-expires-at": "Scade il",
+        "hint-expires-at": "Obbligatoria, al massimo tra un anno.",
+        "note-sessions": "Se cambi la password o esci da tutti i dispositivi, i tuoi token vengono revocati.",
+        "button-submit": "Crea token",
+        "button-go-to-list": "Torna ai tuoi token",
+        "success-create": "Token creato"
+    },
+    "personal-token-secret-modal": {
+        "title": "Salva subito questo token",
+        "intro": "Questa è l'unica volta in cui il token viene mostrato. Se lo perdi, creane uno nuovo e revoca questo.",
+        "try-intro": "Provalo: 200 significa che il token è accettato, 401 che non lo è.",
+        "button-copy-curl": "Copia il comando"
+    },
+    "navigation": {
+        "label-personal-tokens": "Token personali",
+        "label-all-personal-tokens": "Token personali di tutti"
+    },
+    "permission-subject": {
+        "PersonalToken": "Token personali"
+    }
+}

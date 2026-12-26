@@ -11,7 +11,7 @@ Run `npm run docs:dev`, or read `docs/`.
 ## This repository: core
 
 This is the `core` branch of `boilerplate-vue-frontend`, the core tier. It holds the base frontend modules and no shop:
-`account`, `antibot`, `api-keys`, `locales`, `observability`, `site`, `users` and `webhooks`, plus the
+`account`, `antibot`, `api-keys`, `locales`, `observability`, `personal-tokens`, `site`, `users` and `webhooks`, plus the
 `notes` module to copy. There is no storefront, cart, orders or payments screen.
 
 It is for people who want the shell, sign-in, accounts and the admin screens already done, and will

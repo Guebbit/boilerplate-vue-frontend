@@ -1,0 +1,80 @@
+{
+    "personal-tokens-form": {
+        "rule-words": "{subject}: {action}",
+        "name-required": "A name is required",
+        "name-too-long": "The name is too long",
+        "permissions-required": "Choose at least one permission",
+        "expires-at-past": "The expiry must be in the future",
+        "expires-at-required": "An expiry is required",
+        "expires-at-too-far": "The expiry can be at most one year from now."
+    },
+    "personal-tokens-list-page": {
+        "page-title": "Personal tokens",
+        "intro": "A token lets your own script use this site as you, within the permissions you give it.",
+        "button-create": "New token",
+        "column-name": "Name",
+        "column-owner": "Owner",
+        "column-public-prefix": "Prefix",
+        "column-permissions": "Permissions",
+        "column-status": "Status",
+        "column-last-used-at": "Last used",
+        "column-created-at": "Created at",
+        "column-expires-at": "Expires at",
+        "column-revoked-at": "Revoked at",
+        "column-actions": "Actions",
+        "table-caption": "Personal tokens",
+        "status-active": "Active",
+        "status-expired": "Expired",
+        "status-revoked": "Revoked",
+        "status-suspended": "Suspended",
+        "last-used-never": "Never",
+        "empty": "You have no personal tokens yet.",
+        "button-revoke": "Revoke",
+        "button-revoke-named": "Revoke the token {name}",
+        "confirm-revoke": "Revoke {name}? Any script using it stops working at once.",
+        "success-revoke": "Token revoked",
+        "owner-erased": "Account erased",
+        "button-owner-named": "Show only the tokens of {owner}"
+    },
+    "personal-tokens-all-page": {
+        "page-title": "All personal tokens",
+        "table-caption": "All personal tokens",
+        "empty": "No token matches.",
+        "filter-credential": "Token (pat_ and 8 characters)",
+        "chip-owner": "Owner: {owner}",
+        "button-remove-owner": "Remove the owner filter",
+        "confirm-revoke": "Revoke {name}, which belongs to {owner}? Any script using it stops at once, and {owner} is told by email who revoked it.",
+        "confirm-revoke-unknown-owner": "Revoke {name}? Any script using it stops at once, and its owner is told by email who revoked it.",
+        "link-token-trail": "Recorded actions of this token (opens in a new tab)",
+        "note-token-trail": "Entries are kept for 180 days by default and ordinary reads are not recorded, so an empty list does not prove the token is safe."
+    },
+    "personal-token-create-page": {
+        "page-title": "New personal token",
+        "label-name": "Name",
+        "label-permissions": "Permissions",
+        "hint-permissions": "A token never does more than you can: a permission you lose, it loses too. They are fixed once the token exists.",
+        "item-own": "{title} (your own only)",
+        "note-second-factor": "Your staff permissions appear here once an authenticator app is on.",
+        "error-permission-refused": "Cannot be given to this token: {permission}",
+        "options-failed": "Could not load what a token may do.",
+        "label-expires-at": "Expires at",
+        "hint-expires-at": "Required, at most one year from now.",
+        "note-sessions": "Changing your password or signing out everywhere revokes your tokens.",
+        "button-submit": "Create token",
+        "button-go-to-list": "Back to your tokens",
+        "success-create": "Token created"
+    },
+    "personal-token-secret-modal": {
+        "title": "Save this token now",
+        "intro": "This is the only time this token is shown. If you lose it, create a new one and revoke this one.",
+        "try-intro": "Try it: 200 means the token is accepted, 401 that it is not.",
+        "button-copy-curl": "Copy the command"
+    },
+    "navigation": {
+        "label-personal-tokens": "Personal tokens",
+        "label-all-personal-tokens": "All personal tokens"
+    },
+    "permission-subject": {
+        "PersonalToken": "Personal tokens"
+    }
+}

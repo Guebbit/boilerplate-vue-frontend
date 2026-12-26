@@ -240,6 +240,29 @@ describe('User (detail page)', () => {
     });
 });
 
+describe('User (detail page) — the personal tokens button', () => {
+    it("opens the staff token list on this user, for a viewer who may read everyone's", () => {
+        signInHolding([['readAll', 'PersonalToken']]);
+        queueGetResponses(aUser({ id: 'u1', actions: NO_USER_ACTIONS }));
+        const wrapper = mountPage();
+
+        return flushPromises().then(() => {
+            expect(wrapper.get('[data-test=user-personal-tokens]').attributes('href')).toBe(
+                '/en/personal-tokens?owner=u1'
+            );
+        });
+    });
+
+    it('is absent without that rule', () => {
+        queueGetResponses(aUser({ id: 'u1', actions: NO_USER_ACTIONS }));
+        const wrapper = mountPage();
+
+        return flushPromises().then(() => {
+            expect(wrapper.find('[data-test=user-personal-tokens]').exists()).toBe(false);
+        });
+    });
+});
+
 describe('User (detail page) — the account state staff see', () => {
     /** Every state tile the page can show, by its `data-test`. */
     const TILES = [

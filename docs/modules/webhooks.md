@@ -98,8 +98,8 @@ again, and the server answers a 304 while nothing moved.
 
 ::: tip Deleting this module
 Nothing outside `src/modules/webhooks/` references it — no store, no schema. `rm -rf` the folder
-and its line in `src/modules.ts`; `src/ui/organisms/SecretRevealModal.vue` stays (`api-keys` uses
-it too). The backend module is unaffected, since this client never wrote to it beyond what any
+and its line in `src/modules.ts`; `src/ui/organisms/SecretRevealModal.vue` stays (`api-keys` and
+`personal-tokens` use it too). The backend module is unaffected, since this client never wrote to it beyond what any
 HTTP client could.
 :::
 

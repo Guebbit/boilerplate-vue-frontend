@@ -71,7 +71,15 @@ export const useApiKeysStore = defineStore('api-keys', () => {
                     };
                 })
         },
-        { resourceKey: 'api-keys', queryClient }
+        {
+            resourceKey: 'api-keys',
+            queryClient,
+            /**
+             * Zero, not the toolkit's one-hour default: a mint writes one record and no page, so a
+             * kept page would go on missing the new key.
+             */
+            staleTime: 0
+        }
     );
 
     /**

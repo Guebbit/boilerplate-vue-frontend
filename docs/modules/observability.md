@@ -84,7 +84,7 @@ The tenant trail can be filtered on, and shows, the API key or personal token be
 calls its prefix. The "Via key" column shows that name, or a dash for a row a person made. Both exist
 on the tenant trail only: the operator's `GET /observability/audit` has no such filter, so its tab gains
 neither. A whole key or token pasted into the filter is cut to its public name before it reaches the address or
-the request, so a leaked secret never lands in the browser's history. A link from the `api-keys` revoke question lands here, filtered, for what a key left behind
+the request, so a leaked secret never lands in the browser's history. A link from the `api-keys` and `personal-tokens` revoke questions lands here, filtered, for what a key or token left behind
 (a webhook it made keeps running after it is revoked).
 
 The audit table is a read of somebody else's collection, and this client never writes to it. Every

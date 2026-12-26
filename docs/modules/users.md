@@ -76,6 +76,10 @@ the statistics consent as an answer with its date (a refusal is dated too). A ti
 exists. Phone and website stay in the edit form, and an email change waiting for confirmation is never sent to
 staff.
 
+Beside the History button, "Personal tokens" opens [`personal-tokens`](./personal-tokens.md)' staff list filtered on
+the account (`?owner=<id>`), for a viewer who holds `readAll:PersonalToken`. It reaches the route by name, so the
+button is absent in a build without that module.
+
 Edit has a "Remove picture" button, shown when the account has a picture and the row allows `update`. It asks first,
 then sends `imageUrl: null` through the same `PATCH` door the owner's own removal uses; a refusal shows in place.
 

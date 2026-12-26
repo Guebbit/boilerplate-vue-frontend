@@ -324,7 +324,6 @@
         "checkout": "fare il checkout"
     },
     "permission-subject": {
-        "Account": "Il tuo account",
-        "PersonalToken": "Token personali"
+        "Account": "Il tuo account"
     }
 }

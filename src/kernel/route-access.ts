@@ -1,7 +1,8 @@
 /**
  * @module
  * The route access rule, in the kernel because four callers ask it: the router guard, the nav, the
- * History link and the api-keys revoke question's audit link. One expression, so none of them can disagree with the others.
+ * History link and the audit links of the api-keys and personal-tokens revoke questions. One expression, so none of
+ * them can disagree with the others.
  */
 import type { RouteMeta } from 'vue-router';
 import type { PermissionAction, PermissionSubject } from '@/infrastructure/session';

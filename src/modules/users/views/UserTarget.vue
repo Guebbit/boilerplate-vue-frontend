@@ -110,6 +110,16 @@ const auditLogTo = computed(() =>
 );
 
 /**
+ * The link to this user's personal tokens, on the staff list filtered to them: `undefined` on a
+ * build with no such module, which hides the button.
+ */
+const personalTokensTo = computed(() =>
+    currentUser.value
+        ? linkIfRouted(router, 'PersonalTokensAll', undefined, { owner: currentUser.value.id })
+        : undefined
+);
+
+/**
  * Hero heading and subheading, role and status chip labels for the routed user.
  */
 const { heroTitle, heroDescription, userRole, userStatus } = useUserSummary(
@@ -380,6 +390,14 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                     :to="routerLinkI18n(auditLogTo)"
                 >
                     {{ t('user-target-page.button-history') }}
+                </v-btn>
+                <v-btn
+                    v-if="personalTokensTo && session.can('readAll', 'PersonalToken')"
+                    variant="tonal"
+                    data-test="user-personal-tokens"
+                    :to="routerLinkI18n(personalTokensTo)"
+                >
+                    {{ t('user-target-page.button-personal-tokens') }}
                 </v-btn>
                 <div
                     v-if="

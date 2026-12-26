@@ -76,6 +76,23 @@ describe('DataTable — the name and the busy flag', () => {
     });
 });
 
+describe('DataTable — a cell whose slot renders nothing', () => {
+    it('draws the empty glyph for a column that reads no field, never the row’s own value', () => {
+        const wrapper = mount(DataTable, {
+            props: {
+                headers: headers as CoreDataTableHeader<object>[],
+                items: [{ id: 'a', name: 'Alpha', actions: { revoke: false } }],
+                caption: 'Things'
+            },
+            // The shape of a row with nothing left to do: a button under a `v-if` that is false.
+            slots: { 'item.actions': '<button v-if="false">Revoke</button>' },
+            global: { plugins: [vuetify, i18n] }
+        });
+
+        expect(wrapper.findAll('tbody td').at(-1)?.text()).toBe('—');
+    });
+});
+
 describe('DataTable — the headers', () => {
     it('leaves every header inert when no caller bound a sort model', () => {
         const heads = mountTable().findAll('th');

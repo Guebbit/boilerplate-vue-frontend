@@ -48,6 +48,7 @@ flowchart LR
         apiKeys["api-keys"]
         locales["locales"]
         observability["observability"]
+        personalTokens["personal-tokens"]
         site["site"]
         users["users"]
         webhooks["webhooks"]
@@ -57,7 +58,7 @@ flowchart LR
     observability -.-> account
 
     classDef generic fill:#ccfbf1,stroke:#0f766e,color:#111827;
-    class account,antibot,apiKeys,locales,observability,site,users,webhooks generic;
+    class account,antibot,apiKeys,locales,observability,personalTokens,site,users,webhooks generic;
     style GENERIC fill:#f8fdfc,stroke:#cbd5e1
 ```
 
@@ -114,16 +115,17 @@ every tier carries it. Every module declares its tier (a `tier:` tag in `tags`) 
 
 `notes` is unclassified: it is the template a new domain is copied from, not a subdomain.
 
-| Module                                | Subdomain | Group  |
-| ------------------------------------- | --------- | ------ |
-| [`account`](./account.md)             | `generic` | `core` |
-| [`antibot`](./antibot.md)             | `generic` | `core` |
-| [`api-keys`](./api-keys.md)           | `generic` | `core` |
-| [`locales`](./locales.md)             | `generic` | `core` |
-| [`observability`](./observability.md) | `generic` | `core` |
-| [`site`](./site.md)                   | `generic` | `core` |
-| [`users`](./users.md)                 | `generic` | `core` |
-| [`webhooks`](./webhooks.md)           | `generic` | `core` |
+| Module                                    | Subdomain | Group  |
+| ----------------------------------------- | --------- | ------ |
+| [`account`](./account.md)                 | `generic` | `core` |
+| [`antibot`](./antibot.md)                 | `generic` | `core` |
+| [`api-keys`](./api-keys.md)               | `generic` | `core` |
+| [`locales`](./locales.md)                 | `generic` | `core` |
+| [`observability`](./observability.md)     | `generic` | `core` |
+| [`personal-tokens`](./personal-tokens.md) | `generic` | `core` |
+| [`site`](./site.md)                       | `generic` | `core` |
+| [`users`](./users.md)                     | `generic` | `core` |
+| [`webhooks`](./webhooks.md)               | `generic` | `core` |
 
 Screens, stores and calls are not counted here: they are the generated [sitemap](../understand/sitemap.md) and each module's `module.ts`. Who depends on whom is [the whole map](#the-whole-map), checked against every `module.yaml`.
 
