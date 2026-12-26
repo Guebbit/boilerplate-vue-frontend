@@ -1,7 +1,7 @@
 /**
  * @module
  * Which uploaded artifact a `pull-*` script downloads: the newest unexpired one of a name, from a
- * run on `main`. Shared by the mutation report and the Lighthouse baseline.
+ * run on this repository's own `main`. Shared by the mutation report and the Lighthouse baseline.
  *
  * Pure: `pull-artifact.ts` does the GitHub calls and the file writes.
  * @see docs/build/mutation-testing.md#the-sweep-holds-no-write-access
@@ -26,8 +26,12 @@ export interface GitHubArtifact {
     workflow_run: {
         /** The run's id — what `gh run download` takes. */
         id: number;
-        /** The branch the run measured. */
+        /** The branch the run measured. A fork can use the same name, so it does not say whose. */
         head_branch: string;
+        /** The repository the run belongs to: this one. */
+        repository_id?: number;
+        /** The repository the measured code came from: a fork's own id on a fork's pull request. */
+        head_repository_id?: number;
     };
 }
 
@@ -35,7 +39,8 @@ export interface GitHubArtifact {
  * The newest artifact called `name` that a run on {@link ARTIFACT_BRANCH} uploaded and that can
  * still be downloaded.
  *
- * A run on another branch is skipped: it measured that branch's code, not `main`'s.
+ * A run on another branch, or on a fork's `main`, is skipped: it measured that code, not our
+ * `main`'s.
  *
  * @param artifacts - every artifact GitHub listed, in any order
  * @param name - the artifact to look for
@@ -47,10 +52,13 @@ export const newestArtifact = (
 ): GitHubArtifact | undefined =>
     artifacts
         .filter(
-            (artifact) =>
-                artifact.name === name &&
-                !artifact.expired &&
-                artifact.workflow_run.head_branch === ARTIFACT_BRANCH
+            ({ name: uploaded, expired, workflow_run: run }) =>
+                uploaded === name &&
+                !expired &&
+                run.head_branch === ARTIFACT_BRANCH &&
+                // Optional in GitHub's schema, and two missing ids would be equal: an unnamed repository is refused.
+                typeof run.head_repository_id === 'number' &&
+                run.head_repository_id === run.repository_id
         )
         .toSorted((a, b) => b.created_at.localeCompare(a.created_at))
         .at(0);

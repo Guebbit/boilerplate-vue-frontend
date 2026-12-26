@@ -15,6 +15,12 @@ const REPORT_ARTIFACT = 'mutation-report';
 const newestReport = (artifacts: readonly GitHubArtifact[]) =>
     newestArtifact(artifacts, REPORT_ARTIFACT);
 
+/** The repository the runs belong to: this one. */
+const OWN_REPOSITORY = 1;
+
+/** A fork of it, whose pull request runs are listed among ours. */
+const FORK = 2;
+
 /**
  * A report artifact uploaded by a run on `main`, with whatever the case changes.
  *
@@ -26,12 +32,20 @@ const newestReport = (artifacts: readonly GitHubArtifact[]) =>
 const artifact = (
     runId: number,
     createdAt: string,
-    overrides: Partial<Omit<GitHubArtifact, 'workflow_run'>> & { branch?: string } = {}
+    overrides: Partial<Omit<GitHubArtifact, 'workflow_run'>> & {
+        branch?: string;
+        headRepository?: number;
+    } = {}
 ): GitHubArtifact => ({
     name: overrides.name ?? REPORT_ARTIFACT,
     expired: overrides.expired ?? false,
     created_at: createdAt,
-    workflow_run: { id: runId, head_branch: overrides.branch ?? 'main' }
+    workflow_run: {
+        id: runId,
+        head_branch: overrides.branch ?? 'main',
+        repository_id: OWN_REPOSITORY,
+        head_repository_id: overrides.headRepository ?? OWN_REPOSITORY
+    }
 });
 
 describe('newestReport', () => {
@@ -58,6 +72,27 @@ describe('newestReport', () => {
         const chosen = newestReport([
             artifact(1, '2026-09-01T03:00:00Z'),
             artifact(2, '2026-10-01T03:00:00Z', { branch: 'feature' })
+        ]);
+
+        expect(chosen?.workflow_run.id).toBe(1);
+    });
+
+    it("skips a fork's newer run of its own main for our older one", () => {
+        const chosen = newestReport([
+            artifact(1, '2026-09-01T03:00:00Z'),
+            artifact(2, '2026-10-01T03:00:00Z', { headRepository: FORK })
+        ]);
+
+        expect(chosen?.workflow_run.id).toBe(1);
+    });
+
+    it('skips a newer run that does not say whose code it ran', () => {
+        const chosen = newestReport([
+            artifact(1, '2026-09-01T03:00:00Z'),
+            {
+                ...artifact(2, '2026-10-01T03:00:00Z'),
+                workflow_run: { id: 2, head_branch: 'main' }
+            }
         ]);
 
         expect(chosen?.workflow_run.id).toBe(1);

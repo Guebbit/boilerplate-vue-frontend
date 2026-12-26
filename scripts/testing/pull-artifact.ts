@@ -76,13 +76,14 @@ const downloadAndCopy = (
     );
 
 /**
- * Downloads the newest unexpired `name` artifact of a run on `main` and copies files out of it.
+ * Downloads the newest unexpired `name` artifact of a run on this repository's own `main` and copies
+ * files out of it.
  *
  * @param artifact - what to fetch
  * @param artifact.name - the artifact's name
  * @param artifact.files - the files to copy out
  * @param log - the tag the message is printed under, e.g. `mutation-pull`
- * @throws when no run on `main` has uploaded one, or GitHub cannot be reached
+ * @throws when no run on this repository's own `main` has uploaded one, or GitHub cannot be reached
  */
 export const pullArtifact = (
     artifact: { name: string; files: readonly PulledFile[] },
@@ -90,7 +91,10 @@ export const pullArtifact = (
 ): Promise<void> =>
     listArtifacts(artifact.name).then((artifacts) => {
         const chosen = newestArtifact(artifacts, artifact.name);
-        if (!chosen) throw new Error(`no unexpired ${artifact.name} artifact from a run on main`);
+        if (!chosen)
+            throw new Error(
+                `no unexpired ${artifact.name} artifact from a run on this repository's own main`
+            );
         return downloadAndCopy(chosen.workflow_run.id, artifact).then(() => {
             console.log(
                 `[${log}] ${artifact.files.map(({ target }) => target).join(', ')} ← ` +

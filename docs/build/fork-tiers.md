@@ -8,7 +8,7 @@ audience: [developer, operator]
 The project ships as three tiers in two repositories. Empty and core are the `main` and `core` branches of
 `boilerplate-vue-frontend`; the shop is `poc-shop-frontend`, a fork of core. One set of workflow files serves all
 of them, so nothing in `.github` names a tier but `core`. The backend's `docs/build/fork-tiers.md` is the twin of
-this page.
+this page. How a fork keeps getting core's later fixes: [Keeping a fork up to date](https://github.com/Guebbit/boilerplate-node-backend/blob/main/docs/understand/branches-and-forks.md#keeping-a-fork-up-to-date).
 
 ## What runs where
 

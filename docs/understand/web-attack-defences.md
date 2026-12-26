@@ -72,7 +72,7 @@ Silence is not one of the three.
 Families: authentication, client-side.
 
 The sign-in is described in [Security](./security.md). The one fact
-worth repeating here, because most of the client-side rows below trace back to it: the shell sets no cookie, and attaches the credential explicitly per request, never in a URL. A sign-in module's own cookies are on its own page.
+worth repeating here, because most of the client-side rows below trace back to it: the shell attaches the credential explicitly per request, never in a URL. The shell's own cookies (theme, analytics consent) hold no credential. A sign-in module's own cookies are on its own page.
 
 | Attack | Control | Where |
 | ------ | ------- | ----- |
@@ -117,7 +117,7 @@ Families: client-side, infrastructure.
 Families: authentication, plus the redirect and autocomplete rows from
 client-side and disclosure.
 
-The shell sets no cookie of its own, so a sign-in module's cookie, redirect-target and OAuth rows are on that module's page.
+The shell's own two cookies (theme, analytics consent) hold no credential; a sign-in module's cookie, redirect-target and OAuth rows are on that module's page.
 
 ## Information disclosure — what ships in the bundle
 
@@ -208,17 +208,17 @@ Every row above marked **shared** has its other half on the backend's page. This
 cross-reference, so a reader following one thread does not have to guess where the rest of it
 lives.
 
-| Row                                 | This repo's half                                                                     | Backend's half                                                                                                  |
-| ----------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| CSRF                                | Bearer-token transport, attached explicitly per request                              | where the sign-in uses a cookie, an unsafe request it authenticates is refused when it names a foreign `Origin` |
-| Login CSRF on the OAuth callback    | a sign-in module's: see its page                                                     | no surface: the same                                                                                            |
-| Clickjacking                        | `X-Frame-Options` on this app's own nginx responses                                  | `helmet()` on the API's JSON responses                                                                          |
-| Content-Security-Policy             | not set — depends on choices only the reverse proxy can make                         | `helmet()`'s default CSP on its own JSON responses — governs no script                                          |
-| Permissive CORS                     | `withCredentials: true` on every call, which is what makes an allowlist load-bearing | the explicit origin allowlist itself                                                                            |
-| Missing security headers            | `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` on the static site | the same three (plus more `helmet()` defaults) on the API                                                       |
-| Cookie flag omissions               | no surface: the shell sets no cookie                                                 | no surface: the API sets none, the credential rides in `Authorization`                                          |
-| Spam via forms                      | the honeypot field's markup                                                          | deciding what a filled honeypot means, and answering 201 either way                                             |
-| Unsafe consumption of upstream APIs | validates every inbound response against the shared OpenAPI contract                 | validates every inbound request body against the same contract                                                  |
+| Row                                 | This repo's half                                                                               | Backend's half                                                                                                  |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| CSRF                                | Bearer-token transport, attached explicitly per request                                        | where the sign-in uses a cookie, an unsafe request it authenticates is refused when it names a foreign `Origin` |
+| Login CSRF on the OAuth callback    | a sign-in module's: see its page                                                               | no surface: the same                                                                                            |
+| Clickjacking                        | `X-Frame-Options` on this app's own nginx responses                                            | `helmet()` on the API's JSON responses                                                                          |
+| Content-Security-Policy             | not set — depends on choices only the reverse proxy can make                                   | `helmet()`'s default CSP on its own JSON responses — governs no script                                          |
+| Permissive CORS                     | `withCredentials: true` on every call, which is what makes an allowlist load-bearing           | the explicit origin allowlist itself                                                                            |
+| Missing security headers            | `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` on the static site           | the same three (plus more `helmet()` defaults) on the API                                                       |
+| Cookie flag omissions               | theme and analytics consent (written here): no credential, `SameSite=Lax`, `Secure` over https | no surface: the API sets none, the credential rides in `Authorization`                                          |
+| Spam via forms                      | the honeypot field's markup                                                                    | deciding what a filled honeypot means, and answering 201 either way                                             |
+| Unsafe consumption of upstream APIs | validates every inbound response against the shared OpenAPI contract                           | validates every inbound request body against the same contract                                                  |
 
 ## Keeping this page true
 
