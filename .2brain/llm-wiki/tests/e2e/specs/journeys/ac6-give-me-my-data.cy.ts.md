@@ -1,38 +1,54 @@
 ---
 source: tests/e2e/specs/journeys/ac6-give-me-my-data.cy.ts
-source_sha256: e24b5d091d08486cf9343e495352e3693f2f3ff8c533e2494f660dc911eedfca
+source_sha256: 5c3a25ab7b3941ec13a1ce92fdab92c137b8a4abc6f86bafb3dbc97c3a42fe9c
 context_sha256: 8ba23dd429325593a017e8ffa006cf8ea6da0275fbdb88fd580a2e79738ea016
-generated_at: 2026-12-14T11:47:12.166202+00:00
+generated_at: 2026-12-24T23:45:54.599430+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/ac6-give-me-my-data.cy.ts
 
 ## Purpose
-Cypress end-to-end journey for acceptance criterion AC6, "Give me my data". It checks the GDPR account export from the customer's side: request it from the profile, receive a mailed link, download the JSON file, and confirm it holds the customer's own profile, sessions and sign-in methods, with no secrets and nothing belonging to other people. The address book and orders are out of scope (AC6b). The file is marked `// requires-module: account`.
+Cypress end-to-end journey for acceptance criterion AC6, "Give me my data". It covers the GDPR account export. The customer requests it from the profile page and is told a link will be mailed. They follow the mailed link and download a JSON file. The test checks that the file contains the customer's profile, sessions and sign-in methods, and that it holds no secrets and nothing belonging to other people. The address book and orders belong to a separate shop-side criterion, AC6b. The file is tagged `// requires-module: account`.
 
 ## Key elements
-- **`HOUR_MS`, `DAY_MS`**: time constants used to advance the clock.
-- **`SECRET_KEY`**: regex (`password|token|secret|hash`, case-insensitive) that no key in the export may match.
-- **`SIGNED_TOKEN`**: regex for a signed-token shape (`eyJ…` with three base64url parts). It must not appear anywhere in the serialized export.
-- **`ExportData`**: interface for the download body. It has `exportedAt`, `profile {id, email}`, `sessions`, and `signInMethods {providers, twoFactor}`.
-- **`keysOf(value)`**: recursively collects every key name in a JSON value.
-- **Test 1, the export file**:
-  - It requests the export from `/en/profile` and expects a 202 from `POST **/account/export`.
-  - It reads the mailed link and checks the `account.export-ready` template. It then opens the link and clicks the download button.
-  - It reads the file from `downloadsFolder`, under the name given by `content-disposition`. That name must match a date-stamped pattern (`account-export-` plus a `YYYY-MM-DD` date, ending in `.json`), and the file must deep-equal the response body.
-  - It checks the profile id and email against the logged-in user, a non-empty `sessions` list, and `signInMethods` keys of exactly `providers` and `twoFactor`.
-  - It checks that no key matches `SECRET_KEY`, that no signed token appears, and that the admin, editor and moderator emails are absent.
-  - After a reload the profile shows the "ready" state. Requesting again and reopening the first link still downloads with a 200.
-- **Test 2, expiry (demo backend only)**: after requesting the export and capturing the link, it advances the clock by 7 days plus 1 hour with `cy.travel` and runs the `reap-account-exports` job. After logging in again, the old link shows `account-export-none`, the "An export is kept for a few days" text, and a disabled download button. A new request then makes the same link download again.
+- **`describe('AC6 · Give me my data')`** has a `beforeEach` that visits `/en`, calls `cy.restore()`, then visits `/en` again.
+- **Test 1, the export file.**
+  - It skips unless a mailbox is available (`cy.skipUnlessMailbox`).
+  - It logs in as `user`, opens `/en/profile`, clicks the export button, and expects a `202` from `POST **/account/export`.
+  - It reads the mailed link, checks the mail template is `account.export-ready`, and visits the link.
+  - It clicks the download button and checks the `GET **/account/export/file` response.
+  - The served filename must match a pattern of `account-export-`, a date in `YYYY-MM-DD` form, then `.json`.
+  - The file on disk, read from `downloadsFolder`, must deep-equal the response body.
+  - The profile id and email must match the account.
+  - There must be at least one session, and `signInMethods` must have exactly the keys `providers` and `twoFactor`.
+  - No key name may match the secret pattern, except `personalTokens`.
+  - The JSON must contain no signed token and no full credential secret.
+  - The `admin`, `editor` and `moderator` email addresses must not appear.
+  - After a reload, the profile shows the "ready" state.
+  - A second request is made, and the same link again offers a download that returns `200`.
+- **Test 2, expiry (demo backend only).**
+  - It skips unless on demo and a mailbox is available.
+  - It requests an export and saves the link.
+  - It calls `cy.travel(7 days + 1 hour)` and runs the job `reap-account-exports`.
+  - After logging out and in again, the old link shows `account-export-none`, the "An export is kept for a few days" text, and a disabled download button.
+  - Requesting again and revisiting the same link makes the download work (`200`).
+- **Constants and regexes:**
+  - `HOUR_MS` and `DAY_MS` are time constants.
+  - `SECRET_KEY` matches `password|token|secret|hash`.
+  - `TOKEN_LIST_KEY` is `'personalTokens'`.
+  - `SIGNED_TOKEN` matches a JWT-like string.
+  - `CREDENTIAL_SECRET` matches a full `sk_` or `pat_` secret.
+- **`ExportData`** is an interface for the download body.
+- **`keysOf(value)`** returns every key name in a JSON value, at any depth.
 
 ## Relationships
-- **`tests/support/e2e/commands.ts`**: provides `exportLinkOf` and `expectMailTemplate`, imported directly. The custom `cy.*` commands used here (`restore`, `loginAs`, `accountOf`, `accountInRole`, `emailTo`, `skipUnlessMailbox`, `skipUnlessDemo`, `travel`, `runJob`, `logout`, `step`) are presumably defined in the support layer. This file does not show where.
-- **`tests/support/e2e/steps.ts`**: provides `servedFileName`, which parses the `content-disposition` header into the file name.
-- **`tests/cross-cutting/module-map.spec.ts`**: no interaction is visible in this file. The link is probably the `requires-module: account` header comment, which a module map could read.
+- `tests/support/e2e/commands.ts` provides `exportLinkOf(mail)` and `expectMailTemplate(mail, template)`. The spec also uses custom `cy.*` commands: `restore`, `loginAs`, `logout`, `accountOf`, `accountInRole`, `emailTo`, `skipUnlessMailbox`, `skipUnlessDemo`, `travel`, `runJob` and `step`. This file doesn't show where they are defined.
+- `tests/support/e2e/steps.ts` provides `servedFileName(contentDisposition)`, which extracts the filename from the download response.
+- `tests/cross-cutting/module-map.spec.ts` is a graph neighbor. This file shows no direct interaction with it. The `requires-module: account` header comment is the likely link, but that is an inference.
 
 ## Notes
-- Both tests need the mail outbox (`skipUnlessMailbox`). The expiry test also needs the demo backend (`skipUnlessDemo`).
-- The mail lookup does not filter by template, because a live mail sink can't name the template. `expectMailTemplate` checks it only where the outbox can.
-- The second export's mail carries the same link as the first, since an account has one export. So the test proves the new export by the page behind the link, not by a different URL.
-- Each test starts with `cy.visit('/en')`, `cy.restore()`, then another visit to reset state.
+- The mailed link no longer names an export, because an account has one export. The second mail carries the same address as the first, so the tests revisit `@firstLink`, and the page behind it proves the new export.
+- The `emailTo` call uses no template filter, because a live mail sink can't say which template a mail came from. `expectMailTemplate` checks the template only where the outbox can name it.
+- The secret-key check deliberately allows `personalTokens`, a list of the person's own tokens that carries only public names. Full secrets are caught separately by the value regexes.
+- The expiry test depends on the demo backend's time travel and job runner.

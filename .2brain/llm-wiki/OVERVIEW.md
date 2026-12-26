@@ -1,46 +1,43 @@
 ---
-generated_at: 2026-12-19T06:50:42.684836+00:00
+generated_at: 2026-12-25T00:04:34.385429+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # Repository Overview
 
-This repository looks like a web frontend application with a VitePress documentation site, a large test suite, and Docker-based deployment. The description below is inferred from file names and the dependency graph. The docs themselves are the authoritative source.
+This looks like a web frontend application with a modular, domain-driven source layout. It ships as a Docker image with runtime-generated configuration, and it has extensive tests and a VitePress documentation site. This is inferred from file names and docs paths, since the source files themselves weren't provided.
 
 ## What it appears to do
 
-- **Application code** lives under `src/`. The reference docs split it into `src/app`, `src/modules`, `src/infrastructure` and `src/ui`. The docs and file names point to a domain-driven design (`docs/understand/domain-layer-ddd.md`) with a documented design system.
-- **Feature modules** each have a page under `docs/modules/`: `account`, `users`, `notes`, `api-keys`, `webhooks`, `antibot`, `site`, `start`, `locales`, `locales-overrides`, `observability` and `observability-dashboard`. `src/modules/account/index.ts` is one of the most connected files in the graph.
-- **Cross-cutting infrastructure** includes `src/infrastructure/utils/logger.ts`, which about 59 files depend on.
-- **Contracts and API surface** are in `contracts/` (`authorization-keys.generated.yaml`, `cookies.yaml`, `frontend-links.yaml`) and `asyncapi.yaml`. Test helpers named `orval-fixture-schema.ts` suggest the API client types are generated with Orval.
-- **Deployment** uses `docker-compose.yml` and `docker-compose.production.yml`. Scripts in `docker/docker-entrypoint.d/` generate the runtime config, `security.txt` and `robots.txt` when the container starts.
-- **Operations and analytics** are covered in `docs/operate/` (environment, admin dashboard, observability, Umami).
+- **Feature modules** are documented under `docs/modules/`: account, users, api-keys, notes, webhooks, antibot, locales (plus locale overrides), site, start, and observability (plus an observability dashboard).
+- **Operator tooling** is documented under `docs/operate/`: admin dashboard, environment, observability, start, and Umami analytics.
+- **Runtime packaging** uses `docker-compose.yml` and `docker-compose.production.yml`. Entrypoint scripts in `docker/docker-entrypoint.d/` generate the runtime config, `security.txt`, and `robots.txt` when the container starts.
+- **Contracts** are checked in as files rather than only described in prose:
+  - `asyncapi.yaml`
+  - `contracts/authorization-keys.generated.yaml`
+  - `contracts/cookies.yaml`
+  - `contracts/frontend-links.yaml`
 
-## Testing and quality tooling
+## Main areas
 
-- **Unit tests** are in `tests/unit`. Shared helpers in `tests/support/unit/` are the most connected files in the graph: `wire-modules.ts` (99 connections), `orval-fixture-schema.ts`, `fixtures.ts`, and `tests/support/stub.ts`.
-- **End-to-end tests** use Cypress (`cypress.config.ts`) with `tests/support/e2e/steps.ts` and `harness.ts`.
-- **Mutation testing** is set up in CI. `tests/unit/scripts/mutation/ci/waves.spec.ts` is among the most connected files.
-- **Lighthouse** scripts live in `scripts/lighthouse/`. `evaluate.ts` has 28 connections.
+| Area | Role |
+|---|---|
+| `src/app`, `src/modules`, `src/infrastructure`, `src/ui` | Application code. The reference docs split it into app composition, domain modules (`src/modules/account/index.ts` is a heavily connected entry point), infrastructure (for example `utils/logger.ts`, used by about 59 files), and UI. |
+| `docs/` (VitePress, `docs/.vitepress/`) | The documentation site, with Mermaid diagram support. Sections are `understand/`, `modules/`, `operate/`, and `reference/`. |
+| `contracts/`, `asyncapi.yaml` | Machine-readable contracts for authorization keys, cookies, frontend links, and async messaging. |
+| `tests/` | Unit tests that rely on shared support code (`tests/support/unit/wire-modules.ts`, `fixtures.ts`, `orval-fixture-schema.ts`, `tests/support/stub.ts`). E2E tests use Cypress (`cypress.config.ts`) with `tests/support/e2e/steps.ts` and `harness.ts`. |
+| `scripts/` | Tooling scripts, including Lighthouse evaluation (`scripts/lighthouse/evaluate.ts`) and a mutation-testing CI wave planner (covered by `tests/unit/scripts/mutation/ci/waves.spec.ts`). |
+| Root docs | `README.md`, `INSTALL.md`, `CONTRIBUTING.md`, `SECURITY.md`, `ARCHITECTURE.md`, and `CLAUDE.md` (guidance for AI assistants). |
 
-## Documentation layout (`docs/`)
-
-| Folder | Purpose |
-| --- | --- |
-| `understand/` | Architecture, DDD, design system, browser storage, content style |
-| `modules/` | One page per feature module |
-| `operate/` | Environment, start, observability, admin dashboard, Umami |
-| `reference/` | Endpoints, contracts, glossary, scripts, package scripts and dependencies, and per-area source and test references |
-
-The site is built with VitePress (`docs/.vitepress/`), including a Mermaid diagram component.
+How they relate: `src/modules` holds the domain features and `src/infrastructure` supplies shared services. `src/app` wires them together, and `src/ui` renders them. The `contracts/` files define their external interfaces. `tests/support` wires modules together and provides stubs and fixtures for unit tests. The `docs/modules/*` pages mirror the module layout.
 
 ## Where to start reading
 
-1. `README.md`, then `INSTALL.md` and `CONTRIBUTING.md`.
-2. `ARCHITECTURE.md` and `docs/understand/architecture.md` for the overall structure.
-3. `CLAUDE.md` for conventions aimed at AI contributors.
-4. `docs/reference/src-app.md`, `src-modules.md`, `src-infrastructure.md` and `src-ui.md` to map the source tree.
-5. A module page in `docs/modules/`, such as `account.md`, then the matching code in `src/modules/`.
-6. `docs/reference/tests.md` and `tests-e2e.md` before changing behavior.
-7. `docs/operate/environment.md` and `docs/reference/contracts.md` for configuration and external contracts.
-8. `SECURITY.md` for security policy.
+1. `README.md`, then `INSTALL.md` for setup.
+2. `ARCHITECTURE.md` and `docs/understand/architecture.md` for the structure, then `docs/understand/domain-layer-ddd.md` for the domain-layer conventions.
+3. `CLAUDE.md` and `CONTRIBUTING.md` for working conventions.
+4. `docs/reference/src-app.md`, `src-modules.md`, `src-infrastructure.md`, and `src-ui.md` for a map of the source tree.
+5. `docs/modules/<name>.md` for the feature you're interested in.
+6. `docs/operate/environment.md` and `docs/reference/contracts.md` for configuration and interface details.
+7. `docs/reference/tests.md` and `docs/reference/tests-e2e.md` before changing or adding tests.
+8. `docs/reference/glossary.md` for terminology.

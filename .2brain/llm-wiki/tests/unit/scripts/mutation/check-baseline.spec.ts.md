@@ -1,33 +1,34 @@
 ---
 source: tests/unit/scripts/mutation/check-baseline.spec.ts
-generated_at: 2026-12-19T06:45:38.442477+00:00
+source_sha256: e10b6c15dbf89d32064e56eeca6aa617867c3d0c41bb5afbc88814024defe1ab
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-25T00:00:44.375593+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/mutation/check-baseline.spec.ts
 
 ## Purpose
-Vitest spec for the `scripts/mutation/check-baseline.ts` CLI. It runs the real script through the repo's own `tsx` inside a throwaway temp directory, because the script reads and writes relative to the working directory. Nothing in the repo is touched. It covers what the script does when no baseline file exists, and how `--diff` changes the pass/fail rules.
+Vitest spec for the mutation-baseline check CLI (`check-baseline.ts` under `scripts/mutation`). It covers what the script does when no baseline file exists, and how `--diff` treats files the baseline hasn't recorded or that have fallen below their baseline. The tests run the real entry point as a subprocess in a throwaway temp directory, so the repo is never modified.
 
 ## Key elements
-- `root`: the repo root, resolved from `__dirname`. It is used to locate the repo's `tsx` binary and the script.
-- `scratch` and the `afterEach` hook: they track every temp directory created and delete them after each test.
-- `runCheck(flags, recorded?, status)`: the test helper.
-  - It creates a temp dir containing a mutation report at `reports/mutation/mutation.json` inside that dir. The report has one file entry, `src/a.ts`, with one mutant whose status is `Killed` (the default) or `Survived`.
-  - If `recorded` is given, it also writes a `mutation-baseline.json` in the temp dir with those per-file scores.
-  - It then spawns the script with the given flags and returns the `spawnSync` result plus the baseline path.
+- `root` — repo root, resolved from `__dirname`. It is used to find the script and the repo's own `tsx` executable.
+- `scratch` / `afterEach` — tracks the temp directories and deletes them after each test.
+- `runCheck(flags, recorded?, status?)` — the test helper. It does the following:
+  - Creates a temp dir containing a one-file mutation report (`reports/mutation/mutation.json` inside it). The report has one file entry with one mutant whose status is `Killed` by default or `Survived`.
+  - Writes a baseline JSON file (`mutation-baseline.json` in the temp dir) only when `recorded` (a map of file to score) is passed.
+  - Runs the script with `tsx` via `spawnSync`, using the temp dir as `cwd`.
+  - Returns the spawn `result` and the baseline file path.
 - Test group `check-baseline with no baseline file`:
-  - A plain check exits 0 and does not create a baseline file.
+  - A plain check exits 0 and does not create a baseline.
   - `--update` exits 0 and creates the baseline file.
 - Test group `check-baseline --diff`:
-  - A file the baseline hasn't recorded makes a plain check exit 1. With `--diff` the same input exits 0.
-  - A file that fell below its baseline still exits 1 under `--diff`. The test uses a recorded score of 100 and a `Survived` mutant.
+  - When the baseline records only a different file than the one in the report, a plain check exits 1. The same case with `--diff` exits 0.
+  - With `--diff`, a file whose baseline is 100 and whose only mutant `Survived` still exits 1.
 
 ## Relationships
-No graph neighbors. The spec runs the script under test as a subprocess and does not import it.
+No graph neighbors. The spec depends on the `check-baseline.ts` script and the repo's `tsx` binary, which it runs by path rather than by import.
 
 ## Notes
-- The script is exercised as a black box, through exit status and file existence. Output text is not asserted.
-- The tests depend on the repo's `tsx` being installed under the root `node_modules`.
-- Each case spawns a new process, so these tests are slower than pure unit tests.
-- The report and baseline paths mentioned above exist only inside the per-test temp directories, not in the repo.
+- The script reads and writes relative to its working directory. That is why each case runs in a temp `cwd`.
+- Results are judged only by exit status and by whether the baseline file exists. Output text is not checked.

@@ -1,27 +1,25 @@
 ---
 source: shared/rules/static-pages.yaml
-generated_at: 2026-12-19T06:07:33.916045+00:00
+source_sha256: f606e44a4bcfaa2477612e0aed4245dd7b97998f344ad451e51da0b22dec0696
+context_sha256: e7accdc4183ef9aefcef418ec5b47271659ddba717f6fce0c0a8a00a40e050f4
+generated_at: 2026-12-24T23:28:16.895969+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/rules/static-pages.yaml
 
 ## Purpose
-Declares the ordered list of the shell's static prose pages (`terms`, `privacy`, `legal`). The order defined here is the order in which the pages are linked everywhere, such as the footer and cross-links.
+Declares the shell's prose (static) pages and the order in which they are linked everywhere, such as the footer and cross-links. It is the single list the router and link generators work from.
 
 ## Key elements
-- `pages`: a YAML list of page names, in order:
-  - `terms`
-  - `privacy`
-  - `legal`
+- `pages`: ordered list of page names: `terms`, `privacy`, `legal`.
+- Each name is also the route name (`terms` becomes `StaticTerms`) and the translation namespace.
 
 ## Relationships
-This file has no graph neighbors. The comments in the file describe conventions that other parts of the app follow:
-- A module can add its own pages in `src/modules/<module>/static-pages.yaml`, using the same format. Those pages come after the pages listed here, ordered by module folder name.
+- Modules can add their own pages in `src/modules/<module>/static-pages.yaml`, using the same format. Those pages follow the ones listed here, ordered by module folder name.
 - The router builds one route per entry.
-- Each page needs a view's text in both locale files.
+- `scripts/audit/unused-locale-keys/SKILL.md` is a graph neighbor. Each page's translation namespace lives in the locale files, so the unused-locale-keys audit relates to the keys these pages use.
 
 ## Notes
-- Each name does double duty. It is the route name (`terms` becomes `StaticTerms`) and the translation namespace.
-- Adding an entry here requires adding the view's text to both locale files.
-- Reordering entries changes the link order everywhere the pages are listed.
+- Adding a page here requires a view's text in both locale files.
+- Order in this list sets link order across the site, so reordering changes the footer and cross-links.

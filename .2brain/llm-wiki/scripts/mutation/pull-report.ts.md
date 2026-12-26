@@ -1,27 +1,29 @@
 ---
 source: scripts/mutation/pull-report.ts
-generated_at: 2026-12-19T06:05:56.632887+00:00
+source_sha256: d598e840398fbfed0d9727cae5e69c794e0c9a9aab0f78ff898a45822f3ecd19
+context_sha256: c54e3a562da52d5013a1f6c09a3a5bc46ad32e947fa713f2234c344ffaef1a89
+generated_at: 2026-12-24T23:27:35.029254+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/mutation/pull-report.ts
 
 ## Purpose
-CLI script behind `npm run test:mutation:pull`. It downloads the newest mutation-testing sweep's report from GitHub into the same place a local run writes it. It then records the mutation baseline from that report. The report is the single source and the baseline is derived from it, as in CI, so the two can't disagree. After it runs, you review the baseline diff and commit it. It needs the GitHub CLI, logged in with `gh auth login`.
+CLI script (`npm run test:mutation:pull`) that downloads the newest mutation-testing sweep's report from GitHub and records a fresh baseline from it. The report is the single source, and the baseline is derived from it the same way CI does it, so the two cannot disagree. It requires the GitHub CLI to be logged in (`gh auth login`).
 
 ## Key elements
-- `REPORT_ARTIFACT`: the artifact name. It is `mutation-report` by default, or `mutation-report-core` when `--core` is in `process.argv`.
-- `REPORT_DIRECTORY`: the directory of `MUTATION_REPORT_PATH`. Pulled files are written here.
-- `recordBaseline()`: runs `npx tsx scripts/mutation/check-baseline.ts --update` with inherited stdio. It returns the exit status, or `2` if there is none. Per its doc comment, exit code 1 means the sweep measured a file below its baseline.
-- Main flow: calls `pullArtifact` for the report's `mutation.json` and `index.html` files, using log prefix `mutation-pull`. On success it sets `process.exitCode` to the `recordBaseline()` result and prints a reminder to run `git diff` on the baseline file and commit. On error it logs `[mutation-pull] <message>` and sets exit code 1.
+- `REPORT_ARTIFACT`: the artifact name to pull. It is `mutation-report` by default, or `mutation-report-core` when `--core` is in `process.argv`.
+- `REPORT_DIRECTORY`: the directory of `MUTATION_REPORT_PATH`. This is where a local run writes its report, and the pulled files go to the same place.
+- `recordBaseline()`: runs `npx tsx scripts/mutation/check-baseline.ts --update` with inherited stdio. It returns that command's exit status, or `2` if there is none. The exit code is 1 when the sweep measured a file below its baseline.
+- Top-level `pullArtifact(...)` call: fetches the report's `mutation.json` and `index.html` from the artifact into `REPORT_DIRECTORY`, using the log prefix `mutation-pull`.
+  - On success it sets `process.exitCode` to the `recordBaseline()` result and prints a reminder to review the baseline's diff (`git diff mutation-baseline.json`) and commit it.
+  - On failure it logs the error message and sets exit code 1. This happens when no sweep has uploaded a report yet or GitHub is unreachable.
 
 ## Relationships
-- `scripts/testing/pull-artifact.ts`: provides `pullArtifact`, which does the artifact download. This script gives it the artifact name and the file-to-target mapping.
-- `scripts/mutation/baseline.ts`: provides `MUTATION_REPORT_PATH`, which fixes where the report and page are written.
+- `./baseline` (`scripts/mutation/baseline.ts`): imports `MUTATION_REPORT_PATH`, which decides where the pulled files land.
+- `../testing/pull-artifact` (`scripts/testing/pull-artifact.ts`): imports `pullArtifact`, which does the artifact download. This script supplies the artifact name and the file-to-target mapping.
+- The baseline update itself is not done in this file. It is delegated to a spawned `tsx` subprocess that runs a separate script with `--update`.
 
 ## Notes
-- `--core` selects core's sweep. Both sweeps run on the default branch, so only the artifact name tells them apart. Run it from a `core` checkout so the baseline record lands in core's baseline.
-- The baseline update is done by a separate script run as a subprocess (`check-baseline.ts`), not imported.
-- Exit code 1 comes from a failed pull (no report uploaded yet, or GitHub unreachable). It also comes from the baseline ratchet when a file falls below its baseline.
-- The baseline is recorded only if the pull succeeds.
-- The file's header comment points to a mutation-testing doc section named "the-sweep-holds-no-write-access" for further background.
+- `--core` should be run from a `core` checkout so the baseline update lands in core's baseline. Both sweeps run on the default branch, so the artifact name alone tells them apart.
+- The baseline is only written locally. Review and commit it yourself.

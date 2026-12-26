@@ -1,29 +1,30 @@
 ---
 source: tests/unit/ui/inline-error-alert.spec.ts
-generated_at: 2026-12-19T06:47:22.259000+00:00
+source_sha256: f5df195e656c1edef2cca249160cbd46f5d80fcaa8764b150d4e34ccf66cc7c6
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-25T00:01:48.246114+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/inline-error-alert.spec.ts
 
 ## Purpose
-Vitest unit tests for the `InlineErrorAlert.vue` molecule. The file's header comment says the component has one boundary worth testing on its own, whether `message` is set. The other behavior is prop pass-through, tested together. That includes the `role="alert"` that the comment gives as the reason the component exists instead of a bare `v-alert` at each call site.
+Vitest unit tests for the `InlineErrorAlert.vue` molecule. The file's header comment says the component has one boundary worth testing on its own, whether `message` is set. The remaining behavior (alert type, text, `role="alert"`) is prop pass-through to `v-alert`, so it is tested together rather than in isolation.
 
 ## Key elements
-- `mountAlert(props)`: helper that mounts `InlineErrorAlert` with the Vuetify plugin and optional props.
-- **"the render boundary"** suite:
-  - Nothing with `role=alert` renders when `message` is unset.
-  - An alert renders and shows the text once `message` is given.
-- **"the pass-through props"** suite:
-  - The default tone is error: the `.v-alert` has class `text-error`.
-  - `type: 'warning'` gives class `text-warning`. The test describes this as the tone for an expected absence.
-  - A `data-test` attribute passed via `attrs` falls through to the rendered alert, so `[data-test=save-error]` is found.
+- `mountAlert(props)`: a local helper that mounts `InlineErrorAlert` with the Vuetify plugin installed. The given props are passed through as-is.
+- **"the render boundary" tests**
+  - With no `message`, no `[role=alert]` element is rendered.
+  - With a `message`, `[role=alert]` exists and the wrapper text contains the message.
+- **"the pass-through props" tests**
+  - The default tone gives the `.v-alert` element the `text-error` class.
+  - `type: 'warning'` gives it the `text-warning` class. The test uses this for an expected absence, such as no matching order.
+  - A `data-test` attribute passed via `attrs` falls through to the rendered alert, so `[data-test=save-error]` is found. This test calls `mount` directly because the helper only passes props.
 
 ## Relationships
-- The file has no graph neighbors, so no dependency-graph links are documented here.
-- It imports `@/ui/molecules/InlineErrorAlert.vue` (the component under test) and `@/ui/vuetify` (the Vuetify plugin instance, installed globally so Vuetify classes render). Neither is listed as a graph neighbor.
-- It uses `vitest` as the test runner and `@vue/test-utils` for `mount`.
+- The file has no dependency-graph neighbors, so no other tracked file is linked to it through the graph.
+- It imports the component under test, `InlineErrorAlert.vue`, and the `vuetify` plugin, which it installs globally so the `v-alert` classes render. It also uses `mount` from `@vue/test-utils` and `vitest`.
 
 ## Notes
-- The tests assert on rendered DOM selectors (`[role=alert]`, `.v-alert`, `text-error`, `text-warning`). They depend on Vuetify's class naming.
-- The `data-test` test calls `mount` directly instead of `mountAlert`, because `mountAlert` has no way to pass `attrs`.
+- The tests assert on Vuetify's rendered output: the `.v-alert` selector and the `text-error` and `text-warning` classes. Vuetify upgrades or markup changes could break them.
+- `role="alert"` is the stated reason the component exists instead of a bare `v-alert` at each call site. The tests check it only through the `[role=alert]` selector.

@@ -1,43 +1,47 @@
 ---
 source: tests/unit/app/guards/authentications.spec.ts
-source_sha256: bb5161147fab5d5f4d4a3849fd5c11d404155268ff3851f9a465f069a2660931
+source_sha256: f98747645306017d3c2161a59a2e8509b1196a331ca266534b90dddf4c93a1e3
 context_sha256: 159984057f9844fca37dbd6aaf7afaabc64d951a6c022b5635045f60decf94c8
-generated_at: 2026-12-14T12:09:25.660943+00:00
+generated_at: 2026-12-24T23:49:53.416196+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/guards/authentications.spec.ts
 
 ## Purpose
-Vitest unit tests for `enforceRouteAccess` from `@/app/guards/authentications`, the route guard that decides whether a navigation proceeds, redirects to login, or redirects home. The tests exercise the guard's own decision logic. They use a mocked session, sign-in flag, toast dispatcher and i18n, so CASL and real translations are not involved.
+Unit tests for `enforceRouteAccess`, the navigation guard in `@/app/guards/authentications`. They check the guard's own decisions: whether to allow, redirect to Login, or redirect to Home. They also check which toast key is shown. CASL, the session store, i18n and notifications are all mocked. The file is flagged `// requires-module: notes`.
 
 ## Key elements
-- **`addMessageMock`**: stub for the `addMessage` toast dispatcher from `useNotificationsStore`. Tests assert which message key was shown, or that none was.
-- **`held`**: a `Set<string>` of `"action subject"` strings. The mocked `useSessionStore().can(action, subject)` answers from it.
-- **`visitorStanding`**: `{ isAuth: ref(false) }`. The mocked `storeToRefs` returns it, so tests toggle sign-in state through `isAuth.value`.
-- **`vi.mock` calls**: replace `@/infrastructure/session`, `pinia`, `@guebbit/vue-toolkit` and `@/i18n`. `translate` is the identity function, so assertions see dictionary keys.
-- **`route(access?, can?)`**: builds a `RouteLocationNormalized` stub with `fullPath: '/en/target'`, `params.locale: 'en'`, and optional `meta.access` and `meta.can`.
-- **`routerWithLogin` / `routerWithoutLogin`**: minimal routers whose `hasRoute` finds only `Login`, or finds nothing.
-- **`beforeEach`**: clears mocks, sets `isAuth` to false, and empties `held`.
+- **Mocks**
+  - `@/infrastructure/session`: `useSessionStore().can(action, subject)` looks up `"action subject"` in the `held` set.
+  - `pinia`: `storeToRefs` returns `visitorStanding`, whose `isAuth` ref is the sign-in flag.
+  - `@guebbit/vue-toolkit`: `useNotificationsStore().addMessage` is `addMessageMock`.
+  - `@/i18n`: `translate` is the identity function, so assertions see the dictionary key and not a localized string.
+- **`route(access?, can?)`**: builds a `RouteLocationNormalized` stub through `asStub`. It has `fullPath: '/en/target'`, `params.locale: 'en'`, and optional `meta.access` and `meta.can`.
+- **`routerWithLogin` / `routerWithoutLogin`**: minimal routers exposing only `hasRoute`. The first resolves only `Login`. The second resolves nothing, which simulates a build without the `account` module.
+- **`beforeEach`**: clears mocks, sets `isAuth` to `false`, and empties `held`.
 
-## Behaviors covered
-- **No `access` meta**: navigation passes with no toast.
-- **`auth`, guest**:
-  - Toasts `navigation.error-not-logged`.
-  - Redirects to `Login` with `params.locale`, and the blocked path (`/en/target`) is kept as the continue target.
-  - If the router has no `Login` route, redirects to `Home`.
-- **`auth`, signed in without the required rule**: toasts `navigation.error-forbidden` and redirects to `Home` with no continue target.
-- **`auth`, signed in with the rule**: passes. `read` does not satisfy `display` or `update` on the same subject.
-- **`open`**:
-  - A guest passes with no redirect or toast, even when `can` is set.
-  - A signed-in visitor without the rule is sent `Home` with `navigation.error-forbidden`.
-- **`guest`, signed in**: toasts `navigation.error-already-logged` and redirects to `Home`.
+## Test cases
+- **Pass-through:**
+  - A route with no access rule returns `undefined` and sends no toast.
+  - An `open` route lets a guest through with no redirect and no toast.
+  - A visitor who holds the required rule is let through.
+- **`auth` routes, guest:**
+  - The guest gets `navigation.error-not-logged` and is redirected to `Login` with `params.locale: 'en'`.
+  - The redirect keeps the blocked path (`/en/target`) as the continue target.
+  - If there is no `Login` route, the redirect goes to `Home` instead.
+- **`auth` routes, authenticated without the rule:**
+  - The visitor gets `navigation.error-forbidden` and is sent to `Home` with no continue target.
+  - Holding `read Note` does not satisfy `readAll Note` or `update Note`.
+  - Adding `readAll Note` to `held` then lets the visitor through.
+- **`open` routes, signed-in visitor without the rule:** they get `navigation.error-forbidden` and are sent to `Home`.
+- **`guest` routes, authenticated visitor:** they get `navigation.error-already-logged` and are sent to `Home`.
 
 ## Relationships
-- Imports `asStub` from `tests/support/stub.ts` to cast the partial route object to `RouteLocationNormalized`.
-- Imports the guard and the `RouteAccess` and `RoutePermission` types from `@/app/guards/authentications`.
+- Imports `asStub` from `tests/support/stub.ts` to cast partial route objects to `RouteLocationNormalized`.
+- Exercises `enforceRouteAccess` and the `RouteAccess` and `RoutePermission` types from `@/app/guards/authentications`.
 
 ## Notes
-- The first line, `// requires-module: notes`, is a module-requirement marker. The file does not say how it is consumed.
-- The `Home` fallback test covers builds that ship no `account` module, where `Login` does not resolve.
-- Permission checks are matched as exact `"action subject"` strings, so the tests do not model CASL semantics.
+- `held` is a set of strings, not a real CASL `Ability`, so the tests do not cover CASL's rule matching.
+- Redirects to `Home` always carry `params: { locale: 'en' }`.
+- The comments say a signed-in visitor lacking a permission gets no continue target, because logging in again cannot grant a permission and would loop them.

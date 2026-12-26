@@ -1,26 +1,27 @@
 ---
 source: src/modules/antibot/tests/development-block.spec.ts
-generated_at: 2026-12-19T06:18:27.180355+00:00
+source_sha256: 327ff2cd99d515302e013b7c9f548af5ee3298925b718cbde9eb1905d27cf0ea
+context_sha256: 78605714f2091d8d7d1fd514346ca7a1aadbe5ee3415d8600c27f4c9a23ae997
+generated_at: 2026-12-24T23:37:49.514579+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/antibot/tests/development-block.spec.ts
 
 ## Purpose
-Vitest spec for the human-check (antibot) block shown in the development panel. It checks that the block's provider line reports what the public config API actually answered, not a guess.
+Vitest spec for the human-check (antibot) block shown in the development panel. It checks that the block's provider line reports what the public config API actually answered, not a guess. Before the API answers, it must say so.
 
 ## Key elements
-- `providerLine`: the first line, across all of `antibotModule.devBlocks`, that has a `detail` property. It is the only line in the block that carries a live fact.
-- `afterEach(resetConfig)`: clears the loaded config after every test, so the tests stay independent.
-- Test "unknown until the API has answered": with no config loaded, `providerLine.detail()` returns `'unknown: the API did not answer'`.
-- Test "provider and email policy the API reported": registers an MSW handler for `GET */config` that returns `configAnswer()`, then awaits `loadConfig()`. After that, `detail()` returns `'none; identity budgets always on; email policy: off'`.
+- `providerLine`: the first line found in `antibotModule.devBlocks` (flattened across blocks' `lines`) that has a `detail` property. It is the only line carrying a live fact.
+- `afterEach(resetConfig)`: clears the loaded config between tests.
+- Test "says the answer is unknown until the API has answered": with no config loaded, `providerLine.detail()` returns `'unknown: the API did not answer'`.
+- Test "says the provider and the email policy the API reported": mocks `GET */config` with `configAnswer()`, awaits `loadConfig()`, then expects `detail()` to return `'none; identity budgets always on; email policy: off'`.
 
 ## Relationships
-- `src/modules/antibot/module.ts`: the default export `antibotModule` is the module under test, specifically its `devBlocks`.
-- `tests/support/unit/msw-server.ts`: supplies the shared `server`, which the test uses to mock the `/config` endpoint.
-- `tests/support/unit/config-answer.ts`: supplies `configAnswer()`, the fake config payload returned by the mocked endpoint.
+- `src/modules/antibot/module.ts`: the default export `antibotModule` supplies `devBlocks`, which is what is under test.
+- `tests/support/unit/msw-server.ts`: provides the MSW `server` that the test uses to override the `/config` handler.
+- `tests/support/unit/config-answer.ts`: `configAnswer()` builds the default JSON body for the mocked `/config` response.
 
 ## Notes
-- `providerLine` is resolved once, when the module loads. Each test then calls its `detail()` function, so the text reflects the config state at call time.
-- The expected strings depend on the default values returned by `configAnswer()`: provider `none` and email policy `off`.
-- Config loading and clearing use `loadConfig` and `resetConfig` from `@/infrastructure/config.ts`.
+- `providerLine` is resolved at import time and `detail()` is called lazily, so each test sees whatever config state is current. That is why `resetConfig` runs after every test.
+- The expected string in the second test depends on the defaults returned by `configAnswer()`.

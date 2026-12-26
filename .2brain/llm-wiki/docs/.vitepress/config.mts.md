@@ -1,8 +1,8 @@
 ---
 source: docs/.vitepress/config.mts
-source_sha256: 04c07c53ef2c669a35ee8f493f6e8affbc2b7093f111ae4c6f0cb29f0695044e
+source_sha256: e55f7baa786e0b8469ec96a886b8a124a544c585703c7463cbcb31afcb4f05f4
 context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
-generated_at: 2026-12-14T09:22:58.153570+00:00
+generated_at: 2026-12-24T23:23:14.736919+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
@@ -10,37 +10,34 @@ model: claude-code:claude-sonnet-5-5
 
 ## Purpose
 
-VitePress configuration for the "Boilerplate Vue Frontend" documentation site. It sets site metadata, wires a custom Mermaid renderer, and defines the top nav and sidebars. The sidebar section for modules is generated at build time from the files in `docs/modules`, so pages appear and disappear with their module and the file stays identical across tiers.
+This is the VitePress configuration for the "Boilerplate Vue Frontend" documentation site. It sets the site metadata, wires up Mermaid diagram rendering, and defines the top navigation and the per-section sidebars. The Modules sidebar is generated from the markdown files in `docs/modules`. The other sidebars are written out by hand.
 
 ## Key elements
 
-- **`ModulePage` interface**: `name`, `title`, `group`, optional `parent`, read from a module page's contents.
-- **`modulePages`**: Reads every `.md` file in `docs/modules` (resolved relative to this file via `import.meta.url`), skips `start` (an overview page, not a module), and parses each page with regexes:
+- **`ModulePage` interface**: `name`, `title`, `group` and optional `parent` for one module page.
+- **`modulesDirectory`**: resolves to `../modules` relative to this config file, using `import.meta.url`.
+- **`modulePages`**: reads every `.md` file in `docs/modules` except `start`, which is an overview page and not a module. For each file it parses these from the text with regexes:
   - `title` comes from the first `# ` heading, falling back to the file name.
   - `group` comes from a `group:` frontmatter line, defaulting to `generic`.
-  - `parent` comes from a `parent:` line.
-  - The list is sorted by name.
-- **`moduleItem(page)`**: Builds one sidebar item (`/modules/<name>`). Pages whose `parent` equals this page's name are nested below it, shown by their `title`.
-- **`moduleGroups`**: Sections in the fixed order `core`, `supporting`, `generic`. Each is non-collapsed and lists only top-level pages (no `parent`). Empty sections are dropped.
-- **`mermaidAliases`**: Maps Mermaid's CommonJS-only helpers (`dayjs` plugins, `cytoscape` UMD) to their ESM builds so `docs:dev` can bundle them. It replaces the retired `vitepress-plugin-mermaid`.
+  - `parent` comes from a `parent:` frontmatter line.
+  - The list is sorted by `name`.
+- **`moduleItem(page)`**: builds one sidebar item linking to `/modules/<name>`. Pages whose `parent` is this page are nested under it as child items.
+- **`moduleGroups`**: builds sidebar sections in the fixed order `core`, `supporting`, `generic`. Each section is non-collapsed and lists only top-level pages (those without a `parent`). Sections with no pages are dropped.
+- **`mermaidAliases`**: maps Mermaid's CommonJS-only helpers (`dayjs` plugins, `cytoscape` UMD) to their ESM builds so `docs:dev` can bundle them. The comment says this is the same list the retired `vitepress-plugin-mermaid` carried.
 - **Default export (`defineConfig`)**:
-  - `title`, `description`, and `lastUpdated: true`.
-  - `markdown.config`: overrides the markdown-it `fence` rule. A ```` ```mermaid ```` block renders as `<MermaidDiagram code="…" />` with the content URI-encoded. Any other fence uses the original renderer.
-  - `vite.optimizeDeps.include`: pre-bundles `@braintree/sanitize-url`, `dayjs`, `debug`, `cytoscape-cose-bilkent` and `cytoscape`.
-  - `vite.resolve.alias`: `mermaidAliases`.
-  - `themeConfig`: local search, a top nav (Home, Understand, Build, Modules, Operate, Reference), and hand-written sidebars. `/understand/` and `/build/` are visible here, with sections such as The shape, Mechanisms, Design, Run it, Change it, Test it and Check the interface.
+  - Sets the site `title` and `description`, and turns on `lastUpdated`.
+  - `markdown.config` overrides the markdown-it `fence` rule. A ```` ```mermaid ```` fence renders as `<MermaidDiagram code="…" />`, with the content passed through `encodeURIComponent`. Any other fence uses the original renderer.
+  - `vite.optimizeDeps.include` pre-bundles `@braintree/sanitize-url`, `dayjs`, `debug`, `cytoscape-cose-bilkent` and `cytoscape`. `vite.resolve.alias` is set to `mermaidAliases`.
+  - `themeConfig` uses local search. The nav links are Home, Understand, Build, Modules, Operate and Reference. Most of them point to `/<section>/start`, and Home points to `/`.
+  - `themeConfig.sidebar` has hand-written sidebars for `/understand/` and `/build/`. The `/understand/` sidebar has the groups "The shape", "Mechanisms" and "Design". The `/build/` sidebar has "Run it", "Change it", "Test it" and further groups that lie beyond what is shown here. Several entries nest a secondary page under a main one, such as Layers with "Layers: decisions".
 
 ## Relationships
 
-No graph neighbors. It relies on external pieces:
-- the `vitepress` package (`defineConfig`);
-- Node's `fs`, `path` and `url` modules;
-- the markdown files in `docs/modules`;
-- a `MermaidDiagram` Vue component that the generated HTML expects to be registered in the theme (not defined here).
+No dependency-graph neighbours are listed. The file imports only `node:fs`, `node:path`, `node:url` and `vitepress`. At config load time it reads the markdown files in `docs/modules`, and the nav and sidebar entries link to pages under `/understand/`, `/build/` and `/modules/`. It also emits a `MermaidDiagram` component tag. That component must be registered elsewhere in the docs theme, but its definition is not in this file.
 
 ## Notes
 
-- Module pages must follow the conventions the regexes expect: a `# Title` line, and optional `group:` and `parent:` lines at the start of a line. Otherwise the defaults apply.
-- A page whose `parent` names a page that doesn't exist is omitted from the sidebar. Top-level items only include pages without a `parent`, and children appear only under an existing parent. Nesting is one level deep.
-- The module list is read once when the config loads, so adding or removing a module page needs a config reload (restart the dev server) to show up.
-- The `/understand/` and `/build/` sidebars are maintained by hand. Adding a page there means editing this file.
+- Adding or removing a file in `docs/modules` changes the Modules sidebar without editing this config. The code comment says this keeps the file identical across tiers.
+- Frontmatter and the title are matched with plain regexes (`^group: …`, `^parent: …`, `^# …`) rather than a frontmatter parser. A page needs those lines in that exact form to be picked up.
+- Because `start` is excluded, `/modules/start` is reachable only through the nav link.
+- Sidebar links for `/understand/` and `/build/` are hardcoded. A page renamed or removed there needs a manual update here.

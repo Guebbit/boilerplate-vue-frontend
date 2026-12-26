@@ -1,39 +1,38 @@
 ---
 source: openapi.yaml
-source_sha256: a0a87277d06057ba09db205692be0aa89355c3b4d5cffe7ebc3c1bb70a849b9c
-context_sha256: fd2a7f893b997774b5e306bab4c8272f74c7cc3600a277690a12bc27c381ef56
-generated_at: 2026-12-19T05:57:44.496409+00:00
+source_sha256: 43a2c266c2fad5f6d5d633597e1160c19eeab463faf31e44f394888f4a8cad8b
+context_sha256: ce59cc77fd31c2bfec929808aac7d3f3702cf6ca7d995dbe8627fe02d517f61e
+generated_at: 2026-12-24T23:23:33.923351+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # openapi.yaml
 
 ## Purpose
-The bundled OpenAPI 3.1.0 contract for the "Boilerplate API" (version 0.1.0, AGPL-3.0-or-later). It is a generated artifact built by `npm run contracts:bundle` from a root contract file and the per-module `src/modules/*/openapi.yaml` files, and it must not be edited by hand. It is meant to be codegen-oriented, so it can produce client and server stubs, DTOs and SDKs across projects and languages.
+The bundled OpenAPI 3.1.0 contract for the "Boilerplate API" (version 0.1.0, AGPL-3.0-or-later). It is a generated artifact, built by `npm run contracts:bundle` from a root contract file and each `src/modules/*/openapi.yaml`. Its stated aim is a stable, codegen-oriented contract for client and server stubs, DTOs and SDKs across projects and languages. The file says not to edit it by hand.
 
 ## Key elements
-- **`info.description`**: the cross-cutting contract that applies to every operation.
-  - **Language**: `Accept-Language` is honored on every endpoint. One language is picked per request from the languages switched on in `GET /locales`. It affects user-facing copy and translated fields, such as `title`, `description` and `errors[].message`. It never changes the response shape, the status code or `errors[].code`.
-  - **Language headers**: `Content-Language` and `Vary: Accept-Language` report the pick. `GET /config` and the `/locales` reads are language-neutral and set neither header.
-  - **Staff draft preview**: a caller with `display:Locale` whose first `Accept-Language` choice is a switched-off language gets draft text. That response is `Cache-Control: private, no-store`.
-  - **Successes**: a 2xx returns the resource with no wrapper. Lists are objects, either `{ items, meta }` (`PaginationMeta`) or a named key. An empty answer is `204`. A create is `201` with a `Location` header.
-  - **Errors**: every 4xx/5xx is RFC 9457 `application/problem+json` with `type: about:blank`, `title`, `status`, `detail`, `instance` (`urn:uuid:` plus the request id) and an `errors` extension whose `code` is the machine key. This includes unmatched paths (404) and wrong methods (405, with `Allow`).
-  - **HTTP server layer**: it may answer 400, 431, 408 and 413 itself, with no body.
-- **Servers**: `http://localhost:3000` (Local) and `https://api.example.com` (Production).
-- **Tags**: `System`, `Auth`, `Account`, `Antibot`, `ApiKeys`, `Audit`, `Locales`, `Notes`, `Observability`, `Users` and `Webhooks`. All except `System` carry `x-family: Core`.
-- **System paths** (all `security: []`):
-  - `GET /` (`getHealth`) is a public ping for the client's API-down banner and returns `HealthPing`.
-  - `GET /config` (`getConfig`) is the pre-session public configuration (`Config`). It is cached with `public, max-age=60`, has the `x-cache: "max-age: 60"` extension, and can return `304`.
-  - `GET /livez` (`getLivez`) is liveness. It has an empty body and does no I/O.
-  - `GET /readyz` (`getReadyz`) is readiness. It returns 200 when booted, not draining and able to reach the database. It returns 503 otherwise, marked `x-not-problem: true`.
-- **Reusable components** (referenced via `$ref`): headers (`RequestId`, `CacheControl`, `ContentLanguage`, `Vary`, `RateLimit-Policy`, `RateLimit`, `EntityTag`), responses (`TooManyRequests`, `InternalError`, `ServiceUnavailable`, `NotModified`) and schemas (`HealthPing`, `Config`).
+- **`info.description`** holds the API-wide conventions, which are not repeated per operation:
+  - **Language:** every endpoint honours `Accept-Language`. One language is picked per request from the languages enabled in `GET /locales`. The language affects user-facing copy and translated fields such as `errors[].message`, `title` and `description`. It never changes the response shape, the status code or `errors[].code`. Missing wording falls back to the default language, one message at a time.
+  - **Language headers:** `Content-Language` and `Vary: Accept-Language` are set on translated answers. Reads with no language-specific words, such as `GET /config` and the `/locales` reads, set neither, so a shared cache keeps one copy. The two dictionary reads name the path's language in `Content-Language`.
+  - **Draft previews:** a caller with `readAll:Locale` whose first `Accept-Language` choice is a switched-off language gets that draft language. The answer carries `Cache-Control: private, no-store` and is never stored by the server.
+  - **Successes:** 2xx answers return the resource unwrapped. Lists are objects, either `{ items, meta }` (`meta` is `PaginationMeta`) or a named key. An empty answer is `204`. A create is `201` with a `Location` header.
+  - **Errors:** every 4xx and 5xx from the application is RFC 9457 `application/problem+json`. `type` is always `about:blank`. `instance` is `urn:uuid:` plus the request id. The `errors` extension carries the machine `code`. This includes undeclared 404 and 405 (with `Allow`). The HTTP server layer may answer some statuses itself with no body: 400, 431, 408 and 413.
+- **`servers`:** `http://localhost:3000` (Local) and `https://api.example.com` (Production).
+- **`tags`:** System, Auth, Account, Antibot, ApiKeys, Audit, Locales, Notes, Observability, PersonalTokens, Users and Webhooks. Every tag except System carries `x-family: Core`.
+- **System paths** (the only paths visible in the shown portion):
+  - `GET /` (`getHealth`): public ping, returns `HealthPing`.
+  - `GET /config` (`getConfig`): public boot configuration, returns `Config`. It sets `x-cache: "max-age: 60"`, `Cache-Control: public, max-age=60`, and can answer 304.
+  - `GET /livez` (`getLivez`): liveness, empty body, no I/O.
+  - `GET /readyz` (`getReadyz`): readiness. It returns 200 when the instance has booted, is not draining and can reach the database. Otherwise it returns 503.
+- **Shared components:** operations reference `#/components/headers/*` (`RequestId`, `CacheControl`, `ContentLanguage`, `Vary`, `RateLimit-Policy`, `RateLimit`, `EntityTag`) and `#/components/responses/*` (`TooManyRequests`, `InternalError`, `ServiceUnavailable`, `NotModified`). These headers and responses are reused across operations.
 
 ## Relationships
-- `github/workflows/ci.yml` is the only listed neighbor. This file's header says it is produced by `npm run contracts:bundle`, so CI is the likely place to check that the bundle matches its sources. The visible content does not show how CI uses it.
+- **Generation:** the header comment names its sources as a root contract file and the per-module `src/modules/*/openapi.yaml` files. Changes belong in those sources, followed by a re-bundle.
+- **Neighbors:** `docs/reference/contracts.md` is the likely reference for contract conventions, and the description also points to a responses reference for the success shape. `docs/modules/account.md` likely covers the Account tag. `contracts/authorization-keys.generated.yaml` is a generated contract sibling. `ARCHITECTURE.md`, `CLAUDE.md` and `README.md` are likely general project documentation. The visible content does not show how any of these interact with this file.
 
 ## Notes
-- Edit the sources and re-run `npm run contracts:bundle`. Direct edits will be overwritten.
-- The `Accept-Language` header is deliberately not declared on individual operations. The `info.description` is its contract, and clients are expected to set it once in an interceptor.
-- Probe-style operations (`/readyz`'s 503) are marked `x-not-problem: true`, because they are non-problem-details answers. The description says the non-JSON answers (probes, the Prometheus text, `security.txt`) are named on their own operations.
-- `/readyz` is for load balancers. `/livez` is for container HEALTHCHECK, so a database outage does not restart healthy containers.
-- The file is very large (about 476k characters). Search it by `operationId` or path instead of reading it whole.
+- The file is large (about 500K characters). Operations reuse shared header and response components instead of inlining them.
+- `Accept-Language` is deliberately not declared as a parameter on any operation. Clients are expected to set it once in an interceptor. The `info.description` paragraph is that header's contract.
+- `/livez` is for container HEALTHCHECK and `/readyz` is for load balancers. The `/readyz` description warns against using `/readyz` as a container HEALTHCHECK, since a database blip would restart healthy containers.
+- Public operations declare `security: []`.

@@ -1,28 +1,29 @@
 ---
 source: src/modules/observability/tests/audit-log-view.spec.ts
-generated_at: 2026-12-19T06:21:18.598446+00:00
+source_sha256: fa7670ca00eccb4baf041459e86fdffe574c61e956464ac1bad7db3ce0716880
+context_sha256: 7c32ac69c8b8882d9577a56fb10d8abd93cfd4a1ae8573b1e0378d2ee974857e
+generated_at: 2026-12-24T23:42:19.734971+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/tests/audit-log-view.spec.ts
 
 ## Purpose
-Vitest spec for the `AuditLog.vue` page. It checks one thing: the page reads `target` from its own query string and passes it directly to `AdminAuditTab`. This means a "History" link (from `UserTarget.vue`) and the plain `/audit` nav entry both land on the same page, scoped correctly. `AdminAuditTab` is stubbed here, and its own fetching is tested in `admin-audit-tab.spec.ts`.
+Vitest spec for the `AuditLog.vue` page. It checks one behavior: the page reads `target` from its own query string and passes it directly to `AdminAuditTab`. A "History" link (from `UserTarget.vue`) and the plain `/audit` nav entry therefore both land on the same page, scoped correctly. `AdminAuditTab` is stubbed, because its fetching is covered by `admin-audit-tab.spec.ts`.
 
 ## Key elements
-- `router`: a memory-history router with a `/:locale` parent route (`RouterView`). Its children come from `collectModuleRoutes(enabledModules)`, so the real module routes are used.
-- `mountAuditLog()`: mounts `AuditLog` with the router, Vuetify and i18n plugins. `AdminAuditTab` is stubbed with `true`.
+- `router`: a memory-history `vue-router` instance. It has a `/:locale` route using `RouterView`, with children from `collectModuleRoutes(enabledModules)`, so the module routes are the real ones.
+- `mountAuditLog()`: mounts `AuditLog` with the router, Vuetify and i18n plugins, and `AdminAuditTab` stubbed.
 - `beforeEach`: calls `loadLocale('en')`.
-- Test "with no target query param": navigates to `/en/audit`. It expects `AdminAuditTab` to get `endpoint === 'tenant'` and the `target` prop to satisfy `toBeUndefined()`, which means the site's whole trail.
-- Test "with a target query param": navigates to `/en/audit?target=o1`. It expects `AdminAuditTab`'s `target` prop to be `'o1'`.
+- Test "with no target query param": after pushing `/en/audit`, `AdminAuditTab` gets `endpoint` = `'tenant'` and `target` is unset (`toBeUndefined`). This is the site's whole trail.
+- Test "with a target query param": after pushing `/en/audit?target=o1`, `AdminAuditTab` gets `target` = `'o1'`. This is a single record's history.
 
 ## Relationships
-- `src/modules/observability/views/AuditLog.vue`: the component under test. It is imported as `../views/AuditLog.vue` and mounted by `mountAuditLog()`.
-- `src/modules/observability/components/AdminAuditTab.vue`: stubbed in the mount and used with `getComponent` to inspect the props `AuditLog` passes to it.
-- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called at module load, before the router is built. This registers the modules with the core.
-- It also uses the app's real `i18n`/`loadLocale`, the `vuetify` plugin, `collectModuleRoutes` from the kernel registry, and `enabledModules`.
+- `AuditLog.vue` (`../views/AuditLog.vue`): the component under test. It is not a listed graph neighbor of this spec.
+- `src/modules/observability/components/AdminAuditTab.vue`: the child component. It is stubbed, and the test finds it with `getComponent` to assert its props.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` runs at import time, before the router is built, so the module registry is wired into core.
+- Other imports: `@/i18n`, `@/ui/vuetify`, `@/kernel/registry` (`collectModuleRoutes`) and `@/modules` (`enabledModules`).
 
 ## Notes
-- Because `wireModulesIntoCore()` runs at import time and the routes come from `enabledModules`, the tests depend on the observability module being enabled and its audit route being registered under `/:locale`.
-- Both tests return the `router.push` promise, so the route is resolved before mounting.
-- Tests share a single module-level router, so the route state persists between tests.
+- The tests are asynchronous. Each one returns the `router.push(...)` promise and mounts only after navigation resolves, so the route query is set before `AuditLog` reads it.
+- Only the props passed to the stub are asserted. Rendering and data fetching are not tested here.

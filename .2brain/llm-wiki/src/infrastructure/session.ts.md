@@ -1,52 +1,48 @@
 ---
 source: src/infrastructure/session.ts
 source_sha256: 276237b4a0c5ddfff78a6b398a8c99353e2e24336659b18fb82c444b8ff9487a
-context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
-generated_at: 2026-12-19T06:09:24.477863+00:00
+context_sha256: 96796b21dfb2efa9cbf76092c1647e1ea8b42903b13fd469d758a8928232b6ff
+generated_at: 2026-12-24T23:30:44.665851+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/session.ts
 
 ## Purpose
-Pinia store for the viewer that gates the app. It holds a minimal projection of who is signed in and the two CASL abilities (tenant and platform) that screens are gated on. It also defines the `SessionCredential` contract a module implements to prove a session. The proof itself (token, cookie, refresh, idle, sign-out) lives in that module, not here. With no credential registered, the app is a guest everywhere.
+Pinia store that gates the app. It holds a minimal projection of the signed-in viewer and the two CASL abilities (tenant and platform) that screens are gated on. It does not decide what proves a session. A module declares that as its `session` credential, which is registered here. With no credential registered, the app is a guest everywhere.
 
 ## Key elements
-- **`SessionCredential`** (interface): what a sign-in module declares as `AppModule.session`.
+- **`SessionCredential`** (interface): what a sign-in-owning module declares as `AppModule.session`.
   - `authorize(headers)` puts the credential on outgoing request headers.
   - `hasSession()` reports whether a session is held.
   - `restore()` rehydrates the session and loads its owner. The route guard calls it on every navigation, so it must be cheap once the session is known.
-  - `onUnauthorized(error, body)` handles a 401 or a possibly rules-changed 403 by refreshing and replaying, ending the session, or rejecting.
+  - `onUnauthorized(error, body)` handles 401s, and 403s that may mean the rules changed.
   - `noteActivity()` records that this tab made a request the server counts as the person acting.
-  - `persistLocale?(locale)` is optional and never rejects.
-- **`registerSessionCredential(credential?)`**: stores the one credential in a module-level `shallowRef`. The composition root calls it once at boot, before the interceptors are installed.
-- **`sessionCredential()`**: returns the registered credential, if any.
-- **`PackedAbilities`** (interface): the shape of an abilities answer. It has packed `tenant` and `platform` rule lists, `grantableRoles` and `secondFactorRequired`.
-- **`unpackAbilityRules`** (internal): unpacks packed rules into CASL rule objects. It is a single named cast to `PackRule<...>`, because OpenAPI cannot express CASL's rule tuple.
-- **`SessionViewer`** (interface): the minimal projection `{ id, email, role?, imageUrl?, thumbnailUrl?, verified? }`.
-- **Re-exported types**: `ActionOn`, `PermissionAction` and `PermissionSubject`, from `@api/permission-vocabulary`.
-- **`useSessionStore`** (Pinia setup store, id `session`):
-  - `viewer` is a ref of the signed-in visitor.
-  - `hasSession` is computed from the registered credential and is `false` when none is registered.
-  - `isAuth` is `hasSession && Boolean(viewer)`.
-  - `expiredSignal` is bumped only when the session dies on its own, never on explicit sign-out. A layout component watches it to show a toast and redirect to login.
-  - `abilitiesSignal` is bumped when new rules land on a live session. A layout component watches it to re-check the current page.
-  - `tenantAbility` and `platformAbility` are `shallowRef` CASL `MongoAbility` instances, starting empty.
-  - The store also holds the grantable tenant roles from the `abilities` answer. The rest of the file is not visible here.
+  - `persistLocale?(locale)` is optional and saves the visitor's language on their account.
+- **`registerSessionCredential(credential?)`**: sets the single credential, held in a module-level `shallowRef`. The composition root calls it once at boot, before the interceptors are installed. Specs register their own.
+- **`sessionCredential()`**: returns the registered credential, or `undefined`.
+- **`PackedAbilities`** (interface): the shape of an abilities answer. It has `tenant` and `platform` packed-rule lists, `grantableRoles`, and `secondFactorRequired`.
+- **`SessionViewer`** (interface): `{ id, email, role?, imageUrl?, thumbnailUrl?, verified? }`. It is deliberately smaller than the domain `User` in `src/modules/account`.
+- **`PermissionAction`, `PermissionSubject`, `ActionOn`**: types re-exported from `@api/permission-vocabulary`.
+- **`useSessionStore`** (Pinia setup store, id `session`). The visible state is:
+  - `viewer`: the current `SessionViewer`, or unset.
+  - `hasSession`: computed from the registered credential's `hasSession()`. It is `false` when none is registered.
+  - `isAuth`: `hasSession && Boolean(viewer)`.
+  - `expiredSignal`: a counter bumped only when the session dies on its own, not on explicit sign-out.
+  - `abilitiesSignal`: a counter bumped when the credential lands new rules on a live session.
+  - `tenantAbility` and `platformAbility`: `shallowRef`s holding CASL `MongoAbility` objects, each starting empty.
+  - The store continues beyond the visible portion of the file.
+- **`unpackAbilityRules`** (internal): casts the loose `unknown[][]` packed rules to CASL's `PackRule` tuple and runs `unpackRules` on them.
 
 ## Relationships
-No dependency-graph neighbors are listed. From its imports and comments:
-- It imports CASL (`@casl/ability`, `@casl/ability/extra`), Vue, Pinia, and the Axios error type.
-- It imports the permission vocabulary types from `@api/permission-vocabulary`.
-- Per its comments, request interceptors and the step-up flow call the registered credential, and the route guard calls `restore()`.
-- Per its comments, route guards read `role`, and `AppVerificationBanner` reads `verified` from the viewer.
-- Per its comments, the domain `User` lives in `src/modules/account`. This file holds only the minimal projection.
+- **`docs/reference/src-infrastructure.md`**: the reference page for this infrastructure layer.
 
 ## Notes
-- `isAuth` requires both a session and a viewer. A restored but not yet identified session must not read as authenticated.
-- The abilities only decide what to render. The server re-evaluates every request. An empty ability, before the fetch lands or after it fails, is the least-privileged answer.
-- Abilities use `shallowRef` because Vue's deep proxy breaks CASL's frozen rules array. Abilities are replaced wholesale, never mutated.
-- The credential type lives here, not in the kernel, because interceptors and step-up are infrastructure and may not import the kernel.
-- `manage` is deliberately absent from `PermissionAction`. Asking for it always answers no.
+- `isAuth` needs both a session and a viewer. A restored but not yet identified session must not read as authenticated.
+- Abilities decide only what to render. The server re-evaluates every request. An empty ability, before the fetch lands or after it fails, is the least-privileged answer.
+- The abilities are `shallowRef`s because Vue's deep proxy breaks on CASL's frozen rules array. They are replaced wholesale, never mutated.
+- `manage` is deliberately absent from `PermissionAction`. No key declares it, so asking for it always answers no.
 - `verified` is optional so test doubles need not set it. A missing value reads as unverified, which is the fail-safe direction.
-- See `docs/understand/security.md` and `docs/understand/layers.md`.
+- `role` is absent for plain customers. `customer` and `unverified` are computed server-side.
+- `SessionCredential` is declared here rather than in the kernel because interceptors and step-up are infrastructure, which may not import the kernel.
+- For background, see `docs/understand/security.md` and `docs/understand/layers.md`.

@@ -1,30 +1,27 @@
 ---
 source: tests/unit/kernel/record-routes.spec.ts
-generated_at: 2026-12-19T06:42:34.219358+00:00
+source_sha256: 24711a4374343b008e029bff7f161fc357b55b00e2e4d5e64f640ac07c476a9b
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-24T23:58:16.046460+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/kernel/record-routes.spec.ts
 
 ## Purpose
-Vitest unit tests for the audit-target and event-target registries in `src/kernel/record-routes.ts`. They check that each registry answers only for types or families that were registered, and that installing a new list replaces the previous one instead of adding to it.
+Unit tests for the audit-target and event-target registries in the kernel module imported as `@/kernel/record-routes.ts`. They check that each registry answers only for types or families that were registered, including never matching prototype property names, and that installing a new list replaces the previous one instead of merging with it.
 
 ## Key elements
-- **`describe('the audit-target registry')`**
-  - Registers `{ order: 'OrderTarget' }`. It expects `auditTargetRouteOf('order')` to return `'OrderTarget'`.
-  - It uses `toBeUndefined` for an unregistered type (`'api_key'`) and for a prototype name (`'toString'`).
-  - A second test registers `{}` after an earlier registration and expects `'order'` to resolve to nothing (`toBeUndefined`).
-- **`describe('the event-target registry')`**
-  - Registers `{ user: 'UserTarget', 'user.erased': false }`. It expects `user.registered` to resolve to `'UserTarget'` through its family.
-  - It expects `user.erased` to be `toBeUndefined`, so an exact event name wins over its family and `false` opts that event out.
-  - An undeclared family (`unknown.thing`) and a prototype-named family (`constructor.x`) both resolve to nothing.
-  - Re-registering with `{}` clears the earlier `user` family route.
-- **Functions under test:** `registerAuditTargets`, `auditTargetRouteOf`, `registerEventTargets` and `eventTargetRouteOf`, all imported from the module `src/kernel/record-routes.ts` (aliased as `@/kernel/record-routes.ts` in the import).
+- **`registerAuditTargets` / `auditTargetRouteOf`**: Tests that `registerAuditTargets({ order: 'OrderTarget' })` makes `auditTargetRouteOf('order')` return `'OrderTarget'`. An unregistered type (`'api_key'`) and a prototype name (`'toString'`) give an undefined result (asserted with `toBeUndefined`). A second call with `{}` clears the earlier registration.
+- **`registerEventTargets` / `eventTargetRouteOf`**: Tests three behaviors:
+  - Lookup is by family, so `'user.registered'` resolves to the `user` entry (`'UserTarget'`).
+  - An exact event name overrides its family. `'user.erased': false` makes `eventTargetRouteOf('user.erased')` give an undefined result, even though the `user` family is registered.
+  - An undeclared family (`'unknown.thing'`) and a prototype name (`'constructor.x'`) give an undefined result. A re-install with `{}` clears the earlier registration.
 
 ## Relationships
-The graph lists no neighbors. The file imports only `vitest` and the record-routes module under test, and it exercises that module's public API directly.
+This file has no graph neighbors. It imports the four functions under test from `@/kernel/record-routes.ts` (a path alias) and from `vitest`.
 
 ## Notes
-- Each test calls its `register*` function itself and relies on that for setup. There is no reset hook, so the replace-on-reinstall behavior is what isolates the tests from one another.
-- Event names are looked up by family, which appears to be the part before the first `.`, as in `user.registered` mapping to `user`.
-- Every lookup is checked against prototype names (`toString`, `constructor`) to confirm that inherited object properties are never returned as routes.
+- The tests share module-level registry state and have no reset hooks. Each test installs its own list first, and the "replaces" tests install `{}` last, so the registries are left empty after each test.
+- The prototype-name cases (`toString`, `constructor.x`) guard against lookups that fall through to `Object.prototype`.
+- In the event registry, `false` as a value means "no target" for that exact name. The tests don't show what other value types are allowed.

@@ -1,30 +1,29 @@
 ---
 source: tests/unit/app/guards/locale-choice-bundled-failure.spec.ts
-generated_at: 2026-12-19T06:33:20.712882+00:00
+source_sha256: 2ce4456e1c4014c32396b56269303ca8d3940f3b021aa617c9b7e2aa2d892b82
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-24T23:50:01.299244+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/guards/locale-choice-bundled-failure.spec.ts
 
 ## Purpose
-A Vitest unit test that checks how `fetchLanguageApi` behaves when a language the build bundles fails to load. Such a failure is treated as a fault, unlike a language the build ships no file for. The function must still resolve, because its callers have no `.catch`. It must also report the failure through the logger.
+A Vitest unit test that checks how `fetchLanguageApi` behaves when a language file the build bundles fails to load. Such a failure is treated as a fault, unlike a language the build ships no file for. The function must still resolve, because callers have no `.catch`, and it must report the problem through the logger.
 
 ## Key elements
-- **`vi.mock('@/infrastructure/locale-overrides.ts')`**: replaces `withLocaleOverrides` with a stub that resolves to the locale's own messages unchanged.
-- **`vi.mock('@/locales/it.json')`**: its factory throws `Error('chunk failed')`. This simulates a corrupt or missing chunk for the bundled Italian file.
-- **`afterEach`**: calls `vi.restoreAllMocks()`.
-- **Test `warns, and resolves with an empty base`**:
-  - Spies on `logger.warn` with a no-op implementation.
-  - Dynamically imports the `locale-choice` guard module (aliased as `@/app/guards/locale-choice.ts`) and calls `fetchLanguageApi('it')`.
+- `vi.mock` of the locale-overrides module: replaces `withLocaleOverrides` with a stub that resolves to the locale's own messages unchanged.
+- `vi.mock` of the Italian locale JSON: its factory throws `Error('chunk failed')`, which simulates a corrupt or missing chunk on import.
+- `afterEach`: calls `vi.restoreAllMocks()`.
+- Test `warns, and resolves with an empty base`:
+  - Spies on `logger.warn` and silences it.
+  - Dynamically imports the `locale-choice` guard module and calls `fetchLanguageApi('it')`.
   - Expects the result to equal `['it', {}]`.
-  - Expects `logger.warn` to have been called with a string containing `'it'` and an `Error`.
+  - Expects `logger.warn` to be called with a string containing `'it'` and an `Error`.
 
 ## Relationships
-- No graph neighbors are listed. The file interacts only through module imports and mocks, all via `@/` aliases:
-  - It tests `fetchLanguageApi` from the `locale-choice` guard module.
-  - It spies on the shared `logger` utility.
-  - It mocks the locale-overrides module and the bundled Italian locale file.
+This file is a standalone test with no dependency-graph neighbors. It imports `fetchLanguageApi` from the `locale-choice` guard module and `logger` from the logger utility. It mocks the locale-overrides module and the Italian locale JSON, all through `@/` path aliases.
 
 ## Notes
-- The module under test is imported dynamically inside the test, after the mocks are declared. The throwing Italian locale mock is therefore in place when the module loads.
-- The failure path logs a warning instead of rejecting. The empty `{}` base is the fallback.
+- The `locale-choice` module is imported dynamically inside the test, after the mocks are registered, so the failing Italian locale mock is in place when the module loads.
+- The result shape `['it', {}]` is a tuple of locale code and an empty messages object.

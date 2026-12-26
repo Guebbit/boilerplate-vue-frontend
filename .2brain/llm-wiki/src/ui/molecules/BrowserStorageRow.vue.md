@@ -1,33 +1,36 @@
 ---
 source: src/ui/molecules/BrowserStorageRow.vue
-generated_at: 2026-12-19T06:24:39.664057+00:00
+source_sha256: 123c5a2781c2a251e2d548945cee5a6cdd61b555e279268a634f4cdf015219c7
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-24T23:44:06.798524+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/molecules/BrowserStorageRow.vue
 
 ## Purpose
-Renders a single `<tr>` of the privacy page's cookies-and-storage table. Each row shows the item's name followed by its kind, setter, party, purpose, lifetime and necessity, with every cell text coming from a translation key under `browser-storage`. The table's owner and each module that fills it use this same row component, so the cells stay consistent.
+A Vue single-file component that renders one `<tr>` of the privacy page's cookies-and-storage table. The table's owner and each module that fills it use this same row component, so the cells stay consistent. Every cell's text comes from a translation key under `browser-storage`.
 
 ## Key elements
 - **Props**
-  - `item: BrowserStorageItem`: the cookie or storage key the row describes.
-  - `lifetime?: string`: optional text for the lifetime cell, for rows whose lifetime the deployment states at runtime. If absent, the row's own `browser-storage.rows.<id>.lifetime` translation is used.
-- **Default slot**: rendered inside the `<th scope="row">`, after the name.
-- **Name cell**: `<th scope="row">` with `<code>{{ BROWSER_STORAGE_NAME[item.id] }}</code>`.
-- **Data cells** (`<td>`, via `useI18n().t`):
-  - kind: `browser-storage.kind.<item.kind>`
-  - setter: `browser-storage.setter.<item.setter>`
-  - party: `browser-storage.party.<item.party>`
-  - purpose: `browser-storage.rows.<item.id>.purpose`
-  - lifetime: the `lifetime` prop, else `browser-storage.rows.<item.id>.lifetime`
-  - necessity: `browser-storage.necessity.<item.necessity>`
-- **Test hook**: the `<tr>` has `data-test="storage-row-<item.id>"`.
+  - `item: BrowserStorageItem` is the cookie or storage key the row describes.
+  - `lifetime?: string` overrides the lifetime cell for rows whose lifetime the deployment states at runtime. When it is absent, the row's own `browser-storage.rows.<id>.lifetime` translation is used.
+- **`t`** comes from `useI18n()` and translates every cell.
+- **Template**
+  - The `<tr>` carries `data-test="storage-row-<item.id>"`.
+  - The first cell is `<th scope="row">`. It holds `<code>` with `BROWSER_STORAGE_NAME[item.id]` and a default `<slot />`.
+  - The remaining cells are `<td>`s, in order:
+    - kind: `browser-storage.kind.<kind>`
+    - setter: `browser-storage.setter.<setter>`
+    - party: `browser-storage.party.<party>`
+    - purpose: `browser-storage.rows.<id>.purpose`
+    - lifetime: the `lifetime` prop, or `browser-storage.rows.<id>.lifetime`
+    - necessity: `browser-storage.necessity.<necessity>`
 
 ## Relationships
-- The file has no graph neighbors. It imports `vue-i18n` for all cell text, plus `BROWSER_STORAGE_NAME` and the `BrowserStorageItem` type from `@/infrastructure/browser-storage.ts`. These are plain imports, not graph neighbors. The name map supplies the displayed name, and the item supplies the ids and enum values that build the translation keys.
-- Its doc comment says the table's owner and the modules that fill the table render it.
+- It has no graph neighbors. It doesn't import its parent table or any of the modules that fill it. Its doc comment says they render it.
+- Its only dependencies are `vue-i18n`, which supplies the translations for all cell text, and an external module that supplies the `BROWSER_STORAGE_NAME` map and the `BrowserStorageItem` type.
 
 ## Notes
-- The component outputs a bare `<tr>`, so it must be placed inside a `<table>`, normally within a `<tbody>`.
-- Every `item.id`, `kind`, `setter`, `party` and `necessity` value needs a matching translation key under `browser-storage`. Otherwise the cell shows vue-i18n's missing-key fallback.
+- The default slot sits inside the name `<th>`, after the `<code>` name, so callers can add extra content there.
+- The translation keys are built dynamically from item fields. Each new `id`, `kind`, `setter`, `party` or `necessity` value therefore needs matching entries under `browser-storage` in the locale files.

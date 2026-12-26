@@ -1,44 +1,52 @@
 ---
 source: src/modules/observability/tests/admin-audit-tab.spec.ts
-source_sha256: e4c5fd1806b9d2ee6ac495369dcd85209cac485750db53be40d802d96ec32a01
+source_sha256: 2c2f5217e32684d68ab424248b319619622cc00ce8f4157ff91a17d1c0ab98e2
 context_sha256: 698f1b9e47bce72b2eb636efc6cdf45c77cab5fb7d5c0f0810d76cc90126cc5a
-generated_at: 2026-12-14T11:04:50.862774+00:00
+generated_at: 2026-12-24T23:42:09.651164+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/tests/admin-audit-tab.spec.ts
 
 ## Purpose
-Vitest spec for `AdminAuditTab.vue`, the self-fetching audit-trail tab. It covers what `use-audit-trail.spec.ts` does not: mounting fires the initial load, the `target` prop reaches the request, and the filter form's search re-fetches through the same `endpoint`. It also covers the target column and correlation ids rendering.
+Vitest spec for `AdminAuditTab.vue`, the self-fetching audit-trail tab. It covers what `use-audit-trail.spec.ts` does not. That means the initial load on mount, the `target` prop reaching the request, and the filter form re-fetching through the same `endpoint`. It also covers the target and flag filters and the target column, and the file goes on to test correlation ids.
 
 ## Key elements
-- `wireModulesIntoCore()`: called at top level to wire modules into the core before the tests run.
-- `vi.mock('@api', ...)`: a partial mock. It keeps the real exports (the component also reads the `ListAuditEntriesOutcome` object at runtime) and replaces `listObservabilityAuditEntries` and `listAuditEntries`. Both resolve `EMPTY_PAGE` by default, built with `contractResponse` against the generated response schemas.
-- `router`: a memory-history router with the real module routes (`collectModuleRoutes(enabledModules)`) under `/:locale`, so target links resolve to real pages.
-- `mountTab({ endpoint, target? })`: creates and activates a fresh Pinia, since the copy buttons toast through the notifications store. It then mounts `AdminAuditTab` with the vuetify, i18n, pinia and router plugins.
-- `SAMPLE_FLAG` (`'sampleFlag'`): a flag no module owns. It is registered through `registerAuditFlags` and given the English label "Sample flag" under `audit-flag`.
-- `beforeEach`: clears mocks, registers the sample flag, pushes `/en/audit` (the tab writes its state into the route query), loads the `en` locale and merges the flag label.
-- `chooseFlag(wrapper)`: finds the `VSelect` labelled "Flag" and emits `update:modelValue` with the sample flag via `emitOn`, because Vuetify's select has no native control to drive.
-- `rowOn(...)` and `mountWith(items)`: build an audit row (optionally with target type/id and `actorCredentialId`) and mount the tenant trail with a one-shot `contractBody` response.
-- Test groups:
-  - **endpoint selection**: `platform` calls `listObservabilityAuditEntries` and `tenant` calls `listAuditEntries`, each once on mount. The tenant request starts with the given `target`. On the platform trail, `target` is ignored and neither the target nor the flag filter is shown.
-  - **the filter form**: submitting a search re-fetches with `actor` and `page: 1`.
-  - **the target and flag filters (tenant trail)**:
-    - The pre-filled target can be edited and then searched.
-    - A chosen flag is sent with the request.
+- `wireModulesIntoCore()`: called at module load, before anything else runs.
+- `vi.mock('@api', …)`: a partial mock. It keeps the real exports, because the component also reads the contract's `ListAuditEntriesOutcome` at runtime. It replaces `listObservabilityAuditEntries` and `listAuditEntries` with `vi.fn` stubs that resolve an empty page (`EMPTY_PAGE`) wrapped by `contractResponse(...)`.
+- `router`: a memory-history router mounting the real module routes (`collectModuleRoutes(enabledModules)`) under `/:locale`. Target links can therefore resolve to real pages.
+- `mountTab({ endpoint, target? })`: creates and activates a fresh Pinia. The copy buttons toast through the notifications store, so it needs one. It mounts `AdminAuditTab` with the vuetify, i18n, pinia and router plugins.
+- `SAMPLE_FLAG` (`'sampleFlag'`): a flag that no module owns. It shows the tab works for any declared flag.
+- `beforeEach`: clears mocks, calls `registerAuditFlags([SAMPLE_FLAG])`, and pushes `/en/audit`. The tab writes its state to the route query, so a real current route is required. It then loads the `en` locale and merges the `audit-flag` label for the sample flag.
+- `chooseFlag(wrapper)`: finds the `VSelect` whose label is "Flag" and sets its model with `emitOn(select, 'update:modelValue', …)`. Vuetify's select has no native control to drive.
+- `rowOn(targetType?, targetId?, actorCredentialId?)`: builds one audit row fixture.
+- `mountWith(items)`: queues one `listAuditEntries` response built with `contractBody(schemas.ListAuditEntriesResponse, …)`, then mounts the tenant tab.
+- Test groups visible:
+  - **endpoint selection**
+    - `platform` calls `listObservabilityAuditEntries` and `tenant` calls `listAuditEntries`, each on mount.
+    - A `target` is passed to the tenant request.
+    - The platform trail ignores `target` and renders neither `filter-target` nor `filter-flag`.
+  - **the filter form**: submitting the search re-fetches with `actor` and `page: 1`.
+  - **target and flag filters (tenant)**
+    - The pre-filled target is editable and is then searched on.
+    - A chosen flag is sent.
     - Reset clears both target and flag.
-    - The flag select only appears when a module declared a flag.
-    - A flag named in the URL (`audit-flag`) is sent only if a module declared it. Other URL params such as `audit-actor` still apply.
-  - **the target column**: a record with a page renders `type shortId` as a link (e.g. `user e46df72f` → `/en/users/<id>`). A type with no page renders a plain `SPAN`. A row with no target renders no `audit-target` cell.
-  - **the correlation ids**: begins at the end of the visible content and is not described here.
+    - The flag select appears only when a module declared a flag.
+    - A flag named in the `audit-flag` query param is sent only if declared.
+    - An undeclared flag is dropped, while `audit-actor` is still honoured.
+  - **the target column**
+    - A `user` target renders as `user e46df72f`, an `<a>` linking to `/en/users/<id>`.
+    - A target type with no page, such as `api_key`, renders as a `<span>`.
+    - A row with no target renders no `audit-target` cell.
+  - **the correlation ids**: begins at the end of the visible content.
 
 ## Relationships
-- `src/modules/observability/components/AdminAuditTab.vue`: the component under test, mounted for both endpoints.
+- `src/modules/observability/components/AdminAuditTab.vue`: the component under test.
 - `tests/support/unit/mounted-vm.ts`: provides `emitOn`, used to drive the Vuetify select.
-- `tests/support/unit/orval-fixture-schema.ts`: provides `contractResponse` and `contractBody`, which build mock API responses validated against the generated schemas (`@api/schemas`).
-- `tests/support/unit/wire-modules.ts`: provides `wireModulesIntoCore`, which wires modules into the core before the tests run.
+- `tests/support/unit/wire-modules.ts`: provides `wireModulesIntoCore`, which wires modules into the core before the router and `enabledModules` are used.
+- `tests/support/unit/orval-fixture-schema.ts`: provides `contractResponse` and `contractBody`. These build mock API payloads from the generated `@api/schemas` response schemas.
+- Also depends on `@/i18n`, `@/ui/vuetify`, `@/kernel/audit-flags`, `@/kernel/registry` and `@/modules`.
 
 ## Notes
-- It queries by `data-test` attributes (`filter-target`, `filter-flag`, `search-reset`, `audit-target`) plus `input[type=text]` and `form`.
-- The reset test checks that `flag` is absent by key (`not.toHaveProperty('flag')`), because `flag` is not in every build's contract.
-- Tests chain promises with `flushPromises()` rather than using `async`/`await`.
+- The flag assertions on reset and on an undeclared flag check `not.toHaveProperty('flag')` on the last call's argument. The reason given in the file is that `flag` is not in every build's contract, so it is checked by key.
+- Tests chain promises (`flushPromises().then(...)`) and return them instead of using `async`/`await`.

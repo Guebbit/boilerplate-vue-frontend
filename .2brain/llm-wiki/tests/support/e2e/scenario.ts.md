@@ -1,32 +1,35 @@
 ---
 source: tests/support/e2e/scenario.ts
-generated_at: 2026-12-19T06:30:43.022895+00:00
+source_sha256: 5120ff446ee1e5cf11843dbbad6443d0215dcf682387869a961cf9aa7e3366d9
+context_sha256: 097b8c249d3ac3f5af17b67b432e403c5cfde636d513974df9fd944e2dc9325f
+generated_at: 2026-12-24T23:47:51.824557+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/e2e/scenario.ts
 
 ## Purpose
-Gives Cypress specs access to what the running backend says it seeded: the login accounts and one row id per named guarantee (e.g. `order.paid`, `product.rich`). Specs ask for a name instead of hard-coding backend-specific ids or passwords. The description comes from one of two places. The demo profile uses `GET /__test/scenario`. The live profile uses a file written by `LIVE_RESET_COMMAND`.
+Gives Cypress specs access to what the running backend says it seeded: the login accounts and a named id for each guaranteed row. Specs ask for rows by guarantee name (e.g. `order.paid`, `product.rich`) rather than hard-coding ids, because ids are backend-private. Seeded passwords can also be overridden per deployment, so credentials are read from the backend instead of copied into this repo.
 
 ## Key elements
-- `loadScenario()` re-fetches the description and stores it on `globalThis.e2eScenario`. `cy.restore()` calls it, and so does the `before` hook.
-- `seedAccount(role)` is a synchronous lookup of a `ScenarioAccount` by `E2ERole`. It throws an `Error` listing the available accounts when the role isn't described. Under the live profile with no description, the message tells you to set `LIVE_RESET_COMMAND`.
-- `cy.subjectId(name)` is a custom command that yields the id published under a guarantee name. It throws and lists the offered names if the name is missing. It is a command rather than a function because subjects change after `cy.restore('blank')`.
-- `cy.accountOf(role)` is the command form of `seedAccount`. It reads the account when the command runs, which is after the test's reset.
-- `fetchScenario` (internal) branches on the `liveProfile` and `apiUrl` Cypress env values. Live reads the `readScenarioFile` task, and an absent file becomes an empty description. Demo makes an HTTP request.
-- `currentScenario` (internal) returns `globalThis.e2eScenario`, or an empty `{ scenario: null, accounts: {}, subjects: {} }` fallback.
-- A global `before` hook calls `loadScenario()` once per spec file.
-- `declare global` adds `e2eScenario` and the `subjectId` and `accountOf` types to `Cypress.Chainable`.
+- `loadScenario()` re-fetches the `ScenarioDescription`, stores it on `globalThis.e2eScenario`, and returns it. Used by the `before` hook and documented as being called on restore.
+- `fetchScenario()` (internal) picks the source by profile:
+  - **demo:** `GET {apiUrl}/__test/scenario`.
+  - **live:** the `readScenarioFile` Cypress task, which reads the file `LIVE_RESET_COMMAND` wrote. If no file exists, it falls back to an empty description.
+- `currentScenario()` (internal) reads `globalThis.e2eScenario`, or an empty `NOTHING_DESCRIBED` (`scenario: null`, no accounts, no subjects) if nothing is loaded.
+- `seedAccount(role)` is a synchronous lookup of a `ScenarioAccount` by `E2ERole`. It throws an `Error` listing the roles the backend does describe. If none are described, the message points at setting `LIVE_RESET_COMMAND`.
+- The `subjectId` custom command (`Chainable.subjectId(name)`) yields the id published under `name`. It throws, listing every offered name, if the backend has no such row. It is a command because subjects change after a `blank` restore mid-spec.
+- The `accountOf` custom command (`Chainable.accountOf(role)`) is the command form of `seedAccount`. It is evaluated when the command runs, which is after the test's reset.
+- `before()` hook calls `loadScenario()` once per spec file.
+- `declare global` adds the `e2eScenario` global and the `subjectId` and `accountOf` types to `Cypress.Chainable`.
 
 ## Relationships
-- It imports the types `E2ERole`, `ScenarioAccount` and `ScenarioDescription` from `tests/support/scenario-description.ts`, which defines the shared contract.
-- The spec files in the graph (`src/modules/account/tests/e2e/a11y.cy.ts`, `account.visual.cy.ts`, `keyboard.cy.ts`, `password-reset.cy.ts`, `profile.cy.ts`, `two-factor.cy.ts`, `src/modules/observability/tests/e2e/consultations.cy.ts` and `tests/e2e/specs/locale.cy.ts`) are its neighbors. They are expected to use the commands and helpers it provides. That use isn't visible in this file.
-- It sits beside `commands.ts`, `e2e.ts` and `fixtures.ts` in `tests/support/e2e/`. The file's text says `cy.restore()` calls `loadScenario`. The `readScenarioFile` task is also referenced but not defined here.
+- Imports the types `E2ERole`, `ScenarioAccount` and `ScenarioDescription` from `tests/support/scenario-description.ts`, the shared contract.
+- It is part of the support layer next to `commands.ts`, `e2e.ts` and `fixtures.ts`. The restore command is documented as calling `loadScenario()`, and the `readScenarioFile` task is supplied by the Cypress setup.
+- The account specs (`a11y`, `keyboard`, `password-reset`, `profile`, `two-factor`, and the visual spec), `consultations.cy.ts` and `locale.cy.ts` are neighbors. Those that use credentials or row ids get them through `seedAccount` and the `accountOf` and `subjectId` commands.
 
 ## Notes
-- The description is stored on `globalThis` because Cypress bundles the support file and each spec separately. A module-level variable would give each bundle its own copy, and a restore would only refresh one of them.
-- Specs should use the `cy.accountOf` command and should not import this file. Importing it registers the commands twice.
-- A mistyped subject name fails at runtime, not at type-check time, because the list of names comes from the backend.
-- A live checkout that never runs a reset has no description. This is treated as a normal state, not a failure, until something asks for an account or subject.
-- The command is named `subjectId` because Cypress reserves `subject`.
+- The description lives on `globalThis` rather than in a module variable. Cypress bundles the support file and each spec separately, so a module variable would exist once per bundle, and a restore would refresh only its own copy.
+- Specs should use the `accountOf` command and import nothing from this file. Importing it duplicates the command registrations.
+- `subjectId` is not called `subject` because Cypress reserves that name for its own chain state.
+- A mistyped subject name fails at runtime, not at `tsc`, because the list of names comes from the backend.

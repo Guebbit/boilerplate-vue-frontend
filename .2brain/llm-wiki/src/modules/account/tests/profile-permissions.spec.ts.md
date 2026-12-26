@@ -1,32 +1,35 @@
 ---
 source: src/modules/account/tests/profile-permissions.spec.ts
-source_sha256: bb378dcb29f655601f35e02ae1cb143d6b1be0d943026a4b0eaa1195a67c22c8
+source_sha256: ea9aec19c2920b7ed15ec423c4fc8b351cb283005a51214ee61fdf5a4f3db634
 context_sha256: 12a6452c6ecacccb219e3fae48e219365a3f0354734ba2a8a776696d3d3c3bd9
-generated_at: 2026-12-14T10:27:05.315640+00:00
+generated_at: 2026-12-24T23:35:35.581838+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/profile-permissions.spec.ts
 
 ## Purpose
-Vitest spec for the `ProfilePermissions` card. It checks how the card renders the permission rules the server published (held in the session store): one row per subject, worded by the owning module or falling back to the contract's raw subject name. It also checks that the installation group and the second-factor notice appear only in the right circumstances.
+Vitest spec for the `ProfilePermissions` card. The card lists the rules the server published, one row per subject. A subject its owning module worded shows in words. A subject nobody worded shows as the contract spells it. The spec also covers when the installation group and the second-factor notice appear.
 
 ## Key elements
-- `mountCard()`: mounts `ProfilePermissions` with the `vuetify` and `i18n` plugins over the current session state.
-- `beforeEach`: installs a fresh Pinia and loads the `en` locale via `loadLocale('en')`.
-- Tests under `describe('ProfilePermissions')`, driven by `useSessionStore().setAbilities(...)`:
-  - **Row per subject:** rows (`[data-test=permission-row]`, with a `data-subject` attribute) come out as `Note` → "Notes: read, edit" and `User` → "Accounts: read (your own only)". The `User` rule has a `{ userId }` condition.
-  - **Unworded subject:** `Unworded` is shown as "Unworded: read".
-  - **Platform rules absent:** `permissions-tenant` is present and `permissions-platform` is absent.
-  - **Platform rules present:** with a `platform` rule, `permissions-platform` is present.
-  - **Second factor:** with `secondFactorRequired: true`, `permissions-second-factor` contains "authenticator app".
-  - **No rules:** `profile-permissions` is not rendered at all.
+- `wireModulesIntoCore()`: called at module load so module-provided wording is registered before any mount.
+- `mountCard()`: mounts `ProfilePermissions` with the `vuetify` and `i18n` plugins over whatever the session store holds at that moment.
+- `beforeEach`: installs a fresh Pinia with `setActivePinia(createPinia())` and awaits `loadLocale('en')`.
+- Tests drive state through `useSessionStore().setAbilities(...)`, passing `tenant` rules, optional `platform` rules and `secondFactorRequired`. Rules are tuples of action, subject and an optional condition such as `{ userId: 'u1' }`.
+- Test cases:
+  - One `[data-test=permission-row]` per subject. `data-subject` carries the subject name, `dt` holds the label and `dd` holds the actions. `Note` renders as "Notes" with "read, edit". `User` renders as "Accounts" with "read (your own only)".
+  - The `Account` subject is labeled "Your account" and `write` renders as "change". With a `userId` condition the text reads "(your own only)". `PersonalToken` is labeled "Personal tokens".
+  - An unworded subject (`Unworded`) shows its raw name with the plain action ("read").
+  - `[data-test=permissions-platform]` is absent without platform rules and present with them. `[data-test=permissions-tenant]` is present when tenant rules exist.
+  - `[data-test=permissions-second-factor]` contains "authenticator app" when `secondFactorRequired` is true.
+  - With no rules, `[data-test=profile-permissions]` is not rendered.
 
 ## Relationships
-- Mounts `src/modules/account/components/ProfilePermissions.vue`, the component under test. Its `data-test` hooks are the contract for these assertions.
-- Calls `wireModulesIntoCore()` from `tests/support/unit/wire-modules.ts` once at module load. That is presumably where the module-supplied subject wording ("Notes", "Accounts") gets registered, though the helper's body isn't shown here.
+- Tests `src/modules/account/components/ProfilePermissions.vue`, the component it mounts.
+- Imports `wireModulesIntoCore` from `tests/support/unit/wire-modules.ts`. Calling it is what makes the owner-worded labels ("Notes", "Accounts", and so on) resolve.
 
 ## Notes
-- Assertions read English text, so the locale must be loaded before each test. `beforeEach` returns the `loadLocale` promise, so Vitest waits for it.
-- Rows are located by `data-test` and `data-subject` attributes rather than by CSS or text.
-- Each test seeds the session through `setAbilities`, and Pinia is recreated per test, so no state carries over.
+- The tests assert on English strings, so they depend on the `en` locale being loaded in `beforeEach`.
+- Only the `en` locale is loaded.
+- The Pinia store is recreated for each test, so session state does not leak between tests. The "no rules" test relies on this.
+- Selectors use `data-test` attributes, which are part of the component's testing contract.

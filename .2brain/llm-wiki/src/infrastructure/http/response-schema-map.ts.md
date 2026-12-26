@@ -1,45 +1,44 @@
 ---
 source: src/infrastructure/http/response-schema-map.ts
-source_sha256: 4379017419d152f61b46856fcc5a27040575106d4ffe268ba4bffb13578f3074
+source_sha256: 1d1cd276383be5889ae83eafc9c97b6432be9d336f59dfa1b1f1ba2722e0c3fa
 context_sha256: 9a1898167b2e99a0bee523a2a0c157d0afdc7f35422bc61a369a51816afb7820
-generated_at: 2026-12-14T09:58:32.265550+00:00
+generated_at: 2026-12-24T23:30:28.058016+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/http/response-schema-map.ts
 
 ## Purpose
-
-A runtime route table that maps HTTP method plus URL pattern to the Zod schema validating that endpoint's response (and, optionally, its JSON request body). It lets `orvalMutator` find the right schema without knowing which operation it serves. Rows are loaded lazily through `loadResponseSchemas`, never through a static import of `@api/schemas`. This keeps the ~350 KB Zod contract in its own chunk instead of every entry bundle.
+A route table that maps request method plus URL pattern to the Zod schema that validates the response. It can also map to a request-body schema. Rows are matched by anchored regex against the request's pathname. Both core and module rows are loaded through `loadResponseSchemas`, which uses a dynamic `import('@api/schemas')`. This keeps the ~350 KB Zod contract in its own lazy chunk instead of in every entry bundle. The method, pattern and schema name come from the generated `ROUTES` (`@api/routes`), so they are not hand-typed.
 
 ## Key elements
-
-- `ResponseSchemaRoute` – row shape: `method` (uppercase), `pattern` (anchored `RegExp` tested against the pathname), `schema` (response `zod.ZodType`), and optional `bodySchema` (request body).
-- `routesForModules(schemas, ownedBackendModules)` – returns the generated `ROUTES` whose `x-module` is in the given list, minus the names in `SESSION_AND_BOOT_SCHEMA_NAMES`. Each module's own `response-schemas.ts` calls it.
-- `loadResponseSchemas(moduleLoaders)` – the only place `@api/schemas` is dynamically imported. It builds the core rows, runs every module loader, calls `registerResponseSchemas` with the combined rows, and then sets `schemasReady`.
-- `registerResponseSchemas(rows)` – replaces the whole table (it does not append). It is mainly exported for tests.
-- `isResponseSchemaTableLoading()` – `true` until `loadResponseSchemas` has finished.
-- `resolveResponseSchema(method, url)` – returns the response schema, or `undefined` if no row matches.
-- `resolveRequestSchema(method, url)` – returns the request-body schema, or `undefined` if no row matches or the route has no body.
-- Internal helpers:
-  - `UNCLAIMED_BACKEND_MODULES` – `antibot`, `audit-logs` and `sitemap`.
-  - `SESSION_AND_BOOT_SCHEMA_NAMES` – account, session and locale schemas that must stay on the core shelf.
-  - `buildCoreRouteSchemas` – selects the rows no module claims.
-  - `resolveGeneratedSchema` – turns a generated route's schema-name strings into real schemas.
-  - `findRoute` – the lookup behind both resolvers.
+- `ResponseSchemaRoute` is the row shape. It has `method` (uppercase), `pattern` (`RegExp`), `schema` (response `zod.ZodType`) and an optional `bodySchema` (request body).
+- `routesForModules(schemas, ownedBackendModules)` returns the rows whose backend `x-module` is in the given list. It skips the names in `SESSION_AND_BOOT_SCHEMA_NAMES`.
+- `loadResponseSchemas(moduleLoaders)` is the main entry point.
+  - It dynamically imports `@api/schemas` and builds the core rows.
+  - It runs every module loader.
+  - It installs the combined rows through `registerResponseSchemas`, then sets `schemasReady`.
+- `registerResponseSchemas(rows)` replaces the table rather than appending to it. It is mainly exported for tests.
+- `isResponseSchemaTableLoading()` returns `true` until `loadResponseSchemas` has resolved.
+- `resolveResponseSchema(method, url)` returns the response schema for a request, or `undefined`.
+- `resolveRequestSchema(method, url)` returns the request-body schema from the same table and match. Only its signature start is visible in the provided content.
+- Private helpers:
+  - `resolveGeneratedSchema` turns a generated row's schema-name strings into real schemas using two casts.
+  - `buildCoreRouteSchemas` selects the core rows.
+  - `findRoute` does the lookup. A missing method is treated as GET, and the method is uppercased.
+- Core-row sets:
+  - `UNCLAIMED_BACKEND_MODULES` is `antibot`, `audit-logs`, `personal-tokens` and `sitemap`.
+  - `SESSION_AND_BOOT_SCHEMA_NAMES` lists account, abilities, refresh-token, logout-all and locale schemas. They are validated before any module is known to be enabled.
 
 ## Relationships
-
-- `src/infrastructure/http/url.ts` – `findRoute` calls `toPathname(url)` to get the pathname that patterns are matched against.
-- `src/infrastructure/http/validate.ts` – the file's own comments say `validate.ts` reads `isResponseSchemaTableLoading()` to skip its "no schema mapped" warning while the table is still loading. The same comments name `validateResponseAgainstContract` as the code that can reach this table before loading finishes.
+- `src/infrastructure/http/url.ts`: `findRoute` uses `toPathname` to turn the request URL (absolute or relative) into the pathname that patterns are tested against.
+- `src/infrastructure/http/validate.ts`: per the doc comments, `validateResponseAgainstContract` lives there. It reads `isResponseSchemaTableLoading()` to skip its "no schema mapped" warning while the table is still loading.
 
 ## Notes
-
-- Method, pattern and schema name come from `openapi.yaml` through the route-table generator. Only the lookup of the schema by name happens here, at runtime.
-- Patterns are anchored with `^…$`, so registration order does not matter. `[^/]+` cannot swallow a neighbouring literal segment.
-- The lookup fails open. An unmapped route, or any request made before loading finishes, yields `undefined`, and the caller warns in dev.
-- `infrastructure` cannot import `@/modules`, so module rows arrive by registration. The file's comments say `src/main.ts` calls `loadResponseSchemas(collectModuleResponseSchemas(enabledModules))` after mount, gated by `shouldValidateResponses()`. Code that uses `orvalMutator` outside the app must also call `loadResponseSchemas`.
-- Each module's `<module>/response-schemas.ts` contributes its rows through `routesForModules`.
-- A missing `method` is treated as `GET`.
-- `routeSchemas` is module-level mutable state. Calling `registerResponseSchemas` replaces it rather than appending.
-- `resolveGeneratedSchema` uses unchecked casts into the `schemas` namespace, so a wrong `schemaName` would yield `undefined` at runtime rather than a type error.
+- `infrastructure` cannot import `@/modules`, so module rows arrive by registration rather than import. Anything that uses `orvalMutator` outside the app must call `loadResponseSchemas` too, or it runs without validation.
+- Until the load resolves, the table is empty. Lookups return `undefined` ("fail open"), and a missing row is treated as a maintenance gap, not a failure. The caller warns in dev.
+- Every pattern is anchored with `^…$`, so registration order does not matter, and `[^/]+` segments cannot swallow adjacent literal segments.
+- `orders` also claims backend `invoicing`, and `account` also claims backend `addresses`.
+- The file's header comment says the method, pattern and schema name are generated from `openapi.yaml`. It names `scripts/contracts/generate-route-table.ts` and `npm run gen:api` as the generator.
+- `loadResponseSchemas` is called from `src/main.ts` after mount, gated behind `shouldValidateResponses()`. Each module contributes rows from its own `response-schemas.ts` through `routesForModules`.
+- The Zod schema is looked up by a generated string key. Because not every export of the schemas namespace is a schema, the lookup relies on casts. The compiler does not check that the key exists.

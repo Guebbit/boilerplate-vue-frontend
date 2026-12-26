@@ -1,47 +1,46 @@
 ---
 source: tests/unit/infrastructure/locale-overrides.spec.ts
-source_sha256: 5d9630555f9424dd55e50ffc31f34b3793f56cab23c3d3b148885990f93507b4
+source_sha256: 03d6c81235f73745cdf0f2bfa06fcbb8907551ca5a243f0e5c1fc25d26b20abb
 context_sha256: b5f420f09d02d16a91ef667cd82b2b47107db8ad216d49fb841f0d65908ecf36
-generated_at: 2026-12-19T06:39:20.865958+00:00
+generated_at: 2026-12-24T23:55:20.519648+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/locale-overrides.spec.ts
 
 ## Purpose
-Vitest unit tests for `src/infrastructure/locale-overrides.ts`, the runtime locale discovery and override tier. The tests defend two properties. First, none of this may be load-bearing: the bundled `src/locales/*.json` is the floor, so every function must resolve (never reject) and the app must work when all of them return nothing. Second, overrides win per key and the merge is deep, so one edited string can't wipe its siblings. The file is tagged `// requires-module: locales`.
+Vitest unit tests for `src/infrastructure/locale-overrides.ts`, which handles runtime locale discovery and an override tier on top of the bundled `src/locales/*.json`. The tests defend one property: none of this may be load-bearing. Every function must resolve and never reject, and the app must work when they all return nothing. The file also defends the merge rule that overrides win per key and the merge is deep. A shallow merge would let one edited string delete its siblings.
 
 ## Key elements
-- **`getLocalesMock` / `getLocaleMessagesMock`**: untyped `vi.fn()` stubs for the network boundary: the locale list call and the per-locale messages call.
-- **Dynamic imports** (after the mocks are set up): `fetchRemoteLocales`, `fetchLocaleOverrides`, `mergeRemoteLocales`, `isDraftLanguage`, `withLocaleOverrides`, `refreshRunningLocale` and `registerLocaleOverrides` from `src/infrastructure/locale-overrides.ts` (imported via the `@/` alias). It also imports `i18n` and `supportedLanguages` from `@/i18n`, and `logger` from `src/infrastructure/utils/logger.ts` (also via the alias).
-- **`capability(tag, apps, {active, source})`**: builds a `GET /locales` capability row. The default `apps` is `['demo-be', 'demo-fe']`, and the default state is `active: true, source: 'both'`.
-- **`manifest(withDraft)`**: builds a `ListLocalesResponse` containing `en`, plus the draft language `es` when `withDraft` is true.
-- **`registerFakeSource()`**: calls `registerLocaleOverrides` with a fake source. `listLocales(timeoutMs)` forwards to `getLocalesMock({ timeout })`. `getLocaleMessages(locale, app)` forwards to `getLocaleMessagesMock` and unwraps `.messages`.
-- **`answeredWith(status)`**: builds the rejection shape `{ status, errors: [] }` for API errors.
-- **`beforeEach` / `afterEach`**: `beforeEach` clears the mocks, spies on `logger.warn` (as `warned`), registers the fake source, snapshots `supportedLanguages`, and defaults the mocks to `en`+`it` and `{ greeting: 'Ciao' }`. `afterEach` restores `supportedLanguages` from the snapshot.
-- **`describe('fetchRemoteLocales')`** checks that it:
-  - returns the reported tags
-  - keeps a language that is downloadable-only, answerable-only, or both
-  - omits a deployed language the deployment switched off (`active: false`, `source: 'static'`)
-  - keeps a switched-off language when `source` is `both`, since staff can preview a draft
-  - drops a language with no apps
-  - returns `[]` and warns on every failure
-  - stays silent on a 404
-  - passes a boot-specific timeout of at most 2000 ms
-  - returns `[]` when the endpoint is unimplemented (the mock resolves `undefined`)
-- **`describe('with no registered source')`**: after `registerLocaleOverrides(undefined)`, `fetchRemoteLocales` returns `[]` and `fetchLocaleOverrides` returns `{}`. Neither calls the API.
-- **`describe('fetchLocaleOverrides')`**: checks that it:
-  - returns the edited messages and requests them with `app: 'demo-fe'`
-  - resolves `{}` and warns (with the locale tag and the error) on failure
-  - stays quiet on a 404
-
-The visible portion of the file ends partway through the `fetchLocaleOverrides` tests. The other imported functions (`mergeRemoteLocales`, `isDraftLanguage`, `withLocaleOverrides`, `refreshRunningLocale`) and the `manifest` and `i18n` helpers are imported or defined here, but this excerpt doesn't show them being exercised.
+- **`getLocalesMock` / `getLocaleMessagesMock`**: untyped `vi.fn()` stubs for the `GET /locales` and locale-messages API calls. The looseness is deliberate, because they return partial fixtures.
+- **Dynamic imports** (after the mocks are set up) of `fetchRemoteLocales`, `fetchLocaleOverrides`, `mergeRemoteLocales`, `isDraftLanguage`, `withLocaleOverrides`, `refreshRunningLocale` and `registerLocaleOverrides` from `src/infrastructure/locale-overrides.ts`. Also imports `i18n` and `supportedLanguages` from `@/i18n`, and `logger` from `src/infrastructure/utils/logger.ts`.
+- **`capability(tag, apps, {active, source})`**: builds a capability row as `GET /locales` publishes it. It defaults to apps `demo-be` and `demo-fe`, `active: true` and `source: 'both'`.
+- **`manifest(withDraft)`**: builds a list-locales response with `en`, plus the draft language `es` if `withDraft` is true.
+- **`registerFakeSource()`**: calls `registerLocaleOverrides` with a fake source that answers from the mocks. `listLocales` passes `{ timeout }`, and `getLocaleMessages` passes `{ app }` and unwraps `.messages`.
+- **`answeredWith(status)`**: builds a rejection shaped `{ status, errors: [] }`.
+- **`warned`**: a spy on `logger.warn`, used to tell quiet outcomes from reported ones.
+- **`beforeEach` / `afterEach`**: reset the mocks, register the fake source, snapshot `supportedLanguages` and restore it afterwards. The default mocks serve `en` and `it`, and the messages `{ greeting: 'Ciao' }`.
+- **`describe('fetchRemoteLocales')`**, covering:
+  - It returns tags from the API.
+  - It keeps languages that are downloadable only, answerable only, or both.
+  - It drops a deployed language the deployment switched off (`static`, inactive).
+  - It keeps a switched-off language when the row is `both`, which is the staff draft preview.
+  - It drops a language with empty `apps`.
+  - It returns `[]` and warns once when the API is unreachable.
+  - It warns on every call during a persistent outage (503).
+  - It stays quiet on 404.
+  - It asks with a short timeout, at most 2000 ms.
+  - It returns `[]` when the endpoint is not implemented (the mock resolves `undefined`).
+- **`describe('with no registered source')`**: with `registerLocaleOverrides(undefined)`, `fetchRemoteLocales` returns `[]` and `fetchLocaleOverrides` returns `{}`. Neither calls the API.
+- **`describe('fetchLocaleOverrides')`**: returns edited messages, requesting the `demo-fe` app. It returns `{}` and warns when the fetch fails. It stays quiet on 404. Further cases fall beyond the visible portion.
 
 ## Relationships
-- **`tests/support/unit/orval-fixture-schema.ts`**: supplies `contractResponse`. The tests use it to build `ListLocalesResponse` and `GetLocaleMessagesResponse` fixtures from the generated `@api/schemas`, so the fixtures follow the API contract. One test skips it on purpose and returns an off-contract `apps: []` row.
+- Imports `contractResponse` from `tests/support/unit/orval-fixture-schema.ts`. Mock responses for the list-locales and locale-messages calls are built through it, using generated schemas imported from `@api/schemas`. This keeps mock responses consistent with the API contract.
+- Tests the `locales` module's registration hook (`registerLocaleOverrides`) with a fake source. The file is marked `// requires-module: locales`.
 
 ## Notes
-- The mocks stand in for the network boundary only. The real `i18n`, `supportedLanguages` and `logger` are used.
-- `supportedLanguages` is shared module state, so the tests snapshot it and restore it after each test.
-- Warning behavior is deliberate. A persistent outage warns on every call, while a 404 is treated as "older API with no such route" and stays quiet.
-- The test comments explain why the code doesn't reconcile the API and frontend sides of a language. A language with only one of them is a state a person chose, not something to filter out.
+- The off-contract case (`apps: []`) deliberately bypasses the schema fixture helper to test defence against a misbehaving counterpart.
+- `fetchRemoteLocales` is a boot-blocking read: `main.ts` awaits `mergeRemoteLocales`, which runs the same read. That is why it uses a short timeout.
+- The 404 case is treated as a supported configuration, not a fault. The API may be older or a different one, since the boilerplates are meant to be recombined.
+- The tests do not reconcile the frontend (`app`) and API (`api`) sides of a language. A language offered on only one side is kept.
+- `supportedLanguages` is shared module state, so tests snapshot and restore it.

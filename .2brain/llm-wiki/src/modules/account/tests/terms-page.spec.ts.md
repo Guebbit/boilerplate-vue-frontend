@@ -1,30 +1,33 @@
 ---
 source: src/modules/account/tests/terms-page.spec.ts
-generated_at: 2026-12-19T06:16:54.421369+00:00
+source_sha256: 0d18d85863cc763e766fd0ef7fe3c6ca3b32359655fcdc0a094aebb628a98be5
+context_sha256: de2a2d5ca9ec65f453f65cbbe295823b7c7fa7b7fa756ded925446cd184eda0d
+generated_at: 2026-12-24T23:36:47.160312+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/terms-page.spec.ts
 
 ## Purpose
-Vitest unit spec for the `TermsPage` view. It checks that the page shows the Terms version reported by `GET /config`, renders the operator block only when a module contributes one, opens with the missing-text box, and lists module-contributed `terms-sections` items inside that box.
+Vitest unit spec for the `TermsPage` view. It checks that the page shows the Terms version reported by `GET /config`, renders the operator block only when a module provides one, opens with the missing-text box, and lists module-contributed terms sections inside that box.
 
 ## Key elements
-- **`vi.mock('@/infrastructure/config.ts')`**: replaces the config module with a plain `publicConfig` ref, a `loadConfig` mock that resolves, and a `resetConfig` mock.
-- **`answerConfig(answer)`**: sets `publicConfig.value` to a config answer, or to `undefined` to simulate "not loaded". It casts `publicConfig` to `Ref<unknown>` because the mock is a plain ref while the real export is a readonly view.
-- **`beforeEach`**: resets the config to `undefined` and calls `loadLocale('en')`.
+- **`vi.mock('@/infrastructure/config.ts')`**: replaces `publicConfig` with a plain `ref()`. `loadConfig` becomes a resolved `vi.fn`, and `resetConfig` becomes a `vi.fn`.
+- **`answerConfig(answer)`**: sets `publicConfig.value` to a `configAnswer(...)` result or `undefined`. It casts `publicConfig` to `Ref<unknown>`, because the real one is a readonly view of the same shape.
+- **`beforeEach`**: clears the config answer and returns `loadLocale('en')`.
 - **Tests in `describe('TermsPage')`**:
-  - With `termsVersion: '2026-10'`, `[data-test="terms-version"]` reads `Version 2026-10`.
-  - Before the config loads, no `terms-version` element exists.
-  - The `operator-identity` slot contribution renders `[data-test="operator-block"]`. Without it, the block is absent.
-  - `legal-placeholder` appears in the HTML before `operator-block`, and `terms-accessibility` does not exist.
-  - Components under `terms-sections` render as `<li>` elements, in module order, inside `[data-test="legal-missing"] [data-test="terms-checklist"]`. With no contributions there is no `terms-checklist`.
+  - Shows `[data-test="terms-version"]` as `Version 2026-10` when `termsVersion: '2026-10'` is set.
+  - Shows no version element before the config has loaded.
+  - Renders `[data-test="operator-block"]` only when the `operator-identity` slot has a component.
+  - Puts `legal-placeholder` before the operator block in the HTML, and renders no `terms-accessibility` element.
+  - Renders the `terms-sections` slot components as `li` items inside `[data-test="legal-missing"] [data-test="terms-checklist"]`, in module order. With no contributions, `terms-checklist` is absent.
 
 ## Relationships
-- **`src/modules/account/views/TermsPage.vue`**: the component under test. It is mounted with the Vuetify and i18n plugins, and `StaticPageLinks` is stubbed.
-- **`tests/support/unit/config-answer.ts`**: supplies `configAnswer({ termsVersion })`, which builds the fake `GET /config` payload.
+- **`src/modules/account/views/TermsPage.vue`**: the component under test. It is mounted with the vuetify and i18n plugins and a stubbed `StaticPageLinks`.
+- **`tests/support/unit/config-answer.ts`**: supplies `configAnswer({ termsVersion })`, which builds the fake `GET /config` answer.
 
 ## Notes
-- Slot contributions are inline `{ template: ... }` components. They are provided through `SLOTS_KEY` (from `@/kernel/slots.ts`) as `{ [SLOTS_KEY as symbol]: { slotName: [components] } }`.
-- Elements are found by `data-test` attributes, not by text or CSS classes.
-- Some tests return `flushPromises()` chains, and others assert synchronously after mount.
+- The spec also imports `@/infrastructure/config.ts` (mocked, as described above), `SLOTS_KEY` from `@/kernel/slots.ts`, `i18n` and `loadLocale` from `@/i18n`, and the Vuetify plugin from `@/ui/vuetify`.
+- Slots are injected with `provide: { [SLOTS_KEY as symbol]: {...} }`. The slot components are inline `{ template }` objects.
+- Several tests check the absence case (no module contributes) by mounting a second, bare wrapper.
+- The first, third and fifth tests, and the `bare` mounts, don't await `flushPromises`. Only the version test does.

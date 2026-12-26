@@ -1,26 +1,37 @@
 ---
 source: tests/unit/infrastructure/utils/sort.spec.ts
-generated_at: 2026-12-19T06:41:21.361538+00:00
+source_sha256: 10e53e158f783bd7059a0be0af4d071f739a617203966cfc1267e43b51009554
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-24T23:57:25.943532+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/sort.spec.ts
 
 ## Purpose
-Vitest unit tests for the client-side `sort` helpers in `src/infrastructure/utils/sort.ts`. These helpers translate between a URL's CSV sort string, Vuetify's `{ key, order }[]` sort model, and the API contract's list of allowed sort tokens. The file's header comment says the server half of the grammar is documented in a separate backend reference (`sorting.md`).
+Vitest unit tests for the client-side `sort` helpers in `src/infrastructure/utils/sort.ts`. They cover converting between the CSV sort string held in a URL, Vuetify's `{ key, order }[]` sort model, and the contract's allowed sort tokens. The file's header comment describes this as the client half of the `sort` grammar, with the server half documented in the backend's sorting reference.
 
 ## Key elements
-- `allowed` — a fixture token table (`{ a: 'price', b: '-price', c: 'title', d: '-title' }`) used by the contract-related tests.
-- `firstSortOf` — the first token of a CSV becomes `{ key, descending }`. A leading `-` means descending, and surrounding whitespace is trimmed. `undefined`, `''`, `'-'` and `',price'` all give `undefined`.
-- `sortToken` — turns `{ key, descending }` back into a token, using a `-` prefix for descending.
-- `sortByFromCsv` — turns a CSV into a one-entry Vuetify array with `order: 'asc' | 'desc'`. Absent input gives `[]`.
-- `csvFromSortBy` — turns a Vuetify sort array back into a token. An empty array gives `undefined`. A boolean or missing `order` is not treated as a direction and also gives `undefined`.
-- `sortTokensOf` — takes a CSV and a token table. It returns the token list only if every token is one the table names. If any token is unknown (for example `password`), or the input is absent or blank, it returns `undefined`, so the client never sends a sort the API would refuse.
-- `sortFieldsOf` — lists each field once, without the `-` variant (`['price', 'title']`).
+- `allowed` — fixture token table `{ a: 'price', b: '-price', c: 'title', d: '-title' }` mapping keys to wire values.
+- `firstSortOf` tests — reads the first token of a CSV into `{ key, descending }`. Examples:
+  - `'-price,title'` gives `{ key: 'price', descending: true }`.
+  - `' title '` is trimmed.
+  - `undefined`, `''`, `'-'` and `',price'` give `undefined`.
+- `sortToken` tests — turns `{ key, descending }` into a token, with a `-` prefix when descending.
+- "the table model" tests:
+  - `sortByFromCsv` maps `-price` to `[{ key: 'price', order: 'desc' }]`, and `undefined` to `[]`.
+  - `csvFromSortBy` maps Vuetify entries back to a token. An empty list gives `undefined`.
+  - A boolean or missing `order` is not read as a direction, so the result is `undefined`.
+- `sortTokensOf` tests:
+  - Returns the token list when every token is in the allowed table, e.g. `['-price', 'title']`.
+  - Returns `undefined` for the whole sort if any token is unknown (`-price,password`, `nope`), so nothing the API would refuse is sent.
+  - Returns `undefined` for an absent or blank sort (`undefined`, `' , '`).
+- `sortFieldsOf` tests — lists each field once, without the `-` twin: `['price', 'title']`.
 
 ## Relationships
-It has no graph neighbors. It imports only `vitest` and the module under test, `src/infrastructure/utils/sort.ts` (imported via the `@/` alias).
+The only dependency is the module under test, `src/infrastructure/utils/sort.ts` (imported as `@/infrastructure/utils/sort.ts`), which exports `csvFromSortBy`, `firstSortOf`, `sortByFromCsv`, `sortFieldsOf`, `sortToken` and `sortTokensOf`. No graph neighbors are listed.
 
 ## Notes
-- The tests cover only the first token of a CSV for the table model. `-price,title` is checked only through `firstSortOf` and `sortTokensOf`.
-- `sortTokensOf` rejects the entire sort if any one token is unknown. It does not filter out the bad tokens.
+- Invalid input is handled by dropping the sort, not by throwing or filtering out single tokens. `sortTokensOf` returns `undefined` if any token is unknown.
+- Whitespace is trimmed, and empty tokens count as no sort.
+- The tests pin only the client behavior. Any parity with the backend is not tested here.

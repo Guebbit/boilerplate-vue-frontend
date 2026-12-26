@@ -1,23 +1,25 @@
 ---
 source: release-please-config.json
-generated_at: 2026-12-19T05:58:14.559131+00:00
+source_sha256: 2ad415da63ebedfcd4eede36a5576e0c0bc9803af4649c12905cb3e75419cd4e
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-24T23:24:04.285198+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # release-please-config.json
 
 ## Purpose
-Configuration for [release-please](https://github.com/googleapis/release-please), Google's automated release tool. It tells release-please how to manage versioning and changelog generation for this repository.
+Configuration for [release-please](https://github.com/googleapis/release-please), the tool that automates release PRs, version bumps, and changelog generation. This file tells it how to treat the repository as a Node project.
 
 ## Key elements
-- `$schema`: points to release-please's JSON schema, enabling editor validation and autocomplete.
-- `release-type`: `"node"`. Release-please treats the project as a Node.js package.
-- `packages`: defines the managed packages. There is a single entry, `"."` (the repository root).
-  - `changelog-path`: `CHANGELOG.md`. Names the changelog file release-please uses for the root package's release notes.
+- `$schema`: points to release-please's published JSON schema, which gives editors validation and autocomplete.
+- `release-type: "node"`: uses release-please's Node strategy for versioning and releases.
+- `packages`: a map of packages to release. It has one entry, `"."`, which is the repository root.
+- `packages["."].changelog-path`: sets the changelog location to `CHANGELOG.md`, relative to the package root. The file is not part of the repository itself.
 
 ## Relationships
-No neighbors in the dependency graph. The file is read by the release-please tooling, not imported by other code.
+The dependency graph shows no neighbors. The file is read directly by release-please, not imported by other source files.
 
 ## Notes
-- The single `"."` package means this is a single-package setup, not a monorepo with multiple independently released packages.
-- Only the changelog path is customized. All other settings use release-please defaults.
+- The single root package `"."` means this is a single-package setup, not a monorepo with several independently versioned packages.
+- Only the changelog path is customized. Everything else uses release-please's defaults for the `node` release type.

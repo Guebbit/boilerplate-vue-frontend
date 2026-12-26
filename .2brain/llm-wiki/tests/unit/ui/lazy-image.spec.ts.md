@@ -1,54 +1,48 @@
 ---
 source: tests/unit/ui/lazy-image.spec.ts
-generated_at: 2026-12-19T06:47:36.644678+00:00
+source_sha256: 0e1ec57f740f2369e142307a848f3bad3a941232f13efa1adb57d3506fa84a17
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-25T00:02:02.800266+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/lazy-image.spec.ts
 
 ## Purpose
-
-Unit tests for the `LazyImage.vue` molecule (`src/ui/molecules/LazyImage.vue`), through which every stored picture in the app is rendered. The file pins behaviors that are invisible until they break, so they are covered here and not left to the visual suite. These are placeholder selection, `alt` text, per-URL failure state, and lazy loading.
+Unit tests for the `LazyImage.vue` molecule, which every stored picture in the app goes through. The tests pin behaviors that are easy to get wrong without anyone noticing: which picture is shown, what `alt` text is announced, how the image loads, and the optional thumbnail tier. They sit in the unit suite so these checks don't have to wait for the visual suite.
 
 ## Key elements
-
-- **`beforeAll(() => loadLocale('en'))`**: loads the English dictionary. Without it, `t('image.placeholder-alt')` returns the key itself, and a test comparing the component's output to the key would pass without checking anything.
-- **`PLACEHOLDER_ALT`**: read from the English locale JSON (`image['placeholder-alt']`), so the expected wording is not duplicated in the test.
-- **`mountImage(props)`**: mounts `LazyImage` with default `alt: 'Photo of Blue Widget'` and the `vuetify` and `i18n` plugins.
-- **`mainImage(wrapper)`**: the last `img` in the wrapper, which is the full-image layer under any thumbnail tier.
+- **`beforeAll(() => loadLocale('en'))`**: loads the English dictionary. Without it, `t('image.placeholder-alt')` returns the key, and a test comparing the component's output to the key would pass without proving anything.
+- **`PLACEHOLDER_ALT`**: read from the imported English locale JSON (`image['placeholder-alt']`) rather than hard-coded.
+- **`mountImage(props)`**: mounts `LazyImage` with the default `alt: 'Photo of Blue Widget'`, using the Vuetify and i18n plugins.
+- **`mainImage(wrapper)`**: the last `img` in the wrapper, which is the full-image layer.
 - **`thumbnailImage(wrapper)`**: finds `[data-test="lazy-image-thumbnail"]`.
-- **Test groups**:
+- **Test groups:**
   - *Which picture is shown*:
-    - A real `src` is resolved against the HTTP client's base URL.
-    - `undefined`, `null` and `''` all show the placeholder SVG and set `data-placeholder="true"`.
-    - The placeholder appears only after an `error` event, so a slow image is not pre-empted.
-    - Changing `src` after a failure clears the failed state, as happens when a `v-for` reuses one instance.
+    - `src` is resolved against the HTTP client's configured base URL.
+    - `undefined`, `null` and `''` all give the placeholder image (`/images/no-image-placeholder.svg`) and `data-placeholder="true"`.
+    - The placeholder replaces the image only after an `error` event.
+    - Changing `src` after a failure clears the failed state, which matters when a `v-for` reuses one component instance.
   - *What it announces*:
     - The caller's `alt` is used for a real image.
-    - The localized placeholder alt is used when the placeholder shows.
-    - An explicit `alt=""` stays empty, placeholder included. The navigation avatar relies on this.
+    - The placeholder dictionary text is used when the placeholder is shown.
+    - `alt=""` stays empty even over the placeholder.
   - *How it loads*:
-    - `loading="lazy"` by default and `"eager"` with `eager`.
-    - Width and `aspect-ratio` are reserved from `width` and `height`.
+    - `loading="lazy"` is the default, and `eager` gives `loading="eager"`.
+    - `width` and `height` produce an inline width and `aspect-ratio`.
     - `max-width: 100%` is always applied.
-    - `fill` gives `width: 100%` with no pixel width.
-    - `roundedClass` is applied as a class on the root.
-    - Only one `img` is rendered when there is no thumbnail.
+    - `fill` gives `width: 100%` with no pixel width but keeps the aspect ratio.
+    - `roundedClass` is applied as a class.
   - *The thumbnail tier*:
-    - `thumbnailSrc` renders a second `img`, also resolved against the API base URL.
-    - The thumbnail has `alt=""` and `aria-hidden="true"`.
-    - It is independent of `src`, and nothing is derived from `src`.
-    - It is removed once the full image fails.
+    - `thumbnailSrc` renders a second `img`, resolved against the API origin.
+    - That image has `alt=""` and `aria-hidden="true"`.
+    - It is independent of `src`, so with no `thumbnailSrc` there is no thumbnail.
+    - It is removed when the full image fails.
 
 ## Relationships
-
-- Tests `LazyImage.vue` and mounts it with the Vuetify plugin from `@/ui/vuetify`.
-- Uses `i18n` and `loadLocale` from `@/i18n`.
-- Imports `instance` from `@/infrastructure/http/client` and uses its base URL to build the expected image URLs.
-- The dependency graph lists no neighbors for this file.
+The dependency graph lists no neighbors for this file. It is a standalone spec that imports the component under test and a few supporting modules (Vuetify setup, i18n, the HTTP client, and the English locale JSON), but none of these are recorded as graph neighbors.
 
 ## Notes
-
-- The placeholder asset path (`no-image-placeholder.svg` under `/images/`) is asserted literally.
-- `alt=""` marks an image as decorative, and the tests require it to stay empty in every tier.
-- The file's header comment calls the lazy-loading attribute check the whole of the component's performance claim.
+- The thumbnail is always decorative (`alt=""`, `aria-hidden`) and is never derived from `src`. Its absence is a valid state.
+- An explicit empty `alt` means "decorative" and must stay empty in every tier. The navigation avatar relies on this.
+- Some tests omit `width` and `height` and some pass them. The tests don't depend on any default size.

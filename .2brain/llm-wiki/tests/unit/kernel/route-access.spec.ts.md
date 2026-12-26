@@ -1,39 +1,46 @@
 ---
 source: tests/unit/kernel/route-access.spec.ts
-source_sha256: 8d2914721de3be77bf10d966a20309f24f9b2e36fb343e5ff3de1151320a68cb
+source_sha256: 7c0539dc99234c29dbf049e3cc73970d55a8cea405579ba67e59f968050c800e
 context_sha256: 866d7286efa718ad207d4b0d35034f77550ec161045ef36bf5da57d9bd981ffc
-generated_at: 2026-12-14T12:28:17.308186+00:00
+generated_at: 2026-12-24T23:58:22.233212+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/kernel/route-access.spec.ts
 
 ## Purpose
-Unit tests for `canAccess` from `@/kernel/route-access`, the single access rule shared by the router guard, the nav and the History link. Since `canAccess` is a pure function of a visitor's standing and a route's requirement, the spec checks the whole truth table rather than a sample.
+Unit test for `canAccess` from `@/kernel/route-access`, the single access rule shared by the router guard, the nav and the History link. Because `canAccess` is a pure function of a visitor's standing and a route's requirement, the spec checks the full truth table instead of sampling cases.
 
 ## Key elements
-- `visitor(isAuth, ...rules)`: builds a fake standing with `isAuth` and a `can(action, subject)` that matches against a list of `"action subject"` strings.
-- Fixtures:
+- **Visitor fixtures** built by a local `visitor(isAuth, ...rules)` helper. It returns `{ isAuth, can(action, subject) }`, and `can` matches against a list of `"action subject"` strings.
   - `guest`: signed out.
   - `customer`: signed in, no rules.
-  - `editor`: signed in; `update Note`, `read Translation`.
-  - `rowReader`: signed in; `read Note` only.
-  - `rowStaff`: signed in; `read Note` and `display Note`.
-  - `owner`: signed in; `update Note`, `read Translation`, `admin Note`.
-- A single `it.each` table of `[label, meta, who, expected]` rows, run as `'%s route -> %s'` and asserting `canAccess(meta, who)` equals `expected`.
+  - `editor`: `update Note` and `read Translation`.
+  - `rowReader`: `read Note`.
+  - `rowStaff`: `read Note` and `readAll Note`.
+  - `owner`: `update Note`, `read Translation` and `updateAll Note`.
+- **`describe('canAccess')` with one `it.each` table.** Each row is `[label, meta, visitor, expected]`. The test calls `canAccess(meta, who)` and asserts the boolean result.
 
-Cases covered:
-- `public`, `guest-only` (`access: 'guest'`) and `auth-only` (`access: 'auth'`).
-- Permission rules (`can: [action, subject]`) always require a session, so a guest is refused before the ability is consulted.
-- A different rule is no partial answer: an editor is refused on an `admin` route. A different subject counts as a different rule too.
-- A rule with no `access` still refuses a guest.
-- `access: 'open'` lets a guest through. The rule is asked only of signed-in visitors, so a signed-in visitor without it is refused.
-- The staff action `display`: `read` opens the plain route but not the `display` route. Staff, who hold both, open either.
+## Behavior covered
+- **No requirement:** every visitor passes.
+- **`access: 'guest'`:** only signed-out visitors pass.
+- **`access: 'auth'`:** only signed-in visitors pass.
+- **`can: [action, subject]`:**
+  - A guest is always refused, because a rule implies a session.
+  - Holding a different action (`update` instead of `updateAll`) does not count.
+  - Holding the same action on a different subject does not count.
+  - A rule with no `access` field is still refused for a guest.
+- **`access: 'open'`:**
+  - A guest passes.
+  - A signed-in visitor must satisfy the rule if one is given.
+  - Without a rule, signed-in visitors pass.
+- **Staff `readAll`:** a plain `read` does not satisfy a `readAll` rule. Staff hold both actions and satisfy either.
 
 ## Relationships
-The only listed graph neighbor is `src/app/forget-viewer-queries.ts`. The spec does not import it or reference it. It imports `canAccess` from `@/kernel/route-access` and the `PermissionAction` type from `@/infrastructure/session`.
+- Imports `canAccess` from `@/kernel/route-access` (the unit under test) and the `PermissionAction` type from `@/infrastructure/session`.
+- The graph lists `src/app/forget-viewer-queries.ts` as a neighbor. This file shows no direct import of it or call into it.
 
 ## Notes
-- The header comment `// requires-module: notes` marks the spec as depending on the `notes` module.
-- The table is exhaustive on purpose. The comment says the untested rows, such as a signed-in visitor on a guest-only page, are where access rules tend to go wrong.
-- The table is declared `as const`, so `meta` and the visitor values keep literal types.
+- The `// requires-module: notes` header comment is a marker. The file does not say what consumes it.
+- The test rows use `as const`, so the `meta` objects are checked as literal route requirement shapes.
+- Rows for a signed-in visitor on a guest-only page are called out in the comments as the kind of case that is easy to miss.

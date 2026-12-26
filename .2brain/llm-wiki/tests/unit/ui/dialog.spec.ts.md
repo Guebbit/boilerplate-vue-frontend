@@ -1,28 +1,28 @@
 ---
 source: tests/unit/ui/dialog.spec.ts
-generated_at: 2026-12-19T06:47:05.455378+00:00
+source_sha256: 1f5c95b1ffa5b30f8fca73e4914d3b62f2ec9c0f9a8a097d88f0321b1be6e990
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-25T00:01:27.483184+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/dialog.spec.ts
 
 ## Purpose
-Vitest unit tests for `useDialogStore` (from `src/ui/dialog.ts`), a Pinia store that holds a queue of confirmation questions, each answered by exactly one promise. The tests treat the store as the contract and don't mount any component. The Vuetify host that renders the dialog is only a thin wrapper.
+Vitest unit tests for `useDialogStore` (`src/ui/dialog.ts`), a Pinia store that holds a queue of confirmation questions, each answered by exactly one promise. The tests exercise the store directly, with no component tree. The host component is described as a thin Vuetify wrapper, so the behavioral contract lives in the store. That contract is that `confirm` resolves with the viewer's answer and only theirs, in order, and that a dismissal counts as `false`.
 
 ## Key elements
-- `beforeEach`: installs a fresh Pinia with `setActivePinia(createPinia())`, so every test starts with an empty store.
-- `describe('useDialogStore')` covers these behaviors:
-  - **Queueing:** `confirm({ message, color })` adds an entry to `store.queue` that keeps the given fields.
-  - **Link passthrough:** an optional `link` (`{ to, label, note }`) is carried into the queue entry unchanged. An entry created without a link has no `link` property at all.
-  - **Accept:** `answer(true)` makes the `confirm` promise resolve `true`.
-  - **Decline or dismiss:** `answer(false)` makes it resolve `false`.
-  - **Ordering:** questions are answered first-in, first-out, and each `answer` call settles only the oldest one. Until then, the later question stays in `queue`.
-  - **`declineAll()`:** resolves every pending question `false` and empties the queue.
-  - **Empty queue:** calling `answer(true)` with nothing pending doesn't throw.
+- `beforeEach`: installs a fresh Pinia with `setActivePinia(createPinia())`, so each test gets an isolated store.
+- `queues the question for the host to render`: `confirm({ message, color })` adds one entry to `store.queue` that matches the given options.
+- `carries the link and its note to the host, and none by default`: a `link` option (`to`, `label`, `note`) is passed through unchanged. An entry created without `link` has no `link` property.
+- `resolves true when the viewer accepts` / `resolves false when the viewer declines or dismisses`: `store.answer(true|false)` settles the pending `confirm` promise with that value.
+- `answers questions in the order they were asked, one click each`: each `answer()` call resolves only the oldest pending question. The rest stay in the queue.
+- `declines every pending question at once and empties the queue`: `declineAll()` resolves all pending questions with `false` and clears the queue.
+- `ignores an answer with nothing asked`: `answer()` on an empty queue does not throw.
 
 ## Relationships
-It has no graph neighbors. Its only import from the codebase is `useDialogStore`, imported through the `@/ui/dialog.ts` alias.
+The file has no graph neighbors. It imports `useDialogStore` from the store module, aliased as `@/ui/dialog.ts`, and uses `vitest` and `pinia` as external dependencies.
 
 ## Notes
-- Some tests call `void store.confirm(...)` with an `eslint-disable` for `no-floating-promises`. The stated reason is that `confirm` settles with the viewer's answer and never rejects.
-- The tests that check resolved values return the assertion or promise chain, so Vitest waits for them.
+- Tests that don't await `confirm` use `void` and an `eslint-disable` for `no-floating-promises`. The comment on each says `confirm` always settles with the viewer's answer and never rejects.
+- Async assertions return the `expect(...).resolves` or `Promise.all` chain from the test instead of using `async`/`await`.

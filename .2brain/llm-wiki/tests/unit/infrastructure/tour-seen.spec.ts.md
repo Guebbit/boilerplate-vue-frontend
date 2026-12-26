@@ -1,33 +1,34 @@
 ---
 source: tests/unit/infrastructure/tour-seen.spec.ts
-generated_at: 2026-12-19T06:40:06.765484+00:00
+source_sha256: 4acf3ad6daacf5135a2a677d856884cacdfde0d2f412a194a89252a96ba7eb86
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-24T23:56:06.165671+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/tour-seen.spec.ts
 
 ## Purpose
-Vitest unit tests for `src/infrastructure/tour-seen.ts`, the module that records which onboarding tours a browser has already shown. The tests pin down how keys are built, how they persist in a single `localStorage` record, and how the record is capped, expired and tolerated when damaged.
+Vitest unit tests for `src/infrastructure/tour-seen.ts`, the record of which guided tours a browser has already shown. The tests pin down how keys are built, how they are stored in a single `localStorage` record, and how that record is capped, expired, and tolerated when damaged.
 
 ## Key elements
-- **`beforeEach`**: clears `localStorage` so every test starts clean.
+- **`beforeEach`**: clears `localStorage` so each test starts clean.
 - **`tourSeenKey` tests**:
-  - The key differs by account, tour and version.
-  - A guest (`undefined` account) gets the key `guest:welcome:1`, never an account id.
+  - The key differs by account, tour name, and version.
+  - A guest (`undefined` account) gets `guest:welcome:1`, never an account id.
 - **`markTourSeen` / `hasSeenTour` tests**:
-  - A marked key is remembered, and other keys are not.
-  - Bumping the version makes the tour unseen again.
-  - Adding keys keeps earlier ones. Repeating a key does not duplicate it.
-  - Cap: after marking 45 keys, the oldest (`a:tour0:1`) is dropped and the newest (`a:tour44:1`) is kept.
-  - Damaged data: invalid JSON in the `toursSeen` item reads as empty and doesn't throw, and a later `markTourSeen` works normally.
-  - Malformed shapes (`it.each`): a non-record object, a record missing `savedAt`, and a record whose `keys` is not an array are all ignored.
-  - Expiry: a record is seen at 182 days and forgotten at 184 days after its last change. Marking another key at day 100 restarts the clock, so the first key is still seen at day 250.
+  - A marked key is remembered, and other accounts' keys are not.
+  - A bumped version counts as unseen, so the tour shows again.
+  - Earlier keys are kept when new ones are added, and repeats are not duplicated.
+  - Past the cap, the oldest keys are dropped. After 45 marks, `a:tour0:1` is gone and `a:tour44:1` remains.
+  - A malformed JSON record is read as empty, and a later mark works normally.
+  - A parameterized `it.each` case ignores records of the wrong shape: a non-record object, a missing `savedAt`, or `keys` that is not a list.
+  - Expiry: the record is forgotten about six months after its last change. It is still seen at 182 days and not at 184 days. Marking a new key at day 100 restarts the clock, so the older key is still seen at day 250.
 
 ## Relationships
-The file has no graph neighbors. It imports `hasSeenTour`, `markTourSeen` and `tourSeenKey` from `src/infrastructure/tour-seen.ts`, the module under test.
+Imports `hasSeenTour`, `markTourSeen` and `tourSeenKey` from `@/infrastructure/tour-seen.ts` (the `@` alias for `src`), the only module it tests. It has no graph neighbors.
 
 ## Notes
-- Storage lives under the `localStorage` key `toursSeen`. The record has the shape `{ savedAt, keys: string[] }`.
-- `markTourSeen` and `hasSeenTour` take an optional time argument (ms), so expiry is tested with explicit timestamps rather than fake timers.
-- The test never states the exact cap or expiry values. It shows only that 45 marks overflow the cap and that six months is between 182 and 184 days.
-- The test needs a `localStorage` implementation in the test environment, such as jsdom.
+- The storage key is `toursSeen`. The tests write to it directly to simulate damaged or malformed data. Its stored shape is `{ savedAt, keys }`.
+- Both `hasSeenTour` and `markTourSeen` accept an optional second argument, the current time in milliseconds. The expiry tests use it to avoid fake timers.
+- Corrupt or invalid data never throws. It is treated as an empty record.

@@ -1,24 +1,24 @@
 ---
 source: tests/unit/infrastructure/http/single-flight.spec.ts
-generated_at: 2026-12-19T06:39:01.407615+00:00
+source_sha256: 401bded65376e8f25958121436d6ff87a66845d3f3f038b165334711b1c5d032
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-24T23:55:01.306336+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/single-flight.spec.ts
 
 ## Purpose
-Vitest unit tests for `singleFlight()`. They check that concurrent callers share one in-flight promise and that a call made after settlement starts a new attempt. According to the file's header comment, the session credential's `onUnauthorized` and `step-up.ts` both rely on this behavior to de-duplicate recovery from a 401.
+Vitest unit tests for `singleFlight()`. They check that concurrent callers share one in-flight promise and that a call made after the first settles starts a new attempt. The module doc says the session credential's `onUnauthorized` and `step-up.ts` both depend on this behavior to de-duplicate a 401's recovery.
 
 ## Key elements
-- **`singleFlight` test suite** with three cases:
-  - **Overlapping callers share one promise:** `start` is called once for two simultaneous calls, and both callers resolve to `'ok'`.
-  - **New attempt after settlement:** after a successful call resolves, a second call invokes `start` again (2 calls in total).
-  - **New attempt after failure:** the first attempt rejects with `Error('nope')`, and a later call starts a fresh attempt that resolves to `'ok'`. A rejection does not leave the wrapper stuck.
+- **Overlapping callers share one promise**: wraps a `vi.fn` that returns a resolved promise and calls the wrapper twice before either settles. It asserts `start` was called once and both callers get `'ok'`.
+- **New attempt after settle**: awaits one call, then calls again. It asserts `start` ran twice.
+- **New attempt after rejection**: the first attempt rejects with `Error('nope')` and the second resolves `'ok'`. It asserts the first call rejects, the next call succeeds, and `start` ran twice. A rejection therefore doesn't leave the wrapper stuck.
 
 ## Relationships
-- This file has no graph neighbors. It imports `singleFlight` from `@/infrastructure/http/single-flight.ts` (the module under test) and otherwise depends only on `vitest`.
-- The header comment mentions the session credential's `onUnauthorized` and `step-up.ts` as consumers of this behavior. The file doesn't import them.
+- This file has no graph neighbors. It is a standalone spec, and the only unit it exercises is `singleFlight()`, imported through the `@/infrastructure/http/single-flight.ts` path alias.
 
 ## Notes
-- The tests return promises instead of using `async/await`.
-- The tests use `vi.fn` for the `start` function and count its calls to detect sharing.
+- The tests chain `.then()` and return promises rather than using `async`/`await`.
+- The `singleFlight` wrapper is called with no arguments in every test. The spec doesn't cover argument handling.

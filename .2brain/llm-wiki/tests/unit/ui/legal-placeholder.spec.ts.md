@@ -1,30 +1,31 @@
 ---
 source: tests/unit/ui/legal-placeholder.spec.ts
-generated_at: 2026-12-19T06:47:49.487277+00:00
+source_sha256: 7b185b06530a8c32ac05029f61b4541994e917e9713d3335d3fb47dd93300765
+context_sha256: 5c9c1d2fda4161c4a08af5a8c0e2d1a72a4024ef0c934ed3635dca8bc6fb933d
+generated_at: 2026-12-25T00:02:14.610179+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/legal-placeholder.spec.ts
 
 ## Purpose
-Vitest unit tests for the `LegalPlaceholder` molecule (`src/ui/molecules/LegalPlaceholder.vue`). The component is the unfinished-text marker on the Terms, Privacy and Legal notice pages. It renders a red "LEGAL TEXT MISSING" box that describes the absent text, followed by Latin filler. The tests check the box content per page, locale handling, accessibility semantics, and theme colour contrast.
+Vitest unit tests for the `LegalPlaceholder` molecule (`src/ui/molecules/LegalPlaceholder.vue`). The component is the unfinished-text marker on the Terms, Privacy and Legal notice pages: a red box saying the legal text is missing and describing it, followed by Latin filler. The tests cover content per page, language handling, accessibility and theme contrast.
 
 ## Key elements
-- `mountPlaceholder(page, locale = 'en')` mounts the component with a `page` prop (`'terms' | 'privacy' | 'legal'`). It uses the real Vuetify instance (`@/ui/vuetify`) and a `vue-i18n` instance (non-legacy) with empty messages for the locale.
-- `luminance(colour)` computes WCAG relative luminance. It widens Vuetify's short `#rgb` form to `#rrggbb` first.
-- `contrast(a, b)` computes the WCAG contrast ratio of two colours.
+- `mountPlaceholder(page, locale = 'en')`: mounts the component with the `page` prop (`'terms' | 'privacy' | 'legal'`). It uses the real Vuetify instance and a `vue-i18n` instance (non-legacy) with empty messages for the given locale.
+- `luminance(colour)`: computes WCAG relative luminance. It first widens Vuetify's short `#rgb` form to `#rrggbb`.
+- `contrast(a, b)`: computes the WCAG contrast ratio of two colours.
 - Test cases in `describe('LegalPlaceholder')`:
-  - **Per-page title and description** (`it.each` over terms, privacy and legal): `[data-test="legal-missing"]` contains a `[lang="en"]` element reading `LEGAL TEXT MISSING`. The box text includes `[Legal text needed:` and `Provided by the user.]`.
-  - **Different text per page**: terms and privacy boxes differ. The Latin `[lang="la"]` block has one `<p>` per listed topic: 6 for terms, 9 for privacy and 1 for legal. The terms Latin starts with "Lorem ipsum".
-  - **Locale**: `it` gives `[Testo legale necessario:` and still shows `LEGAL TEXT MISSING`. Any other locale, such as `fr`, renders the same text as `en`.
-  - **Order and a11y**: the box has `role="alert"` and appears in the HTML before `data-test="legal-lorem"`.
-  - **Theme contrast** (light and dark): the Vuetify `error` colour against `on-error` must have a contrast ratio of at least 4.5.
+  - **English box (per page):** for each page, `[data-test="legal-missing"]` contains a `[lang="en"]` title `LEGAL TEXT MISSING`, plus `[Legal text needed:` and `Provided by the user.]`.
+  - **Per-page content:** terms and privacy show different text. The Latin block (`[lang="la"]`) has 6 `<p>` for terms, 9 for privacy and 1 for legal. Terms' first paragraph starts with `Lorem ipsum`.
+  - **Locale:** `it` gives `[Testo legale necessario:` while keeping the `LEGAL TEXT MISSING` title. `fr` renders the same as `en`.
+  - **Order and role:** the box has `role="alert"` and comes before `data-test="legal-lorem"` in the HTML.
+  - **Theme contrast:** for the light and dark themes, `error` against `on-error` from `vuetify.theme.computedThemes` must have a contrast of at least 4.5:1.
 
 ## Relationships
-- Tests `src/ui/molecules/LegalPlaceholder.vue` and reads the computed light and dark theme colours from the shared Vuetify instance in `@/ui/vuetify`.
-- Graph neighbour `tests/unit/scripts/ci/known-until.spec.ts` is another unit spec in the same `tests/unit` tree. This file shows no direct import or call between the two.
+- Imports the component `src/ui/molecules/LegalPlaceholder.vue` and the shared `@/ui/vuetify` instance. The contrast test reads the theme colours from that instance.
+- The neighbour `tests/unit/scripts/ci/known-until.spec.ts` is a separate unit spec. This file does not call it, and the content shows no direct code interaction between them.
 
 ## Notes
-- The strings the tests look for (`data-test="legal-missing"`, `data-test="legal-lorem"`, `lang` attributes) are part of the component's test contract.
-- The contrast test casts theme colour values with `String` because Vuetify types them as text, number or colour object, while the theme declares text.
-- The i18n instance has empty messages, so the placeholder's text must come from outside the i18n message catalogue. The tests only show that the Italian and English variants depend on the locale code.
+- The contrast test casts colours with `String(...)`. Vuetify types them as text, a number or a colour object, and the theme declares text.
+- The English title stays in the box for Italian visitors, and the unsupported locale `fr` falls back to English. The i18n messages passed in are empty, so the translations are evidently handled by the component itself (inferred from the tests).

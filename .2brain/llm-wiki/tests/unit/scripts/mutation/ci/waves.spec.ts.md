@@ -1,45 +1,57 @@
 ---
 source: tests/unit/scripts/mutation/ci/waves.spec.ts
 source_sha256: b9218395cc3abaf35d40bdfefd6430edefdd9780b97ca99e2036cf9072f1bf92
-context_sha256: a237177380144efd50beff9ac56da92a89475b640c78ccd5b74d3ed75927cc76
-generated_at: 2026-12-19T04:47:23.430360+00:00
+context_sha256: d3d7c133cb982c9df6b8cd22ebc8b3fa34bf3de0f899461dea852b7927f78950
+generated_at: 2026-12-25T00:01:00.292042+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/mutation/ci/waves.spec.ts
 
 ## Purpose
-Unit tests for `scripts/mutation/ci/waves.ts`, the planner behind the GitHub mutation-testing sweep. The core invariant under test is that no line of the scope is ever dropped. Each test either checks that coverage survives a planning step, or checks the rule that decides what a failed shard becomes (retry, split, or abandon).
+Unit tests for `scripts/mutation/ci/waves.ts`, the planner behind the GitHub mutation-testing sweep. The core invariant under test is that no line of the scope is ever dropped. Each test either checks that coverage survives a planning step, or checks the rule that decides what a failed shard becomes.
 
 ## Key elements
-- **Helpers**
-  - `file(name, lines)` builds a `ScopeFile` whose `physicalLines` is `round(lines * 1.2)`.
-  - `coverage(units)` returns the sorted set of covered line numbers per file, using `spanOf`. It is the "nothing was dropped" check.
-  - `allLines(n)` returns `1..n`.
-  - `everyShard(plan)` returns shards plus backlog.
+- **Test helpers**
+  - `file(name, lines)` builds a `ScopeFile` whose `physicalLines` is `lines` × 1.2, rounded.
+  - `coverage(units)` returns the sorted set of covered lines per file, using `spanOf`. It is the "nothing was dropped" check.
+  - `allLines(n)` returns 1..n.
+  - `everyShard(plan)` joins a plan's `shards` and `backlog`.
   - `outcomes(entries)` builds a `Map` of shard name to `ShardOutcome`.
-- **`unitsOf`**: a file of at most `SHARD_LINES` stays whole. A larger file becomes contiguous slices that cover every physical line exactly once.
-- **`splitUnit`**: cuts a unit into `SPLIT_FACTOR` slices over the same lines. A unit too small to split is refused (the test asserts the result is `toBeUndefined`).
-- **`packUnits`**: puts each slice alone in its shard. Shards of whole files never exceed `SHARD_LINES`, and every file is kept.
-- **`firstWave`**: covers every line of the scope and gives shards unique names (the first is `w1-000`). It caps a wave at `MAX_SHARDS_PER_WAVE` and carries the overflow in `backlog`.
-- **`nextWave`**: derives the next wave from the previous plan and its outcomes.
-  - `reported` shards are dropped.
+  - `planOf(shards)` builds a one-wave plan with an empty backlog. It is local to the `nextWave` tests.
+- **`unitsOf`**
+  - A file that fits `SHARD_LINES` stays whole.
+  - A larger file is cut into contiguous slices that cover every physical line exactly once.
+- **`splitUnit`**
+  - Cuts a unit into `SPLIT_FACTOR` slices over the same lines.
+  - Refuses a unit too small to split (the test expects `toBeUndefined`).
+- **`packUnits`**
+  - A slice always gets a shard to itself, because `MUTATION_SLICE` covers the whole run.
+  - Shards of whole files never exceed `SHARD_LINES`, and every file is still packed.
+- **`firstWave`**
+  - Covers every line of the scope.
+  - Shard names are unique, and the first is `w1-000`.
+  - A wave is capped at `MAX_SHARDS_PER_WAVE` shards and the remainder goes to `backlog`.
+- **`nextWave`**
+  - A `reported` shard is dropped.
   - A timed-out multi-file shard is split into one shard per file.
-  - A timed-out single file is sliced over the same lines.
-  - A crashed shard is retried as-is, renamed for the new wave, with `errors` incremented. After `MAX_ERROR_RETRIES` it moves to `abandoned`.
-  - A shard with no recorded outcome counts as crashed.
-  - A timed-out slice too small to split is treated as a crash, so it cannot loop forever.
+  - A timed-out single file is sliced into `SPLIT_FACTOR` shards covering the same lines.
+  - An `error` shard is retried unchanged under a new name (`w2-000`) with `errors` incremented. After `MAX_ERROR_RETRIES` it moves to `abandoned`.
+  - A shard with no recorded outcome is treated as crashed.
+  - A timed-out slice too small to split is retried as a crash, so it does not loop forever.
   - Retries run before the backlog, and backlog shards are renamed for the new wave.
 - **`outcomeOf(exitCode, hasReport)`**
-  - A report on disk wins over the exit code and gives `reported`.
-  - Exit codes 124 and 137 without a report give `timeout`.
-  - Any other code without a report gives `error`.
-- **`strykerArguments(shard)`**: returns `{ mutate, slice }`. `mutate` is the comma-joined file list. `slice` is `''` for whole files, or `from-to` (e.g. `40-90`) for the `MUTATION_SLICE` setting.
+  - A report on disk means `reported`, whatever the exit code.
+  - Without a report, exit codes 124 and 137 mean `timeout`.
+  - Any other exit code without a report means `error`.
+- **`strykerArguments`**
+  - Returns `{ mutate, slice }`.
+  - `mutate` is a comma-joined list of files.
+  - `slice` is `''` for whole files, or `from-to` (e.g. `40-90`) for a slice.
 
 ## Relationships
-Its only direct dependency is `scripts/mutation/ci/waves`, which supplies the types (`CiShard`, `ScopeFile`, `ShardOutcome`, `Unit`) and the functions and constants listed above. The listed graph neighbors (the `scripts/audit/*`, `scripts/docs/*` and `scripts/e2e/*` files and `scripts/css-sources.ts`) are not imported or referenced here.
+The spec imports only the planner module under test, which supplies the functions, constants and types (`CiShard`, `ScopeFile`, `ShardOutcome`, `Unit`). It imports none of the listed graph neighbors (audit, docs, e2e and css scripts) and does not use them. The `scripts/e2e` shard files are the closest match in theme, but the spec has no real interaction with them.
 
 ## Notes
-- The tests use the real exported constants (`SHARD_LINES`, `SPLIT_FACTOR`, `MAX_SHARDS_PER_WAVE`, `MAX_ERROR_RETRIES`) rather than hard-coded numbers, so they follow tuning changes.
-- Coverage is measured in physical lines (`physicalLines`), not the non-blank `lines` count. `lines` is used for packing and caps.
-- A slice runs alone in its shard because its `MUTATION_SLICE` setting applies to the whole run.
+- Coverage is compared over `physicalLines`, which is about 1.2× the non-blank `lines`. Sizing and the shard cap use `lines`.
+- The tests import the exported constants (`SHARD_LINES`, `SPLIT_FACTOR`, `MAX_SHARDS_PER_WAVE`, `MAX_ERROR_RETRIES`) rather than hard-coding values. Some test titles interpolate them.
