@@ -8,7 +8,7 @@ audience: [developer, operator]
 The project ships as three tiers in two repositories. Empty and core are the `main` and `core` branches of
 `boilerplate-vue-frontend`; the shop is `poc-shop-frontend`, a fork of core. One set of workflow files serves all
 of them, so nothing in `.github` names a tier but `core`. The backend's `docs/build/fork-tiers.md` is the twin of
-this page.
+this page. How a fork keeps getting core's later fixes: [Keeping a fork up to date](https://github.com/Guebbit/boilerplate-node-backend/blob/main/docs/understand/branches-and-forks.md#keeping-a-fork-up-to-date).
 
 ## What runs where
 
@@ -24,6 +24,7 @@ this page.
 | `publish-image` (`ci`)               | Push to `main` where `vars.PUBLISH_IMAGE` is `true`: the shop's repositories only. The image is named after the repository, tagged `<sha>` and `latest`.                     |
 | `release` (`release.yml`)            | From `main` only.                                                                                                                                                            |
 | Dependabot version updates           | The default branch, from `.github/dependabot.yml`: one set of entries, no `target-branch`, none for `core`.                                                                  |
+| `dependabot-automerge`               | Pull requests of Dependabot, where `vars.DEPENDABOT_AUTOMERGE` is `true`.                                                                                                    |
 
 A cron schedule runs the workflow file of the default branch, so core's runs are a second cron in the same file
 on `main`, and the job checks out `core` when that cron fired (`github.event.schedule`). The shop's repositories
@@ -34,12 +35,13 @@ sits on one calendar: [the CI calendar](https://github.com/Guebbit/boilerplate-n
 
 ## Repository settings
 
-| Setting                  | Where it is set              | What it does                                                                                                                            |
-| ------------------------ | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `vars.SPEC_SIBLING_REPO` | every repository             | The paired repository, as `owner/repo` (this repository's backend). Each repository pairs with its own.                                 |
-| `vars.PUBLISH_IMAGE`     | the shop's repositories only | `true` lets `publish-image` push and the weekly re-scan read what it pushed. `boilerplate-*` publishes nothing.                         |
-| `vars.SCHEDULE_CORE`     | `boilerplate-*` only         | `true` lets every core cron run (`audit`, `codeql`, `image-scan`, `e2e-live`, `lighthouse`, `visual`, `mutation`); elsewhere they skip. |
-| `vars.IMAGE_REGISTRY`    | where an image is published  | The registry `publish-image` pushes to, as in [Releasing](./releasing.md#tier-images).                                                  |
+| Setting                     | Where it is set                | What it does                                                                                                                                                                                                         |
+| --------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vars.SPEC_SIBLING_REPO`    | every repository               | The paired repository, as `owner/repo` (this repository's backend). Each repository pairs with its own.                                                                                                              |
+| `vars.PUBLISH_IMAGE`        | the shop's repositories only   | `true` lets `publish-image` push and the weekly re-scan read what it pushed. `boilerplate-*` publishes nothing.                                                                                                      |
+| `vars.SCHEDULE_CORE`        | `boilerplate-*` only           | `true` lets every core cron run (`audit`, `codeql`, `image-scan`, `e2e-live`, `lighthouse`, `visual`, `mutation`); elsewhere they skip.                                                                              |
+| `vars.IMAGE_REGISTRY`       | where an image is published    | The registry `publish-image` pushes to, as in [Releasing](./releasing.md#tier-images).                                                                                                                               |
+| `vars.DEPENDABOT_AUTOMERGE` | every repository that wants it | `true` lets small Dependabot updates [merge by themselves](https://github.com/Guebbit/boilerplate-node-backend/blob/main/docs/build/dependency-vetting.md#dependabot-policy). Set last, after the ruleset on `main`. |
 
 The workflows still fall back to `boilerplate-*`'s backend, `Guebbit/boilerplate-node-backend`, when
 `SPEC_SIBLING_REPO` is unset. That fallback is right for one repository only, so each repository sets the

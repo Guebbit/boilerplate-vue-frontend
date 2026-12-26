@@ -8122,7 +8122,7 @@ components:
       type: apiKey
       in: cookie
       name: __Host-session
-      description: The HttpOnly session cookie — the refresh token in `jwt` mode, the session id in `cookie` mode. In `jwt` mode only the two Server-Sent Events streams take it, because a browser `EventSource` cannot set an `Authorization` header. In `cookie` mode it authenticates every route a bearer does, and a state-changing request it authenticates is refused with 403 unless its `Origin` is an allowed frontend origin.
+      description: The HttpOnly session cookie — the refresh token in `jwt` mode, the session id in `cookie` mode. In `jwt` mode only the two Server-Sent Events streams take it, because a browser `EventSource` cannot set an `Authorization` header. In `cookie` mode it authenticates every route a bearer does, and a state-changing request it authenticates is refused with 403 when it names an `Origin` that is not an allowed frontend origin; a request that names none passes.
     apiKeyAuth:
       type: http
       scheme: bearer
