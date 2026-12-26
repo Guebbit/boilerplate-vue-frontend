@@ -23,6 +23,11 @@ import { storeToRefs } from 'pinia';
 import { useI18n } from 'vue-i18n';
 import { useFullscreenDialog } from '@/ui/composables/use-fullscreen-dialog.ts';
 import { useCredentialStore } from '../stores/credential.ts';
+import {
+    hidePageUntilNext,
+    offerToFinishSignOut,
+    whileSigningOut
+} from '../unfinished-sign-out.ts';
 
 /**
  * Translation function.
@@ -171,9 +176,13 @@ const dismiss = () => {
 };
 
 /**
- * The visitor chose to leave instead.
+ * The visitor chose to leave instead: the page goes at once, and a sign-out the server did not
+ * confirm is offered again.
  */
-const leave = () => session.logout();
+const leave = () => {
+    hidePageUntilNext(router);
+    return whileSigningOut(session.logout()).catch(() => offerToFinishSignOut(router));
+};
 
 onMounted(() => {
     ticker = setInterval(tick, 1000);

@@ -15,9 +15,9 @@ export default {
  * plus the logout-everywhere button. Revoking the CURRENT session navigates home afterwards,
  * since the API treats that revoke as a logout.
  *
- * Revoking one row and logging out everywhere are both write actions on this list with no
- * dedicated control of their own to host an alert, so they share one `useBlockingError()`
- * rendered above the list — same split as `products`' `ProductsList.vue`. The list's own load
+ * A failed revoke has no dedicated control to host an alert, so it takes the `useBlockingError()`
+ * rendered above the list — same split as `products`' `ProductsList.vue`. A failed logout
+ * everywhere goes to the window of an unfinished sign-out instead. The list's own load
  * (`fetchSessions`) stays ambient. See docs/understand/request-flow.md.
  */
 import { onMounted, ref } from 'vue';
@@ -28,6 +28,7 @@ import { MonitorSmartphone } from 'lucide-vue-next';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useAccountAuthStore } from '../stores/auth.ts';
 import { useAccountSessionsStore } from '../stores/sessions.ts';
+import { offerToFinishSignOut } from '../unfinished-sign-out.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { formatDateTime } from '@/infrastructure/utils/formatters.ts';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
@@ -86,9 +87,8 @@ const { logoutEverywhere } = useAccountAuthStore();
 const revokingId = ref<string>();
 
 /**
- * The row actions' own blocked state — revoking one session and logging out everywhere share one
- * instance, since neither has a dedicated control of its own: the list keeps working either way,
- * so one alert above it is where a failure belongs.
+ * A failed revoke's blocked state: the list keeps working, so one alert above it is where the
+ * failure belongs.
  */
 const {
     message: sessionsActionError,
@@ -120,10 +120,16 @@ const handleRevoke = (sessionId: string, current: boolean) => {
 };
 
 /**
+ * Whether the sign-out from every device is under way: the button's own busy state, since the page
+ * stays until the server answers.
+ */
+const isSigningOutEverywhere = ref(false);
+
+/**
  * Ends every session after an explicit confirmation, then leaves.
  *
- * @returns Nothing; a failure blocks the list in place ({@link sessionsActionError}) — success
- *  navigates away, so there is nothing left here to toast.
+ * @returns Nothing; a failure offers to finish the sign-out (a closed password question changes
+ *  nothing), and success navigates away, so there is nothing left here to toast.
  */
 const handleLogoutEverywhere = singleFlight(() =>
     useDialogStore()
@@ -131,9 +137,17 @@ const handleLogoutEverywhere = singleFlight(() =>
         .then((accepted) => {
             if (!accepted) return;
             clearSessionsActionError();
+            isSigningOutEverywhere.value = true;
             return logoutEverywhere()
                 .then(() => router.push(routerLinkI18n({ name: 'Home' })))
-                .catch((error) => reportSessionsActionError(error));
+                .catch(() => {
+                    // Not awaited: the window is its own flow, and the button is done.
+                    // eslint-disable-next-line @typescript-eslint/no-floating-promises -- offerToFinishSignOut never rejects
+                    offerToFinishSignOut(router, true);
+                })
+                .finally(() => {
+                    isSigningOutEverywhere.value = false;
+                });
         })
 );
 
@@ -223,6 +237,7 @@ onMounted(fetchSessions);
             block
             class="mt-4"
             data-test="sessions-logout-everywhere"
+            :loading="isSigningOutEverywhere"
             @click="handleLogoutEverywhere"
         >
             {{ t('profile-page.sessions-logout-everywhere') }}

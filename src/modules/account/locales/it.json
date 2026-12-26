@@ -283,6 +283,12 @@
         "lifetime-message": "Per la tua sicurezza una sessione ha una durata massima, per quanto tu sia attivo. Questa termina tra {time}. Salva il lavoro ora, poi accedi di nuovo.",
         "button-dismiss": "Salvo il lavoro"
     },
+    "unfinished-sign-out": {
+        "title": "L'uscita non è stata completata",
+        "message": "Potresti essere ancora connesso su questo dispositivo.",
+        "message-everywhere": "Potresti essere ancora connesso su questo dispositivo e sugli altri. \"Riprova\" esce da questo dispositivo. Per uscire anche dagli altri, accedi e seleziona \"Esci ovunque\".",
+        "button-leave": "Vai alla pagina iniziale"
+    },
     "profile-about": {
         "title": "Il tuo account",
         "label-role": "Ruolo",

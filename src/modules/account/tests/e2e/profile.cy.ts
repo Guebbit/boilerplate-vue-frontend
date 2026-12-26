@@ -8,7 +8,7 @@
  * are the backend's to test.
  */
 import { seedAccount } from '../../../../../tests/support/e2e/scenario';
-import { loginDevice } from '../../../../../tests/support/e2e/harness';
+import { loginDevice, requestAsDevice } from '../../../../../tests/support/e2e/harness';
 import {
     byTemplate,
     expectMailTemplate,
@@ -53,6 +53,34 @@ const loginFromAnotherDevice = () =>
     loginDevice('user').then((device) =>
         expect(device.token, 'the second session').to.be.a('string')
     );
+
+/** Past the life of an access token (600 s). */
+const PAST_ACCESS_TOKEN_MS = 11 * 60_000;
+
+/**
+ * Has the account with a pending address mail its link again, from its own device, and opens the
+ * link here, where somebody else is signed in.
+ */
+const openLinkOfSomebodyElse = () =>
+    loginDevice('pendingEmail').then((device) => {
+        requestAsDevice(device, 'POST', '/account/email-change/resend')
+            .its('status')
+            .should('equal', 200);
+        requestAsDevice(device, 'GET', '/account').then(({ body }) => {
+            const { pendingEmail } = body as { pendingEmail: string };
+            cy.emailTo(pendingEmail).then((email) => {
+                cy.visit(mailedLinkUrl(email));
+            });
+        });
+    });
+
+/** Home, told the change was made, and still signed in. */
+const expectStillSignedIn = () => {
+    cy.get('#home-page').should('exist');
+    cy.contains('Email address changed').should('exist');
+    cy.get('[data-test=user-menu]').should('exist');
+    cy.get('body').should('not.contain.text', 'Your session has expired');
+};
 
 describe('Profile about and permissions', () => {
     beforeEach(() => {
@@ -239,14 +267,15 @@ describe('Profile self-service', () => {
             cy.throughFreshPage(() => {
                 cy.get('[data-test=email-change-submit]').click();
             });
+            cy.get('#login-page').should('exist');
             cy.contains('Email address changed').should('exist');
+            cy.get('body').should('not.contain.text', 'Your session has expired');
 
             /**
              * A changed address ends every session — the backend revokes them all, the same
              * treatment a changed password gets — so the proof is a fresh sign-in with the NEW
              * address and the unchanged password, and the profile showing it.
              */
-            cy.visit('/en/login');
             cy.get('[type=email]').should('not.be.disabled').clear();
             cy.get('[type=email]').should('not.be.disabled').type('new-address@example.com');
             cy.get('[type=password]').should('not.be.disabled').type(seedAccount('user').password);
@@ -254,6 +283,26 @@ describe('Profile self-service', () => {
             cy.url().should('not.include', '/login');
             cy.visit('/en/profile');
             cy.get('#profile-page [type=email]').should('have.value', 'new-address@example.com');
+        });
+
+        it('leaves somebody else signed in when their browser confirms another address', () => {
+            cy.skipUnlessMailbox();
+            openLinkOfSomebodyElse();
+
+            cy.get('[data-test=email-change-submit]').click();
+
+            expectStillSignedIn();
+        });
+
+        it('keeps them too when the page was open longer than the access token lives', () => {
+            cy.skipUnlessMailbox();
+            cy.skipUnlessDemo();
+            openLinkOfSomebodyElse();
+            cy.travel(PAST_ACCESS_TOKEN_MS);
+
+            cy.get('[data-test=email-change-submit]').click();
+
+            expectStillSignedIn();
         });
     });
 

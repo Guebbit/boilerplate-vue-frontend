@@ -33,6 +33,33 @@ const signInAsAdmin = (remember = false) =>
         answerChallengePage(String(totpSecret));
     });
 
+/** The window of a sign-out the server did not confirm, and the loader before it. */
+const WINDOW_WORDS = '[data-test=app-dialog-message]';
+
+const LOADER = '.v-overlay--active .v-progress-circular';
+
+const STILL_SIGNED_IN = 'You may still be signed in on this device.';
+
+/** Long enough to look at the screen while the sign-out has not answered. */
+const SLOW_ANSWER_MS = 3000;
+
+/** The user, on a page that is theirs alone. */
+const signedInOnProfile = () => {
+    cy.loginAs('user');
+    cy.visit('/en/profile');
+    cy.get('#profile-page').should('exist');
+};
+
+/** "Sign out" in the account menu. */
+const pressSignOut = () => {
+    cy.get('[data-test=user-menu]').click();
+    cy.get('[data-test=logout]').click();
+};
+
+/** Focus is in the dialog on screen, and that dialog is the window. */
+const expectFocusInTheWindow = () =>
+    cy.focused().closest('.v-overlay--active').find(WINDOW_WORDS).should('exist');
+
 describe('Authentication', () => {
     beforeEach(() => {
         cy.visit('/en');
@@ -275,19 +302,123 @@ describe('Authentication', () => {
             cy.window().should('have.property', 'sameDocument', true);
         });
 
-        it('goes Home in the same page when the server does not answer the sign-out', () => {
-            cy.loginAs('user');
+        it('takes the page away and says so when the server does not answer the sign-out', () => {
+            signedInOnProfile();
             cy.intercept('POST', '**/account/logout', { forceNetworkError: true }).as('logout');
             cy.window().then((win) => Object.assign(win, { sameDocument: true }));
 
-            cy.get('[data-test=user-menu]').click();
-            cy.get('[data-test=logout]').click();
+            pressSignOut();
 
             cy.wait('@logout');
+            cy.get('#profile-page').should('not.exist');
+            cy.get(WINDOW_WORDS).should('be.visible').and('contain.text', STILL_SIGNED_IN);
+            expectFocusInTheWindow();
+            cy.realPress('Tab');
+            expectFocusInTheWindow();
+            cy.location('pathname').should('equal', '/en/profile');
+
+            cy.get('[data-test=app-dialog-cancel]').click();
+
             cy.location('pathname').should('equal', '/en');
             cy.get('#home-page').should('exist');
             cy.get('[data-test=nav-login-link]').should('exist');
             cy.window().should('have.property', 'sameDocument', true);
+        });
+
+        it('takes the page away at the press, before the server answers', () => {
+            signedInOnProfile();
+            cy.intercept('POST', '**/account/logout', {
+                delay: SLOW_ANSWER_MS,
+                statusCode: 500,
+                body: {}
+            });
+
+            pressSignOut();
+
+            cy.get('#profile-page').should('not.exist');
+            cy.get(LOADER).should('be.visible');
+            cy.get(WINDOW_WORDS).should('not.exist');
+            cy.get(WINDOW_WORDS).should('be.visible');
+            cy.get(LOADER).should('not.exist');
+        });
+
+        it('asks once, however often sign out is pressed on a slow server', () => {
+            signedInOnProfile();
+            cy.intercept('POST', '**/account/logout', {
+                delay: SLOW_ANSWER_MS,
+                statusCode: 500,
+                body: {}
+            }).as('logout');
+
+            pressSignOut();
+            cy.get(LOADER).should('be.visible');
+            // Behind the loader now, as a keyboard could still reach it.
+            cy.get('[data-test=user-menu]').click({ force: true });
+            cy.get('[data-test=logout]').click({ force: true });
+
+            cy.wait(['@logout', '@logout']);
+            cy.get('[data-test=app-dialog-cancel]').click();
+            cy.get('#home-page').should('exist');
+            cy.get(WINDOW_WORDS).should('not.exist');
+        });
+
+        it('finishes the sign-out on Try again', () => {
+            signedInOnProfile();
+            // A status, not a cut connection: the browser repeats a cut one, and uses the two up.
+            cy.intercept(
+                { method: 'POST', url: '**/account/logout', times: 2 },
+                { statusCode: 503, body: {} }
+            ).as('logout');
+
+            pressSignOut();
+            cy.get(WINDOW_WORDS).should('be.visible');
+            cy.get('[data-test=app-dialog-confirm]').click();
+            cy.wait(['@logout', '@logout']);
+            cy.get(WINDOW_WORDS).should('be.visible').and('contain.text', STILL_SIGNED_IN);
+            expectFocusInTheWindow();
+
+            cy.throughFreshPage(() => {
+                cy.get('[data-test=app-dialog-confirm]').click();
+            });
+
+            cy.get('#home-page').should('exist');
+            cy.get(WINDOW_WORDS).should('not.exist');
+            cy.getCookie('__Host-session').should('not.exist');
+            cy.visit('/en/profile');
+            cy.url().should('include', '/en/login?continue=/en/profile');
+        });
+
+        it('shows the window on the home page after a direct visit to /logout', () => {
+            cy.loginAs('user');
+            cy.intercept('POST', '**/account/logout', { forceNetworkError: true });
+
+            cy.visit('/en/logout');
+
+            cy.location('pathname').should('equal', '/en');
+            cy.get(WINDOW_WORDS).should('be.visible').and('contain.text', STILL_SIGNED_IN);
+            cy.get('[data-test=app-dialog-cancel]').click();
+            cy.get('#home-page').should('exist');
+        });
+
+        it('closes the window, asking nothing more, when another tab signs in', () => {
+            signedInOnProfile();
+            let tries = 0;
+            cy.intercept('POST', '**/account/logout', (request) => {
+                tries += 1;
+                request.reply({ statusCode: 503, body: {} });
+            });
+
+            pressSignOut();
+            cy.get(WINDOW_WORDS).should('be.visible');
+
+            cy.throughFreshPage(() => {
+                otherTab.signIn('secondUser');
+            });
+
+            cy.get(WINDOW_WORDS).should('not.exist');
+            cy.get('#home-page').should('exist');
+            cy.get('[data-test=user-menu]').should('exist');
+            cy.then(() => expect(tries).to.equal(1));
         });
 
         it('keeps a second factor step when another tab signs out meanwhile', () => {
@@ -314,6 +445,7 @@ describe('Authentication', () => {
             cy.get('[data-test=user-menu]').click();
             cy.get('[data-test=logout]').click();
             cy.wait('@logout');
+            cy.get('[data-test=app-dialog-cancel]').click();
             cy.get('[data-test=nav-login-link]').click();
 
             cy.accountOf('admin').then(({ email, password, totpSecret }) => {

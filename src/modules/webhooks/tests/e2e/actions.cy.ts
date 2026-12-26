@@ -6,9 +6,7 @@
  */
 import { actionTable } from '../../../../../tests/support/e2e/action-table';
 import { sinkEndpoint } from '../../../../../tests/support/e2e/integrator';
-
-/** A name unique per run, so two specs on one backend cannot collide. */
-const unique = () => `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+import { unique } from '../../../../../tests/support/e2e/unique';
 
 actionTable('webhooks', [
     {

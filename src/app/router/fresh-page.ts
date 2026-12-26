@@ -4,9 +4,10 @@
  * another one, the page is loaded afresh and everything it kept in memory is gone.
  *
  * Every end of a session comes through here, whoever ends it: one watch on the viewer, and one
- * navigation guard, which turns the next navigation into the page load. When the server did not
- * confirm the sign-out (`unconfirmedEnd`) or this site does not answer, the app goes on in the page
- * it has, as a guest, and the load is made after the next sign-in.
+ * navigation guard, which turns the next navigation into the page load. No load when the server did
+ * not confirm the sign-out (`unconfirmedEnd`: the module that signs out takes the page off and
+ * says so) or this site does not answer (the app goes on in the page it has, as a guest). Then the
+ * load is made after the next sign-in.
  *
  * @see docs/understand/security.md#end-of-a-session
  */

@@ -38,6 +38,8 @@ import {
 } from '@/infrastructure/analytics-consent.ts';
 import { warn } from '@/infrastructure/utils/logger.ts';
 import { rethrowUnlessAbsent } from '@/infrastructure/utils/errors.ts';
+import { isObjectRecord } from '@/infrastructure/http/envelope.ts';
+import type { AxiosRequestConfigWithRetry } from '@/infrastructure/http/types.ts';
 
 /**
  * Which `isLoading`/mutation key `updateProfile` runs under: one per avatar path, and `save` for
@@ -490,16 +492,44 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
         fetchAny(() => apiConfirmEmailVerification({ token }).then(refetchProfileIfSignedIn));
 
     /**
+     * Asks quietly whether this tab's session is still alive, after a call that ended every session
+     * of an account that may be this one or, in a shared browser, somebody else's. Over: it ends
+     * here too, with no "session expired". Alive: nothing changes for them.
+     *
+     * @returns A promise resolving once it is known; at once when signed out.
+     */
+    const endSessionIfOver = (): Promise<void> | undefined => {
+        if (!session.isAuth) return;
+        // `_refreshed` keeps a 401 from the refresh and from the notice (`session-refresh.ts`).
+        const quietly: AxiosRequestConfigWithRetry = { _refreshed: true };
+        return apiGetAccount(quietly).then(
+            () => undefined,
+            (error: unknown) => {
+                // Any other failure says nothing about the session: the next request will.
+                if (isObjectRecord(error) && error.status === 401) endLocalSession();
+            }
+        );
+    };
+
+    /**
      * Spends the emailed email-change token — the other half of `updateProfile`'s `pendingEmail`
      * flow, proving the NEW address rather than the account's original one. Public, like
      * {@link confirmEmailVerification}: the link arrives by email and the visitor following it is
-     * not necessarily signed into the session that requested the change.
+     * not necessarily signed into the session that requested the change. The server ends every
+     * session of the account, usually this tab's too ({@link endSessionIfOver}).
+     *
+     * Whoever is signed in is touched first: the confirm takes no sign-in, so it renews no
+     * access token, and the question after it cannot.
      *
      * @param token - One-time token from the email-change link.
      * @returns A promise resolving once the address has swapped in.
      */
     const confirmEmailChange = (token: string) =>
-        fetchAny(() => apiConfirmEmailChange({ token }).then(refetchProfileIfSignedIn));
+        fetchAny(() =>
+            (session.isAuth ? credential.touchSession() : Promise.resolve())
+                .then(() => apiConfirmEmailChange({ token }))
+                .then(endSessionIfOver)
+        );
 
     /**
      * Spends the undo link mailed to the OLD address when an email change was requested — public,

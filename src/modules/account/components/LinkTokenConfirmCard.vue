@@ -62,9 +62,10 @@ const props = defineProps<{
     spend: (token: string) => Promise<unknown>;
     /**
      * Named route success navigates to: `Home` while the session survives the action, `Login`
-     * when the server ended it.
+     * when the server ended it. A function when only the answer tells; it is called after the
+     * spend.
      */
-    successRoute: 'Home' | 'Login';
+    successRoute: 'Home' | 'Login' | (() => 'Home' | 'Login');
     /**
      * An irreversible spend; the button says so in colour.
      */
@@ -152,7 +153,9 @@ const submitForm = () => {
             .spend(token ?? '')
             .then(() => {
                 addMessage(t(props.copy.success));
-                return router.push(routerLinkI18n({ name: props.successRoute }));
+                const { successRoute } = props;
+                const name = typeof successRoute === 'string' ? successRoute : successRoute();
+                return router.push(routerLinkI18n({ name }));
             })
             /**
              * Swallows `router.push`'s resolved value — a failed navigation is the router's own

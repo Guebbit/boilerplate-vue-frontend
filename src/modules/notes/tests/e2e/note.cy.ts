@@ -9,9 +9,7 @@
 
 import { applyViewport } from '../../../../../tests/support/e2e/apply-viewport';
 import { pollForImageSource, UPLOAD_PATH } from '../../../../../tests/support/e2e/images';
-
-/** A value unique enough per run that two specs racing the same backend cannot collide. */
-const unique = () => `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+import { unique } from '../../../../../tests/support/e2e/unique';
 
 /**
  * One note of the editor's, made through the API: `cy.createNote` always creates as the admin,

@@ -39,6 +39,7 @@ export { default as TwoFactorBackupCodes } from './components/TwoFactorBackupCod
 export { default as TwoFactorEnroll } from './components/TwoFactorEnroll.vue';
 export * from './stores/reauth';
 export * from './email-verification';
+export * from './unfinished-sign-out';
 export { default as AccountStorageRows } from './components/AccountStorageRows.vue';
 export { default as AppStaffEnrollmentBanner } from './components/AppStaffEnrollmentBanner.vue';
 export { default as AppVerificationBanner } from './components/AppVerificationBanner.vue';

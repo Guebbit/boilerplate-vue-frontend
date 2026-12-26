@@ -233,13 +233,14 @@ export const useSessionStore = defineStore('session', () => {
 
     /**
      * Whether the last session ended on a sign-out the server did not confirm (offline, an error).
-     * The page then stays: a fresh one could not load, or would lose the error the person must read.
+     * No fresh page is loaded: the module that signs out says so and offers to try again.
      */
     const unconfirmedEnd = ref(false);
 
     /**
-     * Whether a session just ended and a fresh page is on its way. `LayoutDefault.vue` takes the
-     * page off the screen meanwhile; `app/router/fresh-page.ts` writes it.
+     * Whether a session just ended and a fresh page is on its way, or a sign-out is under way or
+     * unfinished. `LayoutDefault.vue` takes the page off the screen meanwhile. Written by
+     * `app/router/fresh-page.ts` and the account module's `unfinished-sign-out.ts`.
      */
     const isEnding = ref(false);
 

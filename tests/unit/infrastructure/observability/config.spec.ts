@@ -39,12 +39,13 @@ afterEach(() => {
 });
 
 describe('originToRegExp', () => {
-    it('anchors at the start of the URL', () => {
+    it('anchors at the start of the URL and at the end of the port', () => {
         const pattern = originToRegExp('http://localhost:3000');
 
         expect(pattern.test('http://localhost:3000/orders')).toBe(true);
         // Unanchored, this would match — and Faro would stop instrumenting an unrelated API.
         expect(pattern.test('http://example.com/http://localhost:3000')).toBe(false);
+        expect(pattern.test('http://localhost:30001/orders')).toBe(false);
     });
 
     /**
@@ -52,18 +53,29 @@ describe('originToRegExp', () => {
      * differs only where the dot is.
      */
     it('escapes regex metacharacters in the origin', () => {
-        /**
-         * This literal is the plain ORIGIN argument, not a regex — originToRegExp escapes the
-         * dot (and every other metacharacter) before building the RegExp, which is exactly
-         * what this test and the it.each below it assert.
-         * CodeQL may flag this literal (`js/incomplete-hostname-regexp`); that is a false positive,
-         * since it is escaped before any regex is built. GitHub ignores inline suppression
-         * comments, so such an alert is dismissed in the repository's code-scanning tab instead.
-         */
-        const pattern = originToRegExp('https://api.example.com');
+        const pattern = originToRegExp('https://api.example.test');
 
-        expect(pattern.test('https://api.example.com/v1')).toBe(true);
-        expect(pattern.test('https://apiXexample.com/v1')).toBe(false);
+        expect(pattern.test('https://api.example.test/v1')).toBe(true);
+        expect(pattern.test('https://apiXexample.test/v1')).toBe(false);
+    });
+
+    it.each([
+        ['a longer host name', 'https://api.example.test.evil.test/v1'],
+        ['a name before an @', 'https://api.example.test@evil.test/v1']
+    ])('refuses %s that only begins like the origin', (_label, url) => {
+        expect(originToRegExp('https://api.example.test').test(url)).toBe(false);
+    });
+
+    it.each([
+        ['nothing', ''],
+        ['a path', '/v1'],
+        ['a query', '?q=1'],
+        ['a hash', '#top']
+    ])('accepts %s after an origin written with or without its last slash', (_label, rest) => {
+        const url = `https://api.example.test${rest}`;
+
+        expect(originToRegExp('https://api.example.test').test(url)).toBe(true);
+        expect(originToRegExp('https://api.example.test/').test(url)).toBe(true);
     });
 
     it.each(['+', '*', '?', '(', ')', '[', ']', '{', '}', '^', '$', '|'])(
@@ -177,13 +189,13 @@ describe('readFaroConfig', () => {
         vi.stubEnv('VITE_FARO_APP_NAME', 'shop');
         vi.stubEnv('VITE_FARO_APP_VERSION', '2.4.0');
         vi.stubEnv('VITE_FARO_ENVIRONMENT', 'staging');
-        vi.stubEnv('VITE_API_URL', 'https://api.example.com');
+        vi.stubEnv('VITE_API_URL', 'https://api.example.test');
 
         expect(readFaroConfig()).toMatchObject({
             appName: 'shop',
             appVersion: '2.4.0',
             environment: 'staging',
-            propagateTo: [originToRegExp('https://api.example.com')]
+            propagateTo: [originToRegExp('https://api.example.test')]
         });
     });
 

@@ -38,8 +38,8 @@ misleadingly ordinary-looking domain. Five things about it are worth knowing bef
 (an access token in `jwt` mode, a held-cookie flag in `cookie` mode: the backend's `NODE_SESSION_MODE`,
 read from `GET /config`) lives in `stores/credential.ts`, with the refresh, the idle and lifetime
 clocks, cross-tab sign-out and every way a session ends. Each end this module starts goes on to
-[a fresh page](../understand/security.md#end-of-a-session); a sign-out in another tab does too, a private page by way of Login. A sign-out the server did not confirm keeps the page
-(`unconfirmedEnd`, set before the session is cleared), and revoking the session the tab is using signs out before it says so. An answer asked for by one person is
+[a fresh page](../understand/security.md#end-of-a-session); a sign-out in another tab does too, a private page by way of Login. A sign-out the server did not confirm loads none
+(`unconfirmedEnd`, set before the session is cleared): [it says so](#unfinished-sign-out), and revoking the session the tab is using signs out before it says so. An answer asked for by one person is
 dropped when another (or nobody) is signed in by the time it lands: a profile or abilities read
 stores nothing, a re-proof or password change is refused (`REAUTH_VIEWER_CHANGED`) before its token
 is adopted, and the viewer id decides it, since a cross-tab `login` swaps the person with no epoch
@@ -244,11 +244,42 @@ the browser clock) and opens two minutes before whichever ends first:
 
 The server enforces both limits either way; the dialog is the courtesy.
 
+### A sign-out the server did not confirm {#unfinished-sign-out}
+
+A person who pressed "Sign out" may walk away at once, so the page leaves the screen whether or not
+the server answers. When it does not (no network, a 5xx, no answer in time), the session may still
+be alive and only the server can delete its cookie: a window says so and offers to try again.
+`src/modules/account/unfinished-sign-out.ts` is that flow.
+
+```mermaid
+flowchart TD
+    A["Sign out: menu, /logout, idle prompt"] --> B["page off the screen, loader on"]
+    B --> C{"did the server confirm?"}
+    C -- yes --> D["a fresh page, as at every session end"]
+    C -- no --> E["window: try again, or home page"]
+    E -- "try again, loader on" --> F{"did the server confirm?"}
+    F -- yes --> G["load the home page"]
+    F -- no --> E
+    E -- "home page, Escape, Back" --> H["home page, in this page"]
+    E -- "somebody signs in" --> I["their own fresh page, on the home page"]
+```
+
+- The window comes before the way to Home: without network, Home may never have loaded. A direct
+  visit to `/logout` has no page yet, so it goes Home first.
+- One window at a time, however many presses failed.
+- A new try calls the API alone: local state is already clear.
+- Once somebody else is signed in (another tab), no new try is sent, since it would sign them out:
+  the way Home loads [their own fresh page](../understand/security.md#end-of-a-session).
+- **"Log out everywhere"** keeps its page while the server is asked: it may ask for the password
+  first. A closed password question changes nothing. Any other failure opens the window, and a new
+  try ends this device's session only; the window says how to end the others.
+
 ## Where token logic lives
 
 | Concern                                                | File                                                                                                                                                                                                                                                                                                                            |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Token or cookie session, refresh, idle clock, sign-out | `src/modules/account/stores/credential.ts` — the mode, the token or cookie session, the idle and lifetime clocks, cross-tab sync                                                                                                                                                                                                |
+| A sign-out on screen                                   | `src/modules/account/unfinished-sign-out.ts` — the loader while the server is asked, and the window when it did not confirm ([above](#unfinished-sign-out))                                                                                                                                                                     |
 | Who is signed in                                       | `src/infrastructure/session.ts` — a `{ id, email, role, … }` projection, the caller's own rules, `isAuth`, and the `SessionCredential` a module registers                                                                                                                                                                       |
 | What account hands the shell                           | `src/modules/account/module.ts` — the `session` credential: `authorize`, `restore`, `onUnauthorized`, `noteActivity`, `persistLocale`                                                                                                                                                                                           |
 | The visitor's own account record                       | `src/modules/account/stores/profile.ts`                                                                                                                                                                                                                                                                                         |
@@ -342,7 +373,7 @@ State, getters and actions are exactly what the setup function of each store ret
 
 Paths, route names, access and permission per screen: `src/modules/account/routes.ts`; every module's together are in the generated [sitemap](../understand/sitemap.md).
 
-`VerifyEmailConfirm`, `EmailChangeConfirm`, `EmailChangeUndo` and `AccountRestore` render `components/LinkTokenConfirmCard.vue`; `PasswordResetConfirm` is its own form (three fields, a cross-field rule, field-level server errors). The undo page announces what following the link takes away (the password and the Google or GitHub sign-ins) and, once done, that a link to choose a new password was mailed. `PasswordResetConfirm` also serves `account-setup`, the link in the mail staff trigger when they create an account, in `setup` mode: there it always shows the unticked Terms box (`components/TermsAcceptanceCheckbox.vue`, shared with `Signup`). On `password-reset/confirm` the box appears only once the API answers 422 naming `termsAccepted`, an account that never accepted. The tick is the holder's own and is sent only while the box is shown.
+`VerifyEmailConfirm`, `EmailChangeConfirm`, `EmailChangeUndo` and `AccountRestore` render `components/LinkTokenConfirmCard.vue`; `PasswordResetConfirm` is its own form (three fields, a cross-field rule, field-level server errors). `EmailChangeConfirm` then goes to Login, since the server ended every session, or to Home for somebody else who is signed in that browser: they are touched before the spend, so their token is still good for the quiet `GET /account` after it. The undo page announces what following the link takes away (the password and the Google or GitHub sign-ins) and, once done, that a link to choose a new password was mailed. `PasswordResetConfirm` also serves `account-setup`, the link in the mail staff trigger when they create an account, in `setup` mode: there it always shows the unticked Terms box (`components/TermsAcceptanceCheckbox.vue`, shared with `Signup`). On `password-reset/confirm` the box appears only once the API answers 422 naming `termsAccepted`, an account that never accepted. The tick is the holder's own and is sent only while the box is shown.
 
 ## Wiring
 
