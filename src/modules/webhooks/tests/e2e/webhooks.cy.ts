@@ -7,12 +7,10 @@
 
 import { sinkEndpoint } from '../../../../../tests/support/e2e/integrator';
 import { eventually } from '../../../../../tests/support/e2e/steps';
+import { unique } from '../../../../../tests/support/e2e/unique';
 
-/**
- * A path unique enough per run that two specs racing the same backend cannot collide. Resolved
- * onto the seeded sink's origin by `sinkEndpoint`; free of the word 'dead', which the sink 503s.
- */
-const unique = () => `/e2e-hook-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+/** A webhook path of this run's own, resolved onto the seeded sink's origin by `sinkEndpoint`. */
+const uniquePath = () => `/e2e-hook-${unique()}`;
 
 /** Makes a note and publishes it: one `note.published` event. */
 const publishANote = () =>
@@ -68,7 +66,7 @@ describe('Webhook subscriptions', () => {
     describe('Create', () => {
         it('creates a subscription through the real form and lands on its detail page', () => {
             cy.visit('/en/webhooks/subscriptions/create');
-            sinkEndpoint(unique()).then((url) => {
+            sinkEndpoint(uniquePath()).then((url) => {
                 cy.get('[data-test=webhook-url] input').type(url);
                 cy.wrap(url, { log: false }).as('createdUrl');
             });
@@ -93,7 +91,7 @@ describe('Webhook subscriptions', () => {
         it('edits a subscription through the real form and the change survives a reload', () => {
             const editedDescription = `edited-${unique()}`;
 
-            sinkEndpoint(unique())
+            sinkEndpoint(uniquePath())
                 .then((originalUrl) =>
                     cy.createWebhookSubscription({
                         url: originalUrl,
@@ -120,7 +118,7 @@ describe('Webhook subscriptions', () => {
 
     describe('Delivery log', () => {
         it('names each delivery by its event id, and Refresh shows the one that arrived since', () => {
-            sinkEndpoint(unique())
+            sinkEndpoint(uniquePath())
                 .then((url) =>
                     cy.createWebhookSubscription({ url, eventTypes: ['note.published'] })
                 )
@@ -158,7 +156,7 @@ describe('Webhook subscriptions', () => {
 
     describe('Delete', () => {
         it('deletes a subscription after confirming, and it drops out of the list', () => {
-            sinkEndpoint(unique()).then((url) => {
+            sinkEndpoint(uniquePath()).then((url) => {
                 cy.createWebhookSubscription({ url, eventTypes: ['note.published'] });
                 cy.visit('/en/webhooks/subscriptions');
                 cy.pickOption('[data-test=page-size]', '50');

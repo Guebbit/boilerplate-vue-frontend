@@ -5,8 +5,7 @@
  * functional coverage of the mint/revoke flow.
  */
 
-/** A value unique enough per run that two specs racing the same backend cannot collide. */
-const unique = () => `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+import { unique } from '../../../../../tests/support/e2e/unique';
 
 /** A `datetime-local` value a week ahead — the mint form requires an expiry. */
 const weekAhead = (): string => new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 16);
