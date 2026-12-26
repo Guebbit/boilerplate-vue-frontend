@@ -50,14 +50,16 @@ export interface UmamiConfig {
 }
 
 /**
- * Builds an anchored RegExp matching the given origin, for trace header propagation.
+ * Builds a RegExp matching the URLs under the given origin, for trace header propagation.
  *
- * @param origin - Origin to match, e.g. `http://localhost:3000`. Regex metacharacters are escaped.
- * @returns A RegExp anchored at the start of the URL.
+ * @param origin - Origin to match, e.g. `http://localhost:3000`; a path (`https://host/api`) and
+ *  trailing slashes are allowed. Regex metacharacters are escaped.
+ * @returns A RegExp anchored at both ends of the origin: after it comes a path, a query, a hash or
+ *  nothing, so neither `localhost:30001` nor `api.example.com.evil.com` matches.
  */
 export function originToRegExp(origin: string): RegExp {
-    const escaped = origin.replaceAll(/[$()*+.?[\\\]^{|}]/g, String.raw`\$&`);
-    return new RegExp(`^${escaped}`);
+    const escaped = origin.replace(/\/+$/, '').replaceAll(/[$()*+.?[\\\]^{|}]/g, String.raw`\$&`);
+    return new RegExp(`^${escaped}(?=[/?#]|$)`);
 }
 
 /**

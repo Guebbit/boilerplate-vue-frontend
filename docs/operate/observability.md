@@ -102,7 +102,7 @@ Manual exceptions go through `captureException()` — called from `utils/errors.
 
 The `VITE_FARO_*` variables are listed in [Environment](./environment.md#telemetry).
 
-The trace-propagation origin is derived from `VITE_API_URL`, the same value the HTTP client uses. An empty value means the API is on the page's own origin: nothing is listed, and OpenTelemetry still sends `traceparent` to same-origin requests on its own.
+The trace-propagation origin is derived from `VITE_API_URL`, the same value the HTTP client uses. An empty value means the API is on the page's own origin: nothing is listed, and OpenTelemetry still sends `traceparent` to same-origin requests on its own. The whole origin must match up to its end: another port or `api.example.com.evil.com` gets no header.
 
 ### External references
 
