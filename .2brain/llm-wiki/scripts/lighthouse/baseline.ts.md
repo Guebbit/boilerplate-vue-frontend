@@ -1,5 +1,7 @@
 ---
 source: scripts/lighthouse/baseline.ts
+source_sha256: c814fee94b5436cbc4a27fffef6be886d7bb0d854e8e87e79c594e0fad5b4787
+context_sha256: 876d6fef69ef8497338c79b12cdaf75041e71e8c6e162491e28f530735083e70
 generated_at: 2026-12-24T23:16:20.088080+00:00
 model: claude-code:claude-sonnet-5-5
 ---

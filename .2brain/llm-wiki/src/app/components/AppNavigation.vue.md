@@ -1,5 +1,7 @@
 ---
 source: src/app/components/AppNavigation.vue
+source_sha256: ecc591e9774e8aa9f01f49061ca8defbf1de8201a513236e7425154d2d3c75c6
+context_sha256: 2432c1cab85807e82accd10ae11676fa13e38353152032c575375c1b001dd3e6
 generated_at: 2026-12-24T23:17:56.081635+00:00
 model: claude-code:claude-sonnet-5-5
 ---

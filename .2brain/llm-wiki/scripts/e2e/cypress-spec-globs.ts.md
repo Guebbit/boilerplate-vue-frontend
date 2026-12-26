@@ -1,5 +1,7 @@
 ---
 source: scripts/e2e/cypress-spec-globs.ts
+source_sha256: 28b67835ab99c986e74564246a959890c365d01d66b6dddc1da517687f7a9d8b
+context_sha256: 5df1533ba63fcf39b355d1ecf7fff268b02a384764d01cc913a135eaa0eb452f
 generated_at: 2026-12-24T23:15:35.074924+00:00
 model: claude-code:claude-sonnet-5-5
 ---

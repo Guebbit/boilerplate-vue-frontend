@@ -1,5 +1,7 @@
 ---
 source: tests/support/unit/setup.ts
+source_sha256: e2925afc22a9bfc90b7876a8e3a462d926852d0952187ed74dc996b47630cc67
+context_sha256: 84a0e50967f709976dc6d80688d30081f81184d368bb2173d07a15bd2037cf3f
 generated_at: 2026-12-24T23:25:42.601411+00:00
 model: claude-code:claude-sonnet-5-5
 ---

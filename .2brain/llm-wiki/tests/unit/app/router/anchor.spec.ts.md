@@ -1,5 +1,7 @@
 ---
 source: tests/unit/app/router/anchor.spec.ts
+source_sha256: ea1d0554a99488105ed8c3ac4e3db1d7fa4bf90c72044063c2428089ebe4c5d2
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
 generated_at: 2026-12-24T23:27:04.597713+00:00
 model: claude-code:claude-sonnet-5-5
 ---

@@ -1,5 +1,7 @@
 ---
 source: tests/unit/ui/dialog.spec.ts
+source_sha256: 1f5c95b1ffa5b30f8fca73e4914d3b62f2ec9c0f9a8a097d88f0321b1be6e990
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
 generated_at: 2026-12-24T23:33:05.507579+00:00
 model: claude-code:claude-sonnet-5-5
 ---

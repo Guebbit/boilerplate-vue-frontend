@@ -1,5 +1,7 @@
 ---
 source: src/modules/admin-key/tests/session.spec.ts
+source_sha256: f71cea27e8b4b6b0d0743d79b0b23fee8d2a44ac941755dc377133fd13eeacec
+context_sha256: 001af4b43bcba326e5f5734412ae1871d8c6ffe21e9fb0693c7d860ad2bc7ad2
 generated_at: 2026-12-24T23:21:03.070203+00:00
 model: claude-code:claude-sonnet-5-5
 ---

@@ -1,5 +1,7 @@
 ---
 source: tests/unit/infrastructure/safe-storage.spec.ts
+source_sha256: c1694de93abc4ed58fc02eadd299fd9399063f76bd24e4e80c5c7b25a9f90cf8
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
 generated_at: 2026-12-24T23:30:20.607757+00:00
 model: claude-code:claude-sonnet-5-5
 ---

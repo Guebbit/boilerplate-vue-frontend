@@ -1,5 +1,7 @@
 ---
 source: tests/support/unit/fixtures.ts
+source_sha256: f14591b9d4c8b128e70f5a36d50b5dd0b5b52fbd24329bb9ab039c4f89fe6b4a
+context_sha256: 369d31724b16d68055d8671a63b64b755368785a22f3e23f6311fa95e04be37a
 generated_at: 2026-12-24T23:25:18.923676+00:00
 model: claude-code:claude-sonnet-5-5
 ---

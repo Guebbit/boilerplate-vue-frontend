@@ -1,5 +1,7 @@
 ---
 source: tests/unit/ui/field-error.spec.ts
+source_sha256: e0ce69cde3602bb10de773ac176fc6bde758fc3e5d94fb49d9c9259700760a33
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
 generated_at: 2026-12-24T23:33:13.554185+00:00
 model: claude-code:claude-sonnet-5-5
 ---

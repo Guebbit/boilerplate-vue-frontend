@@ -1,5 +1,7 @@
 ---
 source: tests/unit/app/main-boot-failure.spec.ts
+source_sha256: a5eddf3cd74f4dda64b05283615b259cdb2e78e43b55d3aa049e935801221649
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
 generated_at: 2026-12-24T23:26:55.629206+00:00
 model: claude-code:claude-sonnet-5-5
 ---

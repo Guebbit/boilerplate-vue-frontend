@@ -1,5 +1,7 @@
 ---
 source: scripts/e2e/module-tasks.ts
+source_sha256: 11831781f4f82144e79dafab12ffe5403c9896aecbb638a127ea706fa087093d
+context_sha256: cb8ef5b05387184973b72c4dd6275d2cdc1f125955b22f018d83434083600de0
 generated_at: 2026-12-24T23:15:46.065183+00:00
 model: claude-code:claude-sonnet-5-5
 ---

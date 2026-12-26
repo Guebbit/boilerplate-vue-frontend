@@ -1,5 +1,7 @@
 ---
 source: tests/unit/ui/lazy-image.spec.ts
+source_sha256: 0e1ec57f740f2369e142307a848f3bad3a941232f13efa1adb57d3506fa84a17
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
 generated_at: 2026-12-24T23:33:27.708083+00:00
 model: claude-code:claude-sonnet-5-5
 ---

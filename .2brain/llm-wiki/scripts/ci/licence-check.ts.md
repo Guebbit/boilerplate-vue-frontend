@@ -1,5 +1,7 @@
 ---
 source: scripts/ci/licence-check.ts
+source_sha256: 53170b5f3397795d71c5aa14db1cfad7fc2942562affc5909e1ab184dd192b97
+context_sha256: 3593b268d19b87d95c3c44d7b756905e82d73de45fee283d440a95d2ac3b6750
 generated_at: 2026-12-24T23:14:47.162646+00:00
 model: claude-code:claude-sonnet-5-5
 ---

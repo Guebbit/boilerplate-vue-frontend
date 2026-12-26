@@ -1,5 +1,7 @@
 ---
 source: tests/unit/ui/sort-select.spec.ts
+source_sha256: f7381d57640e74890f622200f94fc3a94ac8f646fe4c155c7658ab764de13421
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
 generated_at: 2026-12-24T23:33:49.644731+00:00
 model: claude-code:claude-sonnet-5-5
 ---

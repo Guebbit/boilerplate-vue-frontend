@@ -1,5 +1,7 @@
 ---
 source: tests/unit/infrastructure/http/etag.spec.ts
+source_sha256: 324c0d63e5d5eddae47d296fb7d3e2f3008b473893d332de4c8b71618b13c2f0
+context_sha256: 159984057f9844fca37dbd6aaf7afaabc64d951a6c022b5635045f60decf94c8
 generated_at: 2026-12-24T23:28:49.241157+00:00
 model: claude-code:claude-sonnet-5-5
 ---

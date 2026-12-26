@@ -1,5 +1,7 @@
 ---
 source: scripts/ci/known-until.ts
+source_sha256: 04892d84100e5f9f6507be1edf4e2a0d3483e6c14bebb1095101f0699316ddc3
+context_sha256: e9e1021c5ed4039d7a116faad743ff518abcffc2b8eab039163057e284f4f613
 generated_at: 2026-12-24T23:14:32.236278+00:00
 model: claude-code:claude-sonnet-5-5
 ---

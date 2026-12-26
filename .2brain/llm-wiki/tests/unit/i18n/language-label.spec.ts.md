@@ -1,5 +1,7 @@
 ---
 source: tests/unit/i18n/language-label.spec.ts
+source_sha256: aee03bebddf801056f31f5eb7b859f334fa264a23cd8eecffd500e02ced860a8
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
 generated_at: 2026-12-24T23:27:47.428052+00:00
 model: claude-code:claude-sonnet-5-5
 ---

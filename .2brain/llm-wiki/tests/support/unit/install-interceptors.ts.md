@@ -1,5 +1,7 @@
 ---
 source: tests/support/unit/install-interceptors.ts
+source_sha256: 621d8dfd889f71f499b8685956d95faac3d2ce83f57d8deec96bd6b94de3f6e5
+context_sha256: b1946aa85ce2828dc70437836aa2c7af986191ef72f4217c64b13a03c4b87cc1
 generated_at: 2026-12-24T23:25:26.280998+00:00
 model: claude-code:claude-sonnet-5-5
 ---

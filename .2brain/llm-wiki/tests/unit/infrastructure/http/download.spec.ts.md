@@ -1,5 +1,7 @@
 ---
 source: tests/unit/infrastructure/http/download.spec.ts
+source_sha256: be13b41929f554cb45aaf37752a6c81dd2fdcc27960ea0779304fbffd58e8dba
+context_sha256: 159984057f9844fca37dbd6aaf7afaabc64d951a6c022b5635045f60decf94c8
 generated_at: 2026-12-24T23:28:34.971112+00:00
 model: claude-code:claude-sonnet-5-5
 ---

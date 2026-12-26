@@ -1,5 +1,7 @@
 ---
 source: tests/unit/infrastructure/http/idempotency.spec.ts
+source_sha256: 428427ddac7cbb3ddba9e2a92a6867fd9487231954d1c3b402f611fe5bc511f6
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
 generated_at: 2026-12-24T23:29:17.899153+00:00
 model: claude-code:claude-sonnet-5-5
 ---

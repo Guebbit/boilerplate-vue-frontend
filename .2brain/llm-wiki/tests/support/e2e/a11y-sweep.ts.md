@@ -1,5 +1,7 @@
 ---
 source: tests/support/e2e/a11y-sweep.ts
+source_sha256: 28bf98d98bafbbf7d08689c619816e350f2be276379c724d24fc4b14c32f9d6f
+context_sha256: 2d62bf2f1a4fc8db788c465bb46862f9e29687bb6a3bc71f85f2549c76021966
 generated_at: 2026-12-24T23:24:57.688277+00:00
 model: claude-code:claude-sonnet-5-5
 ---

@@ -1,5 +1,7 @@
 ---
 source: tests/unit/kernel/inbox-notices.spec.ts
+source_sha256: 988c08c65b0f997b12bdc0c10351f8fcff8f08c78db6e15d8d2c8348ab8bfaa5
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
 generated_at: 2026-12-24T23:32:13.945671+00:00
 model: claude-code:claude-sonnet-5-5
 ---

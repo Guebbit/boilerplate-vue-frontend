@@ -1,5 +1,7 @@
 ---
 source: tests/unit/app/router/router-prose-pages.spec.ts
+source_sha256: 5743cc5e7cf83b743394e15ecfeaee495641c4c4ada568fd4493e505ab133e20
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
 generated_at: 2026-12-24T23:27:11.474431+00:00
 model: claude-code:claude-sonnet-5-5
 ---

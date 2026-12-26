@@ -1,5 +1,7 @@
 ---
 source: tests/cross-cutting/copy-style.spec.ts
+source_sha256: d69f96a0be97a571fcfb99391d76fb14a2e74a9a9ed4f02d982aa0f8c51f265f
+context_sha256: 68ac7dc3e3d2c367291ae55efd93a2723e129cd627c8fc144cc549fe6b6a6689
 generated_at: 2026-12-24T23:22:42.056936+00:00
 model: claude-code:claude-sonnet-5-5
 ---

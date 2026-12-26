@@ -1,5 +1,7 @@
 ---
 source: src/infrastructure/utils/images.ts
+source_sha256: b8c200e71a7ce3aa419895cd71891f775e82252f41b048a127f0fd4b9bb1998c
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
 generated_at: 2026-12-24T23:19:36.114628+00:00
 model: claude-code:claude-sonnet-5-5
 ---

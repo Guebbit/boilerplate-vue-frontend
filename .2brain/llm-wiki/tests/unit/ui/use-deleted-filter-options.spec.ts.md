@@ -1,5 +1,7 @@
 ---
 source: tests/unit/ui/use-deleted-filter-options.spec.ts
+source_sha256: 79d2a4fd06af38177fb9ba8a5441d818d15aed6334c409beebe9842704b45ac2
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
 generated_at: 2026-12-24T23:33:57.411920+00:00
 model: claude-code:claude-sonnet-5-5
 ---

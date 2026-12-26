@@ -1,5 +1,7 @@
 ---
 source: tests/unit/infrastructure/utils/errors.spec.ts
+source_sha256: 121aef2f14260bf29c44c1fafa5f67ad5f4de147e7b3462a1ac0066e87c7011b
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
 generated_at: 2026-12-24T23:30:55.255896+00:00
 model: claude-code:claude-sonnet-5-5
 ---

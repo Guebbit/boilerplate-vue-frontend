@@ -1,5 +1,7 @@
 ---
 source: tests/unit/i18n/pseudo.spec.ts
+source_sha256: ca623811f91f046ebbf7caced7f0a81c647e7a620493a1a54f3419584d0f9ceb
+context_sha256: 4feb28dd3f791d871673d717a1076e76085e8d47417389251846fa765c49bbe3
 generated_at: 2026-12-24T23:27:59.844517+00:00
 model: claude-code:claude-sonnet-5-5
 ---

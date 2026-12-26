@@ -1,5 +1,7 @@
 ---
 source: tests/unit/app/guards/locale-choice-bundled-failure.spec.ts
+source_sha256: 2ce4456e1c4014c32396b56269303ca8d3940f3b021aa617c9b7e2aa2d892b82
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
 generated_at: 2026-12-24T23:26:21.502694+00:00
 model: claude-code:claude-sonnet-5-5
 ---

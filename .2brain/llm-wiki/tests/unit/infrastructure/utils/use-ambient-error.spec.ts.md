@@ -1,5 +1,7 @@
 ---
 source: tests/unit/infrastructure/utils/use-ambient-error.spec.ts
+source_sha256: 062e652ad6ed7834393f7acab1b04b917a3c4f4c965d52670dd4e98d47c43af4
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
 generated_at: 2026-12-24T23:31:53.222844+00:00
 model: claude-code:claude-sonnet-5-5
 ---

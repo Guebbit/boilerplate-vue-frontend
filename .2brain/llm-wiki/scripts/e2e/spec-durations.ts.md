@@ -1,5 +1,7 @@
 ---
 source: scripts/e2e/spec-durations.ts
+source_sha256: 9540194ac212ea1bc4bd45bd9b8d6969f4b475dfdf7b15d2e719e6293031475e
+context_sha256: d11c3622511f2bdd09e9cda1449b327d6bef1046330da9d4d39e3fe5b0ffb628
 generated_at: 2026-12-24T23:16:04.672956+00:00
 model: claude-code:claude-sonnet-5-5
 ---

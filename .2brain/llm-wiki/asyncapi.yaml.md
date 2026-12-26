@@ -1,5 +1,7 @@
 ---
 source: asyncapi.yaml
+source_sha256: 07039765013e9f0700648deb58596f932f89d069a692868495f33329369cf644
+context_sha256: dcf782216989083f76aef4f2da66b88fbc1fcd2ef9d50ad6a48fcf81bb0a95b2
 generated_at: 2026-12-24T23:11:47.203660+00:00
 model: claude-code:claude-sonnet-5-5
 ---

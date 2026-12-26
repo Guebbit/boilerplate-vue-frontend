@@ -1,5 +1,7 @@
 ---
 source: tests/unit/infrastructure/utils/use-missing-record.spec.ts
+source_sha256: fc2eaabccc8938a93f4762440bf01c6e496ffaf0fa7dcf690c3fdd2195db9ee5
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
 generated_at: 2026-12-24T23:32:04.304941+00:00
 model: claude-code:claude-sonnet-5-5
 ---

@@ -1,5 +1,7 @@
 ---
 source: tests/unit/infrastructure/http/single-flight.spec.ts
+source_sha256: 401bded65376e8f25958121436d6ff87a66845d3f3f038b165334711b1c5d032
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
 generated_at: 2026-12-24T23:29:44.386286+00:00
 model: claude-code:claude-sonnet-5-5
 ---

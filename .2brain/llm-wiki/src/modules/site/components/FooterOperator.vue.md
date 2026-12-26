@@ -1,5 +1,7 @@
 ---
 source: src/modules/site/components/FooterOperator.vue
+source_sha256: a1d1d2289c8744e65302da6277564c2dc45e6761c6e473d408082a487d2ad9d0
+context_sha256: 54253aeafa1fc4ec9d6846805f7c7af4a8a1b9e80b2ae2367d0cba258a52150a
 generated_at: 2026-12-24T23:21:44.796773+00:00
 model: claude-code:claude-sonnet-5-5
 ---

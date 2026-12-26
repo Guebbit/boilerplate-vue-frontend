@@ -1,5 +1,7 @@
 ---
 source: contracts/frontend-links.yaml
+source_sha256: 443796bd46b88315a690ab761e80560fda54c754adbe850392c17532877bf5d4
+context_sha256: 8084d7e52d91637ecbd24c962f29371df807837623be0514d11c592d9b0961b1
 generated_at: 2026-12-24T23:12:25.126950+00:00
 model: claude-code:claude-sonnet-5-5
 ---

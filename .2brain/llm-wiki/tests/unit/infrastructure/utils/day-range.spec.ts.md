@@ -1,5 +1,7 @@
 ---
 source: tests/unit/infrastructure/utils/day-range.spec.ts
+source_sha256: 2d3ef907d20dcafca68c67f08acb6900f5a1087977c2b489b31afff69bb5e63a
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
 generated_at: 2026-12-24T23:30:38.997059+00:00
 model: claude-code:claude-sonnet-5-5
 ---

@@ -1,5 +1,7 @@
 ---
 source: src/modules/admin-key/routes.ts
+source_sha256: 0e8446fa91045ad6b17b4c0370d04fd700995f044eb10ada7fce60053c348b57
+context_sha256: 6d641094c06567c801a14a1e9d113f0773634d9ae93d921f675c3ff9b282a4e5
 generated_at: 2026-12-24T23:20:12.818451+00:00
 model: claude-code:claude-sonnet-5-5
 ---

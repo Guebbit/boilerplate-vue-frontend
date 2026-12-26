@@ -1,5 +1,7 @@
 ---
 source: shared/rules/browser-storage.yaml
+source_sha256: 8905d413c0a90c71313b696cf6cb052e7294e6d646c90e3a411b6253b98f5e29
+context_sha256: 7dec95cc9723d318be46579c5c6b22b54cbb04d1144781238be63486f1f1b17e
 generated_at: 2026-12-24T23:17:26.159491+00:00
 model: claude-code:claude-sonnet-5-5
 ---

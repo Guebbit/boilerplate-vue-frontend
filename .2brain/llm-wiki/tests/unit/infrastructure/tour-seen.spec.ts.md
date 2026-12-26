@@ -1,5 +1,7 @@
 ---
 source: tests/unit/infrastructure/tour-seen.spec.ts
+source_sha256: 4acf3ad6daacf5135a2a677d856884cacdfde0d2f412a194a89252a96ba7eb86
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
 generated_at: 2026-12-24T23:30:30.647660+00:00
 model: claude-code:claude-sonnet-5-5
 ---
