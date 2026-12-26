@@ -8,6 +8,7 @@
  * through `useAnalyticsConsentStore`, which the http layer's `onRequest` interceptor reads to
  * decide whether an anonymous request carries `Analytics-Consent`.
  */
+import { onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { readFaroConfig } from '@/infrastructure/observability/config.ts';
 import {
@@ -32,6 +33,41 @@ const consent = useAnalyticsConsentStore();
  * The two choices' size: a finger's 44 px on a phone, `small` with a mouse.
  */
 const buttonSize = useTouchFriendlySize();
+
+/**
+ * The banner's box, there only while it shows.
+ */
+const banner = ref<HTMLElement>();
+
+/**
+ * Publishes the banner's height as `--consent-reserve`, the room to keep free for it: the page's
+ * scroll and its focus stop above it, the page gets longer by it and the phone drawer's list ends
+ * above it (`main.css`), so nothing stays under it (WCAG 2.4.11).
+ *
+ * ResizeObserver: calls back whenever the observed box changes size.
+ * https://developer.mozilla.org/en-US/docs/Web/API/ResizeObserver
+ */
+const bannerObserver = new ResizeObserver(([entry]) => {
+    document.documentElement.style.setProperty(
+        '--consent-reserve',
+        `${entry.contentRect.height}px`
+    );
+});
+
+/**
+ * Gives the room back once the banner is gone.
+ */
+const releaseRoom = () => {
+    bannerObserver.disconnect();
+    document.documentElement.style.removeProperty('--consent-reserve');
+};
+
+watch(banner, (element) => {
+    if (element) bannerObserver.observe(element);
+    else releaseRoom();
+});
+
+onBeforeUnmount(releaseRoom);
 </script>
 
 <template>
@@ -43,6 +79,7 @@ const buttonSize = useTouchFriendlySize();
     -->
     <div
         v-if="isAnalyticsConsentEnabled() && consent.promptOpen"
+        ref="banner"
         class="consent-banner bg-surface elevation-8 fixed inset-x-0 bottom-0 z-banner"
     >
         <v-alert

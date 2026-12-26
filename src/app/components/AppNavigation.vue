@@ -490,6 +490,7 @@ const toggleTheme = () => {
         v-model="drawer"
         temporary
         location="end"
+        class="phone-drawer"
         :aria-label="t('navigation.label-drawer')"
         @keydown.esc="drawer = false"
     >

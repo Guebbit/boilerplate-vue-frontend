@@ -379,7 +379,7 @@ watch(
 </script>
 
 <template>
-    <v-app>
+    <v-app class="page-end">
         <!--
             Skip link (WCAG 2.4.1): the first focusable thing on every page, visible only while it
             has focus (utilities on the anchor, `z-skip-link` above everything). Lands on `<v-main>` below, which is focusable
