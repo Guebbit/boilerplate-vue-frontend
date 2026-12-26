@@ -79,7 +79,8 @@ diagram stays undrawn and the cause is logged to the console.
 
 - **Why not pinned:** dependabot's grouped bumps cannot re-approve a pin, so every bump failed
   `npm ci` with `ESTRICTALLOWSCRIPTS`.
-- **What still guards a version change:** the lockfile integrity hash and the human merge. The
+- **What still guards a version change:** the lockfile integrity hash and the human merge, except for the
+  small dev-tool updates that merge by themselves (below): there it is CI and the cooldown. The
   7-day dependabot cooldown covers dependabot only; `.npmrc` `min-release-age=7` gives a local
   `npm install` the same cooldown (override once with `--min-release-age=0`).
 - **What guards production:** all three images (`docker/Dockerfile`, `Dockerfile.docs`, `Dockerfile.production`) install with `--ignore-scripts`, then run `npm run regenerate` once after `COPY . .`: the one script they need.
@@ -108,9 +109,11 @@ that says why. The paired backend's pending-major-upgrades page holds its own li
 | `@types/node` | 24    | 26     | Moves with the Node runtime.                                               |
 
 `.github/dependabot.yml` holds the `cypress` and `typescript` majors for these reasons. Its npm updates come on
-Tuesday at 07:35 UTC (the paired backend's are at 07:05) in three groups: runtime minors and patches, dev minors and
-patches, dev majors; Docker and Actions updates arrive as one weekly `infrastructure` pull request. A release waits
-7 days, an npm major 30.
+Tuesday at 07:35 UTC (the paired backend's are at 07:05). A release waits 7 days, an npm major 30. Two groups merge by
+themselves once `ci` and `pr-title` are green: `dev-minor-patch` and `tested-images` (Node, `nginx-unprivileged`). The
+others wait for a person, `build-tools` and `browser-tools` among them, and so does `cypress`: its image in
+`visual.yml` and `lighthouse.yml` moves with it. The whole policy, and how to switch it off:
+[the backend's Dependabot policy](https://github.com/Guebbit/boilerplate-node-backend/blob/main/docs/build/dependency-vetting.md#dependabot-policy).
 
 `eslint-plugin-unicorn` 80 and `jsdom` 31 were released less than seven days before they were taken
 (the owner's explicit exception, once). Until 2026-11-22 a plain `npm install <pkg>` fails with

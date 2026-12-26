@@ -129,11 +129,11 @@ second, deeper scope that this repo has no equivalent for.
 
 ## Testing — `scripts/testing/`
 
-| File                                  | What it is                                                                                       | Read next                                                                        |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| `scripts/testing/report-results.ts`   | Turns a runner's JSON report into which **module** a failure belongs to and where the time went. | [Testing (overview)](../build/testing-and-docs.md)                               |
-| `scripts/testing/github-artifacts.ts` | Which uploaded artifact a `pull-*` script takes: the newest unexpired one from a run on `main`.  | [Mutation Testing](../build/mutation-testing.md#the-sweep-holds-no-write-access) |
-| `scripts/testing/pull-artifact.ts`    | The `gh` calls behind the mutation report and Lighthouse baseline pulls.                         | [Mutation Testing](../build/mutation-testing.md#the-sweep-holds-no-write-access) |
+| File                                  | What it is                                                                                                              | Read next                                                                        |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `scripts/testing/report-results.ts`   | Turns a runner's JSON report into which **module** a failure belongs to and where the time went.                        | [Testing (overview)](../build/testing-and-docs.md)                               |
+| `scripts/testing/github-artifacts.ts` | Which uploaded artifact a `pull-*` script takes: the newest unexpired one from a run on our own `main`, never a fork's. | [Mutation Testing](../build/mutation-testing.md#the-sweep-holds-no-write-access) |
+| `scripts/testing/pull-artifact.ts`    | The `gh` calls behind the mutation report and Lighthouse baseline pulls.                                                | [Mutation Testing](../build/mutation-testing.md#the-sweep-holds-no-write-access) |
 
 ## AI audits — `scripts/audit/`
 

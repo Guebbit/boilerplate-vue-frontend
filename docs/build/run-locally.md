@@ -177,13 +177,17 @@ flowchart LR
     class Settings off;
 ```
 
-| Setting                                                  | What it gives you                                                                                               |
-| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Secret scanning **and push protection**                  | A pushed key or token is flagged, and a push carrying one is refused before it lands                            |
-| Dependabot alerts and **security updates**               | A vulnerable dependency raises an alert and a fix PR. `.github/dependabot.yml` only schedules _version_ updates |
-| Private vulnerability reporting                          | The "Report a vulnerability" form that `SECURITY.md` tells finders to use                                       |
-| Require actions to be pinned to a full-length commit SHA | A workflow naming an action by tag fails. Every `uses:` here is already pinned to a SHA                         |
-| A branch rule on `main` requiring the `ci` check         | The single `ci` job in `.github/workflows/ci.yml` becomes a real merge gate                                     |
+| Setting                                                    | What it gives you                                                                                                                                                                                                    |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Secret scanning **and push protection**                    | A pushed key or token is flagged, and a push carrying one is refused before it lands                                                                                                                                 |
+| Dependabot alerts and **security updates**                 | A vulnerable dependency raises an alert and a fix PR. `.github/dependabot.yml` only schedules _version_ updates                                                                                                      |
+| Private vulnerability reporting                            | The "Report a vulnerability" form that `SECURITY.md` tells finders to use                                                                                                                                            |
+| Require actions to be pinned to a full-length commit SHA   | A workflow naming an action by tag fails. Every `uses:` here is already pinned to a SHA                                                                                                                              |
+| A ruleset on `main` requiring `ci` and `pr-title`          | The single `ci` job in `.github/workflows/ci.yml` becomes a real merge gate                                                                                                                                          |
+| Allow auto-merge, then the variable `DEPENDABOT_AUTOMERGE` | Small updates of tested images and dev tools merge by themselves. [The clicks, in order](https://github.com/Guebbit/boilerplate-node-backend/blob/main/docs/build/dependency-vetting.md#dependabot-automerge-switch) |
+
+With that ruleset on, the release pull request starts no checks, because `release.yml` opens it with the workflow's
+own token, so merging it takes the administrator's bypass.
 
 ### Settings the workflows lean on {#workflow-settings}
 

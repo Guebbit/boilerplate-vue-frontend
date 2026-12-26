@@ -214,7 +214,7 @@ Bringing it home is one command and a commit. The pull puts both in `reports/mut
 records `mutation-baseline.json` from the report — the same `--update` the job would run:
 
 ```bash
-npm run test:mutation:pull   # newest unexpired report from a run on main; needs `gh auth login`
+npm run test:mutation:pull   # newest unexpired report from a run on our own main; needs `gh auth login`
 git diff mutation-baseline.json
 ```
 
@@ -295,24 +295,24 @@ After that the rule is: raise `break` when a score **sustains** a higher band; n
 
 ## File map
 
-| Path                                               | Contents                                                                                 |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `stryker.config.json`                              | Scope (`mutate`), the Vitest runner config, thresholds, concurrency fallback, reporters  |
-| `scripts/mutation/run-tests.ts`                    | Entry point for `npm run test:mutation`; reads `STRYKER_CONCURRENCY` from `.env`         |
-| `mutation-baseline.json`                           | Per-file scores. Committed. The ratchet's memory. Absent until recorded with `--update`. |
-| `scripts/mutation/baseline.ts`                     | Ratchet logic — scoring, comparison, the "never lower" rule                              |
-| `scripts/mutation/check-baseline.ts`               | CLI for the two commands below                                                           |
-| `scripts/mutation/pull-report.ts`                  | `npm run test:mutation:pull` — the newest sweep's report, the baseline recorded from it  |
-| `scripts/mutation/run-diff.ts`                     | `npm run test:mutation:diff` — the files a branch changed, mutated, graded with `--diff` |
-| `scripts/mutation/ci/merge.ts`                     | Shards merged, a partial run laid over the report on disk, its page redrawn, `carryOver` |
-| `scripts/mutation/ci/{waves,slice-ignorer,cli}.ts` | The GitHub sweep: wave planner, slice plugin, command line                               |
-| `scripts/mutation/mutate-scope.ts`                 | The mutate scope read off `stryker.config.json`, with line counts                        |
-| `scripts/testing/github-artifacts.ts`              | Which uploaded artifact that is: the newest unexpired one from a run on `main`           |
-| `scripts/testing/pull-artifact.ts`                 | The `gh` calls behind it, shared with the Lighthouse baseline pull                       |
-| `.github/workflows/mutation.yml`                   | The monthly sweeps + dispatch, read-only, and the pull-request diff                      |
-| `.github/workflows/mutation-wave.yml`              | One wave: plan, then a matrix of shards                                                  |
-| `reports/mutation/index.html`                      | Human-readable report, drawn from `mutation.json`                                        |
-| `reports/mutation/mutation.json`                   | The source: every mutant, per-test results — [which file is what](#which-file-is-what)   |
+| Path                                               | Contents                                                                                               |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `stryker.config.json`                              | Scope (`mutate`), the Vitest runner config, thresholds, concurrency fallback, reporters                |
+| `scripts/mutation/run-tests.ts`                    | Entry point for `npm run test:mutation`; reads `STRYKER_CONCURRENCY` from `.env`                       |
+| `mutation-baseline.json`                           | Per-file scores. Committed. The ratchet's memory. Absent until recorded with `--update`.               |
+| `scripts/mutation/baseline.ts`                     | Ratchet logic — scoring, comparison, the "never lower" rule                                            |
+| `scripts/mutation/check-baseline.ts`               | CLI for the two commands below                                                                         |
+| `scripts/mutation/pull-report.ts`                  | `npm run test:mutation:pull` — the newest sweep's report, the baseline recorded from it                |
+| `scripts/mutation/run-diff.ts`                     | `npm run test:mutation:diff` — the files a branch changed, mutated, graded with `--diff`               |
+| `scripts/mutation/ci/merge.ts`                     | Shards merged, a partial run laid over the report on disk, its page redrawn, `carryOver`               |
+| `scripts/mutation/ci/{waves,slice-ignorer,cli}.ts` | The GitHub sweep: wave planner, slice plugin, command line                                             |
+| `scripts/mutation/mutate-scope.ts`                 | The mutate scope read off `stryker.config.json`, with line counts                                      |
+| `scripts/testing/github-artifacts.ts`              | Which uploaded artifact that is: the newest unexpired one from a run on our own `main`, never a fork's |
+| `scripts/testing/pull-artifact.ts`                 | The `gh` calls behind it, shared with the Lighthouse baseline pull                                     |
+| `.github/workflows/mutation.yml`                   | The monthly sweeps + dispatch, read-only, and the pull-request diff                                    |
+| `.github/workflows/mutation-wave.yml`              | One wave: plan, then a matrix of shards                                                                |
+| `reports/mutation/index.html`                      | Human-readable report, drawn from `mutation.json`                                                      |
+| `reports/mutation/mutation.json`                   | The source: every mutant, per-test results — [which file is what](#which-file-is-what)                 |
 
 ## Commands
 
