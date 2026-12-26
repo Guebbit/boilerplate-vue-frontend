@@ -139,13 +139,16 @@
 @layer base {
     html {
         /*
-         * Anchored scrolls and focus moves stop short of the fixed app bar (top) and the toast
-         * stack (bottom), so a target is never revealed underneath either. The top is the
-         * comfortable app bar (56px, `AppNavigation.vue`) plus 1rem; a stack raised under the bar
+         * Anchored scrolls and focus moves stop short of the fixed app bar (top) and of the toast
+         * stack or the consent banner (bottom), so a target is never revealed underneath. The top is
+         * the comfortable app bar (56px, `AppNavigation.vue`) plus 1rem; a stack raised under the bar
          * adds its own height to it (`.toast-stack`).
          */
         scroll-padding-top: calc(var(--spacing) * 18);
-        scroll-padding-bottom: var(--toast-reserve, 6rem);
+        scroll-padding-bottom: max(
+            var(--toast-reserve, 6rem),
+            calc(var(--consent-reserve, 0px) + 1rem)
+        );
     }
 
     /*
@@ -285,5 +288,16 @@
         @variant max-sm {
             padding-bottom: var(--toast-reserve, 0px);
         }
+    }
+
+    /*
+     * The two boxes that end at the screen's bottom edge, where the consent banner stands: each ends
+     * with room for it, so its last entry scrolls clear. `--consent-reserve` is set while it shows.
+     * The page's room is on the app's root, below the full-height layout and not inside the footer:
+     * the document only gets longer, so nothing already painted moves when the banner is measured.
+     */
+    .page-end,
+    .phone-drawer {
+        padding-bottom: var(--consent-reserve, 0px);
     }
 }

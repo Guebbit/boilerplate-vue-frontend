@@ -1,10 +1,11 @@
 /**
  * @module
  * End-to-end 2FA login flow: enroll email as a second factor, sign out, sign back in with a code
- * read from the mailbox, then remove the factor. `cy.emailTo` reads the demo outbox or, live, the
- * Mailpit inbox; every case opens with `cy.skipUnlessMailbox()`, which skips only a live run that
- * has no Mailpit to read.
+ * read from the mailbox, then remove the factor. On a phone the challenge is also met with the
+ * consent banner unanswered. `cy.emailTo` reads the demo outbox or, live, the Mailpit inbox; every
+ * case opens with `cy.skipUnlessMailbox()`, which skips only a live run that has no Mailpit to read.
  */
+import { applyViewport } from '../../../../../tests/support/e2e/apply-viewport';
 import { seedAccount } from '../../../../../tests/support/e2e/scenario';
 import { expectMailTemplate } from '../../../../../tests/support/e2e/commands';
 import {
@@ -79,6 +80,31 @@ describe('Two-factor authentication', () => {
         cy.get('#two-factor-challenge-page').should('exist');
         cy.url().should('include', '/login/2fa');
     });
+
+    for (const size of ['phone', 'phone-small'] as const) {
+        it(`keeps Verify clear of the unanswered consent banner on a ${size}`, function () {
+            cy.skipUnlessMailbox();
+
+            cy.loginAs('user');
+            cy.enrollEmailTwoFactor(seedAccount('user').email);
+            cy.logout();
+
+            // The global hook answers the banner: this case meets it as a first-time visitor.
+            cy.clearCookie('analyticsConsent');
+            loginToChallenge(seedAccount('user'));
+            cy.get('body').then(($body) => {
+                // A build without Umami shows no banner, so nothing can lie on the button.
+                if ($body.find('[data-test=analytics-consent-banner]').length === 0) this.skip();
+            });
+            applyViewport(size);
+
+            cy.get('[data-test=two-factor-challenge-code]').type('000000');
+            // No `force`: a banner lying on the button fails the click.
+            cy.get('[data-test=two-factor-challenge-submit]').click();
+            cy.get('[data-test=two-factor-challenge-submit-error]').should('not.be.empty');
+            cy.checkFocusWalk('2FA challenge, consent banner open', { viewport: size });
+        });
+    }
 
     it('regenerating backup codes discards the old set and shows a fresh one once', function () {
         cy.skipUnlessMailbox();

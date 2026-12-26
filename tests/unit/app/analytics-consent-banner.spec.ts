@@ -1,12 +1,15 @@
 /**
  * `AppAnalyticsConsentBanner` — its three states: hidden while neither Umami nor Faro is configured, shown
- * while the guest's choice is `unknown`, and gone again the moment either button is pressed.
+ * while the guest's choice is `unknown`, and gone again the moment either button is pressed. And the
+ * room it asks the page to keep free while it shows.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
+import { nextTick, reactive } from 'vue';
 import AppAnalyticsConsentBanner from '@/app/components/AppAnalyticsConsentBanner.vue';
 import vuetify from '@/ui/vuetify';
+import { asStub } from '../../support/stub.ts';
 
 /** Stub for the consent store's `grant`. */
 const grant = vi.fn();
@@ -15,7 +18,7 @@ const grant = vi.fn();
 const deny = vi.fn();
 
 /** Whether the prompt is open, as the mocked store reports it. */
-const promptOpen = { value: true };
+const promptOpen = reactive({ value: true });
 
 /** The guest's stored choice, as the mocked store reports it. */
 const consentChoice = { value: 'unknown' as 'unknown' | 'granted' | 'denied' };
@@ -146,5 +149,89 @@ describe('AppAnalyticsConsentBanner', () => {
         expect(text.text()).toContain('analytics-consent.message');
         expect(text.attributes('tabindex')).toBe('0');
         expect(text.find('button').exists()).toBe(false);
+    });
+});
+
+/** The room the page is told to keep, empty while none is. */
+const room = () => document.documentElement.style.getPropertyValue('--consent-reserve');
+
+describe('AppAnalyticsConsentBanner: the room it keeps free', () => {
+    /** The callback the banner's observer was made with, and the boxes it watches. */
+    const observer = {
+        report: vi.fn<(height: number) => void>(),
+        watched: [] as Element[]
+    };
+
+    beforeEach(() => {
+        observer.report = vi.fn();
+        observer.watched = [];
+        // jsdom has no layout: the size is reported by hand.
+        vi.stubGlobal(
+            'ResizeObserver',
+            class {
+                constructor(callback: ResizeObserverCallback) {
+                    observer.report = vi.fn((height: number) => {
+                        callback(
+                            [asStub<ResizeObserverEntry>({ contentRect: { height } })],
+                            asStub<ResizeObserver>(this)
+                        );
+                    });
+                }
+
+                observe(element: Element) {
+                    observer.watched.push(element);
+                }
+
+                unobserve() {}
+
+                disconnect() {
+                    observer.watched = [];
+                }
+            }
+        );
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('is its own height, and follows it', async () => {
+        const wrapper = mountBanner();
+        await nextTick();
+        expect(observer.watched).toEqual([wrapper.get('.consent-banner').element]);
+
+        observer.report(414);
+        expect(room()).toBe('414px');
+
+        observer.report(343.5);
+        expect(room()).toBe('343.5px');
+        wrapper.unmount();
+    });
+
+    it('is given back once the visitor answers, and asked again when the banner reopens', async () => {
+        const wrapper = mountBanner();
+        await nextTick();
+        observer.report(414);
+        expect(room()).toBe('414px');
+
+        promptOpen.value = false;
+        await nextTick();
+        expect(room()).toBe('');
+        expect(observer.watched).toEqual([]);
+
+        promptOpen.value = true;
+        await nextTick();
+        expect(observer.watched).toEqual([wrapper.get('.consent-banner').element]);
+        wrapper.unmount();
+    });
+
+    it('is given back when the shell goes', async () => {
+        const wrapper = mountBanner();
+        await nextTick();
+        observer.report(414);
+        expect(room()).toBe('414px');
+
+        wrapper.unmount();
+        expect(room()).toBe('');
     });
 });

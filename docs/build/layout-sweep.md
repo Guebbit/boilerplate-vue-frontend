@@ -101,7 +101,8 @@ Details that matter when a finding looks wrong:
 ### The focus walk
 
 `cy.checkFocusWalk()` runs once per case, at `phone-small`: the narrowest screen hides the most
-behind a fixed bar. A script focuses the first 15 Tab stops, in Tab order (positive `tabindex`
+behind a fixed bar (outside the sweep, `consent.cy.ts` also calls it, at three sizes, with the
+consent banner open). A script focuses the first 15 Tab stops, in Tab order (positive `tabindex`
 first, then document order; shown, enabled, and inside the open dialog when one is up), and judges
 each one:
 
