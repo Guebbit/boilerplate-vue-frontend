@@ -7,6 +7,12 @@
  * every test here skips itself.
  */
 
+import { VIEWPORTS } from '../../../scripts/e2e/viewports';
+import { applyViewport } from '../../support/e2e/apply-viewport';
+
+/** The banner's two choices. */
+const CHOICES = '[data-test=analytics-consent-decline], [data-test=analytics-consent-accept]';
+
 /** The tag Umami's loader injects, matched by the attribute only it sets. */
 const TRACKER = 'script[data-website-id]';
 
@@ -24,6 +30,40 @@ describe('Analytics consent', () => {
     it('asks first and loads no tracker before an answer', () => {
         cy.get('[data-test=analytics-consent-banner]').should('be.visible');
         cy.get(TRACKER).should('not.exist');
+    });
+
+    for (const size of ['phone', 'phone-small', 'phone-landscape'] as const) {
+        it(`leaves the page in sight on a ${size}, both choices on screen and alike`, () => {
+            const { width, height } = VIEWPORTS[size];
+            applyViewport(size);
+
+            cy.get('[data-test=analytics-consent-banner]').should(($banner) => {
+                expect($banner[0].getBoundingClientRect().height).to.be.at.most(height * 0.6);
+            });
+            cy.get(CHOICES).should(($choices) => {
+                const boxes = $choices.toArray().map((choice) => choice.getBoundingClientRect());
+                expect(boxes).to.have.length(2);
+                expect(boxes[1].width).to.be.closeTo(boxes[0].width, 1);
+                expect(boxes[1].height).to.be.closeTo(boxes[0].height, 1);
+                for (const box of boxes) {
+                    // A finger's 44 px.
+                    expect(box.height).to.be.at.least(44);
+                    expect(box.left).to.be.at.least(0);
+                    expect(box.right).to.be.at.most(width);
+                    expect(box.top).to.be.at.least(0);
+                    expect(box.bottom).to.be.at.most(height);
+                }
+            });
+        });
+    }
+
+    it('scrolls a text too long for a small phone, and passes axe with the banner open', () => {
+        applyViewport('phone-small');
+
+        cy.get('[data-test=analytics-consent-text]').scrollTo('bottom');
+        cy.get('[data-test=analytics-consent-text]').its('0.scrollTop').should('be.greaterThan', 0);
+        // Every other sweep answers the banner first: this is the one look axe gets at it.
+        cy.checkPageA11y('consent banner open');
     });
 
     it('loads the tracker after Accept', () => {

@@ -54,6 +54,8 @@
      * (`npm run lint:fix`) then rewrites an equal arbitrary value into it.
      */
     --container-toast: min(420px, calc(100vw - 2rem));
+    /* The consent text scrolls past this, so the banner leaves a phone's page in sight. */
+    --max-height-consent: 40dvh;
 
     /*
      * Stacking tiers around Vuetify's overlays, which start at 2000 and add 10 per nested level.
@@ -243,5 +245,36 @@
         --page-title-bar-margin: auto;
 
         text-align: center;
+    }
+
+    /**
+     * The toast stack stands at the bottom, off the buttons of what asks for an answer:
+     *
+     * - consent banner open, no dialog: under the app bar;
+     * - dialog open, from `sm` up: at the very top, over the scrim;
+     * - dialog open, below `sm`: it stays, and the dialog makes room (`.dialog-content`), since a
+     *   fullscreen dialog's title is at the top.
+     */
+    .toast-stack {
+        bottom: 1rem;
+    }
+
+    :root:has(.consent-banner):not(:has([aria-modal='true'])) .toast-stack {
+        top: 4.5rem;
+        bottom: auto;
+    }
+
+    :root:has([aria-modal='true']) .toast-stack {
+        @variant sm {
+            top: 1rem;
+            bottom: auto;
+        }
+    }
+
+    /* Every dialog's content box (`VDialog` default): `--toast-reserve` is set while a toast shows. */
+    .dialog-content {
+        @variant max-sm {
+            padding-bottom: var(--toast-reserve, 0px);
+        }
     }
 }

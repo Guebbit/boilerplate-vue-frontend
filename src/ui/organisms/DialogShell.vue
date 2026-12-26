@@ -7,8 +7,9 @@
  * Attributes it does not declare (`max-width`, `data-test`, `role`, `persistent`,
  * `aria-describedby`) fall through to the `v-dialog`.
  */
-import { useId } from 'vue';
+import { useId, watch } from 'vue';
 import { useFullscreenDialog } from '@/ui/composables/use-fullscreen-dialog.ts';
+import { hideFormNotice } from '@/ui/composables/use-form-notice.ts';
 import { useReturnFocus } from '@/ui/composables/use-return-focus.ts';
 
 /**
@@ -42,6 +43,13 @@ const fullscreen = useFullscreenDialog();
  * Hands focus back to the control that opened the dialog once it closes.
  */
 useReturnFocus(() => isOpen.value);
+
+/*
+ * A closed dialog leaves its form: the "fix the errors" notice goes with it.
+ */
+watch(isOpen, (open) => {
+    if (!open) hideFormNotice();
+});
 </script>
 
 <template>

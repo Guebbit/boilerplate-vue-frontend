@@ -29,7 +29,7 @@ const { addMessageMock, copyToClipboardMock } = vi.hoisted(() => ({
  */
 vi.mock('@guebbit/vue-toolkit', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@guebbit/vue-toolkit')>()),
-    useNotificationsStore: () => ({ addMessage: addMessageMock })
+    useNotificationsStore: () => ({ addMessage: addMessageMock, messages: [] })
 }));
 
 vi.mock('@guebbit/js-toolkit', async (importOriginal) => ({

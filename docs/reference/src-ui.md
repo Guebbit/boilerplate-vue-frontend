@@ -53,6 +53,8 @@ is the one flag every dialog binds so it fills the screen below 600 px.
 with no `activator` has nobody for Vuetify to return focus to, so Escape would otherwise drop a
 keyboard user on the page body; every dialog calls it with its open flag, and the
 [FR12 journey](./tests-e2e.md#journeys-—-stories-that-cross-modules) proves it end to end.
+`use-form-notice.ts` hides the "fix the errors" notice once its form is sent again, left, or closed
+with its dialog; the shell and `DialogShell` call it, a form never does.
 
 `use-leave-guard.ts` stops a half-typed record form being thrown away: the router's leave hook asks
 through the confirm dialog ("Leave / Stay"), and a tab close or reload gets the browser's own

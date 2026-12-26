@@ -139,4 +139,12 @@ describe('AppAnalyticsConsentBanner', () => {
         expect(looks(accept)).toContain('v-btn--variant-tonal');
         expect(accept.classes()).not.toContain('bg-primary');
     });
+
+    it('keeps both choices out of the text that scrolls, so neither can be scrolled away', () => {
+        const text = mountBanner().get('[data-test="analytics-consent-text"]');
+
+        expect(text.text()).toContain('analytics-consent.message');
+        expect(text.attributes('tabindex')).toBe('0');
+        expect(text.find('button').exists()).toBe(false);
+    });
 });

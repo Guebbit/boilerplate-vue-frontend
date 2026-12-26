@@ -4,9 +4,12 @@
  * `fullscreen` comes from `useFullscreenDialog`, and closing hands focus back to the opener.
  * `v-dialog` is stubbed inline: what is under test is the wiring, not Vuetify's overlay.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { nextTick, ref } from 'vue';
+import { createPinia, setActivePinia } from 'pinia';
+import { useNotificationsStore } from '@guebbit/vue-toolkit';
+import { translate } from '@/i18n';
 import DialogShell from '@/ui/organisms/DialogShell.vue';
 
 // A phone, so the binding is visibly `true` rather than the jsdom default width's `false`.
@@ -43,6 +46,10 @@ const mountShell = (modelValue: boolean) =>
 const settle = () => nextTick().then(() => nextTick());
 
 describe('DialogShell', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia());
+    });
+
     afterEach(() => {
         document.body.replaceChildren();
     });
@@ -88,6 +95,16 @@ describe('DialogShell', () => {
         await settle();
 
         expect(document.activeElement).toBe(opener);
+        wrapper.unmount();
+    });
+
+    it('takes the "fix the errors" notice of its form with it once closed', async () => {
+        useNotificationsStore().addMessage(translate('generic.fix-errors'));
+        const wrapper = mountShell(true);
+
+        await wrapper.setProps({ modelValue: false });
+
+        expect(useNotificationsStore().messages).toEqual([]);
         wrapper.unmount();
     });
 });

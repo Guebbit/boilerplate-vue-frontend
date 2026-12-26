@@ -53,6 +53,18 @@ describe('Admin key', () => {
         cy.get('#notes-list-page').should('exist');
     });
 
+    for (const [locale, sentence] of [
+        ['en', 'You must be logged to access this page'],
+        ['it', 'Devi essere loggato per accedere a questa pagina']
+    ]) {
+        it(`says why in ${locale} when a guest opens a protected page directly`, () => {
+            cy.visit(`/${locale}/notes`);
+
+            cy.contains('.toast-stack [role=status]', sentence).should('be.visible');
+            cy.get('body').should('not.contain.text', 'navigation.');
+        });
+    }
+
     it('signs out from the account menu, forgets the key and opens the key screen', () => {
         cy.loginAs('admin');
 

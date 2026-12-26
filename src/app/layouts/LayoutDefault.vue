@@ -36,6 +36,7 @@ import { useResetOnViewerChange } from '@/infrastructure/utils/use-reset-on-view
 import { useDialogStore } from '@/ui/dialog.ts';
 import { useSlot } from '@/kernel/slots.ts';
 import { linkIfRouted } from '@/kernel/route-link.ts';
+import { hideFormNotice } from '@/ui/composables/use-form-notice.ts';
 import { enforceRouteAccess } from '@/app/guards/authentications.ts';
 import { collectModuleLoadingKeys } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
@@ -236,8 +237,10 @@ onMounted(() => {
 });
 
 /**
- * Tells the page's own scroll how much the stack covers: anchored scrolls and focus moves then
- * stop above it (`scroll-padding-bottom` in `main.css`), and the footer's reserve gives them room.
+ * Publishes the stack's height as `--toast-reserve`, the room to keep free under it while it stands
+ * at the bottom: the page's scroll stops above it (`scroll-padding-bottom` in `main.css`), the footer
+ * grows by it, and below `sm` every dialog does too (`.dialog-content`). With the stack at the top
+ * (`.toast-stack`) the room is simply unused.
  */
 watch(toastHeight, (height) => {
     // No toast: drop the property, so the page is back to its default scroll-padding.
@@ -245,8 +248,21 @@ watch(toastHeight, (height) => {
     else document.documentElement.style.setProperty('--toast-reserve', `calc(${height}px + 2rem)`);
 });
 
+/**
+ * The "fix the errors" notice goes when any form is sent again (`capture`: before the form's own
+ * handler, which raises a fresh one if it is still wrong) and when the page is left. `beforeEach`, not a
+ * route watch: it runs before a language switch changes the notice's own words.
+ */
+const stopNoticeGuard = router.beforeEach(() => {
+    hideFormNotice();
+});
+
+document.addEventListener('submit', hideFormNotice, { capture: true });
+
 onBeforeUnmount(() => {
     toastObserver.disconnect();
+    stopNoticeGuard();
+    document.removeEventListener('submit', hideFormNotice, { capture: true });
 });
 
 /**
@@ -466,7 +482,7 @@ watch(
         -->
         <div
             ref="toastRegion"
-            class="fixed bottom-4 right-4 z-toast flex w-toast flex-col gap-2"
+            class="toast-stack fixed right-4 z-toast flex w-toast flex-col gap-2"
             role="region"
             :aria-label="t('generic.notifications')"
         >
@@ -478,6 +494,7 @@ watch(
                     closable
                     density="comfortable"
                     elevation="4"
+                    class="bg-surface"
                     :text="alert.message"
                     @click:close="hideMessage(alert.id)"
                 />

@@ -6,6 +6,7 @@
  * starts with something in it.
  */
 
+import { applyViewport } from '../../../../../tests/support/e2e/apply-viewport';
 import { pollForImageSource, UPLOAD_PATH } from '../../../../../tests/support/e2e/images';
 
 /** A value unique enough per run that two specs racing the same backend cannot collide. */
@@ -22,6 +23,35 @@ const aNote = (title: string): Cypress.Chainable<string> =>
 
 /** The cover as the note's own pages show it (`note-target-page.cover-alt`). */
 const COVER = 'img[alt^="Cover image of"]';
+
+/** Whether two elements' boxes share any area on screen: one lies on the other. */
+const boxesMeet = (a: Element, b: Element): boolean => {
+    const first = a.getBoundingClientRect();
+    const second = b.getBoundingClientRect();
+    return (
+        first.left < second.right &&
+        second.left < first.right &&
+        first.top < second.bottom &&
+        second.top < first.bottom
+    );
+};
+
+/** The refusal a guest is shown on a protected page. */
+const refusalNotice = () =>
+    cy.contains('.toast-stack [role=status]', 'You must be logged to access this page');
+
+/** Types a title into the new-note form, then asks to leave it: the "Unsaved changes" question. */
+const leaveHalfTyped = () => {
+    cy.get('[data-test=note-title] input').type('Half typed');
+    cy.get('#note-create-page a[href$="/en/notes"]').click();
+    cy.get('[data-test=app-dialog]').should('be.visible');
+};
+
+/** The one notice a refused form raises, wherever the toast stack stands. */
+const formNotice = () =>
+    cy
+        .get('.toast-stack [role=status]')
+        .filter(':contains("Please fix the highlighted form errors.")');
 
 describe('Note', () => {
     beforeEach(() => {
@@ -134,6 +164,94 @@ describe('Note', () => {
 
             cy.contains('Note deleted').should('exist');
             cy.contains('[data-test=list-row]', 'Notes on a first vet visit').should('not.exist');
+        });
+    });
+
+    describe('A refused send, on a phone', () => {
+        it('shows one notice, keeps it off the leave question, and takes it away on leaving', () => {
+            applyViewport('phone');
+            cy.loginAs('admin');
+            cy.visit('/en/notes/create');
+
+            cy.get('form button[type=submit]').click();
+            cy.get('form button[type=submit]').click();
+            formNotice()
+                .should('have.length', 1)
+                .and(($toast) => {
+                    // Opaque: a see-through toast over a page reads as neither.
+                    expect($toast.css('background-color')).not.to.equal('rgba(0, 0, 0, 0)');
+                });
+
+            leaveHalfTyped();
+
+            const parts = [
+                '[data-test=app-dialog] .v-card-title',
+                '[data-test=app-dialog-message]',
+                '[data-test=app-dialog-cancel]',
+                '[data-test=app-dialog-confirm]'
+            ];
+            for (const part of parts) {
+                // Retried: the dialog slides in, and the padding follows the toast's measured height.
+                formNotice().should(($toast) => {
+                    const element = Cypress.$(part)[0];
+                    expect(element, part).to.not.equal(undefined);
+                    expect(boxesMeet($toast[0], element), `the notice lies on ${part}`).to.equal(
+                        false
+                    );
+                });
+            }
+
+            cy.get('[data-test=app-dialog-confirm]').click();
+            cy.location('pathname').should('eq', '/en/notes');
+            // The stack, not the toast: with no toast left there is nothing to `get`.
+            cy.get('.toast-stack').should(
+                'not.contain.text',
+                'Please fix the highlighted form errors.'
+            );
+        });
+    });
+
+    describe('A refused send, on a screen wide enough for the top', () => {
+        it('stands its notice above the title of the leave question', () => {
+            applyViewport('phone-landscape');
+            cy.loginAs('admin');
+            cy.visit('/en/notes/create');
+
+            cy.get('form button[type=submit]').click();
+            leaveHalfTyped();
+
+            formNotice().should(($toast) => {
+                const title = Cypress.$('[data-test=app-dialog] .v-card-title')[0];
+                expect(title, 'the title').to.not.equal(undefined);
+                expect($toast[0].getBoundingClientRect().bottom).to.be.at.most(
+                    title.getBoundingClientRect().top
+                );
+            });
+        });
+    });
+
+    describe('A refused page, with the consent banner up', () => {
+        it('keeps its notice off both choices', function () {
+            applyViewport('phone');
+            // A first-time visitor: the global hook answers the banner, this case does not.
+            cy.clearCookies();
+            cy.visit('/en/notes');
+            refusalNotice().should('be.visible');
+            cy.get('body').then(($body) => {
+                // A build without Umami asks nothing, so there is no choice to lie on.
+                if ($body.find('[data-test=analytics-consent-banner]').length === 0) this.skip();
+            });
+
+            refusalNotice().should(($notice) => {
+                const choices = Cypress.$(
+                    '[data-test=analytics-consent-decline], [data-test=analytics-consent-accept]'
+                ).toArray();
+                expect(choices).to.have.length(2);
+                for (const choice of choices)
+                    expect(boxesMeet($notice[0], choice), 'the notice lies on a choice').to.equal(
+                        false
+                    );
+            });
         });
     });
 
