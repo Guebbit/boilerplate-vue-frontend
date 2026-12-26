@@ -155,6 +155,8 @@ can offer a sibling. See `docs/understand/strategic-ddd.md` §5.
     commit, whose body says what a fork must do.
   - Stored data and API clients keep the backward-compatibility rule above.
   - In a merge: regenerate generated files, never hand-merge them, and never drop a security fix.
+  - In a fork, before a batch of work: fetch the boilerplate, count the commits you lack, and tell the user
+    when a `Security:` line is among them.
 - MUST NOT build guardrails for staff against their own choices: no extra confirmations, no
   two-step dialogs, no refusals for a lock-out or an odd set-up. Staff get the instrument and a
   guide entry. Guard only what would break consistency.
@@ -233,6 +235,9 @@ The `commit-msg` hook checks the format and says what it refused. What it cannot
 - Scope is the module or area. The subject says what the change does for the user or system.
 - Small unrelated items may share one commit: the header takes the type of the largest, the body
   lists each as `- type(scope): subject`.
+- Two last lines, beside `Co-Authored-By`, only when they apply: `Fork: <what a fork must do>` and
+  `Security: <what it closes>`. No check catches a forgotten one.
+  See the backend's `docs/understand/branches-and-forks.md`, "Keeping a fork up to date".
 - MUST stage explicit pathspecs, never `git add -A` or `git add .`. Commit with
   `git commit -m "…" -- <paths>`. After a failed hook, run `git status` before retrying.
   - Untracking a file (`git rm --cached`) is the one exception: a pathspec commit re-adds the
