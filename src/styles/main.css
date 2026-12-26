@@ -8,7 +8,7 @@
  *   mean. `src/ui/vuetify/theme.ts` holds the colours; `src/ui/vuetify/index.ts` the component
  *   defaults.
  * - Tailwind owns spacing, type size, weight and leading, z-index names and the layout tokens
- *   declared below (`--container-*`, `--grid-template-columns-*`).
+ *   declared below (`--container-*`, `--max-height-*`, `--grid-template-columns-*`).
  * - Preflight is NOT imported (it would fight Vuetify's reset).
  * - Breakpoints are re-aligned to Vuetify's grid (sm 600 / md 960 / lg 1280 / xl 1920) so
  *   `md:flex` and `v-col md="6"` agree.
@@ -60,8 +60,9 @@
     /*
      * Stacking tiers around Vuetify's overlays, which start at 2000 and add 10 per nested level.
      * The banner sits under every dialog and menu and over the layout (about 1000); the activity
-     * loader over any nested dialog; the toast over the loader; the skip link over everything, but
-     * only while it has focus.
+     * loader over any nested dialog; the toast over the loader, but down on the banner's tier
+     * while the banner raises it, so a menu opens over it; the skip link over everything, but only
+     * while it has focus.
      */
     --z-index-banner: 1999;
     --z-index-activity: 8000;
@@ -140,7 +141,8 @@
         /*
          * Anchored scrolls and focus moves stop short of the fixed app bar (top) and the toast
          * stack (bottom), so a target is never revealed underneath either. The top is the
-         * comfortable app bar (56px, `AppNavigation.vue`) plus 1rem.
+         * comfortable app bar (56px, `AppNavigation.vue`) plus 1rem; a stack raised under the bar
+         * adds its own height to it (`.toast-stack`).
          */
         scroll-padding-top: calc(var(--spacing) * 18);
         scroll-padding-bottom: var(--toast-reserve, 6rem);
@@ -250,18 +252,25 @@
     /**
      * The toast stack stands at the bottom, off the buttons of what asks for an answer:
      *
-     * - consent banner open, no dialog: under the app bar;
+     * - consent banner open, no dialog: under the app bar, and under menus (the banner's tier);
      * - dialog open, from `sm` up: at the very top, over the scrim;
      * - dialog open, below `sm`: it stays, and the dialog makes room (`.dialog-content`), since a
      *   fullscreen dialog's title is at the top.
      */
     .toast-stack {
         bottom: 1rem;
+        z-index: var(--z-index-toast);
     }
 
-    :root:has(.consent-banner):not(:has([aria-modal='true'])) .toast-stack {
-        top: 4.5rem;
-        bottom: auto;
+    :root:has(.consent-banner):not(:has([aria-modal='true'])) {
+        /* The raised stack starts where the app bar's room ends (WCAG 2.4.11). */
+        scroll-padding-top: calc(var(--spacing) * 18 + var(--toast-reserve, 0px));
+
+        .toast-stack {
+            top: 4.5rem;
+            bottom: auto;
+            z-index: var(--z-index-banner);
+        }
     }
 
     :root:has([aria-modal='true']) .toast-stack {

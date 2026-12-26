@@ -271,6 +271,42 @@ describe('Note', () => {
                     );
             });
         });
+
+        it('opens the language menu over its raised notice', function () {
+            applyViewport('desktop');
+            cy.clearCookies();
+            cy.visit('/en/notes');
+            refusalNotice().should('be.visible');
+            cy.get('body').then(($body) => {
+                // A build without Umami shows no banner, so the notice is never raised.
+                if ($body.find('[data-test=analytics-consent-banner]').length === 0) this.skip();
+            });
+
+            cy.get('[data-test=language-switcher]').click();
+            // No `force`: a notice lying on the entry fails the click.
+            cy.get('[data-test=language-option-it]').click();
+            cy.location('pathname').should('match', /^\/it\//);
+        });
+
+        it('keeps the focus scroll clear of its raised notice', function () {
+            applyViewport('phone');
+            cy.clearCookies();
+            cy.visit('/en/notes');
+            refusalNotice().should('be.visible');
+            cy.get('body').then(($body) => {
+                if ($body.find('[data-test=analytics-consent-banner]').length === 0) this.skip();
+            });
+
+            // Retried: the room follows the notice's measured height.
+            refusalNotice().should(($notice) => {
+                const page = $notice[0].ownerDocument.documentElement;
+                const window_ = $notice[0].ownerDocument.defaultView;
+                const room = Number.parseFloat(
+                    window_?.getComputedStyle(page).scrollPaddingTop ?? ''
+                );
+                expect(room).to.be.at.least($notice[0].getBoundingClientRect().bottom);
+            });
+        });
     });
 
     describe('Cover, stale, sort', () => {

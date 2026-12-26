@@ -515,7 +515,7 @@ const restoreScrollers = (scrollers: readonly Scroller[], win: Window, start: Bo
 
 /**
  * Whether `element` is a toast: a dismissible alert in a fixed stack. The visitor closes it, and
- * focus scrolling keeps a 6rem margin clear for it (`scroll-padding-bottom`), so a control under
+ * focus scrolling keeps clear of the stack (`scroll-padding` in `main.css`), so a control under
  * one is not out of reach.
  */
 const isToast = (element: Element, win: Window): boolean => {

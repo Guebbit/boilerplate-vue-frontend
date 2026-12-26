@@ -237,10 +237,10 @@ onMounted(() => {
 });
 
 /**
- * Publishes the stack's height as `--toast-reserve`, the room to keep free under it while it stands
- * at the bottom: the page's scroll stops above it (`scroll-padding-bottom` in `main.css`), the footer
- * grows by it, and below `sm` every dialog does too (`.dialog-content`). With the stack at the top
- * (`.toast-stack`) the room is simply unused.
+ * Publishes the stack's height as `--toast-reserve`, the room to keep free for it: the page's scroll
+ * stops above it (`scroll-padding-bottom` in `main.css`), the footer grows by it, and below `sm`
+ * every dialog does too (`.dialog-content`). With the stack raised under the app bar, the scroll
+ * also stops below it (`scroll-padding-top`); the room kept at the bottom is then unused.
  */
 watch(toastHeight, (height) => {
     // No toast: drop the property, so the page is back to its default scroll-padding.
@@ -482,7 +482,7 @@ watch(
         -->
         <div
             ref="toastRegion"
-            class="toast-stack fixed right-4 z-toast flex w-toast flex-col gap-2"
+            class="toast-stack fixed right-4 flex w-toast flex-col gap-2"
             role="region"
             :aria-label="t('generic.notifications')"
         >
