@@ -83,9 +83,11 @@ The tenant trail can be filtered on, and shows, the API key or personal token be
 (URL key `audit-credential`), the credential's public name: `sk_` (a key) or `pat_` (a token) plus the eight characters the list
 calls its prefix. The "Via key" column shows that name, or a dash for a row a person made. Both exist
 on the tenant trail only: the operator's `GET /observability/audit` has no such filter, so its tab gains
-neither. A whole key or token pasted into the filter is cut to its public name before it reaches the address or
-the request, so a leaked secret never lands in the browser's history. A link from the `api-keys` and `personal-tokens` revoke questions lands here, filtered, for what a key or token left behind
-(a webhook it made keeps running after it is revoked).
+neither. A whole key or token pasted or typed into the filter is cut to its public name before it reaches the
+address or the request. A link that carries a whole one already has the secret in the address when the page opens:
+the page replaces its own address with the name, and asks by the name only. A link from the `api-keys` and
+`personal-tokens` revoke questions lands here, filtered, for what a key or token left behind (a webhook it made keeps
+running after it is revoked).
 
 The audit table is a read of somebody else's collection, and this client never writes to it. Every
 row it shows was written server-side by a module that had no idea a dashboard existed.

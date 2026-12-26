@@ -20,6 +20,8 @@ import { enabledModules } from '@/modules';
 import { emitOn } from '../../../../tests/support/unit/mounted-vm.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
+import { typeKeyByKey } from '../../../../tests/support/unit/type-key-by-key.ts';
+import { useAllPersonalTokensStore } from '../stores/all.ts';
 import { aToken, aTokenPage } from './fixtures.ts';
 
 wireModulesIntoCore();
@@ -112,6 +114,25 @@ describe('PersonalTokensAll: a whole token in the filter', () => {
                     expect(sent()).toEqual(onlyTheName(name));
                 })
         )
+    );
+
+    it.each(['sk_a1b2c3d4', 'pat_a1b2c3d4'])(
+        'never holds a secret character of a %s typed by hand',
+        (name) =>
+            open().then((wrapper) => {
+                const typed = `${name}_${SECRET}`;
+                const store = useAllPersonalTokensStore();
+
+                return typeKeyByKey(
+                    wrapper.get<HTMLInputElement>('[data-test=filter-credential] input'),
+                    typed,
+                    () => store.filters.credential
+                ).then((held) => {
+                    expect(held).toEqual(
+                        Array.from({ length: typed.length }, (_, index) => name.slice(0, index + 1))
+                    );
+                });
+            })
     );
 
     it('writes only the name when the page size changes before any search', () =>
