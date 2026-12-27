@@ -59,6 +59,26 @@ describe('Admin key', () => {
         cy.get('#notes-list-page').should('exist');
     });
 
+    it('keeps the name only of a whole key in the link, on the key screen, after it and on Back', () => {
+        const name = 'sk_a1b2c3d4';
+        cy.visit('/en');
+        cy.get('#home-page').should('exist');
+        cy.visit(`/en/notes?text=${name}_${'x'.repeat(43)}`);
+
+        cy.location('pathname').should('equal', '/en/login');
+        cy.location('search').should('equal', `?continue=/en/notes?text=${name}`);
+        cy.adminKeyOf('admin').then((key) =>
+            cy.get('[data-test=admin-key-input] input').type(key, { log: false })
+        );
+        cy.get('form').submit();
+
+        cy.get('#notes-list-page').should('exist');
+        cy.location('search').should('equal', `?text=${name}`);
+        cy.go('back');
+        cy.location('pathname').should('not.equal', '/en/notes');
+        cy.location('href').should('not.include', name + '_');
+    });
+
     for (const [locale, sentence] of [
         ['en', 'You must be logged to access this page'],
         ['it', 'Devi essere loggato per accedere a questa pagina']

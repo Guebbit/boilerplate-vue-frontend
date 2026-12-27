@@ -327,6 +327,113 @@ describe('access enforcement', () => {
      */
 });
 
+/** The secret part of a key: 43 characters, `_` and `-` among them. */
+const SECRET = `${'aB3_-'.repeat(8)}xyz`;
+
+/**
+ * A link that carries a whole key: the address holds the public name only, before the log, the
+ * sign-in's `?continue=` or a page reads it.
+ */
+describe('a whole key in the address', () => {
+    const page = '/en/notes/published/an-example';
+
+    it.each([
+        ['an API key', `?q=sk_a1b2c3d4_${SECRET}`, '?q=sk_a1b2c3d4'],
+        ['a personal token', `?q=pat_a1b2c3d4_${SECRET}`, '?q=pat_a1b2c3d4'],
+        ['a public name with `_` and `-`', `?q=sk_a_b-c_d4_${SECRET}`, '?q=sk_a_b-c_d4'],
+        ['a longer secret', `?q=sk_a1b2c3d4_${SECRET}zz`, '?q=sk_a1b2c3d4'],
+        ['text glued before it', `?q=Bearer%20sk_a1b2c3d4_${SECRET}`, '?q=Bearer+sk_a1b2c3d4'],
+        [
+            'every one of a repeated parameter',
+            `?q=a&q=sk_a1b2c3d4_${SECRET}&q=pat_e5f6g7h8_${SECRET}`,
+            '?q=a&q=sk_a1b2c3d4&q=pat_e5f6g7h8'
+        ],
+        ['percent-encoded characters', `?q=%73k%5Fa1b2c3d4%5F${SECRET}`, '?q=sk_a1b2c3d4'],
+        [
+            'an address inside the address',
+            `?continue=%2Fen%2Fnotes%3Ftext%3Dsk_a1b2c3d4_${SECRET}%26page%3D2`,
+            '?continue=/en/notes?text=sk_a1b2c3d4%26page=2'
+        ],
+        ['a fragment', `#key=sk_a1b2c3d4_${SECRET}`, '#key=sk_a1b2c3d4']
+    ])('is cut to its name: %s', (_what, carried, kept) =>
+        loadRouter().then((router) =>
+            router.push(page + carried).then(() => {
+                expect(router.currentRoute.value.fullPath).toBe(page + kept);
+                expect(history.state).toMatchObject({ current: page + kept });
+            })
+        )
+    );
+
+    it.each([
+        ['an ordinary word', '?q=desk_lamp-standard'],
+        ['a public name', '?q=sk_a1b2c3d4'],
+        ['a secret one character short', `?q=sk_a1b2c3d4_${SECRET.slice(1)}`],
+        ['a mailed link’s token', `#token=${SECRET}${SECRET}`],
+        ['an unusual but keyless spelling', '?q=a%5Fb&q=&empty']
+    ])('leaves as it was written: %s', (_what, carried) =>
+        loadRouter().then((router) =>
+            router.push(page + carried).then(() => {
+                expect(router.currentRoute.value.fullPath).toBe(page + carried);
+            })
+        )
+    );
+
+    it('is gone before the access check, which copies the address into the sign-in link', () =>
+        loadRouter().then((router) => {
+            enforceRouteAccess.mockClear();
+
+            return router.push(`${page}?q=sk_a1b2c3d4_${SECRET}`).then(() => {
+                expect(enforceRouteAccess).toHaveBeenCalledExactlyOnceWith(
+                    expect.objectContaining({ fullPath: `${page}?q=sk_a1b2c3d4` })
+                );
+            });
+        }));
+
+    it('takes one step of the history, so Back returns to the page before', () =>
+        loadRouter().then((router) =>
+            router.push('/en/notes').then(() => {
+                const steps = history.length;
+
+                return router.push(`${page}?q=sk_a1b2c3d4_${SECRET}`).then(() => {
+                    expect(history.length).toBe(steps + 1);
+                    expect(history.state).toMatchObject({ back: '/en/notes' });
+                });
+            })
+        ));
+
+    it('keeps a page’s own replace a replace, as a search written into the address is', () =>
+        loadRouter().then((router) =>
+            router
+                .push('/en/notes')
+                .then(() => router.push(page))
+                .then(() => {
+                    const steps = history.length;
+
+                    return router.replace(`${page}?q=sk_a1b2c3d4_${SECRET}`).then(() => {
+                        expect(history.length).toBe(steps);
+                        expect(history.state).toMatchObject({ back: '/en/notes' });
+                    });
+                })
+        ));
+
+    it('leaves Back working when the key is typed into the fragment of an open page', async () => {
+        const router = await loadRouter();
+        await router.push('/en/notes');
+        await router.push(page);
+
+        // The address bar: the browser has made its own step before any guard runs.
+        location.hash = `key=sk_a1b2c3d4_${SECRET}`;
+        await vi.waitFor(() => {
+            expect(router.currentRoute.value.fullPath).toBe(`${page}#key=sk_a1b2c3d4`);
+        });
+        router.back();
+
+        await vi.waitFor(() => {
+            expect(router.currentRoute.value.fullPath).toBe(page);
+        });
+    });
+});
+
 /**
  * Pushes a route whose guard throws the given error, then lets `onError`'s redirect settle.
  *

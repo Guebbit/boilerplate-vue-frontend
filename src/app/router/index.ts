@@ -309,10 +309,19 @@ router.onError((error: Error, to: RouteLocationNormalized) => {
 });
 
 /**
- * Runs before every navigation: optional debug logging, a silent auth restore, then the route's
- * own access requirement.
+ * A whole API key (`sk_`) or personal token (`pat_`): the prefix and 8 characters, which are its
+ * public name (group 1), then `_` and the 43-character secret. No word boundary: text may be glued
+ * before it. The same shape as `CREDENTIAL_SHAPE` in the backend's
+ * `<paired-backend>/src/infrastructure/adapters/log-scrub.ts`.
+ */
+const WHOLE_KEY = /((?:sk|pat)_[\w-]{8})_[\w-]{43,}/g;
+
+/**
+ * Runs before every navigation: a whole key is cut out of the address, then optional debug
+ * logging, a silent auth restore, and the route's own access requirement.
  *
- * The order is load-bearing. `tryRestoreAuth` must settle first, so that `enforceRouteAccess`
+ * The order is load-bearing. The cut comes before anything that copies the address (the log, the
+ * sign-in's `?continue=`). `tryRestoreAuth` must settle first, so that `enforceRouteAccess`
  * reads a profile that has been restored rather than bouncing a legitimately authenticated
  * visitor who has just reloaded the page. Restoring once here — rather than inside each guard —
  * is also what stops every protected navigation refetching the profile.
@@ -322,6 +331,17 @@ router.onError((error: Error, to: RouteLocationNormalized) => {
  * @returns A navigation verdict: `undefined` to proceed, or the location to redirect to.
  */
 router.beforeEach((to, from) => {
+    // Written anew from the parsed parts: `to.fullPath` keeps the link's own spelling (`sk%5F…`).
+    const address = router.resolve({ path: to.path, query: to.query, hash: to.hash }).fullPath;
+    const withoutKeys = address.replaceAll(WHOLE_KEY, '$1');
+    // `replace` only when the browser already stands on the keyed address (a fragment typed, Back):
+    // pushing over it would make Back return to the key for ever. A click or a page's own
+    // `router.replace` keeps what it asked for, which `replace: false` would override.
+    if (withoutKeys !== address)
+        return router.options.history.location === to.fullPath
+            ? { ...router.resolve(withoutKeys), replace: true }
+            : withoutKeys;
+
     logger.debug('router', `Navigating from ${from.path} to ${to.path}`);
     /**
      * Silently restore token + profile on every navigation so that public pages
