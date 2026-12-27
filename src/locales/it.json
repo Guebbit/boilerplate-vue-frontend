@@ -109,7 +109,8 @@
         "internal-server-error": "Qualcosa è andato storto dalla nostra parte. Riprova.",
         "network": "Impossibile raggiungere il server. Controlla la connessione e riprova.",
         "unknown": "Qualcosa è andato storto. Riprova.",
-        "unanswered-write": "Non abbiamo ricevuto risposta, quindi non sappiamo se è stato fatto. Controlla prima di ripetere."
+        "unanswered-write": "Non abbiamo ricevuto risposta, quindi non sappiamo se è stato fatto. Controlla prima di ripetere.",
+        "page-left": "Hai lasciato la pagina prima di confermare la tua identità. L'operazione che lo richiedeva non è stata eseguita."
     },
     "static-pages": {
         "related": "Pagine correlate",

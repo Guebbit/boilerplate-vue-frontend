@@ -23,6 +23,8 @@ import {
 } from '@/app/router/stale-deploy.ts';
 import { GENERIC_ERROR_KEY, isKnownErrorMessage } from '@/app/utils/error-messages.ts';
 import { useObservabilityStore } from '@/infrastructure/observability/store.ts';
+import { countPageChange, pageOf } from '@/infrastructure/http/interceptors.ts';
+import { useReauthPromptStore } from '@/infrastructure/http/reauth-prompt.ts';
 import { logger } from '@/infrastructure/utils/logger.ts';
 
 import { assertUniqueRoutes, collectModuleRoutes } from '@/kernel/registry';
@@ -402,6 +404,12 @@ router.afterEach((to, from, failure) => {
         tag.setAttribute('content', 'noindex');
         if (!robots) document.head.append(tag);
     } else robots?.remove();
+
+    // A password question is answered on the page that asked it, or not at all (`step-up.ts`).
+    if (from !== START_LOCATION && pageOf(to.path) !== pageOf(from.path)) {
+        countPageChange();
+        useReauthPromptStore().rejectStepUp(new Error('REAUTH_PAGE_CHANGED'));
+    }
 
     const isPageChange = from !== START_LOCATION && to.path !== from.path && !isAnchorHash(to.hash);
     if (!isPageChange) return;

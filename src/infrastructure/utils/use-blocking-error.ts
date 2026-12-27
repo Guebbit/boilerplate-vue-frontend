@@ -16,7 +16,7 @@ import { onScopeDispose, ref, toValue, type MaybeRefOrGetter, type Ref } from 'v
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useObservabilityStore } from '@/infrastructure/observability/store.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
-import { getErrorMessage, isGatewayFailure } from '@/infrastructure/utils/errors.ts';
+import { getErrorMessage, isDroppedStep, isGatewayFailure } from '@/infrastructure/utils/errors.ts';
 import { usePageGone } from '@/infrastructure/utils/use-page-gone.ts';
 
 /**
@@ -49,7 +49,8 @@ export interface UseBlockingErrorReturn {
     type: Ref<'error' | 'warning'>;
     /**
      * Records a caught error as this workflow's own blocking message, and reports it to Faro —
-     * the same observability half `notifyErrorMessages` performs for a toasted one.
+     * the same observability half `notifyErrorMessages` performs for a toasted one. A dropped
+     * step (`isDroppedStep`) records nothing.
      *
      * @param error - The original thrown value, forwarded untouched to Faro.
      * @param text - Already-translated copy to show in place of the error's own message.
@@ -116,6 +117,7 @@ export const useBlockingError = (failedText?: MaybeRefOrGetter<string>): UseBloc
         message,
         type,
         report: (error: unknown, text?: string) => {
+            if (isDroppedStep(error)) return;
             const unknown = outcomeUnknown(error);
             const fixed = unknown ? undefined : text;
             type.value = 'error';
