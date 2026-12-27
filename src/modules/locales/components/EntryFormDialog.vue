@@ -32,7 +32,7 @@ const props = defineProps<{
     initialApp?: string;
     /**
      * Whether the parent's save is in flight — the submit is disabled meanwhile, so Enter or a
-     * second click cannot send the write twice.
+     * second click cannot send the write twice, and the dialog cannot be closed.
      */
     saving?: boolean;
 }>();
@@ -106,7 +106,12 @@ defineExpose({ applyServerErrors });
 </script>
 
 <template>
-    <DialogShell v-slot="{ titleId }" v-model="isOpen" :max-width="DIALOG_MAX_WIDTH.wide">
+    <DialogShell
+        v-slot="{ titleId }"
+        v-model="isOpen"
+        :max-width="DIALOG_MAX_WIDTH.wide"
+        :persistent="saving"
+    >
         <v-card class="p-5" data-test="entry-form">
             <h2 :id="titleId" class="mb-4 text-lg font-semibold">{{ t('entry-form.title') }}</h2>
             <form novalidate class="flex flex-col gap-3" @submit.prevent="handleSave">
@@ -137,7 +142,12 @@ defineExpose({ applyServerErrors });
                 <slot name="error" />
 
                 <div class="mt-2 flex justify-end gap-2">
-                    <v-btn variant="tonal" @click="isOpen = false">
+                    <v-btn
+                        variant="tonal"
+                        :disabled="saving"
+                        data-test="entry-cancel"
+                        @click="isOpen = false"
+                    >
                         {{ t('entry-form.button-cancel') }}
                     </v-btn>
                     <!--

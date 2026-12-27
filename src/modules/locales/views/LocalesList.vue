@@ -160,6 +160,11 @@ const {
 );
 
 /**
+ * Whether the dialog's own save is in flight; reading the language to edit is not.
+ */
+const savingLanguage = ref(false);
+
+/**
  * Saves the dialog: a create when nothing was being edited, an edit otherwise.
  *
  * @param fields - What the form holds; `tag` only matters on create.
@@ -173,6 +178,7 @@ const handleSave = (fields: {
     direction: Language['direction'];
     active: boolean;
 }) => {
+    savingLanguage.value = true;
     const request = editing.value
         ? localesStore
               .editLanguage(editing.value.tag, {
@@ -185,6 +191,9 @@ const handleSave = (fields: {
               .createLanguage(fields)
               .then(() => addMessage(t('locales-list-page.success-create')));
     return request
+        .finally(() => {
+            savingLanguage.value = false;
+        })
         .then(() => {
             formOpen.value = false;
         })
@@ -525,7 +534,8 @@ onMounted(load);
             ref="languageDialog"
             v-model="formOpen"
             :language="editing"
-            :saving="loading"
+            :saving="savingLanguage"
+            :reading="loading"
             @save="handleSave"
         >
             <template #error>

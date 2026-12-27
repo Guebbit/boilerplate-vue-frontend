@@ -39,7 +39,7 @@ const props = defineProps<{
     initialApp?: string;
     /**
      * Whether the parent's save is in flight — the submit is disabled meanwhile, so Enter or a
-     * second click cannot send the write twice.
+     * second click cannot send the write twice, and the dialog cannot be closed.
      */
     saving?: boolean;
 }>();
@@ -229,7 +229,12 @@ const handleImport = () => {
 </script>
 
 <template>
-    <DialogShell v-slot="{ titleId }" v-model="isOpen" :max-width="DIALOG_MAX_WIDTH.wide">
+    <DialogShell
+        v-slot="{ titleId }"
+        v-model="isOpen"
+        :max-width="DIALOG_MAX_WIDTH.wide"
+        :persistent="saving"
+    >
         <v-card class="p-5" data-test="entries-import">
             <h2 :id="titleId" class="mb-1 text-lg font-semibold">
                 {{ t('entries-import.title') }}
@@ -313,7 +318,12 @@ const handleImport = () => {
                 <slot name="error" />
 
                 <div class="mt-2 flex justify-end gap-2">
-                    <v-btn variant="tonal" @click="isOpen = false">
+                    <v-btn
+                        variant="tonal"
+                        :disabled="saving"
+                        data-test="import-cancel"
+                        @click="isOpen = false"
+                    >
                         {{ t('entries-import.button-cancel') }}
                     </v-btn>
                     <v-btn

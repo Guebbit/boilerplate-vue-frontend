@@ -41,8 +41,7 @@ import { useUserAccessDialog } from '../composables/use-user-access-dialog.ts';
 import { useUserSummary } from '../composables/use-user-summary.ts';
 import { usersSchema } from '../schemas.ts';
 import { useRoleOptions } from '../composables/use-role-options.ts';
-import { supportedLanguages } from '@/i18n';
-import { languageLabel } from '@/i18n/language-label.ts';
+import { languageOptionsFor } from '@/i18n/language-label.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { z } from 'zod';
 import { Calendar, Clock, Hash, Pencil, User } from 'lucide-vue-next';
@@ -200,17 +199,10 @@ const { grantableRoles, roleOptions } = useRoleOptions();
 const canEditRole = computed(() => !!rowActions.value?.assignRole && grantableRoles().length > 0);
 
 /**
- * The locale select's options — same source as `Profile.vue`'s own language select and
- * `UserCreate.vue`'s new one.
+ * The locale select's options: the languages this build can switch to.
  */
 const localeOptions = computed(() =>
-    supportedLanguages.map((code) => ({
-        value: code,
-        title: languageLabel(code, locale.value, {
-            t: (key) => t(key),
-            te: (key) => i18n.te(key)
-        })
-    }))
+    languageOptionsFor(locale.value, { t: (key) => t(key), te: (key) => i18n.te(key) })
 );
 
 /**

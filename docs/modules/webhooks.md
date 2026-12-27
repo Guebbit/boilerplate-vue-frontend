@@ -77,6 +77,8 @@ stateDiagram-v2
   the event types the caller may not read.
 - A superseded secret shows when it stops signing (`retiringSecrets`); the page never restates
   the server's overlap window.
+- A rotation that was refused or got no answer may still have made a secret, so the page reads the
+  ring again before "Rotate" can be pressed: a second rotation would drop the secret in use.
 
 **The secret ring gets its own hand-written store actions, not the generic `createOne`/
 `updateOne`.** Creating a subscription and rotating its secret both receive a plaintext secret in

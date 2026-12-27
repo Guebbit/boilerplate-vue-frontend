@@ -88,7 +88,10 @@ const historyTo = useHistoryLink(() => (currentSubscription.value ? id : undefin
  * leaves for the Error page instead of sitting on placeholders. `staleTime: 0`: the failure streak
  * and the auto-disable are written by deliveries, so a kept copy would never learn it is old.
  */
-watchSubscription(() => id, { staleTime: 0, onError: useMissingRecord() });
+const subscriptionWatch = watchSubscription(() => id, {
+    staleTime: 0,
+    onError: useMissingRecord()
+});
 
 /**
  * Toast dispatcher, used to report every outcome to the visitor.
@@ -196,7 +199,15 @@ const {
 } = useBlockingError();
 
 /**
- * Mints a new secret onto this subscription's ring and opens the reveal modal.
+ * Whether the ring is being read again after a rotation that failed.
+ */
+const rereadingSecrets = ref(false);
+
+/**
+ * Mints a new secret onto this subscription's ring and opens the reveal modal. A refused or lost
+ * answer may hide a secret that was made, and the next rotation would then drop the one still in
+ * use: the ring is read again before the button can be pressed. Through the watcher's `refetch`,
+ * which never selects a record, so a late failure cannot swap the one on screen.
  */
 const handleCreateSecret = () => {
     if (!id) return;
@@ -205,7 +216,14 @@ const handleCreateSecret = () => {
         .then((updated) => {
             if (updated?.newSecret) revealedSecret.value = updated.newSecret;
         })
-        .catch((error: unknown) => reportCreateSecretError(error));
+        .catch((error: unknown) => {
+            reportCreateSecretError(error);
+            rereadingSecrets.value = true;
+            // Never rejects: a failed read reaches the watcher's own `onError`.
+            return subscriptionWatch.refetch().finally(() => {
+                rereadingSecrets.value = false;
+            });
+        });
 };
 
 /**
@@ -488,7 +506,7 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                         class="mt-4"
                         variant="tonal"
                         color="secondary"
-                        :disabled="writingSubscription"
+                        :disabled="writingSubscription || rereadingSecrets"
                         data-test="webhook-rotate-secret"
                         @click="handleCreateSecret"
                     >

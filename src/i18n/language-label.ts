@@ -3,7 +3,7 @@
  * A language's own display name for a picker option, factored out of
  * `AppLanguageSwitcher.vue` so it is a plain function, not a component to mount.
  */
-import { localeNativeNames } from './index.ts';
+import { localeNativeNames, supportedLanguages } from './index.ts';
 
 /**
  * The two vue-i18n primitives this needs, kept to a minimal shape so a caller passes its own
@@ -46,3 +46,17 @@ export const languageLabel = (
         return code;
     }
 };
+
+/**
+ * The languages this build can switch to, as select items. `supportedLanguages` already holds what
+ * `GET /locales` reported at boot, so a language a deployment adds is here for free.
+ *
+ * @param viewingLocale - The locale the labels read in.
+ * @param translator - `t`/`te` from the caller's own `useI18n()`.
+ * @returns One `{ value, title }` per language.
+ */
+export const languageOptionsFor = (viewingLocale: string, translator: Translator) =>
+    supportedLanguages.map((code) => ({
+        value: code,
+        title: languageLabel(code, viewingLocale, translator)
+    }));

@@ -27,8 +27,7 @@ import { useLeaveGuard } from '@/ui/composables/use-leave-guard.ts';
 import { useUsersStore } from '../store';
 import { usersSchema } from '../schemas.ts';
 import { useRoleOptions } from '../composables/use-role-options.ts';
-import { supportedLanguages } from '@/i18n';
-import { languageLabel } from '@/i18n/language-label.ts';
+import { languageOptionsFor } from '@/i18n/language-label.ts';
 import { z } from 'zod';
 import FormCard from '@/ui/organisms/FormCard.vue';
 import FormImageUpload from '@/ui/molecules/FormImageUpload.vue';
@@ -133,19 +132,11 @@ const { markSaved } = useLeaveGuard(isDirty, () => session.isAuth);
 const { progress: uploadProgress, trackUpload } = useAxiosUploadProgress();
 
 /**
- * The locale select's options — the languages this build can switch to, named in whatever
- * language is currently on screen. Same source as `Profile.vue`'s own language select: it already
- * includes whatever `GET /locales` reported at boot, so a deployment that adds one gets it here
- * for free.
+ * The locale select's options: the languages this build can switch to, named in the language
+ * currently on screen.
  */
 const localeOptions = computed(() =>
-    supportedLanguages.map((code) => ({
-        value: code,
-        title: languageLabel(code, locale.value, {
-            t: (key) => t(key),
-            te: (key) => i18n.te(key)
-        })
-    }))
+    languageOptionsFor(locale.value, { t: (key) => t(key), te: (key) => i18n.te(key) })
 );
 
 /**

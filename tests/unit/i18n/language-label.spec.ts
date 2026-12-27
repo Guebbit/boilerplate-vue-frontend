@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { localeNativeNames } from '@/i18n';
-import { languageLabel } from '@/i18n/language-label.ts';
+import { localeNativeNames, supportedLanguages } from '@/i18n';
+import { languageLabel, languageOptionsFor } from '@/i18n/language-label.ts';
 
 /**
  * `languageLabel`: a language the API added at runtime, which this build has no
@@ -41,6 +41,16 @@ describe('languageLabel', () => {
     it('falls back to the bare code if even Intl.DisplayNames finds nothing', () => {
         expect(languageLabel('made-up-code', 'en', { te: () => false, t: () => '' })).toBe(
             'made-up-code'
+        );
+    });
+});
+
+describe('languageOptionsFor', () => {
+    it('offers one option per language the build can switch to, each with its label', () => {
+        const translator = { te: () => true, t: (key: string) => `name of ${key}` };
+
+        expect(languageOptionsFor('en', translator)).toEqual(
+            supportedLanguages.map((code) => ({ value: code, title: `name of generic.${code}` }))
         );
     });
 });

@@ -203,4 +203,68 @@ describe('ProfileConnectedAccounts — before and without the list', () => {
         expect(wrapper.find('[data-test=connected-load-failed]').exists()).toBe(false);
         expect(wrapper.find('[data-test=connected-empty]').exists()).toBe(true);
     });
+
+    it('keeps the keyboard focus on "Try again" while it reads and after it fails again', async () => {
+        const read = Promise.withResolvers<undefined>();
+        fetchLinks
+            .mockRejectedValueOnce(new Error('network down'))
+            .mockReturnValueOnce(read.promise);
+        const wrapper = mount(ProfileConnectedAccounts, {
+            attachTo: document.body,
+            global: { plugins: [createPinia(), vuetify, i18n] }
+        });
+        await flushPromises();
+        const retry = wrapper.get<HTMLButtonElement>('[data-test=connected-load-retry]');
+        retry.element.focus();
+
+        await retry.trigger('click');
+        expect(document.activeElement).toBe(retry.element);
+
+        read.reject(new Error('still down'));
+        await flushPromises();
+        expect(document.activeElement).toBe(retry.element);
+        wrapper.unmount();
+    });
+
+    it('hands the focus to the heading once "Try again" has read the list', async () => {
+        fetchLinks.mockRejectedValueOnce(new Error('network down'));
+        const wrapper = mount(ProfileConnectedAccounts, {
+            attachTo: document.body,
+            global: { plugins: [createPinia(), vuetify, i18n] }
+        });
+        await flushPromises();
+        const retry = wrapper.get<HTMLButtonElement>('[data-test=connected-load-retry]');
+        retry.element.focus();
+
+        await retry.trigger('click');
+        await flushPromises();
+
+        expect(document.activeElement).toBe(wrapper.get('h2').element);
+        wrapper.unmount();
+    });
+
+    it('leaves the focus where it went if it left "Try again" while the list was read', async () => {
+        const read = Promise.withResolvers<undefined>();
+        fetchLinks
+            .mockRejectedValueOnce(new Error('network down'))
+            .mockReturnValueOnce(read.promise);
+        const field = document.createElement('input');
+        document.body.append(field);
+        const wrapper = mount(ProfileConnectedAccounts, {
+            attachTo: document.body,
+            global: { plugins: [createPinia(), vuetify, i18n] }
+        });
+        await flushPromises();
+        const retry = wrapper.get<HTMLButtonElement>('[data-test=connected-load-retry]');
+        retry.element.focus();
+
+        await retry.trigger('click');
+        field.focus();
+        read.resolve(undefined);
+        await flushPromises();
+
+        expect(document.activeElement).toBe(field);
+        wrapper.unmount();
+        field.remove();
+    });
 });

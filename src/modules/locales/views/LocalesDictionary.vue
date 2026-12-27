@@ -379,6 +379,11 @@ const handleAddKey = () => {
 };
 
 /**
+ * Whether the create-language dialog's own save is in flight.
+ */
+const creatingLanguage = ref(false);
+
+/**
  * Creates a language from the dialog, then loads its column onto the board.
  *
  * @param fields - The dialog's own validated fields.
@@ -393,8 +398,12 @@ const handleCreateLanguage = (fields: {
     active: boolean;
 }) => {
     clearCreateLanguageError();
+    creatingLanguage.value = true;
     return localesStore
         .createLanguage(fields)
+        .finally(() => {
+            creatingLanguage.value = false;
+        })
         .then(() => {
             languageFormOpen.value = false;
             addMessage(t('locales-dictionary-page.success-language'));
@@ -717,7 +726,7 @@ onMounted(() => {
         <LanguageFormDialog
             ref="languageDialog"
             v-model="languageFormOpen"
-            :saving="loading"
+            :saving="creatingLanguage"
             @save="handleCreateLanguage"
         >
             <template #error>

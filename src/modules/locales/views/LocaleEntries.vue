@@ -279,6 +279,11 @@ const handleSearch = () => {
 };
 
 /**
+ * Whether the add-entry dialog's own save is in flight.
+ */
+const addingEntry = ref(false);
+
+/**
  * Adds one entry from the "add entry" dialog, then refreshes the page and the running app.
  *
  * @param fields - The dialog's own validated fields.
@@ -288,8 +293,12 @@ const handleSearch = () => {
 const handleAdd = (fields: { app: string; key: string; value: string }) => {
     clearAddError();
     const { app, ...entry } = fields;
+    addingEntry.value = true;
     return localesStore
         .addEntry(tag.value, app, entry)
+        .finally(() => {
+            addingEntry.value = false;
+        })
         .then(() => {
             entryFormOpen.value = false;
             addMessage(t('locale-entries-page.success-add'));
@@ -450,6 +459,11 @@ const handleDelete = singleFlight((entry: LocaleEntry) => {
 });
 
 /**
+ * Whether the import's own write is in flight; the reads that follow it are not.
+ */
+const importing = ref(false);
+
+/**
  * Runs the import dialog's batch, then refreshes the page, the manifest and the running app.
  *
  * @param payload - The dialog's own confirmed mode, destination app and parsed rows.
@@ -462,8 +476,12 @@ const handleImport = (payload: {
     entries: DictionaryRow[];
 }) => {
     clearImportError();
+    importing.value = true;
     return localesStore
         .importEntries(tag.value, payload.mode, payload.app, payload.entries)
+        .finally(() => {
+            importing.value = false;
+        })
         .then((result) => {
             importOpen.value = false;
             addMessage(t('locale-entries-page.success-import', { ...result }));
@@ -748,7 +766,7 @@ const handleExport = () => {
             v-model="entryFormOpen"
             :apps="apps"
             :initial-app="filters.app"
-            :saving="loading"
+            :saving="addingEntry"
             @save="handleAdd"
         >
             <template #error>
@@ -759,7 +777,7 @@ const handleExport = () => {
             v-model="importOpen"
             :apps="apps"
             :initial-app="filters.app"
-            :saving="loading"
+            :saving="importing"
             @import="handleImport"
         >
             <template #error>

@@ -17,7 +17,7 @@ export default {
  * panel never asks for a password itself. There is no "last method" guard: forgot-password
  * recovers an account left with none, by the backend's own decision.
  */
-import { computed, onMounted, ref, unref } from 'vue';
+import { computed, nextTick, onMounted, ref, unref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import { Link2 } from 'lucide-vue-next';
@@ -90,20 +90,42 @@ const {
 const linksState = ref<'loading' | 'loaded' | 'failed'>('loading');
 
 /**
- * Reads the list, on mount and on "Try again".
+ * Whether a read of the list is in flight.
+ */
+const reading = ref(false);
+
+/**
+ * The panel's heading, where the focus goes when "Try again" leaves the page.
+ */
+const heading = useTemplateRef<HTMLElement>('heading');
+
+/**
+ * The "Try again" button, on screen only while the list has failed to load.
+ */
+const retryButton = useTemplateRef<{ $el: HTMLElement }>('retry');
+
+/**
+ * Reads the list, on mount and on "Try again". A failed state stays on screen while the next read
+ * travels, so the button keeps the keyboard focus.
  *
  * @returns A promise settling once the read answered or failed. Never rejects.
  */
-const loadLinks = () => {
-    linksState.value = 'loading';
+const loadLinks = singleFlight(() => {
+    reading.value = true;
     return fetchLinks()
         .then(() => {
+            // Asked before the button leaves: a person who has moved on keeps their place.
+            const held = retryButton.value?.$el === document.activeElement;
             linksState.value = 'loaded';
+            if (held) return nextTick(() => heading.value?.focus());
         })
         .catch(() => {
             linksState.value = 'failed';
+        })
+        .finally(() => {
+            reading.value = false;
         });
-};
+});
 
 /**
  * Removes one provider after an explicit confirmation.
@@ -169,7 +191,9 @@ onMounted(() => {
     <v-card class="p-8" data-test="profile-connected-accounts">
         <div class="mb-4 flex items-center gap-2">
             <Link2 :size="20" aria-hidden="true" />
-            <h2 class="text-lg font-semibold">{{ t('profile-page.connected-title') }}</h2>
+            <h2 ref="heading" tabindex="-1" class="text-lg font-semibold">
+                {{ t('profile-page.connected-title') }}
+            </h2>
         </div>
 
         <p class="mb-4 opacity-80">{{ t('profile-page.connected-intro') }}</p>
@@ -231,7 +255,13 @@ onMounted(() => {
                 class="mb-4"
                 data-test="connected-load-failed"
             />
-            <v-btn variant="tonal" data-test="connected-load-retry" @click="loadLinks">
+            <v-btn
+                ref="retry"
+                variant="tonal"
+                data-test="connected-load-retry"
+                :loading="reading"
+                @click="loadLinks"
+            >
                 {{ t('generic.retry') }}
             </v-btn>
         </template>

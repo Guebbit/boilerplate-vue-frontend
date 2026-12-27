@@ -193,6 +193,22 @@ describe('WebhookCreate', () => {
             });
     });
 
+    it('creates once for a second press made while the first create travels', () => {
+        const { wrapper, create } = mountPage();
+        create.mockReturnValue(Promise.withResolvers<undefined>().promise);
+        const press = () => wrapper.get('button[type=submit]').trigger('click').then(flushPromises);
+
+        return wrapper
+            .get('[data-test=webhook-url] input')
+            .setValue('https://hooks.example.com/in')
+            .then(() => wrapper.get('select').trigger('change'))
+            .then(press)
+            .then(press)
+            .then(() => {
+                expect(create).toHaveBeenCalledOnce();
+            });
+    });
+
     it('blocks the form in place when the API refuses the create', () => {
         const { wrapper, create } = mountPage();
         create.mockRejectedValue(aProblem(500, [{ code: 'INTERNAL', message: 'Server error' }]));

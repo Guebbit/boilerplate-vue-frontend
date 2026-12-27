@@ -127,6 +127,11 @@ and the parent fills it with its own `InlineErrorAlert`. `LanguageFormDialog.vue
 `LocalesList.vue` and `LocalesDictionary.vue`, so each caller fills the slot with its own state and the
 dialog stays ignorant of both. The rule itself is in [Request flow](../understand/request-flow-strategies.md).
 
+While its own save travels, a dialog cannot be closed: Escape and a click beside it do nothing and
+Cancel is disabled, so a late answer never lands on the next dialog. The parent owns one flag per
+save and passes it as `saving`. A read does not lock the dialog; while the edit dialog reads its
+language (`reading`), only Save waits.
+
 ## Terms
 
 The words this module uses, as it means them.

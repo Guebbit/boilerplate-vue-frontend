@@ -27,7 +27,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { useNotificationsStore, useStructureFormValidation } from '@guebbit/vue-toolkit';
 import { supportedLanguages } from '@/i18n';
-import { languageLabel } from '@/i18n/language-label.ts';
+import { languageOptionsFor } from '@/i18n/language-label.ts';
 import { useAccountProfileStore } from '../stores/profile.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { useLeaveGuard } from '@/ui/composables/use-leave-guard.ts';
@@ -189,18 +189,9 @@ watch(
 
 /**
  * The languages this build can switch to, named in the language currently on screen.
- *
- * `supportedLanguages` rather than a list of this page's own: it already includes whatever
- * `GET /locales` reported at boot, so a deployment that adds a language gets it here for free.
  */
 const languageOptions = computed(() =>
-    supportedLanguages.map((code) => ({
-        value: code,
-        title: languageLabel(code, locale.value, {
-            t: (key) => t(key),
-            te: (key) => i18n.te(key)
-        })
-    }))
+    languageOptionsFor(locale.value, { t: (key) => t(key), te: (key) => i18n.te(key) })
 );
 
 /**
