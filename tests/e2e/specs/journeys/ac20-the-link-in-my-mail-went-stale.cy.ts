@@ -4,11 +4,12 @@
  * AC20 · The link in my mail went stale. A mailed link is good for a while and once: a verify link
  * dies after a day, a reset link after an hour, a deletion link the moment it is used. Each dead
  * link answers on its own page, in words, and a fresh request works. The last half is the invite:
- * an admin creates a user (a setup mail always goes out), and the recipient sets a password from it.
+ * an admin creates a user (a setup mail always goes out), and the recipient sets a password from it,
+ * days later too. After seven days that link is dead, and "Forgot password?" gets the person in.
  *
  * Time passes by moving the demo backend's clock (`cy.travel`), so this is a demo-only journey.
  * The windows are the backend's `NODE_EMAIL_VERIFY_TTL_MS` (24 h) and `NODE_PASSWORD_RESET_TTL_MS`
- * (1 h); the deletion link's hour is fixed in the code.
+ * (1 h); the invite's seven days are fixed in the code.
  */
 import { expectMailTemplate, mailedLinkUrl } from '../../../support/e2e/commands';
 import { carriesAnotherLink, signInWith, signUp } from '../../../support/e2e/steps';
@@ -18,6 +19,16 @@ const PAST_AN_HOUR_MS = 2 * 60 * 60 * 1000;
 
 /** Enough more, on top of {@link PAST_AN_HOUR_MS}, to be past the verify window too. */
 const PAST_A_DAY_MS = 23 * 60 * 60 * 1000;
+
+/** One day. */
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** What the dead password page says. */
+const DEAD_PASSWORD_LINK = 'This link no longer works.';
+
+/** How every other dead link starts. */
+const DEAD_LINK =
+    'This link does not work. It was already used, it is too old, a newer one replaced it, or it was not copied whole.';
 
 /** The address of the account made to delete itself. */
 const DOOMED_EMAIL = 'doomed.link@example.com';
@@ -34,6 +45,9 @@ const INVITEE_EMAIL = 'invited.person@example.com';
 /** The password the invitee sets. */
 const INVITEE_PASSWORD = 'Invited_Pass1!';
 
+/** A second invited person, who opens the invite after it has ended. */
+const LATE_EMAIL = 'late.invitee@example.com';
+
 /**
  * Opens a mailed link and presses the page's confirm button.
  *
@@ -43,6 +57,20 @@ const INVITEE_PASSWORD = 'Invited_Pass1!';
 const followAndConfirm = (link: string, submit: string): void => {
     cy.visit(link);
     cy.get(submit).click();
+};
+
+/**
+ * On the admin's create page, makes an account with no password, which mails the setup link.
+ *
+ * @param email - the new person's address
+ * @param username - their username
+ */
+const invite = (email: string, username: string): void => {
+    cy.visit('/en/users/create');
+    cy.get('[data-test=user-email] input').type(email);
+    cy.get('[data-test=user-username] input').type(username);
+    cy.get('form').submit();
+    cy.url().should('not.include', '/create');
 };
 
 /**
@@ -83,7 +111,7 @@ describe('AC20 · The link in my mail went stale', () => {
         cy.visit('/en');
     });
 
-    it('a day-old verify link, an hour-old reset link and a used deletion link each say so; fresh ones work; an invite sets a password', () => {
+    it('a day-old verify link, an hour-old reset link and a used deletion link each say so; fresh ones work; an invite sets a password for seven days', () => {
         cy.skipUnlessDemo();
 
         cy.step('an unverified customer asks for the verify mail, and someone asks for a reset');
@@ -118,7 +146,10 @@ describe('AC20 · The link in my mail went stale', () => {
                 // Restoring signs nobody in: the page lands on the login screen.
                 cy.get('#login-page').should('exist');
                 followAndConfirm(link, '#account-restore-page button[type=submit]');
-                cy.get('[data-test=account-restore-error]').should('not.be.empty');
+                cy.get('[data-test=account-restore-error]').should(
+                    'contain.text',
+                    `${DEAD_LINK} Sign in: if there is still time, you can keep it.`
+                );
             }
         );
 
@@ -128,14 +159,21 @@ describe('AC20 · The link in my mail went stale', () => {
             cy.visit(link);
             setPasswordFromLink(RESET_PASSWORD);
         });
-        cy.get('[data-test=password-reset-confirm-error]').should('not.be.empty');
+        cy.get('[data-test=password-reset-confirm-error]').should(
+            'contain.text',
+            DEAD_PASSWORD_LINK
+        );
+        cy.get('[data-test=password-reset-confirm-forgot]').should('be.visible');
 
         cy.step('a day passes: the verify link is refused too');
         cy.travel(PAST_A_DAY_MS);
         cy.get<string>('@verifyLink').then((link) => {
             followAndConfirm(link, '[data-test=verify-submit]');
         });
-        cy.get('[data-test=verify-email-confirm-error]').should('not.be.empty');
+        cy.get('[data-test=verify-email-confirm-error]').should(
+            'contain.text',
+            `${DEAD_LINK} Sign in: if it still needs confirming, you can ask for a new link there.`
+        );
 
         cy.step('a fresh verify mail works');
         cy.loginAs('unverified');
@@ -165,16 +203,14 @@ describe('AC20 · The link in my mail went stale', () => {
         });
         cy.logout();
 
-        cy.step('an admin invites a person: no password is typed, a setup mail goes out');
+        cy.step('an admin invites two people: no password is typed, a setup mail goes out to each');
         cy.loginAs('admin');
-        cy.visit('/en/users/create');
-        cy.get('[data-test=user-email] input').type(INVITEE_EMAIL);
-        cy.get('[data-test=user-username] input').type('invited-person');
-        cy.get('form').submit();
-        cy.url().should('not.include', '/create');
+        invite(INVITEE_EMAIL, 'invited-person');
+        invite(LATE_EMAIL, 'late-person');
         cy.logout();
 
-        cy.step('the invitee lands on the password page from the mail, sets one, and signs in');
+        cy.step('six days later one of them opens the mail, sets a password and signs in');
+        cy.travel(6 * DAY_MS);
         cy.emailTo(INVITEE_EMAIL).then((mail) => {
             expectMailTemplate(mail, 'account.setup-request');
             cy.visit(mailedLinkUrl(mail));
@@ -182,5 +218,34 @@ describe('AC20 · The link in my mail went stale', () => {
         setPasswordFromLink(INVITEE_PASSWORD, true);
         cy.get('#login-page').should('exist');
         signInWith(INVITEE_EMAIL, INVITEE_PASSWORD);
+        cy.logout();
+
+        cy.step(
+            'after eight days the other invite is dead, and the page offers "Forgot password?"'
+        );
+        cy.travel(2 * DAY_MS);
+        cy.emailTo(LATE_EMAIL, (mail) => mail.template === 'account.setup-request').then((mail) => {
+            cy.visit(mailedLinkUrl(mail));
+        });
+        setPasswordFromLink(INVITEE_PASSWORD, true);
+        cy.get('[data-test=password-reset-confirm-error]').should(
+            'contain.text',
+            DEAD_PASSWORD_LINK
+        );
+        cy.get('[data-test=password-reset-confirm-forgot]').click();
+        cy.get('#password-reset-request-page [type=email]')
+            .should('not.be.disabled')
+            .type(LATE_EMAIL);
+        cy.get('#password-reset-request-page button[type=submit]').click();
+
+        cy.step('the reset link asks for the Terms once, then sets the password');
+        cy.emailTo(LATE_EMAIL, (mail) => mail.template === 'account.reset-request').then((mail) => {
+            cy.visit(mailedLinkUrl(mail));
+        });
+        setPasswordFromLink(INVITEE_PASSWORD);
+        cy.get('[data-test=password-reset-terms-accepted] input[type=checkbox]').check();
+        cy.get('#password-reset-confirm-page button[type=submit]').click();
+        cy.get('#login-page').should('exist');
+        signInWith(LATE_EMAIL, INVITEE_PASSWORD);
     });
 });
