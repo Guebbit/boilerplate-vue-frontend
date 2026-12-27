@@ -41,6 +41,7 @@ import { formatText, formatDateTime } from '@/infrastructure/utils/formatters.ts
 import { toRequestBody } from '@/infrastructure/utils/forms.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { useStaleRecord } from '@/infrastructure/utils/use-stale-record.ts';
+import { usePageGone } from '@/infrastructure/utils/use-page-gone.ts';
 
 /**
  * Generic i18n/notifications helpers.
@@ -75,6 +76,18 @@ const { eventCatalog, loadingEventCatalog, loadingSubscriptions } = storeToRefs(
 const subscriptionWatch = watchSubscription(() => id, { onError: useMissingRecord() });
 
 const { data: currentSubscription } = subscriptionWatch;
+
+/**
+ * Whether it never loaded: a later read that fails leaves the one on screen.
+ */
+const loadFailed = computed(
+    () => !currentSubscription.value && Boolean(subscriptionWatch.error.value)
+);
+
+/**
+ * Reads the subscription again. Never rejects: the watcher reports the failure (`onError`).
+ */
+const retryLoad = () => subscriptionWatch.refetch();
 
 // eslint-disable-next-line @typescript-eslint/no-floating-promises -- the read resolves into the composable's error state instead of rejecting
 onMounted(() => void fetchEventCatalog());
@@ -175,7 +188,12 @@ const {
     report: reportFormError,
     warn: warnFormError,
     clear: clearFormError
-} = useBlockingError();
+} = useBlockingError(() => t('webhook-edit-page.error-save'));
+
+/**
+ * Whether the page was left while a save was still travelling.
+ */
+const pageGone = usePageGone();
 
 /**
  * The subscription changed since it was loaded (a peer edited its events, say): a save answered
@@ -223,8 +241,10 @@ const submitForm = () => {
                 addMessage(t('webhook-edit-page.success-update'));
             });
     }).catch((error: unknown) => {
-        if (handleStaleSave(error)) return;
-        applyServerErrors(error, { onUnmapped: () => reportFormError(error) });
+        // A page that is gone has no field to put it under.
+        if (pageGone()) reportFormError(error);
+        else if (!handleStaleSave(error))
+            applyServerErrors(error, { onUnmapped: () => reportFormError(error) });
     });
 };
 
@@ -248,7 +268,7 @@ const asideFields = computed<DetailFieldRow[]>(() => [
 
 <template>
     <div id="webhook-edit-page">
-        <ItemDetailLayout accent="secondary">
+        <ItemDetailLayout accent="secondary" :failed="loadFailed" @retry="retryLoad">
             <template #hero>
                 <ItemDetailHero :title="heroTitle" :description="heroDescription" :eyebrow="id">
                     <template #icon><Pencil :size="32" /></template>

@@ -26,6 +26,7 @@ import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
+import { cloneDeep } from 'lodash-es';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { ArrowLeft } from 'lucide-vue-next';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
@@ -39,7 +40,7 @@ import { useTranslationTabOrder } from '@/ui/composables/use-translation-tab-ord
 import TranslationTabs from '@/ui/organisms/TranslationTabs.vue';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import type { Translation } from '@types';
-import { toUpdateEntityTranslationsBody } from '../domain';
+import { keepTypedSince, toUpdateEntityTranslationsBody, type TranslationDrafts } from '../domain';
 
 /**
  * Localized dictionary helper.
@@ -163,7 +164,8 @@ const snapshotOf = (value: Record<string, Record<string, string> | null>) =>
     );
 
 /**
- * The drafts as `load()` last set them: what the server holds.
+ * What the server holds, as `load()` last read it. The drafts may differ from it straight away:
+ * words typed while a save travelled are kept.
  */
 const baseline = ref(snapshotOf({}));
 
@@ -181,9 +183,11 @@ useLeaveGuard(isDirty, () => session.isAuth);
 /**
  * (Re)loads the manifest and this entity's translation rows, then rebuilds the drafts.
  *
+ * @param sent - The drafts a save just sent: words typed since stay, unsaved, and so does the open
+ *  tab. Absent, the drafts are the server's.
  * @returns A promise resolving once the screen's state reflects the server's.
  */
-const load = () => {
+const load = (sent?: TranslationDrafts) => {
     return Promise.all([
         /**
          * Refetched on every load, not cached for the session: who is signed in decides whether the
@@ -199,10 +203,11 @@ const load = () => {
             fieldNames.value = result?.fields ?? [];
             const byLocale: Record<string, Record<string, string> | null> = {};
             for (const row of rows.value) byLocale[row.locale] = { ...row.fields };
-            drafts.value = byLocale;
             baseline.value = snapshotOf(byLocale);
             originalTags.value = Object.keys(byLocale);
-            activeTab.value = openTags.value[0];
+            drafts.value = sent ? keepTypedSince(byLocale, sent, drafts.value) : byLocale;
+            if (!activeTab.value || !openTags.value.includes(activeTab.value))
+                activeTab.value = openTags.value[0];
         })
         .catch((error: unknown) => notifyErrorMessages(addMessage, error));
 };
@@ -280,6 +285,8 @@ const {
  */
 const handleSave = () => {
     const body = toUpdateEntityTranslationsBody(drafts.value, originalTags.value);
+    // What the screen showed at the press: anything else by the answer was typed since.
+    const sent = cloneDeep(drafts.value);
 
     clearSaveError();
     // Only blank new tabs: nothing to send, so nothing was saved either.
@@ -288,7 +295,7 @@ const handleSave = () => {
         .saveEntityTranslations(entityType.value, entityId.value, body)
         .then(() => {
             addMessage(t('entity-translations-page.success-save'));
-            return load();
+            return load(sent);
         })
         .catch((error: unknown) => {
             if (handleStaleSave(error)) return;

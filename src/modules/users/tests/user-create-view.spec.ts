@@ -18,6 +18,8 @@ import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 import { aUser } from '../../../../tests/support/unit/fixtures-users.ts';
+import { useNotificationsStore } from '@guebbit/vue-toolkit';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -291,6 +293,61 @@ describe('UserCreate', () => {
                 expect.objectContaining({ role: undefined }),
                 expect.anything()
             );
+        });
+    });
+});
+
+/** Presses Create and leaves the page before the answer. */
+const createAndLeave = () => {
+    const { wrapper, create } = mountPage();
+    const answer = Promise.withResolvers<ReturnType<typeof aUser>>();
+    create.mockReturnValue(answer.promise);
+    return fillAndSubmit(wrapper, { email: 'ada@example.com', username: 'ada' }).then(() => {
+        wrapper.unmount();
+        return answer;
+    });
+};
+
+describe('UserCreate — the answer lands after the page was left', () => {
+    beforeEach(() => {
+        signInForTest();
+        useSessionStore().viewer = {
+            id: 'operator1',
+            email: 'operator@example.com',
+            role: 'admin'
+        };
+    });
+
+    it('does not move the person', () =>
+        createAndLeave().then((answer) => {
+            // Watched rather than read back: unmounting the only app resets this shared router.
+            const push = vi.spyOn(router, 'push');
+            answer.resolve(aUser({ id: 'u-new', email: 'ada@example.com' }));
+            return flushPromises().then(() => {
+                expect(push).not.toHaveBeenCalled();
+            });
+        }));
+
+    it('toasts a refusal of a taken address, which has no field left to sit under', () =>
+        createAndLeave()
+            .then((answer) => {
+                answer.reject(
+                    aProblem(422, [{ code: 'VALIDATION_ERROR', message: 'Taken', field: 'email' }])
+                );
+                return flushPromises();
+            })
+            .then(() => {
+                expect(useNotificationsStore().history.map(({ message }) => message)).toEqual([
+                    'The user could not be created.'
+                ]);
+            }));
+
+    it('locks the fields while the create travels', () => {
+        const { wrapper, create } = mountPage();
+        create.mockReturnValue(Promise.withResolvers<never>().promise);
+
+        return fillAndSubmit(wrapper, { email: 'ada@example.com', username: 'ada' }).then(() => {
+            expect(wrapper.find('fieldset').attributes('disabled')).toBeDefined();
         });
     });
 });

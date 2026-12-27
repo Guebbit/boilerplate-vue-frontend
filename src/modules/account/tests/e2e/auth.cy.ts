@@ -205,6 +205,26 @@ describe('Authentication', () => {
             cy.location('search').should('eq', '?page=2');
         });
 
+        it('keeps the name only of a whole key in the link, at the login, after it and on Back', () => {
+            const name = 'sk_a1b2c3d4';
+            cy.clearCookies();
+            cy.visit('/en');
+            cy.get('#home-page').should('exist');
+            // `actor` is a box whose page cuts nothing itself.
+            cy.visit(`/en/audit?audit-actor=${name}_${'x'.repeat(43)}`);
+
+            cy.location('pathname').should('eq', '/en/login');
+            cy.location('search').should('eq', `?continue=/en/audit?audit-actor=${name}`);
+
+            signInAsAdmin();
+
+            cy.location('pathname').should('eq', '/en/audit');
+            cy.location('search').should('eq', `?audit-actor=${name}`);
+            cy.go('back');
+            cy.location('pathname').should('not.eq', '/en/audit');
+            cy.location('href').should('not.include', `${name}_`);
+        });
+
         it('redirects an authenticated user away from the login page', () => {
             cy.loginAs('user');
             cy.visit('/en/login');

@@ -3,12 +3,13 @@
  * Mounts the real user detail page against a real, memory-history router. Scoped to one thing:
  * the "History" link only renders for a visitor who actually holds `read:AuditLog` (CASL subject
  * `AuditLog`).
- * `watchUser` is stubbed so the store's own fetch never runs; the user is seeded directly into
- * the dictionary instead.
+ * `watchUser` is stubbed so the store's own fetch never runs; the watcher answers the record
+ * instead.
  */
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
+import { computed } from 'vue';
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
 import User from '../views/UserTarget.vue';
 import { useUsersStore } from '../store';
@@ -48,6 +49,12 @@ const A_USER: UserType = {
     updatedAt: '2026-01-01T00:00:00.000Z'
 };
 
+/** The watcher's handle of a page whose record is {@link A_USER}: nothing is read. */
+const loadedHandle = () => ({
+    ...noopWatchHandle<UserType>(),
+    data: computed(() => A_USER)
+});
+
 /**
  * Grants (or withholds) `read:AuditLog`, the ability the "History" link is gated on.
  *
@@ -64,15 +71,14 @@ const signIn = (canReadAuditLog: boolean) => {
 };
 
 /**
- * Mounts the detail page with {@link A_USER} already the store's `currentUser`.
+ * Mounts the detail page with {@link A_USER} as the record its watcher answers.
  *
  * @returns The mounted wrapper.
  */
 const mountUser = () => {
     const store = useUsersStore();
-    vi.spyOn(store, 'watchUser').mockImplementation(() => noopWatchHandle());
+    vi.spyOn(store, 'watchUser').mockImplementation(() => loadedHandle());
     store.addUser(A_USER);
-    store.selectedUserId = A_USER.id;
 
     return mount(User, {
         props: { id: A_USER.id },
@@ -124,9 +130,8 @@ describe('the "History" link', () => {
 
         signIn(true);
         const store = useUsersStore();
-        vi.spyOn(store, 'watchUser').mockImplementation(() => noopWatchHandle());
+        vi.spyOn(store, 'watchUser').mockImplementation(() => loadedHandle());
         store.addUser(A_USER);
-        store.selectedUserId = A_USER.id;
 
         return noAdminRouter
             .push('/en/users/u1')

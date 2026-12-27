@@ -149,3 +149,24 @@ describe('rotating a webhook secret', () => {
         expect(next.get('h2').text()).toContain(other.url);
     });
 });
+
+describe('a subscription that could not be loaded', () => {
+    it('says so while retries fail, and shows the subscription once one works', async () => {
+        vi.mocked(getWebhookSubscription).mockRejectedValue(new Error('down'));
+        const wrapper = await openPage();
+        const failed = () => wrapper.find('[data-test=item-load-failed]').exists();
+        const retry = async () => {
+            await wrapper.get('[data-test=item-retry]').trigger('click');
+            await flushPromises();
+        };
+
+        await retry();
+        expect(failed()).toBe(true);
+
+        vi.mocked(getWebhookSubscription).mockResolvedValue(SUBSCRIPTION);
+        await retry();
+
+        expect(failed()).toBe(false);
+        expect(wrapper.findAll('[data-test=webhook-secret-row]')).toHaveLength(1);
+    });
+});

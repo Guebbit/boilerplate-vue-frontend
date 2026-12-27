@@ -15,8 +15,8 @@ export default {
  * from the row.
  *
  * The one text box must never hold a whole token: the URL helper writes the live filters into the
- * address on every page change, so the value is cut to its public name as it is typed, and a link
- * that carries a whole one is rewritten before the first read.
+ * address on every page change, so the value is cut to its public name as it is typed. A link's own
+ * is cut by the router (`src/app/router/index.ts`), and here when only part of the secret is left.
  */
 import { computed } from 'vue';
 import { useRouter } from 'vue-router';
@@ -58,9 +58,8 @@ const router = useRouter();
 const { watchAllPersonalTokensSearch, revokeToken } = useAllPersonalTokensStore();
 
 /** The current page window, the pagination counters and the filters. */
-const { filters, pageItemList, pageCurrent, pageSize, pageTotal, loading } = storeToRefs(
-    useAllPersonalTokensStore()
-);
+const { filters, pageItemList, pageCurrent, pageSize, pageTotal, totalItems, loading } =
+    storeToRefs(useAllPersonalTokensStore());
 
 /** Keeps the filters, page and page size in the URL. */
 const { sync: syncUrl } = useListUrlState({
@@ -70,7 +69,7 @@ const { sync: syncUrl } = useListUrlState({
     params: { credential: 'string', owner: 'string', sort: 'string' }
 });
 
-// A link that carries a whole token starts on its name only, and the address loses the secret.
+// The router cuts a whole token out of the link. This cuts one whose end was lost in the copying.
 const openedCredential = filters.value.credential;
 
 const openedName = toKeyName(openedCredential);
@@ -233,6 +232,7 @@ const handleRevoke = (token: PersonalToken) => {
         <PersonalTokensTable
             v-model:sort-by="sortBy"
             :items="pageItemList"
+            :total="searchError ? undefined : totalItems"
             :loading="loading"
             :failed="Boolean(searchError)"
             :empty-text="t('personal-tokens-all-page.empty')"

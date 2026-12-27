@@ -17,10 +17,12 @@ import vuetify from '@/ui/vuetify';
 import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { orvalMutator } from '@/infrastructure/http';
+import { queryClient } from '@/infrastructure/query-client.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { formatDateTime, formatDeadline } from '@/infrastructure/utils/formatters.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { emitOn } from '../../../../tests/support/unit/mounted-vm.ts';
+import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 import {
     aUser,
     ALL_USER_ACTIONS,
@@ -34,6 +36,7 @@ import {
 
 import * as schemas from '@api/schemas';
 import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
+import { useNotificationsStore } from '@guebbit/vue-toolkit';
 
 wireModulesIntoCore();
 
@@ -384,5 +387,82 @@ describe('User (detail page) — the account state staff see', () => {
             expect(text).not.toContain('+15550100');
             expect(text).not.toContain('ada.example.com');
         });
+    });
+});
+
+describe('User (detail page) — the account could not be loaded', () => {
+    it('says so while retries fail, and shows the account once one works', () => {
+        queryClient.clear();
+        let down = true;
+        vi.mocked(orvalMutator).mockImplementation((config: { url?: string; method?: string }) =>
+            down
+                ? // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the API's error ENVELOPE is this client's rejection contract
+                  Promise.reject(aProblem(500, [{ code: 'INTERNAL', message: 'Server error' }]))
+                : Promise.resolve(
+                      parseOrvalFixture(
+                          config.method,
+                          config.url,
+                          aUser({ id: 'u1', username: 'ada' })
+                      )
+                  )
+        );
+        const wrapper = mountPage();
+        const failed = () => wrapper.find('[data-test=item-load-failed]').exists();
+        const retry = () =>
+            wrapper.get('[data-test=item-retry]').trigger('click').then(flushPromises);
+
+        return flushPromises()
+            .then(retry)
+            .then(() => {
+                expect(failed()).toBe(true);
+                down = false;
+                return retry();
+            })
+            .then(() => {
+                expect(failed()).toBe(false);
+                expect(wrapper.text()).toContain('ada');
+            });
+    });
+});
+
+describe('User (detail page) — an access change refused after the page was left', () => {
+    it('names the action', () => {
+        queryClient.clear();
+        useSessionStore().viewer = {
+            id: 'operator1',
+            email: 'operator@example.com',
+            role: 'admin'
+        };
+        const write = Promise.withResolvers<never>();
+        vi.mocked(orvalMutator).mockImplementation((config: { url?: string; method?: string }) =>
+            config.method === 'GET'
+                ? Promise.resolve(
+                      parseOrvalFixture(
+                          config.method,
+                          config.url,
+                          aUser({ id: 'u1', actions: ALL_USER_ACTIONS })
+                      )
+                  )
+                : write.promise
+        );
+        const wrapper = mountPage();
+
+        return flushPromises()
+            .then(() => wrapper.get('[data-test=user-manage-access]').trigger('click'))
+            .then(flushPromises)
+            .then(() =>
+                emitOn(wrapper.findComponent(UserAccessDialog), 'confirm', { active: false })
+            )
+            .then(flushPromises)
+            .then(() => {
+                wrapper.unmount();
+                write.reject(aProblem(500, [{ code: 'INTERNAL', message: 'Server error' }]));
+                return flushPromises();
+            })
+            .then(() => {
+                expect(useNotificationsStore().history.map(({ message }) => message)).toEqual([
+                    "The user's access could not be changed."
+                ]);
+            });
     });
 });

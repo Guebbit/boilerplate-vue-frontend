@@ -38,6 +38,7 @@
         "error-load-events": "Impossibile caricare l'elenco degli eventi"
     },
     "webhook-create-page": {
+        "secret-lost": "Il webhook {url} è stato creato ma il suo segreto non è stato mostrato. Aprilo e crea un nuovo segreto.",
         "page-title": "Nuova sottoscrizione webhook",
         "label-url": "URL",
         "hint-url": "Deve essere https:// — è qui che vengono consegnati gli eventi",
@@ -91,6 +92,7 @@
         "status-intro-auto-disabled": "Disattivata dopo ripetuti errori di consegna. Correggi l'endpoint, poi riattivala: il conteggio degli errori riparte da zero."
     },
     "webhook-edit-page": {
+        "error-save": "Impossibile salvare il webhook.",
         "page-title": "Modifica sottoscrizione webhook",
         "label-url": "URL",
         "label-description": "Descrizione",

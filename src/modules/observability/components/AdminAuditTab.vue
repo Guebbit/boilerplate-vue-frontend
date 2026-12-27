@@ -115,7 +115,7 @@ const { sync: syncUrl } = useListUrlState({
     }
 });
 
-// A link that carries a whole key starts on its name only, and the address loses the secret.
+// The router cuts a whole key out of the link. This cuts one whose end was lost in the copying.
 // eslint-disable-next-line vue/no-ref-object-reactivity-loss -- read once on purpose: it is the link that opened the page
 const openedCredential = filters.value.credential;
 

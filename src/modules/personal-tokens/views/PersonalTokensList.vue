@@ -47,7 +47,7 @@ const session = useSessionStore();
 const { watchPersonalTokensSearch, revokeToken } = usePersonalTokensStore();
 
 /** The current page window and the pagination counters; `filters` holds only the header's sort. */
-const { filters, pageItemList, pageCurrent, pageSize, pageTotal, loading } =
+const { filters, pageItemList, pageCurrent, pageSize, pageTotal, totalItems, loading } =
     storeToRefs(usePersonalTokensStore());
 
 /** Keeps the sort, page and page size in the URL, before the first read uses them. */
@@ -128,6 +128,7 @@ const handleRevoke = (token: PersonalToken) =>
         <PersonalTokensTable
             v-model:sort-by="sortBy"
             :items="pageItemList"
+            :total="searchError ? undefined : totalItems"
             :loading="loading"
             :failed="Boolean(searchError)"
             :empty-text="t('personal-tokens-list-page.empty')"

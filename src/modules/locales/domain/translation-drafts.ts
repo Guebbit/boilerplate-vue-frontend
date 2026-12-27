@@ -1,7 +1,9 @@
 /**
  * @module
- * Turns the entity-translations editor's drafts into the PATCH body the API merges.
+ * Turns the entity-translations editor's drafts into the PATCH body the API merges, and keeps
+ * what was typed while that PATCH travelled.
  */
+import { cloneDeep, isEqual } from 'lodash-es';
 import { TranslationOrigin } from './enums.ts';
 import type { UpdateEntityTranslationsRequest } from '@types';
 
@@ -46,5 +48,37 @@ export const toUpdateEntityTranslationsBody = (
                       origin: TranslationOrigin.human
                   }
         ])
+    );
+};
+
+/**
+ * The drafts to show once a save has landed: the server's text wherever nothing changed since the
+ * press, the person's words and tabs wherever something did.
+ *
+ * @param stored - The drafts as the read after the save built them.
+ * @param sent - The drafts as they were at the press.
+ * @param shown - The drafts on screen now.
+ * @returns A new set of drafts; a tab closed since the press stays marked for removal.
+ */
+export const keepTypedSince = (
+    stored: TranslationDrafts,
+    sent: TranslationDrafts,
+    shown: TranslationDrafts
+): TranslationDrafts => {
+    const tags = new Set(Object.keys({ ...stored, ...sent, ...shown }));
+    return Object.fromEntries(
+        [...tags].flatMap((tag): [string, TranslationDrafts[string]][] => {
+            const server = stored[tag];
+            const then = sent[tag];
+            const now = shown[tag];
+            // Untouched since the press: what the server holds, or no tab when it holds none.
+            if (isEqual(now, then)) return server ? [[tag, cloneDeep(server)]] : [];
+            // Closed since: still to be removed, if the server has it.
+            if (!now) return server ? [[tag, null]] : [];
+            // Opened or reopened since: all of it is the person's.
+            if (!then) return [[tag, now]];
+            const typed = Object.entries(now).filter(([name, value]) => value !== then[name]);
+            return [[tag, { ...server, ...Object.fromEntries(typed) }]];
+        })
     );
 };

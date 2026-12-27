@@ -26,6 +26,9 @@ import { asStub } from '../../../../tests/support/stub.ts';
 
 import { contractRequest } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 import * as schemas from '@api/schemas';
+import { useNotificationsStore } from '@guebbit/vue-toolkit';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
+import { useSessionStore } from '@/infrastructure/session.ts';
 
 wireModulesIntoCore();
 
@@ -295,4 +298,67 @@ describe('WebhookEdit, words not saved yet', () => {
                 expect(saveLocked(wrapper)).toBe(false);
             })
         ));
+});
+
+describe('WebhookEdit, a subscription that could not be loaded', () => {
+    it('shows no form while retries fail, and the filled form once one works', () => {
+        queryClient.clear();
+        vi.mocked(getWebhookSubscription).mockRejectedValue(new Error('down'));
+        vi.spyOn(useWebhooksStore(), 'fetchEventCatalog').mockResolvedValue(undefined);
+        const wrapper = mount(WebhookEdit, {
+            props: { id: SUBSCRIPTION.id },
+            global: { plugins: [router, vuetify, i18n], stubs: { VSelect: V_SELECT_STUB } }
+        });
+        const failed = () => wrapper.find('[data-test=item-load-failed]').exists();
+        const retry = () =>
+            wrapper.get('[data-test=item-retry]').trigger('click').then(flushPromises);
+
+        return flushPromises()
+            .then(retry)
+            .then(() => {
+                expect(failed()).toBe(true);
+                expect(wrapper.find('form').exists()).toBe(false);
+                vi.mocked(getWebhookSubscription).mockResolvedValue(SUBSCRIPTION);
+                return retry();
+            })
+            .then(() => {
+                expect(failed()).toBe(false);
+                expect(
+                    wrapper.get<HTMLInputElement>('[data-test=webhook-description] input').element
+                        .value
+                ).toBe(SUBSCRIPTION.description);
+            });
+    });
+});
+
+describe('WebhookEdit, a save refused after the page was left', () => {
+    it('tells a field refusal, which has no field left to sit under', () => {
+        signInForTest();
+        useSessionStore().viewer = {
+            id: 'operator1',
+            email: 'operator@example.com',
+            role: 'admin'
+        };
+        const { wrapper, update } = mountPage();
+        const write = Promise.withResolvers<never>();
+        update.mockReturnValue(write.promise);
+
+        return wrapper
+            .get('[data-test=webhook-description] input')
+            .setValue('New feed')
+            .then(() => wrapper.get('form').trigger('submit'))
+            .then(flushPromises)
+            .then(() => {
+                wrapper.unmount();
+                write.reject(
+                    aProblem(422, [
+                        { code: 'VALIDATION_ERROR', message: 'Not allowed', field: 'url' }
+                    ])
+                );
+                return flushPromises();
+            })
+            .then(() => {
+                expect(useNotificationsStore().history).toHaveLength(1);
+            });
+    });
 });

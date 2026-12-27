@@ -335,3 +335,10 @@ describe('PersonalTokensAll: the revoke question', () => {
             expect(request).not.toHaveProperty('link');
         }));
 });
+
+describe('PersonalTokensAll: the count', () => {
+    it('says how many results there are', () =>
+        open().then((wrapper) => {
+            expect(wrapper.text()).toContain(i18n.global.t('generic.results-count', 25));
+        }));
+});

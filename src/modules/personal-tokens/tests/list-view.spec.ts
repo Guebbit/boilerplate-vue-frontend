@@ -198,3 +198,10 @@ describe('PersonalTokensList', () => {
             }
         ));
 });
+
+describe('PersonalTokensList: the count', () => {
+    it('says how many results there are', () =>
+        open().then((wrapper) => {
+            expect(wrapper.text()).toContain(i18n.global.t('generic.results-count', 1));
+        }));
+});

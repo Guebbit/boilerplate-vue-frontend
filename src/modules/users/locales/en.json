@@ -3,6 +3,7 @@
         "user": "user | users"
     },
     "users-list-page": {
+        "error-access": "The user's access could not be changed.",
         "page-title": "Users list",
         "button-create-user": "Create user",
         "button-view": "View",
@@ -65,6 +66,7 @@
         "password-strength-strong": "Strong"
     },
     "user-target-page": {
+        "error-access": "The user's access could not be changed.",
         "page-title": "User page",
         "button-go-to-list": "Go to users list",
         "button-go-to-edit": "Edit user",
@@ -93,6 +95,7 @@
         "value-consent-dated": "{answer}, {date}"
     },
     "user-create-page": {
+        "error-create": "The user could not be created.",
         "page-title": "Create user",
         "label-email": "Email",
         "label-username": "Username",
@@ -105,6 +108,8 @@
         "success-create": "User created successfully"
     },
     "user-edit-page": {
+        "error-deactivate": "The user could not be deactivated.",
+        "error-save": "The user could not be saved.",
         "page-title": "Edit user",
         "label-username": "Username",
         "label-phone": "Phone",
@@ -119,6 +124,7 @@
         "reset-form": "Reset changes",
         "button-go-to-details": "Back to user details",
         "button-go-to-list": "Back to users list",
+        "warning-role-not-sent": "You left the page, so the role was not changed.",
         "success-update": "User updated successfully",
         "avatar-button-remove": "Remove picture",
         "avatar-confirm-remove": "Remove this user's profile picture?",

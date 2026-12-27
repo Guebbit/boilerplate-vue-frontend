@@ -71,6 +71,7 @@ const {
     subscriptionPageCurrent: pageCurrent,
     subscriptionPageSize: pageSize,
     subscriptionsPageTotal: pageTotal,
+    subscriptionsTotalItems: totalItems,
     loadingSubscriptions: loading
 } = storeToRefs(useWebhooksStore());
 
@@ -240,6 +241,7 @@ const handleDelete = (subscription: WebhookSubscription) =>
             :server-sort-keys="sortableKeys"
             :headers="tableHeaders"
             :items="pageItemList"
+            :total="searchError ? undefined : totalItems"
             :caption="t('webhooks-list-page.table-caption')"
             :loading="loading"
             :loading-text="t('generic.loading-state')"

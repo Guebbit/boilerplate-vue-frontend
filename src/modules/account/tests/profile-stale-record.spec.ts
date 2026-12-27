@@ -16,9 +16,12 @@ import vuetify from '@/ui/vuetify';
 import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
+import { useAccountProfileStore } from '../stores/profile.ts';
 import { parseOrvalFixture } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 import { accountView } from '../../../../tests/support/unit/account-view.ts';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
+import { useAnalyticsConsentStore } from '@/infrastructure/analytics-consent.ts';
 
 wireModulesIntoCore();
 
@@ -72,13 +75,9 @@ const mockRefusedPatch = () => {
     });
 };
 
-/**
- * Mounts the real page, every decorative sibling panel stubbed out, edits the username and
- * submits into the refusal.
- */
-const submitRefused = () => {
-    mockRefusedPatch();
-    const wrapper = mount(Profile, {
+/** The real page, every decorative sibling panel stubbed out. */
+const mountPage = () =>
+    mount(Profile, {
         global: {
             plugins: [router, vuetify, i18n],
             stubs: {
@@ -92,6 +91,13 @@ const submitRefused = () => {
             }
         }
     });
+
+/**
+ * Mounts the page, switches consent on and submits into the refusal.
+ */
+const submitRefused = () => {
+    mockRefusedPatch();
+    const wrapper = mountPage();
     return flushPromises()
         .then(() => wrapper.get('[data-test=profile-analytics-consent] input').setValue(true))
         .then(() => wrapper.get('form').trigger('submit'))
@@ -126,4 +132,166 @@ describe('Profile — a save answered 412', () => {
                     expect(wrapper.find('[data-test=profile-reload-latest]').exists()).toBe(false);
                 });
         }));
+});
+
+/** What `GET /account` answers in the cases below. */
+let stored = USER;
+
+/** Answers reads with {@link stored}; a `PATCH` waits for `write`. */
+const mockHeldPatch = (write: Promise<unknown>) => {
+    stored = USER;
+    vi.mocked(orvalMutator).mockImplementation((config: { url?: string; method?: string }) => {
+        const answer = (body: unknown) => parseOrvalFixture(config.method, config.url, body);
+        // The write answers the bare record, the read the account view.
+        return config.method === 'PATCH'
+            ? write.then(() => answer(stored))
+            : Promise.resolve(answer(accountView(stored, [])));
+    });
+};
+
+/** What a field of the form holds. */
+const field = (wrapper: ReturnType<typeof mountPage>, name: string) =>
+    wrapper.get<HTMLInputElement>(`[data-test=profile-${name}] input`);
+
+/**
+ * Presses Save with the username `ada2`, held at the server until the caller lets it land with
+ * the username `ada2` stored.
+ */
+const saveAda2 = () => {
+    const write = Promise.withResolvers<undefined>();
+    mockHeldPatch(write.promise);
+    const wrapper = mountPage();
+    return flushPromises()
+        .then(() => field(wrapper, 'username').setValue('ada2'))
+        .then(() => wrapper.get('form').trigger('submit'))
+        .then(flushPromises)
+        .then(() => ({
+            wrapper,
+            land: () => {
+                stored = { ...USER, username: 'ada2' };
+                write.resolve(undefined);
+                return flushPromises();
+            }
+        }));
+};
+
+describe('Profile — words typed while a save travels', () => {
+    it('keeps what was typed into another field', () =>
+        saveAda2().then(({ wrapper, land }) =>
+            field(wrapper, 'phone')
+                .setValue('+15550100')
+                .then(land)
+                .then(() => {
+                    expect(field(wrapper, 'username').element.value).toBe('ada2');
+                    expect(field(wrapper, 'phone').element.value).toBe('+15550100');
+                })
+        ));
+
+    it('keeps what was typed over the field that was sent', () =>
+        saveAda2().then(({ wrapper, land }) =>
+            field(wrapper, 'username')
+                .setValue('ada3')
+                .then(land)
+                .then(() => {
+                    expect(field(wrapper, 'username').element.value).toBe('ada3');
+                    expect(
+                        wrapper.get('button[type=submit]').attributes('disabled')
+                    ).toBeUndefined();
+                })
+        ));
+});
+
+describe('Profile — a change from elsewhere under unsaved words', () => {
+    it('warns, locks Save, and shows the stored record on "Reload latest"', () => {
+        mockHeldPatch(Promise.resolve());
+        const wrapper = mountPage();
+
+        return flushPromises()
+            .then(() => field(wrapper, 'username').setValue('ada2'))
+            .then(() => {
+                stored = { ...USER, username: 'grace' };
+                return useAccountProfileStore().fetchProfile(true);
+            })
+            .then(flushPromises)
+            .then(() => {
+                expect(field(wrapper, 'username').element.value).toBe('ada2');
+                expect(wrapper.get('button[type=submit]').attributes('disabled')).toBeDefined();
+                return wrapper.get('[data-test=profile-reload-latest]').trigger('click');
+            })
+            .then(flushPromises)
+            .then(() => {
+                expect(field(wrapper, 'username').element.value).toBe('grace');
+                expect(wrapper.find('[data-test=profile-reload-latest]').exists()).toBe(false);
+            });
+    });
+});
+
+/** A request body as JSON carries it: a key left `undefined` is not sent. */
+const onWire = (body: unknown): object =>
+    Object.fromEntries(Object.entries(body ?? {}).filter(([, value]) => value !== undefined));
+
+/** The bodies of the writes as they reach the wire, oldest first: no `undefined` key. */
+const writes = () =>
+    vi
+        .mocked(orvalMutator)
+        .mock.calls.filter(([config]) => config.method === 'PATCH')
+        .map(([config]) => onWire(config.data));
+
+describe('Profile — the statistics banner answered over unsaved words', () => {
+    const PHONE = '+15550100';
+
+    /**
+     * Signed in, a phone typed, then "Accept" on the banner, which saves the answer by itself.
+     *
+     * @param stores - Whether the server takes that save.
+     */
+    const acceptOverTypedPhone = (stores: boolean) => {
+        stored = USER;
+        vi.mocked(orvalMutator).mockImplementation(
+            (config: { url?: string; method?: string; data?: unknown }) => {
+                const answer = (body: unknown) =>
+                    parseOrvalFixture(config.method, config.url, body);
+                if (config.method !== 'PATCH')
+                    return Promise.resolve(answer(accountView(stored, [])));
+                // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the API's error ENVELOPE is this client's rejection contract
+                if (!stores) return Promise.reject(aProblem(500, []));
+                stored = { ...stored, ...onWire(config.data) };
+                return Promise.resolve(answer(stored));
+            }
+        );
+        signInForTest();
+        const wrapper = mountPage();
+        return flushPromises()
+            .then(() => field(wrapper, 'phone').setValue(PHONE))
+            .then(() => {
+                useAnalyticsConsentStore().grant();
+                return flushPromises();
+            })
+            .then(() => wrapper);
+    };
+
+    it('keeps the words and Save open, and the next save does not undo the answer', () =>
+        acceptOverTypedPhone(true).then((wrapper) => {
+            expect(field(wrapper, 'phone').element.value).toBe(PHONE);
+            expect(wrapper.find('[data-test=profile-reload-latest]').exists()).toBe(false);
+            expect(wrapper.get('button[type=submit]').attributes('disabled')).toBeUndefined();
+            return wrapper
+                .get('form')
+                .trigger('submit')
+                .then(flushPromises)
+                .then(() => {
+                    expect(writes().at(-1)).toEqual({ phone: PHONE });
+                });
+        }));
+
+    it('sends the new answer with the next save when the banner could not store it', () =>
+        acceptOverTypedPhone(false).then((wrapper) =>
+            wrapper
+                .get('form')
+                .trigger('submit')
+                .then(flushPromises)
+                .then(() => {
+                    expect(writes().at(-1)).toEqual({ phone: PHONE, analyticsConsent: true });
+                })
+        ));
 });

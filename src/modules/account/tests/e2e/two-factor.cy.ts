@@ -12,6 +12,7 @@ import {
     loginToChallenge,
     submitBackupCode
 } from '../../../../../tests/support/e2e/security-steps';
+import { switchStatisticsOn } from '../../../../../tests/support/e2e/statistics';
 
 describe('Two-factor authentication', () => {
     beforeEach(() => {
@@ -82,7 +83,7 @@ describe('Two-factor authentication', () => {
     });
 
     for (const size of ['phone', 'phone-small'] as const) {
-        it(`keeps Verify clear of the unanswered consent banner on a ${size}`, function () {
+        it(`keeps Verify clear of the unanswered consent banner on a ${size}`, () => {
             cy.skipUnlessMailbox();
 
             cy.loginAs('user');
@@ -90,12 +91,10 @@ describe('Two-factor authentication', () => {
             cy.logout();
 
             // The global hook answers the banner: this case meets it as a first-time visitor.
+            switchStatisticsOn();
             cy.clearCookie('analyticsConsent');
             loginToChallenge(seedAccount('user'));
-            cy.get('body').then(($body) => {
-                // A build without Umami shows no banner, so nothing can lie on the button.
-                if ($body.find('[data-test=analytics-consent-banner]').length === 0) this.skip();
-            });
+            cy.get('[data-test=analytics-consent-banner]').should('be.visible');
             applyViewport(size);
 
             cy.get('[data-test=two-factor-challenge-code]').type('000000');

@@ -49,6 +49,7 @@
         "note-token-trail": "Le voci restano 180 giorni per impostazione predefinita e le normali letture non vengono registrate: un elenco vuoto non prova che il token sia sicuro."
     },
     "personal-token-create-page": {
+        "secret-lost": "Il token {name} è stato creato ma il suo segreto non è stato mostrato. Revocalo e creane uno nuovo.",
         "page-title": "Nuovo token personale",
         "label-name": "Nome",
         "label-permissions": "Permessi",

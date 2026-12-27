@@ -81,6 +81,9 @@ API where any valid key answers 200 and an unknown one 401, whatever the key may
 and a call per permission would need a table kept by hand). The line is computed from the held secret, so it
 lives and dies with the dialog and is never stored, logged or put in a URL.
 
+**A secret nobody saw is said.** When the create page is gone before the answer, the same person is told the key was
+made and to revoke it and make a new one. Nothing can show that secret again.
+
 ::: tip Deleting this module
 Nothing outside `src/modules/api-keys/` references it — no store, no schema, no component beyond
 the shared `SecretRevealModal`, which webhooks and `personal-tokens` also use and keep regardless. `rm -rf` the folder

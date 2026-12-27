@@ -27,6 +27,7 @@ import { ERROR_CODES } from '@api/error-codes';
 import { loadConfig } from '@/infrastructure/config.ts';
 import { getFirstApiError, isObjectRecord } from '@/infrastructure/http/envelope.ts';
 import { clearEtags } from '@/infrastructure/http/etag.ts';
+import { currentPageVisit } from '@/infrastructure/http/interceptors.ts';
 import { asPassive } from '@/infrastructure/http/passive.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import type { SessionActivity, SessionConfig, SessionConfigMode } from '@types';
@@ -604,10 +605,12 @@ export const useCredentialStore = defineStore('credential', () => {
      * @returns A promise resolving once the call succeeds, or rejecting with its error; local state
      *  has cleared by then, except after the two failures above.
      */
-    const signOutWith = (call: () => Promise<void>) =>
-        (refreshInFlight ?? Promise.resolve()).then(() => {
+    const signOutWith = (call: (options: AxiosRequestConfigWithRetry) => Promise<void>) => {
+        // Taken at the press: the password question belongs to this page, however long the wait.
+        const pressed: AxiosRequestConfigWithRetry = { _askedFrom: currentPageVisit() };
+        return (refreshInFlight ?? Promise.resolve()).then(() => {
             const epochAtStart = sessionEpoch.value;
-            return call().then(clearSession, (error: unknown) => {
+            return call(pressed).then(clearSession, (error: unknown) => {
                 const isStillSignedIn =
                     getFirstApiError(error)?.code === ERROR_CODES.REAUTH_REQUIRED;
                 if (!isStillSignedIn && epochAtStart === sessionEpoch.value) {
@@ -617,17 +620,18 @@ export const useCredentialStore = defineStore('credential', () => {
                 throw error;
             });
         });
+    };
 
     /**
      * Ends THIS session only: the refresh cookie's token is revoked server-side. Other devices keep
      * their own tokens; `logoutAll` is the one that ends everything.
      */
-    const logout = () => signOutWith(() => apiLogout());
+    const logout = () => signOutWith((options) => apiLogout(options));
 
     /**
      * Ends every session for this visitor, server-side and locally.
      */
-    const logoutAll = () => signOutWith(() => apiLogoutAll());
+    const logoutAll = () => signOutWith((options) => apiLogoutAll(options));
 
     return {
         accessToken,

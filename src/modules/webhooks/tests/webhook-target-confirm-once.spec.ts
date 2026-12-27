@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
+import { computed, ref } from 'vue';
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router';
 import WebhookTarget from '../views/WebhookTarget.vue';
 import { useWebhooksStore } from '../store';
@@ -15,6 +16,7 @@ import vuetify from '@/ui/vuetify';
 import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
+import { asStub } from '../../../../tests/support/stub.ts';
 import type { WebhookSubscription } from '@types';
 
 wireModulesIntoCore();
@@ -58,8 +60,12 @@ const mountPage = () => {
     const store = useWebhooksStore();
     store.addSubscriptionRecord({ ...SUBSCRIPTION });
     // The record is already in the cache; the page's own load is not what these cases are about.
-    vi.spyOn(store, 'watchSubscription').mockReturnValue(vi.fn() as never);
-    store.selectedSubscriptionId = SUBSCRIPTION.id;
+    vi.spyOn(store, 'watchSubscription').mockReturnValue(
+        asStub<ReturnType<typeof store.watchSubscription>>({
+            data: computed(() => store.getSubscription(SUBSCRIPTION.id)),
+            error: ref()
+        })
+    );
     const removeSecret = vi.spyOn(store, 'removeSecret').mockResolvedValue(undefined);
     const deleteSubscription = vi.spyOn(store, 'deleteSubscription').mockResolvedValue(undefined);
     const disableSubscription = vi.spyOn(store, 'disableSubscription').mockResolvedValue(undefined);
@@ -172,5 +178,25 @@ describe('what the page offers, by the record’s own actions', () => {
             'webhook-secret-remove'
         ].filter((hook) => wrapper.find(`[data-test=${hook}]`).exists());
         expect(present).toEqual([]);
+    });
+});
+
+describe('a delete answered after the page was left', () => {
+    it('does not move the person', async () => {
+        const { wrapper, deleteSubscription } = mountPage();
+        const answer = Promise.withResolvers<undefined>();
+        deleteSubscription.mockReturnValue(answer.promise);
+        await flushPromises();
+        await wrapper.get('[data-test=webhook-delete]').trigger('click');
+        await flushPromises();
+        await router.push('/en/webhooks/deliveries');
+        // Watched rather than read back: unmounting the only app resets this shared router.
+        wrapper.unmount();
+        const push = vi.spyOn(router, 'push');
+
+        answer.resolve(undefined);
+        await flushPromises();
+
+        expect(push).not.toHaveBeenCalled();
     });
 });

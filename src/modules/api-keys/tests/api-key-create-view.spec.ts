@@ -21,6 +21,10 @@ import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
+import { useNotificationsStore } from '@guebbit/vue-toolkit';
+import { useSessionStore } from '@/infrastructure/session.ts';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
+import { asStub } from '../../../../tests/support/stub.ts';
 
 wireModulesIntoCore();
 
@@ -236,4 +240,50 @@ describe('ApiKeyCreate: the curl line in the reveal dialog', () => {
                 expect(wrapper.html()).not.toContain(SECRET);
             });
     });
+});
+
+/** Presses Create, leaves, and lets the mint answer; `meanwhile` runs before the answer. */
+const mintAndLeave = (meanwhile: () => void = () => undefined) => {
+    type Minted = Awaited<ReturnType<ReturnType<typeof useApiKeysStore>['mintCredential']>>;
+    const answer = Promise.withResolvers<Minted>();
+    vi.spyOn(useApiKeysStore(), 'mintCredential').mockReturnValue(answer.promise);
+    const wrapper = mount(ApiKeyCreate, {
+        global: {
+            plugins: [router, vuetify, i18n],
+            stubs: { RouterLink: { template: '<a><slot /></a>' } }
+        }
+    });
+    return mint(wrapper)
+        .then(() => {
+            wrapper.unmount();
+            meanwhile();
+            answer.resolve(asStub<NonNullable<Minted>>({ id: 'key1', secret: SECRET }));
+            return flushPromises();
+        })
+        .then(() => useNotificationsStore().history.map(({ message }) => message));
+};
+
+describe('ApiKeyCreate: the answer lands after the page was left', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia());
+        signInForTest();
+        useSessionStore().viewer = { id: 'u1', email: 'u1@example.com', role: 'admin' };
+        return loadLocale('en').then(() =>
+            router.push('/en/api-keys/create').then(() => router.isReady())
+        );
+    });
+
+    it('says the key was made and its secret lost', () =>
+        mintAndLeave().then((toasts) => {
+            expect(toasts).toEqual([
+                'The key ci key was created but its secret was not shown. Revoke it and make a new one.'
+            ]);
+        }));
+
+    it('says nothing to whoever signed in after', () =>
+        mintAndLeave(() => {
+            useSessionStore().viewer = { id: 'u2', email: 'u2@example.com', role: 'admin' };
+        }).then((toasts) => {
+            expect(toasts).toEqual([]);
+        }));
 });

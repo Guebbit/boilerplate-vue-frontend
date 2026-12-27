@@ -192,8 +192,9 @@ describe('ProfileConnectedAccounts — before and without the list', () => {
 
         expect(wrapper.find('[data-test=connected-empty]').exists()).toBe(false);
         expect(wrapper.find('[data-test=connected-connect-google]').exists()).toBe(false);
+        // Said by the alert, asked by the button: the words do not repeat "Try again".
         expect(wrapper.get('[data-test=connected-load-failed]').text()).toContain(
-            i18n.global.t('generic.load-failed')
+            i18n.global.t('generic.record-load-failed')
         );
 
         await wrapper.get('[data-test=connected-load-retry]').trigger('click');

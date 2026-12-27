@@ -197,3 +197,31 @@ describe('the password question and the page it was asked from', () => {
             })
         ));
 });
+
+describe('the password question after a move that stays on the page', () => {
+    it.each([
+        ['language', '/it/notes'],
+        ['filter', '/en/notes?page=2'],
+        ['anchor', '/en/notes#list']
+    ])('still asks after a change of %s', (_what, address) =>
+        onNotes().then(({ router, prompt, send }) => {
+            const { pending } = send();
+
+            return vi
+                .waitFor(() => expect(requests).toBe(1))
+                .then(() => router.push(address))
+                .then(() => {
+                    answer.resolve(undefined);
+                    return vi.waitFor(() => expect(prompt.isOpen).toBe(true));
+                })
+                .then(() => {
+                    requiresReauth = false;
+                    prompt.resolveStepUp();
+                    return expect(pending).resolves.toEqual({ orderId: 'o1' });
+                })
+                .then(() => {
+                    expect(toasts()).toEqual([]);
+                });
+        })
+    );
+});

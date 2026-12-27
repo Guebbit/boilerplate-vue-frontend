@@ -251,7 +251,7 @@ onMounted(() => {
         </template>
         <template v-else-if="linksState === 'failed'">
             <InlineErrorAlert
-                :message="t('generic.load-failed')"
+                :message="t('generic.record-load-failed')"
                 class="mb-4"
                 data-test="connected-load-failed"
             />

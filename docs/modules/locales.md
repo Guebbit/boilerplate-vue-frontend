@@ -96,6 +96,10 @@ key in two apps is two unrelated strings. A language with no rows saves one `<ta
 sent as `null`. A tab opened on this visit and left all blank is not sent at all, so looking at a
 second language never blocks the save of the first.
 
+**Words typed while a translation save travels stay, unsaved.** After the save, a field still equal to what was sent
+shows the server's text; any other field, and a tab opened or closed meanwhile, stays as the person left it. The open
+tab stays open.
+
 **One save per cell at a time.** On the dictionary board and on the entries page a cell never has two
 writes in flight (`useCellSaves`). A save asked while one travels waits, then runs with whatever the
 cell holds by then, so Enter followed by the blur is one request, and text typed while a save travels

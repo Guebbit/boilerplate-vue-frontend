@@ -33,6 +33,7 @@
         "owner-erased": "Account cancellato"
     },
     "api-key-create-page": {
+        "secret-lost": "La chiave {name} è stata creata ma il suo segreto non è stato mostrato. Revocala e creane una nuova.",
         "page-title": "Nuova chiave API",
         "label-name": "Nome",
         "label-permissions": "Permessi",

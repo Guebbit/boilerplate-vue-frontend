@@ -33,6 +33,7 @@
         "owner-erased": "Account erased"
     },
     "api-key-create-page": {
+        "secret-lost": "The key {name} was created but its secret was not shown. Revoke it and make a new one.",
         "page-title": "New API key",
         "label-name": "Name",
         "label-permissions": "Permissions",

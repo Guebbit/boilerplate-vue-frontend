@@ -31,6 +31,7 @@ import SecretRevealModal from '@/ui/organisms/SecretRevealModal.vue';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import { getFirstApiError } from '@/infrastructure/http/envelope.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
+import { usePageGone } from '@/infrastructure/utils/use-page-gone.ts';
 import { readApiUrl } from '@/infrastructure/runtime-config.ts';
 import CopyButton from '@/ui/molecules/CopyButton.vue';
 import type { CreateApiKeyRequest } from '@types';
@@ -141,8 +142,14 @@ const permissionsRefused = (error: unknown): string[] => {
 const {
     message: submitError,
     report: reportSubmitError,
+    warn: warnSubmit,
     clear: clearSubmitError
 } = useBlockingError();
+
+/**
+ * Whether the page was left while the secret was still on its way.
+ */
+const pageGone = usePageGone();
 
 /**
  * Validates the form and mints the credential. On success the secret-reveal modal takes over the
@@ -162,7 +169,9 @@ const submitForm = () => {
         };
         return mintCredential(data).then((created) => {
             if (!created?.secret) return;
-            revealedSecret.value = created.secret;
+            // The secret is shown here or never. A warning after the page is gone is a toast.
+            if (pageGone()) warnSubmit(t('api-key-create-page.secret-lost', { name: data.name }));
+            else revealedSecret.value = created.secret;
         });
     }).catch((error: unknown) => {
         const refused = permissionsRefused(error);

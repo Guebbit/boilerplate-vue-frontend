@@ -30,6 +30,7 @@ import SubscriptionStatusChip from '../components/SubscriptionStatusChip.vue';
 import { useDialogStore } from '@/ui/dialog.ts';
 import { singleFlight } from '@/infrastructure/utils/single-flight.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
+import { usePageGone } from '@/infrastructure/utils/use-page-gone.ts';
 import SecretRevealModal from '@/ui/organisms/SecretRevealModal.vue';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import { Ban, Calendar, Clock, FileText, Hash, Link, Webhook, Zap } from 'lucide-vue-next';
@@ -73,25 +74,43 @@ const {
 } = useWebhooksStore();
 
 /**
- * The subscription being displayed.
+ * Whether a write on a subscription is in flight.
  */
-const { currentSubscription, writingSubscription } = storeToRefs(useWebhooksStore());
+const { writingSubscription } = storeToRefs(useWebhooksStore());
+
+/**
+ * Loads the subscription whenever the route id changes; a missing or forbidden one leaves for the
+ * Error page instead of sitting on placeholders. `staleTime: 0`: the failure streak and the
+ * auto-disable are written by deliveries, so a kept copy would never learn it is old.
+ */
+const subscriptionWatch = watchSubscription(() => id, {
+    staleTime: 0,
+    onError: useMissingRecord()
+});
+
+/**
+ * The subscription being displayed, taken by its id, not as the store's selection: a read that
+ * fails drops the selection.
+ */
+const { data: currentSubscription } = subscriptionWatch;
+
+/**
+ * Whether it never loaded: a later read that fails leaves the one on screen.
+ */
+const loadFailed = computed(
+    () => !currentSubscription.value && Boolean(subscriptionWatch.error.value)
+);
+
+/**
+ * Reads the subscription again. Never rejects: the watcher reports the failure (`onError`).
+ */
+const retryLoad = () => subscriptionWatch.refetch();
 
 /**
  * The History link: the audit log filtered on the subscription. Hidden without `read:AuditLog`, or on
  * a build with no audit log.
  */
 const historyTo = useHistoryLink(() => (currentSubscription.value ? id : undefined));
-
-/**
- * Selects and loads the subscription whenever the route id changes; a missing or forbidden one
- * leaves for the Error page instead of sitting on placeholders. `staleTime: 0`: the failure streak
- * and the auto-disable are written by deliveries, so a kept copy would never learn it is old.
- */
-const subscriptionWatch = watchSubscription(() => id, {
-    staleTime: 0,
-    onError: useMissingRecord()
-});
 
 /**
  * Toast dispatcher, used to report every outcome to the visitor.
@@ -269,8 +288,13 @@ const {
 } = useBlockingError();
 
 /**
+ * Whether the page was left while the delete was still travelling.
+ */
+const pageGone = usePageGone();
+
+/**
  * Deletes this subscription after an explicit confirmation, then returns to the list — there is
- * nothing left on this page to show.
+ * nothing left on this page to show. A person who has already left stays where they went.
  */
 const handleDelete = singleFlight(() => {
     if (!id) return;
@@ -287,8 +311,9 @@ const handleDelete = singleFlight(() => {
             return deleteSubscription(id)
                 .then(() => {
                     addMessage(t('webhook-target-page.success-delete'));
-                    // eslint-disable-next-line @typescript-eslint/no-floating-promises -- vue-router reports a failed navigation through router.onError (app/router/index.ts)
-                    void router.push(routerLinkI18n({ name: 'WebhooksList' }));
+                    if (!pageGone())
+                        // eslint-disable-next-line @typescript-eslint/no-floating-promises -- vue-router reports a failed navigation through router.onError (app/router/index.ts)
+                        void router.push(routerLinkI18n({ name: 'WebhooksList' }));
                 })
                 .catch((error: unknown) => reportDeleteError(error));
         });
@@ -320,7 +345,7 @@ const asideFields = computed<DetailFieldRow[]>(() => [
             @done="revealedSecret = undefined"
         />
 
-        <ItemDetailLayout accent="secondary">
+        <ItemDetailLayout accent="secondary" :failed="loadFailed" @retry="retryLoad">
             <template #hero>
                 <ItemDetailHero :title="heroTitle" :description="heroDescription" :eyebrow="id">
                     <template #icon><Webhook :size="32" /></template>

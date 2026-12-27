@@ -26,6 +26,7 @@ import { notifyErrorMessages } from '@/infrastructure/utils/errors.ts';
 import { useAnyFilterChoice } from '@/ui/composables/use-any-filter-choice.ts';
 import { formatDate, formatDeadline } from '@/infrastructure/utils/formatters.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
+import { usePageGone } from '@/infrastructure/utils/use-page-gone.ts';
 import { useDialogStore } from '@/ui/dialog.ts';
 import type { UserListItem } from '@types';
 
@@ -83,8 +84,16 @@ const {
 /**
  * Users store reactive state — filters, the current page window and the pagination counters.
  */
-const { filters, pageItemList, selectedUserId, pageCurrent, pageSize, pageTotal, loading } =
-    storeToRefs(useUsersStore());
+const {
+    filters,
+    pageItemList,
+    selectedUserId,
+    pageCurrent,
+    pageSize,
+    pageTotal,
+    totalItems,
+    loading
+} = storeToRefs(useUsersStore());
 
 /**
  * The session, for the create button: `create:User` is a key some staff roles lack. The row
@@ -291,6 +300,11 @@ const handleRestore = (item: UserListItem) =>
     );
 
 /**
+ * Whether the page was left while a row action was still travelling.
+ */
+const pageGone = usePageGone();
+
+/**
  * Opens `UserAccessDialog` for one row and, once the admin confirms a role or active-status
  * change, sends only the fields that actually changed — see `UserAccessDialog.vue`'s own note on
  * why an unchanged `role` must never reach the role door.
@@ -306,14 +320,19 @@ const handleManageAccess = (item: UserListItem) =>
         role: item.role,
         active: item.active,
         actions: item.actions
-    }).then((result) =>
-        result
-            ? run({
-                  action: () => applyAccessChange(item.id, result),
-                  success: t('users-list-page.success-access-update')
-              })
-            : undefined
-    );
+    }).then((result) => {
+        if (!result) return;
+        clearRowActionError();
+        return applyAccessChange(item.id, result)
+            .then(() => addMessage(t('users-list-page.success-access-update')))
+            .catch((error: unknown) =>
+                // Once the page is gone, the toast has to name the action.
+                reportRowActionError(
+                    error,
+                    pageGone() ? t('users-list-page.error-access') : undefined
+                )
+            );
+    });
 
 /**
  * Permanently deletes a user after an explicit confirmation. Unlike {@link handleDelete}, this
@@ -408,6 +427,7 @@ const handleHardDelete = (userId: string, username: string) =>
             :server-sort-keys="sortableKeys"
             :headers="tableHeaders"
             :items="pageItemList"
+            :total="searchError ? undefined : totalItems"
             :caption="t('users-list-page.table-caption')"
             :loading="loading"
             :loading-text="t('generic.loading-state')"

@@ -52,6 +52,7 @@ export const useApiKeysStore = defineStore('api-keys', () => {
         pageCurrent,
         pageSize,
         pageTotal,
+        totalItems,
         pageItemList,
 
         watchList: watchApiKeysSearch,
@@ -154,6 +155,7 @@ export const useApiKeysStore = defineStore('api-keys', () => {
         pageCurrent,
         pageSize,
         pageTotal,
+        totalItems,
         pageItemList,
 
         watchApiKeysSearch,

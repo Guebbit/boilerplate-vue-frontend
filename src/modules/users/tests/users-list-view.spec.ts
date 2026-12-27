@@ -27,6 +27,11 @@ import {
 } from '../../../../tests/support/unit/fixtures-users.ts';
 import { contractResponse } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 import * as schemas from '@api/schemas';
+import { useNotificationsStore } from '@guebbit/vue-toolkit';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
+import UserAccessDialog from '../components/UserAccessDialog.vue';
+import { useSessionStore } from '@/infrastructure/session.ts';
+import { emitOn } from '../../../../tests/support/unit/mounted-vm.ts';
 
 wireModulesIntoCore();
 
@@ -300,5 +305,37 @@ describe('UsersList — a failed load', () => {
 
         expect(wrapper.get('table').text()).toContain("Couldn't load this list. Try again.");
         expect(wrapper.get('table').text()).not.toContain('No data available');
+    });
+});
+
+describe('UsersList — the count and a late failure', () => {
+    it('says how many results there are', async () => {
+        const wrapper = await mountWithRows([aUser({ id: 'u1' }), aUser({ id: 'u2' })]);
+
+        expect(wrapper.text()).toContain(i18n.global.t('generic.results-count', 2));
+    });
+
+    it('names the action when an access change fails after the page was left', async () => {
+        signInForTest();
+        useSessionStore().viewer = {
+            id: 'operator1',
+            email: 'operator@example.com',
+            role: 'admin'
+        };
+        const write = Promise.withResolvers<never>();
+        vi.spyOn(useUsersStore(), 'applyAccessChange').mockReturnValue(write.promise);
+        const wrapper = await mountWithRows([aUser({ id: 'u1', actions: ALL_USER_ACTIONS })]);
+
+        await wrapper.get('[data-test=row-access]').trigger('click');
+        await flushPromises();
+        emitOn(wrapper.findComponent(UserAccessDialog), 'confirm', { active: false });
+        await flushPromises();
+        wrapper.unmount();
+        write.reject(new Error('refused'));
+        await flushPromises();
+
+        expect(useNotificationsStore().history.map(({ message }) => message)).toEqual([
+            "The user's access could not be changed."
+        ]);
     });
 });

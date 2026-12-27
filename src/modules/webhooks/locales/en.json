@@ -38,6 +38,7 @@
         "error-load-events": "Could not load the list of events"
     },
     "webhook-create-page": {
+        "secret-lost": "The webhook {url} was created but its secret was not shown. Open it and make a new secret.",
         "page-title": "New webhook subscription",
         "label-url": "URL",
         "hint-url": "Must be https:// — this is where events are delivered",
@@ -91,6 +92,7 @@
         "status-intro-auto-disabled": "Switched off after repeated delivery failures. Fix the endpoint, then enable it; the failure count starts again from zero."
     },
     "webhook-edit-page": {
+        "error-save": "The webhook could not be saved.",
         "page-title": "Edit webhook subscription",
         "label-url": "URL",
         "label-description": "Description",

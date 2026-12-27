@@ -32,6 +32,7 @@ import FormCard from '@/ui/organisms/FormCard.vue';
 import SecretRevealModal from '@/ui/organisms/SecretRevealModal.vue';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
+import { usePageGone } from '@/infrastructure/utils/use-page-gone.ts';
 import { toRequestBody } from '@/infrastructure/utils/forms.ts';
 
 /**
@@ -120,8 +121,14 @@ const revealedSecret = ref<string>();
 const {
     message: submitError,
     report: reportSubmitError,
+    warn: warnSubmit,
     clear: clearSubmitError
 } = useBlockingError();
+
+/**
+ * Whether the page was left while the secret was still on its way.
+ */
+const pageGone = usePageGone();
 
 /**
  * Validates the form and creates the subscription. On success the secret-reveal modal takes over
@@ -143,6 +150,11 @@ const submitForm = () => {
             .then((body) => createSubscription(body))
             .then((created) => {
                 if (!created?.secret) return;
+                // The secret is shown here or never. A warning after the page is gone is a toast.
+                if (pageGone()) {
+                    warnSubmit(t('webhook-create-page.secret-lost', { url: created.url }));
+                    return;
+                }
                 createdSubscriptionId.value = created.id;
                 revealedSecret.value = created.secret;
             })

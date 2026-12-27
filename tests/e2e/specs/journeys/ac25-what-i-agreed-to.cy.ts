@@ -6,8 +6,8 @@
  * when ticked, the analytics choice. Turning the analytics switch off moves its date. A provider
  * signup stamps the terms too, and asks nothing about analytics.
  *
- * Reads the record from `GET /account`, which does not depend on an analytics build (AC12 and
- * VI4 skip on every push without Umami). The provider part is demo only: `fake` is a demo double.
+ * Reads the record from `GET /account`, which does not depend on an analytics build. The provider
+ * part is demo only: `fake` is a demo double.
  */
 import { loginDeviceWith } from '../../../support/e2e/security-steps';
 import type { Device } from '../../../support/e2e/harness';

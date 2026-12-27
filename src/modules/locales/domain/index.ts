@@ -4,5 +4,5 @@
  * @see docs/understand/domain-layer.md
  */
 
-export { toUpdateEntityTranslationsBody } from './translation-drafts';
+export { keepTypedSince, toUpdateEntityTranslationsBody } from './translation-drafts';
 export type { TranslationDrafts } from './translation-drafts';

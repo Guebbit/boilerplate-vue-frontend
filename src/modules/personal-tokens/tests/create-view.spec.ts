@@ -20,6 +20,7 @@ import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules
 import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 import { aToken } from './fixtures.ts';
+import { useNotificationsStore } from '@guebbit/vue-toolkit';
 
 wireModulesIntoCore();
 
@@ -184,6 +185,26 @@ describe('PersonalTokenCreate: refusals', () => {
 });
 
 describe('PersonalTokenCreate: the one-time secret', () => {
+    it('says the token was made and its secret lost, when the page was left first', () => {
+        const { status: _status, actions: _actions, ...token } = aToken();
+        const answer = Promise.withResolvers<Awaited<ReturnType<typeof createPersonalToken>>>();
+        vi.mocked(createPersonalToken).mockReturnValue(answer.promise);
+        const wrapper = mountPage();
+
+        return flushPromises()
+            .then(() => submit(wrapper))
+            .then(() => {
+                wrapper.unmount();
+                answer.resolve({ ...token, secret: SECRET });
+                return flushPromises();
+            })
+            .then(() => {
+                expect(useNotificationsStore().history.map(({ message }) => message)).toEqual([
+                    'The token my script was created but its secret was not shown. Revoke it and make a new one.'
+                ]);
+            });
+    });
+
     it('shows the secret with a curl line, and neither after Done', () => {
         const { status: _status, actions: _actions, ...token } = aToken();
         vi.mocked(createPersonalToken).mockResolvedValue({ ...token, secret: SECRET });

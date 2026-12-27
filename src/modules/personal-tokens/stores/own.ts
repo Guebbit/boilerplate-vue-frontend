@@ -62,6 +62,7 @@ export const usePersonalTokensStore = defineStore('personal-tokens', () => {
         pageCurrent,
         pageSize,
         pageTotal,
+        totalItems,
         pageItemList,
 
         watchList: watchPersonalTokensSearch,
@@ -178,6 +179,7 @@ export const usePersonalTokensStore = defineStore('personal-tokens', () => {
         pageCurrent,
         pageSize,
         pageTotal,
+        totalItems,
         pageItemList,
 
         watchPersonalTokensSearch,

@@ -21,7 +21,7 @@ export default {
  * nobody reaches it on the way to the password form or the sessions list.
  */
 import { fieldErrorProps } from '@/ui/vuetify/field-error.ts';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
@@ -30,7 +30,9 @@ import { supportedLanguages } from '@/i18n';
 import { languageOptionsFor } from '@/i18n/language-label.ts';
 import { useAccountProfileStore } from '../stores/profile.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
+import { useAnalyticsConsentStore } from '@/infrastructure/analytics-consent.ts';
 import { useLeaveGuard } from '@/ui/composables/use-leave-guard.ts';
+import { holdWhileSubmitting } from '@/ui/composables/use-hold-while-submitting.ts';
 import { usersSchema } from '@/modules/users';
 import ProfileAvatar from '../components/ProfileAvatar.vue';
 import ProfilePasswordChange from '../components/ProfilePasswordChange.vue';
@@ -105,12 +107,9 @@ const { profile, savingProfile, changingPendingEmail } = storeToRefs(useAccountP
 onMounted(fetchProfile);
 
 /**
- * The record this form edits — every field nullable in addition to optional, matching how
- * `profile.value` arrives from the store rather than how the API contract declares them.
+ * The fields of the record this form edits: what `PATCH /account` accepts from the owner.
  */
 interface ProfileForm {
-    id?: string | null;
-    email?: string;
     username?: string;
     /**
      * Preferred language, a tag from {@link supportedLanguages}. Part of the record rather than a
@@ -118,10 +117,6 @@ interface ProfileForm {
      * session in the language this visitor asked for.
      */
     locale?: string;
-    admin?: boolean | null;
-    active?: boolean | null;
-    createdAt?: string | null;
-    updatedAt?: string | null;
     phone?: string;
     website?: string;
     /**
@@ -133,6 +128,11 @@ interface ProfileForm {
 }
 
 /**
+ * Validation schema of the form: the rules of the fields it has. The address is not one of them.
+ */
+const profileSchema = usersSchema.pick({ username: true, phone: true, website: true });
+
+/**
  * The `<form>` itself, so `useStructureFormValidation` can focus the first invalid field
  * on submit.
  */
@@ -141,21 +141,21 @@ const formElement = ref<HTMLFormElement>();
 /**
  * Form state, error surface and submit handler, from the toolkit's form validation.
  */
+const formState = useStructureFormValidation<ProfileForm>({}, profileSchema, {
+    formElement,
+    revalidateOn: locale,
+    onInvalid: () => addMessage(t('generic.fix-errors'))
+});
+
 const {
     form,
     formErrors,
     showFormErrors: showErrors,
     isDirty,
     resetForm,
-    validate,
-    revealErrors,
-    setInitialData,
+    handleSubmit,
     applyServerErrors
-} = useStructureFormValidation<ProfileForm>({}, usersSchema, {
-    formElement,
-    revalidateOn: locale,
-    onInvalid: () => addMessage(t('generic.fix-errors'))
-});
+} = formState;
 
 /**
  * The session, read for the leave guard: a forced sign-out is not a choice to leave.
@@ -164,27 +164,36 @@ const session = useSessionStore();
 
 /**
  * Warns before typed profile values are lost to a navigation. No `markSaved`: a save re-baselines
- * the form, so it reads clean again by itself.
+ * the form, so words typed while it travelled stay unsaved and still ask.
  */
 useLeaveGuard(isDirty, () => session.isAuth);
 
 /**
- * Hydrate, never clobber.
- *
- * The record can arrive — or refresh — while the visitor is already typing, and a `setForm`
- * that fires then overwrites keystrokes with server state: the e2e caught an email garbled
- * mid-word by exactly that race. So a fresh record becomes the BASELINE (`setInitialData` +
- * `resetForm`) only while the form is untouched; a dirty form is the visitor's, and the save
- * flow re-baselines it after the server accepts.
+ * The statistics banner's answer is this person's own, not a colleague's change: a form with
+ * unsaved words takes it too, or the record that follows would read as changed under them.
  */
-watch(
-    profile,
-    (userProfile) => {
-        if (!userProfile || isDirty.value) return;
-        setInitialData(userProfile);
-        resetForm();
-    },
-    { immediate: true }
+useAnalyticsConsentStore().$onAction(({ name }) => {
+    if ((name === 'grant' || name === 'deny') && isDirty.value)
+        form.value.analyticsConsent = name === 'grant';
+});
+
+/**
+ * Fills the form from the record, and again when the record changes under it, but never over words
+ * not saved yet.
+ */
+const { conflict, saved } = holdWhileSubmitting(
+    formState,
+    () =>
+        profile.value
+            ? {
+                  username: profile.value.username,
+                  locale: profile.value.locale ?? undefined,
+                  phone: profile.value.phone ?? undefined,
+                  website: profile.value.website ?? undefined,
+                  analyticsConsent: profile.value.analyticsConsent
+              }
+            : undefined,
+    () => profile.value?.id
 );
 
 /**
@@ -231,20 +240,20 @@ const {
 } = useBlockingError();
 
 /**
- * The save came back 412: the profile changed (another device, another tab) since this page
- * loaded it. "Reload latest" re-reads it past the store's cache and re-baselines the form on it;
- * the read also refreshes the `ETag` the next save sends (`infrastructure/http/etag.ts`).
+ * The profile changed (another device, another tab) since this page loaded it: a save answered
+ * 412, or a re-read moved a field under unsaved words. "Reload latest" drops those words for the
+ * server's copy, read past the store's cache, which also refreshes the `ETag` the next save sends
+ * (`infrastructure/http/etag.ts`).
  */
 const {
     isStale,
     handle: handleStaleSave,
     reloadLatest,
     clear: clearStale
-} = useStaleRecord({ warn: warnSave, clear: clearSaveError }, () =>
-    fetchProfile(true).then(() => {
-        setInitialData(profile.value ?? {});
-        resetForm();
-    })
+} = useStaleRecord(
+    { warn: warnSave, clear: clearSaveError },
+    () => fetchProfile(true).then(() => resetForm()),
+    conflict
 );
 
 /**
@@ -256,53 +265,47 @@ const {
  *  validation errors.
  */
 const submitForm = () => {
-    // `revealErrors` is the whole of it: show the messages, focus the first bad field, say so.
-    if (!validate()) return revealErrors();
-    /**
-     * Valid but unchanged, or a save already in flight: nothing to do — the button is disabled in
-     * both states, so only a keyboard submit reaches here.
-     */
-    if (!isDirty.value || savingProfile.value) return;
+    if (conflict.value) return;
     // Who is saving: the promise outlives the page, and its tail acts only for this person.
     const asked = session.viewer?.id;
-    clearSaveError();
-    clearStale();
-    /**
-     * No `imageUrl` here, ever: `ProfileAvatar.vue` is the only thing that writes it, through its
-     * own request. Sending the loaded value back on every details save would overwrite whatever
-     * the avatar panel just wrote and orphan the file it uploaded — see `updateProfile`'s docblock.
-     *
-     * The baseline is the loaded profile: an untouched `analyticsConsent` is omitted, and an
-     * emptied phone or website becomes `null` (the clear) instead of a 422-bound `''`. No `email`:
-     * that has its own form below, its own door and its own step-up.
-     */
-    const { username, locale, phone, website, analyticsConsent } = form.value;
-    return toRequestBody(
-        'UpdateAccountBody',
-        { username, locale, phone, website, analyticsConsent },
-        profile.value
-    )
-        .then((body) => updateProfile(body))
-        .then(() => {
-            if (session.viewer?.id !== asked) return;
-            /**
-             * Re-baseline on what the server now holds: the store refetched it, and a form
-             * left dirty against a stale baseline would refuse the next hydration forever.
-             */
-            setInitialData(profile.value ?? {});
-            resetForm();
-            addMessage(t('profile-page.success-update'));
-            /**
-             * Last, and on the SAVED record rather than on the form: the language only follows a
-             * preference the server actually accepted.
-             */
-            return applyLanguagePreference(profile.value?.locale);
-        })
-        .catch((error: unknown) => {
-            if (session.viewer?.id !== asked) return;
-            if (handleStaleSave(error)) return;
-            applyServerErrors(error, { onUnmapped: () => reportSaveError(error) });
-        });
+    return handleSubmit(() => {
+        /**
+         * Valid but unchanged, or a save already in flight: nothing to do — the button is disabled
+         * in both states, so only a keyboard submit reaches here.
+         */
+        if (!isDirty.value || savingProfile.value) return;
+        clearSaveError();
+        clearStale();
+        /**
+         * No `imageUrl` here, ever: `ProfileAvatar.vue` is the only thing that writes it, through
+         * its own request. Sending the loaded value back on every details save would overwrite
+         * whatever the avatar panel just wrote and orphan the file it uploaded — see
+         * `updateProfile`'s docblock.
+         *
+         * The baseline is the loaded profile: an untouched `analyticsConsent` is omitted, and an
+         * emptied phone or website becomes `null` (the clear) instead of a 422-bound `''`. No
+         * `email`: that has its own form below, its own door and its own step-up.
+         */
+        const { username, locale, phone, website, analyticsConsent } = form.value;
+        const sent = { username, locale, phone, website, analyticsConsent };
+        return toRequestBody('UpdateAccountBody', sent, profile.value)
+            .then((body) => updateProfile(body))
+            .then(() => {
+                if (session.viewer?.id !== asked) return;
+                // The store refetched the record: it is the new start; words typed since stay.
+                saved(sent);
+                addMessage(t('profile-page.success-update'));
+                /**
+                 * Last, and on the SAVED record rather than on the form: the language only follows
+                 * a preference the server actually accepted.
+                 */
+                return applyLanguagePreference(profile.value?.locale);
+            });
+    }).catch((error: unknown) => {
+        if (session.viewer?.id !== asked) return;
+        if (handleStaleSave(error)) return;
+        applyServerErrors(error, { onUnmapped: () => reportSaveError(error) });
+    });
 };
 
 /**
@@ -460,7 +463,7 @@ const cancelPendingEmail = () => {
                         type="submit"
                         color="primary"
                         :loading="savingProfile"
-                        :disabled="!isDirty || savingProfile"
+                        :disabled="!isDirty || savingProfile || conflict"
                     >
                         {{ t('profile-page.button-submit') }}
                     </v-btn>

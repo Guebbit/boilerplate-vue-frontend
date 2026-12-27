@@ -32,6 +32,7 @@ import { z } from 'zod';
 import FormCard from '@/ui/organisms/FormCard.vue';
 import FormImageUpload from '@/ui/molecules/FormImageUpload.vue';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
+import { usePageGone } from '@/infrastructure/utils/use-page-gone.ts';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import { imageUploadSchema } from '@/infrastructure/utils/uploads.ts';
 import { useAxiosUploadProgress } from '@/ui/composables/use-axios-upload-progress.ts';
@@ -148,14 +149,19 @@ const {
     message: submitError,
     report: reportSubmitError,
     clear: clearSubmitError
-} = useBlockingError();
+} = useBlockingError(() => t('user-create-page.error-create'));
+
+/**
+ * Whether the page was left while the create was still travelling.
+ */
+const pageGone = usePageGone();
 
 /**
  * Validates the form and creates the user.
  *
  * @returns A promise resolving once the flow settles: on success a toast is
- *  shown and the new user's detail page is opened; on invalid input the errors
- *  are revealed; API failures block the form in place ({@link submitError}).
+ *  shown and the new user's detail page is opened, unless the person has moved on; on invalid
+ *  input the errors are revealed; API failures block the form in place ({@link submitError}).
  */
 const submitForm = () => {
     clearSubmitError();
@@ -177,11 +183,16 @@ const submitForm = () => {
             markSaved();
             addMessage(t('user-create-page.success-create'));
             /** Fire-and-forget: a NavigationFailure must not convert a completed create into an error toast. */
-            // eslint-disable-next-line @typescript-eslint/no-floating-promises -- vue-router reports a failed navigation through router.onError (app/router/index.ts)
-            void router.push(routerLinkI18n({ name: 'UserTarget', params: { id: newUser.id } }));
+            if (!pageGone())
+                // eslint-disable-next-line @typescript-eslint/no-floating-promises -- vue-router reports a failed navigation through router.onError (app/router/index.ts)
+                void router.push(
+                    routerLinkI18n({ name: 'UserTarget', params: { id: newUser.id } })
+                );
         })
     ).catch((error: unknown) => {
-        applyServerErrors(error, { onUnmapped: () => reportSubmitError(error) });
+        // A page that is gone has no field to put it under.
+        if (pageGone()) reportSubmitError(error);
+        else applyServerErrors(error, { onUnmapped: () => reportSubmitError(error) });
     });
 };
 </script>
@@ -194,6 +205,7 @@ const submitForm = () => {
             :back-to="{ name: 'UsersList' }"
             :back-label="t('user-create-page.button-go-to-list')"
             :loading="isSubmitting"
+            lock-fields
             @submit="submitForm"
         >
             <v-text-field

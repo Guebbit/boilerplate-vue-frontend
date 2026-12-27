@@ -7,7 +7,8 @@
  * role door call asks, a repeat or a no-op included). Editing a phone and revoking a key do not.
  * The dialog opens in the middle of the action: a wrong password keeps it up, the right one
  * carries on with the same action once. Cancelled, nothing is done and the next press asks again
- * (walked for a role and for a key).
+ * (walked for a role and for a key). Left before the question arrives, the action is dropped and
+ * the person is told.
  *
  * Time passes by moving the demo backend's clock, so this is a demo-only journey. Each jump is
  * past the window and inside the staff idle limit, which the requests between jumps reset.
@@ -145,10 +146,42 @@ describe('OP32 · People and keys ask a fresh session', () => {
             wrongThenRight();
             cy.location('pathname').should('match', /\/en\/users\/[\da-f]{24}$/);
 
+            cy.step('leaving before the question arrives drops the step, and says so');
+            cy.travel(PAST_CRITICAL_MS);
+            // Reached from the list, so that Back stays inside the app.
+            cy.visit('/en/api-keys');
+            cy.get('a[href="/en/api-keys/create"]').click();
+            cy.get('[data-test=api-key-name] input').type('op32-left');
+            cy.get('[data-test=api-key-permissions] input:not([type=hidden])').type(
+                'read:WebhookSubscription{enter}'
+            );
+            cy.get('[data-test=api-key-expires-at] input').type(datetimeLocalIn(DAY_MS));
+            // The refusal that raises the question is held until the person is elsewhere.
+            cy.intercept({ method: 'POST', url: '**/api-keys', times: 1 }, (request) => {
+                request.on('response', (response) => {
+                    response.setDelay(3000);
+                });
+            }).as('mint');
+            cy.get('form').submit();
+            // A loader covers the page while the write travels: Back is the way out.
+            cy.go('back');
+            // The half-typed form asks before it is left.
+            cy.get('[data-test=app-dialog-confirm]').click();
+            cy.location('pathname').should('eq', '/en/api-keys');
+            cy.wait('@mint');
+            cy.contains('You left the page before confirming it was you').should('exist');
+            cy.get('[data-test=reauth-dialog]').should('not.exist');
+            cy.apiAs<{ items: { name: string }[] }>('admin', 'GET', '/api-keys').should((page) => {
+                expect(page?.items.map((key) => key.name)).to.not.include('op32-left');
+            });
+
+            /**
+             * No jump of its own: leaving gave no password, so the last one is still past the
+             * window. A further jump would age the staff session past its idle limit.
+             */
             cy.step(
                 'minting a key asks; cancelled, the form keeps what was typed and no key is made'
             );
-            cy.travel(PAST_CRITICAL_MS);
             cy.visit('/en/api-keys/create');
             cy.get('[data-test=api-key-name] input').type('op32-reader');
             cy.get('[data-test=api-key-permissions] input:not([type=hidden])').type(

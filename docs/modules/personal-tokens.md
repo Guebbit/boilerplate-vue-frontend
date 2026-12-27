@@ -50,13 +50,14 @@ the server's too; its refusal shows inside the form, above the submit button, wi
 
 **The secret is shown once.** It goes through the shared `SecretRevealModal`, with a curl line on `GET /locales` (the
 one call where any valid token answers 200 and an unknown one 401). The secret lives only in the view: the store strips
-it before caching, and nothing writes it to the address, a log or storage.
+it before caching, and nothing writes it to the address, a log or storage. When the create page is gone before the
+answer, the same person is told the token was made and to revoke it and make a new one.
 
 **A whole token is cut to its public name.** The staff search takes that name (`pat_` and eight characters).
 `toKeyName` (`src/infrastructure/utils/credential-name.ts`, shared with the audit trail) cuts a token pasted or
-typed into the filter before it reaches the address or the request. A link that carries a whole one already has
-the secret in the address when the page opens: the page replaces its own address with the name, and asks by the
-name only.
+typed into the filter before it reaches the address or the request. A link that carries a whole one is cut
+[by the router](../understand/security.md#keys-in-an-address) before the page opens, and the page cuts one that lost
+its end: both ask by the name only.
 
 **An owner's name in a row narrows the list to that account.** It is a button, not a link: it sets `owner`, drops the
 token filter and searches, and the address follows. The `users` detail page opens the same view with `?owner=`.

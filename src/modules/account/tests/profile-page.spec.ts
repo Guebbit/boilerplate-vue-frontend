@@ -584,7 +584,7 @@ describe('a save answered after the person changed', () => {
             });
         }));
 
-    it('does nothing when it resolves for someone else: no toast, no new language, still dirty', () =>
+    it('does nothing when it resolves for someone else: no toast, no new language, their record', () =>
         startHeldSave().then(({ held, wrapper, replace }) => {
             responses['GET /account'] = accountView({ ...USER, id: 'b', locale: 'it' });
             become('b');
@@ -593,7 +593,9 @@ describe('a save answered after the person changed', () => {
             return flushPromises().then(() => {
                 expect(useNotificationsStore().messages.map(({ message }) => message)).toEqual([]);
                 expect(replace).not.toHaveBeenCalled();
-                expect(wrapper.get('button[type=submit]').attributes('disabled')).toBeUndefined();
+                // Another account's record replaces the form: nothing typed for `a` can be saved.
+                expect(wrapper.get<HTMLInputElement>('input[type=tel]').element.value).toBe('');
+                expect(wrapper.get('button[type=submit]').attributes('disabled')).toBeDefined();
             });
         }));
 

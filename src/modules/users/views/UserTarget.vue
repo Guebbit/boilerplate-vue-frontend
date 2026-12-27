@@ -23,13 +23,13 @@ import { useRouter } from 'vue-router';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { linkIfRouted } from '@/kernel/route-link.ts';
 import { useI18n } from 'vue-i18n';
-import { storeToRefs } from 'pinia';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useUsersStore } from '../store';
 import { useUserAccessDialog } from '../composables/use-user-access-dialog.ts';
 import { useUserSummary } from '../composables/use-user-summary.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
+import { usePageGone } from '@/infrastructure/utils/use-page-gone.ts';
 import {
     Calendar,
     ChartColumn,
@@ -93,9 +93,27 @@ const session = useSessionStore();
 const router = useRouter();
 
 /**
- * The user being displayed.
+ * What a 404 or 403 on the routed record does: the Error page, not a page left on its placeholders.
  */
-const { currentUser } = storeToRefs(useUsersStore());
+const onMissingRecord = useMissingRecord();
+
+/**
+ * The user being displayed, read again whenever the route id changes. Taken by its id, not as the
+ * store's selection: a read that fails drops the selection.
+ */
+const userWatch = watchUser(() => id, { onError: onMissingRecord });
+
+const { data: currentUser } = userWatch;
+
+/**
+ * Whether the account never loaded: a later read that fails leaves the one on screen.
+ */
+const loadFailed = computed(() => !currentUser.value && Boolean(userWatch.error.value));
+
+/**
+ * Reads the account again. Never rejects: the watcher reports the failure (`onError`).
+ */
+const retryLoad = () => userWatch.refetch();
 
 /**
  * The audit-log link the history button offers, for the user currently shown — `undefined`,
@@ -127,16 +145,6 @@ const { heroTitle, heroDescription, userRole, userStatus } = useUserSummary(
     () => id,
     'user-target-page.page-title'
 );
-
-/**
- * What a 404 or 403 on the routed record does: the Error page, not a page left on its placeholders.
- */
-const onMissingRecord = useMissingRecord();
-
-/**
- * Selects and (re)fetches the user whenever the route id changes.
- */
-watchUser(() => id, { onError: onMissingRecord });
 
 /**
  * Toast dispatcher, used to report every outcome to the visitor.
@@ -171,6 +179,11 @@ const {
 } = useBlockingError();
 
 /**
+ * Whether the page was left while a change was still travelling.
+ */
+const pageGone = usePageGone();
+
+/**
  * Opens `UserAccessDialog` for the currently loaded user and, once confirmed, sends only the
  * fields that actually changed — see `UserAccessDialog.vue`'s own note on why an unchanged `role`
  * must never reach the role door.
@@ -192,7 +205,13 @@ const handleManageAccess = () => {
         clearAccessError();
         return applyAccessChange(target.id, result)
             .then(() => addMessage(t('user-target-page.success-access-update')))
-            .catch((error: unknown) => reportAccessError(error));
+            .catch((error: unknown) =>
+                // Once the page is gone, the toast has to name the action.
+                reportAccessError(
+                    error,
+                    pageGone() ? t('user-target-page.error-access') : undefined
+                )
+            );
     });
 };
 
@@ -236,7 +255,7 @@ const asideFields = computed<DetailFieldRow[]>(() => [
 
 <template>
     <div id="user-target">
-        <ItemDetailLayout accent="secondary">
+        <ItemDetailLayout accent="secondary" :failed="loadFailed" @retry="retryLoad">
             <template #hero>
                 <ItemDetailHero
                     :title="heroTitle"

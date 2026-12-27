@@ -60,7 +60,8 @@ asked to delete: it carries an "Erases on {date}" chip that says the moment, in 
 (erasure is the owner's right under the GDPR; restore only when they asked staff to), while a plain
 soft delete keeps the one-click restore. `restore` is false once `purgeAt` has passed. Neither the role nor the status is a field of the edit `PATCH`:
 `UserEdit` has an Activate and a Deactivate button, saves the profile first and then calls the role door
-(`POST /users/{id}/assign-role`, or `revoke-role` for "no staff role"), and the store's `applyAccessChange` turns a
+(`POST /users/{id}/assign-role`, or `revoke-role` for "no staff role"). If the page was left while the profile
+saved, the role is not sent and a message says so; the store's `applyAccessChange` turns a
 confirmed role/status choice into those door calls and an `activate` / `deactivate` call. An account
 holding no role has nothing for `revoke-role` to take, and the role in force is never sent again (it would
 answer `409 USER_ROLE_ALREADY_ASSIGNED`). `/account` is a

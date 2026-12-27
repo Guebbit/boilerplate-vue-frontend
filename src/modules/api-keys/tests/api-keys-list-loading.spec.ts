@@ -15,6 +15,8 @@ import vuetify from '@/ui/vuetify';
 import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
+import { contractBody } from '../../../../tests/support/unit/orval-fixture-schema.ts';
+import * as schemas from '@api/schemas';
 
 wireModulesIntoCore();
 
@@ -72,6 +74,30 @@ describe('ApiKeysList failed load', () => {
                     "Couldn't load this list. Try again."
                 );
                 expect(wrapper.get('table').text()).not.toContain('No data available');
+            });
+    });
+});
+
+describe('ApiKeysList results', () => {
+    it('says how many there are', () => {
+        vi.mocked(listApiKeys).mockResolvedValueOnce(
+            contractBody<Awaited<ReturnType<typeof listApiKeys>>>(schemas.ListApiKeysResponse, {
+                items: [],
+                meta: { page: 1, pageSize: 10, totalItems: 3, totalPages: 1 },
+                maxExpiresAt: '2099-01-01T00:00:00.000Z'
+            })
+        );
+
+        return router
+            .push('/en/api-keys')
+            .then(() => {
+                const wrapper = mount(ApiKeysList, {
+                    global: { plugins: [router, vuetify, i18n] }
+                });
+                return flushPromises().then(() => wrapper);
+            })
+            .then((wrapper) => {
+                expect(wrapper.text()).toContain(i18n.global.t('generic.results-count', 3));
             });
     });
 });

@@ -100,3 +100,19 @@ describe('WebhooksList — a failed load', () => {
         expect(wrapper.get('table').text()).not.toContain('No data available');
     });
 });
+
+describe('WebhooksList — the count', () => {
+    it('says how many results there are', async () => {
+        vi.mocked(listWebhookSubscriptions).mockResolvedValue(
+            contractBody<Awaited<ReturnType<typeof listWebhookSubscriptions>>>(
+                schemas.ListWebhookSubscriptionsResponse,
+                { items: [], meta: { page: 1, pageSize: 10, totalItems: 3, totalPages: 1 } }
+            )
+        );
+
+        const wrapper = mount(WebhooksList, { global: { plugins: [router, vuetify, i18n] } });
+        await flushPromises();
+
+        expect(wrapper.text()).toContain(i18n.global.t('generic.results-count', 3));
+    });
+});

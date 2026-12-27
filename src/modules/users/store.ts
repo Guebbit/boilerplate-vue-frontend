@@ -127,6 +127,7 @@ export const useUsersStore = defineStore('users', () => {
         pageCurrent,
         pageSize,
         pageTotal,
+        totalItems,
         pageItemList,
 
         fetchList: fetchUsers,
@@ -392,6 +393,7 @@ export const useUsersStore = defineStore('users', () => {
         pageCurrent,
         pageSize,
         pageTotal,
+        totalItems,
         pageItemList,
 
         fetchUsers,

@@ -20,6 +20,9 @@ import type { WebhookSubscriptionCreated } from '@types';
 import * as schemas from '@api/schemas';
 import { contractRequest } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
+import { useNotificationsStore } from '@guebbit/vue-toolkit';
+import { useSessionStore } from '@/infrastructure/session.ts';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -113,6 +116,26 @@ beforeEach(() => {
 });
 
 describe('WebhookCreate', () => {
+    it('says the webhook was made and its secret lost, when the page was left first', () => {
+        signInForTest();
+        useSessionStore().viewer = { id: 'u1', email: 'u1@example.com', role: 'admin' };
+        const { wrapper, create } = mountPage();
+        const answer = Promise.withResolvers<WebhookSubscriptionCreated>();
+        create.mockReturnValue(answer.promise);
+
+        return fillAndSubmit(wrapper, 'https://hooks.example.com/in')
+            .then(() => {
+                wrapper.unmount();
+                answer.resolve(CREATED);
+                return flushPromises();
+            })
+            .then(() => {
+                expect(useNotificationsStore().history.map(({ message }) => message)).toEqual([
+                    'The webhook https://hooks.example.com/in was created but its secret was not shown. Open it and make a new secret.'
+                ]);
+            });
+    });
+
     it('refuses a URL that is not one, and sends nothing', () => {
         const { wrapper, create } = mountPage();
 

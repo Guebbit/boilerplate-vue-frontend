@@ -49,6 +49,7 @@
         "note-token-trail": "Entries are kept for 180 days by default and ordinary reads are not recorded, so an empty list does not prove the token is safe."
     },
     "personal-token-create-page": {
+        "secret-lost": "The token {name} was created but its secret was not shown. Revoke it and make a new one.",
         "page-title": "New personal token",
         "label-name": "Name",
         "label-permissions": "Permissions",

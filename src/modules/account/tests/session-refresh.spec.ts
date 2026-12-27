@@ -1073,3 +1073,48 @@ describe('401 in cookie mode', () => {
             });
     });
 });
+
+describe('"Log out everywhere" pressed while the session is being renewed', () => {
+    it('asks for the password only on the page it was pressed on, and is still sent', () => {
+        const gate = Promise.withResolvers<undefined>();
+        scenario.heldRefresh = gate.promise;
+        server.use(
+            http.delete(`${API}/account/sessions`, () => {
+                requestLog.push({ route: 'DELETE /account/sessions' });
+                return HttpResponse.json(
+                    aProblem(401, [{ code: 'REAUTH_REQUIRED', message: 'Prove it' }]),
+                    { status: 401 }
+                );
+            })
+        );
+
+        return loadHttp()
+            .then(() =>
+                Promise.all([
+                    // Fresh copies: the store's calls must go through the intercepted instance.
+                    import('../stores/credential.ts'),
+                    import('@/infrastructure/http/interceptors.ts'),
+                    import('@/infrastructure/http/reauth-prompt.ts')
+                ])
+            )
+            .then(([credentialModule, { countPageChange }, promptModule]) => {
+                const credential = credentialModule.useCredentialStore();
+                credential.setAccessToken('token');
+                const renewing = credential.refreshToken();
+                const ending = credential.logoutAll().catch((error: unknown) => error);
+                // The person moves to another page before the renewal answers.
+                countPageChange();
+                gate.resolve(undefined);
+
+                return vi
+                    .waitFor(() => expect(timesRequested('DELETE /account/sessions')).toBe(1))
+                    .then(() => renewing)
+                    .then(() => ending)
+                    .then((error) => {
+                        expect(error).toMatchObject({ pageLeft: true });
+                        expect(promptModule.useReauthPromptStore().isOpen).toBe(false);
+                        expect(credential.hasSession).toBe(true);
+                    });
+            });
+    });
+});

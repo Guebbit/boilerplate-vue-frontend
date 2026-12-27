@@ -99,6 +99,11 @@ export const pageOf = (path: string): string => path.split('/').slice(2).join('/
 let pageVisit = 0;
 
 /**
+ * The page visit under way, for a request that is sent later than the press that asked for it.
+ */
+export const currentPageVisit = (): number => pageVisit;
+
+/**
  * Records a confirmed move to another page. The router calls it: this tier has none.
  */
 export const countPageChange = (): void => {
@@ -106,7 +111,8 @@ export const countPageChange = (): void => {
 };
 
 /**
- * Whether the person has moved to another page since a request was first sent.
+ * Whether the person has moved to another page since a request was asked for: its first send, or
+ * the press for one that waited to be sent.
  *
  * @param config - The failed request's config.
  */

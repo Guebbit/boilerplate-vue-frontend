@@ -350,7 +350,10 @@ confirm, remove, disable, backup codes) and an OAuth unlink.
 Writes that do not change it (the idle touch, `POST /account/password/check`, the verification resend,
 sessions revoke, logout-all) still drop the tag and are not re-read: the next profile save goes out
 unconditional, which is accepted because the profile page reads on mount. The profile picture panel
-reloads `/account` and leaves the details form's typing alone.
+reloads `/account` and leaves the details form's typing alone. The details form keeps words typed
+while its save travels, and locks Save until "reload latest" when a field of it changed on the server
+under unsaved words ([Forms and late answers](../understand/request-flow-strategies.md#forms-and-late-answers)).
+The person's own answer on the statistics banner is no such change: the form takes it.
 
 Which `/account` calls belong to the credential store (the session, the refresh, the idle touch) and
 which to the profile store (the record itself) is the table under "Where token logic lives".
@@ -513,7 +516,8 @@ the viewer changes or leaves, or the person moves to another page (even to come 
 closes and every parked request gets its own 401 back. A challenge that arrives after either has gone
 (the request was stamped `_askedBy` and `_askedFrom` when it was sent) parks nothing, so the next
 person's password can never replay it, and nothing is sent again. A person who only changed page is
-told once that the step was not done. Another language, filter or anchor is the same page.
+told once that the step was not done. Another language, filter or anchor is the same page. A
+sign-out waits for a refresh in flight before it is sent, so it is stamped with the page of the press.
 
 ```mermaid
 flowchart TD

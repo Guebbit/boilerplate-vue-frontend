@@ -109,6 +109,7 @@ export const useWebhooksStore = defineStore('webhooks', () => {
         pageCurrent: subscriptionPageCurrent,
         pageSize: subscriptionPageSize,
         pageTotal: subscriptionsPageTotal,
+        totalItems: subscriptionsTotalItems,
         pageItemList: subscriptionPageItemList,
 
         fetchList: fetchAllSubscriptions,
@@ -355,6 +356,7 @@ export const useWebhooksStore = defineStore('webhooks', () => {
         subscriptionPageCurrent,
         subscriptionPageSize,
         subscriptionsPageTotal,
+        subscriptionsTotalItems,
         subscriptionPageItemList,
 
         fetchAllSubscriptions,

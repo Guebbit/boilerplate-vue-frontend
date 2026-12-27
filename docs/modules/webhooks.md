@@ -81,6 +81,8 @@ stateDiagram-v2
   the server's overlap window.
 - A rotation that was refused or got no answer may still have made a secret, so the page reads the
   ring again before "Rotate" can be pressed: a second rotation would drop the secret in use.
+- When the create page is gone before the answer, the same person is told the webhook was made and
+  to open it and make a new secret. A delete answered after its page was left moves nobody.
 
 **The secret ring gets its own hand-written store actions, not the generic `createOne`/
 `updateOne`.** Creating a subscription and rotating its secret both receive a plaintext secret in

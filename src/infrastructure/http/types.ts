@@ -73,8 +73,8 @@ export type AxiosRequestConfigWithRetry = AxiosRequestConfig & {
      */
     _askedBy?: string;
     /**
-     * The page visit the request was first sent from, stamped by `onRequest` and kept on every
-     * replay. See `hasPageChanged`.
+     * The page visit the request was asked from, kept on every replay. `onRequest` stamps an empty
+     * one; a sign-out arrives stamped with the page of the press. See `hasPageChanged`.
      */
     _askedFrom?: number;
 };

@@ -31,9 +31,11 @@ import { usePermissionWords } from '../composables/use-permission-words.ts';
 /**
  * Component props.
  */
-const { items, loading, failed, emptyText, showOwner } = defineProps<{
+const { items, total, loading, failed, emptyText, showOwner } = defineProps<{
     /** The rows of the current page. */
     items: PersonalToken[];
+    /** How many results there are, said to a screen reader; absent after a failed read. */
+    total?: number;
     /** A read is in flight: rows cannot be revoked meanwhile. */
     loading: boolean;
     /** The last read failed: the empty table says so instead of claiming there is nothing. */
@@ -109,6 +111,7 @@ const headers = computed<CoreDataTableHeader<PersonalToken>[]>(() => [
         :server-sort-keys="sortableKeys"
         :headers="headers"
         :items="items"
+        :total="total"
         :caption="
             t(
                 showOwner

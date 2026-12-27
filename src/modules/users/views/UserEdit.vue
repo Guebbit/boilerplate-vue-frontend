@@ -56,6 +56,7 @@ import UserAccessDialog from '../components/UserAccessDialog.vue';
 import { EMPTY_VALUE, formatDateTime } from '@/infrastructure/utils/formatters.ts';
 import { toRequestBody } from '@/infrastructure/utils/forms.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
+import { usePageGone } from '@/infrastructure/utils/use-page-gone.ts';
 import { useStaleRecord } from '@/infrastructure/utils/use-stale-record.ts';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import { imageUploadSchema } from '@/infrastructure/utils/uploads.ts';
@@ -104,6 +105,16 @@ const onMissingRecord = useMissingRecord();
 const userWatch = watchUser(() => id, { onError: onMissingRecord });
 
 const { data: currentUser } = userWatch;
+
+/**
+ * Whether the account never loaded: a later read that fails leaves the one on screen.
+ */
+const loadFailed = computed(() => !currentUser.value && Boolean(userWatch.error.value));
+
+/**
+ * Reads the account again. Never rejects: the watcher reports the failure (`onError`).
+ */
+const retryLoad = () => userWatch.refetch();
 
 /**
  * Edit form data model — every editable field the record has: the row/detail
@@ -277,6 +288,11 @@ const {
 );
 
 /**
+ * Whether the page was left while a write was still travelling.
+ */
+const pageGone = usePageGone();
+
+/**
  * Sends one user's `PATCH`, with the picked image when there is one, behind the upload bar.
  *
  * @param userId - The routed user.
@@ -313,6 +329,7 @@ const onUserSaved = (sent: Omit<UserEditForm, 'imageUpload'>) => {
  * Confirmed, the profile `PATCH` goes first (skipped when no profile field or image changed), then
  * the role door: `assign-role`, or `revoke-role` for the empty "no staff role" choice. An unchanged
  * role never reaches the door, so an editor who may not assign roles can still save the profile.
+ * A page left before the door is reached sends no role, and says so.
  *
  * @returns A promise resolving once the flow settles: a success toast, or the
  *  revealed validation errors when the input is invalid. API failures block the form in place
@@ -324,6 +341,8 @@ const submitForm = () => {
     const userId = id;
     clearSubmitError();
     clearStale();
+    // What a failure told after leaving names: the step under way, as earlier ones are stored.
+    let failedText = t('user-edit-page.error-save');
     return handleSubmit(() => {
         const target = currentUser.value;
         if (!userId || !target) return;
@@ -354,16 +373,31 @@ const submitForm = () => {
                 .then((body) =>
                     Object.keys(body).length === 0 && !imageUpload
                         ? undefined
-                        : sendUserUpdate(userId, body, imageUpload)
+                        : sendUserUpdate(userId, body, imageUpload).then(() => {
+                              // Stored, whatever the role door answers: not to be sent again.
+                              form.value.imageUpload = undefined;
+                              saved({ username, locale, phone, website });
+                          })
                 )
-                .then(() =>
-                    roleChanged ? applyAccessChange(userId, { role: role || null }) : undefined
-                )
-                .then(() => onUserSaved({ username, role, locale, phone, website }));
+                .then(() => {
+                    // Left since the press: the role is part of what they agreed to lose.
+                    if (roleChanged && pageGone()) {
+                        warnSubmit(t('user-edit-page.warning-role-not-sent'));
+                        return;
+                    }
+                    if (roleChanged) failedText = t('user-target-page.error-access');
+                    return (
+                        roleChanged
+                            ? applyAccessChange(userId, { role: role || null })
+                            : Promise.resolve()
+                    ).then(() => onUserSaved({ username, role, locale, phone, website }));
+                });
         });
     }).catch((error) => {
-        if (handleStaleSave(error)) return;
-        applyServerErrors(error, { onUnmapped: () => reportSubmitError(error) });
+        // A page that is gone has no field to put it under.
+        if (pageGone()) reportSubmitError(error, failedText);
+        else if (!handleStaleSave(error))
+            applyServerErrors(error, { onUnmapped: () => reportSubmitError(error) });
     });
 };
 
@@ -431,7 +465,13 @@ const handleDeactivate = () => {
         result
             ? deactivateUser(userId)
                   .then(() => addMessage(t('user-edit-page.success-deactivate')))
-                  .catch((error: unknown) => reportSubmitError(error))
+                  .catch((error: unknown) =>
+                      // Once the page is gone, the toast has to name the action.
+                      reportSubmitError(
+                          error,
+                          pageGone() ? t('user-edit-page.error-deactivate') : undefined
+                      )
+                  )
             : undefined
     );
 };
@@ -456,7 +496,7 @@ const asideFields = computed<DetailFieldRow[]>(() => [
 
 <template>
     <div id="user-edit-page">
-        <ItemDetailLayout accent="secondary">
+        <ItemDetailLayout accent="secondary" :failed="loadFailed" @retry="retryLoad">
             <template #hero>
                 <ItemDetailHero :title="heroTitle" :description="heroDescription" :eyebrow="id">
                     <template #icon><Pencil :size="32" /></template>

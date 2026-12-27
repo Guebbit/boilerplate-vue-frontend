@@ -27,6 +27,7 @@ import { useObservabilityStore } from '@/infrastructure/observability/store.ts';
 import { readApiUrl } from '@/infrastructure/runtime-config.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
+import { usePageGone } from '@/infrastructure/utils/use-page-gone.ts';
 import { useLeaveGuard } from '@/ui/composables/use-leave-guard.ts';
 import CopyButton from '@/ui/molecules/CopyButton.vue';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
@@ -165,8 +166,14 @@ const permissionsRefused = (error: unknown): string[] => {
 const {
     message: submitError,
     report: reportSubmitError,
+    warn: warnSubmit,
     clear: clearSubmitError
 } = useBlockingError();
+
+/**
+ * Whether the page was left while the secret was still on its way.
+ */
+const pageGone = usePageGone();
 
 /**
  * Validates the form and mints the token.
@@ -184,7 +191,10 @@ const submitForm = () => {
         };
         return createToken(data).then((created) => {
             if (!created?.secret) return;
-            revealedSecret.value = created.secret;
+            // The secret is shown here or never. A warning after the page is gone is a toast.
+            if (pageGone())
+                warnSubmit(t('personal-token-create-page.secret-lost', { name: data.name }));
+            else revealedSecret.value = created.secret;
         });
     }).catch((error: unknown) => {
         const refused = permissionsRefused(error);

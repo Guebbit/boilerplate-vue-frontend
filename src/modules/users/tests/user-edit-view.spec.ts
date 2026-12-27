@@ -35,6 +35,9 @@ import {
 import * as schemas from '@api/schemas';
 import { useDialogStore } from '@/ui/dialog.ts';
 import { queryClient } from '@/infrastructure/query-client.ts';
+import { useNotificationsStore } from '@guebbit/vue-toolkit';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
+import FormImageUpload from '@/ui/molecules/FormImageUpload.vue';
 
 wireModulesIntoCore();
 
@@ -933,5 +936,268 @@ describe('UserEdit — the language list', () => {
                 .find((candidate) => candidate.attributes('data-test') === 'user-edit-locale');
             expect(select?.props('items')).toContainEqual({ value: 'fr', title: 'French' });
         });
+    });
+});
+
+describe('UserEdit — the account could not be loaded', () => {
+    it('shows no form while retries fail, and the filled form once one works', () => {
+        queryClient.clear();
+        let down = true;
+        vi.mocked(orvalMutator).mockImplementation((config: { url?: string; method?: string }) =>
+            down
+                ? // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the API's error ENVELOPE is this client's rejection contract
+                  Promise.reject(aProblem(500, [{ code: 'INTERNAL', message: 'Server error' }]))
+                : Promise.resolve(parseOrvalFixture(config.method, config.url, loadedUser))
+        );
+        const wrapper = mountPage();
+        const failed = () => wrapper.find('[data-test=item-load-failed]').exists();
+        const retry = () =>
+            wrapper.get('[data-test=item-retry]').trigger('click').then(flushPromises);
+
+        return flushPromises()
+            .then(retry)
+            .then(() => {
+                expect(failed()).toBe(true);
+                expect(wrapper.find('form').exists()).toBe(false);
+                down = false;
+                return retry();
+            })
+            .then(() => {
+                expect(failed()).toBe(false);
+                expect(name(wrapper)).toBe(loadedUser.username);
+            });
+    });
+});
+
+/** What the toasts say. */
+const toasts = () => useNotificationsStore().history.map(({ message }) => message);
+
+/** Signs in an admin: a late failure is told to the person who was looking, and to nobody else. */
+const signInOperator = () => {
+    queryClient.clear();
+    signInForTest();
+    useSessionStore().viewer = { id: 'operator1', email: 'operator@example.com', role: 'admin' };
+};
+
+/**
+ * Loads the page, presses, leaves while the write travels, then has it refused.
+ *
+ * @param press - What the admin does before leaving.
+ * @param refusal - What the write is then answered with.
+ * @returns What was toasted.
+ */
+const refuseAfterLeaving = (
+    press: (wrapper: ReturnType<typeof mountPage>) => Promise<unknown>,
+    refusal: ReturnType<typeof aProblem>
+) => {
+    const write = Promise.withResolvers<never>();
+    vi.mocked(orvalMutator).mockImplementation((config: { url?: string; method?: string }) =>
+        config.method === 'GET'
+            ? Promise.resolve(parseOrvalFixture(config.method, config.url, loadedUser))
+            : write.promise
+    );
+    const wrapper = mountPage();
+    return flushPromises()
+        .then(() => press(wrapper))
+        .then(flushPromises)
+        .then(() => {
+            wrapper.unmount();
+            write.reject(refusal);
+            return flushPromises();
+        })
+        .then(toasts);
+};
+
+describe('UserEdit — a write refused after the page was left', () => {
+    beforeEach(signInOperator);
+
+    it('names the action when a deactivation fails', () =>
+        refuseAfterLeaving(
+            (wrapper) =>
+                wrapper
+                    .get('[data-test=user-edit-deactivate]')
+                    .trigger('click')
+                    .then(flushPromises)
+                    .then(() =>
+                        emitOn(wrapper.findComponent(UserAccessDialog), 'confirm', {
+                            active: false
+                        })
+                    ),
+            aProblem(500, [{ code: 'INTERNAL', message: 'Server error' }])
+        ).then((told) => {
+            expect(told).toEqual(['The user could not be deactivated.']);
+        }));
+
+    it('tells a field refusal of a save, which has no field left to sit under', () =>
+        refuseAfterLeaving(
+            (wrapper) =>
+                wrapper
+                    .get('[data-test=user-edit-username] input')
+                    .setValue('ada2')
+                    .then(() => wrapper.get('form').trigger('submit')),
+            aProblem(422, [{ code: 'VALIDATION_ERROR', message: 'Taken', field: 'username' }])
+        ).then((told) => {
+            expect(told).toEqual(['The user could not be saved.']);
+        }));
+});
+
+/** Clears the phone, picks a picture and a role, saves and confirms the role. */
+const saveAll = (wrapper: ReturnType<typeof mountPage>) =>
+    wrapper
+        .get('[data-test=user-edit-phone] input')
+        .setValue('')
+        .then(() => {
+            emitOn(
+                wrapper.findComponent(FormImageUpload),
+                'update:modelValue',
+                new File(['x'], 'ada.png', { type: 'image/png' })
+            );
+            return chooseManager(wrapper);
+        })
+        .then(() => wrapper.get('form').trigger('submit'))
+        .then(flushPromises)
+        .then(() => emitOn(wrapper.findComponent(UserAccessDialog), 'confirm', { role: 'manager' }))
+        .then(flushPromises);
+
+describe('UserEdit — the profile saves and the role is refused', () => {
+    /** The server takes the `PATCH`, which clears the phone, and refuses the role. */
+    beforeEach(() => {
+        signInOperator();
+        loadedUser = USER_WITH_CONTACT;
+        vi.mocked(orvalMutator).mockImplementation((config: { url?: string; method?: string }) => {
+            if (config.method === 'POST')
+                // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the API's error ENVELOPE is this client's rejection contract
+                return Promise.reject(
+                    aProblem(403, [{ code: 'FORBIDDEN', message: 'Not your role to give' }])
+                );
+            if (config.method === 'PATCH') {
+                const { phone: _cleared, ...rest } = USER_WITH_CONTACT;
+                loadedUser = rest;
+            }
+            return Promise.resolve(parseOrvalFixture(config.method, config.url, loadedUser));
+        });
+    });
+
+    it('keeps the refusal on screen, with no warning of a colleague’s change', () => {
+        const wrapper = mountPage();
+
+        return flushPromises()
+            .then(() => saveAll(wrapper))
+            .then(() => {
+                expect(wrapper.get('[data-test=user-edit-submit-error]').text()).toContain(
+                    'Not your role to give'
+                );
+                expect(wrapper.find('[data-test=user-edit-reload-latest]').exists()).toBe(false);
+            });
+    });
+
+    it('sends the picture once, though the role is tried again', () => {
+        const wrapper = mountPage();
+
+        return flushPromises()
+            .then(() => saveAll(wrapper))
+            .then(() => wrapper.get('form').trigger('submit'))
+            .then(flushPromises)
+            .then(() =>
+                emitOn(wrapper.findComponent(UserAccessDialog), 'confirm', { role: 'manager' })
+            )
+            .then(flushPromises)
+            .then(() => {
+                expect(postsTo('/users/u1/assign-role')).toHaveLength(2);
+                // The upload is the multipart one; the cleared phone travels beside it, in JSON.
+                expect(patches().filter(({ data }) => data instanceof FormData)).toHaveLength(1);
+            });
+    });
+});
+
+const NOT_SENT = 'You left the page, so the role was not changed.';
+
+/** Picks a role, saves and confirms it; `changeName` also changes a detail, sent first. */
+const saveRole = (wrapper: ReturnType<typeof mountPage>, changeName: boolean) =>
+    flushPromises()
+        .then(() =>
+            changeName
+                ? wrapper.get('[data-test=user-edit-username] input').setValue('ada2')
+                : undefined
+        )
+        .then(() => chooseManager(wrapper))
+        .then(() => wrapper.get('form').trigger('submit'))
+        .then(flushPromises)
+        .then(() => {
+            emitOn(wrapper.findComponent(UserAccessDialog), 'confirm', { role: 'manager' });
+        });
+
+describe('UserEdit — a new role and a page that is left', () => {
+    beforeEach(signInOperator);
+
+    it('keeps the role back when the details answer after it, and says so once', () => {
+        const details = Promise.withResolvers<undefined>();
+        vi.mocked(orvalMutator).mockImplementation((config: { url?: string; method?: string }) => {
+            const answer = parseOrvalFixture(config.method, config.url, loadedUser);
+            return config.method === 'PATCH'
+                ? details.promise.then(() => answer)
+                : Promise.resolve(answer);
+        });
+        const wrapper = mountPage();
+
+        return saveRole(wrapper, true)
+            .then(flushPromises)
+            .then(() => {
+                expect(patches()).toHaveLength(1);
+                wrapper.unmount();
+                details.resolve(undefined);
+                return flushPromises();
+            })
+            .then(() => {
+                expect(postsTo('/users/u1/assign-role')).toHaveLength(0);
+                expect(toasts()).toEqual([NOT_SENT]);
+            });
+    });
+
+    it('keeps it back when only the role was changed', () => {
+        const wrapper = mountPage();
+
+        return saveRole(wrapper, false)
+            .then(() => {
+                wrapper.unmount();
+                return flushPromises();
+            })
+            .then(() => {
+                expect(postsTo('/users/u1/assign-role')).toHaveLength(0);
+                expect(toasts()).toEqual([NOT_SENT]);
+            });
+    });
+
+    it('sends it as usual to a page that is still there', () => {
+        const wrapper = mountPage();
+
+        return saveRole(wrapper, true)
+            .then(flushPromises)
+            .then(() => {
+                expect(postsTo('/users/u1/assign-role')).toHaveLength(1);
+                expect(toasts()).toEqual(['User updated successfully']);
+            });
+    });
+
+    it('names the access change when the role is refused after the details were saved', () => {
+        const role = Promise.withResolvers<never>();
+        vi.mocked(orvalMutator).mockImplementation((config: { url?: string; method?: string }) =>
+            config.method === 'POST'
+                ? role.promise
+                : Promise.resolve(parseOrvalFixture(config.method, config.url, loadedUser))
+        );
+        const wrapper = mountPage();
+
+        return saveRole(wrapper, true)
+            .then(flushPromises)
+            .then(() => {
+                expect(postsTo('/users/u1/assign-role')).toHaveLength(1);
+                wrapper.unmount();
+                role.reject(aProblem(403, [{ code: 'FORBIDDEN', message: 'Forbidden' }]));
+                return flushPromises();
+            })
+            .then(() => {
+                expect(toasts()).toEqual(["The user's access could not be changed."]);
+            });
     });
 });

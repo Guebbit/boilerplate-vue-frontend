@@ -150,7 +150,9 @@ describe('Note', () => {
                 cy.get('[data-test=user-menu]').should('not.exist');
 
                 cy.step('the author corrects it');
+                // Cookies only: the page reads the session on a load.
                 cy.loginAsFast('editor');
+                cy.visit('/en');
                 cy.navigateViaMenu('admin', '/en/notes');
                 row().find('[data-test=row-edit]').click();
                 cy.get('[data-test=note-body] textarea').should('have.value', first);
@@ -169,7 +171,9 @@ describe('Note', () => {
                     .and('not.contain.text', first);
 
                 cy.step('the author takes it back: the first publish stays on record');
+                // Cookies only: the page reads the session on a load.
                 cy.loginAsFast('editor');
+                cy.visit('/en');
                 cy.navigateViaMenu('admin', '/en/notes');
                 row().find('[data-test=row-view]').click();
                 cy.get('[data-test=note-move-archive]').click();
@@ -185,6 +189,7 @@ describe('Note', () => {
 
             cy.step('the author thinks twice, then deletes it');
             cy.loginAsFast('editor');
+            cy.visit('/en');
             cy.navigateViaMenu('admin', '/en/notes');
             row().find('[data-test=row-delete]').click();
             cy.trackNetwork();
