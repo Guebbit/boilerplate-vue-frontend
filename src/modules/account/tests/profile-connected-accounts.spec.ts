@@ -17,6 +17,9 @@ wireModulesIntoCore();
 /** The mocked store's removal action. */
 const unlinkProvider = vi.fn();
 
+/** The mocked store's read of the list. */
+const fetchLinks = vi.fn<() => Promise<unknown>>();
+
 /** The mocked store's connect action: answers the consent URL. */
 const startLink = vi.fn();
 
@@ -29,7 +32,7 @@ let links: { provider: string; connectedAt: string }[] = [];
 vi.mock('../stores/oauth-links.ts', () => ({
     useAccountOAuthLinksStore: () => ({
         links,
-        fetchLinks: vi.fn(),
+        fetchLinks,
         unlinkProvider
     }),
     startProviderLink: (provider: string, options: unknown) =>
@@ -47,58 +50,66 @@ vi.mock('pinia', async (importOriginal) => ({
     storeToRefs: (store: unknown) => store
 }));
 
-/** Mounts the panel with the plugins it needs. */
-const mountPanel = () =>
+/** Mounts the panel with the plugins it needs, before its read has answered. */
+const mountPending = () =>
     mount(ProfileConnectedAccounts, { global: { plugins: [createPinia(), vuetify, i18n] } });
+
+/** Mounts the panel and lets its read of the list answer. */
+const mountPanel = async () => {
+    const wrapper = mountPending();
+    await flushPromises();
+    return wrapper;
+};
 
 beforeEach(() => {
     vi.clearAllMocks();
     links = [{ provider: 'github', connectedAt: '2026-01-01T00:00:00.000Z' }];
     offered = [];
+    fetchLinks.mockResolvedValue(undefined);
     return loadLocale('en');
 });
 
 describe('ProfileConnectedAccounts', () => {
-    it('labels each provider the way the login buttons do', () => {
-        const wrapper = mountPanel();
+    it('labels each provider the way the login buttons do', async () => {
+        const wrapper = await mountPanel();
 
         expect(wrapper.find('[data-test="connected-item"]').text()).toContain('GitHub');
     });
 
-    it('says so when nothing is connected', () => {
+    // An account made through a provider has no password, so the panel says nothing about one.
+    it('says so when nothing is connected, and claims no password', async () => {
         links = [];
+        const wrapper = await mountPanel();
 
-        expect(mountPanel().find('[data-test="connected-empty"]').exists()).toBe(true);
+        expect(wrapper.get('[data-test="connected-empty"]').text()).toBe(
+            'No sign-in provider is connected.'
+        );
     });
 
-    it('does nothing when the confirmation is declined', () => {
+    it('does nothing when the confirmation is declined', async () => {
         unlinkProvider.mockResolvedValue([]);
-        const wrapper = mountPanel();
+        const wrapper = await mountPanel();
         vi.spyOn(useDialogStore(), 'confirm').mockResolvedValue(false);
 
-        return wrapper
-            .get('[data-test="connected-remove"]')
-            .trigger('click')
-            .then(() => flushPromises())
-            .then(() => {
-                expect(unlinkProvider).not.toHaveBeenCalled();
-            });
+        await wrapper.get('[data-test="connected-remove"]').trigger('click');
+        await flushPromises();
+
+        expect(unlinkProvider).not.toHaveBeenCalled();
     });
 
-    it('removes the provider once the confirmation is accepted', () => {
+    it('removes the provider once the confirmation is accepted', async () => {
         unlinkProvider.mockResolvedValue([]);
-        const wrapper = mountPanel();
+        const wrapper = await mountPanel();
         vi.spyOn(useDialogStore(), 'confirm').mockResolvedValue(true);
 
-        return wrapper
-            .get('[data-test="connected-remove"]')
-            .trigger('click')
-            .then(() => vi.waitFor(() => expect(unlinkProvider).toHaveBeenCalledWith('github')));
+        await wrapper.get('[data-test="connected-remove"]').trigger('click');
+
+        await vi.waitFor(() => expect(unlinkProvider).toHaveBeenCalledWith('github'));
     });
 
     it('removes the provider once when the button is pressed twice before the first answer', async () => {
         unlinkProvider.mockResolvedValue([]);
-        const wrapper = mountPanel();
+        const wrapper = await mountPanel();
         const confirm = vi.spyOn(useDialogStore(), 'confirm').mockResolvedValue(true);
         const button = wrapper.get('[data-test="connected-remove"]');
 
@@ -113,8 +124,7 @@ describe('ProfileConnectedAccounts', () => {
 describe('ProfileConnectedAccounts — connecting a provider', () => {
     it('offers only the providers this deployment has that are not connected yet', async () => {
         offered = ['google', 'github'];
-        const wrapper = mountPanel();
-        await flushPromises();
+        const wrapper = await mountPanel();
 
         expect(wrapper.find('[data-test=connected-connect-github]').exists()).toBe(false);
         expect(wrapper.get('[data-test=connected-connect-google]').text()).toBe('Connect Google');
@@ -125,8 +135,7 @@ describe('ProfileConnectedAccounts — connecting a provider', () => {
         startLink.mockResolvedValue('https://accounts.example/consent?state=x');
         const assign = vi.fn();
         vi.stubGlobal('location', { pathname: '/en/profile', assign });
-        const wrapper = mountPanel();
-        await flushPromises();
+        const wrapper = await mountPanel();
 
         await wrapper.get('[data-test=connected-connect-google]').trigger('click');
         await flushPromises();
@@ -149,8 +158,7 @@ describe('ProfileConnectedAccounts — connecting a provider', () => {
         );
         const assign = vi.fn();
         vi.stubGlobal('location', { pathname: '/en/profile', assign });
-        const wrapper = mountPanel();
-        await flushPromises();
+        const wrapper = await mountPanel();
 
         await wrapper.get('[data-test=connected-connect-google]').trigger('click');
         await flushPromises();
@@ -160,5 +168,39 @@ describe('ProfileConnectedAccounts — connecting a provider', () => {
             'No such provider.'
         );
         vi.unstubAllGlobals();
+    });
+});
+
+/** Until the list is read, the panel claims nothing about what is connected. */
+describe('ProfileConnectedAccounts — before and without the list', () => {
+    beforeEach(() => {
+        links = [];
+        offered = ['google'];
+    });
+
+    it('shows neither the empty text nor a button while the read is pending', () => {
+        fetchLinks.mockReturnValue(new Promise(() => undefined));
+        const wrapper = mountPending();
+
+        expect(wrapper.find('[data-test=connected-empty]').exists()).toBe(false);
+        expect(wrapper.find('[data-test=connected-connect-google]').exists()).toBe(false);
+    });
+
+    it('says the read failed and reads again on "Try again"', async () => {
+        fetchLinks.mockRejectedValueOnce(new Error('network down'));
+        const wrapper = await mountPanel();
+
+        expect(wrapper.find('[data-test=connected-empty]').exists()).toBe(false);
+        expect(wrapper.find('[data-test=connected-connect-google]').exists()).toBe(false);
+        expect(wrapper.get('[data-test=connected-load-failed]').text()).toContain(
+            i18n.global.t('generic.load-failed')
+        );
+
+        await wrapper.get('[data-test=connected-load-retry]').trigger('click');
+        await flushPromises();
+
+        expect(fetchLinks).toHaveBeenCalledTimes(2);
+        expect(wrapper.find('[data-test=connected-load-failed]').exists()).toBe(false);
+        expect(wrapper.find('[data-test=connected-empty]').exists()).toBe(true);
     });
 });

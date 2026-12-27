@@ -22,6 +22,7 @@ import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { emailVerifyResendRetryAfter, resendEmailVerification } from '../email-verification.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { notifyErrorMessages } from '@/infrastructure/utils/errors.ts';
+import { singleFlight } from '@/infrastructure/utils/single-flight.ts';
 
 /**
  * Translator for the banner's own copy.
@@ -76,9 +77,10 @@ onUnmounted(() => {
  * The cooldown comes from the response, never from a number chosen here: the endpoint answers 429
  * inside its own window, so a client that invents its own would eventually disagree with it.
  *
- * @returns Nothing; a toast reports the send (or the 409 for an already verified account).
+ * @returns A promise settling once the send is answered, a toast reporting it (or the 409 for an
+ *  already verified account). `undefined` for a press made while one still travels: it sends nothing.
  */
-const handleResendVerification = () => {
+const handleResendVerification = singleFlight(() =>
     resendEmailVerification()
         .then((resendAfter) => {
             startCooldown(resendAfter);
@@ -91,8 +93,8 @@ const handleResendVerification = () => {
              */
             startCooldown(emailVerifyResendRetryAfter(error) ?? 0);
             notifyErrorMessages(addMessage, error);
-        });
-};
+        })
+);
 </script>
 
 <template>

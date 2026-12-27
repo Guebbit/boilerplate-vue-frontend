@@ -138,10 +138,11 @@ describe('User (detail page)', () => {
     });
 
     /**
-     * Support holds `update:User` and not `ban:User`: the edit is offered, and the dialog
-     * opens for a role change with its active switch disabled.
+     * A row allowing `update` and `assignRole` and no status move: the edit is offered, and the
+     * dialog opens for a role change with its active switch disabled. No shipped staff role has
+     * this shape: support holds `update:User` and no `assign:Role`.
      */
-    it('offers Edit and the access dialog when only update is allowed, as for a support agent', () => {
+    it('offers Edit and the access dialog when the row allows an edit and a role change', () => {
         queueGetResponses(
             aUser({ id: 'u1', actions: userActionsOf({ update: true, assignRole: true }) })
         );

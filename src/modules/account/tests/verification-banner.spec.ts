@@ -68,6 +68,16 @@ describe('AppVerificationBanner', () => {
         expect(mountBanner().find('[data-test="verify-banner"]').exists()).toBe(true);
     });
 
+    it('sends one mail however often the button is pressed before the answer', async () => {
+        session.viewer.value = { email: 'ada@example.com', verified: false };
+        resendEmailVerification.mockReturnValue(new Promise(() => undefined));
+        const button = mountBanner().get('[data-test="verify-resend"]');
+
+        await Promise.all([button.trigger('click'), button.trigger('click')]);
+
+        expect(resendEmailVerification).toHaveBeenCalledTimes(1);
+    });
+
     it('hides the banner once the visitor is verified', () => {
         session.viewer.value = { email: 'ada@example.com', verified: true };
 

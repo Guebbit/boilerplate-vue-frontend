@@ -69,3 +69,40 @@ it('signs out, then says the session was revoked', async () => {
         'Session revoked.'
     ]);
 });
+
+it('sends one revoke however often it is pressed, and holds the other rows', async () => {
+    await loadLocale('en');
+    const session = {
+        createdAt: '2026-09-01T08:00:00.000Z',
+        expiration: '2026-12-01T00:00:00.000Z',
+        lastUsedAt: '2026-09-20T10:00:00.000Z',
+        current: false
+    };
+    vi.mocked(listSessions).mockResolvedValue({
+        sessions: [
+            { ...session, id: 's1' },
+            { ...session, id: 's2' }
+        ]
+    });
+    vi.mocked(revokeSession)
+        .mockClear()
+        .mockReturnValue(new Promise(() => undefined));
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const router = createRouter({
+        history: createMemoryHistory('/en'),
+        routes: [{ path: '/:locale', name: 'Home', component: { template: '<div />' } }]
+    });
+    await router.push('/en');
+    const wrapper = mount(ProfileSessions, {
+        global: { plugins: [pinia, router, vuetify, i18n] }
+    });
+    await flushPromises();
+    const [first, second] = wrapper.findAll('[data-test=session-revoke]');
+
+    await Promise.all([first?.trigger('click'), first?.trigger('click'), second?.trigger('click')]);
+    await flushPromises();
+
+    expect(revokeSession).toHaveBeenCalledTimes(1);
+    expect(second?.attributes('disabled')).toBeDefined();
+});

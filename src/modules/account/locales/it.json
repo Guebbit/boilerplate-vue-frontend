@@ -58,7 +58,7 @@
         "connected-title": "Account collegati",
         "connected-intro": "I provider di accesso collegati a questo account. Rimuoverne uno significa che non potrà più accedere qui; puoi sempre usare la password, o reimpostarla dalla pagina di accesso.",
         "connected-since": "Collegato",
-        "connected-empty": "Nessun provider di accesso collegato. Accedi con la password.",
+        "connected-empty": "Nessun provider di accesso collegato.",
         "connected-remove": "Scollega",
         "connected-remove-named": "Scollega {provider}",
         "connected-confirm-remove": "Scollegare {provider}? Non potrà più accedere a questo account.",

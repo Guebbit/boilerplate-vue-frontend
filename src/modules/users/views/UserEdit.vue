@@ -42,6 +42,7 @@ import { useUserSummary } from '../composables/use-user-summary.ts';
 import { usersSchema } from '../schemas.ts';
 import { useRoleOptions } from '../composables/use-role-options.ts';
 import { supportedLanguages } from '@/i18n';
+import { languageLabel } from '@/i18n/language-label.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { z } from 'zod';
 import { Calendar, Clock, Hash, Pencil, User } from 'lucide-vue-next';
@@ -65,7 +66,10 @@ import { useDialogStore } from '@/ui/dialog.ts';
 /**
  * Generic i18n/notifications helpers.
  */
-const { t, locale } = useI18n();
+const i18n = useI18n();
+
+/** The translator and the viewing locale; `te` is read off `i18n` inside an arrow. */
+const { t, locale } = i18n;
 
 /**
  * Toast dispatcher, used to report every outcome to the visitor.
@@ -200,7 +204,13 @@ const canEditRole = computed(() => !!rowActions.value?.assignRole && grantableRo
  * `UserCreate.vue`'s new one.
  */
 const localeOptions = computed(() =>
-    supportedLanguages.map((code) => ({ value: code, title: t(`generic.${code}`) }))
+    supportedLanguages.map((code) => ({
+        value: code,
+        title: languageLabel(code, locale.value, {
+            t: (key) => t(key),
+            te: (key) => i18n.te(key)
+        })
+    }))
 );
 
 /**
@@ -294,11 +304,13 @@ const onUserSaved = () => {
  *  ({@link submitError}). A missing route id or record is a no-op.
  */
 const submitForm = () => {
+    // Read at the press: the route may move on while the question or a write is held.
+    const userId = id;
     clearSubmitError();
     clearStale();
     return handleSubmit(() => {
         const target = currentUser.value;
-        if (!id || !target) return;
+        if (!userId || !target) return;
         const { username, role, locale, phone, website, imageUpload } = form.value;
 
         const roleChanged = role !== (target.role ?? '');
@@ -306,7 +318,7 @@ const submitForm = () => {
         const accepted = roleChanged
             ? requestAccessConfirmation(
                   {
-                      id,
+                      id: userId,
                       name: target.username,
                       role: target.role,
                       active: target.active,
@@ -326,10 +338,10 @@ const submitForm = () => {
                 .then((body) =>
                     Object.keys(body).length === 0 && !imageUpload
                         ? undefined
-                        : sendUserUpdate(id, body, imageUpload)
+                        : sendUserUpdate(userId, body, imageUpload)
                 )
                 .then(() =>
-                    roleChanged ? applyAccessChange(id, { role: role || null }) : undefined
+                    roleChanged ? applyAccessChange(userId, { role: role || null }) : undefined
                 )
                 .then(onUserSaved);
         });
@@ -346,14 +358,15 @@ const submitForm = () => {
  * @returns A promise settling once the dialog closes and, if accepted, the call has finished.
  */
 const handleRemoveAvatar = singleFlight(() => {
-    if (!id) return Promise.resolve();
+    const userId = id;
+    if (!userId) return Promise.resolve();
     return useDialogStore()
         .confirm({ message: t('user-edit-page.avatar-confirm-remove'), color: 'error' })
         .then((accepted) => {
             if (!accepted) return;
             clearSubmitError();
             clearStale();
-            return updateUser(id, { imageUrl: null })
+            return updateUser(userId, { imageUrl: null })
                 .then(() => addMessage(t('user-edit-page.avatar-success-remove')))
                 .catch((error: unknown) => {
                     if (!handleStaleSave(error)) reportSubmitError(error);
@@ -382,12 +395,13 @@ const handleActivate = () => {
  *  failure blocks the form in place.
  */
 const handleDeactivate = () => {
+    const userId = id;
     const target = currentUser.value;
-    if (!id || !target) return Promise.resolve();
+    if (!userId || !target) return Promise.resolve();
     clearSubmitError();
     return requestAccessConfirmation(
         {
-            id,
+            id: userId,
             name: target.username,
             role: target.role,
             active: target.active,
@@ -396,7 +410,7 @@ const handleDeactivate = () => {
         { skipPicker: true, chosenActive: false }
     ).then((result) =>
         result
-            ? deactivateUser(id)
+            ? deactivateUser(userId)
                   .then(() => addMessage(t('user-edit-page.success-deactivate')))
                   .catch((error: unknown) => reportSubmitError(error))
             : undefined

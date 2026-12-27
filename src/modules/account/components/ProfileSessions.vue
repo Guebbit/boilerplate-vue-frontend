@@ -97,14 +97,15 @@ const {
 } = useBlockingError();
 
 /**
- * Revokes one session; leaving through the front door when it was this one.
+ * Revokes one session; leaving through the front door when it was this one. One at a time: a press
+ * made while one travels is dropped, and the other rows' buttons wait.
  *
  * @param sessionId - Handle from the listing.
  * @param current - Whether the caller just logged themselves out.
  * @returns Nothing; success is toasted, a failure blocks the list in place
  *  ({@link sessionsActionError}).
  */
-const handleRevoke = (sessionId: string, current: boolean) => {
+const handleRevoke = singleFlight((sessionId: string, current: boolean) => {
     revokingId.value = sessionId;
     clearSessionsActionError();
     return (
@@ -117,7 +118,7 @@ const handleRevoke = (sessionId: string, current: boolean) => {
                 revokingId.value = undefined;
             })
     );
-};
+});
 
 /**
  * Whether the sign-out from every device is under way: the button's own busy state, since the page
@@ -217,6 +218,7 @@ onMounted(fetchSessions);
                         color="error"
                         :size="actionSize"
                         data-test="session-revoke"
+                        :disabled="revokingId !== undefined && revokingId !== session.id"
                         :aria-label="
                             session.current
                                 ? t('profile-page.sessions-revoke-current')

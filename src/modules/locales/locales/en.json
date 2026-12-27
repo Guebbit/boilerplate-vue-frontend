@@ -162,6 +162,8 @@
         "mode-merge": "Merge — upserts what is sent, deletes nothing",
         "mode-replace": "Replace — the scope becomes exactly this file. What is not sent is DELETED.",
         "preview-count": "{count} key ready to import | {count} keys ready to import",
+        "preview-left-out": "{count} words ready, {left} left out: no text | {count} word ready, {left} left out: no text | {count} words ready, {left} left out: no text",
+        "left-out-deleted": "The left-out key is deleted. | The {count} left-out keys are deleted.",
         "error-parse": "That is not valid JSON.",
         "error-empty": "The dictionary has no keys.",
         "error-duplicate": "The key {key} appears twice once the dictionary is flattened. Keep one of them.",
@@ -178,7 +180,7 @@
         "empty": "This entity has no language open. Add one to start translating it.",
         "button-save": "Save translations",
         "success-save": "Translations saved",
-        "hint-field-blank-skipped": "Left blank — this field will be skipped and its current value kept.",
+        "hint-field-blank-skipped": "Left blank: this text is removed. A required text cannot be blank: close the tab to remove the translation.",
         "outdated": "The original text changed after this translation was written. Review it.",
         "source-label": "Original {field}:"
     },

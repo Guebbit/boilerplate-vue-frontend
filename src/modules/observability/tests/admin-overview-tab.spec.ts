@@ -264,3 +264,23 @@ describe('AdminOverviewTab — database and requests in flight', () => {
         expect(wrapper.find('[data-test=database-errors] .text-warning').exists()).toBe(false);
     });
 });
+
+/** A failed refresh keeps the last answer on screen; the services' state is then not known. */
+describe('AdminOverviewTab — a refresh that failed', () => {
+    it.each(['database', 'cache', 'queue'])(
+        'does not report the %s from the answer it still holds',
+        (key) => {
+            const wrapper = mount(AdminOverviewTab, {
+                props: { health: aHealth([]), healthError: 'Network Error', loading: false },
+                global: { plugins: [vuetify, i18n] }
+            });
+
+            const tile = wrapper
+                .findAll('.v-card')
+                .find((card) => card.find('p').text() === i18n.global.t(`admin-page.kpi-${key}`));
+            expect(tile?.find('.sr-only').text()).toBe(
+                i18n.global.t('admin-page.kpi-status-unknown')
+            );
+        }
+    );
+});

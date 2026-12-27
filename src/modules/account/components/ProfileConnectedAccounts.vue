@@ -84,6 +84,28 @@ const {
 } = useBlockingError();
 
 /**
+ * Where the read of the list stands. Until it has answered, the panel claims nothing about what is
+ * connected and offers no button.
+ */
+const linksState = ref<'loading' | 'loaded' | 'failed'>('loading');
+
+/**
+ * Reads the list, on mount and on "Try again".
+ *
+ * @returns A promise settling once the read answered or failed. Never rejects.
+ */
+const loadLinks = () => {
+    linksState.value = 'loading';
+    return fetchLinks()
+        .then(() => {
+            linksState.value = 'loaded';
+        })
+        .catch(() => {
+            linksState.value = 'failed';
+        });
+};
+
+/**
  * Removes one provider after an explicit confirmation.
  *
  * @param provider - Registry key of the link to remove.
@@ -139,7 +161,7 @@ const handleConnect = (provider: string) => {
 onMounted(() => {
     // eslint-disable-next-line @typescript-eslint/no-floating-promises -- fetchProviders falls back to the providers already held
     void useAccountOAuthProvidersStore().fetchProviders();
-    return fetchLinks();
+    return loadLinks();
 });
 </script>
 
@@ -154,51 +176,65 @@ onMounted(() => {
 
         <InlineErrorAlert :message="actionError" class="mb-4" data-test="connected-action-error" />
 
-        <v-list v-if="links.length > 0" density="compact" data-test="connected-list">
-            <v-list-item
-                v-for="link in links"
-                :key="'link-' + link.provider"
-                data-test="connected-item"
-            >
-                <v-list-item-title>{{ providerLabel(link.provider) }}</v-list-item-title>
-                <v-list-item-subtitle opacity="1">
-                    {{ t('profile-page.connected-since') }}: {{ formatDateTime(link.connectedAt) }}
-                </v-list-item-subtitle>
-                <template #append>
-                    <v-btn
-                        variant="text"
-                        color="error"
-                        size="small"
-                        data-test="connected-remove"
-                        :aria-label="
-                            t('profile-page.connected-remove-named', {
-                                provider: providerLabel(link.provider)
-                            })
-                        "
-                        :loading="removing === link.provider"
-                        @click="handleRemove(link.provider)"
-                    >
-                        {{ t('profile-page.connected-remove') }}
-                    </v-btn>
-                </template>
-            </v-list-item>
-        </v-list>
-        <p v-else class="opacity-80" data-test="connected-empty">
-            {{ t('profile-page.connected-empty') }}
-        </p>
+        <template v-if="linksState === 'loaded'">
+            <v-list v-if="links.length > 0" density="compact" data-test="connected-list">
+                <v-list-item
+                    v-for="link in links"
+                    :key="'link-' + link.provider"
+                    data-test="connected-item"
+                >
+                    <v-list-item-title>{{ providerLabel(link.provider) }}</v-list-item-title>
+                    <v-list-item-subtitle opacity="1">
+                        {{ t('profile-page.connected-since') }}:
+                        {{ formatDateTime(link.connectedAt) }}
+                    </v-list-item-subtitle>
+                    <template #append>
+                        <v-btn
+                            variant="text"
+                            color="error"
+                            size="small"
+                            data-test="connected-remove"
+                            :aria-label="
+                                t('profile-page.connected-remove-named', {
+                                    provider: providerLabel(link.provider)
+                                })
+                            "
+                            :loading="removing === link.provider"
+                            @click="handleRemove(link.provider)"
+                        >
+                            {{ t('profile-page.connected-remove') }}
+                        </v-btn>
+                    </template>
+                </v-list-item>
+            </v-list>
+            <p v-else class="opacity-80" data-test="connected-empty">
+                {{ t('profile-page.connected-empty') }}
+            </p>
 
-        <div v-if="connectable.length > 0" class="mt-4 flex flex-wrap gap-2">
-            <v-btn
-                v-for="provider in connectable"
-                :key="'connect-' + provider"
-                variant="tonal"
-                size="small"
-                :data-test="`connected-connect-${provider}`"
-                :loading="connecting === provider"
-                @click="handleConnect(provider)"
-            >
-                {{ t('profile-page.connected-connect', { provider: providerLabel(provider) }) }}
+            <div v-if="connectable.length > 0" class="mt-4 flex flex-wrap gap-2">
+                <v-btn
+                    v-for="provider in connectable"
+                    :key="'connect-' + provider"
+                    variant="tonal"
+                    size="small"
+                    :data-test="`connected-connect-${provider}`"
+                    :loading="connecting === provider"
+                    @click="handleConnect(provider)"
+                >
+                    {{ t('profile-page.connected-connect', { provider: providerLabel(provider) }) }}
+                </v-btn>
+            </div>
+        </template>
+        <template v-else-if="linksState === 'failed'">
+            <InlineErrorAlert
+                :message="t('generic.load-failed')"
+                class="mb-4"
+                data-test="connected-load-failed"
+            />
+            <v-btn variant="tonal" data-test="connected-load-retry" @click="loadLinks">
+                {{ t('generic.retry') }}
             </v-btn>
-        </div>
+        </template>
+        <p v-else class="opacity-80" role="status">{{ t('generic.loading-state') }}</p>
     </v-card>
 </template>

@@ -110,15 +110,45 @@ const handleFile = (file: File | File[] | null) => {
 };
 
 /**
- * The parse outcome: rows when the JSON is a non-empty dictionary, the reason it is not otherwise.
+ * How many values a parsed dictionary holds, of any type, nested ones included: the rows plus
+ * whatever {@link flattenDictionary} skips.
+ *
+ * @param value - A parsed JSON value.
+ * @returns The number of leaves under it.
  */
-const parsed = computed<{ entries?: DictionaryRow[]; error?: string }>(() => {
+const countValues = (value: unknown): number =>
+    typeof value === 'object' && value !== null
+        ? Object.values(value).reduce<number>((sum, child) => sum + countValues(child), 0)
+        : 1;
+
+/**
+ * "12 words ready, 3 left out: no text".
+ *
+ * @param ready - How many rows will be sent.
+ * @param left - How many values were left out.
+ * @returns The sentence.
+ */
+const leftOutSummary = (ready: number, left: number): string =>
+    t('entries-import.preview-left-out', { count: ready, left }, ready);
+
+/**
+ * The parse outcome: rows when the JSON is a non-empty dictionary, the reason it is not otherwise.
+ * An empty text and a value that is no text are left out of the rows, and counted.
+ */
+const parsed = computed<{ entries?: DictionaryRow[]; leftOut?: number; error?: string }>(() => {
     if (rawJson.value.trim() === '') return {};
     const dictionary = parseJsonSafe(rawJson.value);
     if (typeof dictionary !== 'object' || dictionary === null || Array.isArray(dictionary))
         return { error: t('entries-import.error-parse') };
-    const entries = flattenDictionary(dictionary as TranslationDictionaries);
-    if (entries.length === 0) return { error: t('entries-import.error-empty') };
+    // Empty texts are dropped here and not in `flattenDictionary`: a value typed on the page may be.
+    const entries = flattenDictionary(dictionary as TranslationDictionaries).filter(
+        ({ value }) => value !== ''
+    );
+    const leftOut = countValues(dictionary) - entries.length;
+    if (entries.length === 0)
+        return {
+            error: leftOut > 0 ? leftOutSummary(0, leftOut) : t('entries-import.error-empty')
+        };
     /**
      * The API takes a key-to-text map, so a key named twice (`"a.b"` beside `{ a: { b } }`) would
      * silently keep one of the two texts.
@@ -126,7 +156,7 @@ const parsed = computed<{ entries?: DictionaryRow[]; error?: string }>(() => {
     const duplicate = findDuplicateKey(entries.map(({ key }) => key.trim()));
     if (duplicate !== undefined)
         return { error: t('entries-import.error-duplicate', { key: duplicate }) };
-    return { entries };
+    return { entries, leftOut };
 });
 
 /**
@@ -138,6 +168,28 @@ const parsedEntries = computed(() => parsed.value.entries);
  * The reason the pasted text did not parse, when it did not.
  */
 const parseError = computed(() => parsed.value.error);
+
+/**
+ * The line above the buttons: what will be sent, and what was left out.
+ */
+const previewText = computed(() => {
+    const ready = parsedEntries.value?.length ?? 0;
+    const left = parsed.value.leftOut ?? 0;
+    return left > 0
+        ? leftOutSummary(ready, left)
+        : t('entries-import.preview-count', { count: ready }, ready);
+});
+
+/**
+ * A replace deletes what it is not sent, the left-out keys included: said before and in the
+ * question. `undefined` when nothing is left out or the mode deletes nothing.
+ */
+const leftOutDeletion = computed(() => {
+    const left = parsed.value.leftOut ?? 0;
+    return mode.value === 'replace' && left > 0
+        ? t('entries-import.left-out-deleted', { count: left }, left)
+        : undefined;
+});
 
 /**
  * The radio's two options, worded with the contract's own words.
@@ -157,15 +209,16 @@ const handleImport = () => {
      * The one confirmation, worded per mode: no `If-Match` guards the import, so this warning is
      * what tells the person a colleague's recent edits are overwritten.
      */
+    const question = t(
+        `entries-import.confirm-${mode.value}`,
+        {
+            app: app.value,
+            count: entries.length
+        },
+        entries.length
+    );
     const secondLook = useDialogStore().confirm({
-        message: t(
-            `entries-import.confirm-${mode.value}`,
-            {
-                app: app.value,
-                count: entries.length
-            },
-            entries.length
-        ),
+        message: leftOutDeletion.value ? `${question} ${leftOutDeletion.value}` : question,
         color: 'error'
     });
     return secondLook.then((accepted) => {
@@ -251,13 +304,10 @@ const handleImport = () => {
                 </div>
 
                 <p v-if="parsedEntries" class="text-sm text-success" data-test="import-preview">
-                    {{
-                        t(
-                            'entries-import.preview-count',
-                            { count: parsedEntries.length },
-                            parsedEntries.length
-                        )
-                    }}
+                    {{ previewText }}
+                    <span v-if="leftOutDeletion" class="block text-error">{{
+                        leftOutDeletion
+                    }}</span>
                 </p>
 
                 <slot name="error" />

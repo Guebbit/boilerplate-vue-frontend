@@ -84,6 +84,18 @@ confirmation first: a replace deletes every key not in the file, a merge overwri
 and either one loses a colleague's recent edits. The API still accepts an optional `If-Match` from
 other clients.
 
+**An import takes text only.** An empty text, or a value that is no text (a `null`, a number), is
+left out, and the preview counts them ("3 left out: no text"). A replace deletes the keys left out
+like any key the file lacks, and both the preview and the question say so. A value typed on the page
+may still be empty.
+
+**An export is one file per app** (`<tag>.<app>.json`), because an import writes one app and the same
+key in two apps is two unrelated strings. A language with no rows saves one `<tag>.json` holding `{}`.
+
+**A blank translation removes the text.** On the translations screen of a record, a blank field is
+sent as `null`. A tab opened on this visit and left all blank is not sent at all, so looking at a
+second language never blocks the save of the first.
+
 **One save per cell at a time.** On the dictionary board and on the entries page a cell never has two
 writes in flight (`useCellSaves`). A save asked while one travels waits, then runs with whatever the
 cell holds by then, so Enter followed by the blur is one request, and text typed while a save travels

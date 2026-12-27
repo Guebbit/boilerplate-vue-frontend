@@ -504,7 +504,19 @@ const {
 } = useBlockingError();
 
 /**
- * Downloads the whole language as nested JSON — every app, paged to completion.
+ * Saves rows as one nested JSON file.
+ *
+ * @param name - The file's name.
+ * @param entries - The rows it holds.
+ */
+const saveDictionary = (name: string, entries: LocaleEntry[]) => {
+    const json = JSON.stringify(expandEntries(entries), undefined, 4);
+    downloadBlob(new Blob([json], { type: 'application/json' }), name);
+};
+
+/**
+ * Downloads the whole language as nested JSON, paged to completion, one file per app: an import
+ * writes one app, and the same key in two apps is two unrelated strings. No rows: one `{}` file.
  *
  * Reads the entries collection rather than the messages route, which is `app`-only and invisible
  * for an inactive language; an export carries what is STORED.
@@ -516,13 +528,14 @@ const handleExport = () => {
     return localesStore
         .fetchAllEntries(tag.value)
         .then((allEntries) => {
-            const dictionary = expandEntries(allEntries ?? []);
-            downloadBlob(
-                new Blob([JSON.stringify(dictionary, undefined, 4)], {
-                    type: 'application/json'
-                }),
-                `${tag.value}.json`
-            );
+            const rows = allEntries ?? [];
+            const apps = new Set(rows.map(({ app }) => app));
+            if (apps.size === 0) saveDictionary(`${tag.value}.json`, []);
+            for (const app of apps)
+                saveDictionary(
+                    `${tag.value}.${app}.json`,
+                    rows.filter((row) => row.app === app)
+                );
         })
         .catch((error: unknown) => reportExportError(error));
 };
