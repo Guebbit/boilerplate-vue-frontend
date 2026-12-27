@@ -1,14 +1,13 @@
 <script setup lang="ts">
 /**
  * @module
- * The guest analytics-consent banner, pinned to the bottom edge: shown while the choice is
- * `unknown`, or after the footer's "privacy choices" link reopens it, and only when Umami or Faro
- * is configured. It names usage statistics always and crash reports and page speed when Faro is
- * configured, because one answer covers them all. Accept/Decline both persist
- * through `useAnalyticsConsentStore`, which the http layer's `onRequest` interceptor reads to
- * decide whether an anonymous request carries `Analytics-Consent`.
+ * The analytics-consent banner, pinned to the bottom edge, only when Umami or Faro is configured.
+ * It asks while the choice is `unknown` or after the footer's "privacy choices" link reopens it;
+ * else it may say that this browser still says yes while the account says no. It names usage
+ * statistics always and crash reports when Faro is configured: one answer covers them all.
+ * `useAnalyticsConsentStore` keeps the answer, which the http layer reads for `Analytics-Consent`.
  */
-import { onBeforeUnmount, ref, watch } from 'vue';
+import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { readFaroConfig } from '@/infrastructure/observability/config.ts';
 import {
@@ -23,14 +22,14 @@ import { useTouchFriendlySize } from '@/ui/composables/use-touch-friendly-size.t
 const { t } = useI18n();
 
 /**
- * The guest consent store — its `promptOpen` decides whether this banner shows at all. Read directly
- * rather than through `storeToRefs`: the template's own reactive access to a Pinia store's state
- * is enough, and this is the only property this component reads.
+ * The consent store — its `promptOpen` and `disagreementOpen` decide whether this banner shows, and
+ * what it says. Read directly rather than through `storeToRefs`: the template's own reactive access
+ * to a Pinia store's state is enough.
  */
 const consent = useAnalyticsConsentStore();
 
 /**
- * The two choices' size: a finger's 44 px on a phone, `small` with a mouse.
+ * The two buttons' size: a finger's 44 px on a phone, `small` with a mouse.
  */
 const buttonSize = useTouchFriendlySize();
 
@@ -68,6 +67,31 @@ watch(banner, (element) => {
 });
 
 onBeforeUnmount(releaseRoom);
+
+/**
+ * The box holding what the banner says.
+ */
+const text = ref<HTMLElement>();
+
+/**
+ * The line's id: the box that takes the focus points at it, so the sentence itself is read out.
+ */
+const lineId = useId();
+
+/**
+ * A press that turns the question into the line removes the pressed button. The focus goes to the
+ * line, which is then read out, instead of being lost to `<body>`. A banner that appears by itself
+ * takes none. Runs before the redraw, while the button still holds the focus.
+ */
+watch(
+    () => consent.promptOpen,
+    (asking) => {
+        if (asking || !consent.disagreementOpen) return;
+        if (!banner.value?.contains(document.activeElement)) return;
+        // eslint-disable-next-line @typescript-eslint/no-floating-promises -- nextTick only rejects if its callback throws, and this one cannot
+        void nextTick(() => text.value?.focus());
+    }
+);
 </script>
 
 <template>
@@ -78,7 +102,7 @@ onBeforeUnmount(releaseRoom);
         readable over whatever scrolls beneath.
     -->
     <div
-        v-if="isAnalyticsConsentEnabled() && consent.promptOpen"
+        v-if="isAnalyticsConsentEnabled() && (consent.promptOpen || consent.disagreementOpen)"
         ref="banner"
         class="consent-banner bg-surface elevation-8 fixed inset-x-0 bottom-0 z-banner"
     >
@@ -96,41 +120,74 @@ onBeforeUnmount(releaseRoom);
             <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
                 <!-- `tabindex`: a box that scrolls must scroll from the keyboard too (WCAG 2.1.1). -->
                 <div
+                    ref="text"
                     class="max-h-consent overflow-y-auto sm:flex-1"
                     role="group"
                     tabindex="0"
                     :aria-label="t('analytics-consent.banner-label')"
+                    :aria-describedby="consent.promptOpen ? undefined : lineId"
                     data-test="analytics-consent-text"
                 >
-                    {{ t('analytics-consent.message') }}
-                    <!-- Said whenever the banner shows: the yes also reaches the server, whose own
-                         statistics this page cannot see. -->
-                    {{ t('analytics-consent.usage') }}
-                    <!-- Crash reports and performance timing follow the same consent: said only when
-                         a receiver is configured, since otherwise there are none. -->
-                    <template v-if="readFaroConfig() !== undefined">
-                        {{ t('analytics-consent.crash-reports') }}
+                    <template v-if="consent.promptOpen">
+                        {{ t('analytics-consent.message') }}
+                        <!-- How far the answer reaches, said before it is given. -->
+                        <template v-if="consent.accountRead">
+                            {{ t('analytics-consent.account-scope') }}
+                        </template>
+                        <!-- Said whenever the banner asks: the yes also reaches the server, whose
+                             own statistics this page cannot see. -->
+                        {{ t('analytics-consent.usage') }}
+                        <!-- Crash reports and performance timing follow the same consent: said only
+                             when a receiver is configured, since otherwise there are none. -->
+                        <template v-if="readFaroConfig() !== undefined">
+                            {{ t('analytics-consent.crash-reports') }}
+                        </template>
                     </template>
+                    <span v-else :id="lineId">{{ t('analytics-consent.account-says-no') }}</span>
                 </div>
                 <!-- Both choices share one look and one width: a refusal that is visibly weaker than
-                     the agreement is not a freely given consent (CNIL, EDPB cookie-banner taskforce). -->
-                <div class="grid shrink-0 grid-cols-2 gap-2">
-                    <v-btn
-                        variant="tonal"
-                        :size="buttonSize"
-                        data-test="analytics-consent-decline"
-                        @click="consent.deny()"
-                    >
-                        {{ t('analytics-consent.button-decline') }}
-                    </v-btn>
-                    <v-btn
-                        variant="tonal"
-                        :size="buttonSize"
-                        data-test="analytics-consent-accept"
-                        @click="consent.grant()"
-                    >
-                        {{ t('analytics-consent.button-accept') }}
-                    </v-btn>
+                     the agreement is not a freely given consent (CNIL, EDPB cookie-banner taskforce).
+                     The line's longer labels would be cut side by side on a phone: stacked there. -->
+                <div
+                    class="grid shrink-0 gap-2"
+                    :class="consent.promptOpen ? 'grid-cols-2' : 'sm:grid-cols-2'"
+                >
+                    <template v-if="consent.promptOpen">
+                        <v-btn
+                            variant="tonal"
+                            :size="buttonSize"
+                            data-test="analytics-consent-decline"
+                            @click="consent.deny()"
+                        >
+                            {{ t('analytics-consent.button-decline') }}
+                        </v-btn>
+                        <v-btn
+                            variant="tonal"
+                            :size="buttonSize"
+                            data-test="analytics-consent-accept"
+                            @click="consent.grant()"
+                        >
+                            {{ t('analytics-consent.button-accept') }}
+                        </v-btn>
+                    </template>
+                    <template v-else>
+                        <v-btn
+                            variant="tonal"
+                            :size="buttonSize"
+                            data-test="analytics-consent-deny-browser"
+                            @click="consent.denyBrowserToo()"
+                        >
+                            {{ t('analytics-consent.button-deny-browser') }}
+                        </v-btn>
+                        <v-btn
+                            variant="tonal"
+                            :size="buttonSize"
+                            data-test="analytics-consent-leave-browser"
+                            @click="consent.keepBrowserYes()"
+                        >
+                            {{ t('analytics-consent.button-leave-browser') }}
+                        </v-btn>
+                    </template>
                 </div>
             </div>
         </v-alert>
