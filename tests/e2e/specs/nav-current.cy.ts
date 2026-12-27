@@ -25,6 +25,10 @@ const eachEntryIsTheOnlyCurrent = () => {
                 .should('have.length', 1)
                 .and('have.attr', 'href', href);
         });
+    // A page the bar does not list has no current entry: Home marked on every page shows here.
+    cy.visit('/en/privacy');
+    cy.get(NAV_LINKS).should('have.length.at.least', 1);
+    cy.get(`${NAV_LINKS}[aria-current="page"]`).should('not.exist');
 };
 
 describe('navigation: the current page', () => {

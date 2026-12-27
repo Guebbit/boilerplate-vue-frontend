@@ -1,13 +1,14 @@
 /**
  * @module
  * Cypress end-to-end spec driving the real app: the note module's whole loop. The admin key
- * writes a note, publishes it, and a stranger reads it. The backend's demo scenario seeds the
- * key's identity four notes (a published, a draft, an archived and a welcome one), so the list
- * starts with something in it.
+ * writes a note, publishes it, corrects it, takes it back and deletes it, and a stranger reads it
+ * between the steps. The backend's demo scenario seeds the key's identity four notes (a published,
+ * a draft, an archived and a welcome one), so the list starts with something in it.
  */
 
 import { applyViewport } from '../../../../../tests/support/e2e/apply-viewport';
 import { pollForImageSource, UPLOAD_PATH } from '../../../../../tests/support/e2e/images';
+import { switchStatisticsOn } from '../../../../../tests/support/e2e/statistics';
 import { unique } from '../../../../../tests/support/e2e/unique';
 
 /**
@@ -78,19 +79,32 @@ describe('Note', () => {
     });
 
     describe('Write, publish, read', { tags: '@smoke' }, () => {
-        it('creates a draft, publishes it, and lets a stranger read it', () => {
+        it('takes a note from the menu to a reader, through a correction and a withdrawal', () => {
             const title = `e2e-note-${unique()}`;
+            const first = 'Written through the real form.';
+            const corrected = 'Corrected after it went out.';
+            const row = () => cy.contains('[data-test=list-row]', title);
 
+            cy.step('the way in: the menu, then "New note"');
             cy.loginAs('admin');
-            cy.visit('/en/notes/create');
+            cy.navigateViaMenu('admin', '/en/notes');
+            cy.get('[data-test=note-create]').click();
+
+            cy.step('writes a draft');
             cy.get('[data-test=note-title] input').type(title);
-            cy.get('[data-test=note-body] textarea').type('Written through the real form.');
+            cy.get('[data-test=note-body] textarea').type(first);
             cy.get('form button[type=submit]').click();
-
-            // The new note opens as a draft, and publishing is one click away.
-            cy.get('#note-target').should('exist');
+            cy.get('#note-target').should('contain.text', title).and('contain.text', first);
             cy.get('[data-test=note-target-status]').should('contain.text', 'Draft');
+            cy.get('[data-test=note-publication]').should('contain.text', 'Never published');
 
+            cy.step('finds it again on the list');
+            cy.contains('a', 'Back to notes').click();
+            row().should('contain.text', 'Draft');
+            row().find('[data-test=row-view]').click();
+            cy.get('#note-target').should('contain.text', title).and('contain.text', first);
+
+            cy.step('publishes it');
             // Two quick presses move the note once: the second would only meet a 409 for a move that worked.
             cy.intercept({ method: 'POST', url: '**/notes/*/publish' }, (request) => {
                 request.on('response', (response) => {
@@ -102,29 +116,75 @@ describe('Note', () => {
             cy.get('[data-test=note-target-status]').should('contain.text', 'Published');
             cy.get('@publish.all').should('have.length', 1);
             cy.get('[data-test=note-target-status-error]').should('not.exist');
+            cy.get('[data-test=note-open-public]').click();
+            cy.get('[data-test=note-published-body]').should('contain.text', first);
 
-            cy.location('pathname').then((pathname) => {
-                const id = pathname.split('/').at(-1);
-
-                // The author opens the public page from the note's own page.
-                cy.get('[data-test=note-open-public]').click();
-                cy.get('[data-test=note-published-body]').should('exist');
-
-                // A stranger: the session is gone, and the public page still answers.
+            cy.location('pathname').then((publicPage) => {
+                cy.step('a stranger reads it');
+                // The session is gone, and the public page still answers.
                 cy.logout();
-                cy.visit(`/en/notes/published/${id}`);
-                cy.get('[data-test=note-published-body]').should(
-                    'contain.text',
-                    'Written through the real form.'
-                );
+                cy.visit(publicPage);
+                cy.get('#note-published-page')
+                    .should('contain.text', title)
+                    .and('contain.text', first)
+                    .and('contain.text', 'Published on');
+                cy.get('[data-test=note-go-to-edit], [data-test=note-delete]').should('not.exist');
+                cy.get('[data-test=user-menu]').should('not.exist');
 
-                // The author withdraws it: the list keeps the first publish, and says it is gone.
-                cy.loginAs('admin');
-                cy.visit(`/en/notes/${id}`);
+                cy.step('the author corrects it');
+                cy.loginAsFast('admin');
+                cy.navigateViaMenu('admin', '/en/notes');
+                row().find('[data-test=row-edit]').click();
+                cy.get('[data-test=note-body] textarea').should('have.value', first);
+                cy.get('[data-test=note-body] textarea').clear();
+                cy.get('[data-test=note-body] textarea').type(corrected);
+                cy.get('[data-test=note-submit]').click();
+                cy.contains('Note updated').should('exist');
+                cy.navigateViaMenu('admin', '/en/notes');
+                row().should('contain.text', 'Published');
+
+                cy.step('the stranger reads the correction');
+                cy.logout();
+                cy.visit(publicPage);
+                cy.get('[data-test=note-published-body]')
+                    .should('contain.text', corrected)
+                    .and('not.contain.text', first);
+
+                cy.step('the author takes it back: the first publish stays on record');
+                cy.loginAsFast('admin');
+                cy.navigateViaMenu('admin', '/en/notes');
+                row().find('[data-test=row-view]').click();
                 cy.get('[data-test=note-move-archive]').click();
                 cy.get('[data-test=note-target-status]').should('contain.text', 'Archived');
                 cy.get('[data-test=note-publication]').should('contain.text', 'Withdrawn');
+
+                cy.step('the stranger is told there is no such page');
+                cy.logout();
+                cy.visit(publicPage);
+                cy.get('#error-page').should('contain.text', 'Page not found');
+                cy.get('body').should('not.contain.text', title);
             });
+
+            cy.step('the author thinks twice, then deletes it');
+            cy.loginAsFast('admin');
+            cy.navigateViaMenu('admin', '/en/notes');
+            row().find('[data-test=row-delete]').click();
+            cy.trackNetwork();
+            cy.get('[data-test=app-dialog-cancel]').click();
+            cy.get('[data-test=app-dialog-message]').should('not.exist');
+            // Once any request the press sent is over, the note is still there.
+            cy.settleNetwork();
+            row().should('exist');
+
+            row().find('[data-test=row-delete]').click();
+            cy.get('[data-test=app-dialog-confirm]').click();
+            cy.contains('Note deleted').should('exist');
+            cy.throughFreshPage(() => {
+                cy.reload();
+            });
+            // The table has its other rows: an empty one would not prove this note gone.
+            cy.get('[data-test=list-row]').should('have.length.at.least', 1);
+            row().should('not.exist');
         });
 
         it('keeps a draft away from the public page', () => {
@@ -229,16 +289,16 @@ describe('Note', () => {
     });
 
     describe('A refused page, with the consent banner up', () => {
-        it('keeps its notice off both choices', function () {
+        beforeEach(() => {
+            switchStatisticsOn();
+        });
+
+        it('keeps its notice off both choices', () => {
             applyViewport('phone');
             // A first-time visitor: the global hook answers the banner, this case does not.
             cy.clearCookies();
             cy.visit('/en/notes');
             refusalNotice().should('be.visible');
-            cy.get('body').then(($body) => {
-                // A build without Umami asks nothing, so there is no choice to lie on.
-                if ($body.find('[data-test=analytics-consent-banner]').length === 0) this.skip();
-            });
 
             refusalNotice().should(($notice) => {
                 const choices = Cypress.$(
@@ -252,15 +312,13 @@ describe('Note', () => {
             });
         });
 
-        it('opens the language menu over its raised notice', function () {
+        it('opens the language menu over its raised notice', () => {
             applyViewport('desktop');
             cy.clearCookies();
             cy.visit('/en/notes');
             refusalNotice().should('be.visible');
-            cy.get('body').then(($body) => {
-                // A build without Umami shows no banner, so the notice is never raised.
-                if ($body.find('[data-test=analytics-consent-banner]').length === 0) this.skip();
-            });
+            // The banner is what raises the notice: without it the click below proves nothing.
+            cy.get('[data-test=analytics-consent-banner]').should('be.visible');
 
             cy.get('[data-test=language-switcher]').click();
             // No `force`: a notice lying on the entry fails the click.
@@ -268,14 +326,12 @@ describe('Note', () => {
             cy.location('pathname').should('match', /^\/it\//);
         });
 
-        it('keeps the focus scroll clear of its raised notice', function () {
+        it('keeps the focus scroll clear of its raised notice', () => {
             applyViewport('phone');
             cy.clearCookies();
             cy.visit('/en/notes');
             refusalNotice().should('be.visible');
-            cy.get('body').then(($body) => {
-                if ($body.find('[data-test=analytics-consent-banner]').length === 0) this.skip();
-            });
+            cy.get('[data-test=analytics-consent-banner]').should('be.visible');
 
             // Retried: the room follows the notice's measured height.
             refusalNotice().should(($notice) => {
@@ -313,6 +369,8 @@ describe('Note', () => {
                 cy.get('[data-test=note-target-status]').should('contain.text', 'Published');
                 cy.visit(`/en/notes/published/${id}`);
                 pollForImageSource(COVER, UPLOAD_PATH).should('match', UPLOAD_PATH);
+                // The address says nothing of a picture that never arrived.
+                cy.get(COVER).its('0.naturalWidth').should('be.greaterThan', 0);
             });
         });
 
@@ -343,7 +401,10 @@ describe('Note', () => {
                 cy.get('[data-test=note-title] input').clear();
                 cy.get('[data-test=note-title] input').type(`e2e-mine-${unique()}`);
                 cy.get('[data-test=note-submit]').click();
-                cy.get('[data-test=note-edit-form-error]').should('not.be.empty');
+                cy.get('[data-test=note-edit-form-error]').should(
+                    'contain.text',
+                    'your unsaved changes will be replaced'
+                );
                 cy.get('[data-test=note-reload-latest]').click();
                 cy.get('[data-test=note-title] input').should('have.value', other);
                 cy.get('[data-test=note-reload-latest]').should('not.exist');

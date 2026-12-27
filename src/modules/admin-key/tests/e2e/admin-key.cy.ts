@@ -34,7 +34,8 @@ describe('Admin key', () => {
     it('refuses a wrong key on the key screen, and keeps nothing', () => {
         cy.visit('/en/login');
         cy.get('[data-test=admin-key-input] input').type('not-the-key');
-        cy.get('form').submit();
+        // The button itself: submitting the form would not notice it gone or disabled.
+        cy.get('form button[type=submit]').click();
 
         cy.get('[data-test=admin-key-error]').should('contain.text', 'That key is not right');
         cy.get('[data-test=admin-key-input] input').should('have.value', 'not-the-key');
@@ -53,7 +54,8 @@ describe('Admin key', () => {
         cy.adminKeyOf('admin').then((key) =>
             cy.get('[data-test=admin-key-input] input').type(key, { log: false })
         );
-        cy.get('form').submit();
+        // Enter, the other way a person sends this form.
+        cy.get('[data-test=admin-key-input] input').type('{enter}');
 
         cy.url().should('include', '/en/notes');
         cy.get('#notes-list-page').should('exist');

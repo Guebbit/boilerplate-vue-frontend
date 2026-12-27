@@ -130,10 +130,12 @@ const router = useRouter();
  * page. Same pages the modules and the shell declare, the names computed the same way; a page whose
  * module this build does not ship is left out.
  */
-const legalLinks = STATIC_PAGES.flatMap((page) => {
-    const location = linkIfRouted(router, staticPageRouteName(page));
-    return location ? [{ page, to: routerLinkI18n(location) }] : [];
-});
+const legalLinks = computed(() =>
+    STATIC_PAGES.flatMap((page) => {
+        const location = linkIfRouted(router, staticPageRouteName(page));
+        return location ? [{ page, to: routerLinkI18n(location) }] : [];
+    })
+);
 
 /**
  * Loading keys the full-page overlay answers to — the one thing allowed to block the whole

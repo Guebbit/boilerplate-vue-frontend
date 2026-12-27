@@ -9,6 +9,9 @@ import { actionTable } from '../../../../../tests/support/e2e/action-table';
 /** The seeded published note, the same pinned id the a11y sweep edits. */
 const PUBLISHED = '65e1a0000000000000000e01';
 
+/** That note's row, by its title: "some row is listed" would be true of any other one. */
+const PUBLISHED_ROW = '[data-test=list-row]:contains("Training a puppy to sit")';
+
 actionTable('note', [
     {
         name: 'a failed create keeps the form and its typed values, and a retry succeeds',
@@ -53,14 +56,14 @@ actionTable('note', [
         persona: 'admin',
         route: '/en/notes',
         trigger: () => {
-            cy.get('[data-test=row-delete]').first().click();
+            cy.get(`${PUBLISHED_ROW} [data-test=row-delete]`).click();
             cy.get('[data-test=app-dialog-confirm]').click();
         },
         intercept: { method: 'DELETE', url: '**/notes/*', operation: '/notes/{id}' },
         kind: 'row',
         alert: 'notes-list-row-action-error',
         message: 'The delete failed',
-        listed: '[data-test=list-row]'
+        listed: PUBLISHED_ROW
     },
     {
         name: 'a failed delete from the detail page keeps the note and its button, and a retry succeeds',

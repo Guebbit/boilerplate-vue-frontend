@@ -31,7 +31,7 @@ describe('Site · the operator', () => {
         cy.restore();
     });
 
-    it('names the operator in the footer, with the VAT number when it has one', () => {
+    it('names the operator in the footer', () => {
         operatorFromConfig().then((operator) => {
             cy.visit('/en');
 

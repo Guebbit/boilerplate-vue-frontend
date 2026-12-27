@@ -3,12 +3,13 @@
  * The analytics consent banner, end to end: Umami's tag must not load before a yes, a decline
  * must keep it out, and the footer's "Privacy choices" link must let the visitor change their mind.
  *
- * Only meaningful in a build where Umami is configured — otherwise the banner is never shown and
- * every test here skips itself.
+ * The spec switches statistics on itself (`switchStatisticsOn`), so it runs on every build, one
+ * with no Umami configured included.
  */
 
 import { VIEWPORTS } from '../../../scripts/e2e/viewports';
 import { applyViewport } from '../../support/e2e/apply-viewport';
+import { switchStatisticsOn } from '../../support/e2e/statistics';
 
 /** The banner's two choices. */
 const CHOICES = '[data-test=analytics-consent-decline], [data-test=analytics-consent-accept]';
@@ -24,16 +25,14 @@ const bannerTop = () =>
 const TRACKER = 'script[data-website-id]';
 
 describe('Analytics consent', () => {
-    beforeEach(function () {
+    beforeEach(() => {
         // The global hook answers "denied" for every spec; this one starts as a first-time visitor.
         cy.clearCookies();
         // An earlier spec's sign-in may have put its cookie answer on the account: no banner then.
         cy.restore();
+        switchStatisticsOn();
         cy.visit('/en');
         cy.get('#home-page').should('exist');
-        cy.get('body').then(($body) => {
-            if ($body.find('[data-test=analytics-consent-banner]').length === 0) this.skip();
-        });
     });
 
     it('asks first and loads no tracker before an answer', () => {
@@ -133,7 +132,11 @@ describe('Analytics consent', () => {
 
     it('keeps the tracker out after Decline, across a reload', () => {
         cy.get('[data-test=analytics-consent-decline]').click();
-        cy.reload();
+        // Waited for: both checks below are absences, true at once of a page not drawn yet.
+        cy.throughFreshPage(() => {
+            cy.reload();
+        });
+        cy.get('#home-page').should('exist');
 
         cy.get('[data-test=analytics-consent-banner]').should('not.exist');
         cy.get(TRACKER).should('not.exist');
@@ -148,7 +151,10 @@ describe('Analytics consent', () => {
         cy.window().then((win) => {
             expect(win.localStorage.getItem('umami.disabled')).to.equal('1');
         });
-        cy.reload();
+        cy.throughFreshPage(() => {
+            cy.reload();
+        });
+        cy.get('#home-page').should('exist');
         cy.get(TRACKER).should('not.exist');
     });
 });

@@ -151,6 +151,12 @@ describe('keyboard', () => {
          * declined below, so which row it opens on never matters.
          */
         cy.visit('/en/notes');
+        // The button's name carries the note's title: the note the question is about. `static`: a
+        // queried alias would be read again at the end, off whatever row is first by then.
+        cy.get('[data-test=row-delete]')
+            .first()
+            .invoke('attr', 'aria-label')
+            .as('asked', { type: 'static' });
         cy.get('[data-test=row-delete]').first().click();
         cy.get('[data-test=app-dialog-message]').should('be.visible');
 
@@ -163,9 +169,13 @@ describe('keyboard', () => {
             cy.focused().closest('.v-overlay--active').should('exist');
         }
 
+        cy.trackNetwork();
         cy.realPress('Escape');
         cy.get('[data-test=app-dialog-message]').should('not.exist');
-        // Declined, not confirmed: the user is still on the list.
-        cy.get('[data-test=row-delete]').should('exist');
+        // Declined, not confirmed: once any request the press sent is over, that note is still there.
+        cy.settleNetwork();
+        cy.get<string>('@asked').then((asked) => {
+            cy.get(`[data-test=row-delete][aria-label="${asked}"]`).should('exist');
+        });
     });
 });
