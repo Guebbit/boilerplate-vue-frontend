@@ -109,7 +109,8 @@
         "internal-server-error": "Something went wrong on our side. Please try again.",
         "network": "Could not reach the server. Check your connection and try again.",
         "unknown": "Something went wrong. Please try again.",
-        "unanswered-write": "We got no answer, so we do not know if this was done. Check before you repeat it."
+        "unanswered-write": "We got no answer, so we do not know if this was done. Check before you repeat it.",
+        "page-left": "You left the page before confirming it was you. The step that needed it was not done."
     },
     "static-pages": {
         "related": "Related pages",

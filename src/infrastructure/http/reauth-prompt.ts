@@ -26,8 +26,8 @@ interface PendingStepUp {
      */
     resolve: () => void;
     /**
-     * Settles the caller's promise with the reason the prompt did NOT end in a fresh session —
-     * the visitor closed it, or the tab navigated away.
+     * Settles the caller's promise with the reason the prompt did NOT end in a fresh session: the
+     * visitor closed it, moved to another page, or stopped being the viewer.
      */
     reject: (reason: unknown) => void;
 }
@@ -76,8 +76,8 @@ export const useReauthPromptStore = defineStore('reauth-prompt', () => {
     };
 
     /**
-     * Answers the live prompt with failure — the visitor closed it without re-proving their
-     * password.
+     * Answers the live prompt with failure: no password was re-proved. Called by the dialog when
+     * the visitor closes it, and by the router on a change of page.
      *
      * @param reason - Forwarded to the interceptor's rejection; never shown to the visitor
      *  directly.

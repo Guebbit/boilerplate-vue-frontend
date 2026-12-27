@@ -85,16 +85,42 @@ export const hasAskerLeft = (config?: AxiosRequestConfigWithRetry): boolean =>
     config?._askedBy !== undefined && config._askedBy !== useSessionStore().viewer?.id;
 
 /**
- * Request interceptor: injects the bearer token (when the session has one), the active language, and
- * the guest's own analytics-consent choice.
+ * Which page a path is, without its language: `/en/users/1` is `users/1`. A change of language
+ * alone is not a change of page. Query and hash are not part of a path.
  *
- * Guest-only for a yes, on purpose: a signed-in caller's consent is the backend's own stored
- * `analyticsConsent` field, which wins over the header (`callerContextOf`), so forwarding a stale
- * guest yes here could re-grant tracking to a visitor who denied it in their profile after logging
- * in. A no is sent signed in too: it can only stop capture, never start it.
+ * @param path - A route path, locale segment first.
+ */
+export const pageOf = (path: string): string => path.split('/').slice(2).join('/');
+
+/**
+ * How many times the person has moved to another page. A count, not the address: leaving a page and
+ * coming back is still having left it, and a Back that is refused moves the address, not the page.
+ */
+let pageVisit = 0;
+
+/**
+ * Records a confirmed move to another page. The router calls it: this tier has none.
+ */
+export const countPageChange = (): void => {
+    pageVisit += 1;
+};
+
+/**
+ * Whether the person has moved to another page since a request was first sent.
  *
- * It also stamps the viewer id the request is first sent for (`_askedBy`), so a late answer can
- * tell whether that person is still here ({@link hasAskerLeft}).
+ * @param config - The failed request's config.
+ */
+export const hasPageChanged = (config: AxiosRequestConfigWithRetry): boolean =>
+    config._askedFrom !== undefined && config._askedFrom !== pageVisit;
+
+/**
+ * Request interceptor: adds the bearer token (when there is a session), the language and the
+ * analytics choice, and stamps the asker and the page visit for late answers
+ * ({@link hasAskerLeft}, {@link hasPageChanged}).
+ *
+ * A yes is a guest's only: a signed-in caller's consent is the backend's stored `analyticsConsent`,
+ * which wins over the header (`callerContextOf`), so a stale guest yes could re-grant tracking
+ * after a denial in the profile. A no is sent signed in too: it can only stop capture.
  *
  * @param config - Outgoing request config.
  * @returns The same config with `Authorization`, `Accept-Language` and (when the visitor has
@@ -102,11 +128,12 @@ export const hasAskerLeft = (config?: AxiosRequestConfigWithRetry): boolean =>
  */
 export const onRequest = (
     config: InternalAxiosRequestConfig<AxiosRequestData> &
-        Pick<AxiosRequestConfigWithRetry, '_askedBy'>
+        Pick<AxiosRequestConfigWithRetry, '_askedBy' | '_askedFrom'>
 ) => {
     const { hasSession } = storeToRefs(useSessionStore());
-    // `??=`: a replay keeps the first sender.
+    // `??=`: a replay keeps the first sender and page.
     config._askedBy ??= useSessionStore().viewer?.id;
+    config._askedFrom ??= pageVisit;
     // No credential module: no header, a guest everywhere.
     sessionCredential()?.authorize(config.headers);
     config.headers['Accept-Language'] = getCurrentLocale();

@@ -705,3 +705,53 @@ describe('scrolling to a fragment', () => {
         return expect(result).resolves.toMatchObject({ el: '#offset-item', top: 0 });
     });
 });
+
+/**
+ * A password question asked on a notes page, still unanswered.
+ *
+ * @returns the router standing on that page, the prompt's store and the question's own promise.
+ */
+const askOnNotes = () =>
+    loadRouter().then((router) =>
+        Promise.all([
+            router.push('/en/notes'),
+            import('@/infrastructure/http/reauth-prompt.ts')
+        ]).then(([, { useReauthPromptStore }]) => {
+            const prompt = useReauthPromptStore();
+            return { router, prompt, question: { answered: prompt.requestStepUp() } };
+        })
+    );
+
+/**
+ * The question belongs to the page that asked: moving to another page closes it (the step-up
+ * interceptor then says the step was not done), another language or filter does not.
+ */
+describe('an open password question', () => {
+    it('is closed by a change of page', () =>
+        askOnNotes().then(({ router, prompt, question }) => {
+            const outcome = question.answered.then(
+                () => 'answered',
+                (error: Error) => error.message
+            );
+            return router
+                .push('/en')
+                .then(() => outcome)
+                .then((ended) => {
+                    expect(ended).toBe('REAUTH_PAGE_CHANGED');
+                    expect(prompt.isOpen).toBe(false);
+                });
+        }));
+
+    it.each([
+        ['language', '/it/notes'],
+        ['filters', '/en/notes?page=2'],
+        ['anchor', '/en/notes#top']
+    ])('stays when only the %s changes', (_what, address) =>
+        askOnNotes().then(({ router, prompt }) =>
+            router.push(address).then(() => {
+                expect(router.currentRoute.value.fullPath).toBe(address);
+                expect(prompt.isOpen).toBe(true);
+            })
+        )
+    );
+});

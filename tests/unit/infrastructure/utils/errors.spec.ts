@@ -38,6 +38,18 @@ describe('notifyErrorMessages', () => {
         vi.clearAllMocks();
     });
 
+    /** `step-up.ts` has already told it: a second toast, or a report, would be noise. */
+    it('says and reports nothing for a step dropped because its page was left', () => {
+        const addMessage = vi.fn();
+        notifyErrorMessages(addMessage, {
+            status: 401,
+            pageLeft: true,
+            errors: [{ message: 'x' }]
+        });
+        expect(addMessage).not.toHaveBeenCalled();
+        expect(captureExceptionMock).not.toHaveBeenCalled();
+    });
+
     it('shows the error message when it is a string', () => {
         const addMessage = vi.fn();
         notifyErrorMessages(addMessage, 'email already registered');

@@ -246,8 +246,18 @@ export const rethrowUnlessAbsent = (error: unknown, ...statuses: number[]): void
 };
 
 /**
- * Shows a best-effort message to the user and always reports the real
- * error to the observability logger (Faro), stack included when available.
+ * Whether a rejection is a step dropped because its page was left: `step-up.ts` has already told
+ * the person, so a second message or a report would be noise.
+ *
+ * @param error - Unknown rejected value, normally the envelope from `onResponseReject`.
+ * @returns `true` when the rejection carries the `pageLeft` mark.
+ */
+export const isDroppedStep = (error: unknown): boolean =>
+    typeof error === 'object' && error !== null && 'pageLeft' in error;
+
+/**
+ * Shows a best-effort message to the user and reports the real error to the observability logger
+ * (Faro), stack included when available. A dropped step ({@link isDroppedStep}) does neither.
  *
  * @param addMessage - Sink for the user-facing message, typically a feedback
  *  store action or a toast helper. Its return value is ignored.
@@ -257,6 +267,7 @@ export const notifyErrorMessages = (
     addMessage: (message: string) => unknown,
     error: unknown
 ): void => {
+    if (isDroppedStep(error)) return;
     addMessage(getErrorMessage(error));
     useObservabilityStore().captureException(error);
 };

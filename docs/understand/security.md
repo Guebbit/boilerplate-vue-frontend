@@ -105,6 +105,8 @@ already opened with the key: the cure for that copy is to revoke the key.
 
 ## Interceptor error handling
 
+A `401 REAUTH_REQUIRED` opens the step-up prompt and, once answered, sends the request again. The question belongs to the page that asked. If the person has moved to another page since the request was sent, even to come back, none opens (an open one closes) and nothing is sent again: one toast says the step was not done. Another language, filter or anchor is the same page, and so is a page whose leaving was refused.
+
 A failure that asks for no step-up goes to the credential's `onUnauthorized` (see above), whatever its status. A `403` is shown as a "forbidden" message, never as a server error. On a tier with accounts, after a `403` the credential re-reads `GET /account` (single flight, sent passive) and the store bumps `abilitiesSignal`, so a role taken away shows without a reload. A `5xx` is reported through `captureException()` and shown where the call site chose to show it (a toast or an in-place alert).
 
 ## Security properties provided

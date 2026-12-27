@@ -50,6 +50,27 @@ describe('useBlockingError — report()', () => {
     });
 });
 
+/** `step-up.ts` has already told it, as a toast: showing it here would say it twice. */
+describe('useBlockingError — a step dropped because its page was left', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia());
+    });
+
+    it('shows, toasts and reports nothing, even once the page is gone', () => {
+        const session = useSessionStore();
+        session.setViewer({ id: 'u-1', email: 'a@x.test' });
+        const scope = effectScope();
+        const { message, report } = scope.run(() => useBlockingError('It could not be deleted.'))!;
+
+        scope.stop();
+        report({ status: 401, pageLeft: true, errors: [{ message: 'x' }] }, 'Fixed words.');
+
+        expect(message.value).toBeUndefined();
+        expect(useNotificationsStore().messages).toEqual([]);
+        expect(captureExceptionMock).not.toHaveBeenCalled();
+    });
+});
+
 describe('useBlockingError — warn()', () => {
     it('sets the message from the given text', () => {
         const { message, warn } = useBlockingError();

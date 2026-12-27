@@ -1,17 +1,45 @@
 /**
  * @module
- * Everything a form fronting the backend's `humanChallengeGate` needs — a `.vue` file calls this
- * rather than `@api` (`no-restricted-imports`). `withAntibotToken` attaches a solved token to a request's headers, and
- * `isAntibotVerificationFailed` detects the 403 that means "show the widget and let the visitor
- * retry the same submit." See the paired backend's
- * `<paired-backend>/src/infrastructure/http/middlewares/human-challenge.ts`.
+ * What a form behind the backend's `humanChallengeGate` needs; a `.vue` file calls this, not
+ * `@api` (`no-restricted-imports`): `useAntibotToken` holds and spends the solved token,
+ * `withAntibotToken` puts it on a request, `isAntibotVerificationFailed` reads the 403 that means
+ * "show the widget and retry".
+ * Server: `<paired-backend>/src/infrastructure/http/middlewares/human-challenge.ts`.
  */
+import { ref } from 'vue';
 import type { AxiosRequestConfig } from 'axios';
 import { getFirstApiError } from './envelope.ts';
 import { ERROR_CODES } from '@api/error-codes';
 
 /** The header `humanChallengeGate` reads off every gated request. */
 const ANTIBOT_TOKEN_HEADER = 'antibot-challenge-token';
+
+/**
+ * One form's solved check. The server uses a token up before it looks at anything else, so the try
+ * that carried one spends it, whether it succeeded or not, and the box must be ticked again.
+ *
+ * @returns
+ *  - `token`: set it from `HumanCheck`'s `solved`.
+ *  - `resetSignal`: pass it to the box; a raise empties it.
+ *  - `spendToken`: runs one try with the solved token, then forgets it and raises the number.
+ */
+export const useAntibotToken = () => {
+    const token = ref<string>();
+
+    const resetSignal = ref(0);
+
+    const spendToken = <T>(attempt: (sent: string | undefined) => Promise<T>): Promise<T> => {
+        const sent = token.value;
+        return attempt(sent).finally(() => {
+            // A try with no check spends none: the box was never ticked.
+            if (!sent) return;
+            token.value = undefined;
+            resetSignal.value += 1;
+        });
+    };
+
+    return { token, resetSignal, spendToken };
+};
 
 /**
  * Merges a solved `HumanCheck` token into a request's headers, alongside whatever the caller
