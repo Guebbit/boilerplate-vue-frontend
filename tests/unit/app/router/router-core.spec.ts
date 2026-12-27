@@ -378,6 +378,30 @@ describe('a whole key in the address', () => {
         )
     );
 
+    it.each([
+        ['the separators', `sk%5Fa1b2c3d4%5F${SECRET}`, 'sk_a1b2c3d4'],
+        ['the prefix', `%73%6B_a1b2c3d4_${SECRET}`, 'sk_a1b2c3d4'],
+        ['the secret', `pat_a1b2c3d4_%61${SECRET.slice(1)}`, 'pat_a1b2c3d4']
+    ])('is cut from a path that percent-encodes %s', (_what, written, kept) =>
+        loadRouter().then((router) =>
+            router.push(`/en/notes/published/${written}`).then(() => {
+                expect(router.currentRoute.value.fullPath).toBe(`/en/notes/published/${kept}`);
+                expect(history.state).toMatchObject({ current: `/en/notes/published/${kept}` });
+            })
+        )
+    );
+
+    it.each([
+        ['an encoded `_`', '/en/notes/published/a%5Fb'],
+        ['an encoded `/`', '/en/notes/published/a%2Fb']
+    ])('leaves a keyless path as it was written: %s', (_what, written) =>
+        loadRouter().then((router) =>
+            router.push(written).then(() => {
+                expect(router.currentRoute.value.fullPath).toBe(written);
+            })
+        )
+    );
+
     it('is gone before the access check, which copies the address into the sign-in link', () =>
         loadRouter().then((router) => {
             enforceRouteAccess.mockClear();

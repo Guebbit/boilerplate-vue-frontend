@@ -217,6 +217,16 @@ jobs:
                     http://localhost:8080/en/notes/42)
                   test "$status" = '200'
 
+                  echo 'a visit leaves no address in the container log:'
+                  curl --fail --silent --output /dev/null -H 'X-Forwarded-For: 203.0.113.7' \
+                    http://localhost:8080/en/notes/42
+                  # nginx writes the line once it has answered; a moment for it to reach the log.
+                  sleep 1
+                  # To a file first: a `docker logs` that fails, or an empty log, must not read as clean.
+                  docker logs frontend-smoke > /tmp/smoke.log 2>&1
+                  test -s /tmp/smoke.log
+                  if grep -qF '203.0.113.7' /tmp/smoke.log; then exit 1; fi
+
                   echo 'indexing is off by default: noindex on every kind of response, crawling allowed:'
                   for path in / /assets/does-not-exist.js /robots.txt /config.js; do
                     curl --silent --include "http://localhost:8080$path" \
