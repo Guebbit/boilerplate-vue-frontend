@@ -4,12 +4,13 @@
  * AT5 · Audit page filters. One known action is written (an admin edits a user), then each
  * filter on the audit page is held to it: action and actor narrow to rows that carry them,
  * outcome splits success from failure, an API key that made nothing empties the page (the key's own
- * rows are read in `in7-a-key-has-limits`), a `since` in the future empties it too, so does an
- * `until` in the past, and reset brings the trail back. Every assertion reads the row's own cells,
+ * rows are read in `in7-a-key-has-limits`), a `since` of yesterday keeps the known row, a `since`
+ * in the future empties the page, so does an `until` in the past, and reset brings the trail back. Every assertion reads the row's own cells,
  * since the page has no other handle. A whole key typed, pasted or linked into the key box leaves
  * only its public name in the address.
  */
 
+import { datetimeLocalIn } from '../../../support/e2e/integrator';
 import { auditHas } from '../../../support/e2e/steps';
 
 /** The slice of a user this story reads. */
@@ -21,6 +22,15 @@ interface UserLike {
 const search = (): void => {
     cy.get('[data-test=search-submit]').click();
     cy.settleNetwork();
+};
+
+/** One day, in milliseconds. */
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** No row, and no alert: a search that failed shows no row either. */
+const nothingFound = (): void => {
+    cy.get('[data-test=list-row]').should('not.exist');
+    cy.get('#audit-log-page [role=alert]').should('not.exist');
 };
 
 /** A key's public name, and a whole key under it: the shape the page cuts, not a minted secret. */
@@ -113,21 +123,29 @@ describe('AT5 · Audit page filters (action, actor, outcome, API key, since, unt
                     );
                     cy.get('[data-test=filter-credential] input').type('sk_nosuchkey');
                     search();
-                    cy.get('[data-test=list-row]').should('not.exist');
+                    nothingFound();
                     cy.get('[data-test=search-reset]').click();
                     cy.settleNetwork();
                     cy.get('[data-test=list-row]').should('have.length.greaterThan', 0);
 
+                    cy.step('since: yesterday keeps the row just written');
+                    cy.get('[data-test=filter-action] input').type('admin.user.updated');
+                    cy.get('[data-test=filter-since] input').type(datetimeLocalIn(-DAY_MS));
+                    search();
+                    cy.get('[data-test=list-row]').should('have.length.greaterThan', 0);
+                    cy.get('[data-test=search-reset]').click();
+                    cy.settleNetwork();
+
                     cy.step('since: a date in the future leaves nothing');
                     cy.get('[data-test=filter-since] input').type('2099-01-01T00:00');
                     search();
-                    cy.get('[data-test=list-row]').should('not.exist');
+                    nothingFound();
 
                     cy.step('until: a date in the past leaves nothing');
                     cy.get('[data-test=filter-since] input').clear();
                     cy.get('[data-test=filter-until] input').type('2020-01-01T00:00');
                     search();
-                    cy.get('[data-test=list-row]').should('not.exist');
+                    nothingFound();
 
                     cy.step('reset: the trail is back');
                     cy.get('[data-test=search-reset]').click();

@@ -1,9 +1,9 @@
 // requires-module: account, users
 /**
  * @module
- * AT5 · Users list filters. Text, email, username, active and deleted each narrow the list to the
- * rows that match, and "reset" restores it. The seeded customer and the banned `marcus` are the
- * witnesses: one appears under its own email, the other only under "Inactive".
+ * AT5 · Users list filters. Email, id, active, text and deleted each narrow the list to the rows
+ * that match, and "reset" restores it. The seeded customer is the witness; the seeded banned account
+ * keeps "Inactive" from being empty, and one account is soft-deleted for "Deleted only".
  */
 import { listedIds, resetSearch, submitSearch } from '../../../support/e2e/steps';
 
@@ -65,11 +65,17 @@ describe('AT5 · Users list filters', () => {
                         listedIds().should('have.length.lessThan', all.length);
                         resetSearch();
 
-                        cy.step('deleted: none are soft-deleted in the seed');
-                        cy.pickOption('[data-test=filter-deleted]', 'Deleted only');
-                        submitSearch();
-                        cy.get('[data-test=row-deleted]').should('have.length', 0);
-                        listedIds().should('not.include', customerId);
+                        cy.step('deleted: "Deleted only" lists the soft-deleted account, no other');
+                        cy.accountInRole('secondUser').then(({ id: goneId }) => {
+                            cy.apiAs('admin', 'DELETE', `/users/${goneId}`);
+                            cy.pickOption('[data-test=filter-deleted]', 'Deleted only');
+                            submitSearch();
+                            listedIds().should('deep.equal', [goneId]);
+                            cy.get('[data-test=row-deleted]').should('have.length', 1);
+                            cy.get('[data-test=filter-id] input').type(customerId);
+                            submitSearch();
+                            listedIds().should('deep.equal', []);
+                        });
                     });
                 }
             );

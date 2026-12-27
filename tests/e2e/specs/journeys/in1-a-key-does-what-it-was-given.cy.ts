@@ -29,6 +29,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** A name for the key, unique enough that two runs on one backend never read each other's row. */
 const KEY_NAME = `in1-reader-${String(Date.now())}`;
 
+/** The subject of the revoked-keys mail (`<paired-backend>/src/modules/api-keys/locales/en.json`). */
+const REVOKED_SUBJECT = 'Your API keys were revoked';
+
 /** A subscription body the key is not allowed to create. */
 const A_WRITE = { url: 'https://127.0.0.1:1/in1', eventTypes: ['note.published'] };
 
@@ -126,7 +129,8 @@ describe('IN1 · A key can do exactly what it was given', { tags: '@smoke' }, ()
                             '/api-keys'
                         ),
                     (page) =>
-                        page?.items.find((key) => key.name === KEY_NAME)?.lastUsedAt !== undefined
+                        page?.items.find((key) => key.name === KEY_NAME)?.lastUsedAt !== undefined,
+                    'the key marked as used'
                 );
                 cy.visit('/en/api-keys');
                 cy.contains('[data-test=list-row]', KEY_NAME).within(() => {
@@ -171,7 +175,7 @@ describe('IN1 · A key can do exactly what it was given', { tags: '@smoke' }, ()
                         cy.emailTo(
                             email,
                             (mail) =>
-                                byTemplate('api-keys.revoked')(mail) &&
+                                byTemplate('api-keys.revoked', REVOKED_SUBJECT)(mail) &&
                                 mailMentions(mail, secondName)
                         );
                     });

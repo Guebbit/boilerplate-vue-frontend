@@ -29,6 +29,8 @@ interface UserLike {
 interface AuditRowLike {
     action: string;
     actorRole: string;
+    /** The tenant role, e.g. `support`; `actorRole` is only the privilege level. */
+    actorRoleName?: string;
     metadata?: { reason?: string };
 }
 
@@ -91,6 +93,14 @@ const noRoleOffered = (userId: string, role: string): void => {
     cy.get('[data-test=user-access-role]').should('have.class', 'v-input--disabled');
     cy.get('[data-test=user-access-cancel]').click();
     roleRefusedByHand(userId, role, 'moderator');
+};
+
+/**
+ * Waits for the whole record on the user page: its buttons hang on it, so one looked for earlier is
+ * never there.
+ */
+const recordLoaded = (): void => {
+    cy.get('[data-test=user-verified]').should('exist');
 };
 
 /**
@@ -158,7 +168,8 @@ describe('OP19 · Nobody hands out more than they hold', () => {
                 (rows) =>
                     rows.some(
                         (row) => row.action === 'access.role.assigned' && row.actorRole === 'admin'
-                    )
+                    ),
+                'the grant on record, written by the administrator'
             );
         });
     });
@@ -168,6 +179,7 @@ describe('OP19 · Nobody hands out more than they hold', () => {
             cy.step('a moderator opening an administrator’s page is offered no way to change it');
             cy.loginAs('moderator');
             cy.visit(`/en/users/${adminId}`);
+            recordLoaded();
             cy.get('[data-test=user-go-to-edit]').should('not.exist');
             cy.get('[data-test=user-manage-access]').should('not.exist');
 
@@ -187,6 +199,7 @@ describe('OP19 · Nobody hands out more than they hold', () => {
                     cy.step('support opens the manager page: no edit door, no access dialog');
                     cy.loginAs('support');
                     cy.visit(`/en/users/${managerId}`);
+                    recordLoaded();
                     cy.get('[data-test=user-go-to-edit]').should('not.exist');
                     cy.get('[data-test=user-manage-access]').should('not.exist');
 
@@ -209,6 +222,7 @@ describe('OP19 · Nobody hands out more than they hold', () => {
                     cy.step('the moderator may ban a customer but is shown no door for staff');
                     cy.switchUser('moderator');
                     cy.visit(`/en/users/${managerId}`);
+                    recordLoaded();
                     cy.get('[data-test=user-manage-access]').should('not.exist');
                     loginDevice('moderator').then((device) => {
                         refusedWith(
@@ -256,10 +270,11 @@ describe('OP19 · Nobody hands out more than they hold', () => {
                                 rows.some(
                                     (row) =>
                                         row.action === 'security.forbidden' &&
-                                        row.actorRole === role &&
+                                        row.actorRoleName === role &&
                                         row.metadata?.reason === 'role_protected'
                                 )
-                            )
+                            ),
+                        'both refusals on record'
                     );
                 });
             });

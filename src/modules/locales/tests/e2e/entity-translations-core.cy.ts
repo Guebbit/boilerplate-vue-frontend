@@ -13,11 +13,17 @@ describe('Entity translations on a note — the generic admin door', () => {
         cy.loginAs('admin');
     });
 
-    it('an edited translation reaches the note page', () => {
+    it('an editor’s edited translation reaches their note’s page', () => {
         const originalItTitle = `IT original ${Date.now()}`;
         const editedItTitle = `IT edited ${Date.now()}`;
 
-        cy.createNote({ title: `EN ${Date.now()}` }).then(({ id }) => {
+        // The editor's own note: `cy.createNote` makes the admin's, which an editor cannot see.
+        cy.switchUser('editor');
+        cy.apiAs<{ id: string }>('editor', 'POST', '/notes', {
+            title: `EN ${Date.now()}`,
+            body: 'Made by an end-to-end spec.'
+        }).then((note) => {
+            const id = String(note?.id);
             cy.seedNoteTranslations(id, { it: originalItTitle });
             cy.visit(`/en/notes/${id}`);
             cy.get('[data-test=note-translations]').click();

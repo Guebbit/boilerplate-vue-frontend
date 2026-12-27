@@ -173,7 +173,8 @@ describe('The journey harness', () => {
             cy.createNote().then((note) => cy.apiAs('admin', 'POST', `/notes/${note.id}/publish`));
             eventually(
                 () => cy.apiAs<DeliveriesBody>('admin', 'GET', '/webhooks/deliveries'),
-                (deliveries) => deliveries?.items[0]?.eventType === 'note.published'
+                (deliveries) => deliveries?.items[0]?.eventType === 'note.published',
+                'a delivery of the published note'
             ).then((deliveries) => {
                 expect(deliveries?.items[0]?.eventType, 'newest delivery').to.equal(
                     'note.published'
@@ -183,7 +184,8 @@ describe('The journey harness', () => {
                 cy.runJob('sweep-webhook-retries');
                 eventually(
                     () => webhookSink.requests(),
-                    (requests) => requests.length > 0
+                    (requests) => requests.length > 0,
+                    'a request at the sink'
                 ).should('have.length.greaterThan', 0);
                 webhookSink.clear();
 

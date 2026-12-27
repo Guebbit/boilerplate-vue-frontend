@@ -9,8 +9,8 @@
  * shows the webhook the key made, named by the key.
  *
  * The expiry steps move the demo backend's clock (`cy.travel`), so they run on demo only; live, the
- * story ends at the session-only routes. The chip that says "Expired" reads the BROWSER's clock,
- * which `cy.travel` does not move, so the page is reloaded under `cy.clock`.
+ * story ends at the session-only routes. The "Expired" chip is the server's `status`; the browser's
+ * clock is moved as well (`cy.clock`) so the app signs out its own idle staff session.
  */
 import { requestWithKey } from '../../../support/e2e/harness';
 import { datetimeLocalIn, seededSubscription } from '../../../support/e2e/integrator';
@@ -56,7 +56,10 @@ describe('IN7 · A key has limits', () => {
         );
         cy.get('[data-test=api-key-expires-at] input').type(datetimeLocalIn(HOUR_MS));
         cy.get('form').submit();
-        cy.get('[data-test=api-key-permissions]').should('contain.text', NOT_THE_ADMINS);
+        cy.get('[data-test=api-key-permissions]').should(
+            'contain.text',
+            `Cannot be given to this key: ${NOT_THE_ADMINS}`
+        );
         cy.get('[data-test=secret-reveal]').should('not.exist');
 
         cy.step('a key with one write and an hour to live is minted');
@@ -105,23 +108,28 @@ describe('IN7 · A key has limits', () => {
                 cy.contains('[data-test=list-row]', KEY_NAME).within(() => {
                     cy.get('[data-test=row-revoke]').click();
                 });
-                cy.get('[data-test=app-dialog-link]').should('have.attr', 'target', '_blank');
-                cy.get('[data-test=app-dialog-cancel]').click();
+                cy.get('[data-test=app-dialog-link]')
+                    .should('have.attr', 'target', '_blank')
+                    .invoke('attr', 'href')
+                    .then((href) => {
+                        cy.get('[data-test=app-dialog-cancel]').click();
 
-                cy.step('the trail filtered on that key shows the webhook it made, by name');
-                /**
-                 * `sk_` + the 8-character prefix: the name the trail stores. Sliced, never split on
-                 * `_`: the prefix is base64url and may hold one.
-                 */
-                cy.visit(`/en/audit?audit-credential=${secret.slice(0, 11)}`);
-                cy.contains('[data-test=list-row]', 'admin.webhook_subscription.created').within(
-                    () => {
-                        cy.get('[data-test=audit-credential]').should(
-                            'have.text',
-                            secret.slice(0, 11)
-                        );
-                    }
-                );
+                        cy.step('the trail behind that link shows the webhook the key made');
+                        cy.visit(String(href));
+                        /**
+                         * `sk_` + the 8-character prefix: the name the trail stores. Sliced, never
+                         * split on `_`: the prefix is base64url and may hold one.
+                         */
+                        cy.contains(
+                            '[data-test=list-row]',
+                            'admin.webhook_subscription.created'
+                        ).within(() => {
+                            cy.get('[data-test=audit-credential]').should(
+                                'have.text',
+                                secret.slice(0, 11)
+                            );
+                        });
+                    });
 
                 cy.step('the key list says it was used, and is still active');
                 cy.visit('/en/api-keys');
@@ -146,7 +154,7 @@ describe('IN7 · A key has limits', () => {
                         .its('status')
                         .should('equal', 401);
 
-                    cy.step('and the list says Expired once the browser agrees');
+                    cy.step('and the list says Expired');
                     cy.clock(Date.now() + 2 * HOUR_MS, ['Date']);
                     /**
                      * Two hours idle ended the admin's staff session (30 minutes): the app signs

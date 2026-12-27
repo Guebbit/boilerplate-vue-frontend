@@ -42,6 +42,7 @@ describe('AT4 · Housekeeping on the admin page', () => {
         cy.intercept('GET', '**/observability/metrics/overview').as('overview');
         cy.visit('/en/admin');
         cy.wait('@health');
+        cy.wait('@overview');
         cy.get('[data-test=admin-overview-refresh]').should('not.be.disabled').click();
         cy.wait('@health').then(({ response }) => {
             expect(response?.statusCode).to.equal(200);
@@ -55,9 +56,14 @@ describe('AT4 · Housekeeping on the admin page', () => {
         });
 
         cy.step('a row per total the modules add, `users.total` among them, each in words');
-        cy.get<{ key: string }[]>('@figures').then((figures) => {
-            expect(figures.map(({ key }) => key)).to.include('users.total');
+        cy.get<NonNullable<OverviewLike['figures']>>('@figures').then((figures) => {
+            const users = figures.findIndex(({ key }) => key === 'users.total');
+            expect(users, 'a `users.total` figure').to.be.at.least(0);
             cy.get('[data-test=figure-row]').should('have.length', figures.length);
+            cy.get('[data-test=figure-row]')
+                .eq(users)
+                .find('dd')
+                .should('have.text', String(figures[users].value));
         });
         /**
          * A row still showing its key means a label was renamed in one repo only: the backend's key
@@ -113,7 +119,10 @@ describe('AT4 · Housekeeping on the admin page', () => {
         cy.get('[data-test=filter-action] input').clear();
         cy.get('[data-test=filter-action] input').type('no.such.action');
         cy.get('[data-test=search-submit]').click();
+        cy.contains('Showing 0 of 0 events').should('exist');
         cy.get('[data-test=list-row]').should('not.exist');
+        // A search that failed empties the table too, and says so in an alert.
+        cy.get('#admin-page [role=alert]').should('not.exist');
         cy.get('[data-test=search-reset]').click();
         cy.get('[data-test=list-row]').should('have.length.gte', 1);
 

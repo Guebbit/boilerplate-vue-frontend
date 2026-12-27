@@ -103,7 +103,8 @@ describe('AC27 · My own script gets its own token', () => {
                         ),
                     (page) =>
                         page?.items.find((token) => token.name === TOKEN_NAME)?.lastUsedAt !==
-                        undefined
+                        undefined,
+                    'the token marked as used'
                 );
                 cy.visit('/en/account/personal-tokens');
                 cy.contains('[data-test=list-row]', TOKEN_NAME).within(() => {

@@ -3,10 +3,15 @@
  * @module
  * IN8 · An endpoint that never answers. A manager subscribes an address that is down. Each
  * delivery climbs the retry ladder (5 s, 5 min, 30 min, 2 h, 10 h) and ends `exhausted`; the
- * subscription stays on while the failures are young, and switches itself off only once five
- * chains in a row have failed AND the first of them is three days old. The manager sees it on the
- * subscription's page, the audit trail says so, the next note writes no row for it. Pointing it at a working address and switching it on clears the
- * count, and a replayed row then arrives.
+ * subscription stays on while the failures are few and young, and switches itself off once five
+ * chains in a row have failed over three days. The manager finds it in the list and in the menu's
+ * count, sees why on its page, the audit trail says so, the next note writes no row for it.
+ * Pointing it at a working address and switching it on clears the count, and Replay, pressed on an
+ * exhausted row in the log, delivers it.
+ *
+ * The walk moves the count and the three days together. That neither one alone switches a
+ * subscription off is held by the backend
+ * (`<paired-backend>/src/modules/webhooks/tests/integration/delivery.test.ts`).
  *
  * Demo only: it moves the demo backend's clock for days (`cy.travel`) and pulls the retry sweep
  * with the job lever (`cy.runJob`). The dead address is a path on the receiver's own origin that
@@ -16,7 +21,6 @@ import { forgetWebhooks } from '../../../support/e2e/harness';
 import {
     THREE_DAYS_MS,
     deliveriesOf,
-    deliveryNow,
     expectExhausted,
     publishNote,
     publishNotes,
@@ -37,7 +41,7 @@ describe('IN8 · An endpoint that never answers', () => {
         cy.visit('/en');
     });
 
-    it('is retried down the ladder, switched off after five failed chains over three days, and comes back when the address is fixed', () => {
+    it('is retried down the ladder, stays on after two failed chains, is switched off after five over three days, and delivers by hand once fixed', () => {
         cy.skipUnlessDemo();
 
         cy.step(
@@ -69,7 +73,7 @@ describe('IN8 · An endpoint that never answers', () => {
         cy.then(() => walkTheLadder());
         cy.then(() => expectExhausted(subscriptionId, firstRows));
 
-        cy.step('a few failed chains are not enough: the streak is young, the subscription is on');
+        cy.step('two failed chains, both young: the subscription is still on');
         cy.then(() =>
             stateOf(subscriptionId).then((state) => {
                 // Two notes, two failed chains: below the five that count.
@@ -91,8 +95,20 @@ describe('IN8 · An endpoint that never answers', () => {
             })
         );
 
-        cy.step('the manager sees it switched off on the subscription’s page');
+        cy.step('the manager finds it under Auto-disabled, and the menu counts it');
         cy.loginAs('manager');
+        cy.visit('/en/webhooks/subscriptions');
+        cy.pickOption('[data-test=filter-enabled]', 'Auto-disabled');
+        cy.then(() => cy.contains('[data-test=list-row]', deadUrl).should('exist'));
+        cy.get('[data-test=list-row]').should('have.length', 1);
+        cy.get('[data-test=admin-menu]').click();
+        cy.get('[role=menu] a[href$="/webhooks/subscriptions"] .v-badge__badge').should(
+            'have.text',
+            '1'
+        );
+        cy.get('body').type('{esc}');
+
+        cy.step('its page says it was switched off, and when');
         cy.then(() => cy.visit(`/en/webhooks/subscriptions/${subscriptionId}`));
         cy.contains('Auto-disabled').should('exist');
         cy.contains('Auto-disabled at').should('exist');
@@ -121,7 +137,8 @@ describe('IN8 · An endpoint that never answers', () => {
                         // The healthy subscription was told, so the event did travel.
                         eventually(
                             () => deliveriesOf(seeded.id),
-                            (seededRows) => seededRows.some((row) => !seededKnown.has(row.id))
+                            (seededRows) => seededRows.some((row) => !seededKnown.has(row.id)),
+                            'a delivery row for the healthy subscription'
                         );
                         deliveriesOf(subscriptionId).then((after) => {
                             expect(after.length, 'rows for the switched-off subscription').to.equal(
@@ -156,12 +173,20 @@ describe('IN8 · An endpoint that never answers', () => {
             })
         );
 
-        cy.step('a replayed row now arrives at the working address');
+        cy.step('the manager presses Replay on an exhausted row, and it arrives');
         cy.then(() => {
             const [exhaustedId] = firstRows;
             if (!exhaustedId) throw new Error('no exhausted row to replay');
-            cy.apiAs('admin', 'POST', `/webhooks/deliveries/${exhaustedId}/replay`);
-            deliveryNow(subscriptionId, exhaustedId).its('status').should('equal', 'succeeded');
+            const replay = `[data-test=webhook-delivery-replay][aria-label*="${exhaustedId}"]`;
+            cy.visit(`/en/webhooks/deliveries?subscriptionId=${subscriptionId}`);
+            cy.intercept('POST', '**/webhooks/deliveries/*/replay').as('replay');
+            cy.get(replay).click();
+            cy.wait('@replay').its('response.statusCode').should('equal', 200);
+            cy.reload();
+            cy.get(replay)
+                .closest('[data-test=webhook-delivery-row]')
+                .find('[data-test=webhook-delivery-status]')
+                .should('have.attr', 'data-status', 'succeeded');
             receivedAtLeast(aliveUrl, 1);
         });
     });

@@ -5,8 +5,8 @@
  * account off through "manage access", warned once, and nothing stops it: there is no guard and
  * no repair command, by decision (a locked-out tenant is fixed in the database by a technician).
  * This story pins the lock-out and only that. The session ends at once, the login is refused, the
- * admin-only pages are shut to everyone who is left, and no remaining staff role may hand the
- * administrator role out again (only a holder of `assign:Role` hands roles out). Nor may it
+ * admin-only pages are shut to everyone who is left, and the moderator, the staff role tried here,
+ * may not hand the administrator role out again (only a holder of `assign:Role` hands roles out). Nor may it
  * switch the account back on: only a role manager changes an account that holds a role, so there is
  * no repair through the app, and none is offered.
  */
@@ -20,7 +20,7 @@ describe('AT10 · The last administrator removes itself', () => {
         cy.visit('/en');
     });
 
-    it('the administrator switches itself off, is signed out and refused, and nobody left can restore the role', () => {
+    it('the administrator switches itself off, is signed out and refused, and a moderator cannot restore the role', () => {
         cy.step('the administrator opens its own page and starts to switch itself off');
         cy.accountInRole('admin').then(({ id: adminId }) => {
             cy.loginAs('admin');
@@ -70,6 +70,8 @@ describe('AT10 · The last administrator removes itself', () => {
 
             cy.step('nor can it switch the administrator back on: there is no repair in the app');
             cy.visit(`/en/users/${adminId}`);
+            // The buttons hang on the loaded record: looked for earlier, they are never there.
+            cy.get('[data-test=user-verified]').should('exist');
             cy.get('[data-test=user-go-to-edit]').should('not.exist');
             cy.get('[data-test=user-manage-access]').should('not.exist');
             loginDevice('moderator').then((device) => {

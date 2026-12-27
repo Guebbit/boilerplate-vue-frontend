@@ -57,7 +57,7 @@ describe('IN2 · A key outlives its minter', () => {
     });
 
     it('is refused only while the minter is banned, and keeps working through a demotion and a lost app', () => {
-        cy.accountInRole('secondUser').then(({ id: minterId }) => {
+        cy.accountInRole('secondUser').then(({ id: minterId, email: minterEmail }) => {
             cy.step('a shopper is promoted to administrator and mints a read key');
             cy.apiAs('admin', 'POST', `/users/${minterId}/assign-role`, { role: 'admin' });
             cy.loginAs('secondUser');
@@ -91,6 +91,8 @@ describe('IN2 · A key outlives its minter', () => {
                         );
                         cy.switchUser('moderator');
                         cy.visit(`/en/users/${minterId}`);
+                        // The button hangs on the loaded record: looked for earlier, it is never there.
+                        cy.get('#user-target').should('contain.text', minterEmail);
                         cy.get('[data-test=user-manage-access]').should('not.exist');
                         loginDevice('moderator').then((device) => {
                             refusedWith(
@@ -159,7 +161,8 @@ describe('IN2 · A key outlives its minter', () => {
                                     (row) =>
                                         row.action === 'admin.user.banned' &&
                                         row.actorRole === 'admin'
-                                )
+                                ),
+                            'the ban on record, written by the administrator'
                         );
 
                         cy.step(

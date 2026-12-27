@@ -6,7 +6,8 @@
  * sign-in is older than five minutes (the critical window), and so does taking a role away (each
  * role door call asks, a repeat or a no-op included). Editing a phone and revoking a key do not.
  * The dialog opens in the middle of the action: a wrong password keeps it up, the right one
- * carries on with the same action once.
+ * carries on with the same action once. Cancelled, nothing is done and the next press asks again
+ * (walked for a role and for a key).
  *
  * Time passes by moving the demo backend's clock, so this is a demo-only journey. Each jump is
  * past the window and inside the staff idle limit, which the requests between jumps reset.
@@ -23,6 +24,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** The slice of a user this story reads. */
 interface UserLike {
     role?: string;
+    phone?: string;
 }
 
 /**
@@ -43,17 +45,35 @@ const wrongThenRight = (): void => {
 };
 
 /**
- * Opens a person's access dialog, picks a role option by its label and confirms.
+ * The dialog is up and is closed with "Cancel".
+ */
+const cancelTheQuestion = (): void => {
+    cy.get('[data-test=reauth-dialog]').should('be.visible');
+    cy.get('[data-test=reauth-dialog-cancel]').click();
+    cy.get('[data-test=reauth-dialog]').should('not.exist');
+};
+
+/**
+ * From a person's page: opens the access dialog, picks a role option by its label and confirms.
+ *
+ * @param label - the option's visible label
+ */
+const askForRole = (label: string | RegExp): void => {
+    cy.get('[data-test=user-manage-access]').click();
+    cy.pickOption('[data-test=user-access-role]', label);
+    cy.get('[data-test=user-access-continue]').click();
+    cy.get('[data-test=user-access-confirm]').click();
+};
+
+/**
+ * Opens a person's page and {@link askForRole}.
  *
  * @param userId - whose role
  * @param label - the option's visible label
  */
 const pickRole = (userId: string, label: string | RegExp): void => {
     cy.visit(`/en/users/${userId}`);
-    cy.get('[data-test=user-manage-access]').click();
-    cy.pickOption('[data-test=user-access-role]', label);
-    cy.get('[data-test=user-access-continue]').click();
-    cy.get('[data-test=user-access-confirm]').click();
+    askForRole(label);
 };
 
 describe('OP32 · People and keys ask a fresh session', () => {
@@ -71,12 +91,21 @@ describe('OP32 · People and keys ask a fresh session', () => {
             cy.loginAs('admin');
             cy.travel(PAST_CRITICAL_MS);
 
-            cy.step('granting a role asks; the right password grants it once');
+            cy.step('granting a role asks; cancelled, the person stays a customer');
             pickRole(targetId, 'manager');
+            cancelTheQuestion();
+            cy.apiAs<UserLike>('admin', 'GET', `/users/${targetId}`).should((user) => {
+                expect(user, 'the account').to.be.an('object');
+                expect(user?.role).to.equal(undefined);
+            });
+
+            cy.step('pressed again it asks again; the right password grants the role once');
+            askForRole('manager');
             wrongThenRight();
             eventually(
                 () => cy.apiAs<UserLike>('admin', 'GET', `/users/${targetId}`),
-                (user) => user?.role === 'manager'
+                (user) => user?.role === 'manager',
+                'the manager role granted'
             );
 
             cy.step('editing the same person’s phone never asks');
@@ -86,7 +115,12 @@ describe('OP32 · People and keys ask a fresh session', () => {
             cy.get('[data-test=user-edit-phone] input').clear();
             cy.get('[data-test=user-edit-phone] input').type('+39 02 0000 1111');
             cy.get('#user-edit-page form').submit();
+            // The server has answered before the dialog is looked for.
+            cy.contains('User updated successfully').should('exist');
             cy.get('[data-test=reauth-dialog]').should('not.exist');
+            cy.apiAs<UserLike>('admin', 'GET', `/users/${targetId}`).should((user) => {
+                expect(user?.phone).to.equal('+39 02 0000 1111');
+            });
 
             /**
              * No jump of its own: the phone edit above never asked, so the password given for the
@@ -97,7 +131,8 @@ describe('OP32 · People and keys ask a fresh session', () => {
             wrongThenRight();
             eventually(
                 () => cy.apiAs<UserLike>('admin', 'GET', `/users/${targetId}`),
-                (user) => user?.role !== 'manager'
+                (user) => Boolean(user) && user?.role === undefined,
+                'the role taken away'
             );
 
             cy.step('creating an account with a role asks');
@@ -110,7 +145,9 @@ describe('OP32 · People and keys ask a fresh session', () => {
             wrongThenRight();
             cy.location('pathname').should('match', /\/en\/users\/[\da-f]{24}$/);
 
-            cy.step('minting a key asks, and the secret is shown once after the password');
+            cy.step(
+                'minting a key asks; cancelled, the form keeps what was typed and no key is made'
+            );
             cy.travel(PAST_CRITICAL_MS);
             cy.visit('/en/api-keys/create');
             cy.get('[data-test=api-key-name] input').type('op32-reader');
@@ -118,6 +155,18 @@ describe('OP32 · People and keys ask a fresh session', () => {
                 'read:WebhookSubscription{enter}'
             );
             cy.get('[data-test=api-key-expires-at] input').type(datetimeLocalIn(DAY_MS));
+            cy.get('form').submit();
+            cancelTheQuestion();
+            cy.get('[data-test=api-key-name] input').should('have.value', 'op32-reader');
+            cy.get('[data-test=api-key-permissions]').should(
+                'contain.text',
+                'read:WebhookSubscription'
+            );
+            cy.apiAs<{ items: { name: string }[] }>('admin', 'GET', '/api-keys').should((page) => {
+                expect(page?.items.map((key) => key.name)).to.not.include('op32-reader');
+            });
+
+            cy.step('pressed again it asks again, and the secret is shown once after the password');
             cy.get('form').submit();
             wrongThenRight();
             cy.get('[data-test=secret-reveal-value]')

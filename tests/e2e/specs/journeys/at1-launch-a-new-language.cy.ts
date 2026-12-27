@@ -4,8 +4,9 @@
  * AT1 · Launch a new language. An editor registers German switched off, fills its dictionary
  * three ways (one key by hand, a JSON import that merges, an inline edit), trims it, exports it
  * back, then switches it on: a guest sees it in the switcher and reads a German string on the
- * legal notice. Last, the fallback `en` refuses to be deleted and the new language deletes. A
- * product's German text, drafted while it was off, is the shop half: `at1b-…`.
+ * legal notice. Last, the fallback `en` refuses to be deleted, the new language deletes, and its old
+ * address opens the same page in the visitor's own language. A product's German text, drafted while
+ * it was off, is the shop half: `at1b-…`.
  *
  * The editor holds every `locales.any.*` key (`shared/rules/authorization-roles.generated.yaml`), so this is
  * their story, not the admin's. An editor also READS inactive languages, which is why the
@@ -142,7 +143,7 @@ describe('AT1 · Launch a new language', () => {
         cy.get('[data-test=entries-import]').should('not.exist');
         cy.get('[data-test=entry-value-field]').should('have.length', 3);
 
-        cy.step('an inline edit saves on blur and shows its tick');
+        cy.step('an inline edit saves on Enter and shows its tick');
         cy.get('[data-test=entries-filter-text] input').type('Zuruecksetzen{enter}');
         cy.get('[data-test=entry-value-field]').should('have.length', 1);
         cy.get('[data-test=entry-value-field] input').clear();
@@ -180,9 +181,6 @@ describe('AT1 · Launch a new language', () => {
         cy.visit(`/${TAG}/legal`);
         cy.get('h1').should('contain.text', IMPORTED['static-pages'].legal.title);
 
-        cy.step(
-            'the fallback language offers no deletion, the new one is deleted while still live'
-        );
         cy.loginAs('editor');
         cy.visit('/en/locales');
 
@@ -217,6 +215,9 @@ describe('AT1 · Launch a new language', () => {
         cy.get(`[data-language=${TAG}] [data-test=row-deactivate]`).should('exist');
         offeredToGuests().should('equal', 'offered');
 
+        cy.step(
+            'the fallback language offers no deletion, the new one is deleted while still live'
+        );
         // The server's flags decide: the fallback has neither a delete nor a deactivate button.
         cy.get('[data-language=en] [data-test=row-delete]').should('not.exist');
         cy.get('[data-language=en] [data-test=row-deactivate]').should('not.exist');
@@ -226,5 +227,12 @@ describe('AT1 · Launch a new language', () => {
         cy.get('[data-test=app-dialog-confirm]').click();
         cy.get(`[data-test=row-entries][href$="/locales/${TAG}"]`).should('not.exist');
         offeredToGuests().should('equal', 'absent');
+
+        cy.step(
+            'an old address of the deleted language opens the same page, in their own language'
+        );
+        cy.visit(`/${TAG}/legal`);
+        cy.location('pathname').should('equal', '/en/legal');
+        cy.get('h1').should('contain.text', 'Legal notice');
     });
 });

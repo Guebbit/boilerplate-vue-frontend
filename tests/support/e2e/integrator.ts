@@ -150,7 +150,8 @@ export const newDelivery = (
 ): Cypress.Chainable<DeliveryRow> =>
     eventually(
         () => deliveriesOf(subscriptionId),
-        (rows) => rows.some((row) => row.subjectId === subjectId)
+        (rows) => rows.some((row) => row.subjectId === subjectId),
+        `the delivery row for ${subjectId}`
     ).then((rows) => {
         const fresh = rows.find((row) => row.subjectId === subjectId);
         if (!fresh) throw new Error(`newDelivery: no delivery row for ${subjectId}`);
@@ -187,7 +188,8 @@ export const receivedAtLeast = (
 ): Cypress.Chainable<ReceivedWebhook[]> =>
     eventually(
         () => webhooksReceived(receiverUrl),
-        (received) => received.length >= count
+        (received) => received.length >= count,
+        `at least ${String(count)} webhooks at ${receiverUrl}`
     );
 
 /**
@@ -294,7 +296,8 @@ export const publishNotes = (subscriptionId: string, count: number): Cypress.Cha
         for (let published = 0; published < count; published++) publishNote();
         return eventually(
             () => deliveriesOf(subscriptionId),
-            (rows) => rows.filter((row) => !known.has(row.id)).length >= count
+            (rows) => rows.filter((row) => !known.has(row.id)).length >= count,
+            `${String(count)} new delivery rows for ${subscriptionId}`
         ).then((rows) => rows.filter((row) => !known.has(row.id)).map((row) => row.id));
     });
 

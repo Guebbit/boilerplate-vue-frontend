@@ -90,28 +90,33 @@ export const signInWith = (email: string, password: string): void => {
     submitLoginForm(email, password);
 };
 
-/** How many times {@link eventually} reads before it gives up. */
+/** How many times {@link eventually} reads before it fails. */
 const EVENTUALLY_ATTEMPTS = 20;
 
 /**
  * Reads until `isDone` likes what came back, half a second apart — for a consequence the backend
  * reaches through an event rather than inside the request that caused it (a refund after a
- * cancel). The last read is yielded either way, so the caller's own assertion reports the state
- * it gave up on.
+ * cancel). The test fails on the last read that does not show it, so a bare call is a check.
  *
  * @param read - one read of the thing
  * @param isDone - whether the read shows the consequence
+ * @param what - what is waited for, as the failure names it
  * @param attemptsLeft - how many reads remain, this one included
  */
 export const eventually = <T>(
     read: () => Cypress.Chainable<T>,
     isDone: (value: T) => boolean,
+    what: string,
     attemptsLeft = EVENTUALLY_ATTEMPTS
 ): Cypress.Chainable<T> =>
     read().then((value) => {
-        if (isDone(value) || attemptsLeft <= 1) return cy.wrap(value, { log: false });
+        const done = isDone(value);
+        if (done || attemptsLeft <= 1) {
+            expect(done, what).to.equal(true);
+            return cy.wrap(value, { log: false });
+        }
         // eslint-disable-next-line cypress/no-unnecessary-waiting -- the consequence has no event the browser can wait on
-        return cy.wait(500).then(() => eventually(read, isDone, attemptsLeft - 1));
+        return cy.wait(500).then(() => eventually(read, isDone, what, attemptsLeft - 1));
     });
 
 /**
@@ -270,5 +275,6 @@ export const auditRowsFor = (targetId: string): Cypress.Chainable<AuditRowLike[]
 export const auditHas = (targetId: string, action: string): Cypress.Chainable<AuditRowLike[]> =>
     eventually(
         () => auditRowsFor(targetId),
-        (rows) => rows.some((row) => row.action === action)
+        (rows) => rows.some((row) => row.action === action),
+        `an audit row ${action} for ${targetId}`
     );

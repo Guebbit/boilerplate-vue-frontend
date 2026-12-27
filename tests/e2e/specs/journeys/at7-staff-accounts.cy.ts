@@ -4,8 +4,8 @@
  * AT7 · Staff accounts. The admin creates a manager account with a role and a language and no
  * password: every new account is mailed a setup link. The mail arrives in that language, its link
  * sets the password, and the new staff member signs in to exactly the manager's menu. The admin
- * then edits phone, website and avatar, and meets the stale-record guard when someone else saved
- * first.
+ * then edits phone, website and avatar, meets the stale-record guard when someone else saved
+ * first, and changes the role in the same form.
  *
  * `manager` because it is a staff role every tier has, with the webhook screens and nothing on
  * accounts, the audit trail or keys; only a role manager grants a role, and the admin is the one
@@ -48,7 +48,7 @@ describe('AT7 · Staff accounts', () => {
         cy.get('[data-test=user-password]').should('not.exist');
         cy.pickOption('[data-test=user-role]', 'manager');
         cy.pickOption('[data-test=user-locale]', 'italian');
-        cy.get('#user-create-page form').submit();
+        cy.get('#user-create-page button[type=submit]').click();
         cy.location('pathname').should('match', /\/en\/users\/[\da-f]{24}$/);
 
         cy.step('the mail is Italian, and its link sets the password');
@@ -102,7 +102,7 @@ describe('AT7 · Staff accounts', () => {
                         'tests/e2e/fixtures/sample-image.png',
                         { force: true }
                     );
-                    cy.get('#user-edit-page form').submit();
+                    cy.get('[data-test=user-edit-submit]').click();
                     cy.contains('User updated successfully').should('exist');
 
                     cy.step('each field is still there after a reload');
@@ -147,6 +147,16 @@ describe('AT7 · Staff accounts', () => {
                         'have.value',
                         'https://fresh.example.com'
                     );
+
+                    cy.step(
+                        'the role is changed in the same form, confirmed, and survives a reload'
+                    );
+                    cy.pickOption('[data-test=user-edit-role]', 'manager');
+                    cy.get('[data-test=user-edit-submit]').click();
+                    cy.get('[data-test=user-access-confirm]').click();
+                    cy.contains('User updated successfully').should('exist');
+                    cy.reload();
+                    cy.get('[data-test=user-edit-role]').should('contain.text', 'manager');
                 }
             );
         });

@@ -1,10 +1,10 @@
 /**
  * @module
- * `AdminOverviewTab.vue` — scoped to what is read off the payloads rather than derived from a
- * status: the `queues` parked-jobs card, the Jobs and Outbox cards, the database and in-flight
- * rows of System, the error-rate KPI, which is written in the reader's locale (`2,5%` in
- * Italian), and the Totals card the modules' `figures` fill. Every other KPI/section on this tab
- * is a pure function of props this suite does not otherwise exercise.
+ * `AdminOverviewTab.vue`, what a reader makes of its payloads:
+ *  - the dependency tiles, the `queues` parked-jobs card, the Jobs and Outbox cards;
+ *  - the database and in-flight rows of System, the Totals card the modules' `figures` fill;
+ *  - the error-rate KPI, written in the reader's locale (`2,5%` in Italian).
+ * Every other KPI and section on this tab is a pure function of props this suite leaves alone.
  */
 import { describe, expect, it, beforeEach } from 'vitest';
 import { mount } from '@vue/test-utils';
@@ -262,5 +262,30 @@ describe('AdminOverviewTab — database and requests in flight', () => {
         expect(wrapper.get('[data-test=database-queries] dd').text()).toBe('0');
         expect(wrapper.find('[data-test=database-errors]').exists()).toBe(false);
         expect(wrapper.find('[data-test=database-errors] .text-warning').exists()).toBe(false);
+    });
+});
+
+/** The health snapshot with the database in one state. */
+const healthWithDatabase = (
+    status: ObservabilityHealth['dependencies']['database']['status']
+): ObservabilityHealth => ({
+    ...aHealth([]),
+    dependencies: { ...aHealth([]).dependencies, database: { status } }
+});
+
+describe('AdminOverviewTab — dependency tiles', () => {
+    it.each([
+        ['unavailable', healthWithDatabase('unavailable'), 'unavailable', 'bg-error', 'error'],
+        ['connecting', healthWithDatabase('connecting'), 'connecting', 'bg-warning', 'warning'],
+        ['disabled', healthWithDatabase('disabled'), 'disabled', 'bg-success', 'ok'],
+        ['not read yet', undefined, '—', 'bg-secondary', 'unknown']
+    ])('paints a database that is %s', (_name, health, word, dot, spoken) => {
+        const card = mountTab(health)
+            .findAll('.v-card')
+            .find((found) => found.text().startsWith('Database'));
+
+        expect(card?.get('.text-2xl\\/tight').text()).toBe(word);
+        expect(card?.get('.rounded-full').classes()).toContain(dot);
+        expect(card?.get('.sr-only').text()).toBe(`Status: ${spoken}`);
     });
 });

@@ -131,7 +131,11 @@ describe('Webhook subscriptions', () => {
                             `/webhooks/deliveries?subscriptionId=${subscription.id}`
                         );
                     publishANote();
-                    eventually(deliveries, (page) => (page?.items.length ?? 0) >= 1);
+                    eventually(
+                        deliveries,
+                        (page) => (page?.items.length ?? 0) >= 1,
+                        'a first delivery row'
+                    );
                     cy.visit(`/en/webhooks/deliveries?subscriptionId=${subscription.id}`);
                     cy.get('[data-test=webhook-delivery-row]').should('have.length', 1);
 
@@ -147,7 +151,11 @@ describe('Webhook subscriptions', () => {
 
                     cy.step('a second event is made; Refresh reads it past the cache');
                     publishANote();
-                    eventually(deliveries, (page) => (page?.items.length ?? 0) >= 2);
+                    eventually(
+                        deliveries,
+                        (page) => (page?.items.length ?? 0) >= 2,
+                        'a second delivery row'
+                    );
                     cy.get('[data-test=webhook-deliveries-refresh]').click();
                     cy.get('[data-test=webhook-delivery-row]').should('have.length', 2);
                 });

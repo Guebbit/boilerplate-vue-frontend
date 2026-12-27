@@ -3,7 +3,8 @@
  * @module
  * AT9 · The platform operator is not the shop. The operator holds one platform role and no shop
  * membership: it runs the installation (health, metrics, the realtime stream) and sees nothing
- * of the shop's customers. Its menu is the platform pages, and every shop page turns it back.
+ * of the shop's customers. Its menu is the platform pages, and the shop pages typed in by hand
+ * (users, the audit trail) turn it back.
  * The seeded `root` is both an administrator and the operator, so root sees both halves. What
  * the operator does in the shop (a basket, no orders, no inventory) is `at9b-…`.
  */
@@ -19,7 +20,8 @@ import { loginDevice } from '../../../support/e2e/harness';
 /** One audit row, as far as this story reads it. */
 interface AuditRowLike {
     action: string;
-    actorRole: string;
+    /** The tenant role, e.g. `support`; `actorRole` is only the privilege level. */
+    actorRoleName?: string;
     metadata?: { reason?: string };
 }
 
@@ -81,35 +83,8 @@ describe('AT9 · The platform operator is not the shop', () => {
                 );
             });
 
-            cy.step('the operator’s overview is up');
-            cy.loginAs('operator');
-            cy.visit('/en/admin');
-            cy.get('[data-test=admin-overview-refresh]').should('exist');
-
-            cy.step('the audit tab shows the refused sign-in, its address replaced by a digest');
-            cy.get('[data-test=admin-tab-audit]').click();
-            cy.get('[data-test=filter-action] input').type('auth.login');
-            cy.get('[data-test=search-submit]').click();
-            cy.get('[data-test=list-row]').should(($rows) => {
-                expect($rows.length).to.be.greaterThan(0);
-                for (const row of $rows)
-                    expect(row.textContent, 'the address cell').to.not.match(IPV4);
-            });
-
-            cy.step('a protected-role refusal is not on the operator’s trail');
-            cy.get('[data-test=filter-action] input').clear();
-            cy.get('[data-test=filter-action] input').type('security.forbidden');
-            cy.get('[data-test=search-submit]').click();
-            cy.get('[data-test=list-row]').should('not.exist');
-
-            cy.step('the realtime stream connects and shows the snapshot');
-            cy.visit('/en/playground/realtime');
-            cy.get('[data-test=realtime-connect]').click();
-            cy.get('[data-test=realtime-status]').should('contain.text', 'open');
-            cy.get('[data-test=realtime-feed-summary]').should('contain.text', 'snapshot');
-
-            cy.step('the administrator does see the protected-role refusal');
-            cy.switchUser('admin');
+            // First: it proves the row the operator must not see is there to be seen.
+            cy.step('the administrator sees the protected-role refusal');
             eventually(
                 () =>
                     cy
@@ -123,10 +98,42 @@ describe('AT9 · The platform operator is not the shop', () => {
                     rows.some(
                         (row) =>
                             row.action === 'security.forbidden' &&
-                            row.actorRole === 'support' &&
+                            row.actorRoleName === 'support' &&
                             row.metadata?.reason === 'role_protected'
-                    )
+                    ),
+                'the protected-role refusal on the shop’s trail'
             );
+
+            cy.step('the operator’s overview is up');
+            cy.loginAs('operator');
+            cy.visit('/en/admin');
+            cy.get('[data-test=admin-overview-refresh]').should('exist');
+
+            cy.step('the audit tab shows the refused sign-in, its address replaced by a digest');
+            cy.get('[data-test=admin-tab-audit]').click();
+            cy.get('[data-test=filter-action] input').type('auth.login');
+            cy.get('[data-test=search-submit]').click();
+            cy.get('[data-test=list-row]').should(($rows) => {
+                expect($rows.length).to.be.greaterThan(0);
+                for (const row of $rows) {
+                    expect(row.textContent, 'the address cell').to.contain('hmac:');
+                    expect(row.textContent, 'no address in clear').to.not.match(IPV4);
+                }
+            });
+
+            cy.step('a protected-role refusal is not on the operator’s trail');
+            cy.get('[data-test=filter-action] input').clear();
+            cy.get('[data-test=filter-action] input').type('security.forbidden');
+            cy.get('[data-test=search-submit]').click();
+            cy.contains('Showing 0 of 0 events').should('exist');
+            cy.get('[data-test=list-row]').should('not.exist');
+            cy.get('#admin-page [role=alert]').should('not.exist');
+
+            cy.step('the realtime stream connects and shows the snapshot');
+            cy.visit('/en/playground/realtime');
+            cy.get('[data-test=realtime-connect]').click();
+            cy.get('[data-test=realtime-status]').should('contain.text', 'open');
+            cy.get('[data-test=realtime-feed-summary]').should('contain.text', 'snapshot');
         });
     });
 });

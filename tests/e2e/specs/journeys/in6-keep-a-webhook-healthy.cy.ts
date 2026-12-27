@@ -132,7 +132,8 @@ describe('IN6 · Keep a webhook healthy from the UI', () => {
                     publishNote();
                     eventually(
                         () => deliveriesOf(seeded.id),
-                        (rows) => rows.length > before.length
+                        (rows) => rows.length > before.length,
+                        'a delivery row for the shop’s own receiver'
                     );
                     deliveriesOf(mine.id).should('have.length', 0);
                 });
@@ -143,7 +144,8 @@ describe('IN6 · Keep a webhook healthy from the UI', () => {
             publishNote();
             eventually(
                 () => deliveriesOf(mine.id),
-                (rows) => rows.length === 1
+                (rows) => rows.length === 1,
+                'one delivery row for the subscription switched back on'
             );
             cy.visit('/en/webhooks/deliveries');
             cy.pickOption('[data-test=webhook-delivery-filter-subscription]', endpoint);
@@ -165,6 +167,10 @@ describe('IN6 · Keep a webhook healthy from the UI', () => {
             cy.get('[data-test=webhook-delete]').click();
             cy.get('[data-test=app-dialog-confirm]').click();
             cy.url().should('match', /\/webhooks\/subscriptions$/);
+            // The seeded receiver's row first: before the list loads, no row is there to find.
+            seededSubscription().then(({ url }) => {
+                cy.contains('[data-test=list-row]', url).should('exist');
+            });
             cy.contains('[data-test=list-row]', endpoint).should('not.exist');
         });
     });

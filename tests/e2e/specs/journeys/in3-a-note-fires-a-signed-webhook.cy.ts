@@ -1,10 +1,12 @@
 // requires-module: account, notes, webhooks
 /**
  * @module
- * IN3 · A note fires a webhook, and it arrives signed. An admin publishes a note; the shop's
- * receiver is told, in a payload that names the note, signed so that the subscription's secret
- * verifies it. The admin rotates that secret and the next delivery verifies under both the old
- * and the new; after the old one is removed, only the new. The delivery log's row opens the note.
+ * IN3 · A note fires a webhook, and it arrives signed. A note is published; the shop's receiver is
+ * told, in a payload that names the note, signed so that the subscription's secret verifies it.
+ * That secret is rotated and the next delivery verifies under both the old and the new; after the
+ * old one is removed, only the new. The delivery log's row opens the note.
+ *
+ * The publish, the rotation and the removal are API calls: IN6 rotates and removes on screen.
  *
  * Two profiles, one story. Live, the broker delivers at once to a real `webhook-tester`, and the
  * journey only reads it. Demo has no broker: the delivery row waits as `pending` and the retry
@@ -68,7 +70,8 @@ describe('IN3 · A note fires a webhook, and it arrives signed', () => {
                                 () => deliveriesOf(subscription.id),
                                 (rows) =>
                                     rows.find((row) => row.id === delivery.id)?.status ===
-                                    'succeeded'
+                                    'succeeded',
+                                'the broker’s delivery marked succeeded'
                             );
                             return;
                         }
@@ -105,16 +108,18 @@ describe('IN3 · A note fires a webhook, and it arrives signed', () => {
                         webhooksReceived(subscription.url).then((received) =>
                             received.filter((request) => eventOf(request).data.noteId === noteId)
                         );
-                    eventually(aboutThisNote, (received) => received.length > 0).then(
-                        (received) => {
-                            expect(received, 'one delivery of the note').to.have.length(1);
-                            expect(eventOf(received[0]).type).to.equal('note.published');
-                            expect(received[0].headers['webhook-id']).to.equal(delivery.eventId);
-                            expectVerifiesUnder(received[0], [
-                                { secret: DEMO_WEBHOOK_SECRET, verifies: true }
-                            ]);
-                        }
-                    );
+                    eventually(
+                        aboutThisNote,
+                        (received) => received.length > 0,
+                        'the note at the receiver'
+                    ).then((received) => {
+                        expect(received, 'one delivery of the note').to.have.length(1);
+                        expect(eventOf(received[0]).type).to.equal('note.published');
+                        expect(received[0].headers['webhook-id']).to.equal(delivery.eventId);
+                        expectVerifiesUnder(received[0], [
+                            { secret: DEMO_WEBHOOK_SECRET, verifies: true }
+                        ]);
+                    });
 
                     cy.step('a rotation signs with both secrets while it overlaps');
                     cy.apiAs<{ newSecret: string }>(
@@ -125,14 +130,16 @@ describe('IN3 · A note fires a webhook, and it arrives signed', () => {
                         const newSecret = rotated?.newSecret ?? '';
                         expect(newSecret, 'the new secret, shown once').to.match(/^whsec_/);
                         cy.apiAs('admin', 'POST', `/webhooks/deliveries/${delivery.id}/replay`);
-                        eventually(aboutThisNote, (received) => received.length >= 2).then(
-                            (received) => {
-                                expectVerifiesUnder(latestOf(received), [
-                                    { secret: DEMO_WEBHOOK_SECRET, verifies: true },
-                                    { secret: newSecret, verifies: true }
-                                ]);
-                            }
-                        );
+                        eventually(
+                            aboutThisNote,
+                            (received) => received.length >= 2,
+                            'the replay signed with both secrets'
+                        ).then((received) => {
+                            expectVerifiesUnder(latestOf(received), [
+                                { secret: DEMO_WEBHOOK_SECRET, verifies: true },
+                                { secret: newSecret, verifies: true }
+                            ]);
+                        });
 
                         cy.step('with the old one removed, only the new one verifies');
                         cy.apiAs(
@@ -141,14 +148,16 @@ describe('IN3 · A note fires a webhook, and it arrives signed', () => {
                             `/webhooks/subscriptions/${subscription.id}/secrets/${subscription.secretIds[0]}`
                         );
                         cy.apiAs('admin', 'POST', `/webhooks/deliveries/${delivery.id}/replay`);
-                        eventually(aboutThisNote, (received) => received.length >= 3).then(
-                            (received) => {
-                                expectVerifiesUnder(latestOf(received), [
-                                    { secret: DEMO_WEBHOOK_SECRET, verifies: false },
-                                    { secret: newSecret, verifies: true }
-                                ]);
-                            }
-                        );
+                        eventually(
+                            aboutThisNote,
+                            (received) => received.length >= 3,
+                            'the replay after the old secret was removed'
+                        ).then((received) => {
+                            expectVerifiesUnder(latestOf(received), [
+                                { secret: DEMO_WEBHOOK_SECRET, verifies: false },
+                                { secret: newSecret, verifies: true }
+                            ]);
+                        });
                     });
                 });
             });

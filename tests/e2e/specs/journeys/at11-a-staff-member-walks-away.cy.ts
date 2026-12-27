@@ -55,6 +55,9 @@ describe('AT11 · A staff member walks away', () => {
         cy.get(DIALOG).should('not.exist');
         cy.navigateViaMenu('account', '/en/profile');
         cy.location('pathname').should('equal', '/en/profile');
+        // Drawn from the server's answer: a session it refused would not list itself.
+        cy.get('[data-test=sessions-list] [data-test=session-item]').should('have.length.gte', 1);
+        cy.get(DIALOG).should('not.exist');
         cy.get('[data-test=user-menu]').should('exist');
     });
 

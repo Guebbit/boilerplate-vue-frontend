@@ -106,8 +106,10 @@ describe('AT2 · Fix a typo in the dictionary', () => {
         filterBoardTo(NEW_KEY);
         cy.get('[data-test=dictionary-filter-incomplete] input').check({ force: true });
         cy.get(`[data-test=dictionary-cell][data-key="${NEW_KEY}"]`).should('not.exist');
+        // Still switched on: a key some language lacks stays listed (Spanish has no legal title).
+        filterBoardTo(HERO_KEY);
         cy.get('[data-test=dictionary-filter-incomplete] input').uncheck({ force: true });
-        cy.get(`[data-test=dictionary-cell][data-key="${NEW_KEY}"]`).should('exist');
+        filterBoardTo(NEW_KEY);
 
         cy.step('a replace import removes what the file omits, from that app only');
         cy.visit('/en/locales');
@@ -201,6 +203,11 @@ describe('AT2 · Fix a typo in the dictionary', () => {
         cellOf(HERO_KEY, 'Español').type('{enter}');
         cy.wait('@working').its('response.statusCode').should('equal', 200);
         cy.go('back');
+        // The list first: straight after Back, no question could have opened yet.
+        cy.location('pathname').should('equal', '/en/locales');
         cy.get('[data-test=app-dialog]').should('not.exist');
+        cy.get('[data-test=dictionary-link]').click();
+        filterBoardTo(HERO_KEY);
+        cellOf(HERO_KEY, 'Español').should('have.value', 'Texto nuevo');
     });
 });

@@ -1,8 +1,8 @@
 // requires-module: account, notes, webhooks
 /**
  * @module
- * IN4 · Replay a failed delivery. Two ways a delivery fails, and what the admin does about each
- * from the delivery log.
+ * IN4 · Replay while the endpoint is down or switched off, from the delivery log. A failed row that
+ * is replayed and then arrives is IN8's last step.
  *
  * An endpoint that is down: each Replay is one more attempt, counted and explained on the row.
  * An endpoint the shop switched off: the log offers no Replay and the server refuses one (409),
@@ -64,14 +64,14 @@ const openTheLogOf = (subscriptionId: string): void => {
     cy.get('#webhook-deliveries-page').should('exist');
 };
 
-describe('IN4 · Replay a failed delivery', () => {
+describe('IN4 · Replay while the endpoint is down or switched off', () => {
     beforeEach(() => {
         cy.visit('/en');
         cy.restore();
         cy.visit('/en');
     });
 
-    it('counts each retry against a dead endpoint, and delivers once a switched-off one is back on', () => {
+    it('counts each Replay while the endpoint is down, and offers none while it is switched off', () => {
         seededSubscription().then((seeded) => {
             cy.step('an endpoint that is down, and a note that announces itself to it');
             sinkEndpoint(DEAD_PATH)
@@ -96,7 +96,8 @@ describe('IN4 · Replay a failed delivery', () => {
                                     );
                                     eventually(
                                         () => deliveryNow(dead.id, delivery.id),
-                                        (row) => row.error !== undefined
+                                        (row) => row.error !== undefined,
+                                        'the broker’s failed first try'
                                     );
                                     return;
                                 }
@@ -144,7 +145,8 @@ describe('IN4 · Replay a failed delivery', () => {
                         // Live, the broker is mid-delivery: a Replay now could meet its lease (409).
                         eventually(
                             () => deliveryNow(seeded.id, delivery.id),
-                            (row) => row.status === 'succeeded'
+                            (row) => row.status === 'succeeded',
+                            'the broker’s own delivery, before the switch-off'
                         );
                     });
                     setEnabledOnTheDetailPage(seeded.id, seeded.url, false);
@@ -173,7 +175,11 @@ describe('IN4 · Replay a failed delivery', () => {
                         );
                     arrivals().then((already) => {
                         replayInTheLog(delivery.id);
-                        eventually(arrivals, (received) => received.length > already.length);
+                        eventually(
+                            arrivals,
+                            (received) => received.length > already.length,
+                            'the replayed delivery at the receiver'
+                        );
                     });
                     replayButtonOf(delivery.id)
                         .closest('[data-test=webhook-delivery-row]')

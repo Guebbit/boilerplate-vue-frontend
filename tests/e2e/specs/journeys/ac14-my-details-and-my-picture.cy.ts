@@ -98,11 +98,13 @@ describe('AC14 · My details and my picture', () => {
             'tests/e2e/fixtures/sample-image.png',
             { force: true }
         );
-        eventually(accountNow, (account) => UPLOAD_PATH.test(account.imageUrl ?? '')).should(
-            (account) => {
-                expect(account.imageUrl, 'the stored image').to.match(UPLOAD_PATH);
-            }
-        );
+        eventually(
+            accountNow,
+            (account) => UPLOAD_PATH.test(account.imageUrl ?? ''),
+            'an uploaded picture on the account'
+        ).should((account) => {
+            expect(account.imageUrl, 'the stored image').to.match(UPLOAD_PATH);
+        });
         cy.reload();
         pollForImageSource('img[alt="Image preview"]', UPLOAD_PATH).should('match', UPLOAD_PATH);
 
