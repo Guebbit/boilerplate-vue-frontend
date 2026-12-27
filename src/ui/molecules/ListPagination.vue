@@ -3,7 +3,7 @@
  * @module
  * Wraps Vuetify's `v-pagination`: hides itself entirely for a one-page list, names itself for
  * assistive tech via `ariaLabel`, and moves focus to a fallback landmark when it unmounts out
- * from under it.
+ * from under it. When pages vanish under the current one, it goes to the last.
  */
 import { ref, watch, nextTick } from 'vue';
 import { useDisplay } from 'vuetify';
@@ -54,6 +54,18 @@ const MOBILE_PAGES = 3;
  * The current page, one-based.
  */
 const modelValue = defineModel<number>({ default: 1 });
+
+/**
+ * The last row of the last page deleted: that page is gone, and a one-page list has no pager to
+ * leave it by. Only a list that SHRANK: one still loading has no pages yet, and keeps its deep link.
+ */
+watch(
+    () => length,
+    (next, previous) => {
+        const last = Math.max(1, next);
+        if (next < previous && modelValue.value > last) modelValue.value = last;
+    }
+);
 
 /**
  * The pager's root, to know whether focus is inside it when it is about to go.

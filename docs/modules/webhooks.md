@@ -75,6 +75,8 @@ stateDiagram-v2
 - A save that lost a race (`412`) shows a warning and offers "reload latest" (`useStaleRecord`, see
   [Request Flow](../understand/request-flow-strategies.md#conditional-writes)); the subscription forms also disable
   the event types the caller may not read.
+- The edit form never replaces typed words: when a field of it changes on the server under them,
+  Save locks until "reload latest" ([Forms and late answers](../understand/request-flow-strategies.md#forms-and-late-answers)).
 - A superseded secret shows when it stops signing (`retiringSecrets`); the page never restates
   the server's overlap window.
 - A rotation that was refused or got no answer may still have made a secret, so the page reads the

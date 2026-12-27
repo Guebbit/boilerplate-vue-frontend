@@ -2,11 +2,13 @@
  * @module
  * In any module: Zod schemas validate a form, with i18n-thunked messages resolved at parse time.
  * Bounds come from the generated contract schemas, never restated.
- * Here: one schema for create and edit, because the status is not a form field.
+ * Here: one schema for create and edit, because the status is not a form field; the cover is
+ * picked on the edit form only.
  * @see docs/understand/request-flow.md
  */
 import { z } from 'zod';
 import { translate } from '@/i18n';
+import { imageUploadSchema } from '@/infrastructure/utils/uploads.ts';
 import { createNoteBodyBodyMax, createNoteBodyTitleMax } from '@api/schemas';
 
 /**
@@ -32,5 +34,6 @@ const noteBodySchema = z
  */
 export const noteFormSchema = z.object({
     title: noteTitleSchema,
-    body: noteBodySchema
+    body: noteBodySchema,
+    imageUpload: imageUploadSchema
 });

@@ -96,3 +96,21 @@ describe('NotesList — a failed load', () => {
         expect(wrapper.get('table').text()).not.toContain('No data available');
     });
 });
+
+describe('NotesList, for a screen reader', () => {
+    it('says how many notes a search found', async () => {
+        const wrapper = await mountList();
+
+        expect(wrapper.get('[role=status]').text()).toBe('No results');
+    });
+});
+
+describe('NotesList, a first load that failed', () => {
+    it('does not announce "No results": nobody knows how many there are', async () => {
+        vi.mocked(listNotes).mockRejectedValue(new Error('Server error'));
+
+        const wrapper = await mountList();
+
+        expect(wrapper.text()).not.toContain('No results');
+    });
+});

@@ -62,12 +62,19 @@ const { id } = defineProps<{
 /**
  * Webhooks store actions and event catalogue for the `eventTypes` multiselect.
  */
-const { watchSubscription, updateSubscription, fetchEventCatalog, fetchSubscription } =
-    useWebhooksStore();
+const { watchSubscription, updateSubscription, fetchEventCatalog } = useWebhooksStore();
 
-/** Reactive current subscription, event catalogue and the two loading flags. */
-const { currentSubscription, eventCatalog, loadingEventCatalog, loadingSubscriptions } =
-    storeToRefs(useWebhooksStore());
+/** Reactive event catalogue and the two loading flags. */
+const { eventCatalog, loadingEventCatalog, loadingSubscriptions } = storeToRefs(useWebhooksStore());
+
+/**
+ * The subscription being edited, read again whenever the route id changes; a missing or forbidden
+ * one leaves for the Error page. Taken by its id, not as the store's selection: a read that fails
+ * drops the selection, and with it what the form is compared to.
+ */
+const subscriptionWatch = watchSubscription(() => id, { onError: useMissingRecord() });
+
+const { data: currentSubscription } = subscriptionWatch;
 
 // eslint-disable-next-line @typescript-eslint/no-floating-promises -- the read resolves into the composable's error state instead of rejecting
 onMounted(() => void fetchEventCatalog());
@@ -97,6 +104,12 @@ const formElement = ref<HTMLFormElement>();
 /**
  * Form state, validation and submission wiring from the shared app-form composable.
  */
+const formState = useStructureFormValidation<WebhookEditForm>({}, webhookEditSchema, {
+    formElement,
+    revalidateOn: locale,
+    onInvalid: () => addMessage(t('generic.fix-errors'))
+});
+
 const {
     form,
     formErrors,
@@ -105,13 +118,8 @@ const {
     isSubmitting,
     resetForm,
     handleSubmit,
-    activateAutoHydrate,
     applyServerErrors
-} = useStructureFormValidation<WebhookEditForm>({}, webhookEditSchema, {
-    formElement,
-    revalidateOn: locale,
-    onInvalid: () => addMessage(t('generic.fix-errors'))
-});
+} = formState;
 
 /**
  * The signed-in viewer's session, read by the leave guard to tell a forced sign-out from a choice.
@@ -119,23 +127,26 @@ const {
 const session = useSessionStore();
 
 /**
- * Warns before a half-typed form is lost to a navigation; `markSaved` lifts it for a save.
+ * Warns before a half-typed form is lost to a navigation.
  */
-const { markSaved } = useLeaveGuard(isDirty, () => session.isAuth);
+useLeaveGuard(isDirty, () => session.isAuth);
 
 /**
- * Auto-hydrate the form from the fetched record once it resolves.
+ * Fills the form from the record, and again when the record changes under it, but never over words
+ * not saved yet.
  */
-activateAutoHydrate(
-    holdWhileSubmitting(isSubmitting, () =>
+const { conflict, saved } = holdWhileSubmitting(
+    formState,
+    // Typed as the form: its `eventTypes` are the plain strings the select holds.
+    (): WebhookEditForm | undefined =>
         currentSubscription.value
             ? {
                   url: currentSubscription.value.url,
                   description: currentSubscription.value.description,
                   eventTypes: currentSubscription.value.eventTypes
               }
-            : undefined
-    )
+            : undefined,
+    () => currentSubscription.value?.id
 );
 
 /**
@@ -167,16 +178,22 @@ const {
 } = useBlockingError();
 
 /**
- * The save came back 412: the subscription changed since it was loaded (a peer edited its events,
- * say). "Reload latest" re-reads it past the cache, which re-hydrates the form and refreshes the
- * `ETag` the next save sends.
+ * The subscription changed since it was loaded (a peer edited its events, say): a save answered
+ * 412, or a re-read moved a field under unsaved words. "Reload latest" drops those words for the
+ * server's copy, read again, which also refreshes the `ETag` the next save sends. A failed read
+ * drops nothing: the watcher reports it (`onError`).
  */
 const {
     isStale,
     handle: handleStaleSave,
     reloadLatest
-} = useStaleRecord({ warn: warnFormError, clear: clearFormError }, () =>
-    id ? fetchSubscription(id, { forced: true }) : Promise.resolve()
+} = useStaleRecord(
+    { warn: warnFormError, clear: clearFormError },
+    () =>
+        subscriptionWatch.refetch().then(() => {
+            if (!subscriptionWatch.error.value) resetForm();
+        }),
+    conflict
 );
 
 /**
@@ -187,9 +204,10 @@ const {
  *
  * @returns A promise resolving once the flow settles: a success toast, or the revealed
  *  validation errors when the input is invalid. An API failure blocks the form in place
- *  ({@link formError}). A missing route id is a no-op.
+ *  ({@link formError}). A conflicted form or a missing route id sends nothing.
  */
 const submitForm = () => {
+    if (conflict.value) return Promise.resolve();
     clearFormError();
     return handleSubmit(() => {
         if (!id) return;
@@ -201,7 +219,7 @@ const submitForm = () => {
         )
             .then((body) => updateSubscription(id, body))
             .then(() => {
-                markSaved();
+                saved({ url, description, eventTypes });
                 addMessage(t('webhook-edit-page.success-update'));
             });
     }).catch((error: unknown) => {
@@ -209,12 +227,6 @@ const submitForm = () => {
         applyServerErrors(error, { onUnmapped: () => reportFormError(error) });
     });
 };
-
-/**
- * Selects and loads the subscription whenever the route id changes; a missing or forbidden one
- * leaves for the Error page.
- */
-watchSubscription(() => id, { onError: useMissingRecord() });
 
 /**
  * The rows of the aside summary card: identity and timestamps, formatted for display.
@@ -292,7 +304,7 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                             <v-btn
                                 type="submit"
                                 color="primary"
-                                :disabled="isSubmitting || loadingSubscriptions"
+                                :disabled="isSubmitting || loadingSubscriptions || conflict"
                             >
                                 {{ t('webhook-edit-page.button-submit') }}
                             </v-btn>

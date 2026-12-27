@@ -10,7 +10,7 @@ import { omit } from 'lodash-es';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useDialogStore } from '@/ui/dialog.ts';
 import { useLocalesStore } from '../store.ts';
-import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
+import { useObservabilityStore } from '@/infrastructure/observability/store.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { useCellSaves } from './use-cell-saves.ts';
 import type { Language, LocaleEntry } from '@types';
@@ -89,11 +89,10 @@ export function useDictionaryCellEditor({
     const session = useSessionStore();
 
     /**
-     * Only its Faro-reporting half is used here — `cellErrors` below is this composable's own
-     * per-cell inline mechanism, one message per cell rather than the single slot
-     * `useBlockingError` otherwise manages, so its `message`/`type`/`warn`/`clear` go unused.
+     * Faro only: what the person reads is this composable's own, a message per cell or one toast
+     * after the screen was left. `useBlockingError` would toast that late failure a second time.
      */
-    const { report: reportCellFailure } = useBlockingError();
+    const { captureException } = useObservabilityStore();
 
     /**
      * Local draft per cell, so a blur can tell "changed" from "clicked through".
@@ -189,7 +188,7 @@ export function useDictionaryCellEditor({
                     ...cellErrors.value,
                     [id]: t('locales-dictionary-page.error-save')
                 };
-            reportCellFailure(error);
+            captureException(error);
         };
     };
 
@@ -197,7 +196,7 @@ export function useDictionaryCellEditor({
      * Reloads the column after a write that landed. Its own failure is only reported: the cell
      * was saved, so it must not wear an error.
      */
-    const reloadColumn = (tag: string) => afterWrite(tag).catch(reportCellFailure);
+    const reloadColumn = (tag: string) => afterWrite(tag).catch(captureException);
 
     /**
      * Writes what the cell holds now: reads the draft and the stored entry afresh, so a repeat

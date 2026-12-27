@@ -1,12 +1,13 @@
 /**
  * @module
- * What an edit form does when its save is answered 412: the record changed under it. Says so
+ * What an edit form does when the record changed under it: a save answered 412, or a re-read
+ * that moved a field under unsaved words (`holdWhileSubmitting`'s conflict). Says so
  * in place (a warning, not a failure — nothing is wrong with the request, the record moved),
  * offers "reload latest", and never resends the stale edit on its own. Pairs with
  * `useBlockingError` (the message) and the transport's `etag.ts` (what sent the `If-Match`).
  * @see docs/understand/request-flow-strategies.md#conditional-writes
  */
-import { ref, type Ref } from 'vue';
+import { ref, watch, type Ref } from 'vue';
 import { translate } from '@/i18n';
 import { isPreconditionFailed } from '@/infrastructure/utils/errors.ts';
 import type { UseBlockingErrorReturn } from '@/infrastructure/utils/use-blocking-error.ts';
@@ -16,8 +17,8 @@ import type { UseBlockingErrorReturn } from '@/infrastructure/utils/use-blocking
  */
 export interface UseStaleRecordReturn {
     /**
-     * Whether the last save was refused because the record moved. Drives the "reload latest"
-     * button; cleared by {@link reloadLatest} and {@link clear}.
+     * Whether the record is known to have moved: a refused save, or a conflict. Drives the
+     * "reload latest" button; cleared by {@link reloadLatest} and {@link clear}.
      */
     isStale: Ref<boolean>;
     /**
@@ -42,30 +43,53 @@ export interface UseStaleRecordReturn {
  * One edit form's 412 handling.
  *
  * @param blocking - The form's own `useBlockingError()`, whose message slot shows the warning.
- * @param reload - Re-reads the record the form edits, resolving once the form shows the new copy.
+ * @param reload - Re-reads the record the form edits, discarding the local edit.
+ * @param conflict - `holdWhileSubmitting`'s: raises the same warning, and drops it once it ends.
  * @returns See {@link UseStaleRecordReturn}.
  */
 export const useStaleRecord = (
     blocking: Pick<UseBlockingErrorReturn, 'warn' | 'clear'>,
-    reload: () => Promise<unknown>
+    reload: () => Promise<unknown>,
+    conflict?: Readonly<Ref<boolean>>
 ): UseStaleRecordReturn => {
     /**
      * Whether the last save hit a 412.
      */
     const isStale = ref(false);
 
+    /**
+     * Shows the warning.
+     */
+    const raise = () => {
+        isStale.value = true;
+        blocking.warn(translate('generic.error-stale-record'));
+    };
+
+    if (conflict)
+        watch(conflict, (collides) => {
+            if (collides) {
+                raise();
+                return;
+            }
+
+            isStale.value = false;
+            blocking.clear();
+        });
+
     return {
         isStale,
         handle: (error) => {
             if (!isPreconditionFailed(error)) return false;
-            isStale.value = true;
-            blocking.warn(translate('generic.error-stale-record'));
+            raise();
             return true;
         },
         reloadLatest: () => {
             isStale.value = false;
             blocking.clear();
-            return reload();
+            // A re-read that failed leaves the conflict, and Save locked: say why again.
+            return reload().finally(() => {
+                if (conflict?.value) raise();
+            });
         },
         clear: () => {
             isStale.value = false;

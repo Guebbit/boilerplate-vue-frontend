@@ -45,8 +45,9 @@ export interface SlotNames {
      */
     'app-dialogs': true;
     /**
-     * Any form view that sends an antibot token; receives nothing and emits `solved(token:
-     * string)`. `antibot` contributes the widget.
+     * Any form view that sends an antibot token; receives an optional `resetSignal` number, raised
+     * once a try has spent the check (`useAntibotToken`), and emits `solved(token: string)`.
+     * `antibot` contributes the widget.
      */
     'human-check': true;
     /**

@@ -11,6 +11,8 @@ import type { RouteRecordRaw } from 'vue-router';
 import NoteTarget from '../views/NoteTarget.vue';
 import notesRoutes from '../routes.ts';
 import { useNoteStore } from '../store';
+import { computed, ref } from 'vue';
+import { asStub } from '../../../../tests/support/stub.ts';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { useSessionStore } from '@/infrastructure/session.ts';
@@ -76,7 +78,7 @@ const open = (options: {
     const store = useNoteStore();
     store.addNoteRecord(noteWith(options.status ?? 'draft'));
     store.selectedNoteId = 'ex-1';
-    vi.spyOn(store, 'watchNote').mockReturnValue(vi.fn() as never);
+    vi.spyOn(store, 'watchNote').mockReturnValue(watched('ex-1'));
     return router
         .push('/en/notes/ex-1')
         .then(() => router.isReady())
@@ -88,6 +90,13 @@ const open = (options: {
         )
         .then((wrapper) => flushPromises().then(() => wrapper));
 };
+
+/** The watcher's handle, answering the cached record: no read goes out. */
+const watched = (id: string) =>
+    asStub<ReturnType<ReturnType<typeof useNoteStore>['watchNote']>>({
+        data: computed(() => useNoteStore().getNote(id)),
+        error: ref()
+    });
 
 beforeEach(() => {
     setActivePinia(createPinia());

@@ -4,7 +4,7 @@
  * route, reading the hero's title/opt-out/centering straight off the matched route's own `meta`
  * instead of props a view used to pass it. The chrome components (`AppNavigation`, the health and
  * consent banners, the dialog host) are stubbed: none of that is this file's own behaviour, already proven by
- * their own specs.
+ * their own specs. That the consent banner is in the shell at all is checked here, unstubbed.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
@@ -20,6 +20,7 @@ import { useListUrlState } from '@/ui/composables/use-list-url-state.ts';
 import { useLeaveGuard } from '@/ui/composables/use-leave-guard.ts';
 import { useDialogStore } from '@/ui/dialog.ts';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
+import { deleteCookie } from '@guebbit/js-toolkit';
 import { useAnalyticsConsentStore } from '@/infrastructure/analytics-consent.ts';
 import { SLOTS_KEY } from '@/kernel/slots';
 import type { Slots } from '@/kernel/slots';
@@ -76,12 +77,17 @@ const CHROME_STUBS = {
  *
  * @param slots - What modules contribute to the shell's slots (banners, dialogs, footer).
  * @param usedRouter - The router the layout mounts under; the one declaring every prose page by default.
+ * @param stubs - Which chrome components are stubbed; all of them by default.
  */
-const mountLayout = (slots: Slots = {}, usedRouter: Router = router) =>
+const mountLayout = (
+    slots: Slots = {},
+    usedRouter: Router = router,
+    stubs: Record<string, boolean> = CHROME_STUBS
+) =>
     mount(LayoutDefault, {
         global: {
             plugins: [vuetify, i18n, usedRouter],
-            stubs: CHROME_STUBS,
+            stubs,
             provide: { [SLOTS_KEY as symbol]: slots }
         }
     });
@@ -205,11 +211,43 @@ describe('LayoutDefault — the "fix the errors" notice', () => {
     });
 });
 
+/** Where the footer's links lead, in the order they stand. */
+const footerHrefs = (wrapper: ReturnType<typeof mountLayout>) =>
+    wrapper
+        .get('footer')
+        .findAll('a')
+        .map((link) => link.attributes('href'));
+
 describe('LayoutDefault — the footer links', () => {
     it('links the Legal notice page next to the other prose pages', () =>
         router.push('/plain').then(() => {
             expect(mountLayout().get('footer').text()).toContain('Legal notice');
         }));
+
+    it('follow a change of language', () => {
+        const localized = createRouter({
+            history: createMemoryHistory(),
+            routes: [
+                { path: '/:locale/plain', name: 'Plain', component: leaf('plain content') },
+                ...(['privacy', 'legal'] as const).map((page) => ({
+                    path: `/:locale/${page}`,
+                    name: staticPageRouteName(page),
+                    component: leaf(page)
+                }))
+            ]
+        });
+        return localized.push('/en/plain').then(() => {
+            const wrapper = mountLayout({}, localized);
+            expect(footerHrefs(wrapper)).toEqual(['/en/privacy', '/en/legal']);
+
+            // The layout stays mounted across the switch, as it does in the app.
+            return loadLocale('it')
+                .then(flushPromises)
+                .then(() => {
+                    expect(footerHrefs(wrapper)).toEqual(['/it/privacy', '/it/legal']);
+                });
+        });
+    });
 
     it('links only the prose pages this build routes', () => {
         // A build without `account` and `site`: the terms, privacy and legal routes are not there.
@@ -232,6 +270,23 @@ describe('LayoutDefault — the footer links', () => {
                 .map((link) => link.text());
 
             expect(links).toEqual(['Terms of service']);
+        });
+    });
+});
+
+describe('LayoutDefault — the consent banner', () => {
+    it('holds it for a visitor never asked', () => {
+        vi.stubEnv('VITE_UMAMI_WEBSITE_ID', 'site-1');
+        vi.stubEnv('VITE_UMAMI_SRC', 'https://umami.example.com/script.js');
+        deleteCookie('analyticsConsent');
+
+        return router.push('/plain').then(() => {
+            const wrapper = mountLayout({}, router, {
+                ...CHROME_STUBS,
+                AppAnalyticsConsentBanner: false
+            });
+
+            expect(wrapper.find('[data-test=analytics-consent-banner]').exists()).toBe(true);
         });
     });
 });

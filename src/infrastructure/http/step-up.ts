@@ -1,20 +1,17 @@
 /**
  * @module
- * Response interceptor for the step-up flow: a `REAUTH_REQUIRED` 401 is parked, answered by one
- * prompt (single-flight, like the credential's own refresh call), and the parked request is
- * replayed once a fresh session exists. Delegates every OTHER failure, whatever its status, to the
- * credential's `onUnauthorized` unchanged — this file only ever intercepts the one error code. With
- * no credential registered, the rejection is returned as it is.
- *
- * Ordering matters: a `REAUTH_REQUIRED` 401 is still a 401, and a credential that can refresh
- * would happily "fix" it that way: the refresh succeeds, the request replays, and answers
- * `REAUTH_REQUIRED` again with nothing left to do about it. This interceptor has to see the error
- * CODE before that branch ever runs.
+ * The step-up flow: a `REAUTH_REQUIRED` 401 is parked, one prompt answers it (single-flight), and
+ * the request is sent again. Every other failure goes to the credential's `onUnauthorized`, or is
+ * rejected as it is. It must see this code first: a refresh would "fix" the 401 and meet it again.
+ * Once the asker's page is left, nothing is asked or sent: one toast, and a `pageLeft` mark that
+ * keeps the call site's error helpers quiet.
  */
 
+import { useNotificationsStore } from '@guebbit/vue-toolkit';
+import { translate } from '@/i18n';
 import { instance } from './client.ts';
 import { getFirstApiError, isObjectRecord } from './envelope.ts';
-import { hasAskerLeft, onResponseReject } from './interceptors.ts';
+import { hasAskerLeft, hasPageChanged, onResponseReject } from './interceptors.ts';
 import { readProblemBody } from './problem.ts';
 import { sessionCredential } from '@/infrastructure/session.ts';
 import { useReauthPromptStore } from './reauth-prompt.ts';
@@ -59,13 +56,37 @@ const methodsOf = (details: unknown): readonly string[] => {
 };
 
 /**
+ * The request's own 401 for a step-up that ends without a fresh session. When its asker is still
+ * here but on another page, they are told the step was not done, once however many requests it
+ * held, and the rejection is marked.
+ *
+ * @param error - The `REAUTH_REQUIRED` rejection.
+ * @param config - The request it belongs to.
+ */
+const refuseStep = (
+    error: AxiosError<AxiosResponseErrorData, AxiosResponseErrorBody>,
+    config: AxiosRequestConfigWithRetry
+): Promise<never> => {
+    if (hasAskerLeft(config) || !hasPageChanged(config)) return onResponseReject(error);
+
+    const { messages, addMessage } = useNotificationsStore();
+    const text = translate('api-errors.page-left');
+    if (messages.every(({ message }) => message !== text)) addMessage(text);
+
+    return onResponseReject(error).catch((error_: AxiosResponseErrorData) => {
+        // eslint-disable-next-line @typescript-eslint/only-throw-error -- the API's error ENVELOPE is this client's rejection contract
+        throw { ...error_, pageLeft: true };
+    });
+};
+
+/**
  * Response error interceptor for the step-up flow.
  *
  * @param error - Axios error that triggered the interceptor.
  * @returns The replayed request's response once a fresh session exists; the replay's own
  *  rejection when it fails for another reason (its field error, conflict, rate limit or 5xx); the
- *  credential's answer for every other failure; the normalized rejection when the visitor closes
- *  the prompt without re-proving their password.
+ *  credential's answer for every other failure; the normalized rejection when the prompt ends
+ *  without a fresh session, or never opens because the asker or the page is gone.
  */
 export const onResponseRejectWithStepUp = (
     error: AxiosError<AxiosResponseErrorData, AxiosResponseErrorBody>
@@ -85,19 +106,21 @@ export const onResponseRejectWithStepUp = (
             originalRequest
         ) {
             /**
-             * The person who asked has left (a late challenge): nothing is parked, and B must
-             * never prove a password for A's request.
+             * A late challenge: the person who asked, or the page they asked from, is gone.
+             * Nothing is parked, and B must never prove a password for A's request.
              */
-            if (hasAskerLeft(originalRequest)) return onResponseReject(error);
+            if (hasAskerLeft(originalRequest) || hasPageChanged(originalRequest))
+                return refuseStep(error, originalRequest);
             demandedMethods = methodsOf(details);
             return (
                 requestFreshSession()
                     // A prompt closed without a fresh session: this request's own 401 answers it.
-                    .catch(() => onResponseReject(error))
-                    // `onResponseReject` never resolves (`Promise<never>`), so only a fresh session reaches here.
+                    .catch(() => refuseStep(error, originalRequest))
+                    // `refuseStep` never resolves (`Promise<never>`), so only a fresh session reaches here.
                     .then(() => {
-                        // The person who asked left while the prompt was open: same answer, no replay.
-                        if (hasAskerLeft(originalRequest)) return onResponseReject(error);
+                        // Person or page gone while the prompt was open: same answer, no replay.
+                        if (hasAskerLeft(originalRequest) || hasPageChanged(originalRequest))
+                            return refuseStep(error, originalRequest);
                         const replay: AxiosRequestConfigWithRetry = {
                             ...originalRequest,
                             _steppedUp: true

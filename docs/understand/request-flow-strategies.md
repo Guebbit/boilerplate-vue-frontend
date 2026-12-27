@@ -76,6 +76,36 @@ sequenceDiagram
   built on the generated client gets the header for free; only a form that wants to _answer_ a 412
   needs the composable.
 
+### Forms and late answers
+
+A write can outlive the screen that asked for it, and a failed write makes the store read the record
+again, new `ETag` included. Four rules keep that from losing words:
+
+1. **A form is not refilled while it saves or holds unsaved words** (`holdWhileSubmitting`). When the
+   record moved to a value the form does not show, the page warns and locks Save until "Reload
+   latest" (`useStaleRecord`'s third argument): the next save would otherwise overwrite it in
+   silence. A save the server took is the form's new start.
+2. **A failure whose page is gone is a toast** (`useBlockingError(failedText)`, whose text names what
+   failed), shown only while the same person is signed in.
+3. **A create form locks its fields while it travels** (`FormCard`'s `lockFields`): the page that
+   follows would drop words typed meanwhile. An edit form stays open, by rule 1.
+4. **A late answer does not move the person** (`usePageGone`): check it before a redirect.
+
+A write nobody answered (no response, or a proxy's `502` / `504`) may have been done. The
+interceptors say so and read what is on screen again, which rule 1 makes safe for an open form.
+
+**A fork's own edit pages** need rule 1 before they are safe with that re-read:
+
+- pass the whole form composable to `holdWhileSubmitting`, and call its `saved(sent)` once the server
+  took the save;
+- give its `conflict` to `useStaleRecord`, and disable Save with it;
+- take the record from your own watcher's `data`, not the store's selected record: a read that fails
+  drops the selection, and with it what the form is compared to;
+- leave the toolkit's `activateAutoHydrate` off: it would refill the form on its own.
+
+A page that already toasts a failure itself must not also report it through `useBlockingError`, or
+the person reads it twice.
+
 ### Downloads are named by the server
 
 A download is a file the server names (`Content-Disposition`, RFC 6266). The browser can

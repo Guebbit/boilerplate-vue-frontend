@@ -38,7 +38,9 @@
         "filter-deleted-include": "Includi eliminati",
         "filter-deleted-live": "Non eliminati",
         "filter-deleted-only": "Solo eliminati",
-        "deleted": "Eliminato"
+        "deleted": "Eliminato",
+        "record-load-failed": "Impossibile caricare questo contenuto.",
+        "results-count": "Nessun risultato | 1 risultato | {count} risultati"
     },
     "session-expired": {
         "message": "La tua sessione è scaduta. Accedi di nuovo."
@@ -106,7 +108,9 @@
         "forbidden": "Non hai i permessi per farlo.",
         "internal-server-error": "Qualcosa è andato storto dalla nostra parte. Riprova.",
         "network": "Impossibile raggiungere il server. Controlla la connessione e riprova.",
-        "unknown": "Qualcosa è andato storto. Riprova."
+        "unknown": "Qualcosa è andato storto. Riprova.",
+        "unanswered-write": "Non abbiamo ricevuto risposta, quindi non sappiamo se è stato fatto. Controlla prima di ripetere.",
+        "page-left": "Hai lasciato la pagina prima di confermare la tua identità. L'operazione che lo richiedeva non è stata eseguita."
     },
     "static-pages": {
         "related": "Pagine correlate",

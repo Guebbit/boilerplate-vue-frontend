@@ -8,6 +8,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
+import { computed, ref } from 'vue';
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router';
 import NoteTarget from '../views/NoteTarget.vue';
 import { useNoteStore } from '../store';
@@ -18,6 +19,7 @@ import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
+import { asStub } from '../../../../tests/support/stub.ts';
 
 wireModulesIntoCore();
 
@@ -53,8 +55,13 @@ const open = (canReadAuditLog: boolean) => {
         updatedAt: '2026-01-01T00:00:00.000Z',
         actions: { publish: false, archive: false, unarchive: false, update: false, delete: false }
     });
-    store.selectedNoteId = 'ex-1';
-    vi.spyOn(store, 'watchNote').mockReturnValue(vi.fn() as never);
+    // The watcher's handle, answering the cached record: no read goes out.
+    vi.spyOn(store, 'watchNote').mockReturnValue(
+        asStub<ReturnType<typeof store.watchNote>>({
+            data: computed(() => store.getNote('ex-1')),
+            error: ref()
+        })
+    );
     return router
         .push('/en/notes/ex-1')
         .then(() => router.isReady())

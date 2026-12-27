@@ -10,7 +10,8 @@
     "note-status-actions": {
         "event-publish": "Pubblica",
         "event-archive": "Archivia",
-        "event-unarchive": "Torna a bozza"
+        "event-unarchive": "Torna a bozza",
+        "save-and-publish": "Salva e pubblica"
     },
     "note-form": {
         "title-required": "Inserisci un titolo",
@@ -38,7 +39,8 @@
         "button-delete-named": "Elimina la nota {title}",
         "confirm-delete": "Eliminare la nota \"{title}\"? L'operazione non si può annullare.",
         "success-delete": "Nota eliminata",
-        "column-publication": "Pubblicazione"
+        "column-publication": "Pubblicazione",
+        "error-delete": "Impossibile eliminare la nota."
     },
     "note-create-page": {
         "page-title": "Nuova nota",
@@ -46,7 +48,8 @@
         "label-body": "Testo",
         "button-submit": "Crea nota",
         "button-go-to-list": "Torna alle note",
-        "success-create": "Nota creata"
+        "success-create": "Nota creata",
+        "error-create": "Impossibile creare la nota."
     },
     "note-target-page": {
         "page-title": "Nota",
@@ -66,7 +69,8 @@
         "confirm-delete": "Eliminare la nota \"{title}\"? L'operazione non si può annullare.",
         "success-delete": "Nota eliminata",
         "success-status": "Stato cambiato",
-        "label-publication": "Pubblicazione"
+        "label-publication": "Pubblicazione",
+        "error-delete": "Impossibile eliminare la nota."
     },
     "note-edit-page": {
         "page-title": "Modifica nota",
@@ -76,7 +80,10 @@
         "button-submit": "Salva le modifiche",
         "reset-form": "Ripristina",
         "success-update": "Nota aggiornata",
-        "read-only": "Puoi leggere questa nota ma non modificarla."
+        "read-only": "Puoi leggere questa nota ma non modificarla.",
+        "error-save": "Impossibile salvare la nota.",
+        "error-cover": "Il testo è stato salvato, l'immagine no.",
+        "error-publish-after-save": "Le tue parole sono salvate, ma la nota è ancora una bozza."
     },
     "note-published-page": {
         "page-title": "Nota pubblicata",
@@ -89,5 +96,10 @@
     },
     "permission-subject": {
         "Note": "Note"
+    },
+    "note-status-failed": {
+        "publish": "Impossibile pubblicare la nota.",
+        "archive": "Impossibile archiviare la nota.",
+        "unarchive": "Impossibile riportare la nota in bozza."
     }
 }

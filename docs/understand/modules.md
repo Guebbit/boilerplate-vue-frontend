@@ -138,8 +138,10 @@ the data **down** instead of letting the bottom tier reach up:
 
 ```ts
 // src/main.ts, at module scope
-registerResponseSchemas(collectModuleResponseSchemas(enabledModules));
 registerLocaleContributors(collectModuleLocales(enabledModules));
+
+// src/main.ts, after the app is mounted and only where responses are checked: the schemas are a chunk of their own
+loadResponseSchemas(collectModuleResponseSchemas(enabledModules));
 ```
 
 Each module registers its own response-schema rows, and that registration is what switches contract

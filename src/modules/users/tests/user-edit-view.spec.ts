@@ -34,6 +34,7 @@ import {
 } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 import * as schemas from '@api/schemas';
 import { useDialogStore } from '@/ui/dialog.ts';
+import { queryClient } from '@/infrastructure/query-client.ts';
 
 wireModulesIntoCore();
 
@@ -387,6 +388,168 @@ describe('UserEdit — a save answered 412', () => {
         }));
 });
 
+/** What the username field holds. */
+const name = (wrapper: ReturnType<typeof mountPage>) =>
+    wrapper.get<HTMLInputElement>('[data-test=user-edit-username] input').element.value;
+
+/** Whether Save is disabled. */
+const saveLocked = (wrapper: ReturnType<typeof mountPage>) =>
+    wrapper.get('[data-test=user-edit-submit]').attributes('disabled') !== undefined;
+
+/** The record with a picture, and what the signed-in admin may do to it. */
+const withPicture = (actions = ALL_USER_ACTIONS) =>
+    aUser({ ...LOADED_USER, imageUrl: 'https://cdn.example.com/ada.webp', actions });
+
+/** Every call that writes, as `METHOD url`. */
+const writes = () =>
+    vi
+        .mocked(orvalMutator)
+        .mock.calls.filter(([config]) => config.method !== 'GET')
+        .map(([config]) => `${config.method} ${config.url}`);
+
+/**
+ * Words typed and not saved, against a colleague who saved first. The page takes its record from its
+ * own watcher, so a read the store makes for someone else never refills the form.
+ */
+describe('UserEdit — words not saved yet', () => {
+    /** Set to make the next read of the record fail. */
+    let readFails = false;
+    let patchLands = false;
+
+    /**
+     * Answers reads with {@link loadedUser}, a few milliseconds late as a server would (answered at
+     * once, the toolkit drops the re-read and the loss goes unseen), and refuses every `PATCH` as
+     * stale unless a test says it lands.
+     */
+    beforeEach(() => {
+        readFails = false;
+        patchLands = false;
+        queryClient.clear();
+        vi.mocked(orvalMutator).mockImplementation((config: { url?: string; method?: string }) => {
+            const stale = config.method === 'PATCH' && !patchLands;
+            if (stale || (config.url === '/users/u1' && readFails))
+                // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the API's error ENVELOPE is this client's rejection contract
+                return Promise.reject(
+                    stale
+                        ? aProblem(412, [{ code: 'PRECONDITION_FAILED', message: 'Stale' }])
+                        : aProblem(500, [{ code: 'INTERNAL', message: 'Server error' }])
+                );
+            return new Promise<void>((resolve) => setTimeout(resolve, 5)).then(() =>
+                parseOrvalFixture(config.method, config.url, loadedUser)
+            );
+        });
+    });
+
+    /** The page, loaded, with a new name typed and not saved. */
+    const typed = () => {
+        const wrapper = mountPage();
+        return settle()
+            .then(() => wrapper.get('[data-test=user-edit-username] input').setValue('ada2'))
+            .then(() => wrapper);
+    };
+
+    /** Waits until nothing is in flight and the page has drawn what came back. */
+    const settle = (): Promise<void> =>
+        new Promise((resolve) => setTimeout(resolve, 20))
+            .then(flushPromises)
+            .then(() =>
+                queryClient.isFetching() + queryClient.isMutating() > 0 ? settle() : undefined
+            );
+
+    /** A colleague saves, and the page reads again, as a window focus does. */
+    const colleagueSaves = (changes: Partial<typeof LOADED_USER>) => {
+        loadedUser = { ...loadedUser, ...changes };
+        return queryClient.invalidateQueries().then(settle);
+    };
+
+    it('keeps them, with Save locked, when the save is refused as stale', () =>
+        typed().then((wrapper) => {
+            loadedUser = { ...loadedUser, username: 'grace' };
+            // The store reads the record again after a failed write, a moment later.
+            return wrapper
+                .get('form')
+                .trigger('submit')
+                .then(settle)
+                .then(() => {
+                    expect(name(wrapper)).toBe('ada2');
+                    expect(saveLocked(wrapper)).toBe(true);
+                    expect(wrapper.find('[data-test=user-edit-reload-latest]').exists()).toBe(true);
+                });
+        }));
+
+    it('keeps them, still locked, when "Reload latest" fails', () =>
+        typed().then((wrapper) =>
+            colleagueSaves({ username: 'grace' })
+                .then(() => {
+                    readFails = true;
+                    return wrapper.get('[data-test=user-edit-reload-latest]').trigger('click');
+                })
+                .then(settle)
+                .then(() => {
+                    expect(name(wrapper)).toBe('ada2');
+                    expect(saveLocked(wrapper)).toBe(true);
+                    expect(wrapper.find('[data-test=user-edit-reload-latest]').exists()).toBe(true);
+                })
+        ));
+
+    it('shows the colleague’s words on "Reload latest", and unlocks Save', () =>
+        typed().then((wrapper) =>
+            colleagueSaves({ username: 'grace' })
+                .then(() => wrapper.get('[data-test=user-edit-reload-latest]').trigger('click'))
+                .then(settle)
+                .then(() => {
+                    expect(name(wrapper)).toBe('grace');
+                    expect(saveLocked(wrapper)).toBe(false);
+                })
+        ));
+
+    it('locks Save on a colleague’s change to a field nobody here touched', () =>
+        typed().then((wrapper) =>
+            colleagueSaves({ website: 'https://grace.example.com' }).then(() => {
+                expect(name(wrapper)).toBe('ada2');
+                expect(saveLocked(wrapper)).toBe(true);
+            })
+        ));
+
+    it.each<[string, string, (wrapper: ReturnType<typeof mountPage>) => void]>([
+        ['removing the picture', 'user-edit-avatar-remove', () => undefined],
+        ['activating', 'user-edit-activate', () => undefined],
+        [
+            'deactivating',
+            'user-edit-deactivate',
+            (wrapper) =>
+                emitOn(wrapper.findComponent(UserAccessDialog), 'confirm', { active: false })
+        ]
+    ])('keeps the warning and "Reload latest" through %s', (_, button, answer) => {
+        loadedUser = withPicture();
+        patchLands = true;
+        vi.spyOn(useDialogStore(), 'confirm').mockResolvedValue(true);
+        return typed().then((wrapper) =>
+            colleagueSaves({ username: 'grace' })
+                .then(() => wrapper.get(`[data-test=${button}]`).trigger('click'))
+                .then(flushPromises)
+                .then(() => answer(wrapper))
+                .then(settle)
+                .then(() => {
+                    expect(writes()).toHaveLength(1);
+                    expect(wrapper.get('[data-test=user-edit-submit-error]').text()).toContain(
+                        'Someone else changed this'
+                    );
+                    expect(wrapper.find('[data-test=user-edit-reload-latest]').exists()).toBe(true);
+                    expect(saveLocked(wrapper)).toBe(true);
+                })
+        );
+    });
+
+    it('leaves Save open on a change outside the form', () =>
+        typed().then((wrapper) =>
+            colleagueSaves({ active: false }).then(() => {
+                expect(name(wrapper)).toBe('ada2');
+                expect(saveLocked(wrapper)).toBe(false);
+            })
+        ));
+});
+
 /** Whether the Vuetify field behind a `data-test` id is disabled. */
 const isDisabled = (wrapper: ReturnType<typeof mountPage>, test: string) =>
     wrapper.get(`[data-test=${test}]`).classes().includes('v-input--disabled');
@@ -586,10 +749,6 @@ describe('UserEdit — the role question closed without an answer', () => {
     });
 });
 
-/** The record with a picture, and what the signed-in admin may do to it. */
-const withPicture = (actions = ALL_USER_ACTIONS) =>
-    aUser({ ...LOADED_USER, imageUrl: 'https://cdn.example.com/ada.webp', actions });
-
 /** Every PATCH the page sent. */
 const patches = () =>
     vi
@@ -671,13 +830,6 @@ describe('UserEdit — removing the picture', () => {
             });
     });
 });
-
-/** Every call that writes, as `METHOD url`. */
-const writes = () =>
-    vi
-        .mocked(orvalMutator)
-        .mock.calls.filter(([config]) => config.method !== 'GET')
-        .map(([config]) => `${config.method} ${config.url}`);
 
 /** Types a new name, picks a role and presses Save: the role question is then open. */
 const pressSaveWithRole = (wrapper: ReturnType<typeof mountPage>) =>

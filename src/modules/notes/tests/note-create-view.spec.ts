@@ -9,7 +9,9 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
 import NoteCreate from '../views/NoteCreate.vue';
+import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useNoteStore } from '../store';
+import { useSessionStore } from '@/infrastructure/session.ts';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { collectModuleRoutes } from '@/kernel/registry';
@@ -143,5 +145,57 @@ describe('NoteCreate', () => {
             expect(wrapper.find('[data-test=note-create-error]').exists()).toBe(true);
             expect(router.currentRoute.value.fullPath).toBe('/en/notes/create');
         });
+    });
+});
+
+/** Submits a filled form whose create is held until the case settles it. */
+const submitHeld = async () => {
+    const settle = Promise.withResolvers<Note | undefined>();
+    const { wrapper, create } = mountPage();
+    create.mockReturnValue(settle.promise);
+    await fillAndSubmit(wrapper, 'A title');
+    await vi.waitFor(() => expect(create).toHaveBeenCalled());
+    return { wrapper, settle };
+};
+
+describe('NoteCreate, a slow create', () => {
+    it('locks the fields while it travels: the next page would throw new words away', async () => {
+        const { wrapper, settle } = await submitHeld();
+
+        expect(wrapper.get('fieldset').attributes('disabled')).toBeDefined();
+
+        settle.resolve(undefined);
+        await flushPromises();
+
+        expect(wrapper.get('fieldset').attributes('disabled')).toBeUndefined();
+    });
+
+    it('does not pull a person who has left back to the new note', async () => {
+        const { wrapper, settle } = await submitHeld();
+
+        wrapper.unmount();
+        // The call, not the address: the next page's chunk loads later than any flush waits.
+        const push = vi.spyOn(router, 'push');
+        settle.resolve(CREATED);
+        await flushPromises();
+
+        expect(push).not.toHaveBeenCalled();
+    });
+
+    it('toasts a refusal that lands after the person has left, even one naming a field', async () => {
+        useSessionStore().setViewer({ id: 'u-1', email: 'a@x.test' });
+        const { wrapper, settle } = await submitHeld();
+
+        wrapper.unmount();
+        settle.reject(
+            aProblem(422, [
+                { code: 'VALIDATION_ERROR', message: 'Too long', details: { field: 'title' } }
+            ])
+        );
+        await flushPromises();
+
+        expect(useNotificationsStore().history.map(({ message }) => message)).toEqual([
+            'The note could not be created.'
+        ]);
     });
 });

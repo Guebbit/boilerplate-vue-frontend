@@ -164,3 +164,25 @@ describe('ListPagination — the test hook', () => {
         ).toBe(true);
     });
 });
+
+describe('ListPagination — pages that vanish under the current one', () => {
+    it.each([
+        [1, 1],
+        [0, 1],
+        [2, 2]
+    ])('goes to the last when the list shrinks to %i pages', async (length, page) => {
+        const wrapper = mountPager({ length: 3, modelValue: 3 });
+
+        await wrapper.setProps({ length });
+
+        expect(wrapper.emitted('update:modelValue')).toEqual([[page]]);
+    });
+
+    it('keeps the page of a deep link while the list has not loaded yet', async () => {
+        const wrapper = mountPager({ length: 0, modelValue: 2 });
+
+        await wrapper.setProps({ length: 3 });
+
+        expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+    });
+});

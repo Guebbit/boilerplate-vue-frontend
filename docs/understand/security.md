@@ -44,7 +44,8 @@ flowchart TD
 - What the person was told before is hidden. What is said from then on, errors too, is carried to
   the new page and said once; kept notices are not.
 - A page the browser brings back from memory (`pageshow`) is loaded again.
-- An address keeps its search, also in `?continue=`: the next person reads it on the login page.
+- An address keeps its search, also in `?continue=`: the next person reads it on the login page. Only a whole
+  API key or token is [cut out of it](#keys-in-an-address).
 - **Hosting:** a content security policy needs `connect-src 'self'`, and `HEAD` on the app's base
   address must answer below 500. Else no page loads when the session ends: the load is made after
   the next sign-in, as in the diagram.
@@ -97,7 +98,16 @@ A route declares its requirement once, on its own record; `enforceRouteAccess` r
 
 The client's copy has no authority: it decides what to RENDER, never what is allowed. Every request is re-evaluated server-side.
 
+### A key in an address {#keys-in-an-address}
+
+A link can carry a whole API key or personal token, pasted into a search. Before every navigation the
+router cuts each one down to its public name (`sk_a1b2c3d4`), in the search, in the fragment and inside
+`?continue=`, so the login page, the page and the browser's history get the name only. The link itself was
+already opened with the key: the cure for that copy is to revoke the key.
+
 ## Interceptor error handling
+
+A `401 REAUTH_REQUIRED` opens the step-up prompt and, once answered, sends the request again. The question belongs to the page that asked. If the person has moved to another page since the request was sent, even to come back, none opens (an open one closes) and nothing is sent again: one toast says the step was not done. Another language, filter or anchor is the same page, and so is a page whose leaving was refused.
 
 A failure that asks for no step-up goes to the credential's `onUnauthorized` (see above), whatever its status. A `403` is shown as a "forbidden" message, never as a server error. On a tier with accounts, after a `403` the credential re-reads `GET /account` (single flight, sent passive) and the store bumps `abilitiesSignal`, so a role taken away shows without a reload. A `5xx` is reported through `captureException()` and shown where the call site chose to show it (a toast or an in-place alert).
 

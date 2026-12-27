@@ -20,6 +20,8 @@ describe('Italian locale', () => {
 
         cy.get('#home-page').should('exist');
         cy.get('html').should('have.attr', 'lang', 'it');
+        // A word of the dictionary: the page's own title reads "Home" in both languages.
+        cy.contains('footer a', 'Note legali').should('exist');
     });
 
     it('renders page copy in Italian, not the fallback', () => {

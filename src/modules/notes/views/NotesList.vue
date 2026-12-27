@@ -70,7 +70,7 @@ const { watchNotesSearch, deleteNote } = useNoteStore();
 /**
  * Store state: the filters, the current page window and the pagination counters.
  */
-const { filters, pageItemList, pageCurrent, pageSize, pageTotal, loading } =
+const { filters, pageItemList, pageCurrent, pageSize, pageTotal, totalItems, loading } =
     storeToRefs(useNoteStore());
 
 /**
@@ -183,7 +183,7 @@ const {
     message: rowActionError,
     report: reportRowActionError,
     clear: clearRowActionError
-} = useBlockingError();
+} = useBlockingError(() => t('notes-list-page.error-delete'));
 
 /**
  * The confirm → delete → toast pipeline, failing into {@link rowActionError}.
@@ -257,6 +257,7 @@ const handleDelete = (note: Note) =>
             :server-sort-keys="sortableKeys"
             :headers="tableHeaders"
             :items="pageItemList"
+            :total="searchError ? undefined : totalItems"
             :caption="t('notes-list-page.table-caption')"
             :loading="loading"
             :loading-text="t('generic.loading-state')"

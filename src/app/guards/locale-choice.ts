@@ -132,7 +132,7 @@ const activateIfLatest = (locale: string): Promise<unknown> =>
     latestRequestedLocale === locale ? changeLanguage(locale) : Promise.resolve();
 
 /**
- * The same route and query under another locale.
+ * The same route, query and hash under another locale: a mailed link carries its token in the hash.
  *
  * @param to - the route being navigated to
  * @param locale - the locale the address should carry
@@ -140,7 +140,8 @@ const activateIfLatest = (locale: string): Promise<unknown> =>
 const redirectTo = (to: RouteLocationNormalized, locale: string): RouteLocationRaw => ({
     name: to.name,
     params: { ...to.params, locale },
-    query: to.query
+    query: to.query,
+    hash: to.hash
 });
 
 /**

@@ -2,14 +2,17 @@
  * @module
  * Mounts the real subscription-edit page against a real, memory-history router: what it sends
  * when a `description` the visitor clears has to become `null` (the PATCH rule: an empty string is
- * invalid, `null` clears), and what it sends when the field is left untouched. The record
- * comes from the store's own cache, seeded by hand; the page's own load (`watchSubscription`) is
- * `store.spec.ts`'s business.
+ * invalid, `null` clears), and what it sends when the field is left untouched; there the record
+ * comes from the store's own cache, seeded by hand. The unsaved-words cases run the real watcher
+ * and store over a mocked API.
  */
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
+import { computed, ref } from 'vue';
+import { getWebhookSubscription, updateWebhookSubscription } from '@api';
+import { queryClient } from '@/infrastructure/query-client.ts';
 import WebhookEdit from '../views/WebhookEdit.vue';
 import { useWebhooksStore } from '../store';
 import { i18n, loadLocale } from '@/i18n';
@@ -19,11 +22,18 @@ import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import type { WebhookSubscription } from '@types';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
+import { asStub } from '../../../../tests/support/stub.ts';
 
 import { contractRequest } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 import * as schemas from '@api/schemas';
 
 wireModulesIntoCore();
+
+vi.mock('@api', async (importOriginal) => ({
+    ...(await importOriginal<Record<string, unknown>>()),
+    getWebhookSubscription: vi.fn(),
+    updateWebhookSubscription: vi.fn()
+}));
 
 /**
  * The real app router, scoped to the modules this suite enables.
@@ -70,16 +80,21 @@ const SUBSCRIPTION: WebhookSubscription = {
  * Mounts the page for `sub-1`, seeding the store's cache by hand — the way the page's own load
  * would leave it.
  *
- * @returns The wrapper and the spied `updateSubscription` and `fetchSubscription`.
+ * @returns The wrapper, the spied `updateSubscription` and the watcher's `refetch`.
  */
 const mountPage = () => {
     const store = useWebhooksStore();
     store.addSubscriptionRecord({ ...SUBSCRIPTION });
-    vi.spyOn(store, 'watchSubscription').mockReturnValue(vi.fn() as never);
-    store.selectedSubscriptionId = SUBSCRIPTION.id;
+    const refetch = vi.fn().mockResolvedValue(SUBSCRIPTION);
+    vi.spyOn(store, 'watchSubscription').mockReturnValue(
+        asStub<ReturnType<typeof store.watchSubscription>>({
+            data: computed(() => store.getSubscription(SUBSCRIPTION.id)),
+            error: ref(),
+            refetch
+        })
+    );
     vi.spyOn(store, 'fetchEventCatalog').mockResolvedValue(undefined);
     const update = vi.spyOn(store, 'updateSubscription').mockResolvedValue(SUBSCRIPTION);
-    const fetch = vi.spyOn(store, 'fetchSubscription').mockResolvedValue(undefined);
 
     const wrapper = mount(WebhookEdit, {
         props: { id: SUBSCRIPTION.id },
@@ -89,7 +104,7 @@ const mountPage = () => {
             stubs: { VSelect: V_SELECT_STUB }
         }
     });
-    return { wrapper, update, fetch };
+    return { wrapper, update, refetch };
 };
 
 beforeEach(() => {
@@ -136,7 +151,7 @@ describe('WebhookEdit', () => {
     });
 
     it('says the record moved on a 412, offers to reload, and re-reads on request', () => {
-        const { wrapper, update, fetch } = mountPage();
+        const { wrapper, update, refetch } = mountPage();
         update.mockRejectedValue(
             aProblem(412, [{ code: 'PRECONDITION_FAILED', message: 'Precondition failed' }])
         );
@@ -148,7 +163,7 @@ describe('WebhookEdit', () => {
             .then(() => wrapper.get('[data-test=webhook-reload-latest]').trigger('click'))
             .then(flushPromises)
             .then(() => {
-                expect(fetch).toHaveBeenCalledWith(SUBSCRIPTION.id, { forced: true });
+                expect(refetch).toHaveBeenCalledOnce();
             });
     });
 
@@ -165,4 +180,119 @@ describe('WebhookEdit', () => {
                 expect(update.mock.calls[0][1]).not.toHaveProperty('enabled');
             });
     });
+});
+
+/**
+ * Words typed and not saved, against a colleague who saved first: the real watcher and store, so a
+ * read made behind the open form is the one the page sees.
+ */
+describe('WebhookEdit, words not saved yet', () => {
+    /** What the fake server holds. */
+    let remote = SUBSCRIPTION;
+
+    beforeEach(() => {
+        remote = SUBSCRIPTION;
+        queryClient.clear();
+        // A few milliseconds late, as a server would be: answered at once, the toolkit drops the
+        // re-read and the loss goes unseen.
+        vi.mocked(getWebhookSubscription).mockImplementation(
+            () => new Promise((resolve) => setTimeout(() => resolve(remote), 5))
+        );
+        vi.mocked(updateWebhookSubscription).mockRejectedValue(
+            aProblem(412, [{ code: 'PRECONDITION_FAILED', message: 'Precondition failed' }])
+        );
+    });
+
+    /** The page, loaded, with a new description typed and not saved. */
+    const typed = () => {
+        vi.spyOn(useWebhooksStore(), 'fetchEventCatalog').mockResolvedValue(undefined);
+        const wrapper = mount(WebhookEdit, {
+            props: { id: SUBSCRIPTION.id },
+            global: { plugins: [router, vuetify, i18n], stubs: { VSelect: V_SELECT_STUB } }
+        });
+        return settle()
+            .then(() => wrapper.get('[data-test=webhook-description] input').setValue('MINE'))
+            .then(() => wrapper);
+    };
+
+    /** The page `typed` mounted. */
+    type Page = Awaited<ReturnType<typeof typed>>;
+
+    /** Waits until nothing is in flight and the page has drawn what came back. */
+    const settle = (): Promise<void> =>
+        new Promise((resolve) => setTimeout(resolve, 20))
+            .then(flushPromises)
+            .then(() =>
+                queryClient.isFetching() + queryClient.isMutating() > 0 ? settle() : undefined
+            );
+
+    /** A colleague saves, and the page reads again, as a window focus does. */
+    const colleagueSaves = (changes: Partial<WebhookSubscription>) => {
+        remote = { ...remote, ...changes };
+        return queryClient.invalidateQueries().then(settle);
+    };
+
+    const description = (wrapper: Page) =>
+        wrapper.get<HTMLInputElement>('[data-test=webhook-description] input').element.value;
+
+    const saveLocked = (wrapper: Page) =>
+        wrapper.get('button[type=submit]').attributes('disabled') !== undefined;
+
+    const reload = (wrapper: Page) =>
+        wrapper.get('[data-test=webhook-reload-latest]').trigger('click').then(settle);
+
+    it('keeps them, with Save locked, when the save is refused as stale', () =>
+        typed().then((wrapper) => {
+            remote = { ...remote, description: 'THEIRS' };
+            // The store reads the record again after a failed write, a moment later.
+            return wrapper
+                .get('form')
+                .trigger('submit')
+                .then(settle)
+                .then(() => {
+                    expect(description(wrapper)).toBe('MINE');
+                    expect(saveLocked(wrapper)).toBe(true);
+                    expect(wrapper.find('[data-test=webhook-reload-latest]').exists()).toBe(true);
+                });
+        }));
+
+    it('keeps them, still locked, when "Reload latest" fails', () =>
+        typed().then((wrapper) =>
+            colleagueSaves({ description: 'THEIRS' })
+                .then(() => {
+                    vi.mocked(getWebhookSubscription).mockRejectedValue(new Error('no answer'));
+                    return reload(wrapper);
+                })
+                .then(() => {
+                    expect(description(wrapper)).toBe('MINE');
+                    expect(saveLocked(wrapper)).toBe(true);
+                    expect(wrapper.find('[data-test=webhook-reload-latest]').exists()).toBe(true);
+                })
+        ));
+
+    it('shows the colleague’s words on "Reload latest", and unlocks Save', () =>
+        typed().then((wrapper) =>
+            colleagueSaves({ description: 'THEIRS' })
+                .then(() => reload(wrapper))
+                .then(() => {
+                    expect(description(wrapper)).toBe('THEIRS');
+                    expect(saveLocked(wrapper)).toBe(false);
+                })
+        ));
+
+    it('locks Save on a colleague’s change to a field nobody here touched', () =>
+        typed().then((wrapper) =>
+            colleagueSaves({ url: 'https://hooks.example.com/theirs' }).then(() => {
+                expect(description(wrapper)).toBe('MINE');
+                expect(saveLocked(wrapper)).toBe(true);
+            })
+        ));
+
+    it('leaves Save open on a change outside the form', () =>
+        typed().then((wrapper) =>
+            colleagueSaves({ enabled: false }).then(() => {
+                expect(description(wrapper)).toBe('MINE');
+                expect(saveLocked(wrapper)).toBe(false);
+            })
+        ));
 });

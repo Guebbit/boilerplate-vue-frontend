@@ -69,7 +69,7 @@ describe('touch', () => {
             mediaMatches('(pointer: coarse)').should('eq', false);
         });
 
-        it('opens the drawer by a tap, taps every entry, and closes it by a tap on the scrim', () => {
+        it('opens the drawer by a tap, finds every entry tappable, and closes it by a tap on the scrim', () => {
             applyViewport('phone');
             cy.visit('/en');
             cy.get('h1').should('exist');

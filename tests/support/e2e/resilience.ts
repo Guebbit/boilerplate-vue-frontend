@@ -108,8 +108,11 @@ export const assertFitsTheScreen = (label: string): void => {
  * @param pageAnchor - a selector that exists once the page has rendered
  */
 export const assertRouteIsHealthy = (path: string, pageAnchor: string): void => {
+    cy.trackNetwork();
     visitCapturingConsole(path);
     cy.get(pageAnchor).should('exist');
+    // The anchor is the page's outer box, there while it still loads: wait for what it holds.
+    cy.settleNetwork();
     assertNoConsoleNoise();
     assertFitsTheScreen(path);
 };

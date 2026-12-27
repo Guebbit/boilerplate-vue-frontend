@@ -9,7 +9,7 @@ group: generic
 ::: tip At a glance
 **Owns** — the human-challenge widget (`HumanCheck.vue`), the one call it makes for a challenge, the read of which provider the deployment runs (`fetchAntibotConfig`), and the Turnstile note on the privacy page.
 **Depends on** — nothing.
-**Breaks if you change** — the `human-check` slot's contract (the widget emits `solved(token)` and receives nothing). Five forms render it: signup, login, password reset, the payment panel and the contact form.
+**Breaks if you change** — the `human-check` slot's contract: the widget emits `solved(token)`, and may be passed an optional `resetSignal` number, raised once a try has spent the check (`useAntibotToken`). `HumanCheck` does not read it yet. Five forms render it: signup, login, password reset, the payment panel and the contact form.
 :::
 
 | Fact          | This module                                           |

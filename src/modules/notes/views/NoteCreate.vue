@@ -29,6 +29,7 @@ import { noteFormSchema } from '../schemas.ts';
 import FormCard from '@/ui/organisms/FormCard.vue';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
+import { usePageGone } from '@/infrastructure/utils/use-page-gone.ts';
 import { toRequestBody } from '@/infrastructure/utils/forms.ts';
 
 /**
@@ -96,10 +97,15 @@ const {
     message: submitError,
     report: reportSubmitError,
     clear: clearSubmitError
-} = useBlockingError();
+} = useBlockingError(() => t('note-create-page.error-create'));
 
 /**
- * Validates the form, creates the note, and opens it.
+ * Whether the page was left while the create was still travelling.
+ */
+const pageGone = usePageGone();
+
+/**
+ * Validates the form, creates the note, and opens it unless the person has moved on.
  *
  * @returns A promise resolving once the flow settles: invalid input reveals its errors, an API
  *  failure blocks the form in place.
@@ -114,14 +120,16 @@ const submitForm = () => {
                 markSaved();
                 addMessage(t('note-create-page.success-create'));
                 // Fire-and-forget: a NavigationFailure must not turn a completed create into an error.
-                if (created)
+                if (created && !pageGone())
                     // eslint-disable-next-line @typescript-eslint/no-floating-promises -- vue-router reports a failed navigation through router.onError (app/router/index.ts)
                     void router.push(
                         routerLinkI18n({ name: 'NoteTarget', params: { id: created.id } })
                     );
             })
     ).catch((error: unknown) => {
-        applyServerErrors(error, { onUnmapped: () => reportSubmitError(error) });
+        // A page that is gone has no field to put it under.
+        if (pageGone()) reportSubmitError(error);
+        else applyServerErrors(error, { onUnmapped: () => reportSubmitError(error) });
     });
 };
 </script>
@@ -134,6 +142,7 @@ const submitForm = () => {
             :back-to="{ name: 'NotesList' }"
             :back-label="t('note-create-page.button-go-to-list')"
             :loading="isSubmitting"
+            lock-fields
             @submit="submitForm"
         >
             <p class="mb-2 text-sm opacity-80" data-test="required-note">

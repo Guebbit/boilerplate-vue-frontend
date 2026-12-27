@@ -1,7 +1,8 @@
 /**
  * @module
  * Request/response axios interceptors: attach auth + language on the way out, normalize every
- * rejection to one envelope shape on the way back. No refresh logic here — see the session credential's `onUnauthorized` in `src/infrastructure/session.ts`.
+ * rejection to one envelope shape on the way back. A write that got no answer is told as unknown,
+ * not as failed, and what is on screen is read again. No refresh logic here — see the session credential's `onUnauthorized` in `src/infrastructure/session.ts`.
  */
 
 import { storeToRefs } from 'pinia';
@@ -11,6 +12,7 @@ import {
     useAnalyticsConsentStore,
     isAnalyticsConsentEnabled
 } from '@/infrastructure/analytics-consent.ts';
+import { queryClient } from '@/infrastructure/query-client.ts';
 import { logger } from '@/infrastructure/utils/logger.ts';
 import { toPathname } from './url.ts';
 import { readProblemBody, syntheticProblem } from './problem.ts';
@@ -83,16 +85,42 @@ export const hasAskerLeft = (config?: AxiosRequestConfigWithRetry): boolean =>
     config?._askedBy !== undefined && config._askedBy !== useSessionStore().viewer?.id;
 
 /**
- * Request interceptor: injects the bearer token (when the session has one), the active language, and
- * the guest's own analytics-consent choice.
+ * Which page a path is, without its language: `/en/users/1` is `users/1`. A change of language
+ * alone is not a change of page. Query and hash are not part of a path.
  *
- * Guest-only for a yes, on purpose: a signed-in caller's consent is the backend's own stored
- * `analyticsConsent` field, which wins over the header (`callerContextOf`), so forwarding a stale
- * guest yes here could re-grant tracking to a visitor who denied it in their profile after logging
- * in. A no is sent signed in too: it can only stop capture, never start it.
+ * @param path - A route path, locale segment first.
+ */
+export const pageOf = (path: string): string => path.split('/').slice(2).join('/');
+
+/**
+ * How many times the person has moved to another page. A count, not the address: leaving a page and
+ * coming back is still having left it, and a Back that is refused moves the address, not the page.
+ */
+let pageVisit = 0;
+
+/**
+ * Records a confirmed move to another page. The router calls it: this tier has none.
+ */
+export const countPageChange = (): void => {
+    pageVisit += 1;
+};
+
+/**
+ * Whether the person has moved to another page since a request was first sent.
  *
- * It also stamps the viewer id the request is first sent for (`_askedBy`), so a late answer can
- * tell whether that person is still here ({@link hasAskerLeft}).
+ * @param config - The failed request's config.
+ */
+export const hasPageChanged = (config: AxiosRequestConfigWithRetry): boolean =>
+    config._askedFrom !== undefined && config._askedFrom !== pageVisit;
+
+/**
+ * Request interceptor: adds the bearer token (when there is a session), the language and the
+ * analytics choice, and stamps the asker and the page visit for late answers
+ * ({@link hasAskerLeft}, {@link hasPageChanged}).
+ *
+ * A yes is a guest's only: a signed-in caller's consent is the backend's stored `analyticsConsent`,
+ * which wins over the header (`callerContextOf`), so a stale guest yes could re-grant tracking
+ * after a denial in the profile. A no is sent signed in too: it can only stop capture.
  *
  * @param config - Outgoing request config.
  * @returns The same config with `Authorization`, `Accept-Language` and (when the visitor has
@@ -100,11 +128,12 @@ export const hasAskerLeft = (config?: AxiosRequestConfigWithRetry): boolean =>
  */
 export const onRequest = (
     config: InternalAxiosRequestConfig<AxiosRequestData> &
-        Pick<AxiosRequestConfigWithRetry, '_askedBy'>
+        Pick<AxiosRequestConfigWithRetry, '_askedBy' | '_askedFrom'>
 ) => {
     const { hasSession } = storeToRefs(useSessionStore());
-    // `??=`: a replay keeps the first sender.
+    // `??=`: a replay keeps the first sender and page.
     config._askedBy ??= useSessionStore().viewer?.id;
+    config._askedFrom ??= pageVisit;
     // No credential module: no header, a guest everywhere.
     sessionCredential()?.authorize(config.headers);
     config.headers['Accept-Language'] = getCurrentLocale();
@@ -169,6 +198,30 @@ const withFieldLifted = (item: unknown): unknown => {
 };
 
 /**
+ * Whether a request that got no answer may still have changed something: a write, and one the
+ * person asked for. A `Session-Passive` call is the app's own, and re-reading after a refresh that
+ * got no answer would loop.
+ *
+ * @param config - The failed request's config.
+ */
+const mayHaveRun = (config?: InternalAxiosRequestConfig): boolean =>
+    config !== undefined &&
+    !['get', 'head'].includes(config.method?.toLowerCase() ?? 'get') &&
+    config.headers['Session-Passive'] !== 'true';
+
+/**
+ * The sentence for a write nobody answered, and a fresh read of what is on screen, so the page
+ * shows whether it was done.
+ *
+ * @returns Already-translated copy.
+ */
+const unansweredWrite = (): string => {
+    // eslint-disable-next-line @typescript-eslint/no-floating-promises -- TanStack: does not reject unless `throwOnError` is set; a failed re-read is told by its own query
+    void queryClient.invalidateQueries();
+    return translate('api-errors.unanswered-write');
+};
+
+/**
  * Builds the one rejection a call site receives, from the axios error and its already-read body.
  *
  * A body that already carries the standard `errors` field passes through, enriched with the
@@ -215,7 +268,10 @@ const rejectionOf = (
      */
     if (!error.response) {
         const code = getTransportErrorCode(error);
-        const message = translate('api-errors.network');
+        const message =
+            code !== 'CANCELED' && mayHaveRun(error.config)
+                ? unansweredWrite()
+                : translate('api-errors.network');
         /** Never a 5xx-worthy `logger.debug` below: nothing HERE answered at all. */
         // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the API's error ENVELOPE is this client's rejection contract; every catch downstream destructures it
         return Promise.reject({
@@ -226,7 +282,11 @@ const rejectionOf = (
 
     const { status, statusText } = error.response;
     const fallbackMessage = statusText || error.message || translate('api-errors.unknown');
-    const message = getFallbackMessage(status, fallbackMessage);
+    // A proxy's 502 or 504 is no answer from the API: the request may have reached it.
+    const message =
+        (status === 502 || status === 504) && mayHaveRun(error.config)
+            ? unansweredWrite()
+            : getFallbackMessage(status, fallbackMessage);
     /**
      * A 5xx is the server's problem, not this client's, so it is a trace rather than an error
      * here — opt in with `VITE_APP_LOG_SCOPES=http`.

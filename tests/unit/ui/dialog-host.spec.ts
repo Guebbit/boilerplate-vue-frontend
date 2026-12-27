@@ -1,6 +1,6 @@
 /**
  * `DialogHost` renders a request's link and note under the question, outside the text the dialog
- * is described by, and nothing extra for a request without one.
+ * is described by, and nothing extra for a request without one. Cancel and Escape answer no.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
@@ -21,6 +21,7 @@ const router = createRouter({
  * Mounts the host (its dialog teleports to `document.body`) and queues one question.
  *
  * @param link - The request's link, when it has one.
+ * @returns A promise of the pending `answer`, once the dialog is on screen.
  */
 const ask = (link?: {
     to: { name: string; query: Record<string, string> };
@@ -29,13 +30,12 @@ const ask = (link?: {
 }) => {
     setActivePinia(createPinia());
     mount(DialogHost, { attachTo: document.body, global: { plugins: [vuetify, i18n, router] } });
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises -- the answer is never given in this spec
-    void useDialogStore().confirm({
+    const answer = useDialogStore().confirm({
         message: 'Revoke CI key?',
         color: 'error',
         ...(link && { link })
     });
-    return flushPromises();
+    return flushPromises().then(() => ({ answer }));
 };
 
 beforeEach(() => {
@@ -76,5 +76,24 @@ describe('DialogHost link', () => {
             expect(document.body.querySelector('[data-test=app-dialog-message]')).not.toBeNull();
             expect(document.body.querySelector('[data-test=app-dialog-link]')).toBeNull();
             expect(document.body.querySelector('[data-test=app-dialog-link-note]')).toBeNull();
+        }));
+});
+
+describe('DialogHost answers', () => {
+    it('answers no when Cancel is pressed', () =>
+        ask().then(({ answer }) => {
+            document.body.querySelector<HTMLElement>('[data-test=app-dialog-cancel]')?.click();
+
+            return expect(answer).resolves.toBe(false);
+        }));
+
+    it('answers no to Escape', () =>
+        ask().then(({ answer }) => {
+            // Vuetify's overlay listens for the key on its own content box.
+            document.body
+                .querySelector('[data-test=app-dialog-message]')
+                ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+            return expect(answer).resolves.toBe(false);
         }));
 });

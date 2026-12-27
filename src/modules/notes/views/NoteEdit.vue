@@ -13,8 +13,8 @@ export default {
  * @module
  * In any module: an edit screen hydrates from the cache by route id, sends only what changed, and
  * says so when the record moved under it (412, with "reload latest").
- * Here: title, body and a cover; the status is not a field but the server's own moves, and the form
- * is read-only when the row's `actions.update` is false.
+ * Here: title, body and a cover; the status is not a field but the server's own moves (Publish
+ * saves unsaved words first), and the form is read-only when the row's `actions.update` is false.
  * @see docs/understand/request-flow-strategies.md#conditional-writes
  */
 import { fieldErrorProps } from '@/ui/vuetify/field-error.ts';
@@ -42,6 +42,8 @@ import FormImageUpload from '@/ui/molecules/FormImageUpload.vue';
 import { formatDateTime } from '@/infrastructure/utils/formatters.ts';
 import { toRequestBody } from '@/infrastructure/utils/forms.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
+import { usePageGone } from '@/infrastructure/utils/use-page-gone.ts';
+import { singleFlight } from '@/infrastructure/utils/single-flight.ts';
 import { useMissingRecord } from '@/infrastructure/utils/use-missing-record.ts';
 import { useAxiosUploadProgress } from '@/ui/composables/use-axios-upload-progress.ts';
 
@@ -68,9 +70,20 @@ const { id } = defineProps<{
 const { watchNote, updateNote, setCover, fetchNote } = useNoteStore();
 
 /**
- * The note being edited, and whether the store is busy with it.
+ * Whether the store is busy with the note.
  */
-const { currentNote, loading } = storeToRefs(useNoteStore());
+const { loading } = storeToRefs(useNoteStore());
+
+/**
+ * What a 404 or 403 on the routed record does: the Error page, not a form left empty.
+ */
+const onMissingRecord = useMissingRecord();
+
+/**
+ * The note being edited, read again whenever the route id changes. Taken by its id, not as the
+ * store's selection: a read that fails drops the selection, and with it what the form is compared to.
+ */
+const { data: currentNote, error: loadError } = watchNote(() => id, { onError: onMissingRecord });
 
 /**
  * Edit form data model.
@@ -89,6 +102,12 @@ const formElement = ref<HTMLFormElement>();
 /**
  * Form state, validation and submission wiring from the shared form composable.
  */
+const formState = useStructureFormValidation<NoteEditForm>({}, noteFormSchema, {
+    formElement,
+    revalidateOn: locale,
+    onInvalid: () => addMessage(t('generic.fix-errors'))
+});
+
 const {
     form,
     formErrors,
@@ -97,13 +116,8 @@ const {
     isSubmitting,
     resetForm,
     handleSubmit,
-    activateAutoHydrate,
     applyServerErrors
-} = useStructureFormValidation<NoteEditForm>({}, noteFormSchema, {
-    formElement,
-    revalidateOn: locale,
-    onInvalid: () => addMessage(t('generic.fix-errors'))
-});
+} = formState;
 
 /**
  * The signed-in viewer's session, read by the leave guard to tell a forced sign-out from a choice.
@@ -111,22 +125,24 @@ const {
 const session = useSessionStore();
 
 /**
- * Warns before a half-typed form is lost to a navigation; `markSaved` lifts it for a save.
+ * Warns before a half-typed form is lost to a navigation.
  */
-const { markSaved } = useLeaveGuard(isDirty, () => session.isAuth);
+useLeaveGuard(isDirty, () => session.isAuth);
 
 /**
- * Fills the form from the record once it is there, and again when the record changes under it.
+ * Fills the form from the record, and again when the record changes under it, but never over words
+ * not saved yet.
  */
-activateAutoHydrate(
-    holdWhileSubmitting(isSubmitting, () =>
+const { conflict, saved } = holdWhileSubmitting(
+    formState,
+    () =>
         currentNote.value
             ? {
                   title: currentNote.value.title,
                   body: currentNote.value.body
               }
-            : undefined
-    )
+            : undefined,
+    () => currentNote.value?.id
 );
 
 /**
@@ -149,28 +165,23 @@ const {
     report: reportFormError,
     warn: warnFormError,
     clear: clearFormError
-} = useBlockingError();
+} = useBlockingError(() => t('note-edit-page.error-save'));
 
 /**
- * The save came back 412: the note changed since it was loaded (a peer moved its status, say).
- * "Reload latest" re-reads the record past the cache, which re-hydrates the form and refreshes the
- * `ETag` the next save sends.
+ * The note changed since it was loaded: a save answered 412, or a re-read moved a field under
+ * unsaved words. "Reload latest" drops those words for the server's copy, read past the cache,
+ * which also refreshes the `ETag` the next save sends.
  */
 const {
     isStale,
     handle: handleStaleSave,
-    reloadLatest
-} = useStaleRecord({ warn: warnFormError, clear: clearFormError }, () =>
-    id ? fetchNote(id, { forced: true }) : Promise.resolve()
+    reloadLatest,
+    clear: clearStale
+} = useStaleRecord(
+    { warn: warnFormError, clear: clearFormError },
+    () => (id ? fetchNote(id, { forced: true }).then(resetForm) : Promise.resolve()),
+    conflict
 );
-
-/**
- * The status door: the same composable the detail screen uses. The buttons render the moves the
- * server lists for this caller, so an editor cannot offer what the row would refuse.
- */
-const { changeStatus, busy, error: statusError } = useNoteTransition(() => id);
-
-provideNote({ note: currentNote, changeStatus, busy });
 
 /**
  * Whether the server lets this caller edit this row. The route's coarse `meta.can` let them in; the
@@ -181,50 +192,103 @@ provideNote({ note: currentNote, changeStatus, busy });
 const mayEdit = computed(() => currentNote.value?.actions.update !== false);
 
 /**
+ * Whether the page was left while a save was still travelling.
+ */
+const pageGone = usePageGone();
+
+/**
  * Validates the form and saves it: the changed fields as one JSON PATCH, then the cover, if one
  * was picked, as its own upload.
  *
  * `toRequestBody` diffs against the loaded record, so only what the visitor changed is sent.
  *
- * @returns A promise resolving once the flow settles: a success toast, or the revealed validation
- *  errors for invalid input. An API failure blocks the form in place; a missing id is a no-op.
+ * @returns Whether it was saved. Invalid input reveals its errors, an API failure blocks the form
+ *  in place, and a conflicted form or a missing id sends nothing.
  */
-const submitForm = () => {
+const submitForm = (): Promise<boolean> => {
+    if (conflict.value) return Promise.resolve(false);
     clearFormError();
+    clearStale();
+    // What to call the failure: the save's own, or the cover's once the text is in.
+    let refusalText: string | undefined;
     return handleSubmit(() => {
         if (!id) return;
         const { title, body, imageUpload } = form.value;
-        return toRequestBody('UpdateNoteByIdBody', { title, body }, currentNote.value)
-            .then((changes) => updateNote(id, changes))
-            .then(() =>
-                imageUpload
-                    ? trackUpload(imageUpload, (options) => setCover(id, imageUpload, options))
-                    : undefined
-            )
-            .then(() => {
-                /**
-                 * The served `imageUrl` is back in the record, so the picked file has done its job
-                 * and holding it would only re-upload the same bytes on the next save.
-                 */
-                form.value.imageUpload = undefined;
-                markSaved();
-                addMessage(t('note-edit-page.success-update'));
-            });
+        return toRequestBody('UpdateNoteByIdBody', { title, body }, currentNote.value).then(
+            (changes) =>
+                updateNote(id, changes)
+                    .then(() => {
+                        saved({ title, body });
+                        if (!imageUpload) return;
+                        if (Object.keys(changes).length > 0)
+                            refusalText = t('note-edit-page.error-cover');
+                        return trackUpload(imageUpload, (options) =>
+                            setCover(id, imageUpload, options)
+                        );
+                    })
+                    .then(() => {
+                        /**
+                         * The served `imageUrl` is back in the record, so the picked file has done
+                         * its job; holding it would only re-upload the same bytes.
+                         */
+                        form.value.imageUpload = undefined;
+                        addMessage(t('note-edit-page.success-update'));
+                    })
+        );
     }).catch((error: unknown) => {
-        if (handleStaleSave(error)) return;
-        applyServerErrors(error, { onUnmapped: () => reportFormError(error) });
+        if (refusalText) reportFormError(error, refusalText);
+        // A page that is gone has no field to put it under.
+        else if (pageGone()) reportFormError(error);
+        else if (!handleStaleSave(error))
+            applyServerErrors(error, { onUnmapped: () => reportFormError(error) });
+        return false;
     });
 };
 
 /**
- * What a 404 or 403 on the routed record does: the Error page, not a form left empty.
+ * The status door: the same composable the detail screen uses. The buttons render the moves the
+ * server lists for this caller, so an editor cannot offer what the row would refuse.
  */
-const onMissingRecord = useMissingRecord();
+const { changeStatus, busy, error: statusError } = useNoteTransition(() => id);
 
 /**
- * Selects and hydrates the note whenever the route id changes.
+ * Whether "Save and publish" is still saving: the status buttons wait from the press on.
  */
-watchNote(() => id, { onError: onMissingRecord });
+const publishing = ref(false);
+
+/**
+ * Publish puts text online, so it saves what is on screen first; a refused save publishes none.
+ */
+const saveAndPublish = singleFlight(() => {
+    publishing.value = true;
+    return submitForm()
+        .then((done) =>
+            done ? changeStatus('publish', t('note-edit-page.error-publish-after-save')) : undefined
+        )
+        .finally(() => {
+            publishing.value = false;
+        });
+});
+
+provideNote({
+    note: currentNote,
+    busy: computed(() => busy.value ?? (publishing.value ? 'publish' : undefined)),
+    unsaved: isDirty,
+    locked: conflict,
+    changeStatus: (event) =>
+        event === 'publish' && isDirty.value ? saveAndPublish() : changeStatus(event)
+});
+
+/**
+ * Whether the note never loaded: a later read that fails leaves the one on screen.
+ */
+const loadFailed = computed(() => !currentNote.value && Boolean(loadError.value));
+
+/**
+ * Reads the note again, past the cache. Its failure is not reported here: the watcher of the same
+ * read already does (`onError`).
+ */
+const retryLoad = () => (id ? fetchNote(id, { forced: true }).catch(() => undefined) : undefined);
 
 /**
  * The timestamps of the aside summary card, formatted for display.
@@ -245,7 +309,7 @@ const asideFields = computed<DetailFieldRow[]>(() => [
 
 <template>
     <div id="note-edit-page">
-        <ItemDetailLayout accent="secondary">
+        <ItemDetailLayout accent="secondary" :failed="loadFailed" @retry="retryLoad">
             <template #hero>
                 <ItemDetailHero :title="heroTitle" description="" :eyebrow="id">
                     <template #icon><Pencil :size="32" /></template>
@@ -305,6 +369,7 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                             :label="t('note-edit-page.label-cover')"
                             :progress="uploadProgress"
                             :disabled="isSubmitting"
+                            :error-messages="showFormErrors ? formErrors.imageUpload : []"
                             class="mt-2"
                         />
 
@@ -313,7 +378,7 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                                 type="submit"
                                 color="primary"
                                 data-test="note-submit"
-                                :disabled="isSubmitting || loading"
+                                :disabled="isSubmitting || loading || conflict"
                             >
                                 {{ t('note-edit-page.button-submit') }}
                             </v-btn>

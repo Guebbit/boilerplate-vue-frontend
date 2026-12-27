@@ -8,9 +8,11 @@
  * model's value: single-row selection (`v-model`) and sorting (`v-model:sort-by`). Sorting
  * is client-side by default; `serverSortKeys` makes it a server sort (only those columns, no local
  * reorder). Pagination is server-side for every real caller, so a header is sortable only for the
- * caller that opts in, and the footer stays hidden either way.
+ * caller that opts in, and the footer stays hidden either way. Given a `total`, it also says the
+ * number of results to a screen reader.
  */
 import { computed, getCurrentInstance, useSlots } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { EMPTY_VALUE } from '@/infrastructure/utils/formatters.ts';
 import TableLoadingBar from '@/ui/molecules/TableLoadingBar.vue';
 import type { CoreDataTableHeader } from '@/ui/organisms/data-table-headers.ts';
@@ -27,7 +29,8 @@ const {
     loadingText,
     noDataText,
     rowTest = 'list-row',
-    serverSortKeys
+    serverSortKeys,
+    total
 } = defineProps<{
     headers: CoreDataTableHeader<T>[];
     items: T[];
@@ -66,7 +69,20 @@ const {
      * the table sorts client-side, for a caller that holds the whole list.
      */
     serverSortKeys?: readonly string[];
+    /**
+     * How many records the search found, all pages together. Said aloud after each search (WCAG
+     * 4.1.3); leave it out on a page that already announces its own results.
+     */
+    total?: number;
 }>();
+
+// Two root nodes (the results line and the region): a caller's attributes stay on the region.
+defineOptions({ inheritAttrs: false });
+
+/**
+ * Translation function for the results line.
+ */
+const { t } = useI18n();
 
 /**
  * Selected row's `itemValue`, or `undefined` when the table is unbound / nothing is selected.
@@ -218,7 +234,17 @@ const handleRowClick = (_event: Event, { item }: { item: T }) => select(item);
         down and takes neither, and `aria-busy` on the element a reader is inside is what stops it
         reading half a page of stale rows while the next page loads.
     -->
-    <div role="region" :aria-label="caption" :aria-busy="loading ? 'true' : undefined">
+    <!-- Outside the busy region, which holds back its own announcements; empty while it loads, so
+        an unchanged number is still said after the next search. -->
+    <p v-if="total !== undefined" role="status" class="sr-only">
+        {{ loading ? '' : t('generic.results-count', total) }}
+    </p>
+    <div
+        v-bind="$attrs"
+        role="region"
+        :aria-label="caption"
+        :aria-busy="loading ? 'true' : undefined"
+    >
         <!--
             Vuetify's `mobile` prop defaults to `false`, not `null`, so VDataTable never falls
             back to the app-wide display.mobile on its own — `mobile-breakpoint` is what switches

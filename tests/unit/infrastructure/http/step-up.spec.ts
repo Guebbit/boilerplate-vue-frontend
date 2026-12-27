@@ -17,6 +17,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { useReauthPromptStore } from '@/infrastructure/http/reauth-prompt.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { useCredentialStore } from '@/modules/account/stores/credential.ts';
+import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { aProblem } from '../../../support/unit/fixtures.ts';
 
 /** Origin of the stub API. */
@@ -492,6 +493,128 @@ describe('the step-up flow when the person changes', () => {
                 .then(() => {
                     useSessionStore().setViewer(B);
                     expect(useReauthPromptStore().isOpen).toBe(false);
+                });
+        });
+    });
+});
+
+/** What the person reads when a step is dropped because they left its page. */
+const PAGE_LEFT =
+    'You left the page before confirming it was you. The step that needed it was not done.';
+
+/**
+ * A fresh http module, the English dictionary and `leavePage`, what the router does on a change of
+ * page, all loaded after the module reset.
+ */
+const loadHttpInEnglish = () =>
+    loadHttp().then((loaded) =>
+        Promise.all([import('@/i18n'), import('@/infrastructure/http/interceptors.ts')]).then(
+            ([{ loadLocale }, { countPageChange }]) =>
+                loadLocale('en').then(() => ({ ...loaded, leavePage: countPageChange }))
+        )
+    );
+
+/** Every toast shown so far. */
+const toasts = () => useNotificationsStore().messages.map(({ message }) => message);
+
+/** Sends the protected write. */
+const sendCheckout = <T>(orvalMutator: (config: object) => Promise<T>) =>
+    orvalMutator({ url: '/checkout', method: 'POST', data: {} });
+
+/**
+ * The question belongs to the page that asked: once the person has moved on, nothing is asked,
+ * nothing is sent again, and they are told once that the step was not done.
+ */
+describe('the step-up flow when the page changes', () => {
+    it('asks nothing for a challenge that arrives on another page', () => {
+        const release = holdCheckout();
+
+        return loadHttpInEnglish().then(({ orvalMutator, leavePage }) => {
+            const pending = sendCheckout(orvalMutator);
+
+            return vi
+                .waitFor(() => expect(timesRequested()).toBe(1))
+                .then(() => {
+                    leavePage();
+                    release();
+                    return expect(pending).rejects.toMatchObject({
+                        status: 401,
+                        errors: [{ code: 'REAUTH_REQUIRED' }],
+                        pageLeft: true
+                    });
+                })
+                .then(() => {
+                    expect(useReauthPromptStore().isOpen).toBe(false);
+                    expect(timesRequested()).toBe(1);
+                    expect(toasts()).toEqual([PAGE_LEFT]);
+                });
+        });
+    });
+
+    it('says it once for two requests whose question the page change closed', () =>
+        loadHttpInEnglish().then(({ orvalMutator, leavePage }) => {
+            const first = sendCheckout(orvalMutator);
+            const second = sendCheckout(orvalMutator);
+
+            return waitForPrompt()
+                .then(() => vi.waitFor(() => expect(timesRequested()).toBe(2)))
+                .then(() => {
+                    leavePage();
+                    useReauthPromptStore().rejectStepUp(new Error('REAUTH_PAGE_CHANGED'));
+                    return Promise.all([
+                        expect(first).rejects.toMatchObject({ pageLeft: true }),
+                        expect(second).rejects.toMatchObject({ pageLeft: true })
+                    ]);
+                })
+                .then(() => {
+                    expect(toasts()).toEqual([PAGE_LEFT]);
+                });
+        }));
+
+    it('does not send the request again when the page changed before the answer was given', () =>
+        loadHttpInEnglish().then(({ orvalMutator, leavePage }) => {
+            const pending = sendCheckout(orvalMutator);
+
+            return waitForPrompt()
+                .then(() => {
+                    leavePage();
+                    scenario.requiresReauth = false;
+                    useReauthPromptStore().resolveStepUp();
+                    return expect(pending).rejects.toMatchObject({ pageLeft: true });
+                })
+                .then(() => {
+                    expect(timesRequested()).toBe(1);
+                });
+        }));
+
+    it('says nothing about the page when the person closed the question themselves', () =>
+        loadHttpInEnglish().then(({ orvalMutator }) => {
+            const pending = sendCheckout(orvalMutator);
+
+            return waitForPrompt()
+                .then(() => {
+                    useReauthPromptStore().rejectStepUp(new Error('REAUTH_CANCELED'));
+                    return expect(pending).rejects.not.toHaveProperty('pageLeft');
+                })
+                .then(() => {
+                    expect(toasts()).toEqual([]);
+                });
+        }));
+
+    it('says nothing to whoever comes next when the person left with the page', () => {
+        useSessionStore().setViewer(A);
+
+        return loadHttpInEnglish().then(({ orvalMutator, leavePage }) => {
+            const pending = sendCheckout(orvalMutator);
+
+            return waitForPrompt()
+                .then(() => {
+                    leavePage();
+                    useSessionStore().setViewer(undefined);
+                    return expect(pending).rejects.not.toHaveProperty('pageLeft');
+                })
+                .then(() => {
+                    expect(toasts()).toEqual([]);
                 });
         });
     });

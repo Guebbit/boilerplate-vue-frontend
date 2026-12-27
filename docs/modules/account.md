@@ -508,25 +508,29 @@ refresh at all: a plain 401 ends the session. See [Security](#two-session-modes)
 So the step-up interceptor is layered _outside_ the refresh one and reads the error **code** before
 the refresh branch can ever run.
 
-A prompt belongs to the person who was signed in when it opened: when the viewer changes or leaves,
-the prompt closes and every parked request gets its own 401 back. A challenge that arrives after its
-asker left (the request was stamped `_askedBy` when it was sent) parks nothing, so the next person's
-password can never replay it.
+A prompt belongs to the person who was signed in when it opened, and to the page that asked: when
+the viewer changes or leaves, or the person moves to another page (even to come back), the prompt
+closes and every parked request gets its own 401 back. A challenge that arrives after either has gone
+(the request was stamped `_askedBy` and `_askedFrom` when it was sent) parks nothing, so the next
+person's password can never replay it, and nothing is sent again. A person who only changed page is
+told once that the step was not done. Another language, filter or anchor is the same page.
 
 ```mermaid
 flowchart TD
     R["response error"] --> S{"401 with<br/>REAUTH_REQUIRED?"}
     S -->|no| REF["the credential's onUnauthorized<br/>(refresh-and-retry, unchanged)"]
-    S -->|yes| P["park the request"]
+    S -->|yes| G{"asker or page<br/>gone?"}
+    G -->|yes| REJ
+    G -->|no| P["park the request"]
     P --> SF["requestFreshSession()<br/>single-flight"]
     SF --> D["ReauthDialog.vue<br/>one prompt, N parked requests"]
     D -->|password or mailed code proven| RA["reauth store reauth()<br/>adopts the re-minted session"]
     RA --> RP["replay the request once<br/>(_steppedUp)"]
-    D -->|canceled, or the person left| REJ["normalized rejection"]
+    D -->|canceled, or the person or the page left| REJ["normalized rejection"]
 
     classDef gate fill:#fef3c7,stroke:#d97706,color:#111827;
     classDef ok fill:#ccfbf1,stroke:#0f766e,color:#111827;
-    class S gate;
+    class S,G gate;
     class RP,RA ok;
 ```
 

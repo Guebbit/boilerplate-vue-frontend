@@ -393,16 +393,17 @@ const handleValueBlur = (id: string) => {
     // While a save runs the stored text is the OLD one, so "same as stored" proves nothing.
     if (!entry || draft === undefined || (draft === entry.value && !saves.running.has(id))) return;
     clearRowActionError();
-    // Read when the save leaves: after a sign-out and a sign-in, the failure is not the next person's.
-    const asked = session.viewer?.id;
     return saves.save(id, {
         write: () => writeRow(id),
         again: () => writeRow(id),
         onFailure: (error) => {
-            // The page is gone, so no list is left to block: say it where the person still is.
-            if (saves.isGone() && session.viewer?.id === asked)
-                addMessage(t('locale-entries-page.error-save-named', { key: entry.key }));
-            reportRowActionError(error);
+            // With the page gone no list is left to block: the toast has to name the row.
+            reportRowActionError(
+                error,
+                saves.isGone()
+                    ? t('locale-entries-page.error-save-named', { key: entry.key })
+                    : undefined
+            );
         }
     });
 };

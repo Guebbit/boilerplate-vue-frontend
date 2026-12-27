@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { effectScope, ref } from 'vue';
 import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
+import { useObservabilityStore } from '@/infrastructure/observability/store.ts';
 import { useDictionaryCellEditor } from '../composables/use-dictionary-cell-editor.ts';
 import type { Language, LocaleEntry } from '@types';
 import { asStub } from '../../../../tests/support/stub.ts';
@@ -81,24 +82,13 @@ vi.mock('@guebbit/vue-toolkit', () => ({
  * The i18n key is echoed back so an assertion can name the message the cell chose without
  * depending on the vocabulary.
  */
-vi.mock('vue-i18n', () => ({
+vi.mock('vue-i18n', async (importOriginal) => ({
+    ...(await importOriginal<Record<string, unknown>>()),
     useI18n: () => ({ t: (key: string) => key })
 }));
 
-/** Every error `useBlockingError().report()` was called with, during a test. */
+/** Every error sent to Faro during a test. */
 let reportedErrors: unknown[] = [];
-
-vi.mock('@/infrastructure/utils/use-blocking-error.ts', () => ({
-    useBlockingError: () => ({
-        message: ref<string>(),
-        type: ref<'error' | 'warning'>('error'),
-        report: (error: unknown) => {
-            reportedErrors.push(error);
-        },
-        warn: () => {},
-        clear: () => {}
-    })
-}));
 
 /** One stored entry, as the board's lookup returns it. */
 const greetingEntry = (value = 'Hello'): LocaleEntry => ({
@@ -147,6 +137,9 @@ beforeEach(() => {
     confirmAnswer = true;
     messages = [];
     reportedErrors = [];
+    vi.spyOn(useObservabilityStore(), 'captureException').mockImplementation((error) => {
+        reportedErrors.push(error);
+    });
 });
 
 describe('handleCellBlur', () => {
@@ -832,6 +825,23 @@ describe('a save that fails after the screen was left', () => {
         expect(messages).toEqual(['locales-dictionary-page.error-save-named']);
         expect(reportedErrors).toHaveLength(1);
         expect(editor.cellErrors.value).toEqual({});
+    });
+
+    it('says nothing of a reload that fails after the save landed, only reports it', async () => {
+        signIn('ada');
+        const edit = held<LocaleEntry | undefined>();
+        editEntry.mockReturnValueOnce(edit.promise);
+        const { editor, afterWrite, scope } = inScope({ greeting: greetingEntry() });
+        afterWrite.mockReturnValueOnce(refused());
+        editor.handleCellInput(ENGLISH, 'greeting', 'Ciao');
+        const saving = editor.handleCellBlur(ENGLISH, 'greeting');
+        scope.stop();
+
+        edit.resolve(answered('entry-greeting', 'en', OWN_APP, 'greeting', 'Ciao'));
+        await saving;
+
+        expect(messages).toEqual([]);
+        expect(reportedErrors).toHaveLength(1);
     });
 
     it('says nothing to another person who signed in meanwhile', async () => {

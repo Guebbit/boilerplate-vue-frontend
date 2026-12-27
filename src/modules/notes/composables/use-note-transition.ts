@@ -36,7 +36,16 @@ export const useNoteTransition = (id: () => string | undefined) => {
 
     const store = useNoteStore();
 
-    const { message: error, report, clear: clearError } = useBlockingError();
+    /**
+     * The event last asked for, so a failure told after the page is gone can name it.
+     */
+    let asked: NoteEvent | undefined;
+
+    const {
+        message: error,
+        report,
+        clear: clearError
+    } = useBlockingError(() => t(`note-status-failed.${asked ?? 'publish'}`));
 
     /**
      * The event being applied, `undefined` when none.
@@ -48,20 +57,22 @@ export const useNoteTransition = (id: () => string | undefined) => {
      * Dropped (answers `undefined`) while a move is running, or when there is no routed id.
      *
      * @param event - The event to apply.
+     * @param refusalText - What to say if it is refused, in place of the server's message.
      * @returns A promise settling once the move was answered and any re-read finished.
      */
-    const changeStatus = singleFlight((event: NoteEvent) => {
+    const changeStatus = singleFlight((event: NoteEvent, refusalText?: string) => {
         const target = id();
         if (!target) return undefined;
         clearError();
         busy.value = event;
+        asked = event;
         return store
             .transitionNote(target, event)
             .then(() => {
                 addMessage(t('note-target-page.success-status'));
             })
             .catch((error_: unknown) => {
-                report(error_);
+                report(error_, refusalText);
                 if (absentIs(error_, 409)) return store.fetchNote(target, { forced: true });
             })
             .finally(() => {

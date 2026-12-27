@@ -72,4 +72,9 @@ export type AxiosRequestConfigWithRetry = AxiosRequestConfig & {
      * replay. Absent when nobody was signed in. See `hasAskerLeft`.
      */
     _askedBy?: string;
+    /**
+     * The page visit the request was first sent from, stamped by `onRequest` and kept on every
+     * replay. See `hasPageChanged`.
+     */
+    _askedFrom?: number;
 };

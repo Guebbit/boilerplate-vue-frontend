@@ -85,13 +85,25 @@ const { id } = defineProps<{
 /**
  * User store APIs and references.
  */
-const { watchUser, updateUser, fetchUser, activateUser, deactivateUser, applyAccessChange } =
-    useUsersStore();
+const { watchUser, updateUser, activateUser, deactivateUser, applyAccessChange } = useUsersStore();
 
 /**
- * The user being edited, and whether a call is in flight.
+ * Whether a call is in flight.
  */
-const { currentUser, loading } = storeToRefs(useUsersStore());
+const { loading } = storeToRefs(useUsersStore());
+
+/**
+ * What a 404 or 403 on the routed record does: the Error page, not a page left on its placeholders.
+ */
+const onMissingRecord = useMissingRecord();
+
+/**
+ * The user being edited, read again whenever the route id changes. Taken by its id, not as the
+ * store's selection: a read that fails drops the selection, and with it what the form is compared to.
+ */
+const userWatch = watchUser(() => id, { onError: onMissingRecord });
+
+const { data: currentUser } = userWatch;
 
 /**
  * Edit form data model — every editable field the record has: the row/detail
@@ -131,6 +143,12 @@ const formElement = ref<HTMLFormElement>();
 /**
  * Form state, validation and submission wiring from the shared app-form composable.
  */
+const formState = useStructureFormValidation<UserEditForm>({}, editSchema, {
+    formElement,
+    revalidateOn: locale,
+    onInvalid: () => addMessage(t('generic.fix-errors'))
+});
+
 const {
     form,
     formErrors,
@@ -139,18 +157,13 @@ const {
     isSubmitting,
     resetForm,
     handleSubmit,
-    activateAutoHydrate,
     applyServerErrors
-} = useStructureFormValidation<UserEditForm>({}, editSchema, {
-    formElement,
-    revalidateOn: locale,
-    onInvalid: () => addMessage(t('generic.fix-errors'))
-});
+} = formState;
 
 /**
- * Warns before a half-typed form is lost to a navigation; `markSaved` lifts it for a save.
+ * Warns before a half-typed form is lost to a navigation.
  */
-const { markSaved } = useLeaveGuard(isDirty, () => session.isAuth);
+useLeaveGuard(isDirty, () => session.isAuth);
 
 /**
  * Avatar upload progress, shown by `FormImageUpload` while a multipart save is in flight.
@@ -158,12 +171,14 @@ const { markSaved } = useLeaveGuard(isDirty, () => session.isAuth);
 const { progress: uploadProgress, trackUpload } = useAxiosUploadProgress();
 
 /**
- * Auto-hydrate the form from the fetched record once it resolves. `role` falls back to `''` (the
- * record's own least-privileged default) rather than `undefined`, so `roleChanged` in `submitForm`
- * compares against a concrete baseline instead of two `undefined`s that would always look equal.
+ * Fills the form from the record, and again when the record changes under it, but never over words
+ * not saved yet. `role` falls back to `''` (the record's own least-privileged default) rather than
+ * `undefined`, so `roleChanged` in `submitForm` compares against a concrete baseline instead of two
+ * `undefined`s that would always look equal.
  */
-activateAutoHydrate(
-    holdWhileSubmitting(isSubmitting, () =>
+const { conflict, saved } = holdWhileSubmitting(
+    formState,
+    () =>
         currentUser.value
             ? {
                   username: currentUser.value.username,
@@ -172,8 +187,8 @@ activateAutoHydrate(
                   phone: currentUser.value.phone ?? undefined,
                   website: currentUser.value.website ?? undefined
               }
-            : undefined
-    )
+            : undefined,
+    () => currentUser.value?.id
 );
 
 /**
@@ -242,17 +257,23 @@ const {
 } = useBlockingError();
 
 /**
- * The save came back 412: someone else edited this user since it was loaded. "Reload latest"
- * re-reads the record past the store's cache, which re-hydrates the form and refreshes the `ETag`
- * the next save sends (`infrastructure/http/etag.ts`).
+ * The user changed since it was loaded: a save answered 412, or a re-read moved a field under
+ * unsaved words. "Reload latest" drops those words for the server's copy, read again, which also
+ * refreshes the `ETag` the next save sends (`infrastructure/http/etag.ts`). A failed read drops
+ * nothing: the watcher reports it (`onError`).
  */
 const {
     isStale,
     handle: handleStaleSave,
     reloadLatest,
     clear: clearStale
-} = useStaleRecord({ warn: warnSubmit, clear: clearSubmitError }, () =>
-    id ? fetchUser(id, { forced: true }) : Promise.resolve()
+} = useStaleRecord(
+    { warn: warnSubmit, clear: clearSubmitError },
+    () =>
+        userWatch.refetch().then(() => {
+            if (!userWatch.error.value) resetForm();
+        }),
+    conflict
 );
 
 /**
@@ -273,12 +294,14 @@ const sendUserUpdate = (
     );
 
 /**
- * After a save: the served `imageUrl` is back in `currentUser`, so the local File has done its
- * job — holding it would re-upload the same bytes on the next save.
+ * After a save: the record is the form's new start, and the served `imageUrl` is back in it, so the
+ * local File has done its job — holding it would re-upload the same bytes on the next save.
+ *
+ * @param sent - The form's values as they were sent.
  */
-const onUserSaved = () => {
+const onUserSaved = (sent: Omit<UserEditForm, 'imageUpload'>) => {
     form.value.imageUpload = undefined;
-    markSaved();
+    saved(sent);
     addMessage(t('user-edit-page.success-update'));
 };
 
@@ -293,9 +316,10 @@ const onUserSaved = () => {
  *
  * @returns A promise resolving once the flow settles: a success toast, or the
  *  revealed validation errors when the input is invalid. API failures block the form in place
- *  ({@link submitError}). A missing route id or record is a no-op.
+ *  ({@link submitError}). A conflicted form, or a missing route id or record, sends nothing.
  */
 const submitForm = () => {
+    if (conflict.value) return Promise.resolve();
     // Read at the press: the route may move on while the question or a write is held.
     const userId = id;
     clearSubmitError();
@@ -335,7 +359,7 @@ const submitForm = () => {
                 .then(() =>
                     roleChanged ? applyAccessChange(userId, { role: role || null }) : undefined
                 )
-                .then(onUserSaved);
+                .then(() => onUserSaved({ username, role, locale, phone, website }));
         });
     }).catch((error) => {
         if (handleStaleSave(error)) return;
@@ -356,8 +380,11 @@ const handleRemoveAvatar = singleFlight(() => {
         .confirm({ message: t('user-edit-page.avatar-confirm-remove'), color: 'error' })
         .then((accepted) => {
             if (!accepted) return;
-            clearSubmitError();
-            clearStale();
+            // A conflict still standing keeps its warning and "Reload latest": Save stays locked.
+            if (!conflict.value) {
+                clearSubmitError();
+                clearStale();
+            }
             return updateUser(userId, { imageUrl: null })
                 .then(() => addMessage(t('user-edit-page.avatar-success-remove')))
                 .catch((error: unknown) => {
@@ -373,7 +400,7 @@ const handleRemoveAvatar = singleFlight(() => {
  */
 const handleActivate = () => {
     if (!id) return Promise.resolve();
-    clearSubmitError();
+    if (!conflict.value) clearSubmitError();
     return activateUser(id)
         .then(() => addMessage(t('user-edit-page.success-activate')))
         .catch((error: unknown) => reportSubmitError(error));
@@ -390,7 +417,7 @@ const handleDeactivate = () => {
     const userId = id;
     const target = currentUser.value;
     if (!userId || !target) return Promise.resolve();
-    clearSubmitError();
+    if (!conflict.value) clearSubmitError();
     return requestAccessConfirmation(
         {
             id: userId,
@@ -408,16 +435,6 @@ const handleDeactivate = () => {
             : undefined
     );
 };
-
-/**
- * What a 404 or 403 on the routed record does: the Error page, not a page left on its placeholders.
- */
-const onMissingRecord = useMissingRecord();
-
-/**
- * Selects and (re)fetches the user whenever the route id changes.
- */
-watchUser(() => id, { onError: onMissingRecord });
 
 /**
  * The rows of the aside summary card: identity and timestamps, formatted for display.
@@ -581,7 +598,9 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                                 type="submit"
                                 color="primary"
                                 data-test="user-edit-submit"
-                                :disabled="isSubmitting || loading || !rowActions?.update"
+                                :disabled="
+                                    isSubmitting || loading || conflict || !rowActions?.update
+                                "
                             >
                                 {{ t('user-edit-page.button-submit') }}
                             </v-btn>
