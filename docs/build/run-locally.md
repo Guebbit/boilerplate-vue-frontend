@@ -115,6 +115,10 @@ the Lighthouse scripts) and by `cypress.config.ts`; the shell wins over the file
 The launchers hand the backend the app's origin as `NODE_FRONTEND_URL` and `NODE_CORS_ORIGIN`, so
 moving `E2E_APP_PORT` needs nothing on the backend side. The backend's own e2e media rig reads `E2E_APP_PORT` from its `.env`: set the same number there.
 The ranges are not guarded against each other: choose numbers that do not collide.
+`with-ports.ts` refuses to start when `E2E_APP_PORT` or `E2E_BACKEND_PORT` already answers (the backend's port only with
+`BACKEND_DEMO_COMMAND` set: without it, the backend already there is the one you want), and names the folder that
+process was started in: most likely another checkout's run, whose app or backend your specs would have used. It does not look at the
+shards' ports or the sinks', so two runs side by side move those too.
 The live e2e has one more, `E2E_LIVE_BACKEND_PORT` (`3000`), which must match the backend's `NODE_PORT`; its Umami (`3080`) and Mailpit (`8025`) ports are the backend compose's own `UMAMI_PORT` and `MAILPIT_UI_PORT` ([live recipe](./live-e2e-recipe.md)).
 
 ## Check it worked

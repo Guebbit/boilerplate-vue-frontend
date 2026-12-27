@@ -59,10 +59,10 @@ flowchart TD
 ~45 lines. Read `bootstrapApplication` at the bottom: merge the API's locale dictionaries →
 create the app → mount → start observability.
 
-**Take away:** two registry calls happen **before** the app is created —
-`registerResponseSchemas(collectModuleResponseSchemas(...))` and
-`registerLocaleContributors(collectModuleLocales(...))`. Modules contribute to global systems here,
-not by importing into them.
+**Take away:** modules contribute to global systems here, not by importing into them.
+`registerLocaleContributors(collectModuleLocales(...))` runs **before** the app is created;
+`loadResponseSchemas(collectModuleResponseSchemas(...))` runs **after** it is mounted, so the schemas
+stay out of the first load.
 
 ### 2 · `src/modules.ts` — what this build ships
 
