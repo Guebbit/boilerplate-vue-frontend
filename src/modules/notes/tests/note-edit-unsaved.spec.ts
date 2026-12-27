@@ -7,7 +7,7 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import { h } from 'vue';
+import { h, type AppConfig } from 'vue';
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
 import { delay, http, HttpResponse } from 'msw';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
@@ -107,8 +107,13 @@ const handlers = [
     })
 ];
 
-/** Mounts the edit page of `ex-1` inside a router view, so its leave guard is the real one. */
-const mountPage = async () => {
+/**
+ * Mounts the edit page of `ex-1` inside a router view, so its leave guard is the real one.
+ *
+ * @param errorHandler - What the app does with an error nothing caught; silent unless a case counts
+ *  what the person is told.
+ */
+const mountPage = async (errorHandler: AppConfig['errorHandler'] = () => undefined) => {
     await router.push('/en/notes/ex-1/edit');
     await router.isReady();
     const wrapper = mount(
@@ -116,7 +121,7 @@ const mountPage = async () => {
         {
             attachTo: document.body,
             global: {
-                config: { errorHandler: () => undefined },
+                config: { errorHandler },
                 plugins: [router, vuetify, i18n],
                 stubs: { LayoutDefault: { template: '<div><slot /></div>' } }
             }
@@ -268,6 +273,23 @@ describe('NoteEdit, words not saved yet', () => {
         expect(wrapper.find('[data-test=note-reload-latest]').exists()).toBe(true);
         await save(wrapper);
         expect(remote.note.title).toBe('THEIRS');
+    });
+
+    it('tells a failed "Reload latest" once', async () => {
+        // As the app's last resort does: an error nothing caught becomes a notice too.
+        const wrapper = await mountPage(() => {
+            useNotificationsStore().addMessage('Something went wrong');
+        });
+        await titleField(wrapper).setValue('MINE');
+        colleagueChanges({ title: 'THEIRS' });
+        await save(wrapper);
+        failReads(1);
+        const before = useNotificationsStore().history.length;
+
+        await wrapper.get('[data-test=note-reload-latest]').trigger('click');
+        await settle();
+
+        expect(useNotificationsStore().history.length - before).toBe(1);
     });
 
     it('takes a good save as the new start: a later change fills the form again', async () => {

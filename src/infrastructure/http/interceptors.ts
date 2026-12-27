@@ -200,14 +200,16 @@ const withFieldLifted = (item: unknown): unknown => {
 /**
  * Whether a request that got no answer may still have changed something: a write, and one the
  * person asked for. A `Session-Passive` call is the app's own, and re-reading after a refresh that
- * got no answer would loop.
+ * got no answer would loop. A `POST …/search` or `…/password/check` only reads; a search re-read
+ * after its own failure would loop too.
  *
  * @param config - The failed request's config.
  */
 const mayHaveRun = (config?: InternalAxiosRequestConfig): boolean =>
     config !== undefined &&
     !['get', 'head'].includes(config.method?.toLowerCase() ?? 'get') &&
-    config.headers['Session-Passive'] !== 'true';
+    config.headers['Session-Passive'] !== 'true' &&
+    !/\/(?:search|password\/check)$/.test(toPathname(config.url));
 
 /**
  * The sentence for a write nobody answered, and a fresh read of what is on screen, so the page

@@ -96,14 +96,14 @@ flowchart LR
 
 ## What each layer does
 
-| Layer                                                  | Responsibility                                                                                                                                                          |
-| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| View / template                                        | Renders data, captures user events, delegates to composables                                                                                                            |
-| Composable                                             | Encapsulates form state, validation, and list logic for one domain                                                                                                      |
-| Pinia store                                            | Orchestrates API calls, holds reactive data, exposes actions                                                                                                            |
-| Generated client (`contracts/rest.generated/index.ts`) | Typed axios function per operation — regenerated from `openapi.yaml`                                                                                                    |
-| `src/infrastructure/http/install.ts`                   | Registers the request/response interceptors on the single axios instance (`client.ts`); `src/main.ts` calls it at boot; they shape errors into `AxiosResponseErrorData` |
-| Router guards                                          | `tryRestoreAuth` then `enforceRouteAccess` (`beforeEach`), `localeChoice` (`beforeResolve`) — run before the view is entered; redirect on failure                       |
+| Layer                                                  | Responsibility                                                                                                                                                                                                          |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| View / template                                        | Renders data, captures user events, delegates to composables                                                                                                                                                            |
+| Composable                                             | Encapsulates form state, validation, and list logic for one domain                                                                                                                                                      |
+| Pinia store                                            | Orchestrates API calls, holds reactive data, exposes actions                                                                                                                                                            |
+| Generated client (`contracts/rest.generated/index.ts`) | Typed axios function per operation — regenerated from `openapi.yaml`                                                                                                                                                    |
+| `src/infrastructure/http/install.ts`                   | Registers the request/response interceptors on the single axios instance (`client.ts`); `src/main.ts` calls it at boot; they shape errors into `AxiosResponseErrorData`                                                 |
+| Router guards                                          | [A key in the address is cut](./security.md#keys-in-an-address), then `tryRestoreAuth` then `enforceRouteAccess` (`beforeEach`), `localeChoice` (`beforeResolve`) — run before the view is entered; redirect on failure |
 
 ## Why the flow matters
 

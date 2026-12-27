@@ -70,7 +70,7 @@ If the locale segment is absent, the `localeChoice` guard injects the default lo
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 45, 'rankSpacing': 60}}}%%
 flowchart LR
-    Before["router.beforeEach\ntryRestoreAuth"] --> Access["router.beforeEach\nenforceRouteAccess"]
+    Before["router.beforeEach\nkey cut, tryRestoreAuth"] --> Access["router.beforeEach\nenforceRouteAccess"]
     Access --> BeforeResolve["router.beforeResolve\nlocaleChoice"]
     BeforeResolve --> View["Render view"]
     View --> After["router.afterEach\ntitle, a11y announcement, focus"]

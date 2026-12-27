@@ -93,6 +93,8 @@ again, new `ETag` included. Four rules keep that from losing words:
 
 A write nobody answered (no response, or a proxy's `502` / `504`) may have been done. The
 interceptors say so and read what is on screen again, which rule 1 makes safe for an open form.
+A search sent as `POST` is a read, and so is the password check: neither gets that sentence or the
+re-read.
 
 **A fork's own edit pages** need rule 1 before they are safe with that re-read:
 
