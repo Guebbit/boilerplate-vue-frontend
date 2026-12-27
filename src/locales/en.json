@@ -52,7 +52,11 @@
         "crash-reports": "Crash reports and page speed: errors, how fast pages load and the address of each page (never what follows a ? or #), sent to our own server.",
         "privacy-choices": "Privacy choices",
         "button-accept": "Accept",
-        "button-decline": "Decline"
+        "button-decline": "Decline",
+        "account-scope": "This applies to your account, on every device.",
+        "account-says-no": "Your account says no. This browser still says yes for when you are signed out.",
+        "button-deny-browser": "Say no here too",
+        "button-leave-browser": "Leave it"
     },
     "navigation": {
         "label-home": "home",

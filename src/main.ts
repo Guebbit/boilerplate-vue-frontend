@@ -238,8 +238,8 @@ const bootstrapApp = () =>
             /**
              * Grafana Faro (crash reports, tracing, web-vitals) and Umami (product analytics) both
              * load only if this visitor already said yes (the guest cookie); Umami also loads when
-             * the build opts out of consent. A signed-in account's own answer arrives with its
-             * profile. Umami's pageview is tracked by the script itself.
+             * the build opts out of consent. A signed-in account's own answer arrives when the
+             * account is read. Umami's pageview is tracked by the script itself.
              */
             useAnalyticsConsentStore().syncTracker();
 

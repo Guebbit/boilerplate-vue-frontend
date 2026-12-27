@@ -19,7 +19,7 @@ import { resetConfig } from '@/infrastructure/config.ts';
 import { knownEtag, onEtagResponse } from '@/infrastructure/http/etag.ts';
 import { asStub } from '../../../../tests/support/stub.ts';
 import type { AxiosResponse } from 'axios';
-import { setCookie } from '@guebbit/js-toolkit';
+import { deleteCookie, setCookie } from '@guebbit/js-toolkit';
 import { wireSessionCredential } from '../../../../tests/support/unit/fake-session.ts';
 
 /** `GET /account`'s answer carrying exactly the given tenant rules, proven against the contract. */
@@ -72,6 +72,10 @@ vi.mock('@api', () => ({
 const { useSessionStore } = await import('@/infrastructure/session.ts');
 
 const { useCredentialStore } = await import('../stores/credential.ts');
+
+const { useAnalyticsConsentStore } = await import('@/infrastructure/analytics-consent.ts');
+
+const { useObservabilityStore } = await import('@/infrastructure/observability/store.ts');
 
 /** The module whose credential the core consults, wired the way the app does. */
 const { default: accountModule } = await import('../module.ts');
@@ -346,6 +350,119 @@ describe('loadViewer', () => {
 
         useSessionStore().setAbilities();
         expect(useSessionStore().grantableRoles).toEqual([]);
+    });
+});
+
+/**
+ * Keeps `GET /account` in flight.
+ *
+ * @returns The function that lets it answer.
+ */
+const holdAccountRead = () => {
+    const { promise, resolve } = Promise.withResolvers<AccountView>();
+    getAccountMock.mockReturnValue(promise);
+    return resolve;
+};
+
+/*
+ * A reload, an outside sign-in and another tab's login run `loadViewer` and nothing else: the
+ * account's statistics answer has to arrive with it.
+ */
+describe('loadViewer and the statistics answer', () => {
+    beforeEach(() => {
+        deleteCookie('analyticsConsent');
+    });
+
+    afterEach(() => deleteCookie('analyticsConsent'));
+
+    it("knows the account's no, and tells the trackers", () => {
+        setCookie('analyticsConsent', 'granted', { path: '/' });
+        getAccountMock.mockResolvedValue(viewOf([], { analyticsConsent: false }));
+        const umami = vi.spyOn(useObservabilityStore(), 'setUmamiConsent').mockReturnValue(false);
+        useCredentialStore().setAccessToken('token');
+
+        return useCredentialStore()
+            .loadViewer()
+            .then(() => {
+                expect(useAnalyticsConsentStore().effective).toBe('denied');
+                expect(umami).toHaveBeenLastCalledWith(false);
+            });
+    });
+
+    it('knows an account that never answered, so a guest yes does not speak for it', () => {
+        setCookie('analyticsConsent', 'granted', { path: '/' });
+        useCredentialStore().setAccessToken('token');
+
+        return useCredentialStore()
+            .loadViewer()
+            .then(() => {
+                expect(useAnalyticsConsentStore().accountRead).toBe(true);
+                expect(useAnalyticsConsentStore().effective).toBe('unknown');
+            });
+    });
+
+    it('drops an answer that lands after a sign-out', () => {
+        const release = holdAccountRead();
+        useCredentialStore().setAccessToken('token');
+
+        const read = useCredentialStore().loadViewer();
+        useCredentialStore().clearSession();
+        release(viewOf([], { analyticsConsent: false }));
+
+        return read.then(() => {
+            expect(useAnalyticsConsentStore().accountRead).toBe(false);
+        });
+    });
+
+    it("forgets the account's answer when the session ends, however it ends", () => {
+        getAccountMock.mockResolvedValue(viewOf([], { analyticsConsent: false }));
+        useCredentialStore().setAccessToken('token');
+
+        return useCredentialStore()
+            .loadViewer()
+            .then(() => {
+                useCredentialStore().clearSession();
+
+                expect(useAnalyticsConsentStore().accountRead).toBe(false);
+                expect(useAnalyticsConsentStore().effective).toBe('unknown');
+            });
+    });
+});
+
+describe('restore and the statistics question', () => {
+    beforeEach(() => {
+        deleteCookie('analyticsConsent');
+        answerMode('jwt');
+        refreshTokenMock.mockResolvedValue({ token: 'restored' });
+        setCookie('__Host-isAuth', 'true', { path: '/', secure: true });
+    });
+
+    it("waits for the account's read before it asks", () => {
+        const release = holdAccountRead();
+
+        const restored = useCredentialStore().restore();
+
+        expect(useAnalyticsConsentStore().promptOpen).toBe(false);
+        return vi
+            .waitFor(() => expect(getAccountMock).toHaveBeenCalled())
+            .then(() => {
+                expect(useAnalyticsConsentStore().promptOpen).toBe(false);
+                release(viewOf([]));
+                return restored;
+            })
+            .then(() => {
+                expect(useAnalyticsConsentStore().promptOpen).toBe(true);
+            });
+    });
+
+    it('asks as a guest once the session turns out to be dead', () => {
+        refreshTokenMock.mockRejectedValue({ response: { status: 401 } });
+
+        return useCredentialStore()
+            .restore()
+            .then(() => {
+                expect(useAnalyticsConsentStore().promptOpen).toBe(true);
+            });
     });
 });
 

@@ -8,6 +8,8 @@ import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
+import { h } from 'vue';
+import { useDialogStore } from '@/ui/dialog.ts';
 import NoteCreate from '../views/NoteCreate.vue';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useNoteStore } from '../store';
@@ -17,6 +19,7 @@ import vuetify from '@/ui/vuetify';
 import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 import type { Note } from '@types';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 
@@ -145,6 +148,43 @@ describe('NoteCreate', () => {
             expect(wrapper.find('[data-test=note-create-error]').exists()).toBe(true);
             expect(router.currentRoute.value.fullPath).toBe('/en/notes/create');
         });
+    });
+});
+
+describe('NoteCreate, words typed and then erased', () => {
+    it('lets the person leave without a question: there is nothing to lose', async () => {
+        // Only a signed-in person is asked anything.
+        signInForTest();
+        useSessionStore().setViewer({ id: 'u-1', email: 'a@x.test' });
+        // Inside a router view, so the page's leave guard is the real one.
+        const wrapper = mount(
+            { render: () => h(RouterView) },
+            {
+                attachTo: document.body,
+                global: {
+                    plugins: [router, vuetify, i18n],
+                    stubs: { LayoutDefault: { template: '<div><slot /></div>' } }
+                }
+            }
+        );
+        await vi.waitFor(() =>
+            expect(wrapper.find('[data-test=note-title] input').exists()).toBe(true)
+        );
+        const confirm = vi.spyOn(useDialogStore(), 'confirm').mockResolvedValue(false);
+        const title = wrapper.get('[data-test=note-title] input');
+
+        await title.setValue('A title');
+        // The guard is live: words still there are asked about, and the person stays.
+        await router.push('/en/notes');
+        expect(confirm).toHaveBeenCalledOnce();
+
+        await title.setValue('');
+        // Starting from empty strings must not call an untouched form wrong before it is sent.
+        expect(wrapper.find('[data-test=note-title] .v-messages').text()).toBe('');
+        await router.push('/en/notes');
+
+        expect(confirm).toHaveBeenCalledOnce();
+        expect(router.currentRoute.value.fullPath).toBe('/en/notes');
     });
 });
 

@@ -169,10 +169,15 @@ const session = useSessionStore();
 useLeaveGuard(isDirty, () => session.isAuth);
 
 /**
+ * The consent store: what the account and this browser each answered about statistics.
+ */
+const consent = useAnalyticsConsentStore();
+
+/**
  * The statistics banner's answer is this person's own, not a colleague's change: a form with
  * unsaved words takes it too, or the record that follows would read as changed under them.
  */
-useAnalyticsConsentStore().$onAction(({ name }) => {
+consent.$onAction(({ name }) => {
     if ((name === 'grant' || name === 'deny') && isDirty.value)
         form.value.analyticsConsent = name === 'grant';
 });
@@ -457,6 +462,21 @@ const cancelPendingEmail = () => {
                     color="primary"
                     data-test="profile-analytics-consent"
                 />
+                <!-- From the saved answer, not a flip of the switch. "Leave it" hides only the banner's. -->
+                <div
+                    v-if="consent.browserDisagrees"
+                    class="mt-2 flex flex-wrap items-center gap-2"
+                    data-test="profile-consent-disagreement"
+                >
+                    <p class="text-sm">{{ t('analytics-consent.account-says-no') }}</p>
+                    <v-btn
+                        variant="tonal"
+                        data-test="profile-consent-deny-browser"
+                        @click="consent.denyBrowserToo()"
+                    >
+                        {{ t('analytics-consent.button-deny-browser') }}
+                    </v-btn>
+                </div>
 
                 <div class="mt-4 flex flex-wrap gap-2">
                     <v-btn

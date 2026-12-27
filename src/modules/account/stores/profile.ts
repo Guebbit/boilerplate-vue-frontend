@@ -5,7 +5,7 @@
  * account deletion each reuse the shared `selectedIdentifier`/`fetchTarget`/`updateTarget`
  * primitives rather than duplicating request/cache logic per action.
  */
-import { computed, ref, watch } from 'vue';
+import { computed, watch } from 'vue';
 import { defineStore } from 'pinia';
 import { useStructureRestApi } from '@guebbit/vue-toolkit';
 import { useSessionStore } from '@/infrastructure/session.ts';
@@ -31,12 +31,7 @@ import {
     getAccountExport as apiGetAccountExport,
     downloadAccountExport as apiDownloadAccountExport
 } from '@api';
-import { useObservabilityStore } from '@/infrastructure/observability/store.ts';
-import {
-    useAnalyticsConsentStore,
-    isAnalyticsConsentEnabled
-} from '@/infrastructure/analytics-consent.ts';
-import { warn } from '@/infrastructure/utils/logger.ts';
+import { useAnalyticsConsentStore } from '@/infrastructure/analytics-consent.ts';
 import { rethrowUnlessAbsent } from '@/infrastructure/utils/errors.ts';
 import { isObjectRecord } from '@/infrastructure/http/envelope.ts';
 import type { AxiosRequestConfigWithRetry } from '@/infrastructure/http/types.ts';
@@ -139,15 +134,6 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
     };
 
     /**
-     * Whether this store instance has already tried syncing a guest's cookie-held consent
-     * choice onto a freshly-authenticated account (see {@link syncGuestAnalyticsConsent}). Set
-     * BEFORE the sync's own `PATCH /account` call, not after it resolves — so a slow request, or
-     * one that somehow answers with `analyticsConsent` still absent, can never be retried by a
-     * later `fetchProfile` in the same session and loop.
-     */
-    const guestConsentSyncSettled = ref(false);
-
-    /**
      * Loads the authenticated user's profile and applies their analytics
      * consent answer to the trackers.
      *
@@ -185,13 +171,9 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
                      * every fetch — this store also refetches right after a consent toggle
                      * (`updateProfile`), which is what turns a withdrawal into a pause.
                      */
-                    const obs = useObservabilityStore();
                     const consent = useAnalyticsConsentStore();
-                    // First, so the effective answer below already holds the account's own.
-                    consent.setAccountChoice(payload.analyticsConsent);
-                    // The account's own answer rules Umami while signed in, over the guest cookie.
-                    obs.setUmamiConsent(consent.effectiveAnswer);
-                    obs.setFaroConsent(payload.analyticsConsent === true);
+                    consent.setAccountChoice(payload.analyticsConsent ?? 'unanswered');
+                    consent.syncTracker();
                     /**
                      * Keep the shell's projection in step with the record just loaded, rules
                      * included: a screen that renders before them hides what it should show.
@@ -201,16 +183,7 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
                 }),
             undefined,
             { forced }
-        ).then((payload) => {
-            /**
-             * Outside `fetchTarget`'s own callback on purpose: `syncGuestAnalyticsConsent` may
-             * call `updateProfile`, which calls back into THIS function — nesting that inside the
-             * callback `fetchTarget` is still tracking as in-flight would re-enter its own loading
-             * state before it ever settles.
-             */
-            if (!payload) return payload;
-            return syncGuestAnalyticsConsent(payload).then(() => payload);
-        });
+        );
     };
 
     /**
@@ -374,30 +347,6 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
     };
 
     /**
-     * The one place a guest's cookie-held consent choice crosses over into the account —
-     * a no-op unless ALL of: Umami is configured (so consent is asked at all), this account
-     * has never recorded a preference of its own (`analyticsConsent` absent — signup always sends
-     * one, so this is an OAuth signup or an admin-created account), the browser holds an answered
-     * guest cookie, and this store has not already tried the sync this session.
-     *
-     * @param payload - The freshly loaded profile — read, never mutated, by `fetchProfile`.
-     * @returns A promise resolving once the sync (if any) settles; `updateProfile`'s own refetch
-     *  reruns this function too, where the now-defined `analyticsConsent` short-circuits it.
-     */
-    const syncGuestAnalyticsConsent = (payload: Account): Promise<unknown> => {
-        if (
-            guestConsentSyncSettled.value ||
-            !isAnalyticsConsentEnabled() ||
-            payload.analyticsConsent !== undefined
-        )
-            return Promise.resolve();
-        const guestChoice = useAnalyticsConsentStore().choice;
-        if (guestChoice === 'unknown') return Promise.resolve();
-        guestConsentSyncSettled.value = true;
-        return updateProfile({ analyticsConsent: guestChoice === 'granted' });
-    };
-
-    /**
      * Starts an email change through its own door — `POST /account/email-change`. The new address
      * is parked in `pendingEmail` (`email` and the verification state stay untouched until
      * `POST /account/email-change/confirm` proves it), and the old address is mailed a notice, with
@@ -554,29 +503,6 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
             resetAll();
         }
     );
-
-    /**
-     * Persists a consent answer to the account; a failed save is logged, never thrown, because the
-     * banner has already closed.
-     *
-     * @param granted - `true` for grant, `false` for deny.
-     */
-    const saveAnalyticsConsent = (granted: boolean) => {
-        updateProfile({ analyticsConsent: granted }).catch((error: unknown) => {
-            warn('analytics consent was not saved to the account', error);
-        });
-    };
-
-    /**
-     * The consent banner's buttons (and the "Privacy choices" link) answer for the account while
-     * signed in: persist the answer, whose refetch re-applies Umami and the account choice.
-     */
-    useAnalyticsConsentStore().$onAction(({ name, after }) => {
-        if ((name !== 'grant' && name !== 'deny') || !session.isAuth) return;
-        after(() => {
-            saveAnalyticsConsent(name === 'grant');
-        });
-    });
 
     /**
      * Drops the cached record and the session it belongs to. Used once the account itself is

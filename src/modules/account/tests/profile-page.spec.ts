@@ -5,7 +5,7 @@
  * (`ProfileAvatar`, ...) is stubbed — each fetches its own data on mount and has its own test
  * file; this one is scoped to the form `Profile.vue` owns directly.
  */
-import { describe, expect, it, beforeEach, onTestFinished, vi } from 'vitest';
+import { afterEach, describe, expect, it, beforeEach, onTestFinished, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
@@ -29,6 +29,8 @@ import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { asStub } from '../../../../tests/support/stub.ts';
 import { accountView } from '../../../../tests/support/unit/account-view.ts';
+import { deleteCookie, getCookie, setCookie } from '@guebbit/js-toolkit';
+import { useAnalyticsConsentStore } from '@/infrastructure/analytics-consent.ts';
 
 wireModulesIntoCore();
 
@@ -196,6 +198,63 @@ describe('the GDPR analytics-consent switch', () => {
                 expect(wrapper.get('button[type=submit]').attributes('disabled')).toBeDefined();
             });
     });
+});
+
+/**
+ * The page with a browser that said yes, and an account holding the given answer.
+ *
+ * @param analyticsConsent - what the account record holds
+ */
+const mountWithBrowserYes = (analyticsConsent: boolean) => {
+    setCookie('analyticsConsent', 'granted', { path: '/' });
+    responses['GET /account'] = accountView({ ...USER, analyticsConsent });
+    const wrapper = mountProfile();
+    return flushPromises().then(() => wrapper);
+};
+
+/**
+ * The account says no and this browser still says yes: said by the switch, from the saved answer.
+ */
+describe('the line under the statistics switch', () => {
+    const LINE = '[data-test=profile-consent-disagreement]';
+    const BUTTON = '[data-test=profile-consent-deny-browser]';
+
+    afterEach(() => deleteCookie('analyticsConsent'));
+
+    it('says so, and "Say no here too" writes this browser only', () =>
+        mountWithBrowserYes(false).then((wrapper) => {
+            expect(wrapper.get(LINE).text()).toContain(
+                'Your account says no. This browser still says yes for when you are signed out.'
+            );
+            return wrapper
+                .get(BUTTON)
+                .trigger('click')
+                .then(flushPromises)
+                .then(() => {
+                    expect(wrapper.find(LINE).exists()).toBe(false);
+                    expect(getCookie('analyticsConsent')).toBe('denied');
+                    expect(lastAccountPatch()).toBeUndefined();
+                });
+        }));
+
+    it('stays after "Leave it" was pressed in the banner', () =>
+        mountWithBrowserYes(false).then((wrapper) => {
+            useAnalyticsConsentStore().keepBrowserYes();
+            return flushPromises().then(() => {
+                expect(wrapper.find(LINE).exists()).toBe(true);
+            });
+        }));
+
+    it('reads the saved answer, not a flip that was not saved', () =>
+        mountWithBrowserYes(true).then((wrapper) =>
+            wrapper
+                .get('[data-test=profile-analytics-consent] input')
+                .setValue(false)
+                .then(flushPromises)
+                .then(() => {
+                    expect(wrapper.find(LINE).exists()).toBe(false);
+                })
+        ));
 });
 
 /**

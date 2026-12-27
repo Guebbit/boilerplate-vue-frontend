@@ -11,10 +11,11 @@
  * (`trackBrowsing`).
  *
  * While signed in with an account, the account's own answer is the effective one (`accountChoice`):
- * the banner opens only while that answer is unknown, and the buttons write the account (on a tier
- * with a profile store, it listens to `grant`/`deny`). A credential with no account, such as the
- * dev/e2e admin key, has no answer: no tracker starts (one a guest's yes already started runs until
- * a reload), and the banner's answer is not kept. See `docs/operate/umami.md#consent`.
+ * the buttons write the account (a tier with accounts listens to `grant`/`deny`). An account that
+ * holds no answer is asked, unless the browser says no; one that says no while the browser says
+ * yes is told. A credential with no account, such as the dev/e2e admin key, has no answer: no
+ * tracker starts (one a guest's yes already started runs until a reload), and the banner's answer
+ * is not kept. See `docs/operate/umami.md#consent`.
  */
 import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';
@@ -84,7 +85,7 @@ const writeStoredChoice = (choice: Exclude<AnalyticsConsentChoice, 'unknown'>) =
 };
 
 /**
- * The guest consent banner's own state: what was chosen, and the two actions it offers.
+ * The consent banner's own state: what was chosen, and the actions its buttons press.
  */
 export const useAnalyticsConsentStore = defineStore('analytics-consent', () => {
     /**
@@ -94,16 +95,22 @@ export const useAnalyticsConsentStore = defineStore('analytics-consent', () => {
     const choice = ref<AnalyticsConsentChoice>(readStoredChoice());
 
     /**
-     * The signed-in account's own answer, or `undefined` while signed out or never asked. Pushed
-     * in by the profile store; it outranks the guest cookie for as long as it is defined.
+     * What is known of the signed-in account's answer. Pushed in by the module that holds accounts.
+     *
+     * - `true` / `false` — the account's own answer, which outranks the guest cookie.
+     * - `'unanswered'` — the account was read and holds none.
+     * - `undefined` — signed out, or not read yet.
      */
-    const accountChoice = ref<boolean | undefined>();
+    const accountChoice = ref<boolean | 'unanswered' | undefined>();
 
     /**
-     * The answer that applies right now: the account's when it holds one, else the cookie's.
+     * The answer that applies right now: the account's when it holds one, else the cookie's. An
+     * account read with no answer takes a cookie's no but not its yes, which may be someone else's.
      */
     const effective = computed<AnalyticsConsentChoice>(() => {
         if (accountChoice.value === undefined) return choice.value;
+        if (accountChoice.value === 'unanswered')
+            return choice.value === 'denied' ? 'denied' : 'unknown';
         return accountChoice.value ? 'granted' : 'denied';
     });
 
@@ -116,11 +123,26 @@ export const useAnalyticsConsentStore = defineStore('analytics-consent', () => {
     );
 
     /**
+     * Whether a signed-in account's answer is on its way, being read or saved: neither the question
+     * nor the line says anything meanwhile. A module with accounts says so; one without never does.
+     */
+    const accountAnswerDue = ref(false);
+
+    /**
+     * Says that the account's answer is on its way, until {@link setAccountChoice}.
+     */
+    const expectAccountAnswer = () => {
+        accountAnswerDue.value = true;
+    };
+
+    /**
      * Records the account's answer (`undefined` clears it, e.g. on sign-out).
      *
-     * @param value - The account's `analyticsConsent`, or `undefined` for no answer.
+     * @param value - The account's `analyticsConsent`, `'unanswered'` for one read without any, or
+     *  `undefined` when no account is read.
      */
-    const setAccountChoice = (value: boolean | undefined) => {
+    const setAccountChoice = (value: boolean | 'unanswered' | undefined) => {
+        accountAnswerDue.value = false;
         accountChoice.value = value;
     };
 
@@ -131,13 +153,42 @@ export const useAnalyticsConsentStore = defineStore('analytics-consent', () => {
     const reopened = ref(false);
 
     /**
-     * Whether the banner should be on screen: not yet answered, or deliberately reopened.
+     * Whether the banner should ask: not yet answered and no account answer on its way, or
+     * deliberately reopened.
      */
-    const promptOpen = computed(() => effective.value === 'unknown' || reopened.value);
+    const promptOpen = computed(
+        () => reopened.value || (effective.value === 'unknown' && !accountAnswerDue.value)
+    );
+
+    /**
+     * Whether an account has been read, so the answer asked for is that account's.
+     */
+    const accountRead = computed(() => accountChoice.value !== undefined);
+
+    /**
+     * Whether the account says no while this browser still says yes, for when nobody is signed in.
+     */
+    const browserDisagrees = computed(
+        () => accountChoice.value === false && choice.value === 'granted'
+    );
+
+    /**
+     * Whether "Leave it" was pressed. In memory only: the next page load says it again.
+     */
+    const leftAsIs = ref(false);
+
+    /**
+     * {@link browserDisagrees}, until "Leave it" and while no new answer is on its way: when the
+     * banner says so.
+     */
+    const disagreementOpen = computed(
+        () => browserDisagrees.value && !leftAsIs.value && !accountAnswerDue.value
+    );
 
     /**
      * Whether a signed-in visitor's own answer is still on its way: a session is held (or its hint
-     * cookie says one can be restored) and the profile has not pushed {@link accountChoice} yet.
+     * cookie says one can be restored) and the account module has not pushed {@link accountChoice}
+     * yet.
      * The guest cookie says nothing about this account, so it must not start a tracker meanwhile.
      */
     const awaitingAccountAnswer = (): boolean =>
@@ -176,7 +227,7 @@ export const useAnalyticsConsentStore = defineStore('analytics-consent', () => {
 
     /**
      * Writes the guest cookie, unless the answer belongs to the account: while a session is
-     * active (or the account already holds an answer) the profile store persists it instead.
+     * active (or the account already holds an answer) the account module saves it instead.
      *
      * @param value - The button's answer.
      */
@@ -205,6 +256,23 @@ export const useAnalyticsConsentStore = defineStore('analytics-consent', () => {
     };
 
     /**
+     * "Say no here too": the browser's own answer becomes no. Not {@link deny}: the account module
+     * saves what that one says to the account, and it writes no cookie while signed in. The
+     * trackers are already off, since the account says no.
+     */
+    const denyBrowserToo = () => {
+        choice.value = 'denied';
+        writeStoredChoice('denied');
+    };
+
+    /**
+     * "Leave it": the browser keeps its yes.
+     */
+    const keepBrowserYes = () => {
+        leftAsIs.value = true;
+    };
+
+    /**
      * Shows the banner again, whatever was answered before.
      */
     const reopen = () => {
@@ -216,11 +284,17 @@ export const useAnalyticsConsentStore = defineStore('analytics-consent', () => {
         effective,
         effectiveAnswer,
         promptOpen,
+        accountRead,
+        browserDisagrees,
+        disagreementOpen,
         grant,
         deny,
+        denyBrowserToo,
+        keepBrowserYes,
         reopen,
         syncTracker,
         trackBrowsing,
+        expectAccountAnswer,
         setAccountChoice
     };
 });

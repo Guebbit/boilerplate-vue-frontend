@@ -68,16 +68,21 @@ const {
     isSubmitting,
     handleSubmit,
     applyServerErrors
-} = useStructureFormValidation<{ title?: string; body?: string }>({}, noteFormSchema, {
-    /**
-     * The `<form>` lives in `FormCard`; read through a getter so the element is resolved when a
-     * failed submit actually needs it, not while the card is still mounting.
-     */
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-member-access -- TypeScript-ESLint cannot fully resolve a template ref's Vue SFC instance type (InstanceType<typeof FormCard>), even with `formElement` explicitly exposed via FormCard.vue's own defineExpose
-    formElement: () => card.value?.formElement,
-    revalidateOn: locale,
-    onInvalid: () => addMessage(t('generic.fix-errors'))
-});
+} = useStructureFormValidation<{ title?: string; body?: string }>(
+    // The empty strings an erased field goes back to: from `{}`, erased words would still count.
+    { title: '', body: '' },
+    noteFormSchema,
+    {
+        /**
+         * The `<form>` lives in `FormCard`; read through a getter so the element is resolved when a
+         * failed submit actually needs it, not while the card is still mounting.
+         */
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-member-access -- TypeScript-ESLint cannot fully resolve a template ref's Vue SFC instance type (InstanceType<typeof FormCard>), even with `formElement` explicitly exposed via FormCard.vue's own defineExpose
+        formElement: () => card.value?.formElement,
+        revalidateOn: locale,
+        onInvalid: () => addMessage(t('generic.fix-errors'))
+    }
+);
 
 /**
  * The signed-in viewer's session, read by the leave guard to tell a forced sign-out from a choice.

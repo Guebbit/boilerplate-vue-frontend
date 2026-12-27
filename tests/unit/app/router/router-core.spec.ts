@@ -416,6 +416,21 @@ describe('a whole key in the address', () => {
                 })
         ));
 
+    it('keeps the path as written when it replaces the browser’s own keyed address', async () => {
+        const router = await loadRouter();
+        const written = '/en/notes/published/a%2Fb';
+        await router.push('/en/notes');
+
+        // Back or the address bar: the browser stands on the keyed address before any guard runs.
+        history.pushState(null, '', `${written}?q=sk_a1b2c3d4_${SECRET}`);
+        dispatchEvent(new PopStateEvent('popstate', { state: history.state as unknown }));
+
+        await vi.waitFor(() => {
+            expect(router.currentRoute.value.fullPath).toBe(`${written}?q=sk_a1b2c3d4`);
+        });
+        expect(location.pathname).toBe(written);
+    });
+
     it('leaves Back working when the key is typed into the fragment of an open page', async () => {
         const router = await loadRouter();
         await router.push('/en/notes');

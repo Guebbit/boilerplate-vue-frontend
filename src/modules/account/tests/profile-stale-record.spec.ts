@@ -22,6 +22,7 @@ import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 import { accountView } from '../../../../tests/support/unit/account-view.ts';
 import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 import { useAnalyticsConsentStore } from '@/infrastructure/analytics-consent.ts';
+import { saveConsentAnswers } from '../consent-preference.ts';
 
 wireModulesIntoCore();
 
@@ -260,6 +261,8 @@ describe('Profile — the statistics banner answered over unsaved words', () => 
             }
         );
         signInForTest();
+        // What boot does for the account module: the listener that saves the banner's answer.
+        saveConsentAnswers();
         const wrapper = mountPage();
         return flushPromises()
             .then(() => field(wrapper, 'phone').setValue(PHONE))

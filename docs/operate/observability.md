@@ -76,12 +76,11 @@ The receiver sees the visitor's IP address: it is the operator's own Alloy, not 
 included) and lets its transport send. `setFaroConsent(false)` pauses the transport, which drops what is
 reported from then on; a later grant unpauses it. Nothing is removed on a withdrawal, because the SDK's
 `instrumentations.remove` only takes out the last instrumentation added. It is called next to every
-`setUmamiConsent` (the consent store's `syncTracker`, and, on a tier with a sign-in module, its profile store once an account's own answer
-arrives). It is idempotent, and a withdrawal that lands while Faro is still loading wins: the transport is
+`setUmamiConsent`, by the consent store's `syncTracker`. It is idempotent, and a withdrawal that lands while Faro is still loading wins: the transport is
 paused the moment Faro exists.
 
-While a signed-in visitor's own answer has not arrived yet (a session is held, the profile is not
-loaded), `syncTracker` starts nothing, so a stale guest `granted` cookie cannot boot Faro or Umami for
+While a signed-in visitor's own answer has not arrived yet (a session is held, the account is not
+read yet), `syncTracker` starts nothing, so a stale guest `granted` cookie cannot boot Faro or Umami for
 an account that declined.
 
 ```mermaid

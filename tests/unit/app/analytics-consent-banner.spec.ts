@@ -1,10 +1,10 @@
 /**
- * `AppAnalyticsConsentBanner` — its three states: hidden while neither Umami nor Faro is configured, shown
- * while the guest's choice is `unknown`, and gone again the moment either button is pressed. And the
- * room it asks the page to keep free while it shows.
+ * `AppAnalyticsConsentBanner`: hidden while neither Umami nor Faro is configured, the question
+ * while the choice is `unknown`, the line about a browser that disagrees with its account, and gone
+ * again once answered. And the room it asks the page to keep free while it shows.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 import { nextTick, reactive } from 'vue';
 import AppAnalyticsConsentBanner from '@/app/components/AppAnalyticsConsentBanner.vue';
@@ -17,8 +17,20 @@ const grant = vi.fn();
 /** Stub for the consent store's `deny`. */
 const deny = vi.fn();
 
+/** Stub for the consent store's `denyBrowserToo`. */
+const denyBrowserToo = vi.fn();
+
+/** Stub for the consent store's `keepBrowserYes`. */
+const keepBrowserYes = vi.fn();
+
 /** Whether the prompt is open, as the mocked store reports it. */
 const promptOpen = reactive({ value: true });
+
+/** Whether an account has been read, as the mocked store reports it. */
+const accountRead = reactive({ value: false });
+
+/** Whether the line about the browser's yes is open, as the mocked store reports it. */
+const disagreementOpen = reactive({ value: false });
 
 /** The guest's stored choice, as the mocked store reports it. */
 const consentChoice = { value: 'unknown' as 'unknown' | 'granted' | 'denied' };
@@ -34,8 +46,16 @@ vi.mock('@/infrastructure/analytics-consent.ts', () => ({
         get promptOpen() {
             return promptOpen.value;
         },
+        get accountRead() {
+            return accountRead.value;
+        },
+        get disagreementOpen() {
+            return disagreementOpen.value;
+        },
         grant,
-        deny
+        deny,
+        denyBrowserToo,
+        keepBrowserYes
     }),
     isAnalyticsConsentEnabled: () => flagEnabled
 }));
@@ -63,8 +83,12 @@ beforeEach(() => {
     faroConfigured = false;
     consentChoice.value = 'unknown';
     promptOpen.value = true;
+    accountRead.value = false;
+    disagreementOpen.value = false;
     grant.mockReset();
     deny.mockReset();
+    denyBrowserToo.mockReset();
+    keepBrowserYes.mockReset();
 });
 
 describe('AppAnalyticsConsentBanner', () => {
@@ -149,6 +173,147 @@ describe('AppAnalyticsConsentBanner', () => {
         expect(text.text()).toContain('analytics-consent.message');
         expect(text.attributes('tabindex')).toBe('0');
         expect(text.find('button').exists()).toBe(false);
+    });
+});
+
+describe('AppAnalyticsConsentBanner: for a signed-in account', () => {
+    it('says the answer is for the account only once one has been read', () => {
+        expect(mountBanner().text()).not.toContain('analytics-consent.account-scope');
+
+        accountRead.value = true;
+        expect(mountBanner().text()).toContain('analytics-consent.account-scope');
+    });
+
+    it('shows the line and its two buttons in place of the question', () => {
+        promptOpen.value = false;
+        accountRead.value = true;
+        disagreementOpen.value = true;
+
+        const wrapper = mountBanner();
+
+        const box = wrapper.get('[data-test="analytics-consent-text"]');
+        expect(box.text()).toBe('analytics-consent.account-says-no');
+        // The box takes the focus: its description is the sentence a screen reader then reads.
+        expect(wrapper.find(`#${String(box.attributes('aria-describedby'))}`).text()).toBe(
+            'analytics-consent.account-says-no'
+        );
+        expect(wrapper.find('[data-test="analytics-consent-accept"]').exists()).toBe(false);
+        expect(wrapper.find('[data-test="analytics-consent-decline"]').exists()).toBe(false);
+    });
+
+    it('puts a reopened question first, never both texts', () => {
+        promptOpen.value = true;
+        accountRead.value = true;
+        disagreementOpen.value = true;
+
+        const wrapper = mountBanner();
+
+        expect(wrapper.text()).toContain('analytics-consent.message');
+        expect(wrapper.text()).not.toContain('analytics-consent.account-says-no');
+        expect(wrapper.find('[data-test="analytics-consent-deny-browser"]').exists()).toBe(false);
+    });
+
+    it.each([
+        { button: 'deny-browser', called: denyBrowserToo, other: keepBrowserYes },
+        { button: 'leave-browser', called: keepBrowserYes, other: denyBrowserToo }
+    ])('$button presses its own action, and no answer', async ({ button, called, other }) => {
+        promptOpen.value = false;
+        disagreementOpen.value = true;
+
+        await mountBanner().get(`[data-test="analytics-consent-${button}"]`).trigger('click');
+
+        expect(called).toHaveBeenCalledOnce();
+        expect(other).not.toHaveBeenCalled();
+        expect(deny).not.toHaveBeenCalled();
+        expect(grant).not.toHaveBeenCalled();
+    });
+
+    it('gives the two buttons of the line one look', () => {
+        promptOpen.value = false;
+        disagreementOpen.value = true;
+        const wrapper = mountBanner();
+
+        const looks = (name: string) =>
+            wrapper.get(`[data-test="analytics-consent-${name}"]`).classes().toSorted();
+        expect(looks('deny-browser')).toEqual(looks('leave-browser'));
+        expect(looks('leave-browser')).toContain('v-btn--variant-tonal');
+    });
+});
+
+/** The classes of the grid holding the button named. */
+const gridOf = (name: string) =>
+    mountBanner().get(`[data-test="analytics-consent-${name}"]`).element.parentElement?.classList;
+
+describe('AppAnalyticsConsentBanner: the line in the question’s place', () => {
+    it('stacks the line’s buttons on a phone, and keeps the question’s side by side', () => {
+        const question = gridOf('accept');
+        expect(question).toContain('grid-cols-2');
+        expect(question).not.toContain('sm:grid-cols-2');
+
+        promptOpen.value = false;
+        disagreementOpen.value = true;
+        const line = gridOf('deny-browser');
+        expect(line).toContain('sm:grid-cols-2');
+        expect(line).not.toContain('grid-cols-2');
+    });
+
+    it('takes the focus to the line when a press turns the question into it', async () => {
+        accountRead.value = true;
+        deny.mockImplementation(() => {
+            promptOpen.value = false;
+            disagreementOpen.value = true;
+        });
+        const wrapper = mount(AppAnalyticsConsentBanner, {
+            global: { plugins: [createPinia(), vuetify] },
+            attachTo: document.body
+        });
+        const decline = wrapper.get<HTMLButtonElement>('[data-test="analytics-consent-decline"]');
+        decline.element.focus();
+
+        await decline.trigger('click');
+        await flushPromises();
+
+        expect(document.activeElement).toBe(
+            wrapper.get('[data-test="analytics-consent-text"]').element
+        );
+        wrapper.unmount();
+    });
+
+    it('takes no focus when the banner appears by itself', async () => {
+        promptOpen.value = false;
+        const wrapper = mount(AppAnalyticsConsentBanner, {
+            global: { plugins: [createPinia(), vuetify] },
+            attachTo: document.body
+        });
+
+        disagreementOpen.value = true;
+        await flushPromises();
+
+        expect(wrapper.find('[data-test="analytics-consent-text"]').exists()).toBe(true);
+        expect(document.activeElement).toBe(document.body);
+        wrapper.unmount();
+    });
+
+    it('leaves the focus alone when the person is elsewhere on the page', async () => {
+        accountRead.value = true;
+        const wrapper = mount(AppAnalyticsConsentBanner, {
+            global: { plugins: [createPinia(), vuetify] },
+            attachTo: document.body
+        });
+        const outside = document.createElement('button');
+        document.body.append(outside);
+        outside.focus();
+
+        promptOpen.value = false;
+        disagreementOpen.value = true;
+        await flushPromises();
+
+        expect(wrapper.get('[data-test="analytics-consent-text"]').text()).toBe(
+            'analytics-consent.account-says-no'
+        );
+        expect(document.activeElement).toBe(outside);
+        outside.remove();
+        wrapper.unmount();
     });
 });
 

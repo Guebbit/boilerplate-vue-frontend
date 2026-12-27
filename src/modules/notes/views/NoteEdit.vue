@@ -392,13 +392,15 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                             :type="isStale ? 'warning' : 'error'"
                             data-test="note-edit-form-error"
                         />
+                        <!-- A failed re-read is already told by the watcher's `onError`, as for
+                             "Try again": the click only swallows the rejection. -->
                         <v-btn
                             v-if="isStale"
                             variant="tonal"
                             color="warning"
                             data-test="note-reload-latest"
                             :loading="loading"
-                            @click="reloadLatest"
+                            @click="reloadLatest().catch(() => undefined)"
                         >
                             {{ t('generic.action-reload-latest') }}
                         </v-btn>

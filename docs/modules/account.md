@@ -110,12 +110,15 @@ this module does not know it exists.
 
 ## Analytics consent when signed in
 
-| Case                          | What happens                                                                                                                          |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Signed in, profile loaded     | The account's own `analyticsConsent` rules, over the guest cookie; the banner stays hidden while the account holds an answer          |
-| Signed in, banner or link     | Its buttons write the account (`PATCH /account`), never the guest cookie                                                              |
-| Logout / account deletion     | the guest cookie's answer applies again                                                                                               |
-| Footer "Privacy choices" link | Reopens the banner for any visitor, so withdrawing is as easy as agreeing (GDPR Art. 7(3)); signed in, its answer goes to the account |
+| Case                                          | What happens                                                                                                                 |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Signed in                                     | The account's own `analyticsConsent` rules, over the guest cookie                                                            |
+| Sign-in, reload, outside sign-in, another tab | The answer is read with the account; the banner does not ask until it is back                                                |
+| The account holds no answer                   | A browser no applies and nothing is asked. Otherwise the banner asks, for the account. A guest's answer is never copied      |
+| Signed in, banner or link                     | Its buttons write the account (`PATCH /account`), never the guest cookie. A save that fails is said, and the banner is back  |
+| Account no, browser still yes                 | Said by the profile's switch and by the banner. "Say no here too" is the one signed-in press that writes this browser        |
+| Logout, deletion, a session that runs out     | The guest cookie's answer applies again                                                                                      |
+| Footer "Privacy choices" link                 | Reopens the banner for any visitor, so withdrawing is as easy as agreeing (GDPR Art. 7(3)); signed in, it writes the account |
 
 The page that owns the banner and the cookie is [Umami](../operate/umami.md).
 

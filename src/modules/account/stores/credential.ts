@@ -30,6 +30,7 @@ import { clearEtags } from '@/infrastructure/http/etag.ts';
 import { currentPageVisit } from '@/infrastructure/http/interceptors.ts';
 import { asPassive } from '@/infrastructure/http/passive.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
+import { useAnalyticsConsentStore } from '@/infrastructure/analytics-consent.ts';
 import type { SessionActivity, SessionConfig, SessionConfigMode } from '@types';
 import type { AxiosRequestConfigWithRetry } from '@/infrastructure/http/types.ts';
 
@@ -386,8 +387,9 @@ export const useCredentialStore = defineStore('credential', () => {
 
     /**
      * Asks the API who the current token belongs to and hands the projection to the shell's
-     * viewer. An answer that lands after a sign-out is dropped: the epoch moved meanwhile, and
-     * restoring the viewer would sign the visitor back in.
+     * viewer, and the account's answer about statistics to the consent store. An answer that
+     * lands after a sign-out is dropped: the epoch moved meanwhile, and restoring the viewer would
+     * sign the visitor back in.
      *
      * @returns A promise resolving once `viewer` reflects the response, or the answer was stale.
      */
@@ -396,6 +398,10 @@ export const useCredentialStore = defineStore('credential', () => {
         return apiGetAccount().then((data) => {
             if (epochAtStart !== sessionEpoch.value) return;
             applyActivity(data.activity);
+            // A reload or another tab's sign-in reads the account here alone.
+            const consent = useAnalyticsConsentStore();
+            consent.setAccountChoice(data.analyticsConsent ?? 'unanswered');
+            consent.syncTracker();
             /**
              * Typed structurally rather than as the generated `User`: naming the domain entity
              * here would put a `User` back into `infrastructure`.
@@ -430,6 +436,9 @@ export const useCredentialStore = defineStore('credential', () => {
      */
     const restore = (): Promise<void> => {
         const core = useSessionStore();
+        // The account may already hold the statistics answer: ask nothing before it is read.
+        if (!core.viewer && (hasSession.value || getCookie(BROWSER_STORAGE_NAME.isAuth)))
+            useAnalyticsConsentStore().expectAccountAnswer();
         return (
             hasSession.value || !getCookie(BROWSER_STORAGE_NAME.isAuth)
                 ? Promise.resolve()
@@ -471,6 +480,8 @@ export const useCredentialStore = defineStore('credential', () => {
          * viewer, and until they do the least-privileged answer is the right one.
          */
         useSessionStore().setViewer();
+        // Their answer about statistics goes with them: the guest cookie's applies again.
+        useAnalyticsConsentStore().setAccountChoice(undefined);
         // The record versions the last person read are theirs; the next one must not send them.
         clearEtags();
         idle.value = undefined;

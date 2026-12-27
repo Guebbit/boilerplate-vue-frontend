@@ -52,7 +52,11 @@
         "crash-reports": "Segnalazioni di errore e velocità delle pagine: errori, quanto velocemente si caricano le pagine e l'indirizzo di ciascuna (mai ciò che segue un ? o un #), inviati al nostro server.",
         "privacy-choices": "Scelte sulla privacy",
         "button-accept": "Accetta",
-        "button-decline": "Rifiuta"
+        "button-decline": "Rifiuta",
+        "account-scope": "Vale per il tuo account, su ogni dispositivo.",
+        "account-says-no": "Il tuo account dice no. Questo browser dice ancora sì per quando non sei collegato.",
+        "button-deny-browser": "Di' no anche qui",
+        "button-leave-browser": "Lascia così"
     },
     "navigation": {
         "label-home": "home",

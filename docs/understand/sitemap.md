@@ -117,7 +117,8 @@ is fetched.
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 70, 'rankSpacing': 90}}}%%
 flowchart TD
-    Nav([Navigation]) --> Restore[tryRestoreAuth: token, then viewer]
+    Nav([Navigation]) --> Cut[A whole key in the address is cut to its name]
+    Cut --> Restore[tryRestoreAuth: token, then viewer]
     Restore --> Guard{meta.access?}
 
     Guard -->|absent — public| Locale
@@ -146,18 +147,19 @@ flowchart TD
 
     class Nav entry;
     class Guard,GuestCheck,AuthCheck,AdminCheck,Locale decision;
-    class Restore,Inject guard;
+    class Cut,Restore,Inject guard;
     class View success;
     class GuestHome,AdminHome,AuthLogin redirect;
 ```
 
 ## Where guards live
 
-| Guard                | File                                | Registered on         | Effect                                                                                                                                                                          |
-| -------------------- | ----------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tryRestoreAuth`     | `src/app/guards/authentications.ts` | `beforeEach` (first)  | Silently restores the access token from the refresh endpoint, then the viewer, then the rules that go with them, so `isAuth` and `can()` are settled before anything reads them |
-| `enforceRouteAccess` | `src/app/guards/authentications.ts` | `beforeEach` (second) | Applies `canAccess` to `meta.access`; redirects and notifies the visitor when it refuses                                                                                        |
-| `localeChoice`       | `src/app/guards/locale-choice.ts`   | `beforeResolve`       | Loads and activates the `:locale` dictionary; redirects with the default locale injected when the param is missing or unsupported                                               |
+| Guard                | File                                | Registered on              | Effect                                                                                                                                                                          |
+| -------------------- | ----------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| key cut              | `src/app/router/index.ts`           | `beforeEach` (before both) | Cuts a whole API key or personal token in the address down to its public name, before anything copies it ([why](./security.md#keys-in-an-address))                              |
+| `tryRestoreAuth`     | `src/app/guards/authentications.ts` | `beforeEach` (first)       | Silently restores the access token from the refresh endpoint, then the viewer, then the rules that go with them, so `isAuth` and `can()` are settled before anything reads them |
+| `enforceRouteAccess` | `src/app/guards/authentications.ts` | `beforeEach` (second)      | Applies `canAccess` to `meta.access`; redirects and notifies the visitor when it refuses                                                                                        |
+| `localeChoice`       | `src/app/guards/locale-choice.ts`   | `beforeResolve`            | Loads and activates the `:locale` dictionary; redirects with the default locale injected when the param is missing or unsupported                                               |
 
 `canAccess` (`src/kernel/route-access.ts`) is not a guard — it is the shared predicate
 `enforceRouteAccess`, `AppNavigation`, the History link (`kernel/history-link.ts`) and the audit links of two revoke

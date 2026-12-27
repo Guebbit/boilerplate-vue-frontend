@@ -339,10 +339,12 @@ router.beforeEach((to, from) => {
     // `replace` only when the browser already stands on the keyed address (a fragment typed, Back):
     // pushing over it would make Back return to the key for ever. A click or a page's own
     // `router.replace` keeps what it asked for, which `replace: false` would override.
-    if (withoutKeys !== address)
-        return router.options.history.location === to.fullPath
-            ? { ...router.resolve(withoutKeys), replace: true }
-            : withoutKeys;
+    if (withoutKeys !== address) {
+        if (router.options.history.location !== to.fullPath) return withoutKeys;
+        // Without the route's name and params: from those the path is rebuilt, and a `%2F` is lost.
+        const { path, query, hash } = router.resolve(withoutKeys);
+        return { path, query, hash, replace: true };
+    }
 
     logger.debug('router', `Navigating from ${from.path} to ${to.path}`);
     /**

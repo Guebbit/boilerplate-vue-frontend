@@ -175,6 +175,102 @@ describe('promptOpen, reopen and the Umami tracker', () => {
     });
 });
 
+/** A browser whose own answer is yes, then an account that says no. */
+const atOdds = () => {
+    const store = useAnalyticsConsentStore();
+    store.grant();
+    store.setAccountChoice(false);
+    return store;
+};
+
+describe('the account says no and this browser still says yes', () => {
+    it.each([
+        { account: false, browser: 'granted', expected: true },
+        { account: false, browser: 'denied', expected: false },
+        { account: false, browser: undefined, expected: false },
+        { account: true, browser: 'granted', expected: false },
+        { account: 'unanswered', browser: 'granted', expected: false },
+        { account: undefined, browser: 'granted', expected: false }
+    ] as const)(
+        'account $account and browser $browser: said is $expected',
+        ({ account, browser, expected }) => {
+            if (browser) setCookie('analyticsConsent', browser, { path: '/' });
+            const store = useAnalyticsConsentStore();
+            store.setAccountChoice(account);
+
+            expect(store.browserDisagrees).toBe(expected);
+            expect(store.disagreementOpen).toBe(expected);
+        }
+    );
+
+    it('"Say no here too" writes the browser only, never through deny()', () => {
+        const store = atOdds();
+        const actions: string[] = [];
+        store.$onAction(({ name }) => {
+            actions.push(name);
+        });
+
+        store.denyBrowserToo();
+
+        expect(cookieJar().analyticsConsent).toBe('denied');
+        expect(store.choice).toBe('denied');
+        expect(store.browserDisagrees).toBe(false);
+        expect(store.disagreementOpen).toBe(false);
+        // A tier's profile store saves what `deny()` says to the account: this answer is not for it.
+        expect(actions).toEqual(['denyBrowserToo']);
+    });
+
+    it('"Leave it" keeps the yes and closes the line until the page is loaded again', () => {
+        const store = atOdds();
+
+        store.keepBrowserYes();
+
+        expect(cookieJar().analyticsConsent).toBe('granted');
+        expect(store.disagreementOpen).toBe(false);
+        // The profile's line stays: it sits by the switch, where nothing has to be closed.
+        expect(store.browserDisagrees).toBe(true);
+
+        setActivePinia(createPinia());
+        const reloaded = useAnalyticsConsentStore();
+        reloaded.setAccountChoice(false);
+        expect(reloaded.disagreementOpen).toBe(true);
+    });
+});
+
+describe('an account that was read and holds no answer', () => {
+    it('asks again about a browser yes, for the account', () => {
+        const store = useAnalyticsConsentStore();
+        store.grant();
+
+        store.setAccountChoice('unanswered');
+
+        expect(store.effective).toBe('unknown');
+        expect(store.promptOpen).toBe(true);
+        expect(store.accountRead).toBe(true);
+    });
+
+    it('respects a browser no and asks nothing', () => {
+        const store = useAnalyticsConsentStore();
+        store.deny();
+
+        store.setAccountChoice('unanswered');
+
+        expect(store.effective).toBe('denied');
+        expect(store.promptOpen).toBe(false);
+    });
+
+    it('is not an account answer while signed out or not read yet', () => {
+        const store = useAnalyticsConsentStore();
+        expect(store.accountRead).toBe(false);
+
+        store.setAccountChoice(true);
+        expect(store.accountRead).toBe(true);
+
+        store.setAccountChoice(undefined);
+        expect(store.accountRead).toBe(false);
+    });
+});
+
 /** The observability store the consent store drives, with its Faro switch spied. */
 const spiedObservability = async () => {
     const { useObservabilityStore } = await import('@/infrastructure/observability/store.ts');
@@ -232,6 +328,20 @@ describe('syncTracker while a signed-in account answer is still on its way', () 
         store.syncTracker();
 
         expect(setFaroConsent).toHaveBeenCalledWith(true);
+        expect(document.querySelector('script[data-website-id="site-1"]')).not.toBeNull();
+    });
+
+    it('stops waiting once the account is read, with no answer on it', () => {
+        vi.stubEnv('VITE_UMAMI_REQUIRE_CONSENT', 'false');
+        setCookie('__Host-isAuth', 'true', { path: '/', secure: true });
+        setActivePinia(createPinia());
+        const store = useAnalyticsConsentStore();
+
+        store.setAccountChoice('unanswered');
+        store.syncTracker();
+
+        expect(store.effectiveAnswer).toBeUndefined();
+        // Never asked, on a site that measures those: the tracker is no longer held back.
         expect(document.querySelector('script[data-website-id="site-1"]')).not.toBeNull();
     });
 

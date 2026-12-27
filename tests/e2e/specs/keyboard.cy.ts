@@ -205,7 +205,7 @@ describe('keyboard', () => {
         cy.trackNetwork();
         cy.realPress('Escape');
         cy.get('[data-test=app-dialog-message]').should('not.exist');
-        // Declined, not confirmed: once any request the press sent is over, that note is still there.
+        // Declined, not confirmed: once any request the press sent is over, that user is still there.
         cy.settleNetwork();
         cy.get<string>('@asked').then((asked) => {
             cy.get(`[data-test=row-delete][aria-label="${asked}"]`).should('exist');

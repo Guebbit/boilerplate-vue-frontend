@@ -12,6 +12,7 @@ import type { SessionCredential } from '@/infrastructure/session';
 import { useCredentialStore } from './stores/credential';
 import { onUnauthorized } from './session-refresh';
 import { persistLocalePreference } from './locale-preference';
+import { saveConsentAnswers } from './consent-preference';
 import routes from './routes';
 import { staticPageRouteName } from '@/infrastructure/static-pages.ts';
 import { publicConfig } from '@/infrastructure/config.ts';
@@ -135,12 +136,16 @@ export default {
     loadingKeys: ['account'],
     session,
     /**
-     * The public config (`GET /config`: session mode, OAuth providers, human check), read once at
-     * boot. A sign-in on a fresh tab adopts its session by the mode, and no `__Host-isAuth` cookie exists
-     * yet to trigger the read in the restore guard. Every other reader shares this one request;
-     * never rejects.
+     * Two things, once, at boot:
+     *
+     * - the public config (`GET /config`: session mode, OAuth providers, human check). A sign-in on
+     *   a fresh tab adopts its session by the mode, and no `__Host-isAuth` cookie exists yet to
+     *   trigger the read in the restore guard. Every other reader shares this one request; never
+     *   rejects;
+     * - the listener that saves the statistics banner's answer to the account, on any page.
      */
     setup: () => {
+        saveConsentAnswers();
         // eslint-disable-next-line @typescript-eslint/no-floating-promises -- loadSessionMode never rejects (a failed read is dropped and retried)
         void useCredentialStore().loadSessionMode();
     },

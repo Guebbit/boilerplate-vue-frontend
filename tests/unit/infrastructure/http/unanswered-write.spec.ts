@@ -16,16 +16,20 @@ const UNKNOWN = 'We got no answer, so we do not know if this was done. Check bef
 
 /** What a failed request can be told apart by. */
 interface Failure {
+    url?: string;
     status?: number;
     code?: string;
     headers?: Record<string, string>;
 }
 
 /** A failed request: no answer at all, or a proxy's bare status. */
-const failed = (method: string, { status, code = 'ERR_NETWORK', headers = {} }: Failure = {}) =>
+const failed = (
+    method: string,
+    { url = '/notes/1', status, code = 'ERR_NETWORK', headers = {} }: Failure = {}
+) =>
     asStub<Parameters<typeof onResponseReject>[0]>({
         code,
-        config: { method, url: '/notes/1', headers },
+        config: { method, url, headers },
         ...(status !== undefined && {
             response: asStub<AxiosResponse>({
                 status,
@@ -75,7 +79,11 @@ describe('a write with no answer', () => {
         ['a cancelled call', failed('post', { code: 'ERR_CANCELED' })],
         ['the app’s own passive call', failed('post', { headers: { 'Session-Passive': 'true' } })],
         ['a proxy’s 502 on a read', failed('get', { status: 502 })],
-        ['a 500, which is an answer', failed('post', { status: 500 })]
+        ['a 500, which is an answer', failed('post', { status: 500 })],
+        ['a search sent as POST', failed('post', { url: '/notes/search' })],
+        ['a list read by POST', failed('post', { url: '/users/search' })],
+        ['a proxy’s 502 on a search', failed('post', { url: '/notes/search', status: 502 })],
+        ['a password check', failed('post', { url: '/account/password/check' })]
     ])('leaves %s as it was, and reads nothing again', async (_name, error) => {
         await expect(messageOf(error)).resolves.not.toBe(UNKNOWN);
         expect(reread()).not.toHaveBeenCalled();
