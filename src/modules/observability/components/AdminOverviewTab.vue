@@ -100,11 +100,12 @@ const DEPENDENCY_KEYS = [
 ] as const satisfies readonly (keyof ObservabilityHealth['dependencies'])[];
 
 /**
- * One KPI card per backing service, built from {@link DEPENDENCY_KEYS}.
+ * One KPI card per backing service, built from {@link DEPENDENCY_KEYS}. After a failed read the
+ * page still holds the last answer, which says nothing about now: no state then.
  */
 const dependencyCards = computed((): AdminKpiCard[] =>
     DEPENDENCY_KEYS.map((key) => {
-        const state = props.health?.dependencies[key].status;
+        const state = props.healthError ? undefined : props.health?.dependencies[key].status;
         return {
             title: t(`admin-page.kpi-${key}`),
             value: state ?? EMPTY_VALUE,

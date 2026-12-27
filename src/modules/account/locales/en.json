@@ -58,7 +58,7 @@
         "connected-title": "Connected accounts",
         "connected-intro": "Sign-in providers linked to this account. Removing one means it can no longer sign in here; you can still use your password, or reset it from the sign-in page.",
         "connected-since": "Connected",
-        "connected-empty": "No sign-in provider is connected. You sign in with your password.",
+        "connected-empty": "No sign-in provider is connected.",
         "connected-remove": "Disconnect",
         "connected-remove-named": "Disconnect {provider}",
         "connected-confirm-remove": "Disconnect {provider}? It will no longer be able to sign in to this account.",

@@ -4,14 +4,14 @@
  * refuses before anything is sent, the exact payload it sends, where a success lands, and that an
  * API refusal blocks the form in place. `createUser` is spied at the store.
  */
-import { afterEach, describe, expect, it, beforeEach, vi } from 'vitest';
+import { afterEach, describe, expect, it, beforeEach, onTestFinished, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
 import UserCreate from '../views/UserCreate.vue';
 import { useUsersStore } from '../store';
 import { useSessionStore } from '@/infrastructure/session.ts';
-import { i18n, loadLocale } from '@/i18n';
+import { i18n, loadLocale, supportedLanguages } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
@@ -237,6 +237,34 @@ describe('UserCreate', () => {
             );
             expect(wrapper.find('[data-test=user-create-submit-error]').exists()).toBe(false);
         });
+    });
+
+    /** What the API answers for a taken or reserved address. */
+    it('shows the API’s own sentence for an address already used', () => {
+        const { wrapper, create } = mountPage();
+        const sentence = 'This email address is already used or reserved.';
+        create.mockRejectedValue(aProblem(409, [{ code: 'CONFLICT', message: sentence }]));
+
+        return fillAndSubmit(wrapper, {
+            email: 'ada@example.com',
+            username: 'ada'
+        }).then(() => {
+            expect(wrapper.get('[data-test=user-create-submit-error]').text()).toContain(sentence);
+        });
+    });
+
+    /** A language the API added at runtime has no `generic.<code>` entry. */
+    it('names a language that has no dictionary entry, never the raw key', () => {
+        supportedLanguages.push('fr');
+        onTestFinished(() => {
+            supportedLanguages.splice(supportedLanguages.indexOf('fr'), 1);
+        });
+        const { wrapper } = mountPage();
+
+        const select = wrapper
+            .findAllComponents({ name: 'VSelect' })
+            .find((candidate) => candidate.attributes('data-test') === 'user-locale');
+        expect(select?.props('items')).toContainEqual({ value: 'fr', title: 'French' });
     });
 
     it('offers a moderator-like caller only the roles the server listed', () => {

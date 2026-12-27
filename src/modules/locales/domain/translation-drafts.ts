@@ -15,16 +15,24 @@ export type TranslationDrafts = Record<string, Record<string, string> | null>;
  * Builds the merge-patch body for a save.
  *
  * A blank field goes out as `null`, which the API reads as "clear it": dropping it instead
- * would keep the stored value, so a cleared description would silently come back.
+ * would keep the stored value, so a cleared description would silently come back. A tab opened
+ * now and left all blank has nothing to keep or clear, and is not sent: a required field sent
+ * blank would have the whole save refused.
  *
  * @param drafts - Every open locale's field values, or `null` for a removed one.
+ * @param storedTags - The locales that had a row at the last read.
  * @returns A body for `PATCH /locales/translations/{entityType}/{id}`.
  */
 export const toUpdateEntityTranslationsBody = (
-    drafts: TranslationDrafts
-): UpdateEntityTranslationsRequest =>
-    Object.fromEntries(
-        Object.entries(drafts).map(([tag, fields]) => [
+    drafts: TranslationDrafts,
+    storedTags: readonly string[]
+): UpdateEntityTranslationsRequest => {
+    const worthSending = Object.entries(drafts).filter(
+        ([tag, fields]) =>
+            storedTags.includes(tag) || Object.values(fields ?? {}).some((value) => value !== '')
+    );
+    return Object.fromEntries(
+        worthSending.map(([tag, fields]) => [
             tag,
             fields === null
                 ? null
@@ -39,3 +47,4 @@ export const toUpdateEntityTranslationsBody = (
                   }
         ])
     );
+};

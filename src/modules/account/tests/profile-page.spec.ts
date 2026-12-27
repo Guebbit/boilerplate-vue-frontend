@@ -5,13 +5,13 @@
  * (`ProfileAvatar`, ...) is stubbed — each fetches its own data on mount and has its own test
  * file; this one is scoped to the form `Profile.vue` owns directly.
  */
-import { describe, expect, it, beforeEach, vi } from 'vitest';
+import { describe, expect, it, beforeEach, onTestFinished, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
 import Profile from '../views/Profile.vue';
 import { orvalMutator } from '@/infrastructure/http';
-import { i18n, loadLocale } from '@/i18n';
+import { i18n, loadLocale, supportedLanguages } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
@@ -612,4 +612,22 @@ describe('a save answered after the person changed', () => {
             });
         })
     );
+});
+
+describe('the language list', () => {
+    /** One the API added at runtime has no `generic.<code>` entry. */
+    it('names a language that has no dictionary entry, never the raw key', () => {
+        supportedLanguages.push('fr');
+        onTestFinished(() => {
+            supportedLanguages.splice(supportedLanguages.indexOf('fr'), 1);
+        });
+        const wrapper = mountProfile();
+
+        return flushPromises().then(() => {
+            const select = wrapper
+                .findAllComponents({ name: 'VSelect' })
+                .find((candidate) => candidate.attributes('data-test') === 'profile-language');
+            expect(select?.props('items')).toContainEqual({ value: 'fr', title: 'French' });
+        });
+    });
 });

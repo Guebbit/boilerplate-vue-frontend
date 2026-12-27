@@ -7,7 +7,7 @@
  * is what three call sites (`UsersList.vue`, `UserTarget.vue`, `UserEdit.vue`) would otherwise each
  * reimplement.
  */
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import type { UserActions } from '@types';
 
 /**
@@ -107,6 +107,14 @@ export const useUserAccessDialog = () => {
         settle?.(result);
         settle = undefined;
     };
+
+    /**
+     * Escape and a click beside the dialog close it through its `v-model`, with no `cancel`: a
+     * closed dialog is a no. After `confirm` or `cancel` there is nothing left to settle.
+     */
+    watch(isOpen, (open) => {
+        if (!open) settleAndClose();
+    });
 
     return {
         isOpen,

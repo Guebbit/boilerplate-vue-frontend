@@ -279,9 +279,11 @@ const {
  *  failure blocks the button in place ({@link saveError}).
  */
 const handleSave = () => {
-    const body = toUpdateEntityTranslationsBody(drafts.value);
+    const body = toUpdateEntityTranslationsBody(drafts.value, originalTags.value);
 
     clearSaveError();
+    // Only blank new tabs: nothing to send, so nothing was saved either.
+    if (Object.keys(body).length === 0) return Promise.resolve();
     return localesStore
         .saveEntityTranslations(entityType.value, entityId.value, body)
         .then(() => {

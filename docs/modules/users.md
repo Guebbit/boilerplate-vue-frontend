@@ -66,6 +66,11 @@ holding no role has nothing for `revoke-role` to take, and the role in force is 
 answer `409 USER_ROLE_ALREADY_ASSIGNED`). `/account` is a
 different schema, `Account`, with no `actions`.
 
+The role question of `UserEdit` is a no unless Confirm is pressed: Cancel, Escape and a click beside
+it all send nothing. A save, a picture removal and a deactivation act on the person the button was
+pressed for, even if the route has moved on. The language pickers of the create, edit and profile
+forms name a language the API added at runtime, which has no dictionary entry in this build.
+
 ### What the detail page shows
 
 Beside the identity fields, the detail page shows the account's state for whoever may read it

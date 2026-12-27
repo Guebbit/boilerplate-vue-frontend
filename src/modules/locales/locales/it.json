@@ -162,6 +162,8 @@
         "mode-merge": "Merge — inserisce o aggiorna ciò che invii, non elimina nulla",
         "mode-replace": "Replace — l'ambito diventa esattamente questo file. Ciò che non invii viene ELIMINATO.",
         "preview-count": "{count} chiave pronta per l'import | {count} chiavi pronte per l'import",
+        "preview-left-out": "{count} parole pronte, escluse perché senza testo: {left} | {count} parola pronta, escluse perché senza testo: {left} | {count} parole pronte, escluse perché senza testo: {left}",
+        "left-out-deleted": "La chiave esclusa viene eliminata. | Le {count} chiavi escluse vengono eliminate.",
         "error-parse": "Non è JSON valido.",
         "error-empty": "Il dizionario non ha chiavi.",
         "error-duplicate": "La chiave {key} compare due volte una volta appiattito il dizionario. Tienine una.",
@@ -178,7 +180,7 @@
         "empty": "Questa entità non ha nessuna lingua aperta. Aggiungine una per iniziare a tradurla.",
         "button-save": "Salva traduzioni",
         "success-save": "Traduzioni salvate",
-        "hint-field-blank-skipped": "Lasciato vuoto — questo campo verrà ignorato e manterrà il valore attuale.",
+        "hint-field-blank-skipped": "Lasciato vuoto: questo testo viene rimosso. Un testo obbligatorio non può essere vuoto: chiudi la scheda per rimuovere la traduzione.",
         "outdated": "Il testo originale è cambiato dopo questa traduzione. Controllala.",
         "source-label": "{field} originale:"
     },

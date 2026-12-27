@@ -80,7 +80,7 @@ const openEntriesOfNewLanguage = (): void => {
  * @returns a chain yielding the parsed dictionary
  */
 const downloadedExport = (): Cypress.Chainable<unknown> =>
-    cy.readFile(`${Cypress.config('downloadsFolder')}/${TAG}.json`);
+    cy.readFile(`${Cypress.config('downloadsFolder')}/${TAG}.demo-fe.json`);
 
 describe('AT1 · Launch a new language', () => {
     beforeEach(() => {

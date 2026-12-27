@@ -27,6 +27,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { useNotificationsStore, useStructureFormValidation } from '@guebbit/vue-toolkit';
 import { supportedLanguages } from '@/i18n';
+import { languageLabel } from '@/i18n/language-label.ts';
 import { useAccountProfileStore } from '../stores/profile.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { useLeaveGuard } from '@/ui/composables/use-leave-guard.ts';
@@ -51,7 +52,10 @@ import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 /**
  * Translation function, and the currently active locale code.
  */
-const { t, locale } = useI18n();
+const i18n = useI18n();
+
+/** The translator and the viewing locale; `te` is read off `i18n` inside an arrow. */
+const { t, locale } = i18n;
 
 /**
  * Panels other modules contribute to the grid below the form, rendered in module order.
@@ -190,7 +194,13 @@ watch(
  * `GET /locales` reported at boot, so a deployment that adds a language gets it here for free.
  */
 const languageOptions = computed(() =>
-    supportedLanguages.map((code) => ({ value: code, title: t(`generic.${code}`) }))
+    supportedLanguages.map((code) => ({
+        value: code,
+        title: languageLabel(code, locale.value, {
+            t: (key) => t(key),
+            te: (key) => i18n.te(key)
+        })
+    }))
 );
 
 /**

@@ -3,16 +3,17 @@
  * Mounts the real admin user-edit page against a real, memory-history router: the role is never a
  * field of the `PATCH` (it goes to its own door once confirmed, and an unchanged one goes nowhere),
  * and the confirm gate a role change or a deactivation goes through first. `UserAccessDialog`
- * itself is stubbed; its own picker/confirm behaviour is `user-access-dialog.spec.ts`'s job.
+ * itself is stubbed, its own picker/confirm behaviour being `user-access-dialog.spec.ts`'s job,
+ * except where how the real one closes is the thing under test.
  */
-import { describe, expect, it, beforeEach, vi } from 'vitest';
+import { describe, expect, it, beforeEach, onTestFinished, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
-import { VSelect } from 'vuetify/components';
+import { VDialog, VSelect } from 'vuetify/components';
 import UserEdit from '../views/UserEdit.vue';
 import UserAccessDialog from '../components/UserAccessDialog.vue';
-import { i18n, loadLocale } from '@/i18n';
+import { i18n, loadLocale, supportedLanguages } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
@@ -98,16 +99,26 @@ const lastPatchBody = () =>
 /**
  * Mounts the page for user `u1`, as the router would with `props: true` on `users/:id/edit`.
  *
+ * @param realDialog - Mount the real access dialog, which is stubbed otherwise.
  * @returns The mounted wrapper.
  */
-const mountPage = () =>
+const mountPage = ({ realDialog = false } = {}) =>
     mount(UserEdit, {
         props: { id: 'u1' },
         global: {
             plugins: [router, vuetify, i18n],
-            stubs: { UserAccessDialog: true }
+            stubs: { UserAccessDialog: !realDialog }
         }
     });
+
+/** Picks `manager` in the role select, as `update:modelValue` is what `VSelect` drives. */
+const chooseManager = (wrapper: ReturnType<typeof mountPage>) => {
+    const roleSelect = wrapper
+        .findAllComponents(VSelect)
+        .find((select) => select.attributes('data-test') === 'user-edit-role');
+    if (roleSelect) emitOn(roleSelect, 'update:modelValue', 'manager');
+    return nextRenderTick(wrapper);
+};
 
 beforeEach(() => {
     setActivePinia(createPinia());
@@ -549,6 +560,32 @@ describe('UserEdit — activating and deactivating', () => {
     });
 });
 
+/**
+ * Escape and a click beside the dialog close it through its `v-model`, never through its Cancel
+ * button. Only the real dialog does that: a stub has no way to be closed.
+ */
+describe('UserEdit — the role question closed without an answer', () => {
+    it('counts Escape as Cancel: nothing is sent and Save works again', () => {
+        const wrapper = mountPage({ realDialog: true });
+        const saveButton = () => wrapper.get('[data-test=user-edit-submit]');
+
+        return flushPromises()
+            .then(() => chooseManager(wrapper))
+            .then(() => wrapper.get('form').trigger('submit'))
+            .then(flushPromises)
+            .then(() => {
+                expect(saveButton().attributes('disabled')).toBeDefined();
+                wrapper.findComponent(VDialog).vm.$emit('update:modelValue', false);
+            })
+            .then(flushPromises)
+            .then(() => {
+                expect(saveButton().attributes('disabled')).toBeUndefined();
+                expect(lastPatchBody()).toBeUndefined();
+                expect(postsTo('/users/u1/assign-role')).toHaveLength(0);
+            });
+    });
+});
+
 /** The record with a picture, and what the signed-in admin may do to it. */
 const withPicture = (actions = ALL_USER_ACTIONS) =>
     aUser({ ...LOADED_USER, imageUrl: 'https://cdn.example.com/ada.webp', actions });
@@ -632,5 +669,117 @@ describe('UserEdit — removing the picture', () => {
             .then(() => {
                 expect(wrapper.find('[data-test=user-edit-reload-latest]').exists()).toBe(true);
             });
+    });
+});
+
+/** Every call that writes, as `METHOD url`. */
+const writes = () =>
+    vi
+        .mocked(orvalMutator)
+        .mock.calls.filter(([config]) => config.method !== 'GET')
+        .map(([config]) => `${config.method} ${config.url}`);
+
+/** Types a new name, picks a role and presses Save: the role question is then open. */
+const pressSaveWithRole = (wrapper: ReturnType<typeof mountPage>) =>
+    flushPromises()
+        .then(() => wrapper.get('[data-test=user-edit-username] input').setValue('ada2'))
+        .then(() => chooseManager(wrapper))
+        .then(() => wrapper.get('form').trigger('submit'))
+        .then(flushPromises);
+
+/** Moves the route to another person, then lets the page settle. */
+const moveOn = (wrapper: ReturnType<typeof mountPage>) =>
+    wrapper.setProps({ id: 'u2' }).then(flushPromises);
+
+/**
+ * The page stays mounted across a same-route change (`/users/u1/edit` to `/users/u2/edit`), so an
+ * id read after a question or a call would act on the next person.
+ */
+describe('UserEdit — the route moves on while an answer is awaited', () => {
+    it('saves to the person the button was pressed for, though the role question is open', () => {
+        const wrapper = mountPage();
+
+        return pressSaveWithRole(wrapper)
+            .then(() => moveOn(wrapper))
+            .then(() =>
+                emitOn(wrapper.findComponent(UserAccessDialog), 'confirm', { role: 'manager' })
+            )
+            .then(flushPromises)
+            .then(() => {
+                expect(writes()).toEqual(['PATCH /users/u1', 'POST /users/u1/assign-role']);
+            });
+    });
+
+    it('gives the role to the same person, though the profile save is still in flight', () => {
+        const held = Promise.withResolvers<undefined>();
+        vi.mocked(orvalMutator).mockImplementation((config: { url?: string; method?: string }) => {
+            const answer = parseOrvalFixture(config.method, config.url, loadedUser);
+            return config.method === 'PATCH'
+                ? held.promise.then(() => answer)
+                : Promise.resolve(answer);
+        });
+        const wrapper = mountPage();
+
+        return pressSaveWithRole(wrapper)
+            .then(() =>
+                emitOn(wrapper.findComponent(UserAccessDialog), 'confirm', { role: 'manager' })
+            )
+            .then(flushPromises)
+            .then(() => moveOn(wrapper))
+            .then(() => held.resolve(undefined))
+            .then(flushPromises)
+            .then(() => {
+                expect(writes()).toEqual(['PATCH /users/u1', 'POST /users/u1/assign-role']);
+            });
+    });
+
+    it('removes the picture of the person it was asked for', () => {
+        loadedUser = withPicture();
+        const held = Promise.withResolvers<boolean>();
+        vi.spyOn(useDialogStore(), 'confirm').mockReturnValue(held.promise);
+        const wrapper = mountPage();
+
+        return flushPromises()
+            .then(() => wrapper.get('[data-test=user-edit-avatar-remove]').trigger('click'))
+            .then(() => moveOn(wrapper))
+            .then(() => held.resolve(true))
+            .then(flushPromises)
+            .then(() => {
+                expect(writes()).toEqual(['PATCH /users/u1']);
+            });
+    });
+
+    it('deactivates the person the button was pressed for', () => {
+        const wrapper = mountPage();
+
+        return flushPromises()
+            .then(() => wrapper.get('[data-test=user-edit-deactivate]').trigger('click'))
+            .then(flushPromises)
+            .then(() => moveOn(wrapper))
+            .then(() =>
+                emitOn(wrapper.findComponent(UserAccessDialog), 'confirm', { active: false })
+            )
+            .then(flushPromises)
+            .then(() => {
+                expect(writes()).toEqual(['POST /users/u1/deactivate']);
+            });
+    });
+});
+
+describe('UserEdit — the language list', () => {
+    /** One the API added at runtime has no `generic.<code>` entry. */
+    it('names a language that has no dictionary entry, never the raw key', () => {
+        supportedLanguages.push('fr');
+        onTestFinished(() => {
+            supportedLanguages.splice(supportedLanguages.indexOf('fr'), 1);
+        });
+        const wrapper = mountPage();
+
+        return flushPromises().then(() => {
+            const select = wrapper
+                .findAllComponents(VSelect)
+                .find((candidate) => candidate.attributes('data-test') === 'user-edit-locale');
+            expect(select?.props('items')).toContainEqual({ value: 'fr', title: 'French' });
+        });
     });
 });

@@ -20,6 +20,7 @@ import {
     replaceLocaleEntry
 } from '@api';
 import { refreshRunningLocale } from '@/infrastructure/locale-overrides.ts';
+import { downloadBlob } from '@guebbit/js-toolkit';
 import LocaleEntries from '../views/LocaleEntries.vue';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
@@ -78,6 +79,12 @@ vi.mock('@/ui/dialog.ts', () => ({
 vi.mock('@/infrastructure/locale-overrides.ts', async (importOriginal) => ({
     ...(await importOriginal<Record<string, unknown>>()),
     refreshRunningLocale: vi.fn(() => Promise.resolve())
+}));
+
+/** `downloadBlob` saves through a throwaway link, which jsdom cannot do; what it is handed matters. */
+vi.mock('@guebbit/js-toolkit', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@guebbit/js-toolkit')>()),
+    downloadBlob: vi.fn()
 }));
 
 vi.mock('@api', async (importOriginal) => ({
@@ -523,4 +530,53 @@ describe('LocaleEntries leave guard', () => {
                 })
         );
     });
+});
+
+/** The files an export saved, each name with its parsed content, in name order. */
+const exported = () =>
+    Promise.all(
+        vi
+            .mocked(downloadBlob)
+            .mock.calls.map(([blob, name]) =>
+                (blob as Blob)
+                    .text()
+                    .then((text) => ({ name, content: JSON.parse(text) as unknown }))
+            )
+    ).then((files) => files.toSorted((a, b) => a.name.localeCompare(b.name)));
+
+/** Presses Export and waits for every page to be read. */
+const pressExport = () =>
+    openEntries().then((wrapper) =>
+        wrapper.get('[data-test=entries-export]').trigger('click').then(flushPromises)
+    );
+
+/**
+ * A file is imported into one app, so it holds one app's words: the same key in two apps is two
+ * unrelated strings.
+ */
+describe('LocaleEntries — export', () => {
+    it('saves one file per app, so a shared key keeps both texts', () => {
+        vi.mocked(listLocaleEntries).mockImplementation(() =>
+            pageWith(
+                rowOf('entry-1', 'demo-fe', 'generic.save', 'Salva'),
+                rowOf('entry-2', 'demo-be', 'generic.save', 'Registra')
+            )
+        );
+
+        return pressExport()
+            .then(exported)
+            .then((files) => {
+                expect(files).toEqual([
+                    { name: 'it.demo-be.json', content: { generic: { save: 'Registra' } } },
+                    { name: 'it.demo-fe.json', content: { generic: { save: 'Salva' } } }
+                ]);
+            });
+    });
+
+    it('saves one empty file for a language with no rows', () =>
+        pressExport()
+            .then(exported)
+            .then((files) => {
+                expect(files).toEqual([{ name: 'it.json', content: {} }]);
+            }));
 });

@@ -28,6 +28,7 @@ import { useUsersStore } from '../store';
 import { usersSchema } from '../schemas.ts';
 import { useRoleOptions } from '../composables/use-role-options.ts';
 import { supportedLanguages } from '@/i18n';
+import { languageLabel } from '@/i18n/language-label.ts';
 import { z } from 'zod';
 import FormCard from '@/ui/organisms/FormCard.vue';
 import FormImageUpload from '@/ui/molecules/FormImageUpload.vue';
@@ -39,7 +40,10 @@ import { useAxiosUploadProgress } from '@/ui/composables/use-axios-upload-progre
 /**
  * Generics
  */
-const { t, locale } = useI18n();
+const i18n = useI18n();
+
+/** The translator and the viewing locale; `te` is read off `i18n` inside an arrow. */
+const { t, locale } = i18n;
 
 /**
  * Toast dispatcher, used to report every outcome to the visitor.
@@ -135,7 +139,13 @@ const { progress: uploadProgress, trackUpload } = useAxiosUploadProgress();
  * for free.
  */
 const localeOptions = computed(() =>
-    supportedLanguages.map((code) => ({ value: code, title: t(`generic.${code}`) }))
+    supportedLanguages.map((code) => ({
+        value: code,
+        title: languageLabel(code, locale.value, {
+            t: (key) => t(key),
+            te: (key) => i18n.te(key)
+        })
+    }))
 );
 
 /**

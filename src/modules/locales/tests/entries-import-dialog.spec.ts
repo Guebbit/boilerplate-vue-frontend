@@ -174,3 +174,59 @@ describe('a merge-mode import', () => {
                 });
             }));
 });
+
+/** One good text among an empty one, a null and a number: what a half-filled file looks like. */
+const GAPPY_JSON = JSON.stringify({ a: '', b: null, c: 3, d: 'ok' });
+
+/** Mounts the dialog with {@link GAPPY_JSON} pasted and one mode picked. */
+const mountGappy = (mode: 'merge' | 'replace', json = GAPPY_JSON) =>
+    mountDialog().then((wrapper) =>
+        wrapper
+            .get('[data-test=import-json] textarea')
+            .setValue(json)
+            .then(() => wrapper.get(`input[value=${mode}]`).setValue())
+            .then(() => wrapper)
+    );
+
+describe('a file with values that are no text', () => {
+    it('leaves them out, says how many, and imports the rest', () =>
+        mountGappy('merge').then((wrapper) => {
+            const preview = wrapper.get('[data-test=import-preview]').text();
+            expect(preview).toBe('1 word ready, 3 left out: no text');
+            return wrapper
+                .get('form')
+                .trigger('submit')
+                .then(() => {
+                    useDialogStore().answer(true);
+                    return nextRenderTick(wrapper).then(() => nextRenderTick(wrapper));
+                })
+                .then(() => {
+                    expect(wrapper.emitted<[unknown]>('import')?.[0]?.[0]).toMatchObject({
+                        entries: [{ key: 'd', value: 'ok' }]
+                    });
+                });
+        }));
+
+    it('says that a replace deletes the left-out keys, in the preview and the question', () =>
+        mountGappy('replace').then((wrapper) => {
+            expect(wrapper.get('[data-test=import-preview]').text()).toContain(
+                'The 3 left-out keys are deleted.'
+            );
+            return wrapper
+                .get('form')
+                .trigger('submit')
+                .then(() => {
+                    expect(useDialogStore().queue[0]?.message).toContain(
+                        'The 3 left-out keys are deleted.'
+                    );
+                });
+        }));
+
+    it('offers nothing to import when no value is a text, and says why', () =>
+        mountGappy('replace', JSON.stringify({ a: '', b: null })).then((wrapper) => {
+            expect(wrapper.get('[data-test=import-error]').text()).toBe(
+                '0 words ready, 2 left out: no text'
+            );
+            expect(wrapper.get('[data-test=import-submit]').attributes('disabled')).toBeDefined();
+        }));
+});

@@ -5,6 +5,7 @@
  */
 import { updateAccount as apiUpdateAccount } from '@api';
 import { useSessionStore } from '@/infrastructure/session.ts';
+import { forgetEtag } from '@/infrastructure/http/etag.ts';
 
 /**
  * Remembers a signed-in visitor's language choice on their account.
@@ -21,14 +22,19 @@ import { useSessionStore } from '@/infrastructure/session.ts';
  * stored preference stale until the next switch. A toast about a preference nobody asked to be
  * told about is the worse trade.
  *
+ * No `If-Match`: the latest pick wins, and a tag held from before it would have it refused in
+ * silence. The answer stores a fresh tag, so an open profile form gets no 412 for this write:
+ * accepted, as that form sends only the fields it changed.
+ *
  * @param locale - Language tag the visitor just chose.
  * @returns Resolves once the write settles, or immediately for a guest. Never rejects.
  */
-export const persistLocalePreference = (locale: string): Promise<void> =>
-    useSessionStore().isAuth
-        ? // PATCH, not PUT: this sends `{ locale }` alone, and a PUT's
-          // every omitted field would be cleared instead (RFC 9110 §9.3.4).
-          apiUpdateAccount({ locale })
-              .then(() => undefined)
-              .catch(() => undefined)
-        : Promise.resolve();
+export const persistLocalePreference = (locale: string): Promise<void> => {
+    if (!useSessionStore().isAuth) return Promise.resolve();
+    forgetEtag('/account');
+    // PATCH, not PUT: this sends `{ locale }` alone, and a PUT's every omitted field would be
+    // cleared instead (RFC 9110 §9.3.4).
+    return apiUpdateAccount({ locale })
+        .then(() => undefined)
+        .catch(() => undefined);
+};
