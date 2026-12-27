@@ -33,7 +33,11 @@ import { loginPasswordSchema } from '../schemas.ts';
 import { useTouchFriendlySize } from '@/ui/composables/use-touch-friendly-size.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
-import { withAntibotToken, isAntibotVerificationFailed } from '@/infrastructure/http/antibot.ts';
+import {
+    useAntibotToken,
+    withAntibotToken,
+    isAntibotVerificationFailed
+} from '@/infrastructure/http/antibot.ts';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { useSlot } from '@/kernel/slots.ts';
 import type { LoginRequest } from '@types';
@@ -140,9 +144,9 @@ const {
 const humanChecks = useSlot('human-check');
 
 /**
- * The token the human check emitted, `undefined` until the visitor solves it.
+ * The solved human check, spent by the try that carries it.
  */
-const antibotToken = ref<string>();
+const { token: antibotToken, resetSignal, spendToken } = useAntibotToken();
 
 /**
  * Whether the last attempt was refused for a missing/invalid challenge token — the signal to show
@@ -165,13 +169,14 @@ const requiresHumanCheck = ref(false);
 const submitForm = () => {
     clearLoginError();
     return handleSubmit(() =>
-        useAccountAuthStore()
-            .login(
+        spendToken((sent) =>
+            useAccountAuthStore().login(
                 form.value.email,
                 form.value.password,
                 form.value.remember,
-                withAntibotToken(requiresHumanCheck.value ? antibotToken.value : undefined)
+                withAntibotToken(sent)
             )
+        )
             .then((outcome) => {
                 requiresHumanCheck.value = false;
                 if (outcome.kind === 'deletion-pending') {
@@ -262,6 +267,7 @@ const submitForm = () => {
                     v-for="(check, index) in humanChecks"
                     :key="index"
                     class="mt-2"
+                    :reset-signal="resetSignal"
                     @solved="antibotToken = $event"
                 />
             </template>

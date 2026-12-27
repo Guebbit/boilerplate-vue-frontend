@@ -81,6 +81,9 @@ const twoFactor = useAccountTwoFactorStore();
  */
 const { delivery, secondsUntilResend, sendingCode, confirmingCode } = storeToRefs(twoFactor);
 
+/** A request of this window is out: it stays until the server answers, and sends nothing more. */
+const busy = computed(() => sendingCode.value || confirmingCode.value);
+
 /**
  * The pending setup for {@link method} — held here, not in the store: it carries the TOTP secret
  * and `otpauthUri` for a device method, shown once for this dialog's lifetime and never cached.
@@ -186,6 +189,7 @@ const { message: codeError, report: reportCodeError, clear: clearCodeError } = u
  * serves a pending enrolment, within the same cooldown and hourly budget.
  */
 const handleResend = () => {
+    if (busy.value) return;
     clearCodeError();
     return twoFactor
         .sendMethodCode(method)
@@ -204,6 +208,7 @@ const handleResend = () => {
  *  attach it to.
  */
 const handleConfirm = () => {
+    if (busy.value) return;
     clearCodeError();
     return twoFactor
         .confirmMethod(method, code.value)
@@ -256,7 +261,7 @@ const handleConfirm = () => {
                     variant="text"
                     size="small"
                     class="mb-4"
-                    :disabled="secondsUntilResend > 0"
+                    :disabled="secondsUntilResend > 0 || busy"
                     :loading="sendingCode"
                     data-test="two-factor-resend"
                     @click="handleResend"
@@ -284,7 +289,12 @@ const handleConfirm = () => {
         </v-card-text>
         <v-card-actions>
             <v-spacer />
-            <v-btn variant="text" data-test="two-factor-enroll-cancel" @click="closeAndClear">
+            <v-btn
+                variant="text"
+                :disabled="busy"
+                data-test="two-factor-enroll-cancel"
+                @click="closeAndClear"
+            >
                 {{ t('two-factor.button-cancel') }}
             </v-btn>
             <v-btn

@@ -16,6 +16,7 @@
  * @see boilerplate-node-backend/docs/understand/sessions.md#the-staff-idle-timeout
  */
 import { DIALOG_MAX_WIDTH } from '@/ui/organisms/dialog-width.ts';
+import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
@@ -144,6 +145,13 @@ const isOpen = computed(
         !(capFirst.value && capDismissed.value)
 );
 
+/** The last "stay signed in" did not reach the server: the prompt, open again, says so. */
+const stayFailed = ref(false);
+
+watch(isOpen, (open) => {
+    if (!open) stayFailed.value = false;
+});
+
 /**
  * The countdown as `m:ss`, for the visitor.
  */
@@ -166,7 +174,10 @@ const tick = () => {
 /**
  * The visitor answered: count the session as active again.
  */
-const stay = () => session.touchSession();
+const stay = () =>
+    session.touchSession().then((extended) => {
+        stayFailed.value = !extended;
+    });
 
 /**
  * The visitor read the cap warning and will save their work; the session still ends at the cap.
@@ -213,6 +224,11 @@ onUnmounted(() => {
                         time: countdown
                     })
                 }}
+                <InlineErrorAlert
+                    class="mt-3"
+                    data-test="idle-session-stay-failed"
+                    :message="stayFailed ? t('idle-session.stay-failed') : undefined"
+                />
             </v-card-text>
             <v-card-actions>
                 <v-spacer />

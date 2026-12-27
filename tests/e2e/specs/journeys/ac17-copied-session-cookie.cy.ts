@@ -12,7 +12,12 @@
  * really waiting on the live profile — the cross-origin app-to-backend (`E2E_APP_PORT` to `E2E_LIVE_BACKEND_PORT`) cookie is what that
  * profile adds.
  */
-import { refreshDevice, skipUnlessSessionMode, type Device } from '../../../support/e2e/harness';
+import {
+    loginDevice,
+    refreshDevice,
+    skipUnlessSessionMode,
+    type Device
+} from '../../../support/e2e/harness';
 import { letTimePass } from '../../../support/e2e/security-steps';
 
 /** Longer than the backend's 10 s rotation grace window. */
@@ -51,7 +56,8 @@ const loginRememberingMe = (): void => {
         cy.get('[type=email]').type(email);
         cy.get('[type=password]').clear();
         cy.get('[type=password]').type(password);
-        cy.get('[type=checkbox]').check({ force: true });
+        cy.contains('#login-page label', 'Remember me').click();
+        cy.get('#login-page [type=checkbox]').should('be.checked');
         cy.get('form').submit();
         cy.get('#home-page').should('exist');
     });
@@ -73,22 +79,27 @@ describe('AC17 · Someone copied my session cookie', () => {
         cy.step('the customer signs in with remember me and the cookie is copied');
         loginRememberingMe();
         refreshCookieValue().then((copied) => {
-            cy.step('a reload renews the session, so the copy is now one rotation behind');
-            cy.intercept('POST', '**/account/refresh').as('refresh');
-            cy.reload();
-            cy.wait('@refresh').its('response.statusCode').should('equal', 200);
-            refreshCookieValue().should('not.equal', copied);
+            loginDevice('user').then((bystander) => {
+                cy.step('a reload renews the session, so the copy is now one rotation behind');
+                cy.intercept('POST', '**/account/refresh').as('refresh');
+                cy.reload();
+                cy.wait('@refresh').its('response.statusCode').should('equal', 200);
+                refreshCookieValue().should('not.equal', copied);
 
-            cy.step('the grace window passes, and the thief replays the copy: refused');
-            letTimePass(PAST_GRACE_MS);
-            thiefWith(copied).then((thief) => {
-                refreshDevice(thief).its('status').should('equal', 401);
+                cy.step('the grace window passes, and the thief replays the copy: refused');
+                letTimePass(PAST_GRACE_MS);
+                thiefWith(copied).then((thief) => {
+                    refreshDevice(thief).its('status').should('equal', 401);
+                });
+
+                cy.step('the theft revoked every session: the owner’s other device is out too');
+                refreshDevice(bystander).its('status').should('equal', 401);
+
+                cy.step('and this tab’s next page load lands on login');
+                cy.visit('/en/profile');
+                cy.url().should('include', '/login');
+                cy.get('#login-page').should('exist');
             });
-
-            cy.step('the theft revoked every session: this tab’s next page load lands on login');
-            cy.visit('/en/profile');
-            cy.url().should('include', '/login');
-            cy.get('#login-page').should('exist');
         });
     });
 
@@ -96,6 +107,15 @@ describe('AC17 · Someone copied my session cookie', () => {
         cy.step('the customer signs in and the cookie is copied');
         loginRememberingMe();
         refreshCookieValue().then((copied) => {
+            // `cookie` mode only: a `jwt` renewal here would rotate the token the copy holds.
+            cy.env(['sessionMode']).then(({ sessionMode }) => {
+                if (sessionMode !== 'cookie') return;
+                cy.step('the copy works while the customer is signed in');
+                thiefWith(copied).then((thief) => {
+                    refreshDevice(thief).its('status').should('equal', 200);
+                });
+            });
+
             cy.step('the customer logs out');
             cy.logout();
             cy.get('[data-test=nav-login-link]').should('exist');

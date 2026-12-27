@@ -271,7 +271,13 @@ const flagText = (value?: boolean) => (value ? t('generic.enabled') : t('generic
             </v-card>
         </div>
 
-        <v-card v-if="props.metrics?.auth" class="p-5" variant="flat" border>
+        <v-card
+            v-if="props.metrics?.auth"
+            class="p-5"
+            variant="flat"
+            border
+            data-test="auth-events"
+        >
             <h2 class="mb-3 text-lg font-semibold">{{ t('admin-page.section-auth') }}</h2>
             <dl class="grid gap-x-8 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
                 <DefinitionRow :label="t('admin-page.label-login-success')">{{

@@ -66,7 +66,7 @@ describe('AC24 · Someone is guessing my codes', () => {
         cy.visit('/en');
     });
 
-    it('ten wrong codes lock the account, mail the owner, and only a password reset lifts it', () => {
+    it('ten wrong codes lock the account, mail the owner, and a password reset lifts it', () => {
         cy.skipUnlessMailbox();
 
         cy.accountOf('twoFactor').then((account) => {
@@ -87,11 +87,11 @@ describe('AC24 · Someone is guessing my codes', () => {
             requestCode();
             for (let attempt = 1; attempt < GUESSES_ALLOWED; attempt += 1) guessWrong(422);
 
-            cy.step('the tenth wrong code is itself refused, and the page names the wait');
+            cy.step('the tenth wrong code is itself refused, and the page says to wait');
             guessWrong(429);
             cy.get('[data-test=two-factor-challenge-locked-out]').should('contain.text', 'Wait');
 
-            cy.step('the owner is told, with the length of the lock');
+            cy.step('the owner is told');
             cy.emailTo(account.email, byTemplate('account.two-factor-locked')).then((mail) => {
                 expect(mail.subject).to.contain(LOCKED_SUBJECT);
             });

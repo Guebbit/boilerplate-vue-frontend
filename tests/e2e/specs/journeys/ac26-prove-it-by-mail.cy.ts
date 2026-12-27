@@ -5,12 +5,17 @@
  * no password, so the re-auth dialog offers a code mailed to its address: "send code" (locked for
  * the server's cooldown afterwards), a wrong code is refused in words about the code and the
  * dialog stays, and the right one lets the guarded action go through. The action here is adding an
- * authenticator app, which `requireFreshAuth('critical')` guards; the checkout asking the same is
- * AC15's.
+ * authenticator app, which `requireFreshAuth('critical')` guards, walked until the app is armed.
  *
  * Demo only: the fake OAuth provider exists only there, and time passes by moving the demo
  * backend's clock (`cy.travel`), past the 300 s window that guards money and credentials.
  */
+
+import {
+    confirmEnrolment,
+    dismissBackupCodes,
+    secretOnScreen
+} from '../../../support/e2e/security-steps';
 
 /** Past the critical window (300 s), inside the access token's own life (600 s). */
 const PAST_CRITICAL_MS = 400_000;
@@ -67,5 +72,19 @@ describe('AC26 · A provider account proves it is the owner by mail', () => {
         cy.get('[data-test=reauth-dialog-submit]').click();
         cy.wait('@reauth').its('response.statusCode').should('equal', 200);
         cy.get('[data-test=two-factor-enroll]').should('exist');
+
+        cy.step('the app is armed with the code it shows, and still is after a reload');
+        // This journey moved the server's clock, so the code is minted for its time, not ours.
+        secretOnScreen().then((secret) => {
+            cy.env(['apiUrl']).then(({ apiUrl }) => {
+                cy.task<string>('loginTotpCode', { secret, apiUrl: String(apiUrl) }).then(
+                    confirmEnrolment
+                );
+            });
+        });
+        cy.get('[data-test=two-factor-backup-codes]').should('be.visible');
+        dismissBackupCodes();
+        cy.reload();
+        cy.get('[data-test=two-factor-armed]').should('exist');
     });
 });

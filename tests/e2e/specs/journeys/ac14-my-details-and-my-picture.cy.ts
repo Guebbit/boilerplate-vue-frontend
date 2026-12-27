@@ -44,22 +44,25 @@ const setField = (testId: string, value: string): void => {
 };
 
 /**
- * Presses the form's save button and waits for the save to settle: a saved form is clean again,
- * which is what disables the button.
- *
- * Deliberately no `cy.intercept` on the PATCH: an intercept lives to the end of the test, and one
- * left on `PATCH /account` buffers the avatar's binary multipart body later and corrupts it.
- */
-const saveDetails = (): void => {
-    cy.get('#profile-page form button[type=submit]').first().should('not.be.disabled').click();
-    cy.get('#profile-page form button[type=submit]').first().should('be.disabled');
-};
-
-/**
  * The account record as the API holds it, read as the customer.
  */
 const accountNow = (): Cypress.Chainable<AccountLike> =>
     cy.apiAs<AccountLike>('user', 'GET', '/account').then((account) => account!);
+
+/**
+ * Presses the form's save button and reads the record until it holds what was saved: the button is
+ * disabled while the request is in flight as well as after it, so it cannot say the save is done.
+ *
+ * Deliberately no `cy.intercept` on the PATCH: an intercept lives to the end of the test, and one
+ * left on `PATCH /account` buffers the avatar's binary multipart body later and corrupts it.
+ *
+ * @param isStored - whether the record holds what was typed
+ */
+const saveDetails = (isStored: (account: AccountLike) => boolean): void => {
+    cy.get('#profile-page form button[type=submit]').first().should('not.be.disabled').click();
+    eventually(accountNow, isStored, 'the saved details on the account');
+    cy.get('#profile-page form button[type=submit]').first().should('be.disabled');
+};
 
 describe('AC14 · My details and my picture', () => {
     beforeEach(() => {
@@ -75,7 +78,12 @@ describe('AC14 · My details and my picture', () => {
         setField('profile-username', DETAILS.username);
         setField('profile-phone', DETAILS.phone);
         setField('profile-website', DETAILS.website);
-        saveDetails();
+        saveDetails(
+            (account) =>
+                account.username === DETAILS.username &&
+                account.phone === DETAILS.phone &&
+                account.website === DETAILS.website
+        );
         cy.reload();
         cy.get('[data-test=profile-username] input').should('have.value', DETAILS.username);
         cy.get('[data-test=profile-phone] input').should('have.value', DETAILS.phone);
@@ -83,7 +91,7 @@ describe('AC14 · My details and my picture', () => {
 
         cy.step('clearing the phone leaves the record with nothing, not an empty string');
         setField('profile-phone', '');
-        saveDetails();
+        saveDetails((account) => (account.phone ?? null) === null);
         accountNow().should((account) => {
             expect(account.phone ?? null, 'the stored phone').to.equal(null);
             expect(account.website, 'the website kept').to.equal(DETAILS.website);

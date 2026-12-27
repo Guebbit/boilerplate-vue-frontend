@@ -4,8 +4,9 @@
  * AC18 · A bot-shaped login meets the human check. A visitor who keeps typing the wrong password is
  * not yet a bot: the first misses are answered as misses. Once the account's failure budget is
  * half spent (three misses), the next try carries a human check; the widget appears on the login
- * page, the visitor solves it and the right password signs in. Password reset and signup, which a script farms the
- * most, ask for the check from the start and refuse a send without its token.
+ * page and the visitor solves it. A solved check is good for one try: after a wrong password the box
+ * is empty again, and ticked once more the right password signs in. Password reset and signup, which
+ * a script farms the most, ask for the check from the start and refuse a send without its token.
  *
  * Runs in the antibot shard only. That backend pins the per-account login budget at 6
  * (`scripts/e2e/antibot-backend.ts`), so the check comes with the fourth try, after three wrong passwords. The account is
@@ -67,7 +68,16 @@ describe('AC18 · A bot-shaped login meets the human check', () => {
             cy.get('[data-test=human-check-altcha]').should('exist');
             cy.location('pathname').should('equal', '/en/login');
 
-            cy.step('solving the check lets the right password in');
+            cy.step('one solved check pays for one try: a wrong password leaves the box empty');
+            solveHumanCheck();
+            attemptLogin(`${OWNER.password}-wrong`);
+            cy.get('[data-test=human-check-altcha] [role=status]').should(
+                'have.text',
+                'Tick the check again'
+            );
+            cy.get('[data-test=human-check-altcha] input[type=checkbox]').should('not.be.checked');
+
+            cy.step('ticked again, the right password gets in');
             solveHumanCheck();
             attemptLogin(OWNER.password);
             cy.url().should('not.include', '/login');

@@ -161,8 +161,9 @@ Three more things need care that are not fields at all:
   `npm run lint` at the offending line.
 - **the words for the permission subjects it owns** — a module whose subject the profile's permissions
   card lists adds `permission-subject.<Subject>` to its own locale files, one line per subject
-  (`Note` → "Notes"). A subject nobody worded shows as its raw name, so skipping this is legal and
-  reads poorly. The admin overview's `figure.<key>` works the same way.
+  (`Note` → "Notes"). A declared subject without a label in every language fails
+  `tests/cross-cutting/permission-subject-labels.spec.ts`. The key follows the same convention as
+  the admin overview's `figure.<key>`.
 
 The temptation is to fill the docblock in later. Do not — the questions are easiest to answer while
 you still remember why you drew the boundary.

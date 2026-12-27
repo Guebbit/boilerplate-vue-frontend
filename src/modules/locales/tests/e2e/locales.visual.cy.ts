@@ -20,7 +20,13 @@ sweepVisual(
          * The board's header counts arrive with the LAST language's baselines, well after the
          * first row: a row-ready baseline photographs the counts half-computed.
          */
-        ['locales-dictionary', '/en/locales/dictionary', '[data-test=dictionary-missing-count]'],
+        {
+            name: 'locales-dictionary',
+            route: '/en/locales/dictionary',
+            readySelector: '[data-test=dictionary-missing-count]',
+            // They count the app's own dictionary: any new text anywhere moves them.
+            redact: ['[data-test=dictionary-key-count]', '[data-test=dictionary-missing-count]']
+        },
         {
             name: 'locale-entries',
             route: '/en/locales/it',

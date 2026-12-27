@@ -8,8 +8,8 @@
  *
  * The code an app would show is computed in Cypress' Node process with the same `otplib` the
  * backend verifies with (`totpCodeFor`). The backend accepts a step only once and one step of
- * drift either way, so each later code is minted a step ahead, and one real 30-second wait lets
- * the last code that needs to be fresh be so. A replace that is started and abandoned leaves the
+ * drift either way, so each later code is minted a step ahead. One real 30-second wait after the
+ * replace puts the old app's code inside the window again, so only the swap can refuse it. A replace that is started and abandoned leaves the
  * old app signing in, and a backup-code sign-in mails the count left. Runs on both profiles; only
  * the mail case needs a mailbox.
  */
@@ -109,8 +109,14 @@ describe('AC2 · An authenticator app', () => {
                             cy.get('[data-test=two-factor-armed]').should('exist');
 
                             cy.step('the old authenticator no longer signs in; the new one does');
+                            /**
+                             * The confirm used this step. In the next, the old app's code is one the
+                             * server would accept from a live secret: only the swap can refuse it.
+                             */
+                            // eslint-disable-next-line cypress/no-unnecessary-waiting -- the backend accepts a TOTP step once, and only real time makes the next one newer
+                            cy.wait(ONE_STEP_MS);
                             cy.logout();
-                            totpCodeFor(first, 2).then((stale) => {
+                            totpCodeFor(first, 1).then((stale) => {
                                 signInWithCode(account, stale);
                             });
                             cy.get('[data-test=two-factor-challenge-submit-error]').should(
@@ -118,18 +124,13 @@ describe('AC2 · An authenticator app', () => {
                             );
                             cy.get('#two-factor-challenge-page').should('exist');
                             cy.get('[data-test=two-factor-challenge-code] input').clear();
-                            totpCodeFor(second, 1).then((code) => {
+                            totpCodeFor(second, 0).then((code) => {
                                 cy.get('[data-test=two-factor-challenge-code] input').type(code);
                             });
                             cy.get('[data-test=two-factor-challenge-submit]').click();
                             cy.get('#home-page').should('exist');
 
                             cy.step('turning 2FA off asks for a code from the new authenticator');
-                            /**
-                             * The last code used was this step's neighbour; wait for the next.
-                             */
-                            // eslint-disable-next-line cypress/no-unnecessary-waiting -- the backend accepts a TOTP step once, and only real time makes the next one newer
-                            cy.wait(ONE_STEP_MS);
                             cy.visit('/en/profile');
                             cy.get('[data-test=two-factor-disable-all]').click();
                             cy.get('[data-test=app-dialog-confirm]').click();

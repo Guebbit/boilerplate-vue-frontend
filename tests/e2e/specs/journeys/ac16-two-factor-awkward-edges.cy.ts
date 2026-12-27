@@ -7,12 +7,11 @@
  * the sixth wrong guess is refused, and a challenge that has expired disables its submit and
  * shows the way back. A step-up on an email-2FA account mails itself the code from its prompt.
  *
- * Needs a mailbox for the verification link and every code. NOT covered: an email-only user
- * turning 2FA off without spending a backup code. The prompt has no "send code" and no endpoint
- * sends one to a signed-in session, so the journey for it waits on a contract change (JB17).
+ * Needs a mailbox for the verification link and every code.
  */
 import { signInWith, signUp } from '../../../support/e2e/steps';
-import { mailedLinkUrl } from '../../../support/e2e/commands';
+import { byTemplate, mailedLinkUrl } from '../../../support/e2e/commands';
+import { mailMentions } from '../../../../scripts/e2e/mail-message';
 import {
     dismissBackupCodes,
     letTimePass,
@@ -97,16 +96,17 @@ const guess = (expectedStatus: number): void => {
 };
 
 /**
- * The "your two-factor settings changed" mail. Only the demo outbox records which template a mail
- * came from; an SMTP inbox has only the rendered message, so live skips the template check.
+ * The mail saying two-factor was turned off. Arming it earlier mailed the same template, so the
+ * sentence is what tells the two apart.
  *
  * @param address - the recipient
  */
-const expectChangeNoticeMailed = (address: string): void => {
-    cy.env(['liveProfile']).then(({ liveProfile }) => {
-        if (liveProfile === true) return;
-        cy.emailTo(address, (mail) => mail.template === 'account.two-factor-changed');
-    });
+const expectTurnedOffNoticeMailed = (address: string): void => {
+    cy.emailTo(
+        address,
+        (mail) =>
+            byTemplate('account.two-factor-changed')(mail) && mailMentions(mail, 'was turned off')
+    );
 };
 
 describe('AC16 · Two-factor, the awkward edges', () => {
@@ -122,7 +122,10 @@ describe('AC16 · Two-factor, the awkward edges', () => {
         cy.step('a new customer opens the 2FA panel before proving the address');
         signUp(EMAIL, PASSWORD);
         cy.visit('/en/profile');
-        cy.get('[data-test=two-factor-unavailable]').should('not.be.empty');
+        cy.get('[data-test=two-factor-unavailable]').should(
+            'contain.text',
+            'Confirm your email address'
+        );
         cy.get('[data-test=two-factor-add-email]').should('not.exist');
 
         cy.step('verifies the address through the mailed link, then arms email 2FA');
@@ -191,10 +194,10 @@ describe('AC16 · Two-factor, the awkward edges', () => {
         cy.get('[data-test=two-factor-add-email]').should('exist');
 
         cy.step('and the account holder was told, out of band');
-        expectChangeNoticeMailed(EMAIL);
+        expectTurnedOffNoticeMailed(EMAIL);
     });
 
-    it('an email-2FA account mails itself the code a step-up asks for, and a canceled prompt sends none', () => {
+    it('an email-2FA account mails itself the code a step-up asks for', () => {
         cy.skipUnlessMailbox();
         cy.skipUnlessDemo();
 

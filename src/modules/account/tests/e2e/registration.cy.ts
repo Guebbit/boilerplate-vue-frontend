@@ -10,6 +10,9 @@
  * genuinely exist server-side for the second half to work. The logout in the middle is what makes
  * the token-spending half a GUEST's — the link is opened from a mailbox, which may not be on the
  * device that signed up.
+ *
+ * The second story is the typo: an address mistyped at signup, corrected in the profile and proved
+ * from the right mailbox.
  */
 import { expectMailTemplate, mailedLinkUrl } from '../../../../../tests/support/e2e/commands';
 
@@ -71,13 +74,15 @@ describe('Registration', () => {
         cy.get('form').submit();
         cy.url().should('not.include', '/login');
 
-        // Verified at the end of the arc — the banner has nothing to ask for.
-        cy.visit('/en/profile');
-        cy.get('#profile-page').should('exist');
+        /**
+         * Verified at the end of the arc: the banner has nothing to ask for. Asked before any
+         * reload, for the reason the second story gives.
+         */
+        cy.get('[data-test=user-menu]').should('exist');
         cy.get('[data-test=verify-banner]').should('not.exist');
     });
 
-    it('an unverified account shows the banner until the emailed token is spent', function () {
+    it('an unverified account shows the banner until it proves an address, a mistyped one corrected', function () {
         cy.skipUnlessMailbox();
 
         cy.visit('/en/signup');
@@ -108,13 +113,35 @@ describe('Registration', () => {
         cy.get('[data-test=verify-resend]').click();
         cy.get('[data-test=verify-resend]').should('be.disabled');
 
-        // Now open the signup email and spend its token; the banner goes.
-        cy.emailTo('slow.reader@example.com').then((email) => {
+        // The address was mistyped: the right one is typed in the profile and proved from its mailbox.
+        cy.get('[data-test=profile-new-email] input')
+            .should('not.be.disabled')
+            .type('slow.raeder@example.com');
+        cy.get('[data-test=profile-email-change-submit]').click();
+        cy.get('[data-test=pending-email-notice]').should(
+            'contain.text',
+            'slow.raeder@example.com'
+        );
+        cy.emailTo('slow.raeder@example.com').then((email) => {
             cy.visit(mailedLinkUrl(email));
         });
-        cy.get('[data-test=verify-submit]').click();
-        cy.get('#home-page').should('exist');
-        cy.visit('/en/profile');
+        // This tab is signed in: the confirmation ends its session.
+        cy.throughFreshPage(() => {
+            cy.get('[data-test=email-change-submit]').click();
+        });
+        cy.get('#login-page').should('exist');
+
+        cy.get('[type=email]').should('not.be.disabled').type('slow.raeder@example.com');
+        cy.get('[type=password]').should('not.be.disabled').type('Another_Pass1!');
+        cy.get('form').submit();
+        cy.url().should('not.include', '/login');
+        /**
+         * Asked before any reload: the banner is a lazy chunk, loaded with the shell by now, while
+         * after a reload "no banner" would pass before it ever arrived.
+         */
+        cy.get('[data-test=user-menu]').should('exist');
         cy.get('[data-test=verify-banner]').should('not.exist');
+        cy.visit('/en/profile');
+        cy.get('#profile-page [type=email]').should('have.value', 'slow.raeder@example.com');
     });
 });

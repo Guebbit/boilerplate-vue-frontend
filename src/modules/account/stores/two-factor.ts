@@ -248,8 +248,8 @@ export const useAccountTwoFactorStore = defineStore('account-two-factor', () => 
      *
      * @param method - The method being confirmed.
      * @param code - The code read off the device or received through its channel.
-     * @returns A promise resolving with the confirmation once the account status has been
-     *  refetched, so `status` never lags what the server just armed. Never cached here: a confirmation
+     * @returns A promise resolving with the confirmation as soon as the server says yes: the
+     *  backup codes must not wait for the re-read behind it. Never cached here: a confirmation
      *  that mints codes carries the one-time backup codes, so the caller holds the result in a
      *  component-local ref (same idiom as {@link setupMethod}) instead of reading it off the store.
      */
@@ -258,7 +258,9 @@ export const useAccountTwoFactorStore = defineStore('account-two-factor', () => 
             () =>
                 apiConfirmTwoFactorMethod(method, { code }).then((data) => {
                     resendAvailableAt.value = undefined;
-                    return refetchStatusThen(data);
+                    // eslint-disable-next-line @typescript-eslint/no-floating-promises -- never rejects
+                    refetchStatusThen(data);
+                    return data;
                 }),
             { key: ['confirm', useSessionStore().viewer?.id ?? 'guest'], forced: true }
         );
@@ -295,15 +297,21 @@ export const useAccountTwoFactorStore = defineStore('account-two-factor', () => 
      * an unused backup code.
      *
      * @param code - A code from any armed method, or an unused backup code.
-     * @returns A promise resolving with the fresh codes once `status` reflects the new count. Never
-     *  cached here — same "never park a secret in a store" reasoning as {@link confirmMethod}; the
-     *  caller holds the result in a component-local ref for the one-time reveal screen.
+     * @returns A promise resolving with the fresh codes as soon as the server answers, before
+     *  `status` is read again. Never cached here — same "never park a secret in a store" reasoning
+     *  as {@link confirmMethod}; the caller holds the result in a component-local ref for the
+     *  one-time reveal screen.
      */
     const regenerateBackupCodes = (code: string) =>
-        fetchAny(() => apiRegenerateBackupCodes({ code }).then(refetchStatusThen), {
-            key: ['regenerate', useSessionStore().viewer?.id ?? 'guest'],
-            forced: true
-        });
+        fetchAny(
+            () =>
+                apiRegenerateBackupCodes({ code }).then((data) => {
+                    // eslint-disable-next-line @typescript-eslint/no-floating-promises -- never rejects
+                    refetchStatusThen(data);
+                    return data;
+                }),
+            { key: ['regenerate', useSessionStore().viewer?.id ?? 'guest'], forced: true }
+        );
 
     /**
      * Whether a code is being sent — {@link setupMethod}, whether that is the enrollment panel's

@@ -15,6 +15,7 @@ import { SLOTS_KEY } from '@/kernel/slots';
 export const solvedHumanCheck = (token: string) =>
     defineComponent({
         name: 'HumanCheckStub',
+        props: { resetSignal: { type: Number, default: 0 } },
         emits: ['solved'],
         template: '<span />',
         mounted() {

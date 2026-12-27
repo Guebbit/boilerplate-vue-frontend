@@ -79,7 +79,7 @@ assembled from — not a frontend chore.
 
 ### What it costs here
 
-A module that imports no sibling, such as `notes`, leaves the shell intact when deleted. The contract is the one gate that fails, as above. A module that has siblings records its measurement in that module's page.
+A module that imports no sibling, such as `notes`, leaves the shell intact when deleted. The contract is the one gate that fails, as above; a module that owns a permission subject, as `notes` does, also turns `permission-subject-labels.spec.ts` red while the backend declares it. A module that has siblings records its measurement in that module's page.
 
 ---
 
@@ -101,7 +101,7 @@ npm run regenerate   # the registry drops them
 
 npm run build                                     # THE assertion: does type-check and build both pass, or name real coupling
 npm run lint
-npm run test:unit                                 # expect the parity table red, nothing else
+npm run test:unit                                 # expect the parity table red, and permission-subject-labels.spec.ts if it owned a subject
 npm run test:e2e                                  # the app shell — what the build cannot see
 ```
 

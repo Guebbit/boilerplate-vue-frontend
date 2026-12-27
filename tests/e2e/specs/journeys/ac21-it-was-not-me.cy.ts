@@ -262,6 +262,11 @@ describe('AC21 · It was not me', () => {
                                             cy.contains('The email change was undone').should(
                                                 'exist'
                                             );
+                                            // Before the owner's reset, which ends sessions too.
+                                            cy.step('the thief’s own session is cut by the undo');
+                                            requestAsDevice(thiefDevice, 'GET', '/account')
+                                                .its('status')
+                                                .should('equal', 401);
                                             submitLoginForm(THIEF, OWNER_PASSWORDS[0]);
                                             cy.get('[data-test=login-error]').should(
                                                 'not.be.empty'
@@ -277,11 +282,6 @@ describe('AC21 · It was not me', () => {
                                                 'have.value',
                                                 seed
                                             );
-
-                                            cy.step('the thief’s own session is cut by the undo');
-                                            requestAsDevice(thiefDevice, 'GET', '/account')
-                                                .its('status')
-                                                .should('equal', 401);
                                         }
                                     );
 

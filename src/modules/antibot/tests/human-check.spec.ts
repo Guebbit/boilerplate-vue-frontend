@@ -6,11 +6,21 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
+import { nextTick } from 'vue';
 import HumanCheck from '../components/HumanCheck.vue';
-import { fetchAntibotChallenge } from '../challenge.ts';
 import { fetchAntibotConfig } from '../config.ts';
+import { i18n, loadLocale } from '@/i18n';
 import { logger } from '@/infrastructure/utils/logger.ts';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
+import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
+
+wireModulesIntoCore();
+
+// The deployed API's address, with the trailing slash an operator may leave on it.
+vi.mock('@/infrastructure/runtime-config.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/infrastructure/runtime-config.ts')>()),
+    readApiUrl: () => 'https://api.example.test/'
+}));
 
 /**
  * Side-effect only: HumanCheck imports 'altcha' to register <altcha-widget>. Mocked to an empty
@@ -24,25 +34,16 @@ vi.mock('../config.ts', async (importOriginal) => {
     return { ...actual, fetchAntibotConfig: vi.fn() };
 });
 
-vi.mock('../challenge.ts', () => ({ fetchAntibotChallenge: vi.fn() }));
+/** The two methods of the real `<altcha-widget>` the component calls. */
+class FakeAltchaWidget extends HTMLElement {
+    configure = vi.fn();
 
-beforeEach(() => {
-    /**
-     * The `altcha` branch always fetches a challenge once mounted; unresolved by default it would
-     * reject `.then()` with "Cannot read properties of undefined" in every OTHER case too.
-     */
-    vi.mocked(fetchAntibotChallenge).mockResolvedValue({
-        parameters: {
-            algorithm: 'PBKDF2/SHA-256',
-            nonce: 'nonce',
-            salt: 'salt',
-            cost: 1,
-            keyLength: 32,
-            keyPrefix: 'prefix'
-        },
-        signature: 'signature'
-    });
-});
+    reset = vi.fn();
+}
+
+customElements.define('altcha-widget', FakeAltchaWidget);
+
+beforeEach(() => loadLocale('en'));
 
 /**
  * A `GET /config` body for the given provider.
@@ -56,7 +57,27 @@ const config = (provider: string, parameters: Record<string, string> = {}) => ({
     rungs: { identityBudgets: true as const, emailPolicy: 'off' as const }
 });
 
+/** Mounts the box with the real i18n and lets the provider read settle. */
+const mountCheck = () => {
+    const wrapper = mount(HumanCheck, { global: { plugins: [i18n] } });
+    return flushPromises().then(() => wrapper);
+};
+
+/** The mounted box. */
+type Check = Awaited<ReturnType<typeof mountCheck>>;
+
+/** The fake widget inside it. */
+const widgetOf = (wrapper: Check): FakeAltchaWidget => {
+    const { element } = wrapper.get('altcha-widget');
+    if (!(element instanceof FakeAltchaWidget)) throw new TypeError('The widget was not upgraded');
+    return element;
+};
+
+/** The line a screen reader is told; present before anything is written into it. */
+const spoken = (wrapper: Check) => wrapper.get('[role=status]').text();
+
 afterEach(() => {
+    delete (globalThis as { turnstile?: unknown }).turnstile;
     for (const script of document.querySelectorAll('script[data-antibot-vendor]')) script.remove();
     vi.clearAllMocks();
 });
@@ -65,8 +86,7 @@ describe('HumanCheck — provider branching', () => {
     it('renders nothing while the provider is none', async () => {
         vi.mocked(fetchAntibotConfig).mockResolvedValue(config('none'));
 
-        const wrapper = mount(HumanCheck);
-        await flushPromises();
+        const wrapper = await mountCheck();
 
         expect(wrapper.find('[data-test=human-check-altcha]').exists()).toBe(false);
         expect(wrapper.find('[data-test=human-check-turnstile]').exists()).toBe(false);
@@ -75,8 +95,7 @@ describe('HumanCheck — provider branching', () => {
     it('renders the altcha widget when altcha is active', async () => {
         vi.mocked(fetchAntibotConfig).mockResolvedValue(config('altcha'));
 
-        const wrapper = mount(HumanCheck);
-        await flushPromises();
+        const wrapper = await mountCheck();
 
         expect(wrapper.find('[data-test=human-check-altcha]').exists()).toBe(true);
         expect(wrapper.find('altcha-widget').exists()).toBe(true);
@@ -91,8 +110,7 @@ describe('HumanCheck — provider branching', () => {
             })
         );
 
-        const wrapper = mount(HumanCheck);
-        await flushPromises();
+        const wrapper = await mountCheck();
 
         expect(wrapper.find('[data-test=human-check-turnstile]').exists()).toBe(true);
         expect(wrapper.find('[data-test=human-check-altcha]').exists()).toBe(false);
@@ -106,8 +124,7 @@ describe('HumanCheck — provider branching', () => {
     it('emits solved with the token once the visitor solves the challenge', async () => {
         vi.mocked(fetchAntibotConfig).mockResolvedValue(config('altcha'));
 
-        const wrapper = mount(HumanCheck);
-        await flushPromises();
+        const wrapper = await mountCheck();
         expect(wrapper.emitted('solved')).toBeUndefined();
 
         // ALTCHA's `verified` event carries the solved payload.
@@ -121,6 +138,70 @@ describe('HumanCheck — provider branching', () => {
     });
 });
 
+describe('HumanCheck — where the ALTCHA challenge comes from', () => {
+    it('hands the widget the address, so the challenge is fetched when the box is ticked', async () => {
+        vi.mocked(fetchAntibotConfig).mockResolvedValue(
+            config('altcha', { challengeUrl: '/antibot/challenge' })
+        );
+
+        const wrapper = await mountCheck();
+
+        const widget = widgetOf(wrapper);
+        expect(widget.configure).toHaveBeenCalledExactlyOnceWith({
+            challenge: 'https://api.example.test/antibot/challenge'
+        });
+    });
+});
+
+describe('HumanCheck — after a try has spent the check', () => {
+    it('empties the same ALTCHA box and says to tick it again, until it is solved', async () => {
+        vi.mocked(fetchAntibotConfig).mockResolvedValue(
+            config('altcha', { challengeUrl: '/antibot/challenge' })
+        );
+        const wrapper = await mountCheck();
+        const widget = widgetOf(wrapper);
+        expect(spoken(wrapper)).toBe('');
+
+        await wrapper.setProps({ resetSignal: 1 });
+
+        expect(widget.reset).toHaveBeenCalledTimes(1);
+        // The same element: a redrawn box would drop the focus to the top of the page.
+        expect(wrapper.get('altcha-widget').element).toBe(widget);
+        expect(spoken(wrapper)).toBe('Tick the check again');
+
+        widget.dispatchEvent(new CustomEvent('verified', { detail: { payload: 'again' } }));
+        await nextTick();
+
+        expect(spoken(wrapper)).toBe('');
+    });
+
+    it('says to tick again when a solved ALTCHA check grows old', async () => {
+        vi.mocked(fetchAntibotConfig).mockResolvedValue(config('altcha'));
+        const wrapper = await mountCheck();
+
+        wrapper.get('altcha-widget').element.dispatchEvent(new CustomEvent('expired'));
+        await nextTick();
+
+        expect(spoken(wrapper)).toBe('Tick the check again');
+    });
+
+    it('resets the Turnstile box by its id', async () => {
+        const turnstile = { render: vi.fn(() => 'widget-7'), remove: vi.fn(), reset: vi.fn() };
+        vi.mocked(fetchAntibotConfig).mockResolvedValue(
+            config('turnstile', { siteKey: 'key', scriptUrl: 'https://vendor.test/api.js' })
+        );
+        const wrapper = await mountCheck();
+        Object.assign(globalThis, { turnstile });
+        document.querySelector('script[data-antibot-vendor]')?.dispatchEvent(new Event('load'));
+        await flushPromises();
+
+        await wrapper.setProps({ resetSignal: 1 });
+
+        expect(turnstile.reset).toHaveBeenCalledExactlyOnceWith('widget-7');
+        expect(spoken(wrapper)).toBe('Tick the check again');
+    });
+});
+
 describe('HumanCheck — an API that cannot be reached', () => {
     it('renders no widget, logs it, and leaves no unhandled rejection behind', async () => {
         const warned = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
@@ -129,8 +210,7 @@ describe('HumanCheck — an API that cannot be reached', () => {
             aProblem(0, [{ code: 'NETWORK_ERROR', message: 'Could not reach the server.' }])
         );
 
-        const wrapper = mount(HumanCheck);
-        await flushPromises();
+        const wrapper = await mountCheck();
 
         expect(wrapper.find('[data-test=human-check-altcha]').exists()).toBe(false);
         expect(wrapper.find('[data-test=human-check-turnstile]').exists()).toBe(false);

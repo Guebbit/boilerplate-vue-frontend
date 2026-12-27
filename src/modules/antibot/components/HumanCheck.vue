@@ -15,23 +15,37 @@ export default {
  * whichever vendor is currently active: nothing for `none`, ALTCHA's web component for `altcha`,
  * Cloudflare Turnstile's vendor script for `turnstile`. A hosting form listens for `solved` once the
  * visitor passes, and attaches the token as `antibot-challenge-token` on its own submit via
- * `withAntibotToken` — this component never calls the route it protects.
+ * `withAntibotToken` — this component never calls the route it protects. A solved check works once:
+ * the form raises `resetSignal` after the try, and the box empties itself and says so.
  *
  * Rung 3 of the ladder; the provider registry and the ladder are in the paired backend's page.
  *
  * @see boilerplate-node-backend/docs/modules/antibot.md
  */
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { fetchAntibotConfig } from '../config.ts';
-import { fetchAntibotChallenge } from '../challenge.ts';
 import { logger } from '@/infrastructure/utils/logger.ts';
+import { readApiUrl } from '@/infrastructure/runtime-config.ts';
 import 'altcha';
 import type { AltchaWidgetElement } from 'altcha';
+
+/**
+ * Raised by the hosting form once a try has spent the check (`useAntibotToken`).
+ */
+const { resetSignal = 0 } = defineProps<{ resetSignal?: number }>();
 
 /**
  * Emitted the moment either vendor hands back a usable token: how a hosting form gets it.
  */
 const emit = defineEmits<(event: 'solved', token: string) => void>();
+
+const { t } = useI18n();
+
+/**
+ * Whether the box says "tick it again": after a try spent the check, or the solved one grew old.
+ */
+const askAgain = ref(false);
 
 /**
  * The active provider's name, `undefined` while `antibot` on `GET /config` is still in flight.
@@ -58,6 +72,7 @@ let turnstileWidgetId: string | undefined;
 interface TurnstileGlobal {
     render: (container: HTMLElement, options: Record<string, unknown>) => string;
     remove: (widgetId: string) => void;
+    reset: (widgetId: string) => void;
 }
 
 /**
@@ -114,28 +129,23 @@ const loadVendorScript = (src: string): Promise<void> => {
 };
 
 /**
- * Fetches a fresh ALTCHA challenge and hands it to the widget's `.configure()` — the documented
- * way to pass the challenge OBJECT rather than a URL, since the envelope every route answers in
- * wraps it under `data` and the widget's own built-in fetch expects it unwrapped.
- * https://github.com/altcha-org/altcha#programmatic-configuration
+ * Tells the widget where its challenge is, so it fetches one at each tick: a challenge's short life
+ * then starts at the tick, and a reset box never solves the spent one again.
+ * https://github.com/altcha-org/altcha#configuration
+ *
+ * @param challengeUrl - The route on this API, from the public config.
  */
-const configureAltcha = (): Promise<void> =>
-    fetchAntibotChallenge().then((envelope) => {
-        const widget = altchaElement.value;
-        /**
-         * `typeof widget.configure === 'function'` rather than just checking `widget`: custom
-         * elements upgrade the instant `customElements.define` has run, which happens at import
-         * time above — but a widget that failed to load its script is still a plain, unupgraded
-         * element sitting in the DOM, and calling a method it never gained would throw.
-         */
-        if (!widget || typeof widget.configure !== 'function') return;
-        /**
-         * No cast needed: `AntibotChallenge` (generated from the contract) and ALTCHA's own
-         * `Challenge` describe the same wire shape — the backend issues exactly what altcha-lib
-         * produced — so this is a plain structural match.
-         */
-        return widget.configure({ challenge: envelope });
-    });
+const configureAltcha = (challengeUrl: string) => {
+    const widget = altchaElement.value;
+    /**
+     * `typeof widget.configure === 'function'` rather than just checking `widget`: custom
+     * elements upgrade the instant `customElements.define` has run, which happens at import
+     * time above — but a widget that failed to load its script is still a plain, unupgraded
+     * element sitting in the DOM, and calling a method it never gained would throw.
+     */
+    if (!widget || typeof widget.configure !== 'function') return;
+    return widget.configure({ challenge: `${readApiUrl().replace(/\/$/, '')}${challengeUrl}` });
+};
 
 /**
  * Reads the solved payload off ALTCHA's `verified` event and emits it.
@@ -144,6 +154,7 @@ const configureAltcha = (): Promise<void> =>
 const onAltchaVerified = (event: Event): void => {
     const { payload } = (event as CustomEvent<{ payload?: string }>).detail;
     if (!payload) return;
+    askAgain.value = false;
     emit('solved', payload);
 };
 
@@ -160,6 +171,7 @@ const renderTurnstile = (siteKey: string): void => {
     turnstileWidgetId = turnstile.render(container, {
         sitekey: siteKey,
         callback: (solvedToken: string) => {
+            askAgain.value = false;
             emit('solved', solvedToken);
         }
     });
@@ -174,10 +186,11 @@ const renderTurnstile = (siteKey: string): void => {
  */
 const mountProvider = (
     activeProvider: 'turnstile' | 'altcha',
-    parameters: { siteKey?: string; scriptUrl?: string }
+    parameters: { siteKey?: string; scriptUrl?: string; challengeUrl?: string }
 ) => {
-    if (activeProvider === 'altcha') return configureAltcha();
-    const { siteKey, scriptUrl } = parameters;
+    const { siteKey, scriptUrl, challengeUrl } = parameters;
+    if (activeProvider === 'altcha')
+        return challengeUrl ? configureAltcha(challengeUrl) : undefined;
     if (!siteKey || !scriptUrl) return;
     return loadVendorScript(scriptUrl).then(() => renderTurnstile(siteKey));
 };
@@ -207,18 +220,36 @@ onMounted(() => {
         });
 });
 
+/**
+ * Empties the box with the vendor's own reset, which keeps the same element, so the focus stays.
+ */
+watch(
+    () => resetSignal,
+    () => {
+        askAgain.value = true;
+        if (provider.value === 'altcha') altchaElement.value?.reset();
+        else if (turnstileWidgetId) turnstileGlobal()?.reset(turnstileWidgetId);
+    }
+);
+
 onBeforeUnmount(() => {
     if (turnstileWidgetId) turnstileGlobal()?.remove(turnstileWidgetId);
 });
 </script>
 
 <template>
-    <div v-if="provider === 'altcha'" data-test="human-check-altcha">
-        <altcha-widget ref="altchaElement" @verified="onAltchaVerified" />
-    </div>
     <div
-        v-else-if="provider === 'turnstile'"
-        ref="turnstileElement"
-        data-test="human-check-turnstile"
-    />
+        v-if="provider === 'altcha' || provider === 'turnstile'"
+        :data-test="`human-check-${provider}`"
+    >
+        <altcha-widget
+            v-if="provider === 'altcha'"
+            ref="altchaElement"
+            @verified="onAltchaVerified"
+            @expired="askAgain = true"
+        />
+        <div v-else ref="turnstileElement" />
+        <!-- Always in the page: a live region added together with its text is not read out. -->
+        <p role="status" class="text-sm">{{ askAgain ? t('human-check.tick-again') : '' }}</p>
+    </div>
 </template>

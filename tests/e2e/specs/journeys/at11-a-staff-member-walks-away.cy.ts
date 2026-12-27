@@ -7,6 +7,8 @@
  * where it was. The server is the authority, not the tab: a request after the limit is refused
  * with `SESSION_IDLE` whether or not the page noticed.
  *
+ * "Stay signed in" keeps the words typed in a form that was open when the prompt came.
+ *
  * Time moves on BOTH clocks (`cy.travelEverywhere`): the dialog counts on the browser's `Date`,
  * the server on the demo clock. Demo only. Not walked: the passive polls and the cross-tab
  * activity share, which unit and integration tests pin and which a test cannot compress.
@@ -75,6 +77,11 @@ describe('AT11 · A staff member walks away', () => {
 
         cy.step('right after signing in there is no prompt; close to the limit there is');
         cy.get(DIALOG).should('not.exist');
+        cy.trackNetwork();
+        cy.visit('/en/notes/create');
+        cy.get('[data-test=note-title] input').should('not.be.disabled').type('Half a sentence');
+        // A read still running when the clocks jump would count as activity and reset them.
+        cy.settleNetwork();
         // One jump: a request made half way would count as activity and restart the clock.
         cy.travelEverywhere(BEFORE_WARNING_MS + INTO_WARNING_MS);
         cy.get(DIALOG).should('be.visible');
@@ -85,12 +92,16 @@ describe('AT11 · A staff member walks away', () => {
         cy.step('"Stay signed in" keeps the session, and the clock starts over');
         cy.get('[data-test=idle-session-stay]').click();
         cy.get(DIALOG).should('not.exist');
+        cy.get('[data-test=note-title] input').should('have.value', 'Half a sentence');
         cy.travelEverywhere(25 * 60_000);
         cy.get(DIALOG).should('not.exist');
         cy.get('[data-test=user-menu]').should('exist');
 
         cy.step('ignored, the tab is signed out and sent to login, remembering the page');
         cy.navigateViaMenu('account', '/en/profile');
+        // The typed words are still unsaved, so the page asks before it lets go of them.
+        cy.get('[data-test=app-dialog-confirm]').click();
+        cy.location('pathname').should('equal', '/en/profile');
         cy.throughFreshPage(() => {
             cy.travelEverywhere(PAST_IDLE_MS);
         });

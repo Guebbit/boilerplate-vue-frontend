@@ -63,6 +63,11 @@ export type AxiosRequestConfigWithRetry = AxiosRequestConfig & {
      */
     _refreshed?: boolean;
     /**
+     * A write whose lost answer must not set off the re-read of what is on screen: the caller
+     * handles the loss itself, and those reads would count as the person acting.
+     */
+    _noReread?: boolean;
+    /**
      * This request has already gone through one step-up-and-replay; the step-up branch must not
      * run on it again.
      */

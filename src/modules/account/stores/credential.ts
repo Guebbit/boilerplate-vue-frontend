@@ -269,6 +269,12 @@ export const useCredentialStore = defineStore('credential', () => {
     };
 
     /**
+     * Counts the idle deadlines this tab did not guess from a send of its own: the server's answers
+     * and the other tabs'.
+     */
+    let idleEndsFromElsewhere = 0;
+
+    /**
      * Records the clocks the server answered: from `GET /account`, a sign-in or a touch.
      * Each deadline is the moment this answer landed plus the seconds the server said are left
      * (the idea of OAuth's `expires_in`, RFC 6749 §5.1).
@@ -278,6 +284,7 @@ export const useCredentialStore = defineStore('credential', () => {
      */
     const applyActivity = (activity: SessionActivity) => {
         const receivedAt = Date.now();
+        idleEndsFromElsewhere += 1;
         idle.value =
             activity.idleTimeoutSeconds === undefined || activity.idleRemainingSeconds === undefined
                 ? undefined
@@ -499,17 +506,38 @@ export const useCredentialStore = defineStore('credential', () => {
     };
 
     /**
-     * Counts the session as active and reads its idle clock — the "still there?" answer. A failure
-     * is quiet: the clock then stays as it was, and the server's own `SESSION_IDLE` is the
-     * authority either way.
+     * Counts the session as active and reads its idle clock: the "still there?" question.
      *
-     * @returns A promise resolving once the clock reflects the server's answer.
+     * The send alone moves this client's clock on ({@link noteActivity}), so a failure puts the old
+     * end back, here and in other tabs, unless that end has passed (nobody is signed out for it) or
+     * a server answer or another tab set one meanwhile. A lost answer is not followed by a re-read
+     * (`_noReread`): those reads would move the clock again.
+     *
+     * @returns `false` when the session was not extended, else `true`. It never rejects, and the
+     *  server's own `SESSION_IDLE` stays the authority.
      */
-    const touchSession = (): Promise<void> =>
-        apiTouchSession()
-            .then(applyActivity)
-            // Quiet: the clock stays as it was.
-            .catch(() => undefined);
+    const touchSession = (): Promise<boolean> => {
+        const endBefore = idle.value?.endsAt;
+        const elsewhereBefore = idleEndsFromElsewhere;
+        // Typed apart: `_noReread` is our interceptors' flag, not an axios option.
+        const options: AxiosRequestConfigWithRetry = { _noReread: true };
+        return apiTouchSession(options)
+            .then((activity) => {
+                applyActivity(activity);
+                return true;
+            })
+            .catch(() => {
+                // Extended by someone else after all: that end stands.
+                if (idleEndsFromElsewhere > elsewhereBefore) return true;
+                // No clock before the press, or none left (`SESSION_IDLE`): nothing to put back.
+                if (endBefore === undefined || !idle.value) return false;
+                // Already past: putting it back would sign out on the next tick, with no question.
+                if (endBefore <= Date.now()) return true;
+                markIdleEnd(endBefore);
+                sessionChannel?.postMessage({ type: 'activity', endsAt: endBefore });
+                return false;
+            });
+    };
 
     /**
      * Takes up the session another tab just opened: renews the token or the cookie marker from
@@ -545,8 +573,9 @@ export const useCredentialStore = defineStore('credential', () => {
         // eslint-disable-next-line @typescript-eslint/no-floating-promises -- rereadSession never rejects (a failed re-read is dropped)
         if (message?.type === 'login') void rereadSession();
         // Another tab acted: the server's one idle clock is shared by every tab of this session.
-        if (message?.type === 'activity' && typeof message.endsAt === 'number')
-            markIdleEnd(message.endsAt);
+        if (message?.type !== 'activity' || typeof message.endsAt !== 'number') return;
+        idleEndsFromElsewhere += 1;
+        markIdleEnd(message.endsAt);
     };
 
     sessionChannel?.addEventListener('message', onBroadcast);

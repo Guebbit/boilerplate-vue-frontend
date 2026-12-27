@@ -7,15 +7,15 @@ group: generic
 # antibot
 
 ::: tip At a glance
-**Owns** — the human-challenge widget (`HumanCheck.vue`), the one call it makes for a challenge, the read of which provider the deployment runs (`fetchAntibotConfig`), and the Turnstile note on the privacy page.
+**Owns** — the human-challenge widget (`HumanCheck.vue`), the read of which provider the deployment runs (`fetchAntibotConfig`), and the Turnstile note on the privacy page.
 **Depends on** — nothing.
-**Breaks if you change** — the `human-check` slot's contract: the widget emits `solved(token)`, and may be passed an optional `resetSignal` number, raised once a try has spent the check (`useAntibotToken`). `HumanCheck` does not read it yet. Five forms render it: signup, login, password reset, the payment panel and the contact form.
+**Breaks if you change** — the `human-check` slot's contract: the widget emits `solved(token)`, and takes an optional `resetSignal` number, raised once a try has spent the check (`useAntibotToken`); on a raise it empties itself. Its forms here: signup, login and password reset.
 :::
 
-| Fact          | This module                                           |
-| ------------- | ----------------------------------------------------- |
-| **Subdomain** | `generic` — A solved problem. No modelling effort.    |
-| **Publishes** | `HumanCheck` and `fetchAntibotChallenge` (`index.ts`) |
+| Fact          | This module                                        |
+| ------------- | -------------------------------------------------- |
+| **Subdomain** | `generic` — A solved problem. No modelling effort. |
+| **Publishes** | `HumanCheck` and `fetchAntibotConfig` (`index.ts`) |
 
 ## The story
 
@@ -28,15 +28,15 @@ privacy page's cookies table must name. `components/TurnstileStorageNote.vue` do
 table, contributed to the `privacy-storage` slot: it reads the same `fetchAntibotConfig` as the
 widget and draws nothing for any other provider.
 
-The forms never import it. Each renders `useSlot('human-check')` and listens for the `solved` event
-(`antibotToken = $event`), then sends the token through `withAntibotToken`
-(`infrastructure/http/antibot.ts`). `module.ts` contributes the widget to that slot, lazily, so the
-vendor script (`altcha`) stays out of the entry chunk.
+The forms never import it. Each renders `useSlot('human-check')`, keeps the token with `useAntibotToken`
+(`infrastructure/http/antibot.ts`) and sends it through `withAntibotToken`, from the same file.
+`module.ts` contributes the widget to that slot, lazily, so the vendor script (`altcha`) stays out of
+the entry chunk.
 
 ```mermaid
 flowchart LR
     M["antibot/module.ts"] -->|"human-check slot"| F["a form: useSlot('human-check')"]
-    F -->|"renders"| H["HumanCheck.vue"]
+    F -->|"renders, raises resetSignal after a try"| H["HumanCheck.vue"]
     H -->|"solved(token)"| F
     F -->|"withAntibotToken(token)"| X["antibot-challenge-token header"]
 ```
@@ -48,7 +48,7 @@ other.
 
 ## State
 
-None. The widget holds the solved token for the form that renders it, and emits it.
+None. The widget emits the solved token; the form that renders it holds it until a try spends it.
 
 ## Screens
 
@@ -58,7 +58,8 @@ None. The module has no routes.
 
 #### Endpoints called
 
-Method, path pattern, response schema and owning module of every operation: `contracts/rest.generated/routes.ts` (rows with `module: "antibot"`). Auth is in the backend contract.
+The ALTCHA widget itself calls `GET /antibot/challenge`, at each tick: the address is `parameters.challengeUrl`
+on `GET /config`, under this app's API address. No generated client is involved.
 
 #### Slots
 
@@ -67,9 +68,9 @@ Contributes `human-check` (declared in `src/kernel/slots.ts`) and `privacy-stora
 ## Libraries
 
 **ALTCHA** (`altcha`), the web component for the backend's self-hosted `altcha` provider. Same
-project family as the backend's `altcha-lib`, MIT-licensed, maintained and typed, and its `Challenge`
-type matches the backend's `AntibotChallenge` field for field, so `challenge.ts` hands the generated
-client's answer straight to the widget. Only `HumanCheck.vue` imports it.
+project family as the backend's `altcha-lib`, MIT-licensed, maintained and typed. It is handed the
+address of the challenge and fetches it itself when the box is ticked, so a challenge's short life
+starts at the tick. Only `HumanCheck.vue` imports it.
 
 **Turnstile gets no wrapper**: it is one vendor `<script>` and one `window.turnstile.render()` call.
 See [Package dependencies](../reference/package-dependencies.md).
@@ -110,7 +111,15 @@ flowchart TD
     E --> F
     F --> G["Hosting form: withAntibotToken(token, options)"]
     G --> H[antibot-challenge-token header on submit]
+    H --> I["The try is over: the form forgets the token and raises resetSignal"]
+    I --> J["The widget's own reset, and the line 'Tick the check again'"]
 ```
+
+**A solved check works once.** The server uses it up before it looks at anything else, so a try that
+carried one spends it, whether it succeeded or not. The box is emptied by the vendor's own reset, which
+keeps the same element, so the focus stays; the line beside it is a `role="status"` region, so a screen
+reader hears it. It also appears when a solved ALTCHA check expires. Turnstile renews an expired check
+by itself.
 
 | Concern                                       | File                                                                                                 |
 | --------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
@@ -121,9 +130,7 @@ flowchart TD
 
 **Why `altcha` is the one npm dependency.** It is the official web component for the backend's
 self-hosted `altcha` provider — same project family as the backend's `altcha-lib` — MIT-licensed,
-actively maintained, and typed. Its `Challenge`/`ChallengeParameters` types match the backend's
-`AntibotChallenge` contract schema field-for-field, so `HumanCheck.vue` fetches a challenge through
-the generated client (`src/modules/antibot/challenge.ts`) and hands it straight to the widget's `.configure()`, no translation layer.
+actively maintained, and typed.
 **Turnstile gets no wrapper**: it is one vendor `<script>` tag and one `window.turnstile.render()`
 call, not worth a dependency — see `docs/reference/package-dependencies.md`.
 

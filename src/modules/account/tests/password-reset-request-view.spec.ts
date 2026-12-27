@@ -16,6 +16,10 @@ import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
+import {
+    provideHumanChecks,
+    solvedHumanCheck
+} from '../../../../tests/support/unit/human-check-stub.ts';
 
 wireModulesIntoCore();
 
@@ -32,13 +36,15 @@ const router = createRouter({
 /**
  * Mounts the page with the store call spied BEFORE mount — the view destructures it at setup.
  *
+ * @param humanChecks - What modules contribute to the `human-check` slot; none by default.
  * @returns The wrapper and the spy each case configures.
  */
-const mountPage = () => {
+const mountPage = (humanChecks: ReturnType<typeof solvedHumanCheck>[] = []) => {
     const request = vi.spyOn(useAccountAuthStore(), 'requestPasswordReset');
     const wrapper = mount(PasswordResetRequest, {
         global: {
-            plugins: [router, vuetify, i18n]
+            plugins: [router, vuetify, i18n],
+            provide: provideHumanChecks(humanChecks)
         }
     });
     return { wrapper, request };
@@ -92,6 +98,25 @@ describe('PasswordResetRequest', () => {
             expect(request).toHaveBeenCalledExactlyOnceWith('ada@example.com', undefined);
             expect(wrapper.find('[data-test=password-reset-request-error]').exists()).toBe(false);
         });
+    });
+
+    it('sends a solved check once: a second send carries none, and the box is told to empty', () => {
+        const check = solvedHumanCheck('reset-token');
+        const { wrapper, request } = mountPage([check]);
+        request.mockResolvedValue(undefined);
+
+        return submitEmail(wrapper, 'ada@example.com')
+            .then(() => {
+                expect(wrapper.getComponent(check).props('resetSignal')).toBe(1);
+                return wrapper.get('form').trigger('submit').then(flushPromises);
+            })
+            .then(() => {
+                expect(request.mock.calls[0]?.[1]?.headers).toMatchObject({
+                    'antibot-challenge-token': 'reset-token'
+                });
+                expect(request).toHaveBeenCalledTimes(2);
+                expect(request.mock.calls[1]?.[1]).toBeUndefined();
+            });
     });
 
     it('puts a field error the API names on that field, not in a banner', () => {

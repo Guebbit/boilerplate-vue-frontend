@@ -88,6 +88,22 @@ describe('Login — the antibot header', () => {
         });
     });
 
+    it('sends a solved check once: the try after it carries none, and the box is told to empty', () => {
+        const { login, wrapper } = mountLogin();
+
+        return submitTwice(wrapper)
+            .then(() => {
+                expect(wrapper.findComponent({ name: 'HumanCheckStub' }).props('resetSignal')).toBe(
+                    1
+                );
+                return wrapper.get('form').trigger('submit').then(flushPromises);
+            })
+            .then(() => {
+                expect(login).toHaveBeenCalledTimes(3);
+                expect(login.mock.calls[2]?.[3]).toBeUndefined();
+            });
+    });
+
     it('sends no header when no module contributes a human check', () => {
         const { login, wrapper } = mountLogin([]);
 

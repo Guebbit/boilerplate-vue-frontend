@@ -103,7 +103,7 @@ beforeEach(() => {
     replace.mockReset();
     idle.value = undefined;
     lifetimeEndsAt.value = undefined;
-    touchSession.mockReset().mockResolvedValue(undefined);
+    touchSession.mockReset().mockResolvedValue(true);
     signalIdle.mockReset();
     signalExpired.mockReset();
     logout.mockReset().mockResolvedValue(undefined);
@@ -165,6 +165,38 @@ describe('IdleSessionDialog', () => {
         await wrapper.find('[data-test="idle-session-stay"]').trigger('click');
 
         expect(touchSession).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens again and says it did not work when "stay signed in" fails', async () => {
+        // What the store does: the send moves the clock on, the failure puts the old end back.
+        touchSession.mockImplementationOnce(() => {
+            const before = idle.value;
+            withSecondsLeft(1740);
+            return Promise.resolve().then(() => {
+                idle.value = before;
+                return false;
+            });
+        });
+        withSecondsLeft(60);
+        const wrapper = mountDialog();
+        await vi.advanceTimersByTimeAsync(1000);
+        const said = () => wrapper.find('[data-test="idle-session-stay-failed"]');
+        expect(said().exists()).toBe(false);
+
+        await wrapper.find('[data-test="idle-session-stay"]').trigger('click');
+        await flushPromises();
+
+        expect(said().text()).toContain(
+            'We could not extend your session. Check your connection and try again.'
+        );
+
+        // Extended after all: the line is gone the next time the prompt opens.
+        withSecondsLeft(1740);
+        await vi.advanceTimersByTimeAsync(1000);
+        withSecondsLeft(60);
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(said().exists()).toBe(false);
     });
 
     it('signs out on "sign out"', async () => {

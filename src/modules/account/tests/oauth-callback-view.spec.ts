@@ -137,6 +137,7 @@ describe('OAuthCallback — the refusals', () => {
     it.each([
         ['account_exists', 'connect this provider from your profile'],
         ['already_linked', 'already connected to another account'],
+        ['access_denied', 'Sign-in was cancelled.'],
         ['link_expired', 'took too long or was already used']
     ])('explains %s in its own words and does not leave the page', async (code, words) => {
         query = { error: code };

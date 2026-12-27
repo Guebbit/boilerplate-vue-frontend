@@ -59,6 +59,46 @@ vi.mock('@/infrastructure/http', () => ({
 }));
 
 /**
+ * Holds the next transport call open until released.
+ *
+ * @returns The release function.
+ */
+const holdNextCall = () => {
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    const send = vi.mocked(orvalMutator).getMockImplementation()!;
+    vi.mocked(orvalMutator).mockImplementationOnce((config, options) =>
+        promise.then(() => send(config, options))
+    );
+    return () => resolve(undefined);
+};
+
+/** How many requests went to a URL ending this way. */
+const sentTo = (ending: string) =>
+    vi
+        .mocked(orvalMutator)
+        .mock.calls.filter((call) => (call[0] as { url: string }).url.endsWith(ending)).length;
+
+/** The element with this `data-test`, wherever a dialog teleported it. */
+const byTestId = (id: string) =>
+    document.body.querySelector<HTMLButtonElement>(`[data-test=${id}]`)!;
+
+/** Presses Enter in the field with this `data-test`: it submits the form around it. */
+const pressEnter = (id: string) => {
+    byTestId(id)
+        .closest('form')!
+        .dispatchEvent(new Event('submit', { cancelable: true }));
+    return flushPromises();
+};
+
+/** Types a six-digit code into the field with this `data-test`. */
+const typeCode = (id: string) => {
+    const input = byTestId(id).querySelector('input')!;
+    input.value = '123456';
+    input.dispatchEvent(new Event('input'));
+    return flushPromises();
+};
+
+/**
  * A device method armed with an `enrolledAt`, the shape `GET /account/2fa`'s `methods` needs.
  */
 const ARMED_TOTP = { method: 'totp', delivers: false, enrolledAt: '2026-01-01T00:00:00Z' };
@@ -608,5 +648,115 @@ describe('TwoFactorBackupCodes: keeping the codes', () => {
             })
             .then((dirtyAfterTick) => {
                 expect(dirtyAfterTick).toBe(false);
+            }));
+});
+
+/** The "add a second step" window of an account with no factor, its first request held. */
+const openFirstEnrolment = () => {
+    const wrapper = mountPanel({
+        enabled: false,
+        methods: [],
+        available: [{ method: 'totp', delivers: false, enrollable: true }],
+        backupCodesRemaining: 0
+    });
+    responses['POST /account/2fa/methods/totp/setup'] = {
+        method: 'totp',
+        delivers: false,
+        secret: 'JBSWY3DPEHPK3PXP',
+        otpauthUri: 'otpauth://totp/x'
+    };
+    return flushPromises().then(() => {
+        const release = holdNextCall();
+        byTestId('two-factor-add-totp').click();
+        return flushPromises().then(() => ({ wrapper, release }));
+    });
+};
+
+/** The code question of an account with the given factor armed, opened by "new codes". */
+const openCodeQuestion = (armed: Record<string, unknown>) => {
+    mountPanel({
+        enabled: true,
+        methods: [armed],
+        available: [],
+        backupCodesRemaining: 3
+    });
+    responses['POST /account/2fa/backup-codes'] = {
+        backupCodes: ['ccc-333'],
+        backupCodesRemaining: 1
+    };
+    return flushPromises()
+        .then(() => {
+            byTestId('two-factor-regenerate-codes').click();
+            return flushPromises();
+        })
+        .then(() => typeCode('two-factor-code-prompt-input'));
+};
+
+describe('A window that sends something waits for the answer', () => {
+    beforeEach(() => {
+        vi.mocked(orvalMutator).mockClear();
+    });
+
+    it('cannot be cancelled while its first request is out', () =>
+        openFirstEnrolment().then(({ release }) => {
+            expect(byTestId('two-factor-enroll-cancel').disabled).toBe(true);
+
+            release();
+            return flushPromises().then(() => {
+                expect(byTestId('two-factor-enroll-cancel').disabled).toBe(false);
+            });
+        }));
+
+    it('cannot be cancelled, or sent twice by Enter, while its code is checked', () =>
+        openFirstEnrolment().then(({ release }) => {
+            release();
+            return flushPromises()
+                .then(() => typeCode('two-factor-enroll-code'))
+                .then(() => {
+                    responses['POST /account/2fa/methods/totp/confirm'] = { method: 'totp' };
+                    holdNextCall();
+                    return pressEnter('two-factor-enroll-code');
+                })
+                .then(() => pressEnter('two-factor-enroll-code'))
+                .then(() => {
+                    expect(byTestId('two-factor-enroll-cancel').disabled).toBe(true);
+                    expect(sentTo('/confirm')).toBe(1);
+                });
+        }));
+
+    it('keeps the code question up, and sends it once, while its code is checked', () =>
+        openCodeQuestion(ARMED_TOTP)
+            .then(() => {
+                holdNextCall();
+                return pressEnter('two-factor-code-prompt-input');
+            })
+            .then(() => pressEnter('two-factor-code-prompt-input'))
+            .then(() => {
+                expect(sentTo('/backup-codes')).toBe(1);
+                expect(byTestId('two-factor-code-prompt-cancel').disabled).toBe(true);
+            }));
+
+    it('mails no code while the typed one is checked', () =>
+        openCodeQuestion({ method: 'email', delivers: true, enrolledAt: '2026-01-01T00:00:00Z' })
+            .then(() => {
+                expect(byTestId('two-factor-code-prompt-send').disabled).toBe(false);
+                holdNextCall();
+                return pressEnter('two-factor-code-prompt-input');
+            })
+            .then(() => {
+                expect(byTestId('two-factor-code-prompt-send').disabled).toBe(true);
+            }));
+
+    it('keeps the code question up while a code is being mailed for it', () =>
+        openCodeQuestion({ method: 'email', delivers: true, enrolledAt: '2026-01-01T00:00:00Z' })
+            .then(() => {
+                holdNextCall();
+                byTestId('two-factor-code-prompt-send').click();
+                return flushPromises();
+            })
+            .then(() => pressEnter('two-factor-code-prompt-input'))
+            .then(() => {
+                expect(sentTo('/backup-codes')).toBe(0);
+                expect(byTestId('two-factor-code-prompt-cancel').disabled).toBe(true);
             }));
 });

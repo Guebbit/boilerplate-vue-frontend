@@ -16,6 +16,7 @@
         "error-terms-required": "You must accept the Terms of Service and confirm you have read the Privacy Policy.",
         "text-analytics-consent": "Share usage statistics, crash reports and page-speed measurements to help us improve the product",
         "button-submit": "Register now",
+        "success-sign-in-to-go-on": "We have your sign-up. Sign in to go on.",
         "success-email-code-sent": "Welcome! We sent a link to confirm your email address — you can look around in the meantime.",
         "avatar-upload-failed": "Your account is ready, but the profile picture could not be uploaded. You can add it from your profile."
     },
@@ -281,7 +282,8 @@
         "ended": "Your session ended after a period of inactivity. Please sign in again.",
         "lifetime-title": "Your session is about to end",
         "lifetime-message": "For your security a session has a maximum length, however active you are. This one ends in {time}. Save your work now, then sign in again.",
-        "button-dismiss": "I'll save my work"
+        "button-dismiss": "I'll save my work",
+        "stay-failed": "We could not extend your session. Check your connection and try again."
     },
     "unfinished-sign-out": {
         "title": "The sign-out did not finish",

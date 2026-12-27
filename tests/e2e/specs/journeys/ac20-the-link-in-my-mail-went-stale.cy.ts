@@ -2,14 +2,15 @@
 /**
  * @module
  * AC20 · The link in my mail went stale. A mailed link is good for a while and once: a verify link
- * dies after a day, a reset link after an hour, a deletion link the moment it is used. Each dead
+ * dies after a day, a reset link after an hour, a restore link the moment it is used. Each dead
  * link answers on its own page, in words, and a fresh request works. The last half is the invite:
  * an admin creates a user (a setup mail always goes out), and the recipient sets a password from it,
  * days later too. After seven days that link is dead, and "Forgot password?" gets the person in.
  *
  * Time passes by moving the demo backend's clock (`cy.travel`), so this is a demo-only journey.
  * The windows are the backend's `NODE_EMAIL_VERIFY_TTL_MS` (24 h) and `NODE_PASSWORD_RESET_TTL_MS`
- * (1 h); the invite's seven days are fixed in the code.
+ * (1 h); a restore link lives until the account's deletion date (`purgeAt`), and the invite's
+ * seven days are fixed in the code.
  */
 import { expectMailTemplate, mailedLinkUrl } from '../../../support/e2e/commands';
 import { carriesAnotherLink, signInWith, signUp } from '../../../support/e2e/steps';
@@ -69,7 +70,7 @@ const invite = (email: string, username: string): void => {
     cy.visit('/en/users/create');
     cy.get('[data-test=user-email] input').type(email);
     cy.get('[data-test=user-username] input').type(username);
-    cy.get('form').submit();
+    cy.get('#user-create-page button[type=submit]').click();
     cy.url().should('not.include', '/create');
 };
 
@@ -111,7 +112,7 @@ describe('AC20 · The link in my mail went stale', () => {
         cy.visit('/en');
     });
 
-    it('a day-old verify link, an hour-old reset link and a used deletion link each say so; fresh ones work; an invite sets a password for seven days', () => {
+    it('a day-old verify link, an hour-old reset link and a used restore link each say so; fresh ones work; an invite sets a password for seven days', () => {
         cy.skipUnlessDemo();
 
         cy.step('an unverified customer asks for the verify mail, and someone asks for a reset');

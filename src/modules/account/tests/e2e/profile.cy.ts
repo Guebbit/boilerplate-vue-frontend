@@ -241,10 +241,9 @@ describe('Profile self-service', () => {
         });
 
         /*
-         * The token-spends-and-the-banner-goes arc is NOT here: it needs an account that never
-         * proved its address, and an email change does not produce one. `registration.cy.ts`
-         * owns it end to end — "an unverified account shows the banner until the emailed token
-         * is spent" — from the signup that actually creates that state.
+         * Spending the sign-up link is NOT here: it needs an account that never proved its
+         * address, and an email change does not produce one. The first story of
+         * `registration.cy.ts` spends it as a guest, and AC20 spends a fresh one while signed in.
          */
 
         it('confirming the mailed link swaps the pending address into the live one', () => {

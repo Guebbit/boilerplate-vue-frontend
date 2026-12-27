@@ -1,7 +1,8 @@
 /**
  * @module
- * "Log out everywhere" when it does not go through: a closed password question leaves the panel and
- * the session as they were, any other failure goes to the window of an unfinished sign-out.
+ * "Log out everywhere" when it does not go through: "No" to its own question asks the server
+ * nothing, a closed password question leaves the panel and the session as they were, any other
+ * failure goes to the window of an unfinished sign-out.
  */
 import { beforeEach, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
@@ -33,8 +34,8 @@ beforeEach(() => {
     return loadLocale('en');
 });
 
-/** Presses the button, says yes to the question, and waits for what can be done now. */
-const pressedEverywhere = async () => {
+/** Presses the button, answers the question, and waits for what can be done now. */
+const pressedEverywhere = async (yes = true) => {
     const router = createRouter({
         history: createMemoryHistory(),
         routes: [{ path: '/:locale', name: 'Home', component: { template: '<div />' } }]
@@ -42,7 +43,7 @@ const pressedEverywhere = async () => {
     await router.push('/en');
     const wrapper = mount(ProfileSessions, { global: { plugins: [router, vuetify, i18n] } });
     await wrapper.get('[data-test=sessions-logout-everywhere]').trigger('click');
-    useDialogStore().answer(true);
+    useDialogStore().answer(yes);
     await flushPromises();
     return wrapper;
 };
@@ -83,4 +84,11 @@ it('keeps its page, and its button busy, while the server is asked', async () =>
     answer.resolve(undefined);
     await flushPromises();
     expect(button.classes()).not.toContain('v-btn--loading');
+});
+
+it('asks the server nothing when the answer to the question is No', async () => {
+    await pressedEverywhere(false);
+
+    expect(logoutAll).not.toHaveBeenCalled();
+    expect(useSessionStore().isAuth).toBe(true);
 });

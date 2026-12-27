@@ -25,7 +25,7 @@ import { usersSchema } from '@/modules/users';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import { useSlot } from '@/kernel/slots.ts';
-import { withAntibotToken } from '@/infrastructure/http/antibot.ts';
+import { useAntibotToken, withAntibotToken } from '@/infrastructure/http/antibot.ts';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 
 /**
@@ -50,9 +50,9 @@ const { requestPasswordReset } = useAccountAuthStore();
 const humanChecks = useSlot('human-check');
 
 /**
- * The token the human check emitted, `undefined` until the visitor solves it.
+ * The solved human check, spent by the try that carries it.
  */
-const antibotToken = ref<string>();
+const { token: antibotToken, resetSignal, spendToken } = useAntibotToken();
 
 /**
  * Reference to the mounted `FormCard`, read for its `<form>` element.
@@ -100,9 +100,11 @@ const {
 const submitForm = () => {
     clearRequestError();
     return handleSubmit(() =>
-        requestPasswordReset(form.value.email!, withAntibotToken(antibotToken.value)).then(() => {
-            addMessage(t('password-reset-request-page.success'));
-        })
+        spendToken((sent) => requestPasswordReset(form.value.email!, withAntibotToken(sent))).then(
+            () => {
+                addMessage(t('password-reset-request-page.success'));
+            }
+        )
     ).catch((error) => {
         applyServerErrors(error, { onUnmapped: () => reportRequestError(error) });
     });
@@ -133,6 +135,7 @@ const submitForm = () => {
                 v-for="(check, index) in humanChecks"
                 :key="index"
                 class="mt-2"
+                :reset-signal="resetSignal"
                 @solved="antibotToken = $event"
             />
             <template #after-submit>

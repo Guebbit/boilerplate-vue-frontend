@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 
+import { flushPromises } from '@vue/test-utils';
 import { useAccountTwoFactorStore } from '../stores/two-factor.ts';
 import { useAccountDeletionRestoreStore } from '../stores/deletion-restore.ts';
 import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
@@ -144,6 +145,42 @@ describe('the enrollment machine', () => {
             expect(store.secondsUntilResend).toBeGreaterThan(0);
         });
     });
+
+    it.each([
+        [
+            'a confirm',
+            'POST /account/2fa/methods/email/confirm',
+            { method: 'email', backupCodes: ['aaa-111'], backupCodesRemaining: 1 },
+            (store: Store) => store.confirmMethod('email', '123456')
+        ],
+        [
+            'a regeneration',
+            'POST /account/2fa/backup-codes',
+            { backupCodes: ['aaa-111'], backupCodesRemaining: 1 },
+            (store: Store) => store.regenerateBackupCodes('123456')
+        ]
+    ])(
+        'hands out the codes of %s before the account is read again',
+        (_name, key, answer, write) => {
+            responses[key] = answer;
+            const send = vi.mocked(orvalMutator).getMockImplementation()!;
+            // The two reads after the write never answer.
+            vi.mocked(orvalMutator).mockImplementation((config, options) =>
+                config.method?.toUpperCase() === 'GET'
+                    ? new Promise(() => undefined)
+                    : send(config, options)
+            );
+
+            return Promise.race([
+                write(useAccountTwoFactorStore()).then((result) => result?.backupCodes),
+                flushPromises().then(() => 'still waiting')
+            ])
+                .then((first) => {
+                    expect(first).toEqual(['aaa-111']);
+                })
+                .finally(() => vi.mocked(orvalMutator).mockImplementation(send));
+        }
+    );
 
     it('confirming the FIRST factor resolves with backup codes, refreshes status, never caches the secret', () => {
         responses['POST /account/2fa/methods/email/confirm'] = {

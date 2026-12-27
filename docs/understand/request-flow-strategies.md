@@ -106,6 +106,17 @@ interceptors say so and read what is on screen again, which rule 1 makes safe fo
 A page that already toasts a failure itself must not also report it through `useBlockingError`, or
 the person reads it twice.
 
+### Windows that send {#windows-that-send}
+
+A window that sends something waits for the answer: Cancel and Escape too, and Enter sends nothing
+a second time. Cancelling a sent request undoes nothing on the server. It only leaves the person
+with no window: a result nobody shows, or a later "Confirm it's you" for something they believe
+they cancelled. This holds for every request the window makes, the one it opens with and a "Send
+again" included. A fork's own windows follow the same rule; no check does it for them.
+
+A window that closes at the press and only then sends is outside the rule: there is nothing left to
+cancel.
+
 ### Downloads are named by the server
 
 A download is a file the server names (`Content-Disposition`, RFC 6266). The browser can

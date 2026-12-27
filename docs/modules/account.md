@@ -237,7 +237,12 @@ The server ends a staff session after its idle timeout, and also after a maximum
 activity cannot extend. `src/modules/account/components/IdleSessionDialog.vue` counts both down from the server's own seconds (not
 the browser clock) and opens two minutes before whichever ends first:
 
-- **Idle:** "Stay signed in" is a touch and keeps the session.
+- **Idle:** "Stay signed in" is a touch and keeps the session. The request itself moves this
+  client's clock on, so when the server never confirms it the old end is put back, in every open
+  tab, and the prompt opens again and says so. An end that a server answer or another tab set
+  meanwhile stands, and an old end already past is not put back: that would sign the person out
+  with no question. A lost touch is not followed by the re-read of other lost writes: those reads
+  would move the clock.
 - **Lifetime cap:** there is no "stay signed in". The dialog says to save the work and sign in
   again, and can be closed (`I'll save my work`) so the work can be saved. When the cap runs out
   the session ends as an expiry.
@@ -498,7 +503,11 @@ The profile panel (`ProfileTwoFactor.vue`) starts an enrolment, `TwoFactorEnroll
   shown again (`useLeaveGuard` takes optional wording for exactly this).
 - **A refresh that fails never undoes a write.** After a confirm, regenerate, remove or disable the
   store re-reads the status; if that read fails, the write's own answer still resolves, so the
-  codes still show and a retry mints no second set. The failure is a toast.
+  codes still show and a retry mints no second set. The failure is a toast. A confirm and a
+  regenerate do not wait for that read at all: their codes show as soon as the server says yes.
+- **Both windows wait for the answer.** The enrolment window (its first request, "Send again" and the
+  code check) and the code question keep Cancel disabled, and Enter does nothing, until the server
+  answers: see [windows that send](../understand/request-flow-strategies.md#windows-that-send).
 
 ### Step-up re-authentication
 

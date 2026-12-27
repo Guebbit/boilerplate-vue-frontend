@@ -6,12 +6,13 @@
  * when ticked, the analytics choice. Turning the analytics switch off moves its date. A provider
  * signup stamps the terms too, and asks nothing about analytics.
  *
- * Reads the record from `GET /account`, which does not depend on an analytics build. The provider
- * part is demo only: `fake` is a demo double.
+ * Reads the record from `GET /account`, which does not depend on an analytics build. The
+ * provider part is demo only: `fake` is a demo double.
  */
 import { loginDeviceWith } from '../../../support/e2e/security-steps';
 import type { Device } from '../../../support/e2e/harness';
 import { requestAsDevice } from '../../../support/e2e/harness';
+import { eventually } from '../../../support/e2e/steps';
 
 /** The new customer. */
 const VISITOR = { email: 'what.i.agreed@example.com', password: 'Agreed_To_This1!' };
@@ -63,10 +64,16 @@ describe('AC25 · What I agreed to', () => {
             'contain.text',
             'You must accept the Terms of Service'
         );
+        // The refused field is where the keyboard is put.
+        cy.focused().closest('[data-test=signup-terms-accepted]').should('exist');
         cy.get('@signup.all').should('have.length', 0);
         cy.get('#home-page').should('not.exist');
 
         cy.step('with the terms and analytics ticked the account is made and dated');
+        // Opt-in: a box that arrives ticked is no consent.
+        cy.get('[data-test=signup-analytics-consent] input[type=checkbox]').should(
+            'not.be.checked'
+        );
         cy.get('[data-test=signup-analytics-consent] input[type=checkbox]').check({ force: true });
         cy.get('[data-test=signup-terms-accepted] input[type=checkbox]').check();
         cy.get('#signup-page button[type="submit"]').click();
@@ -90,8 +97,11 @@ describe('AC25 · What I agreed to', () => {
                     .first()
                     .should('not.be.disabled')
                     .click();
-                cy.get('#profile-page form button[type=submit]').first().should('be.disabled');
-                agreementOf(device).then((later) => {
+                eventually(
+                    () => agreementOf(device),
+                    (later) => later.analyticsConsent === false,
+                    'analytics switched off on the account'
+                ).then((later) => {
                     expect(later.analyticsConsent, 'analytics off').to.equal(false);
                     expect(Date.parse(String(later.analyticsConsentAt))).to.be.greaterThan(
                         Date.parse(String(agreed.analyticsConsentAt))
@@ -100,6 +110,13 @@ describe('AC25 · What I agreed to', () => {
                         agreed.termsAcceptedAt
                     );
                 });
+
+                cy.step('and the profile tells them what they agreed to');
+                cy.reload();
+                cy.contains('[data-test=profile-about] dd', `${agreed.termsVersion}, `).should(
+                    'exist'
+                );
+                cy.contains('[data-test=profile-about] dd', /^\s*No, /).should('exist');
             });
         });
     });

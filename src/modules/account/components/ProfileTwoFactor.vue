@@ -280,6 +280,9 @@ const runCodePromptMutation = (
     });
 };
 
+/** A request of the code prompt is out: it stays until the server answers, and sends nothing more. */
+const promptBusy = computed(() => mutatingWithCode.value || sendingCode.value);
+
 /**
  * Submits the code prompt's pending mutation.
  *
@@ -288,7 +291,7 @@ const runCodePromptMutation = (
  *  another try — the confirmation already happened, no reason to lose it.
  */
 const submitCode = () => {
-    if (!codePrompt.value || !codeInput.value) return;
+    if (promptBusy.value || !codePrompt.value || !codeInput.value) return;
     const request = codePrompt.value;
     clearCodePromptError();
     return runCodePromptMutation(request, codeInput.value)
@@ -316,7 +319,7 @@ const deliveredMethod = computed(() =>
  * @returns Nothing; the answer starts the resend countdown this button reads.
  */
 const sendProofCode = () => {
-    if (!deliveredMethod.value) return;
+    if (promptBusy.value || !deliveredMethod.value) return;
     clearCodePromptError();
     return twoFactor
         .sendMethodCode(deliveredMethod.value)
@@ -523,7 +526,7 @@ const unavailable = computed(() => status.value?.available.filter((row) => !row.
                         variant="tonal"
                         :size="actionSize"
                         class="mb-2"
-                        :disabled="secondsUntilResend > 0"
+                        :disabled="secondsUntilResend > 0 || promptBusy"
                         :loading="sendingCode"
                         data-test="two-factor-code-prompt-send"
                         @click="sendProofCode"
@@ -550,7 +553,12 @@ const unavailable = computed(() => status.value?.available.filter((row) => !row.
                 </v-card-text>
                 <v-card-actions>
                     <v-spacer />
-                    <v-btn variant="text" @click="codePrompt = undefined">
+                    <v-btn
+                        variant="text"
+                        :disabled="promptBusy"
+                        data-test="two-factor-code-prompt-cancel"
+                        @click="codePrompt = undefined"
+                    >
                         {{ t('two-factor.button-cancel') }}
                     </v-btn>
                     <v-btn

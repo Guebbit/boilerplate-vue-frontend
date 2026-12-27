@@ -3,8 +3,9 @@
  * @module
  * FR6 · Too many attempts. A person who keeps getting the password wrong is, sooner or later,
  * refused by the backend's budget with a 429. The form must say THAT ("try again shortly"), not
- * keep repeating "wrong password", must stay on the login page with the address still typed, and
- * must let the next honest attempt through once the budget is back.
+ * keep repeating "wrong password", and must stay on the login page with the address still typed.
+ * That the form is usable again afterwards is `src/modules/account/tests/login-refusal.spec.ts`'s:
+ * the last step here only shows the same form signing in once the stub is gone.
  *
  * The 429 is a stub on purpose: the real budget is proven by the backend's own tests, and a
  * budget spent for real would carry over to every later spec on a live backend. What is REAL is
@@ -38,7 +39,7 @@ describe('FR6 · Too many attempts', () => {
         cy.visit('/en/login');
     });
 
-    it('says the budget is spent, not that the password is wrong, and lets the next honest try through', () => {
+    it('says the budget is spent, not that the password is wrong, and keeps the address', () => {
         cy.accountOf('user').then(({ email, password }) => {
             cy.step('a wrong password is answered as a wrong password');
             attemptLogin(email, `${password}-wrong`);
@@ -68,7 +69,7 @@ describe('FR6 · Too many attempts', () => {
                     cy.get('#login-page').should('exist');
                 });
 
-            cy.step('the budget is back: the honest attempt goes through');
+            cy.step('with the stub gone, the same form still signs in');
             cy.intercept('POST', '**/account/login', (request) => request.continue());
             attemptLogin(email, password);
             cy.url().should('not.include', '/login');

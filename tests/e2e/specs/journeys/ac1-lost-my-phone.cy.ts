@@ -77,12 +77,11 @@ describe('AC1 · I lost my phone: backup codes', () => {
             cy.get('[data-test=two-factor-backup-codes]').should('be.visible');
             revealedBackupCodes().then((fresh) => {
                 expect(fresh, 'a fresh set').to.have.length.of.at.least(1);
-                expect(fresh, 'none of them an old code').to.not.include.members([
-                    first,
-                    second,
-                    third,
-                    fourth
-                ]);
+                const old = new Set([first, second, third, fourth]);
+                expect(
+                    fresh.filter((code) => old.has(code)),
+                    'none of them an old code'
+                ).to.deep.equal([]);
                 dismissBackupCodes();
 
                 cy.step('an old code that was never used is dead too');

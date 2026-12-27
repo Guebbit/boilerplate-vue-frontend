@@ -13,5 +13,4 @@
 
 export { default as HumanCheck } from './components/HumanCheck.vue';
 export { default as TurnstileStorageNote } from './components/TurnstileStorageNote.vue';
-export * from './challenge';
 export * from './config';

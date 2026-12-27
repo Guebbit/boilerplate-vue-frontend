@@ -9,7 +9,10 @@
  * Two devices, because a second browser is not available: the page is one, and `loginDevice` is
  * the other — a real login that keeps its own refresh cookie.
  */
+import { byTemplate } from '../../../support/e2e/commands';
+import { rejectEnvelope } from '../../../support/e2e/envelope';
 import { loginDevice, refreshDevice, requestAsDevice } from '../../../support/e2e/harness';
+import { requestReset } from '../../../support/e2e/security-steps';
 
 /** Past the sensitive window (900 s): the password is asked again. */
 const PAST_SENSITIVE_MS = 1_000_000;
@@ -51,7 +54,7 @@ describe('AC4 · My laptop was stolen', () => {
         cy.step('the customer asks to sign out everywhere, and the server fails');
         cy.loginAs('user');
         cy.visit('/en/profile');
-        cy.intercept('DELETE', '**/account/sessions', { statusCode: 500, body: {} });
+        cy.intercept('DELETE', '**/account/sessions', rejectEnvelope(500, 'INTERNAL_SERVER_ERROR'));
         cy.get('[data-test=sessions-logout-everywhere]').click();
         cy.get('[data-test=app-dialog-confirm]').click();
 
@@ -84,6 +87,26 @@ describe('AC4 · My laptop was stolen', () => {
         cy.get('[data-test=sessions-action-error]').should('not.exist');
         cy.visit('/en/profile');
         cy.get('#profile-page').should('exist');
+
+        cy.step('"Delete account", confirmed, then "not me after all" at the password question');
+        cy.get('[data-test=profile-delete-account] button').click();
+        cy.get('[data-test=app-dialog-confirm]').click();
+        cy.get('[data-test=reauth-dialog-cancel]').click();
+        cy.get('[data-test=reauth-dialog-cancel]').should('not.exist');
+
+        cy.step('the button still answers, and the account is still signed in');
+        cy.get('[data-test=profile-delete-account] button').click();
+        cy.get('[data-test=app-dialog-cancel]').click();
+        cy.visit('/en/profile');
+        cy.get('#profile-page').should('exist');
+
+        cy.step('no deletion mail went out: a mail sent after it has arrived alone');
+        cy.logout();
+        cy.accountOf('user').then(({ email }) => {
+            requestReset(email);
+            cy.emailTo(email, byTemplate('account.reset-request', 'Password reset'));
+        });
+        cy.sentSubjects().should('not.include', 'Your account is scheduled for deletion');
     });
 
     it('the stolen device is cut at once and cannot renew its session', () => {

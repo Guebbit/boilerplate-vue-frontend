@@ -178,7 +178,7 @@ describe('the idle clock', () => {
     it('survives a failed read: the server stays the authority', async () => {
         vi.mocked(orvalMutator).mockRejectedValueOnce(new Error('network down'));
 
-        await expect(useCredentialStore().touchSession()).resolves.toBeUndefined();
+        await expect(useCredentialStore().touchSession()).resolves.toBe(false);
         expect(useCredentialStore().idle).toBeUndefined();
     });
 });

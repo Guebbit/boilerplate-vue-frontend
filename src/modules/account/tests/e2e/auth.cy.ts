@@ -90,6 +90,8 @@ describe('Authentication', () => {
             cy.get('[type=password]').should('not.be.disabled').clear();
             cy.get('form').submit();
             cy.get('.v-messages__message').should('exist');
+            // The keyboard is put on the first refused field, not left where it was.
+            cy.focused().should('have.attr', 'type', 'email');
         });
 
         it('logs in successfully and redirects to home', () => {
@@ -359,6 +361,27 @@ describe('Authentication', () => {
 
             cy.get('[data-test=app-dialog-cancel]').click();
 
+            cy.location('pathname').should('equal', '/en');
+            cy.get('#home-page').should('exist');
+            cy.get('[data-test=nav-login-link]').should('exist');
+            cy.window().should('have.property', 'sameDocument', true);
+        });
+
+        it('goes to the home page on Back while the window is open, never to the page before', () => {
+            cy.loginAs('user');
+            // By the menus: a `cy.visit` would load a document of its own, and Back would leave this one.
+            cy.navigateViaMenu('account', '/en/profile');
+            cy.get('#profile-page').should('exist');
+            cy.navigateTo('/en');
+            cy.get('#home-page').should('exist');
+            cy.intercept('POST', '**/account/logout', { forceNetworkError: true });
+            cy.window().then((win) => Object.assign(win, { sameDocument: true }));
+
+            pressSignOut();
+            cy.get(WINDOW_WORDS).should('be.visible');
+            cy.go('back');
+
+            cy.get(WINDOW_WORDS).should('not.exist');
             cy.location('pathname').should('equal', '/en');
             cy.get('#home-page').should('exist');
             cy.get('[data-test=nav-login-link]').should('exist');

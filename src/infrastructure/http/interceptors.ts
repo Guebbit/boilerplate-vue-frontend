@@ -206,12 +206,13 @@ const withFieldLifted = (item: unknown): unknown => {
 /**
  * Whether a request that got no answer may still have changed something: a write, and one the
  * person asked for. A `Session-Passive` call is the app's own, and re-reading after a refresh that
- * got no answer would loop.
+ * got no answer would loop. A `_noReread` write is its caller's to handle.
  *
  * @param config - The failed request's config.
  */
-const mayHaveRun = (config?: InternalAxiosRequestConfig): boolean =>
+const mayHaveRun = (config?: InternalAxiosRequestConfig & AxiosRequestConfigWithRetry): boolean =>
     config !== undefined &&
+    !config._noReread &&
     !['get', 'head'].includes(config.method?.toLowerCase() ?? 'get') &&
     config.headers['Session-Passive'] !== 'true';
 

@@ -22,6 +22,7 @@ import {
     solvedHumanCheck
 } from '../../../../tests/support/unit/human-check-stub.ts';
 import { resetConfig } from '@/infrastructure/config.ts';
+import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 
 wireModulesIntoCore();
 
@@ -40,16 +41,21 @@ const HumanCheckStub = solvedHumanCheck(SOLVED_TOKEN);
 /** Canned responses, keyed `${METHOD} ${url}` — both routes this page calls on mount/submit. */
 let responses: Record<string, unknown>;
 
+/** When set, `POST /account/signup` is refused with it. */
+let refusal: ReturnType<typeof aProblem> | undefined;
+
 vi.mock('@/infrastructure/http', () => ({
-    orvalMutator: vi.fn((config: { url: string; method: string }) =>
-        Promise.resolve(
+    orvalMutator: vi.fn((config: { url: string; method: string }) => {
+        // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the API's problem details are the client's rejection contract
+        if (refusal && config.url === '/account/signup') return Promise.reject(refusal);
+        return Promise.resolve(
             parseOrvalFixture(
                 config.method,
                 config.url,
                 responses[`${config.method} ${config.url}`]
             )
-        )
-    )
+        );
+    })
 }));
 
 /**
@@ -70,6 +76,9 @@ const calls = () =>
  * The config `POST /account/signup` was actually sent with, or `undefined` if it was never called.
  */
 const signupRequest = () => calls().findLast((call) => call.url === '/account/signup');
+
+/** Every `POST /account/signup` sent so far. */
+const signupSends = () => calls().filter((call) => call.url === '/account/signup');
 
 /**
  * Mounts the signup page with the real i18n and Vuetify.
@@ -110,6 +119,7 @@ beforeEach(() => {
     setActivePinia(createPinia());
     resetConfig();
     vi.clearAllMocks();
+    refusal = undefined;
     responses = {
         'GET /config': configAnswer(),
         /**
@@ -132,6 +142,21 @@ describe('Signup — the antibot header', () => {
         return fillAndSubmit(wrapper).then(() => {
             expect(signupRequest()?.headers?.['antibot-challenge-token']).toBe(SOLVED_TOKEN);
         });
+    });
+
+    it('sends a solved check once: the next try carries none, and the box is told to empty', () => {
+        refusal = aProblem(422, [{ code: 'VALIDATION_ERROR', message: 'Password was leaked' }]);
+        const wrapper = mountSignup();
+
+        return fillAndSubmit(wrapper)
+            .then(() => {
+                expect(wrapper.getComponent(HumanCheckStub).props('resetSignal')).toBe(1);
+                return wrapper.get('form').trigger('submit').then(flushPromises);
+            })
+            .then(() => {
+                expect(signupSends()).toHaveLength(2);
+                expect(signupSends()[1]?.headers['antibot-challenge-token']).toBeUndefined();
+            });
     });
 
     it('sends no header when no module contributes a human check', () => {

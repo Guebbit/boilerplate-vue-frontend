@@ -22,6 +22,8 @@ import FormCard from '@/ui/organisms/FormCard.vue';
 import { ref, watch } from 'vue';
 import { z } from 'zod';
 import { useI18n } from 'vue-i18n';
+import { useRoute, useRouter } from 'vue-router';
+import { getCookie } from '@guebbit/js-toolkit';
 import { useNotificationsStore, useStructureFormValidation } from '@guebbit/vue-toolkit';
 import { useAxiosUploadProgress } from '@/ui/composables/use-axios-upload-progress.ts';
 import { useAccountAuthStore } from '../stores/auth.ts';
@@ -37,7 +39,9 @@ import { signupPasswordConfirmSchema } from '../schemas.ts';
 import { usePasswordBreachCheck } from '../composables/use-password-breach-check.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { imageUploadSchema } from '@/infrastructure/utils/uploads.ts';
-import { withAntibotToken } from '@/infrastructure/http/antibot.ts';
+import { useAntibotToken, withAntibotToken } from '@/infrastructure/http/antibot.ts';
+import { BROWSER_STORAGE_NAME } from '@/infrastructure/browser-storage.ts';
+import { routerLinkI18n } from '@/i18n/router-link.ts';
 
 /**
  * UI logics
@@ -48,6 +52,13 @@ const { t, locale } = useI18n();
  * Toast dispatcher, used to report every outcome to the visitor.
  */
 const { addMessage } = useNotificationsStore();
+
+/**
+ * The current route and the router, for the sign-in ending of a sign-up that signed nobody in.
+ */
+const route = useRoute();
+
+const router = useRouter();
 
 /**
  * Where a fresh session lands — the same ending both login steps use, so a signup that now
@@ -154,9 +165,9 @@ const { signup, setAvatarAfterSignup } = useAccountAuthStore();
 const humanChecks = useSlot('human-check');
 
 /**
- * The token the human check emitted, `undefined` until the visitor solves it.
+ * The solved human check, spent by the try that carries it.
  */
-const antibotToken = ref<string>();
+const { token: antibotToken, resetSignal, spendToken } = useAntibotToken();
 
 /**
  * This submit's own blocked state — an API failure that names no field lands here instead of a
@@ -186,12 +197,36 @@ const uploadPickedAvatar = () => {
 };
 
 /**
+ * The signed-in ending: the picked picture, then wherever the visitor was heading.
+ */
+const enter = () =>
+    uploadPickedAvatar()
+        .then(() => redirectAfterLogin())
+        /**
+         * `handleSubmit`'s callback must resolve `void`; `addMessage` now returns the new
+         * message's id (vue-toolkit 5), which this call site has no use for.
+         */
+        .then(() => {
+            addMessage(t('signup-page.success-email-code-sent'));
+        });
+
+/**
+ * The ending of an answer that signed nobody in: the sign-in page, with a neutral sentence.
+ */
+const askToSignIn = () => {
+    addMessage(t('signup-page.success-sign-in-to-go-on'));
+    return router.push(routerLinkI18n({ name: 'Login', query: route.query })).then(() => undefined);
+};
+
+/**
  * Validates the form and registers the account.
  *
  * Signup DOES log the user in — `POST /account/signup` sets the session cookies, so the router's
  * own restore guard mints the access token on the way to `Home`, the same bootstrap the OAuth
  * callback relies on. The new account holds `unverified`: it browses freely and is stopped at the
- * till, where `AppVerificationBanner` has been warning it since the first page.
+ * till, where `AppVerificationBanner` has been warning it since the first page. An answer that left
+ * no `isAuth` hint signed nobody in (a repeated send, answered like the first), so the page goes to
+ * sign-in, keeping `?continue=`, and does not say that the account is ready.
  *
  * @returns A promise resolving once the flow settles. Invalid input is revealed, announced and
  *  focused by the toolkit before the handler runs; API failures land on the field the server
@@ -201,30 +236,23 @@ const uploadPickedAvatar = () => {
 const submitForm = () => {
     clearSignupError();
     return handleSubmit(() =>
-        // No username field on this form: the store defaults it to the email address.
-        signup(
-            {
-                email: form.value.email!,
-                password: form.value.password!,
-                passwordConfirm: form.value.passwordConfirm!,
-                /**
-                 * Validated by `signupSchema` above — `true` by the time submission is
-                 * allowed to reach here at all.
-                 */
-                termsAccepted: form.value.termsAccepted as true,
-                analyticsConsent: form.value.analyticsConsent
-            },
-            withAntibotToken(antibotToken.value)
-        )
-            .then(() => uploadPickedAvatar())
-            .then(() => redirectAfterLogin())
-            /**
-             * `handleSubmit`'s callback must resolve `void`; `addMessage` now returns the new
-             * message's id (vue-toolkit 5), which this call site has no use for.
-             */
-            .then(() => {
-                addMessage(t('signup-page.success-email-code-sent'));
-            })
+        spendToken((sent) =>
+            // No username field on this form: the store defaults it to the email address.
+            signup(
+                {
+                    email: form.value.email!,
+                    password: form.value.password!,
+                    passwordConfirm: form.value.passwordConfirm!,
+                    /**
+                     * Validated by `signupSchema` above — `true` by the time submission is
+                     * allowed to reach here at all.
+                     */
+                    termsAccepted: form.value.termsAccepted as true,
+                    analyticsConsent: form.value.analyticsConsent
+                },
+                withAntibotToken(sent)
+            )
+        ).then(() => (getCookie(BROWSER_STORAGE_NAME.isAuth) ? enter() : askToSignIn()))
     ).catch((error) => {
         applyServerErrors(error, { onUnmapped: () => reportSignupError(error) });
     });
@@ -300,6 +328,7 @@ const submitForm = () => {
                 v-for="(check, index) in humanChecks"
                 :key="index"
                 class="mb-2"
+                :reset-signal="resetSignal"
                 @solved="antibotToken = $event"
             />
             <template #after-submit>

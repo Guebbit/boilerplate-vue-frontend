@@ -42,6 +42,8 @@ describe('FR25 · The next person starts empty', () => {
         cy.get('#notes-list-page').should('exist');
         cy.contains('[data-test=list-row]', ADMIN_ROW).should('not.exist');
         cy.wait('@notes').its('request.url').should('not.include', 'text=');
+        // The answer is drawn first: at its arrival the table has no rows yet either way.
+        cy.contains('#notes-list-page', 'No data available').should('exist');
         cy.contains('[data-test=list-row]', ADMIN_ROW).should('not.exist');
         cy.contains('Your session has expired').should('not.exist');
     });

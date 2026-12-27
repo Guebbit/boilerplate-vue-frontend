@@ -5,7 +5,8 @@
  * mailed link, with what goes wrong on the way: a known-breached password is warned about on all
  * three forms that set one, a wrong current password and a wrong login are refused in the API's
  * own words, and every other device is signed out by a change and by a reset. A reset link works
- * once, and asking for one for an unknown address gives nothing away.
+ * once, and asking for one for an unknown address gives nothing away. The "Forgot password?" link
+ * and the "Login" button are pressed for real here, once each.
  *
  * The second device is `loginDevice`; "signed out" is its refresh answering 401. The mailed link
  * and the notice are read from the demo outbox or live Mailpit, so the journey needs a mailbox.
@@ -116,7 +117,10 @@ describe('AC13 · My password, start to finish', () => {
             submitLoginForm(email, original);
             cy.get('[data-test=login-error]').should('not.be.empty');
             cy.url().should('include', '/login');
-            submitLoginForm(email, CHANGED);
+            // The button itself, on the page the refusal left: it must still press.
+            cy.get('[type=password]').clear();
+            cy.get('[type=password]').type(CHANGED);
+            cy.get('#login-page button[type=submit]').click();
             cy.url().should('not.include', '/login');
             cy.get('#home-page').should('exist');
 
@@ -125,39 +129,44 @@ describe('AC13 · My password, start to finish', () => {
             );
             loginDeviceWith(email, CHANGED).then((tablet) => {
                 cy.logout();
+                cy.visit('/en/login');
+                cy.contains('#login-page a', 'Forgot password?').click();
+                cy.get('#password-reset-request-page').should('exist');
                 requestReset(email);
-                cy.emailTo(email).then((mail) => {
-                    expectMailTemplate(mail, 'account.reset-request');
-                    const link = mailedLinkUrl(mail);
-                    firstResetLink = link;
+                cy.emailTo(email, byTemplate('account.reset-request', 'Password reset')).then(
+                    (mail) => {
+                        expectMailTemplate(mail, 'account.reset-request');
+                        const link = mailedLinkUrl(mail);
+                        firstResetLink = link;
 
-                    cy.step('the reset page warns about a breached password too');
-                    cy.visit(link);
-                    cy.get('#password-reset-confirm-page [type=password]')
-                        .eq(0)
-                        .should('not.be.disabled')
-                        .type(BREACHED);
-                    cy.get('[data-test=password-breach-warning]').should('be.visible');
+                        cy.step('the reset page warns about a breached password too');
+                        cy.visit(link);
+                        cy.get('#password-reset-confirm-page [type=password]')
+                            .eq(0)
+                            .should('not.be.disabled')
+                            .type(BREACHED);
+                        cy.get('[data-test=password-breach-warning]').should('be.visible');
 
-                    cy.step('submitting it anyway is refused, and does not burn the link');
-                    submitReset(BREACHED);
-                    cy.get(
-                        '[data-test=password-reset-confirm-error], #password-reset-confirm-page .v-messages__message'
-                    ).should('contain.text', 'data breach');
-                    cy.get('#password-reset-confirm-page').should('exist');
+                        cy.step('submitting it anyway is refused, and does not burn the link');
+                        submitReset(BREACHED);
+                        cy.get(
+                            '[data-test=password-reset-confirm-error], #password-reset-confirm-page .v-messages__message'
+                        ).should('contain.text', 'data breach');
+                        cy.get('#password-reset-confirm-page').should('exist');
 
-                    cy.step('a good password replaces it, and the notice is mailed');
-                    submitReset(RESET);
-                    cy.get('#login-page').should('exist');
-                    expectResetNoticeMailed(email);
-                    refreshDevice(tablet).its('status').should('equal', 401);
+                        cy.step('a good password replaces it, and the notice is mailed');
+                        submitReset(RESET);
+                        cy.get('#login-page').should('exist');
+                        expectResetNoticeMailed(email);
+                        refreshDevice(tablet).its('status').should('equal', 401);
 
-                    cy.step('the same link, opened again, changes nothing');
-                    cy.visit(link);
-                    submitReset('Another_Secret1!');
-                    cy.get('[data-test=password-reset-confirm-error]').should('not.be.empty');
-                    cy.get('#password-reset-confirm-page').should('exist');
-                });
+                        cy.step('the same link, opened again, changes nothing');
+                        cy.visit(link);
+                        submitReset('Another_Secret1!');
+                        cy.get('[data-test=password-reset-confirm-error]').should('not.be.empty');
+                        cy.get('#password-reset-confirm-page').should('exist');
+                    }
+                );
 
                 cy.step('the password from before the reset is dead, the reset one signs in');
                 submitLoginForm(email, CHANGED);
