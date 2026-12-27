@@ -8,6 +8,12 @@ import type { Ref } from 'vue';
 import type { AxiosProgressEvent, AxiosRequestConfig } from 'axios';
 
 /**
+ * How long a file may take: what the API itself allows a request (`NODE_HTTP_REQUEST_TIMEOUT_MS`).
+ * The client's usual limit is for JSON, and a phone photo does not fit in it.
+ */
+const UPLOAD_TIMEOUT_MS = 120_000;
+
+/**
  * The progress bar a caller binds to, and the one call that both drives it and only tracks when
  * a file is actually attached.
  */
@@ -40,6 +46,7 @@ export interface AxiosUploadProgress {
  */
 export const useAxiosUploadProgress = (): AxiosUploadProgress => {
     const { progress, track } = useToolkitUploadProgress<AxiosRequestConfig>((onProgress) => ({
+        timeout: UPLOAD_TIMEOUT_MS,
         /**
          * `event.progress` is a 0–1 fraction, absent when the total size is unknown (a chunked or
          * compressed request) — reporting 0 keeps the bar still rather than jumping about.

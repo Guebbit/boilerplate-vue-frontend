@@ -10,7 +10,8 @@
     "note-status-actions": {
         "event-publish": "Publish",
         "event-archive": "Archive",
-        "event-unarchive": "Back to draft"
+        "event-unarchive": "Back to draft",
+        "save-and-publish": "Save and publish"
     },
     "note-form": {
         "title-required": "Enter a title",
@@ -37,7 +38,8 @@
         "button-delete-named": "Delete note {title}",
         "confirm-delete": "Delete the note \"{title}\"? This cannot be undone.",
         "success-delete": "Note deleted",
-        "column-publication": "Publication"
+        "column-publication": "Publication",
+        "error-delete": "The note could not be deleted."
     },
     "note-create-page": {
         "page-title": "New note",
@@ -45,7 +47,8 @@
         "label-body": "Body",
         "button-submit": "Create note",
         "button-go-to-list": "Back to notes",
-        "success-create": "Note created"
+        "success-create": "Note created",
+        "error-create": "The note could not be created."
     },
     "note-target-page": {
         "page-title": "Note",
@@ -64,7 +67,8 @@
         "confirm-delete": "Delete the note \"{title}\"? This cannot be undone.",
         "success-delete": "Note deleted",
         "success-status": "Status changed",
-        "label-publication": "Publication"
+        "label-publication": "Publication",
+        "error-delete": "The note could not be deleted."
     },
     "note-edit-page": {
         "page-title": "Edit note",
@@ -74,7 +78,10 @@
         "button-submit": "Save changes",
         "reset-form": "Reset",
         "success-update": "Note updated",
-        "read-only": "You can read this note but not change it."
+        "read-only": "You can read this note but not change it.",
+        "error-save": "The note could not be saved.",
+        "error-cover": "The text was saved, the picture was not.",
+        "error-publish-after-save": "Your words are saved, but the note is still a draft."
     },
     "note-published-page": {
         "page-title": "Published note",
@@ -87,5 +94,10 @@
     },
     "permission-subject": {
         "Note": "Notes"
+    },
+    "note-status-failed": {
+        "publish": "The note could not be published.",
+        "archive": "The note could not be archived.",
+        "unarchive": "The note could not go back to draft."
     }
 }

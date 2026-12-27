@@ -124,7 +124,8 @@ export const useLeaveGuard = (
 
     return {
         markSaved: () => {
-            saved.value = true;
+            // Only a form that still differs from its baseline has a leave to wave through.
+            saved.value = isDirty.value;
         }
     };
 };

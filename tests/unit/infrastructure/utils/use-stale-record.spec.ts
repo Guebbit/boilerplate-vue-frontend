@@ -5,6 +5,7 @@
  * left to the caller, untouched.
  */
 import { describe, expect, it, vi } from 'vitest';
+import { nextTick, ref } from 'vue';
 import { useStaleRecord } from '@/infrastructure/utils/use-stale-record.ts';
 import { aProblem } from '../../../support/unit/fixtures.ts';
 
@@ -62,6 +63,38 @@ describe('useStaleRecord', () => {
 
         expect(order).toEqual(['clear', 'reload']);
         expect(stale.isStale.value).toBe(false);
+    });
+
+    it('warns on a conflict, and drops the warning when it ends', async () => {
+        const blocking = makeBlocking();
+        const conflict = ref(false);
+        const stale = useStaleRecord(blocking, () => Promise.resolve(), conflict);
+
+        conflict.value = true;
+        await nextTick();
+
+        expect(blocking.warn).toHaveBeenCalledWith('t:generic.error-stale-record');
+        expect(stale.isStale.value).toBe(true);
+
+        conflict.value = false;
+        await nextTick();
+
+        expect(blocking.clear).toHaveBeenCalled();
+        expect(stale.isStale.value).toBe(false);
+    });
+
+    it('says it again when "reload latest" failed and the conflict stands', async () => {
+        const blocking = makeBlocking();
+        const stale = useStaleRecord(
+            blocking,
+            () => Promise.reject(new Error('offline')),
+            ref(true)
+        );
+
+        await expect(stale.reloadLatest()).rejects.toThrow('offline');
+
+        expect(blocking.warn).toHaveBeenCalledTimes(1);
+        expect(stale.isStale.value).toBe(true);
     });
 
     it('clear() drops the stale flag without touching the record', () => {

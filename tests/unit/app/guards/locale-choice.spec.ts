@@ -264,6 +264,14 @@ describe('localeChoice', () => {
         });
     });
 
+    it('keeps the hash of a redirected address: a mailed link carries its token there', () => {
+        return localeChoice(routeTo({ params: { locale: 'zz' }, hash: '#token=abc' })).then(
+            (result) => {
+                expect(result).toMatchObject({ hash: '#token=abc' });
+            }
+        );
+    });
+
     it('redirects a supported tag in another casing to its canonical spelling, not to the default', () => {
         i18nState.supportedLanguages = ['en', 'pt-BR'];
         i18nState.defaultLocale = 'en';

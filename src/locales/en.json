@@ -38,7 +38,9 @@
         "filter-deleted-include": "Include deleted",
         "filter-deleted-live": "Not deleted",
         "filter-deleted-only": "Deleted only",
-        "deleted": "Deleted"
+        "deleted": "Deleted",
+        "record-load-failed": "This could not be loaded.",
+        "results-count": "No results | 1 result | {count} results"
     },
     "session-expired": {
         "message": "Your session has expired. Please sign in again."
@@ -106,7 +108,8 @@
         "forbidden": "You do not have permission to do that.",
         "internal-server-error": "Something went wrong on our side. Please try again.",
         "network": "Could not reach the server. Check your connection and try again.",
-        "unknown": "Something went wrong. Please try again."
+        "unknown": "Something went wrong. Please try again.",
+        "unanswered-write": "We got no answer, so we do not know if this was done. Check before you repeat it."
     },
     "static-pages": {
         "related": "Related pages",

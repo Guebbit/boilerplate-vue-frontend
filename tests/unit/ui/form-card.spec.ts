@@ -14,7 +14,7 @@
 import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createRouter, createMemoryHistory } from 'vue-router';
-import type { Ref } from 'vue';
+import { nextTick, type Ref } from 'vue';
 import FormCard from '@/ui/organisms/FormCard.vue';
 import vuetify from '@/ui/vuetify';
 
@@ -116,5 +116,30 @@ describe('FormCard — size, back link and slots', () => {
         const wrapper = mountCard({ submitColor: 'error', submitTest: 'go' });
 
         expect(wrapper.get('[data-test=go]').classes()).toContain('bg-error');
+    });
+});
+
+describe('FormCard — fields locked while a submit travels', () => {
+    it('leaves the fields alone unless the page asks', () => {
+        expect(mountCard({ loading: true }).find('fieldset').exists()).toBe(false);
+    });
+
+    it('hands the focus back to the field the browser took it from', async () => {
+        const wrapper = mount(FormCard, {
+            props: { submitLabel: 'Save', lockFields: true },
+            slots: { default: '<input class="field" name="title" />' },
+            attachTo: document.body,
+            global: { plugins: [vuetify, router] }
+        });
+        const field = wrapper.get<HTMLInputElement>('.field').element;
+        field.focus();
+
+        await wrapper.setProps({ loading: true });
+        // jsdom keeps the focus on a disabled field; a browser drops it to the body.
+        field.blur();
+        await wrapper.setProps({ loading: false });
+        await nextTick();
+
+        expect(document.activeElement).toBe(field);
     });
 });

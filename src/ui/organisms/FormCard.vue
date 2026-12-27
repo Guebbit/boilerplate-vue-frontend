@@ -15,7 +15,7 @@
  * Slots: `before` (above the form), default (the fields), `after-submit` (inside the form, under the
  * button — the blocking error), `footer` (below the form — e.g. the OAuth buttons).
  */
-import { ref } from 'vue';
+import { nextTick, ref, watch } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 
@@ -32,6 +32,7 @@ const SIZE_CLASSES = {
  */
 const {
     loading,
+    lockFields,
     size = 'xl',
     submitColor = 'primary'
 } = defineProps<{
@@ -64,6 +65,11 @@ const {
      * Whether a submit is in flight — the button spins and refuses a second one.
      */
     loading?: boolean;
+    /**
+     * Locks the fields too while a submit is in flight, for a form whose success throws away
+     * whatever is typed after the press.
+     */
+    lockFields?: boolean;
 }>();
 
 /**
@@ -100,6 +106,30 @@ const emit = defineEmits<{ submit: [] }>();
  */
 const formElement = ref<HTMLFormElement>();
 
+/**
+ * The field that had the focus when the lock came down. The browser drops the focus of a disabled
+ * control, so a refused submit hands it back.
+ */
+let focused: HTMLElement | undefined;
+
+watch(
+    () => lockFields && loading,
+    (locked) => {
+        const active = document.activeElement;
+        // This runs before the render that disables the fields, so the focus is still there.
+        if (locked) {
+            focused =
+                active instanceof HTMLElement && formElement.value?.contains(active)
+                    ? active
+                    : undefined;
+            return;
+        }
+        return nextTick(() => {
+            if (document.activeElement === document.body) focused?.focus();
+        });
+    }
+);
+
 defineExpose({ formElement });
 </script>
 
@@ -107,7 +137,10 @@ defineExpose({ formElement });
     <v-card class="narrow-column p-8" :class="SIZE_CLASSES[size]">
         <slot name="before" />
         <form ref="formElement" novalidate @submit.prevent="emit('submit')">
-            <slot />
+            <fieldset v-if="lockFields" :disabled="loading" class="m-0 min-w-0 border-0 p-0">
+                <slot />
+            </fieldset>
+            <slot v-else />
             <v-btn
                 type="submit"
                 :color="submitColor"

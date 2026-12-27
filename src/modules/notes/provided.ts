@@ -23,6 +23,10 @@ export interface ProvidedNote {
     changeStatus: (event: NoteEvent) => Promise<unknown> | undefined;
     /** The event being applied, `undefined` when none. */
     busy: Readonly<Ref<NoteEvent | undefined>>;
+    /** Set where the screen holds words not saved yet: Publish then saves them first. */
+    unsaved?: Readonly<Ref<boolean>>;
+    /** Set where saving first is not possible now: the screen's Save is locked. */
+    locked?: Readonly<Ref<boolean>>;
 }
 
 /**

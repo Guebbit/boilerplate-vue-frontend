@@ -24,6 +24,15 @@ describe('useAxiosUploadProgress — trackUpload', () => {
         });
     });
 
+    it('gives a file two minutes, not the limit meant for JSON', () => {
+        const { trackUpload } = useAxiosUploadProgress();
+        const send = vi.fn((options?: AxiosRequestConfig) => Promise.resolve(options));
+
+        return trackUpload(new File(['x'], 'x.png'), send).then((options) => {
+            expect(options?.timeout).toBe(120_000);
+        });
+    });
+
     it('runs the call with no options at all when nothing was picked, same as an untracked save', () => {
         const { trackUpload } = useAxiosUploadProgress();
         const send = vi.fn((options?: AxiosRequestConfig) => Promise.resolve(options));

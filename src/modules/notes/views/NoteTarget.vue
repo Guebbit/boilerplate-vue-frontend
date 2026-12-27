@@ -20,7 +20,6 @@ import { computed } from 'vue';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
-import { storeToRefs } from 'pinia';
 import { Calendar, Clock, FileText, ImageIcon, NotebookPen } from 'lucide-vue-next';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useSessionStore } from '@/infrastructure/session.ts';
@@ -32,6 +31,7 @@ import NoteStatusActions from '../components/NoteStatusActions.vue';
 import { useDialogStore } from '@/ui/dialog.ts';
 import { singleFlight } from '@/infrastructure/utils/single-flight.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
+import { usePageGone } from '@/infrastructure/utils/use-page-gone.ts';
 import { useMissingRecord } from '@/infrastructure/utils/use-missing-record.ts';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import LazyImage from '@/ui/molecules/LazyImage.vue';
@@ -76,12 +76,7 @@ const { id } = defineProps<{
 /**
  * Store actions.
  */
-const { watchNote, deleteNote } = useNoteStore();
-
-/**
- * The note being displayed.
- */
-const { currentNote } = storeToRefs(useNoteStore());
+const { watchNote, deleteNote, fetchNote } = useNoteStore();
 
 /**
  * The note's translations screen; absent when the build has no such screen.
@@ -102,9 +97,21 @@ const historyTo = useHistoryLink(() => id);
 const onMissingRecord = useMissingRecord();
 
 /**
- * Selects and hydrates the note whenever the route id changes.
+ * The note being displayed, read again whenever the route id changes. Taken by its id, not as the
+ * store's selection, which a read that fails drops.
  */
-watchNote(() => id, { onError: onMissingRecord });
+const { data: currentNote, error: loadError } = watchNote(() => id, { onError: onMissingRecord });
+
+/**
+ * Whether the note never loaded: a later read that fails leaves the one on screen.
+ */
+const loadFailed = computed(() => !currentNote.value && Boolean(loadError.value));
+
+/**
+ * Reads the note again, past the cache. Its failure is not reported here: the watcher of the same
+ * read already does (`onError`).
+ */
+const retryLoad = () => (id ? fetchNote(id, { forced: true }).catch(() => undefined) : undefined);
 
 /**
  * The status buttons' own blocked state and the move itself: they are dedicated controls, so a
@@ -137,11 +144,16 @@ const {
     message: deleteError,
     report: reportDeleteError,
     clear: clearDeleteError
-} = useBlockingError();
+} = useBlockingError(() => t('note-target-page.error-delete'));
+
+/**
+ * Whether the page was left while the delete was still travelling.
+ */
+const pageGone = usePageGone();
 
 /**
  * Deletes this note after an explicit confirmation, then returns to the list: there is nothing
- * left on this page to show.
+ * left on this page to show. A person who has moved on stays where they are.
  */
 const handleDelete = singleFlight(() => {
     if (!id) return;
@@ -156,6 +168,7 @@ const handleDelete = singleFlight(() => {
             return deleteNote(id)
                 .then(() => {
                     addMessage(t('note-target-page.success-delete'));
+                    if (pageGone()) return;
                     // eslint-disable-next-line @typescript-eslint/no-floating-promises -- vue-router reports a failed navigation through router.onError (app/router/index.ts)
                     void router.push(routerLinkI18n({ name: 'NotesList' }));
                 })
@@ -199,7 +212,7 @@ const asideFields = computed<DetailFieldRow[]>(() => [
 
 <template>
     <div id="note-target">
-        <ItemDetailLayout accent="secondary">
+        <ItemDetailLayout accent="secondary" :failed="loadFailed" @retry="retryLoad">
             <template #hero>
                 <ItemDetailHero :title="heroTitle" description="" :eyebrow="id">
                     <template #icon><NotebookPen :size="32" /></template>

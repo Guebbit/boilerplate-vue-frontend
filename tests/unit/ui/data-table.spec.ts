@@ -8,13 +8,13 @@
  * it, is wrong — and that a selectable row is reachable by keyboard — `@click:row` is mouse-only,
  * and the products/orders/users pages select through it.
  */
-import { afterEach, describe, it, expect } from 'vitest';
+import { afterEach, beforeAll, describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { nextRenderTick } from '../../support/unit/mounted-vm';
 import DataTable from '@/ui/organisms/DataTable.vue';
 import type { CoreDataTableHeader } from '@/ui/organisms/data-table-headers.ts';
 import vuetify from '@/ui/vuetify';
-import { i18n } from '@/i18n';
+import { i18n, loadLocale } from '@/i18n';
 
 /** One table row. */
 interface Row {
@@ -235,5 +235,33 @@ describe('DataTable — header options and loading', () => {
 
     it('keeps the header legible while loading: the table is fixed-header', () => {
         expect(mountTable({ loading: true }).find('.v-table--fixed-header').exists()).toBe(true);
+    });
+});
+
+describe('DataTable — the number of results, said aloud', () => {
+    beforeAll(() => loadLocale('en'));
+
+    it.each([
+        [0, 'No results'],
+        [1, '1 result'],
+        [12, '12 results']
+    ])('announces %i as "%s"', (total, said) => {
+        expect(mountTable({ total }).get('[role=status]').text()).toBe(said);
+    });
+
+    it('says nothing while it loads, so an unchanged number is said again after', () => {
+        expect(mountTable({ total: 2, loading: true }).get('[role=status]').text()).toBe('');
+    });
+
+    it('stays silent for a page that gives no total', () => {
+        expect(mountTable().find('[role=status]').exists()).toBe(false);
+    });
+});
+
+describe('DataTable — a caller’s own attributes', () => {
+    it('puts them on the named region, beside the results line', () => {
+        const wrapper = mountTable({ total: 2 }, { class: 'mt-4' });
+
+        expect(wrapper.get('[role=region]').classes()).toContain('mt-4');
     });
 });

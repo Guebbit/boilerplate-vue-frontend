@@ -10,6 +10,8 @@ import { createPinia, setActivePinia } from 'pinia';
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
 import NoteEdit from '../views/NoteEdit.vue';
 import { useNoteStore } from '../store';
+import { computed, ref } from 'vue';
+import { asStub } from '../../../../tests/support/stub.ts';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { collectModuleRoutes } from '@/kernel/registry';
@@ -44,6 +46,13 @@ const NOTE: Note = {
     actions: { publish: false, archive: false, unarchive: false, update: true, delete: true }
 };
 
+/** The watcher's handle, answering the cached record: no read goes out. */
+const watched = (id: string) =>
+    asStub<ReturnType<ReturnType<typeof useNoteStore>['watchNote']>>({
+        data: computed(() => useNoteStore().getNote(id)),
+        error: ref()
+    });
+
 /**
  * Mounts the page for `ex-1`, seeding the store's cache by hand the way an earlier load
  * would have left it, and spying every call the page makes.
@@ -53,7 +62,7 @@ const NOTE: Note = {
 const mountPage = (record: Note = NOTE) => {
     const store = useNoteStore();
     store.addNoteRecord({ ...record });
-    vi.spyOn(store, 'watchNote').mockReturnValue(vi.fn() as never);
+    vi.spyOn(store, 'watchNote').mockReturnValue(watched(NOTE.id));
     const update = vi.spyOn(store, 'updateNote').mockResolvedValue(NOTE);
     const cover = vi
         .spyOn(store, 'setCover')

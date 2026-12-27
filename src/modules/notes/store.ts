@@ -74,6 +74,7 @@ export const useNoteStore = defineStore('note', () => {
         pageCurrent,
         pageSize,
         pageTotal,
+        totalItems,
         pageItemList,
 
         fetchOne: fetchNote,
@@ -195,6 +196,7 @@ export const useNoteStore = defineStore('note', () => {
         pageCurrent,
         pageSize,
         pageTotal,
+        totalItems,
         pageItemList,
 
         fetchNote,

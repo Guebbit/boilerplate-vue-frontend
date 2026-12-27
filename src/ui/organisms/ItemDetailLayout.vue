@@ -5,17 +5,35 @@
  * Sets --detail-accent so ItemDetailField / ItemDetailHero / chips inside
  * pick up the per-entity accent color automatically.
  *
+ * A record that could not be loaded (`failed`) says so, with a retry, in place of the cards: a
+ * page left on "Loading..." tells nobody anything, and an empty form can be filled and saved.
+ *
  * Slots: hero, stats, default (main card), aside, actions.
  */
 import type { ThemeAccent } from '@/ui/types.ts';
 import { useSlots } from 'vue';
+import { useI18n } from 'vue-i18n';
 
 defineProps<{
     /**
      * Theme accent applied as `--detail-accent`. Defaults to `primary`.
      */
     accent?: ThemeAccent;
+    /**
+     * Whether the record could not be loaded and none is held.
+     */
+    failed?: boolean;
 }>();
+
+/**
+ * Emitted by the "Try again" button of the failed state.
+ */
+defineEmits<{ retry: [] }>();
+
+/**
+ * Translation function.
+ */
+const { t } = useI18n();
 
 /**
  * Which optional slots the caller actually provided, so the layout can skip
@@ -35,8 +53,17 @@ const slots = useSlots();
             <slot name="stats" />
         </div>
 
+        <v-alert v-if="failed" type="error" variant="tonal" data-test="item-load-failed">
+            <div class="flex flex-wrap items-center gap-3">
+                <span>{{ t('generic.record-load-failed') }}</span>
+                <v-btn variant="tonal" data-test="item-retry" @click="$emit('retry')">
+                    {{ t('generic.retry') }}
+                </v-btn>
+            </div>
+        </v-alert>
+
         <!-- main card + optional aside -->
-        <div class="grid gap-6" :class="slots.aside && 'lg:grid-cols-detail'">
+        <div v-else class="grid gap-6" :class="slots.aside && 'lg:grid-cols-detail'">
             <div class="min-w-0">
                 <slot />
             </div>

@@ -26,7 +26,7 @@ const { t } = useI18n();
 /**
  * The provided note, the mutation to ask for, and the event it is applying right now.
  */
-const { note, changeStatus, busy } = useProvidedNote();
+const { note, changeStatus, busy, unsaved, locked } = useProvidedNote();
 
 /**
  * Every event a note has, in button order. Which are open is the server's answer, never this
@@ -38,6 +38,12 @@ const EVENTS: readonly NoteEvent[] = ['publish', 'archive', 'unarchive'];
  * The events the server says this caller may apply to the shown note; none while it loads.
  */
 const openEvents = computed(() => EVENTS.filter((event) => note.value?.actions[event]));
+
+/**
+ * Whether this button saves the screen's words before it moves the note. Only Publish does: it is
+ * the one move that puts text online.
+ */
+const savesFirst = (event: NoteEvent) => event === 'publish' && Boolean(unsaved?.value);
 </script>
 
 <template>
@@ -48,11 +54,15 @@ const openEvents = computed(() => EVENTS.filter((event) => note.value?.actions[e
             variant="tonal"
             color="primary"
             :loading="busy === event"
-            :disabled="busy !== undefined && busy !== event"
+            :disabled="(busy !== undefined && busy !== event) || (savesFirst(event) && locked)"
             :data-test="`note-move-${event}`"
             @click="changeStatus(event)"
         >
-            {{ t(`note-status-actions.event-${event}`) }}
+            {{
+                savesFirst(event)
+                    ? t('note-status-actions.save-and-publish')
+                    : t(`note-status-actions.event-${event}`)
+            }}
         </v-btn>
     </div>
 </template>

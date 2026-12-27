@@ -7,10 +7,30 @@
  * panel it blocked instead of joining the toast queue. Lives here rather than in `ui/composables`
  * because it reaches into observability, and `ui` may not — see `eslint.config.ts`'s tier
  * boundary rules. See docs/understand/request-flow.md for which pairing a call site should use.
+ *
+ * A failure that lands after its page is gone has nowhere to show: it becomes a toast, for the
+ * same person only.
+ * @see docs/understand/request-flow-strategies.md#forms-and-late-answers
  */
-import { ref, type Ref } from 'vue';
+import { onScopeDispose, ref, toValue, type MaybeRefOrGetter, type Ref } from 'vue';
+import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useObservabilityStore } from '@/infrastructure/observability/store.ts';
-import { getErrorMessage } from '@/infrastructure/utils/errors.ts';
+import { useSessionStore } from '@/infrastructure/session.ts';
+import { getErrorMessage, isGatewayFailure } from '@/infrastructure/utils/errors.ts';
+import { usePageGone } from '@/infrastructure/utils/use-page-gone.ts';
+
+/**
+ * Whether what a write did is unknown: no answer at all, or a proxy's own 502 or 504. No fixed
+ * sentence about the outcome ("still a draft") can be true then.
+ *
+ * @param error - Unknown rejected value, normally the problem from `onResponseReject`.
+ */
+const outcomeUnknown = (error: unknown): boolean =>
+    typeof error === 'object' &&
+    error !== null &&
+    'status' in error &&
+    (error.status === 0 ||
+        ((error.status === 502 || error.status === 504) && isGatewayFailure(error)));
 
 /**
  * Everything {@link useBlockingError} returns.
@@ -32,8 +52,9 @@ export interface UseBlockingErrorReturn {
      * the same observability half `notifyErrorMessages` performs for a toasted one.
      *
      * @param error - The original thrown value, forwarded untouched to Faro.
+     * @param text - Already-translated copy to show in place of the error's own message.
      */
-    report: (error: unknown) => void;
+    report: (error: unknown, text?: string) => void;
     /**
      * Records an expected absence — a lookup that matched nothing, not a failure — as this
      * workflow's own blocking message. Unlike {@link report}, nothing reaches Faro: there is
@@ -53,9 +74,11 @@ export interface UseBlockingErrorReturn {
  * through `InlineErrorAlert` instead of a toast, because the failure needs to stay next to
  * whatever it stopped rather than fade with the toast queue.
  *
+ * @param failedText - What failed, in words ("The note could not be published."): the toast a
+ *  failure becomes once the page is gone. Absent, the toast repeats the message.
  * @returns See {@link UseBlockingErrorReturn}.
  */
-export const useBlockingError = (): UseBlockingErrorReturn => {
+export const useBlockingError = (failedText?: MaybeRefOrGetter<string>): UseBlockingErrorReturn => {
     /**
      * The message this workflow is currently blocked on.
      */
@@ -66,17 +89,44 @@ export const useBlockingError = (): UseBlockingErrorReturn => {
      */
     const type = ref<'error' | 'warning'>('error');
 
+    /**
+     * Whether the page holding this state is gone.
+     */
+    const pageGone = usePageGone();
+
+    /**
+     * Who was looking when it went. A toast about their write is not for whoever comes next.
+     */
+    let leftBy: string | undefined;
+
+    onScopeDispose(() => {
+        leftBy = useSessionStore().viewer?.id;
+    }, true);
+
+    /**
+     * Toasts a failure nobody can see in place.
+     */
+    const tellIfGone = (text: string) => {
+        // Signed out before leaving: there is nobody to tell.
+        if (pageGone() && leftBy !== undefined && useSessionStore().viewer?.id === leftBy)
+            useNotificationsStore().addMessage(text);
+    };
+
     return {
         message,
         type,
-        report: (error: unknown) => {
+        report: (error: unknown, text?: string) => {
+            const unknown = outcomeUnknown(error);
+            const fixed = unknown ? undefined : text;
             type.value = 'error';
-            message.value = getErrorMessage(error);
+            message.value = fixed ?? getErrorMessage(error);
             useObservabilityStore().captureException(error);
+            tellIfGone(unknown ? message.value : (fixed ?? toValue(failedText) ?? message.value));
         },
         warn: (text: string) => {
             type.value = 'warning';
             message.value = text;
+            tellIfGone(toValue(failedText) ?? text);
         },
         clear: () => {
             message.value = undefined;

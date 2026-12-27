@@ -103,6 +103,14 @@ describe('useLeaveGuard', () => {
         expect(confirm).not.toHaveBeenCalled();
     });
 
+    it('still asks after a save that changed nothing', async () => {
+        guard.markSaved();
+        dirty.value = true;
+
+        await registered.guard?.();
+        expect(confirm).toHaveBeenCalledTimes(1);
+    });
+
     it('asks again once a saved form is clean and then typed in again', async () => {
         dirty.value = true;
         await nextTick();

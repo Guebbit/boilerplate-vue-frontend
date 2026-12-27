@@ -202,3 +202,23 @@ describe('NotePublished', () => {
         });
     });
 });
+
+describe('NotePublished, a read that failed', () => {
+    it('says so and offers another try, not "Loading..." for good', async () => {
+        const failure = Object.assign(
+            new Error('Server error'),
+            aProblem(500, [{ code: 'INTERNAL', message: 'Server error' }])
+        );
+        const { wrapper, fetchPublished } = mountPage(() => Promise.reject(failure));
+        await flushPromises();
+
+        expect(wrapper.get('[data-test=item-load-failed]').text()).toContain('could not be loaded');
+        expect(wrapper.text()).not.toContain('Loading');
+
+        fetchPublished.mockResolvedValue(PUBLISHED);
+        await wrapper.get('[data-test=item-retry]').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.get('[data-test=note-published-body]').text()).toBe('Start with a treat.');
+    });
+});

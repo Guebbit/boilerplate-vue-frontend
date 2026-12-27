@@ -8,8 +8,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
+import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useNoteTransition } from '../composables/use-note-transition.ts';
 import { useNoteStore } from '../store';
+import { useSessionStore } from '@/infrastructure/session.ts';
 import { i18n, loadLocale } from '@/i18n';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import type { Note } from '@types';
@@ -191,5 +193,23 @@ describe('useNoteTransition', () => {
             settle.resolve?.(MOVED);
             return again;
         });
+    });
+});
+
+describe('useNoteTransition, after the page is gone', () => {
+    it('toasts which move failed, since no page is left to show it on', async () => {
+        useSessionStore().setViewer({ id: 'u-1', email: 'a@x.test' });
+        const settle = Promise.withResolvers<Note>();
+        vi.spyOn(useNoteStore(), 'transitionNote').mockReturnValue(settle.promise);
+        const wrapper = mount(Host, { global: { plugins: [i18n] } });
+        const moved = hosted.current!.changeStatus('archive');
+
+        wrapper.unmount();
+        settle.reject(aProblem(500, [{ code: 'INTERNAL', message: 'Server error' }]));
+        await moved;
+
+        expect(useNotificationsStore().history.map(({ message }) => message)).toEqual([
+            'The note could not be archived.'
+        ]);
     });
 });

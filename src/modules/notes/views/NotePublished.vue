@@ -57,16 +57,27 @@ const note = ref<Note>();
 const onMissingRecord = useMissingRecord();
 
 /**
- * Reads the note whenever the route id changes. An answer that lands after the id changed, or the
+ * Whether the last read failed.
+ */
+const loadFailed = ref(false);
+
+/**
+ * Bumped by "Try again": the same id, read once more.
+ */
+const attempt = ref(0);
+
+/**
+ * Reads the note whenever the route id changes, or a retry is asked. An answer that lands after the id changed, or the
  * page went, is for nobody here: it neither fills the page nor opens the Error page.
  *
  * Vue `watch` callback's third argument registers a cleanup that runs before the next run and on unmount.
  * https://vuejs.org/api/reactivity-core.html#watch
  */
 watch(
-    () => id,
-    (current, _previous, onCleanup) => {
+    [() => id, attempt],
+    ([current], _previous, onCleanup) => {
         note.value = undefined;
+        loadFailed.value = false;
         if (!current) return;
         let left = false;
         onCleanup(() => {
@@ -76,7 +87,11 @@ watch(
             .then((found) => {
                 if (!left) note.value = found;
             })
-            .catch((error: unknown) => (left ? undefined : onMissingRecord(error)));
+            .catch((error: unknown) => {
+                if (left) return;
+                loadFailed.value = true;
+                onMissingRecord(error);
+            });
     },
     { immediate: true }
 );
@@ -84,7 +99,7 @@ watch(
 
 <template>
     <div id="note-published-page">
-        <ItemDetailLayout accent="secondary">
+        <ItemDetailLayout accent="secondary" :failed="loadFailed" @retry="attempt++">
             <template #hero>
                 <ItemDetailHero
                     :title="note?.title ?? t('note-published-page.page-title')"
