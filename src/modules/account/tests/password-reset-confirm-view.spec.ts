@@ -164,3 +164,40 @@ describe('PasswordResetConfirm, reset mode', () => {
             });
     });
 });
+
+/** The way on the page offers once the link itself is refused. */
+const forgot = (wrapper: ReturnType<typeof mountPage>['wrapper']) =>
+    wrapper.find('[data-test=password-reset-confirm-forgot]');
+
+describe('PasswordResetConfirm, a dead link', () => {
+    it('offers "Forgot password?" under a 422 that names no field', () => {
+        const { wrapper, confirm } = mountPage('reset');
+        confirm.mockRejectedValue(
+            aProblem(422, [{ code: 'VALIDATION_ERROR', message: 'This link no longer works.' }])
+        );
+
+        expect(forgot(wrapper).exists()).toBe(false);
+        return submit(wrapper).then(() => {
+            expect(forgot(wrapper).text()).toBe('Forgot password?');
+            expect(wrapper.find('[data-test=password-reset-confirm-error]').text()).toContain(
+                'This link no longer works.'
+            );
+        });
+    });
+
+    it.each([
+        ['a server fault', aProblem(500, [{ code: 'INTERNAL', message: 'Something went wrong' }])],
+        [
+            'a 422 that names a field',
+            aProblem(422, [{ code: 'VALIDATION_ERROR', message: 'Too common', field: 'password' }])
+        ]
+    ])('offers no such link after %s', (_name, problem) => {
+        const { wrapper, confirm } = mountPage('reset');
+        confirm.mockRejectedValue(problem);
+
+        return submit(wrapper).then(() => {
+            expect(confirm).toHaveBeenCalledOnce();
+            expect(forgot(wrapper).exists()).toBe(false);
+        });
+    });
+});

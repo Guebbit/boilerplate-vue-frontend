@@ -17,6 +17,9 @@ export default {
  * submit, and works unauthenticated same as this page itself. Not on `LinkTokenConfirmCard`: a
  * multi-field form with a cross-field rule and server field errors.
  *
+ * A link that is dead (used, too old, replaced) is a 422 naming no field: trying again never works,
+ * so the form then offers "Forgot password?" for a new one.
+ *
  * Two modes, one token and one endpoint. `setup` (the `account-setup` route, from the mail staff
  * trigger when they create an account) always shows the unticked Terms box. `reset` shows it only
  * once the API answers 422 naming `termsAccepted`: an account that never accepted (staff created
@@ -27,7 +30,7 @@ import FormCard from '@/ui/organisms/FormCard.vue';
 import { computed, ref, watch } from 'vue';
 import { z } from 'zod';
 import { useI18n } from 'vue-i18n';
-import { useRoute, useRouter } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { useNotificationsStore, useStructureFormValidation } from '@guebbit/vue-toolkit';
 import { useAccountAuthStore } from '../stores/auth.ts';
 import PasswordStrengthMeter from '../components/PasswordStrengthMeter.vue';
@@ -36,6 +39,7 @@ import { usersPasswordSchema } from '@/modules/users';
 import { resetPasswordConfirmSchema } from '../schemas.ts';
 import { usePasswordBreachCheck } from '../composables/use-password-breach-check.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
+import { isAnswered } from '@/infrastructure/utils/errors.ts';
 import { readLinkToken, useLinkTokenCleanup } from '@/infrastructure/utils/use-link-token.ts';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
@@ -93,15 +97,20 @@ const termsRequired = ref(false);
 const showTerms = computed(() => mode === 'setup' || termsRequired.value);
 
 /**
- * Whether a rejection is the 422 that names `termsAccepted`.
+ * The form fields a rejection names.
  *
  * @param error - the rejected value, as caught
  */
-const namesTerms = (error: unknown): boolean =>
+const namedFields = (error: unknown): string[] =>
     // A single `as`: the rejection is the API's problem body, which only narrows by shape here.
-    ((error as { errors?: { field?: string }[] } | null)?.errors ?? []).some(
-        ({ field }) => field === 'termsAccepted'
+    ((error as { errors?: { field?: string }[] } | null)?.errors ?? []).flatMap(
+        ({ field }) => field ?? []
     );
+
+/**
+ * Whether the last refusal was of the link itself: a 422 naming no field.
+ */
+const linkIsDead = ref(false);
 
 /**
  * Reference to the mounted `FormCard`, read for its `<form>` element.
@@ -189,6 +198,7 @@ const {
  */
 const submitForm = () => {
     clearConfirmError();
+    linkIsDead.value = false;
     return handleSubmit(() =>
         confirmPasswordReset(
             form.value.token!,
@@ -207,7 +217,9 @@ const submitForm = () => {
              */
             .then(() => undefined)
     ).catch((error) => {
-        if (namesTerms(error)) termsRequired.value = true;
+        if (namedFields(error).includes('termsAccepted')) termsRequired.value = true;
+        linkIsDead.value =
+            isAnswered(error) && error.status === 422 && namedFields(error).length === 0;
         applyServerErrors(error, { onUnmapped: () => reportConfirmError(error) });
     });
 };
@@ -275,6 +287,15 @@ const submitForm = () => {
                     class="mt-4"
                     data-test="password-reset-confirm-error"
                 />
+                <div v-if="linkIsDead" class="mt-2 flex justify-center">
+                    <RouterLink
+                        :to="routerLinkI18n({ name: 'PasswordResetRequest' })"
+                        class="inline-flex min-h-11 items-center text-sm text-link underline sm:min-h-0"
+                        data-test="password-reset-confirm-forgot"
+                    >
+                        {{ t('login-page.link-password-reset') }}
+                    </RouterLink>
+                </div>
             </template>
         </FormCard>
     </div>
