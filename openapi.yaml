@@ -9365,6 +9365,8 @@ components:
             - "null"
           maxLength: 2048
           minLength: 1
+          format: uri
+          pattern: (?:^https?://)
         analyticsConsent:
           type: boolean
     ReplaceAccountRequestMultipart:
@@ -9394,6 +9396,8 @@ components:
           type: string
           maxLength: 2048
           minLength: 1
+          format: uri
+          pattern: (?:^https?://)
         analyticsConsent:
           type: boolean
     AccountDeletion:
@@ -9437,6 +9441,8 @@ components:
             - "null"
           maxLength: 2048
           minLength: 1
+          format: uri
+          pattern: (?:^https?://)
         analyticsConsent:
           type: boolean
     UpdateAccountRequestMultipart:
@@ -9463,6 +9469,8 @@ components:
           type: string
           maxLength: 2048
           minLength: 1
+          format: uri
+          pattern: (?:^https?://)
         analyticsConsent:
           type: boolean
     RequestEmailChangeRequest:
@@ -12269,6 +12277,8 @@ components:
             - "null"
           maxLength: 2048
           minLength: 1
+          format: uri
+          pattern: (?:^https?://)
     ReplaceUserByIdRequestMultipart:
       type: object
       additionalProperties: false
@@ -12295,6 +12305,8 @@ components:
           type: string
           maxLength: 2048
           minLength: 1
+          format: uri
+          pattern: (?:^https?://)
     UpdateUserByIdRequest:
       type: object
       additionalProperties: false
@@ -12321,6 +12333,8 @@ components:
             - "null"
           maxLength: 2048
           minLength: 1
+          format: uri
+          pattern: (?:^https?://)
     UpdateUserByIdRequestMultipart:
       type: object
       additionalProperties: false
@@ -12345,6 +12359,8 @@ components:
           type: string
           maxLength: 2048
           minLength: 1
+          format: uri
+          pattern: (?:^https?://)
     AssignUserRoleRequest:
       type: object
       additionalProperties: false

@@ -52,6 +52,19 @@ describe('users schema messages', () => {
         });
     });
 
+    it('does the same for a website that is not an http(s) address', () => {
+        const value = { email: 'ada@example.com', username: 'ada', website: 'pia.com' };
+        expect(messagesOf(usersSchema, value)).toEqual([
+            enMessages['users-form']['website-invalid']
+        ]);
+
+        return setLocale('it').then(() => {
+            expect(messagesOf(usersSchema, value)).toEqual([
+                itMessages['users-form']['website-invalid']
+            ]);
+        });
+    });
+
     it('does the same for the password length bounds', () =>
         setLocale('it').then(() => {
             expect(messagesOf(usersPasswordSchema, 'short')).toEqual(

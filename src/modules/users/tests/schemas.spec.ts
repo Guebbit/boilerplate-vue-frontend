@@ -97,6 +97,20 @@ describe('usersSchema', () => {
         expect(usersSchema.safeParse({ ...validUser, phone: undefined }).success).toBe(true);
     });
 
+    it.each(['pia', 'pia.com', 'javascript:alert(1)', 'ftp://example.com'])(
+        'rejects %o as a website',
+        (website) => {
+            expect(usersSchema.safeParse({ ...validUser, website }).success).toBe(false);
+        }
+    );
+
+    it.each(['', undefined, 'http://example.com', 'https://example.com'])(
+        'accepts %o as a website',
+        (website) => {
+            expect(usersSchema.safeParse({ ...validUser, website }).success).toBe(true);
+        }
+    );
+
     it.each(['email', 'username'] as const)('requires %s', (field) => {
         const { [field]: _removed, ...withoutField } = validUser;
 

@@ -208,6 +208,21 @@ describe('UserEdit', () => {
             });
     });
 
+    it('tells a website that is not an http(s) address under the field, and sends nothing', () => {
+        const wrapper = mountPage();
+
+        return flushPromises()
+            .then(() => wrapper.get('[data-test=user-edit-website] input').setValue('pia.com'))
+            .then(() => wrapper.get('form').trigger('submit'))
+            .then(flushPromises)
+            .then(() => {
+                expect(wrapper.get('[data-test=user-edit-website]').text()).toContain(
+                    'Enter a valid URL'
+                );
+                expect(lastPatchBody()).toBeUndefined();
+            });
+    });
+
     it('sends null for a locale the admin cleared', () => {
         loadedUser = USER_WITH_CONTACT;
         const wrapper = mountPage();

@@ -174,7 +174,7 @@ describe('AC20 · The link in my mail went stale', () => {
         });
         cy.get('[data-test=verify-email-confirm-error]').should(
             'contain.text',
-            `${DEAD_LINK} Sign in: if it still needs confirming, you can ask for a new link there.`
+            `${DEAD_LINK} Sign in: if it still needs confirming, you can ask for a new link there. If signing in is refused, use the newest mail asking you to confirm the address or "Forgot password?", or contact us.`
         );
 
         cy.step('a fresh verify mail works');

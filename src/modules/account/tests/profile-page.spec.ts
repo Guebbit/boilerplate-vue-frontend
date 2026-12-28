@@ -554,6 +554,23 @@ describe('clearing the phone and website', () => {
     });
 });
 
+describe('a website that is not an http(s) address', () => {
+    it('is told under the field, and nothing is sent', () => {
+        const wrapper = mountProfile();
+
+        return flushPromises()
+            .then(() => wrapper.get('input[type=url]').setValue('pia.com'))
+            .then(() => wrapper.get('form').trigger('submit'))
+            .then(flushPromises)
+            .then(() => {
+                expect(wrapper.get('[data-test=profile-website]').text()).toContain(
+                    'Enter a valid URL'
+                );
+                expect(lastAccountPatch()).toBeUndefined();
+            });
+    });
+});
+
 describe('the leave guard', () => {
     it('reads clean after the load, dirty after an edit, and clean again after a save', () => {
         const wrapper = mountProfile();

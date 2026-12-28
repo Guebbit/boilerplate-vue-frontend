@@ -10,7 +10,8 @@ import {
     createUserBodyUsernameMax,
     signupBodyUsernameMin,
     signupBodyPasswordMin,
-    signupBodyPasswordMax
+    signupBodyPasswordMax,
+    updateAccountBodyWebsiteRegExp
 } from '@api/schemas';
 
 /**
@@ -39,6 +40,19 @@ export const usersPasswordSchema = z
     .max(signupBodyPasswordMax, { error: () => translate('users-form.password-max') });
 
 /**
+ * Validation schema for a website: http or https, as the contract's request bodies demand, or `''`,
+ * a cleared field. One `refine` over a string: a union would answer in Zod's own English.
+ */
+const usersWebsiteSchema = z
+    .string()
+    .refine(
+        (value) =>
+            value === '' ||
+            (z.url().safeParse(value).success && updateAccountBodyWebsiteRegExp.test(value)),
+        { error: () => translate('users-form.website-invalid') }
+    );
+
+/**
  * Validation schema of a whole user form: email and username required, everything else
  * optional/nullable.
  */
@@ -49,7 +63,7 @@ export const usersSchema = z.object({
     // `null` clears the image; `''` is not a valid value the contract accepts (`minLength: 1`).
     imageUrl: z.string().min(1).nullish(),
     phone: z.string().optional(),
-    website: z.string().optional(),
+    website: usersWebsiteSchema.optional(),
     role: z.string().nullish(),
     active: z.boolean().nullish(),
     createdAt: z.string().nullish(),

@@ -53,6 +53,7 @@
         "username-min": "Il nome utente deve essere lungo almeno 3 caratteri",
         "username-too-long": "Il nome utente è troppo lungo",
         "email-too-long": "L'indirizzo email è troppo lungo",
+        "website-invalid": "Inserisci un URL valido",
         "password-required": "La password è obbligatoria",
         "password-min": "La password deve essere lunga almeno 8 caratteri",
         "password-max": "La password deve essere lunga al massimo 128 caratteri",

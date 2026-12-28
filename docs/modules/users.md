@@ -81,7 +81,8 @@ Beside the identity fields, the detail page shows the account's state for whoeve
 the full record has landed, so a verified account never flashes it), the language, the erasure date of an
 account scheduled for deletion, the date two-factor was switched on, the terms version and date accepted, and
 the statistics consent as an answer with its date (a refusal is dated too). A tile appears only when its value
-exists. Phone and website stay in the edit form, and an email change waiting for confirmation is never sent to
+exists. Phone and website stay in the edit form (the website must start with `http://` or `https://`, checked
+in the form and by the server; the phone has no format), and an email change waiting for confirmation is never sent to
 staff. On this page and on Edit, the status of a deleted account reads "Deleted", or "Deleted · Disabled" when
 the account is disabled too. In the list such an account has the mark "Deleted", and "Disabled" beside it
 when it is disabled too.
