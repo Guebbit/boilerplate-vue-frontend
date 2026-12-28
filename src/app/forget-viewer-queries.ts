@@ -25,7 +25,7 @@ import { canAccess } from '@/kernel/route-access.ts';
  * with nothing, so it is left to finish.
  *
  * Keyed on the toolkit's key layout (`[resource, 'any', …]`): a keyed write
- * has a `gcTime` above 0, so `gcTime` alone would miss it.
+ * may have a `gcTime` above 0, so `gcTime` alone would miss it.
  *
  * @param query - A query of the shared cache.
  */

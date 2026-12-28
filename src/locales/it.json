@@ -16,6 +16,7 @@
         "no-data": "Nessun dato disponibile",
         "load-failed": "Impossibile caricare questa lista. Riprova.",
         "cancel": "Annulla",
+        "close": "Chiudi",
         "confirm": "Conferma",
         "error-stale-record": "Qualcun altro ha modificato questo elemento mentre lo stavi modificando. Ricarica per vedere la sua versione: le modifiche non salvate andranno perse.",
         "error-save-again": "Questo elemento è cambiato da quando l'hai aperto e il tuo ultimo salvataggio potrebbe non essere avvenuto. Quello che hai scritto è ancora qui: riprova, oppure ricarica l'ultima versione.",

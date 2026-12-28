@@ -16,6 +16,7 @@
         "no-data": "No data available",
         "load-failed": "Couldn't load this list. Try again.",
         "cancel": "Cancel",
+        "close": "Close",
         "confirm": "Confirm",
         "error-stale-record": "Someone else changed this while you were editing. Reload to see their version — your unsaved changes will be replaced.",
         "error-save-again": "This changed since you opened it, and your last save may not have been stored. What you typed is still here: try again, or reload the latest version.",
