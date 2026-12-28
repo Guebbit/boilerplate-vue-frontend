@@ -429,3 +429,27 @@ describe('UsersList — asking the server every time', () => {
         expect(searchUsers).toHaveBeenCalledTimes(before + 1);
     });
 });
+
+/** The one row's own words: the filters above the table hold the same ones. */
+const rowText = (wrapper: Awaited<ReturnType<typeof mountWithRows>>) =>
+    wrapper.get('tbody tr').text();
+
+describe('UsersList — the status of a deleted account', () => {
+    it('shows a deleted account as Deleted, not Enabled', async () => {
+        const wrapper = await mountWithRows([
+            aUser({ active: true, deletedAt: '2026-10-01T00:00:00.000Z' })
+        ]);
+
+        expect(rowText(wrapper)).toContain('Deleted');
+        expect(rowText(wrapper)).not.toContain('Enabled');
+    });
+
+    it('keeps Disabled beside Deleted on a deleted account that is disabled too', async () => {
+        const wrapper = await mountWithRows([
+            aUser({ active: false, deletedAt: '2026-10-01T00:00:00.000Z' })
+        ]);
+
+        expect(rowText(wrapper)).toContain('Disabled');
+        expect(rowText(wrapper)).toContain('Deleted');
+    });
+});

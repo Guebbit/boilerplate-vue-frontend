@@ -267,7 +267,7 @@ describe('an import that was answered', () => {
     it('is not locked by the reads that follow it', () =>
         open('entries').then(({ wrapper, store }) => {
             vi.spyOn(store, 'importEntries').mockResolvedValue(undefined);
-            vi.spyOn(store, 'refreshDictionaryTag').mockReturnValue(
+            vi.spyOn(store, 'fetchLanguage').mockReturnValue(
                 Promise.withResolvers<undefined>().promise
             );
             const reopen = () => wrapper.get('[data-test=entries-import-open]').trigger('click');

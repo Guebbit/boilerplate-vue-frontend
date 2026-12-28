@@ -455,7 +455,12 @@ const handleHardDelete = (userId: string, username: string) =>
             </template>
 
             <template #[`item.active`]="{ item }">
-                <v-chip size="small" variant="tonal" :color="item.active ? 'success' : 'error'">
+                <v-chip
+                    v-if="!item.deletedAt || !item.active"
+                    size="small"
+                    variant="tonal"
+                    :color="item.active ? 'success' : 'error'"
+                >
                     {{ item.active ? t('generic.enabled') : t('generic.disabled') }}
                 </v-chip>
                 <RowDeletedChip v-if="item.deletedAt" />

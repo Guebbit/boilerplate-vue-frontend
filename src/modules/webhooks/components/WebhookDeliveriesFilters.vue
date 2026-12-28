@@ -71,8 +71,8 @@ const emit = defineEmits<{
      */
     replay: [id: string];
     /**
-     * The visitor asked to read the same page again, past the one-hour cache. The parent owns
-     * the read, so it keeps the filters and page it already holds.
+     * The visitor asked to read the same page again. The parent owns the read, so it keeps the
+     * filters and page it already holds.
      */
     refresh: [];
 }>();

@@ -1,8 +1,8 @@
 /**
  * @module
- * The delivery log's Refresh reads the same page again past the cache. The store serves a list
- * from cache for an hour, so a plain second `search()` would never reach the API: only the forced
- * read shows a delivery that arrived after the first one.
+ * The delivery log's reads. Its rows change by themselves (retries), so every search asks the
+ * server: an unchanged Search, a page already seen and a reopened log. Refresh reads the same
+ * filters and page again.
  *
  * `listWebhookDeliveries` is the one mocked client call, so the real store, search and page run
  * together and the requests that go out are what is asserted.
@@ -83,6 +83,66 @@ describe('WebhookDeliveries — Refresh', () => {
         expect(listWebhookDeliveries).toHaveBeenLastCalledWith(
             expect.objectContaining({ status: 'pending', page: 1 })
         );
+    });
+});
+
+/** Mounts the log and waits for its first read. */
+const openLog = async () => {
+    const wrapper = mount(WebhookDeliveries, { global: { plugins: [router, vuetify, i18n] } });
+    await flushPromises();
+    return wrapper;
+};
+
+describe('WebhookDeliveries — asking the server every time', () => {
+    beforeEach(() => {
+        queryClient.clear();
+    });
+
+    it('asks again for a Search that changed nothing', async () => {
+        const wrapper = await openLog();
+        const before = vi.mocked(listWebhookDeliveries).mock.calls.length;
+
+        await wrapper.get('form').trigger('submit');
+        await flushPromises();
+
+        expect(listWebhookDeliveries).toHaveBeenCalledTimes(before + 1);
+    });
+
+    it('asks again for a page already seen', async () => {
+        vi.mocked(listWebhookDeliveries).mockResolvedValue(
+            contractBody<Awaited<ReturnType<typeof listWebhookDeliveries>>>(
+                schemas.ListWebhookDeliveriesResponse,
+                { items: [], meta: { page: 1, pageSize: 10, totalItems: 20, totalPages: 2 } }
+            )
+        );
+        const wrapper = await openLog();
+        const search = (page: number) => {
+            emitOn(wrapper.findComponent(WebhookDeliveriesFilters), 'search', {
+                status: 'pending',
+                page
+            });
+            return flushPromises();
+        };
+        await search(2);
+        await search(1);
+        const before = vi.mocked(listWebhookDeliveries).mock.calls.length;
+
+        await search(2);
+
+        expect(listWebhookDeliveries).toHaveBeenCalledTimes(before + 1);
+        expect(listWebhookDeliveries).toHaveBeenLastCalledWith(
+            expect.objectContaining({ page: 2 })
+        );
+    });
+
+    it('asks again when the log is opened again', async () => {
+        const first = await openLog();
+        first.unmount();
+        const before = vi.mocked(listWebhookDeliveries).mock.calls.length;
+
+        await openLog();
+
+        expect(listWebhookDeliveries).toHaveBeenCalledTimes(before + 1);
     });
 });
 

@@ -73,7 +73,7 @@ The trap worth carrying over from the server: a language existing in the databas
 the API can answer in it. `GET /locales` reports scopes per language rather than a bare list of tags,
 so _may I request this language_ and _may I download a dictionary for it_ stay two questions.
 
-**A stale save says so.** A language's record, its entries and a translation set
+**A stale save says so.** A language's record and a translation set
 are versioned writes: when someone saved first, the server answers `412`, the screen shows a warning
 (not an error) and offers "reload latest" instead of resending (`useStaleRecord`, see
 [Request Flow](../understand/request-flow-strategies.md#conditional-writes)).

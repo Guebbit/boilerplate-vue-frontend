@@ -83,7 +83,8 @@ account scheduled for deletion, the date two-factor was switched on, the terms v
 the statistics consent as an answer with its date (a refusal is dated too). A tile appears only when its value
 exists. Phone and website stay in the edit form, and an email change waiting for confirmation is never sent to
 staff. On this page and on Edit, the status of a deleted account reads "Deleted", or "Deleted · Disabled" when
-the account is disabled too.
+the account is disabled too. In the list such an account has the mark "Deleted", and "Disabled" beside it
+when it is disabled too.
 
 Beside the History button, "Personal tokens" opens [`personal-tokens`](./personal-tokens.md)' staff list filtered on
 the account (`?owner=<id>`), for a viewer who holds `readAll:PersonalToken`. It reaches the route by name, so the

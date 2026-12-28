@@ -41,8 +41,8 @@ row's `subjectId` (the record the event is ordered by, so the order for an order
 shipment event) opened on the page the owning module declared in `eventTargets`, the same table the
 notification bell reads. The link is left out when the row has no `subjectId` (an old row, or a caller
 who may not read the event), the family declares no page (`user.erased`), or the page's own access rule
-refuses the visitor. A list is served from cache for an hour, so the log has a Refresh
-button: it reads the same filters and page again, past the cache.
+refuses the visitor. The log asks the server at every opening, Search, filter and page turn,
+because its rows change by themselves; its Refresh button reads the same filters and page again.
 
 **The detail and edit pages read their own record.** `store.ts`'s `watchSubscription` is the
 toolkit's `watchOne` over `GET /webhooks/subscriptions/{id}`, so an id past the list's first

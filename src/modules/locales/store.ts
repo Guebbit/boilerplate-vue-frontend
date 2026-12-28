@@ -117,33 +117,6 @@ const listEntriesOf = (
 ) => (app ? listAppLocaleEntries(tag, app, query) : listLocaleEntries(tag, query));
 
 /**
- * Re-reads the smallest page of the all-apps list, to hold that list's current `ETag`: the
- * tag an import's `If-Match` carries. Runs after an import (the page's own list may be one
- * app's, whose tag is another key), after an entry write, and on "reload latest".
- *
- * @param tag - Which language.
- * @returns A promise resolving once the tag is held.
- */
-const refreshDictionaryTag = (tag: string): Promise<void> =>
-    listLocaleEntries(tag, { page: 1, pageSize: 1 }).then(() => undefined);
-
-/**
- * Holds the dictionary's new tag after an entry write, then answers with the write's own result.
- *
- * A failed refresh still resolves: the write landed, and a stale tag only costs a 412 that
- * "Reload latest" fixes, whereas a rejection would make a retry of the write collide (409).
- *
- * @param tag - Which language.
- * @param result - What the write answered.
- * @returns A promise resolving with `result`, whatever the refresh did.
- */
-const resolveAfterTagRefresh = <T>(tag: string, result: T): Promise<T> =>
-    refreshDictionaryTag(tag).then(
-        () => result,
-        () => result
-    );
-
-/**
  * The translation admin surface: languages on one side, one language's entries on the other.
  *
  * Two halves rather than one CRUD resource: a language has no search and no paging, while its
@@ -280,13 +253,37 @@ export const useLocalesStore = defineStore('locales', () => {
     };
 
     /**
-     * Reads a language past the cache and folds it into the list, for a write refused although it
-     * may be done.
+     * Reads a language past the cache and folds it into the list: for a write refused although it
+     * may be done, and after an entry write, which moved the language's count and revision.
      *
      * @param tag - Which language.
      * @returns A promise resolving with the language.
      */
     const readAgain = (tag: string) => getLocale(tag).then((language) => upsertLanguage(language));
+
+    /**
+     * Reads a language again after its words changed.
+     *
+     * @param tag - Which language.
+     * @returns A promise resolving once the list holds the language as it is now.
+     */
+    const refreshLanguage = (tag: string): Promise<void> => readAgain(tag).then(() => undefined);
+
+    /**
+     * Reads the language after an entry write, then answers with the write's own result.
+     *
+     * A failed read still resolves: the write landed, and a rejection would make a retry of it
+     * collide (409).
+     *
+     * @param tag - Which language.
+     * @param result - What the write answered.
+     * @returns A promise resolving with `result`, whatever the read did.
+     */
+    const resolveAfterRefresh = <T>(tag: string, result: T): Promise<T> =>
+        refreshLanguage(tag).then(
+            () => result,
+            () => result
+        );
 
     /**
      * Loads the language manifest.
@@ -442,11 +439,8 @@ export const useLocalesStore = defineStore('locales', () => {
                 /** The new row's page position is the server's call, so cached pages are stale. */
                 // eslint-disable-next-line @typescript-eslint/no-floating-promises -- invalidateQueries resolves even when a refetch fails (no throwOnError)
                 void invalidateEntrySearches();
-                /**
-                 * The write bumped the dictionary revision; hold the new tag so a later import's
-                 * `If-Match` is not stale against our own write.
-                 */
-                return resolveAfterTagRefresh(tag, response);
+                // The write moved the language's count and revision: it is read again.
+                return resolveAfterRefresh(tag, response);
             })
         );
 
@@ -463,8 +457,8 @@ export const useLocalesStore = defineStore('locales', () => {
         fetchAny(() =>
             replaceLocaleEntry(tag, app, entryId, { value }).then((response) => {
                 addRecord(response);
-                // Same reason as `addEntry`: our own write moved the dictionary revision.
-                return resolveAfterTagRefresh(tag, response);
+                // Same reason as `addEntry`: our own write moved the language's revision.
+                return resolveAfterRefresh(tag, response);
             })
         );
 
@@ -484,8 +478,8 @@ export const useLocalesStore = defineStore('locales', () => {
                 ),
             entryId
         ).then((result) =>
-            // Same reason as `addEntry`: our own write moved the dictionary revision.
-            resolveAfterTagRefresh(tag, result)
+            // Same reason as `addEntry`: our own write moved the language's count and revision.
+            resolveAfterRefresh(tag, result)
         );
 
     /**
@@ -640,7 +634,7 @@ export const useLocalesStore = defineStore('locales', () => {
         editEntry,
         removeEntry,
         importEntries,
-        refreshDictionaryTag,
+        refreshLanguage,
         fetchAllEntries,
         fetchApiDictionary,
         fetchBundledDictionary

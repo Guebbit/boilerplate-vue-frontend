@@ -99,8 +99,6 @@ beforeEach(() => {
         },
         // Bodyless per the real contract — no `data` at all — unlike the write endpoints above.
         'DELETE /locales/es': undefined,
-        // The smallest all-apps page an entry write re-reads to hold the dictionary's new tag.
-        'GET /locales/es/entries': { items: [], meta: { totalItems: 0, totalPages: 0 } },
         'POST /locales/es/apps/demo-fe/entries': ENTRY,
         'PATCH /locales/es/apps/demo-be/entries': {
             created: 0,
@@ -203,8 +201,10 @@ describe('entry writes', () => {
                 expect(entry).toEqual(ENTRY);
                 expect(requestedUrls()).toEqual([
                     'POST /locales/es/apps/demo-fe/entries',
-                    'GET /locales/es/entries'
+                    'GET /locales/es'
                 ]);
+                // The language that read answered: its count and revision moved with the write.
+                expect(store.capabilities).toEqual([LANGUAGE]);
             });
     });
 
@@ -299,7 +299,7 @@ describe('importEntries and If-Match', () => {
     it('still resolves with the entry when the refresh read answers 500', () => {
         vi.mocked(orvalMutator).mockImplementation((config: { url?: string; method?: string }) => {
             const key = `${config.method?.toUpperCase()} ${config.url}`;
-            return key === 'GET /locales/es/entries'
+            return key === 'GET /locales/es'
                 ? Promise.reject(new Error('500'))
                 : Promise.resolve(
                       parseOrvalFixture(config.method, config.url, responses[key]) as never
@@ -325,7 +325,7 @@ describe('importEntries and If-Match', () => {
                       parseOrvalFixture(
                           config.method,
                           config.url,
-                          responses['GET /locales/es/entries']
+                          responses['GET /locales/es']
                       ) as never
                   )
         );

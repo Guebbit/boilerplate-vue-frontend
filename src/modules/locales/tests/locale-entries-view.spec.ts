@@ -1,9 +1,10 @@
 /**
  * @module
  * The entries screen: a failed read (with no rows of this search it says the load failed and
- * offers Retry instead of "no entries yet"; the rows of the last search are not shown), and its
+ * offers Retry instead of "no entries yet"; the rows of the last search are not shown), its
  * inline value saves (one write per row at a time, a draft only while it differs from what is
- * stored, nothing left behind by a delete or a replace import).
+ * stored, nothing left behind by a delete or a replace import), and the language's count and
+ * revision above the words, which follow each write.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
@@ -15,11 +16,14 @@ import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
 import { asStub } from '../../../../tests/support/stub.ts';
 import {
+    createLocaleEntry,
     deleteLocaleEntry,
+    getLocale,
     listLocaleEntries,
     replaceLocaleEntries,
     replaceLocaleEntry
 } from '@api';
+import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 import { refreshRunningLocale } from '@/infrastructure/locale-overrides.ts';
 import { downloadBlob } from '@guebbit/js-toolkit';
 import LocaleEntries from '../views/LocaleEntries.vue';
@@ -92,6 +96,7 @@ vi.mock('@guebbit/js-toolkit', async (importOriginal) => ({
 vi.mock('@api', async (importOriginal) => ({
     ...(await importOriginal<Record<string, unknown>>()),
     listLocaleEntries: vi.fn(),
+    createLocaleEntry: vi.fn(),
     replaceLocaleEntry: vi.fn(),
     deleteLocaleEntry: vi.fn(() => Promise.resolve()),
     replaceLocaleEntries: vi.fn(),
@@ -658,5 +663,130 @@ describe('LocaleEntries — asking the server every time', () => {
 
         expect(listLocaleEntries).toHaveBeenCalledTimes(before + 1);
         expect(shown(wrapper, 0)).toBe('Scritto a meta');
+    });
+});
+
+/** The line above the words; the page has other `status` regions. */
+const metaLine = (wrapper: Awaited<ReturnType<typeof openEntries>>) =>
+    wrapper
+        .findAll('[role=status]')
+        .map((region) => region.text())
+        .find((text) => text.includes('revision'));
+
+/** The writes of the page that move the language's count or revision, each as the viewer makes it. */
+const WRITES = {
+    add: {
+        lands: () =>
+            vi
+                .mocked(createLocaleEntry)
+                .mockResolvedValueOnce(rowOf('entry-9', 'demo-fe', 'generic.new', 'Nuovo')),
+        fails: (error: unknown) => vi.mocked(createLocaleEntry).mockRejectedValueOnce(error),
+        make: (wrapper: Awaited<ReturnType<typeof openEntries>>) => {
+            (wrapper.getComponent({ name: 'EntryFormDialog' }) as VueWrapper).vm.$emit('save', {
+                app: 'demo-fe',
+                key: 'generic.new',
+                value: 'Nuovo'
+            });
+            return flushPromises();
+        }
+    },
+    delete: {
+        lands: () => vi.mocked(deleteLocaleEntry).mockResolvedValueOnce(undefined),
+        fails: (error: unknown) => vi.mocked(deleteLocaleEntry).mockRejectedValueOnce(error),
+        make: (wrapper: Awaited<ReturnType<typeof openEntries>>) =>
+            wrapper.get('[data-test=entry-delete]').trigger('click').then(flushPromises)
+    },
+    edit: {
+        lands: () => vi.mocked(replaceLocaleEntry).mockResolvedValueOnce(savedAs('Nuovo')),
+        fails: (error: unknown) => vi.mocked(replaceLocaleEntry).mockRejectedValueOnce(error),
+        make: (wrapper: Awaited<ReturnType<typeof openEntries>>) => typeInto(wrapper, 'Nuovo')
+    },
+    import: {
+        fails: (error: unknown) => vi.mocked(replaceLocaleEntries).mockRejectedValueOnce(error),
+        make: (wrapper: Awaited<ReturnType<typeof openEntries>>) => {
+            (wrapper.getComponent({ name: 'EntriesImportDialog' }) as VueWrapper).vm.$emit(
+                'import',
+                {
+                    mode: 'replace',
+                    app: 'demo-fe',
+                    entries: [{ key: 'generic.key-0', value: 'Zero' }]
+                }
+            );
+            return flushPromises();
+        }
+    }
+};
+
+/** Opens the page on one row, then has the server hold one more word at the next revision. */
+const openBeforeAWrite = async () => {
+    vi.mocked(listLocaleEntries).mockImplementation(() => pageOf(1));
+    const wrapper = await openEntries();
+    const language = await getLocale('it');
+    vi.mocked(getLocale).mockResolvedValueOnce({ ...language, entryCount: 1, revision: 2 });
+    return wrapper;
+};
+
+describe('LocaleEntries — the line above the words', () => {
+    it.each(['add', 'delete', 'edit'] as const)('follows a good %s', async (name) => {
+        const { lands, make } = WRITES[name];
+        lands();
+        const wrapper = await openBeforeAWrite();
+        expect(metaLine(wrapper)).toContain('revision 1');
+
+        await make(wrapper);
+
+        expect(metaLine(wrapper)).toContain('revision 2');
+    });
+
+    it.each(['add', 'delete', 'edit', 'import'] as const)(
+        'follows the %s whose answer was lost',
+        async (name) => {
+            const { fails, make } = WRITES[name];
+            fails(aProblem(0, []));
+            const wrapper = await openBeforeAWrite();
+
+            await make(wrapper);
+
+            expect(metaLine(wrapper)).toContain('revision 2');
+        }
+    );
+
+    it.each([502, 504])("follows an add answered with a proxy's %i", async (status) => {
+        WRITES.add.fails(aProblem(status, []));
+        const wrapper = await openBeforeAWrite();
+
+        await WRITES.add.make(wrapper);
+
+        expect(metaLine(wrapper)).toContain('revision 2');
+    });
+
+    it.each(
+        (['add', 'delete', 'edit', 'import'] as const).flatMap((name) =>
+            [409, 500].map((status) => [name, status] as const)
+        )
+    )('reads nothing when the %s is refused with %i', async (name, status) => {
+        const { fails, make } = WRITES[name];
+        fails(aProblem(status, []));
+        vi.mocked(listLocaleEntries).mockImplementation(() => pageOf(1));
+        const wrapper = await openEntries();
+
+        await make(wrapper);
+
+        expect(getLocale).toHaveBeenCalledOnce();
+    });
+
+    it('reads nothing for a lost edit after the page was left', async () => {
+        const write = held<ReturnType<typeof rowOf>>();
+        vi.mocked(replaceLocaleEntry).mockReturnValueOnce(write.promise);
+        vi.mocked(listLocaleEntries).mockImplementation(() => pageOf(1));
+        const wrapper = await openEntries();
+        await typeInto(wrapper, 'Nuovo');
+
+        wrapper.unmount();
+        write.reject(aProblem(0, []));
+        await flushPromises();
+
+        expect(replaceLocaleEntry).toHaveBeenCalledOnce();
+        expect(getLocale).toHaveBeenCalledOnce();
     });
 });

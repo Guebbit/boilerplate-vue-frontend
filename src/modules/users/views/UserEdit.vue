@@ -100,10 +100,15 @@ const { loading } = storeToRefs(useUsersStore());
 const onMissingRecord = useMissingRecord();
 
 /**
- * The user being edited, read again whenever the route id changes. Taken by its id, not as the
- * store's selection: a read that fails drops the selection, and with it what the form is compared to.
+ * The user being edited, read again at every opening and whenever the route id changes. Taken by
+ * its id, not as the store's selection: a read that fails drops the selection, and with it what the
+ * form is compared to.
  */
-const userWatch = watchUser(() => id, { onError: onMissingRecord });
+const userWatch = watchUser(() => id, {
+    onError: onMissingRecord,
+    // A list row or a create's answer has no version: this read brings text and ETag together.
+    staleTime: 0
+});
 
 const { data: currentUser } = userWatch;
 

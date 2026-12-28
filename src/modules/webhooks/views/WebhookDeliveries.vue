@@ -93,7 +93,9 @@ const initialFilters: WebhookDeliveryFilters = {
  * as a toast.
  */
 const { search, error: searchError } = watchDeliveriesSearch({
-    onError: (error) => notifyErrorMessages(addMessage, error)
+    onError: (error) => notifyErrorMessages(addMessage, error),
+    // Retries change these rows by themselves: a cached answer is never reused.
+    staleTime: 0
 });
 
 /**

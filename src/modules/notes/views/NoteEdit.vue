@@ -11,8 +11,9 @@ export default {
 <script setup lang="ts">
 /**
  * @module
- * In any module: an edit screen hydrates from the cache by route id, sends only what changed, and
- * says so when the record moved under it (412, with "reload latest").
+ * In any module: an edit screen shows the cached record at once by route id and reads it again at
+ * opening, sends only what changed, and says so when the record moved under it (412, with "reload
+ * latest").
  * Here: title, body and a cover; the status is not a field but the server's own moves (Publish
  * saves unsaved words first), and the form is read-only when the row's `actions.update` is false.
  * @see docs/understand/request-flow-strategies.md#conditional-writes
@@ -81,10 +82,15 @@ const { loading } = storeToRefs(useNoteStore());
 const onMissingRecord = useMissingRecord();
 
 /**
- * The note being edited, read again whenever the route id changes. Taken by its id, not as the
- * store's selection: a read that fails drops the selection, and with it what the form is compared to.
+ * The note being edited, read again at every opening and whenever the route id changes. Taken by
+ * its id, not as the store's selection: a read that fails drops the selection, and with it what the
+ * form is compared to.
  */
-const { data: currentNote, error: loadError } = watchNote(() => id, { onError: onMissingRecord });
+const { data: currentNote, error: loadError } = watchNote(() => id, {
+    onError: onMissingRecord,
+    // A list row or a create's answer has no version: this read brings text and ETag together.
+    staleTime: 0
+});
 
 /**
  * Edit form data model.

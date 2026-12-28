@@ -42,7 +42,7 @@ import { expandEntries } from '../dictionaries.ts';
 import { useCellSaves } from '../composables/use-cell-saves.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { useLeaveGuard } from '@/ui/composables/use-leave-guard.ts';
-import { notifyErrorMessages } from '@/infrastructure/utils/errors.ts';
+import { absentIs, isAnswered, notifyErrorMessages } from '@/infrastructure/utils/errors.ts';
 import { formatDateTime } from '@/infrastructure/utils/formatters.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import EntryFormDialog from '../components/EntryFormDialog.vue';
@@ -280,6 +280,20 @@ watch(tag, (nextTag) => {
 const onAmbientError = useAmbientError();
 
 /**
+ * Reads the language again after a write nobody answered (no response, or a proxy's 502 or 504):
+ * it may have been done, and its count and revision moved. Not awaited, so no button is held
+ * longer; a page that was left has no line to show, and reads nothing.
+ *
+ * @param error - The write's rejection.
+ * @param language - The written language's tag.
+ */
+const rereadIfUnanswered = (error: unknown, language: string) => {
+    if (saves.isGone()) return;
+    if (!isAnswered(error) || absentIs(error, 502, 504))
+        localesStore.fetchLanguage(language).catch(onAmbientError);
+};
+
+/**
  * The header needs this one language (not the whole manifest) and the selects the registry;
  * harmless when the list page already loaded them. Again whenever the route names another tag.
  */
@@ -323,6 +337,7 @@ const handleAdd = (fields: { app: string; key: string; value: string }) => {
             return Promise.all([search(true), refreshRunningLocale(tag.value)]);
         })
         .catch((error: unknown) => {
+            rereadIfUnanswered(error, tag.value);
             // A duplicate key names its field; anything else blocks the dialog.
             if (entryDialog.value)
                 entryDialog.value.applyServerErrors(error, {
@@ -415,6 +430,7 @@ const handleValueBlur = (id: string) => {
         write: () => writeRow(id),
         again: () => writeRow(id),
         onFailure: (error) => {
+            rereadIfUnanswered(error, entry.locale);
             // With the page gone no list is left to block: the toast has to name the row.
             reportRowActionError(
                 error,
@@ -473,7 +489,10 @@ const handleDelete = singleFlight((entry: LocaleEntry) => {
                     addMessage(t('locale-entries-page.success-delete'));
                     return Promise.all([search(true), refreshRunningLocale(tag.value)]);
                 })
-                .catch((error: unknown) => reportRowActionError(error));
+                .catch((error: unknown) => {
+                    rereadIfUnanswered(error, tag.value);
+                    reportRowActionError(error);
+                });
         });
 });
 
@@ -519,13 +538,12 @@ const handleImport = (payload: {
             }
             return Promise.all([
                 search(true),
-                // Holds the all-apps list's new tag for the entry writes' `If-Match`.
-                localesStore.refreshDictionaryTag(tag.value),
                 localesStore.fetchLanguage(tag.value),
                 refreshRunningLocale(tag.value)
             ]);
         })
         .catch((error: unknown) => {
+            rereadIfUnanswered(error, tag.value);
             reportImportError(error);
         });
 };

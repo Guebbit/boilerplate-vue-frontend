@@ -441,6 +441,38 @@ describe('Note', () => {
             });
         });
 
+        it('refuses it too when Edit was opened from the list', () => {
+            const title = `e2e-from-list-${unique()}`;
+            editorNote(title).then((id) => {
+                cy.loginAs('editor');
+                cy.visit('/en/notes');
+                cy.get('[data-test=filter-text] input').type(`${title}{enter}`);
+
+                cy.step('opening Edit reads the note: a list row carries no version');
+                cy.intercept({ method: 'GET', url: `**/notes/${id}` }).as('read');
+                cy.contains('[data-test=list-row]', title).find('[data-test=row-edit]').click();
+                cy.wait('@read');
+                cy.get('[data-test=note-title] input')
+                    .should('have.value', title)
+                    .and('not.be.disabled');
+
+                cy.step('another writer changes the note, and this save is refused');
+                const other = `e2e-other-${unique()}`;
+                cy.apiAs('editor', 'PATCH', `/notes/${id}`, { title: other });
+                cy.get('[data-test=note-title] input').clear();
+                cy.get('[data-test=note-title] input').type(`e2e-mine-${unique()}`);
+                cy.get('[data-test=note-submit]').click();
+                cy.get('[data-test=note-edit-form-error]').should(
+                    'contain.text',
+                    'your unsaved changes will be replaced'
+                );
+
+                cy.step('the server still holds the other writer’s title');
+                cy.get('[data-test=note-reload-latest]').click();
+                cy.get('[data-test=note-title] input').should('have.value', other);
+            });
+        });
+
         it('finds a note by its words, and sorts by a header that survives a reload', () => {
             const stem = `e2e-find-${unique()}`;
             editorNote(`${stem} Alpha`);

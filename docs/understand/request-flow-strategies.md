@@ -66,7 +66,7 @@ sequenceDiagram
   tag and a `Content-Location` is the exception: that tag is kept. A sign-out drops all of them.
 - **A write that moves a held record reads it again.** The transport drops the tag and says nothing
   about the new one, so the store reads the record back (a plain `GET` hands the new tag over);
-  without it the next save would go out unchecked. A note's publish or archive re-reads it. A write that does not change the record still drops the tag and is not re-read: the next save goes out unconditional, which is accepted because the page reads on mount.
+  without it the next save would go out unchecked. A note's publish or archive re-reads it. A write that does not change the record still drops the tag and is not re-read: the next save goes out unconditional, which is accepted because the page reads on mount. An edit page reads its record when it opens (`staleTime: 0` on its watch), because a list row and a create's answer leave no tag.
 - **A form handles the refusal with `useStaleRecord`** (`src/infrastructure/utils/use-stale-record.ts`):
   a `412` becomes a _warning_ through the form's own `useBlockingError` — nothing is wrong with the
   request, the record moved — plus a "reload latest" button that re-reads the record, re-hydrates the
