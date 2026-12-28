@@ -89,6 +89,58 @@ describe('Webhook subscriptions', () => {
             cy.get<string>('@createdUrl').then((url) => cy.contains(url).should('exist'));
         });
 
+        it('makes one webhook from a create whose answer is lost, and says where its secret is', () => {
+            const sentKeys: unknown[] = [];
+            let cutAnswers = true;
+            /**
+             * The browser may re-send a cut request on its own, so every answer is cut until the
+             * page has shown the error. https://docs.cypress.io/api/commands/intercept#Response-phase
+             */
+            cy.intercept('POST', '**/webhooks/subscriptions', (request) => {
+                sentKeys.push(request.headers['idempotency-key']);
+                request.continue((response) => {
+                    if (cutAnswers) response.send({ forceNetworkError: true });
+                });
+            });
+            cy.visit('/en/webhooks/subscriptions/create');
+            sinkEndpoint(uniquePath()).then((url) => {
+                cy.get('[data-test=webhook-url] input').type(url);
+                cy.pickOption('[data-test=webhook-event-types]', 'note.published');
+                cy.get('body').type('{esc}');
+                cy.get('form').submit();
+                cy.get('[data-test=webhook-create-error]').should('be.visible');
+
+                cy.then(() => {
+                    cutAnswers = false;
+                });
+                cy.get('form').submit();
+                cy.url()
+                    .should('include', '/webhooks/subscriptions/')
+                    .and('not.include', '/create');
+                cy.contains(
+                    `The webhook ${url} was created. To read its secret, select "Show" on its page.`
+                ).should('exist');
+                cy.get('[data-test=secret-reveal]').should('not.exist');
+                cy.wrap(sentKeys).should((keys) => {
+                    const [first] = keys;
+                    expect(keys.length).to.be.at.least(2);
+                    expect(first).to.be.a('string').and.not.equal('');
+                    expect(keys.every((key) => key === first)).to.equal(true);
+                });
+                cy.apiAs<{ items: { url: string }[] }>(
+                    'admin',
+                    'GET',
+                    '/webhooks/subscriptions'
+                ).should((page) => {
+                    expect(page?.items.filter((item) => item.url === url)).to.have.length(1);
+                });
+                cy.get('[data-test=webhook-secret-show]').first().click();
+                cy.get('[data-test=secret-reveal-value]')
+                    .invoke('text')
+                    .should('match', /^\s*whsec_/);
+            });
+        });
+
         it('creates a subscription to every event, picked in words and never as `*`', () => {
             cy.visit('/en/webhooks/subscriptions/create');
             sinkEndpoint(uniquePath()).then((url) => {

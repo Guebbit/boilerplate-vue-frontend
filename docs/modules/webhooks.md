@@ -91,8 +91,11 @@ stateDiagram-v2
   the server's overlap window.
 - A rotation that was refused or got no answer may still have made a secret that nobody saw, so the
   page reads the ring again before "Rotate" can be pressed: the list must show it first.
-- When the create page is gone before the answer, the same person is told the webhook was made and
-  to open it and make a new secret. A delete answered after its page was left moves nobody.
+- A create answered without its secret (a repeat) opens the webhook's page and says to read the
+  secret there with "Show". When the create page is gone before the answer, the same person is told
+  the same, and is not moved. A delete answered after its page was left moves nobody.
+- "Create" sends an `Idempotency-Key`: pressed again after a lost answer, it finds the webhook
+  already made instead of making a second one.
 
 **The secret ring gets its own hand-written store actions, not the generic `createOne`/
 `updateOne`.** Creating a subscription, rotating its secret and reading one again all receive a

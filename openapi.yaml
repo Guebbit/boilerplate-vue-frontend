@@ -2379,7 +2379,7 @@ paths:
       tags:
         - Auth
       summary: Signup
-      description: "Registers a new user account. Takes no image — a stranger writes nothing to the store before registering; the signed-in caller sets an avatar with `PATCH /account`. Returns the newly created user profile on success, and signs the caller in — the refresh cookie is set here, so a client reaches a usable access token through `POST /account/refresh` rather than by calling `POST /account/login` again. The new account is an `unverified` audience until `POST /account/email-verification/confirm` proves the address — it browses freely and lacks the rules that need a proven address. Signup takes no `transport`: a bearer client signs in with `POST /account/login` afterwards."
+      description: "Registers a new user account. Takes no image — a stranger writes nothing to the store before registering; the signed-in caller sets an avatar with `PATCH /account`. Returns the newly created user profile on success, and signs the caller in — the refresh cookie is set here, so a client reaches a usable access token through `POST /account/refresh` rather than by calling `POST /account/login` again. A repeat sets no cookie. The new account is an `unverified` audience until `POST /account/email-verification/confirm` proves the address — it browses freely and lacks the rules that need a proven address. Signup takes no `transport`: a bearer client signs in with `POST /account/login` afterwards."
       operationId: signup
       x-error-codes:
         "403":
@@ -7270,6 +7270,8 @@ paths:
         A subscription hands an event stream to a machine, so the caller must hold the read
         rule of every event it carries (`GET /webhooks/events` marks each one `actions.subscribe`;
         `*` needs them all). Otherwise 403 `WEBHOOK_EVENT_READ_REQUIRED`, naming the events.
+
+        Takes an optional `Idempotency-Key`. A repeat replays the first answer without `secret`. A signed-in person who may read secrets gets it from `GET /webhooks/subscriptions/{id}/secrets/{secretId}`. A caller with `update:WebhookSubscription` can make a new one with `POST /webhooks/subscriptions/{id}/secrets`. A caller that may only create asks somebody who can do either.
       operationId: createWebhookSubscription
       x-error-codes:
         "403":
@@ -7278,6 +7280,9 @@ paths:
           - WEBHOOK_EVENT_READ_REQUIRED
         "409":
           - WEBHOOK_SUBSCRIPTION_LIMIT_REACHED
+          - IDEMPOTENCY_IN_FLIGHT
+        "422":
+          - IDEMPOTENCY_KEY_MISMATCH
       security:
         - bearerAuth:
             - create:WebhookSubscription
@@ -7286,6 +7291,8 @@ paths:
         - personalTokenAuth:
             - create:WebhookSubscription
         - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKeyHeader"
       requestBody:
         required: true
         content:
@@ -7294,7 +7301,7 @@ paths:
               $ref: "#/components/schemas/CreateWebhookSubscriptionRequest"
       responses:
         "201":
-          description: Created subscription, with its first secret.
+          description: Created subscription, with its first secret. A repeat with the same `Idempotency-Key` carries no secret.
           headers:
             Location:
               $ref: "#/components/headers/Location"
@@ -7314,30 +7321,32 @@ paths:
               $ref: "#/components/headers/RateLimit-Policy"
             RateLimit:
               $ref: "#/components/headers/RateLimit"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/Idempotent-Replayed"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/WebhookSubscriptionCreated"
         "400":
-          $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequestReplayable"
         "401":
-          $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/UnauthorizedReplayable"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/ForbiddenReplayable"
         "409":
-          $ref: "#/components/responses/Conflict"
+          $ref: "#/components/responses/ConflictReplayable"
         "413":
-          $ref: "#/components/responses/PayloadTooLarge"
+          $ref: "#/components/responses/PayloadTooLargeReplayable"
         "415":
-          $ref: "#/components/responses/UnsupportedMediaType"
+          $ref: "#/components/responses/UnsupportedMediaTypeReplayable"
         "422":
-          $ref: "#/components/responses/ValidationError"
+          $ref: "#/components/responses/ValidationErrorReplayable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
-          $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalErrorReplayable"
         "503":
-          $ref: "#/components/responses/ServiceUnavailable"
+          $ref: "#/components/responses/ServiceUnavailableReplayable"
       x-module: webhooks
   /webhooks/subscriptions/{id}:
     x-versioned:
@@ -12716,7 +12725,7 @@ components:
           format: date-time
         secret:
           type: string
-          description: The newly minted secret, in plaintext.
+          description: The newly minted secret, in plaintext. A repeat with the same `Idempotency-Key` leaves it out.
         newSecret:
           type: string
           description: A rotated-in secret's plaintext, present only in the response of `POST .../secrets`.
