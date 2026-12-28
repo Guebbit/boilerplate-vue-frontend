@@ -17,7 +17,7 @@ export default {
  * The server sorts: a header click writes `sort` into the URL state and re-searches from page 1.
  * @see docs/understand/state-and-routing.md
  */
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
@@ -50,7 +50,7 @@ import { useRowActions } from '@/ui/composables/use-row-actions.ts';
 /**
  * Translation function.
  */
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 /**
  * Toast dispatcher, used to report every outcome to the visitor.
@@ -159,9 +159,19 @@ const { sync: syncUrl } = useListUrlState({
  * rows; a failed new search has none of its own, and the last one's rows (`isPlaceholder`, which
  * the toolkit keeps on screen meanwhile) are taken off.
  */
-const { search, error: searchError } = watchNotesSearch({
+const {
+    search,
+    refetch,
+    error: searchError
+} = watchNotesSearch({
+    // Staff act on these rows: a cached answer is never reused.
+    staleTime: 0,
     onError: (error) => notifyErrorMessages(addMessage, error)
 });
+
+// A title is searched in the request's language. `refetch`, not `search`: `search` would send words
+// typed and not submitted.
+watch(locale, () => refetch());
 
 /**
  * Apply and clear, both restarting from the first page and keeping the URL in step.

@@ -103,6 +103,9 @@ interceptors say so and read what is on screen again, which rule 1 makes safe fo
 A search sent as `POST` is a read, and so is the password check: neither gets that sentence or the
 re-read.
 
+A `404` on a delete may hide a delete that was done. The store reads the record again before it
+believes it (`src/infrastructure/utils/already-done.ts`).
+
 **A fork's own edit pages** need rule 1 before they are safe with that re-read:
 
 - pass the whole form composable to `holdWhileSubmitting`, and call its `saved(sent)` once the server

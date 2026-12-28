@@ -45,8 +45,9 @@ export interface UseStaleRecordReturn {
  *
  * @param blocking - The form's own `useBlockingError()`, whose message slot shows the warning.
  * @param reload - Re-reads the record the form edits, discarding the local edit.
- * @param conflict - `holdWhileSubmitting`'s: raises the warning, drops it once it ends, and while
- *  false a 412 only asks to try again.
+ * @param conflict - whether a field is in conflict: `holdWhileSubmitting`'s, or a ref the caller
+ *  keeps itself. It raises the warning, drops it once it ends, and while false a 412 only asks to
+ *  try again.
  * @returns See {@link UseStaleRecordReturn}.
  */
 export const useStaleRecord = (
