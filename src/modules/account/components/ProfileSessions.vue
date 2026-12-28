@@ -23,7 +23,7 @@ export default {
 import { onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { MonitorSmartphone } from 'lucide-vue-next';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useAccountAuthStore } from '../stores/auth.ts';
@@ -55,6 +55,11 @@ const actionSize = useTouchFriendlySize();
  * Router instance, for the navigations this file performs.
  */
 const router = useRouter();
+
+/**
+ * The route being shown, read to tell whether the visitor is still where they pressed.
+ */
+const route = useRoute();
 
 /**
  * Toast dispatcher, used to report every outcome to the visitor.
@@ -127,20 +132,26 @@ const handleRevoke = singleFlight((sessionId: string, current: boolean) => {
 const isSigningOutEverywhere = ref(false);
 
 /**
- * Ends every session after an explicit confirmation, then leaves.
+ * Ends every session after an explicit confirmation, then leaves — unless the visitor left first.
  *
  * @returns Nothing; a failure offers to finish the sign-out (a closed password question changes
- *  nothing), and success navigates away, so there is nothing left here to toast.
+ *  nothing), and success navigates away from a page still open, so there is nothing to toast.
  */
 const handleLogoutEverywhere = singleFlight(() =>
     useDialogStore()
         .confirm({ message: t('profile-page.sessions-confirm-logout-everywhere'), color: 'error' })
         .then((accepted) => {
             if (!accepted) return;
+            const askedFrom = route.name;
             clearSessionsActionError();
             isSigningOutEverywhere.value = true;
             return logoutEverywhere()
-                .then(() => router.push(routerLinkI18n({ name: 'Home' })))
+                .then(() => {
+                    // Who left is not moved. The route is asked, since the answer itself ends the
+                    // session and that takes this page off the screen.
+                    if (route.name !== askedFrom) return;
+                    return router.push(routerLinkI18n({ name: 'Home' }));
+                })
                 .catch(() => {
                     // Not awaited: the window is its own flow, and the button is done.
                     // eslint-disable-next-line @typescript-eslint/no-floating-promises -- offerToFinishSignOut never rejects

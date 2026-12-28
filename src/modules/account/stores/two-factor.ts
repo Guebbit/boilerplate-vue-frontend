@@ -81,13 +81,23 @@ export const useAccountTwoFactorStore = defineStore('account-two-factor', () => 
      */
     /**
      * Every keyed `fetchAny` below is a WRITE that only borrows a key for its loading flag. The
-     * toolkit caches a keyed read for an hour, so each carries `forced: true` — without it a second
-     * setup, remove or regenerate in one page load answers from the cache and never reaches the API.
+     * toolkit counts a keyed read as fresh for an hour, so each carries `forced: true` — without it
+     * a setup, remove or regenerate made before the previous answer has left the cache (the rule
+     * below) is answered from it and never reaches the API.
      */
     const { loading, isLoading, fetchAny } = useStructureRestApi({
         resourceKey: 'account-two-factor',
         queryClient
     });
+
+    /**
+     * Some keyed answers below carry a setup secret or backup codes, and a keyed one is otherwise
+     * kept for five minutes after it lands. A keep time of zero drops each once it is handed out.
+     * The key is a prefix: the rule covers every keyed call of this store.
+     *
+     * TanStack: {@link https://tanstack.com/query/latest/docs/reference/QueryClient#queryclientsetquerydefaults}
+     */
+    queryClient.setQueryDefaults(['account-two-factor', 'any'], { gcTime: 0 });
 
     /**
      * Toast dispatcher, for a refresh that fails after a write that worked.
@@ -199,11 +209,11 @@ export const useAccountTwoFactorStore = defineStore('account-two-factor', () => 
      * @param code - A code from an armed factor, or a backup code. Required once any factor is
      *  armed (a replace, or a second method); the account's first factor sends none.
      * @returns A promise resolving with the setup payload — `delivers` says which half to render,
-     *  and (for a device method) `secret`/`otpauthUri`. Never cached here: the payload carries the
-     *  TOTP secret, so the caller (`TwoFactorEnroll.vue`) holds it in a component-local ref instead
-     *  — the same "never park a secret in a store" idiom `api-keys`/`webhooks` already use for
-     *  their own one-time secrets. A `TWO_FACTOR_RESEND_TOO_SOON` 429 still rejects, but starts the
-     *  resend cooldown first — see {@link applyResendCooldown}.
+     *  and (for a device method) `secret`/`otpauthUri`. The store keeps no copy of that TOTP secret
+     *  and the query cache keeps the answer for no time, so the caller (`TwoFactorEnroll.vue`) holds
+     *  it in a component-local ref — the "never park a secret in a store" idiom of `api-keys` and
+     *  `webhooks`. A `TWO_FACTOR_RESEND_TOO_SOON` 429 still rejects, but starts the resend cooldown
+     *  first — see {@link applyResendCooldown}.
      */
     const setupMethod = (method: string, code?: string) =>
         applyResendCooldown(
@@ -249,9 +259,9 @@ export const useAccountTwoFactorStore = defineStore('account-two-factor', () => 
      * @param method - The method being confirmed.
      * @param code - The code read off the device or received through its channel.
      * @returns A promise resolving with the confirmation as soon as the server says yes: the
-     *  backup codes must not wait for the re-read behind it. Never cached here: a confirmation
-     *  that mints codes carries the one-time backup codes, so the caller holds the result in a
-     *  component-local ref (same idiom as {@link setupMethod}) instead of reading it off the store.
+     *  backup codes must not wait for the re-read behind it. Minted codes stay out of the store and
+     *  the query cache keeps the answer for no time, so the caller holds the result in a
+     *  component-local ref (same idiom as {@link setupMethod}).
      */
     const confirmMethod = (method: string, code: string) =>
         fetchAny(
@@ -298,9 +308,9 @@ export const useAccountTwoFactorStore = defineStore('account-two-factor', () => 
      *
      * @param code - A code from any armed method, or an unused backup code.
      * @returns A promise resolving with the fresh codes as soon as the server answers, before
-     *  `status` is read again. Never cached here — same "never park a secret in a store" reasoning
-     *  as {@link confirmMethod}; the caller holds the result in a component-local ref for the
-     *  one-time reveal screen.
+     *  `status` is read again. The store holds no copy and the query cache keeps the answer for no
+     *  time (as for {@link confirmMethod}); the caller holds the result in a component-local ref
+     *  for the one-time reveal screen.
      */
     const regenerateBackupCodes = (code: string) =>
         fetchAny(

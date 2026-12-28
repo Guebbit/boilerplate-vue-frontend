@@ -105,6 +105,7 @@ useReturnFocus(() => revealedBackupCodes.value !== undefined);
  */
 const handleEnrollClose = (backupCodes?: string[]) => {
     enrolling.value = undefined;
+    pendingSetup.value = undefined;
     if (backupCodes) revealedBackupCodes.value = backupCodes;
 };
 
@@ -120,7 +121,7 @@ const handleBackupCodesDone = () => {
 /**
  * The setup answer the code prompt obtained, handed to `TwoFactorEnroll.vue` so the dialog opens
  * on it instead of starting a second setup. `undefined` for the account's first factor, which the
- * dialog starts itself.
+ * dialog starts itself. Emptied when the dialog closes: it holds the setup secret.
  */
 const pendingSetup = ref<TwoFactorSetup>();
 

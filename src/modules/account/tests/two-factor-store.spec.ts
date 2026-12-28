@@ -15,6 +15,7 @@ import { useAccountDeletionRestoreStore } from '../stores/deletion-restore.ts';
 import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
 import { asStub } from '../../../../tests/support/stub.ts';
 import { useCredentialStore } from '../stores/credential.ts';
+import { queryClient } from '@/infrastructure/query-client.ts';
 import { orvalMutator } from '@/infrastructure/http';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import {
@@ -89,6 +90,8 @@ const gateNextCall = () => {
 beforeEach(() => {
     setActivePinia(createPinia());
     vi.clearAllMocks();
+    // No entry of another case is read.
+    queryClient.clear();
     responses = {
         /**
          * The caller's own rules. The session store fetches these for every identified viewer,
@@ -830,6 +833,15 @@ const SECRET_WRITES: Record<
             otpauthUri: 'otpauth://x'
         })
     },
+    confirmMethod: {
+        route: 'POST /account/2fa/methods/totp/confirm',
+        call: (s: Store) => s.confirmMethod('totp', '123456'),
+        answer: (mark: string) => ({
+            method: 'totp',
+            backupCodes: [mark],
+            backupCodesRemaining: 1
+        })
+    },
     regenerateBackupCodes: {
         route: 'POST /account/2fa/backup-codes',
         call: (s: Store) => s.regenerateBackupCodes('123456'),
@@ -928,6 +940,47 @@ describe('the two-factor state of the person who left', () => {
                 });
         }
     );
+
+    it.each(Object.entries(SECRET_WRITES))(
+        '%s: the query cache holds nothing of the secret once it was handed out',
+        (_name, { route, call, answer }) => {
+            responses[route] = answer('SECRET-MARK');
+
+            return call(useAccountTwoFactorStore()).then((reply) => {
+                expect(JSON.stringify(reply)).toContain('SECRET-MARK');
+                // Not `flushPromises`: an entry with no keep time leaves on a later `setTimeout`.
+                return vi.waitFor(() => {
+                    const held = queryClient
+                        .getQueryCache()
+                        .getAll()
+                        .map((query) => query.state.data);
+                    expect(JSON.stringify(held)).not.toContain('SECRET-MARK');
+                });
+            });
+        }
+    );
+
+    it('two regenerations asked at once send one request and hand out the same codes', () => {
+        responses['POST /account/2fa/backup-codes'] = {
+            backupCodes: ['aaa-111'],
+            backupCodesRemaining: 10
+        };
+        const store = useAccountTwoFactorStore();
+        const release = gateNextCall();
+        const both = Promise.all([
+            store.regenerateBackupCodes('123456'),
+            store.regenerateBackupCodes('123456')
+        ]);
+        release();
+
+        return both.then(([first, second]) => {
+            expect(
+                requestedUrls().filter((url) => url === '/account/2fa/backup-codes')
+            ).toHaveLength(1);
+            expect(first?.backupCodes).toEqual(['aaa-111']);
+            expect(second?.backupCodes).toEqual(['aaa-111']);
+        });
+    });
 
     it('still turns the busy flag on while a code is being sent', () => {
         responses['POST /account/2fa/methods/email/setup'] = { method: 'email', delivers: false };
