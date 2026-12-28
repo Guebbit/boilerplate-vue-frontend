@@ -75,12 +75,13 @@ Each repository's default branch is the only branch its Dependabot alerts and up
 A tier deletes shared code that nothing on it reads. These stay on purpose, so a fork that builds on the tier
 finds them.
 
-| Kept                                                                                     | Where                                      | Why                                                                                   |
-| ---------------------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
-| Retry answers: `isRetryableFailure`, `isGatewayFailure`, `isOutcomeUnknown`, `instance?` | `src/infrastructure/utils/errors.ts`       | The client half of the backend's do-not-retry door; each has a test                   |
-| `formatUtcDate`                                                                          | `src/infrastructure/utils/formatters.ts`   | The long-month twin of `formatDay`, for a date the server fixed as a UTC calendar day |
-| `removeByPrefix`                                                                         | `src/infrastructure/utils/safe-storage.ts` | Clears stored keys behind the blocked-storage guard, which a module may not copy      |
-| The `summary` and `aside` layout tokens                                                  | `src/styles/main.css`                      | Tailwind v4 tokens have one home, the `@theme` block, so a module cannot hold its own |
+| Kept                                                                                     | Where                                      | Why                                                                                                                                          |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Retry answers: `isRetryableFailure`, `isGatewayFailure`, `isOutcomeUnknown`, `instance?` | `src/infrastructure/utils/errors.ts`       | The client half of the backend's do-not-retry door; each has a test                                                                          |
+| `formatUtcDate`                                                                          | `src/infrastructure/utils/formatters.ts`   | The long-month twin of `formatDay`, for a date the server fixed as a UTC calendar day                                                        |
+| `removeByPrefix`                                                                         | `src/infrastructure/utils/safe-storage.ts` | Clears stored keys behind the blocked-storage guard, which a module may not copy                                                             |
+| The `summary` and `aside` layout tokens                                                  | `src/styles/main.css`                      | Tailwind v4 tokens have one home, the `@theme` block, so a module cannot hold its own                                                        |
+| The default slot of `InlineErrorAlert`                                                   | `src/ui/molecules/InlineErrorAlert.vue`    | A message that quotes a word in another language marks that word; on a tier that has the `locales` module, its page of one language fills it |
 
 ## Writing for every tier {#writing-for-every-tier}
 

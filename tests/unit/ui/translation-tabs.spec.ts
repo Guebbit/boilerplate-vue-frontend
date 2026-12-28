@@ -161,6 +161,20 @@ describe('TranslationTabs — a draft language', () => {
     });
 });
 
+describe("TranslationTabs — a language's own name", () => {
+    it("marks each language's name with its language", () => {
+        wrapper = mountTabs();
+        expect(wrapper.get('[data-test=translation-tab-it] [lang=it]').text()).toBe('Italiano');
+        expect(wrapper.get('[data-test=translation-tab-en] [lang=en]').text()).toBe('English');
+        wrapper.unmount();
+
+        // The draft word is in the page's language, so it stays outside the name's mark.
+        wrapper = mountOn('fr');
+        const draft = wrapper.get('[data-test=translation-tab-draft-fr]');
+        expect(draft.element.closest('[lang=fr]')).toBeNull();
+    });
+});
+
 describe('TranslationTabs — the error count', () => {
     it('wears a badge with the count on a tab that has errors, and none on a tab with zero', () => {
         wrapper = mount(TranslationTabs, {

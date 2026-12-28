@@ -164,7 +164,7 @@ const handlePick = (tag: string | null) => {
                     color="error"
                     :data-test="errorCounts[locale.tag] ? 'translation-tab-error-badge' : undefined"
                 >
-                    <span :dir="locale.direction">{{ locale.nativeName }}</span>
+                    <span :lang="locale.tag" :dir="locale.direction">{{ locale.nativeName }}</span>
                 </v-badge>
                 <span
                     v-if="locale.active === false"
