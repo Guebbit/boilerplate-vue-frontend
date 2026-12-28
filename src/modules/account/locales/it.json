@@ -265,7 +265,7 @@
         "no-method": "Questo account non ha una password e non può ricevere un codice via email. Reimposta la password dalla pagina di accesso per crearne una."
     },
     "verification-banner": {
-        "message": "Il tuo indirizzo email non è ancora verificato. Controlla la posta o invia di nuovo il link.",
+        "message": "Il tuo indirizzo email non è ancora verificato. Un account che resta non verificato può essere bloccato e poi eliminato. Controlla la posta o invia di nuovo il link.",
         "button-resend": "Invia di nuovo",
         "button-resend-wait": "Riprova tra {seconds}s",
         "sent": "Email di verifica inviata, controlla la posta."

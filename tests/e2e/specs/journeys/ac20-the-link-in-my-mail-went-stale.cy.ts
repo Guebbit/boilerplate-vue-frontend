@@ -2,7 +2,8 @@
 /**
  * @module
  * AC20 · The link in my mail went stale. A mailed link is good for a while and once: a verify link
- * dies after a day, a reset link after an hour, a restore link the moment it is used. Each dead
+ * dies after a day (longer on an account the backend is counting down, which the seeded one here is
+ * not), a reset link after an hour, a restore link the moment it is used. Each dead
  * link answers on its own page, in words, and a fresh request works. The last half is the invite:
  * an admin creates a user (a setup mail always goes out), and the recipient sets a password from it,
  * days later too. After seven days that link is dead, and "Forgot password?" gets the person in.

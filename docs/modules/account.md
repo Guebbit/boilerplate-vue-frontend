@@ -599,7 +599,9 @@ contributes `AppVerificationBanner.vue` and `AppStaffEnrollmentBanner.vue` to th
 slot and `ReauthDialog.vue` and `IdleSessionDialog.vue` to `app-dialogs` (`module.ts`, all lazy),
 and `LayoutDefault.vue` renders whatever arrived. The "resend verification" banner reads the
 session viewer's `verified` flag and calls `resendEmailVerification()` from
-`src/modules/account/email-verification.ts`. The
+`src/modules/account/email-verification.ts`. It
+also warns that an account left unverified can be locked and then deleted: the backend's rule, which
+its operator can switch off, hence "can". The
 store holding the dialog's open/closed state lives in
 `infrastructure/http/` rather than `ui/` — the interceptor reads it directly, and the
 infrastructure tier may not import `ui`. See [Layers](../understand/layers.md) for the rule.
