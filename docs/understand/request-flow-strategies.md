@@ -239,7 +239,8 @@ flowchart TD
 ```
 
 - **A record page** hands `useMissingRecord()` to `watchX(..., { onError })`, or to `.catch(...)`
-  where there is no `watch*` (`NoteEdit.vue`'s uncached read).
+  where there is no `watch*` (`NotePublished.vue`'s `fetchPublished`). `NoteEdit.vue` has `watchNote`:
+  it shows the cached record and reads it again at every opening.
 - **Any other background read** ends in `.catch(onAmbientError)`, with
   `const onAmbientError = useAmbientError()` (`src/infrastructure/utils/use-ambient-error.ts`).
   A read shared by many components (a fork's `ensureWishlist`, `ensureStockAlerts`) toasts once inside the
