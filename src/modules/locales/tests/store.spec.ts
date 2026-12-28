@@ -21,6 +21,9 @@ import {
 } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 
 import * as schemas from '@api/schemas';
+import type { Problem } from '@types';
+import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
+import { ERROR_CODES } from '@api/error-codes';
 
 wireModulesIntoCore();
 
@@ -502,4 +505,134 @@ describe('the app registry', () => {
     it("knows this build's own app without asking the API", () => {
         expect(useLocalesStore().ownApp).toBe('demo-fe');
     });
+});
+
+/**
+ * Every write is refused with `refusal`; a `GET` then answers `read`, or fails with it when it is
+ * itself a problem.
+ */
+const refuses = (refusal: Problem, read: unknown) =>
+    vi.mocked(orvalMutator).mockImplementation((config: { url?: string; method?: string }) => {
+        if (config.method?.toUpperCase() !== 'GET')
+            // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the API's error ENVELOPE is this client's rejection contract
+            return Promise.reject(refusal);
+        return read instanceof Object && 'status' in read
+            ? // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- as above
+              Promise.reject(read)
+            : Promise.resolve(parseOrvalFixture(config.method, config.url, read));
+    });
+
+/** The problem a delete of something gone is answered with. */
+const GONE = aProblem(404, [{ code: 'NOT_FOUND', message: 'Not found' }]);
+
+/** A read that answers nothing usable. */
+const DOWN = aProblem(500, [{ code: 'INTERNAL', message: 'Server error' }]);
+
+/** Every call made, as `METHOD url`. */
+const sentCalls = () =>
+    vi.mocked(orvalMutator).mock.calls.map(([config]) => `${config.method} ${config.url}`);
+
+const STALE = aProblem(412, [{ code: 'PRECONDITION_FAILED', message: 'Stale' }]);
+
+const STATUS_DOORS = [
+    [
+        'activate',
+        ERROR_CODES.LOCALE_LANGUAGE_ALREADY_ACTIVE,
+        (store: ReturnType<typeof useLocalesStore>) => store.activateLanguage('es'),
+        true
+    ],
+    [
+        'deactivate',
+        ERROR_CODES.LOCALE_LANGUAGE_ALREADY_INACTIVE,
+        (store: ReturnType<typeof useLocalesStore>) => store.deactivateLanguage('es'),
+        false
+    ]
+] as const;
+
+describe('useLocalesStore, a write sent twice', () => {
+    it('edit: done when a 412 is followed by the language as sent', () => {
+        refuses(STALE, { ...LANGUAGE, name: 'Castilian' });
+        return useLocalesStore()
+            .editLanguage('es', { name: 'Castilian ', direction: 'ltr' })
+            .then((language) => {
+                expect(language).toMatchObject({ name: 'Castilian' });
+            });
+    });
+
+    it('edit: refused when the language is otherwise, or cannot be read', () => {
+        refuses(STALE, { ...LANGUAGE, name: 'Theirs' });
+        const store = useLocalesStore();
+        return expect(store.editLanguage('es', { name: 'Castilian' }))
+            .rejects.toBe(STALE)
+            .then(() => {
+                refuses(STALE, DOWN);
+                return expect(store.editLanguage('es', { name: 'Castilian' })).rejects.toBe(STALE);
+            });
+    });
+
+    it('edit: does not read again after any other refusal', () => {
+        refuses(DOWN, LANGUAGE);
+        return expect(useLocalesStore().editLanguage('es', { name: 'Spanish' }))
+            .rejects.toBe(DOWN)
+            .then(() => {
+                expect(sentCalls()).toEqual(['PATCH /locales/es']);
+            });
+    });
+
+    it.each(STATUS_DOORS)('%s: done when it already is so', (_, code, send, active) => {
+        refuses(aProblem(409, [{ code, message: 'Already' }]), { ...LANGUAGE, active });
+        return send(useLocalesStore()).then((language) => {
+            expect(language).toMatchObject({ active });
+        });
+    });
+
+    it.each(STATUS_DOORS)(
+        '%s: refused when it is not, keeping what was read',
+        (_, code, send, active) => {
+            const refusal = aProblem(409, [{ code, message: 'Already' }]);
+            refuses(refusal, { ...LANGUAGE, active: !active });
+            const store = useLocalesStore();
+            return expect(send(store))
+                .rejects.toBe(refusal)
+                .then(() => {
+                    expect(store.capabilities).toContainEqual(
+                        expect.objectContaining({ tag: 'es', active: !active })
+                    );
+                    refuses(refusal, DOWN);
+                    return expect(send(store)).rejects.toBe(refusal);
+                });
+        }
+    );
+
+    it.each([
+        [
+            'language',
+            (store: ReturnType<typeof useLocalesStore>) => store.removeLanguage('es'),
+            'GET /locales/es',
+            LANGUAGE
+        ],
+        [
+            'entry',
+            (store: ReturnType<typeof useLocalesStore>) =>
+                store.removeEntry('es', 'demo-fe', 'locale-entry-1'),
+            'GET /locales/es/apps/demo-fe/entries/locale-entry-1',
+            ENTRY
+        ]
+    ] as const)(
+        '%s delete: done on two 404s, refused while it is read',
+        (_, send, read, record) => {
+            refuses(GONE, GONE);
+            const store = useLocalesStore();
+            return send(store)
+                .then(() => {
+                    expect(sentCalls()).toContain(read);
+                    refuses(GONE, record);
+                    return expect(send(store)).rejects.toBe(GONE);
+                })
+                .then(() => {
+                    refuses(GONE, DOWN);
+                    return expect(send(store)).rejects.toBe(GONE);
+                });
+        }
+    );
 });

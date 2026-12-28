@@ -64,7 +64,9 @@ soft delete keeps the one-click restore. `restore` is false once `purgeAt` has p
 saved, the role is not sent and a message says so; the store's `applyAccessChange` turns a
 confirmed role/status choice into those door calls and an `activate` / `deactivate` call. An account
 holding no role has nothing for `revoke-role` to take, and the role in force is never sent again (it would
-answer `409 USER_ROLE_ALREADY_ASSIGNED`). `/account` is a
+answer `409 USER_ROLE_ALREADY_ASSIGNED`). A door that answers "already so" (restore, activate, deactivate,
+the two role ones) has the store read the account again, and it counts as done when the account holds
+what was asked; a delete answered `404` is done when the account cannot be read either. `/account` is a
 different schema, `Account`, with no `actions`.
 
 The role question of `UserEdit` is a no unless Confirm is pressed: Cancel, Escape and a click beside

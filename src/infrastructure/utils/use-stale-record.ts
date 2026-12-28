@@ -1,9 +1,9 @@
 /**
  * @module
  * What an edit form does when the record changed under it: a save answered 412, or a re-read
- * that moved a field under unsaved words (`holdWhileSubmitting`'s conflict). Says so
- * in place (a warning, not a failure — nothing is wrong with the request, the record moved),
- * offers "reload latest", and never resends the stale edit on its own. Pairs with
+ * that moved a field under unsaved words (`holdWhileSubmitting`'s conflict). Says so in place (a
+ * warning, not a failure: the record moved), offers "reload latest", and never resends the stale
+ * edit on its own. A 412 with no field in conflict only asks to try again. Pairs with
  * `useBlockingError` (the message) and the transport's `etag.ts` (what sent the `If-Match`).
  * @see docs/understand/request-flow-strategies.md#conditional-writes
  */
@@ -24,6 +24,7 @@ export interface UseStaleRecordReturn {
     /**
      * Call first in a save's `.catch`: when the error is a 412 it shows the warning and returns
      * `true`, so the caller stops; otherwise it returns `false` and the caller handles the error.
+     * A `conflict` that was given and is false means nobody else's words are known to be in the way.
      *
      * @param error - The rejected value, normally the envelope from `onResponseReject`.
      */
@@ -44,7 +45,9 @@ export interface UseStaleRecordReturn {
  *
  * @param blocking - The form's own `useBlockingError()`, whose message slot shows the warning.
  * @param reload - Re-reads the record the form edits, discarding the local edit.
- * @param conflict - `holdWhileSubmitting`'s: raises the same warning, and drops it once it ends.
+ * @param conflict - whether a field is in conflict: `holdWhileSubmitting`'s, or a ref the caller
+ *  keeps itself. It raises the warning, drops it once it ends, and while false a 412 only asks to
+ *  try again.
  * @returns See {@link UseStaleRecordReturn}.
  */
 export const useStaleRecord = (
@@ -58,11 +61,11 @@ export const useStaleRecord = (
     const isStale = ref(false);
 
     /**
-     * Shows the warning.
+     * Shows a warning, and offers "reload latest".
      */
-    const raise = () => {
+    const raise = (key = 'generic.error-stale-record') => {
         isStale.value = true;
-        blocking.warn(translate('generic.error-stale-record'));
+        blocking.warn(translate(key));
     };
 
     if (conflict)
@@ -80,7 +83,7 @@ export const useStaleRecord = (
         isStale,
         handle: (error) => {
             if (!isPreconditionFailed(error)) return false;
-            raise();
+            raise(conflict?.value === false ? 'generic.error-save-again' : undefined);
             return true;
         },
         reloadLatest: () => {

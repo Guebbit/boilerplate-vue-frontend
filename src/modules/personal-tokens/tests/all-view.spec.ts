@@ -23,6 +23,7 @@ import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 import { typeKeyByKey } from '../../../../tests/support/unit/type-key-by-key.ts';
 import { useAllPersonalTokensStore } from '../stores/all.ts';
 import { aToken, aTokenPage } from './fixtures.ts';
+import { queryClient } from '@/infrastructure/query-client.ts';
 
 wireModulesIntoCore();
 
@@ -341,4 +342,22 @@ describe('PersonalTokensAll: the count', () => {
         open().then((wrapper) => {
             expect(wrapper.text()).toContain(i18n.global.t('generic.results-count', 25));
         }));
+});
+
+describe('PersonalTokensAll: the rows of the last search under a new one that fails', () => {
+    it('are not shown: the table says the load failed', () => {
+        queryClient.clear();
+        return open().then((wrapper) => {
+            expect(wrapper.text()).toContain('carla script');
+            vi.mocked(listAllPersonalTokens).mockRejectedValue(new Error('network down'));
+            return wrapper
+                .get('th.v-data-table__th--sortable')
+                .trigger('click')
+                .then(flushPromises)
+                .then(() => {
+                    expect(wrapper.text()).not.toContain('carla script');
+                    expect(wrapper.text()).toContain("Couldn't load this list. Try again.");
+                });
+        });
+    });
 });

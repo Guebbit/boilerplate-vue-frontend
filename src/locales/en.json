@@ -18,6 +18,7 @@
         "cancel": "Cancel",
         "confirm": "Confirm",
         "error-stale-record": "Someone else changed this while you were editing. Reload to see their version — your unsaved changes will be replaced.",
+        "error-save-again": "This changed since you opened it, and your last save may not have been stored. What you typed is still here: try again, or reload the latest version.",
         "action-reload-latest": "Reload latest version",
         "button-history": "History",
         "fix-errors": "Please fix the highlighted form errors.",
@@ -219,6 +220,10 @@
             },
             "staleDeployReloaded": {
                 "purpose": "Stops the page from reloading itself more than once after a new version went online.",
+                "lifetime": "Until you close the tab"
+            },
+            "routerScroll": {
+                "purpose": "Remembers how far you had scrolled on each page, so Back returns you there.",
                 "lifetime": "Until you close the tab"
             },
             "sessionFarewell": {

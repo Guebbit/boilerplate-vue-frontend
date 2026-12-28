@@ -42,8 +42,8 @@ without both keys in both languages fails `tests/unit/infrastructure/browser-sto
 ## Who lists which row
 
 The table is the shell's, and it lists only what the shell itself
-sets: the theme, the consent choice, the tour record, the stale-deploy reload guard, the message
-carried over the end of a session and the two tracker switches. Every other row belongs to the module whose code sets it and arrives as a `<tbody>` through
+sets: the theme, the consent choice, the tour record, the stale-deploy reload guard, how far each
+page was scrolled, the message carried over the end of a session and the two tracker switches. Every other row belongs to the module whose code sets it and arrives as a `<tbody>` through
 the `privacy-storage` slot, drawn with the shared `ui/molecules/BrowserStorageRow.vue`:
 
 | Module    | Rows                                                                                               |
@@ -71,8 +71,8 @@ The inventory is data, not prose:
   not travel with every request.
 - **A new cookie or key means a new row.** A frontend one goes in the `browser-storage.yaml` of the module that sets it (the shell's in
   `shared/rules/browser-storage.yaml`), with its `group` and its two translated cells; a backend one arrives
-  through the sync as a `sign-in` row. No scan finds a forgotten frontend item, so
-  the review does.
+  through the sync as a `sign-in` row. The VI6 journey finds a forgotten frontend item a visitor
+  meets, the review the rest.
 - **Cloudflare** is named under the table (by an anti-bot module) when the human check is Turnstile, because it is the one
   third party a visitor meets that the list cannot hold: its script runs on the site's page.
 

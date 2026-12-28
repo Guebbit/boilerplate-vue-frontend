@@ -13,14 +13,19 @@ import { createPinia, setActivePinia } from 'pinia';
 import * as schemas from '@api/schemas';
 import { contractResponse } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 import { anAccount } from '../../../../tests/support/unit/fixtures-account.ts';
+import { accountView } from '../../../../tests/support/unit/account-view.ts';
 import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 // Deliberately untyped: the mock returns case-by-case fixture shapes the generated types refuse.
 const updateAccountMock = vi.fn();
 
+const getAccountMock = vi.fn();
+
 vi.mock('@api', () => ({
     // eslint-disable-next-line @typescript-eslint/no-unsafe-return -- deliberately untyped vi.fn(), see above
-    updateAccount: (body: { locale: string }) => updateAccountMock(body)
+    updateAccount: (body: { locale: string }) => updateAccountMock(body),
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-return -- deliberately untyped vi.fn(), see above
+    getAccount: () => getAccountMock()
 }));
 
 /** The code under test, imported after the mocks are in place. */
@@ -28,6 +33,9 @@ const { persistLocalePreference } = await import('../locale-preference.ts');
 
 /** The session store, imported after the mocks are in place. */
 const { useSessionStore } = await import('@/infrastructure/session.ts');
+
+/** The profile store, imported after the mocks are in place. */
+const { useAccountProfileStore } = await import('../stores/profile.ts');
 
 /** A held session AND a viewer, which is what `isAuth` actually requires. */
 const signedIn = () => {
@@ -42,6 +50,9 @@ beforeEach(() => {
     vi.clearAllMocks();
     updateAccountMock.mockResolvedValue(
         contractResponse(schemas.UpdateAccountResponse, anAccount())
+    );
+    getAccountMock.mockResolvedValue(
+        contractResponse(schemas.GetAccountResponse, accountView(anAccount()))
     );
 });
 
@@ -84,5 +95,44 @@ describe('persistLocalePreference', () => {
     it('resolves with nothing on the happy path too, so the caller can ignore it', () => {
         signedIn();
         return expect(persistLocalePreference('en')).resolves.toBeUndefined();
+    });
+
+    /* A page that holds the record must show what was just saved. */
+    it('reads a held profile again after the save', () => {
+        signedIn();
+        return useAccountProfileStore()
+            .fetchProfile()
+            .then(() => persistLocalePreference('it'))
+            .then(() => {
+                expect(getAccountMock).toHaveBeenCalledTimes(2);
+            });
+    });
+
+    it('reads nothing when no profile is held', () => {
+        signedIn();
+        return persistLocalePreference('it').then(() => {
+            expect(getAccountMock).not.toHaveBeenCalled();
+        });
+    });
+
+    it('reads nothing again when the save failed', () => {
+        updateAccountMock.mockRejectedValue(new Error('account service down'));
+        signedIn();
+        return useAccountProfileStore()
+            .fetchProfile()
+            .then(() => persistLocalePreference('it'))
+            .then(() => {
+                expect(getAccountMock).toHaveBeenCalledTimes(1);
+            });
+    });
+
+    it('resolves though the profile could not be read again', () => {
+        signedIn();
+        return useAccountProfileStore()
+            .fetchProfile()
+            .then(() => {
+                getAccountMock.mockRejectedValue(new Error('account service down'));
+                return expect(persistLocalePreference('it')).resolves.toBeUndefined();
+            });
     });
 });

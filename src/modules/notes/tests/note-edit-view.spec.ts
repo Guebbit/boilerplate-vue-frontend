@@ -188,7 +188,7 @@ describe('NoteEdit', () => {
             .then(flushPromises)
             .then(() => {
                 expect(wrapper.get('[data-test=note-edit-form-error]').text()).toContain(
-                    'Someone else changed this'
+                    'This changed since you opened it'
                 );
                 return wrapper.get('[data-test=note-reload-latest]').trigger('click');
             })

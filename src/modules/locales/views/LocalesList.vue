@@ -118,23 +118,39 @@ const tableHeaders = computed<CoreDataTableHeader<Language>[]>(() => [
 ]);
 
 /**
+ * The language moved under the dialog's form: Save stays shut until "Reload latest".
+ */
+const conflict = ref(false);
+
+/**
  * Opens the dialog with nothing being edited, i.e. a create.
  */
 const openCreate = () => {
     editing.value = undefined;
     formOpen.value = true;
+    conflict.value = false;
     clearSaveError();
 };
 
 /**
  * Opens the dialog against one row, and reads that language by its own URL: the list is not the
- * item read, and only that read hands the transport the `ETag` the save sends as `If-Match`.
+ * item read, and only that read hands the transport the `ETag` the save sends as `If-Match`. The
+ * form is filled from the row, so a read that differs from it locks Save.
  */
 const openEdit = (language: Language) => {
     editing.value = language;
     formOpen.value = true;
+    conflict.value = false;
     clearSaveError();
-    localesStore.fetchLanguage(language.tag).catch(onAmbientError);
+    localesStore
+        .fetchLanguage(language.tag)
+        .then((fresh) => {
+            if (!fresh || !formOpen.value || editing.value?.tag !== language.tag) return;
+            conflict.value = (['name', 'nativeName', 'direction'] as const).some(
+                (field) => fresh[field] !== language[field]
+            );
+        })
+        .catch(onAmbientError);
 };
 
 /**
@@ -146,17 +162,24 @@ const {
     isStale,
     handle: handleStaleSave,
     reloadLatest
-} = useStaleRecord({ warn: warnSaveError, clear: clearSaveError }, () =>
-    editing.value
-        ? localesStore.fetchLanguage(editing.value.tag).then((fresh) => {
-              formOpen.value = false;
-              // Closed for a tick so the dialog refills its form from the fresh row on reopening.
-              return nextTick().then(() => {
-                  editing.value = fresh;
-                  formOpen.value = true;
-              });
-          })
-        : Promise.resolve()
+} = useStaleRecord(
+    { warn: warnSaveError, clear: clearSaveError },
+    () =>
+        editing.value
+            ? localesStore
+                  .fetchLanguage(editing.value.tag)
+                  .then((fresh) => {
+                      conflict.value = false;
+                      formOpen.value = false;
+                      // Closed for a tick so the dialog refills its form from the fresh row on reopening.
+                      return nextTick().then(() => {
+                          editing.value = fresh;
+                          formOpen.value = true;
+                      });
+                  })
+                  .catch(onAmbientError)
+            : Promise.resolve(),
+    conflict
 );
 
 /**
@@ -178,6 +201,8 @@ const handleSave = (fields: {
     direction: Language['direction'];
     active: boolean;
 }) => {
+    // Enter or a script can submit past the locked button.
+    if (conflict.value) return Promise.resolve();
     savingLanguage.value = true;
     const request = editing.value
         ? localesStore
@@ -198,7 +223,11 @@ const handleSave = (fields: {
             formOpen.value = false;
         })
         .catch((error: unknown) => {
-            if (handleStaleSave(error)) return;
+            if (handleStaleSave(error)) {
+                // The store read the language again, and it is not what was sent.
+                conflict.value = true;
+                return;
+            }
             // A duplicate tag names its field; anything else blocks the dialog.
             if (languageDialog.value)
                 languageDialog.value.applyServerErrors(error, {
@@ -535,7 +564,7 @@ onMounted(load);
             v-model="formOpen"
             :language="editing"
             :saving="savingLanguage"
-            :reading="loading"
+            :reading="loading || conflict"
             @save="handleSave"
         >
             <template #error>

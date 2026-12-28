@@ -13,7 +13,8 @@ export default {
  * @module
  * In any module: a public screen reads through a call that needs no session and holds the answer
  * locally, apart from the signed-in cache.
- * Here: one published note; a draft, an archived one and a missing id all answer 404.
+ * Here: one published note; a draft, an archived one and a missing id all show Page not found, even
+ * to the author and staff the server shows a draft or an archived note.
  * Delete it if: the module has nothing public.
  * @see docs/understand/request-flow.md
  */
@@ -85,7 +86,13 @@ watch(
         });
         return fetchPublished(current)
             .then((found) => {
-                if (!left) note.value = found;
+                if (left) return;
+                // A cancelled read answers nothing: that is no verdict on the note.
+                if (!found) loadFailed.value = true;
+                else if (found.status === 'published') note.value = found;
+                // The server shows a draft or an archived note to whoever may read it signed in;
+                // the public address shows only what readers see.
+                else onMissingRecord({ status: 404 });
             })
             .catch((error: unknown) => {
                 if (left) return;

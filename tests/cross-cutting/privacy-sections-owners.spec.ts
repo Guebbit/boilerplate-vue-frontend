@@ -31,6 +31,7 @@ vi.mock('@/infrastructure/config.ts', async () => {
  */
 const OWNERS: Record<string, string> = {
     account: 'what happens when someone deletes their account',
+    observability: 'Describe the security history',
     orders: 'when an order is held for review',
     tasks: 'the copies kept of contact-form messages'
 };

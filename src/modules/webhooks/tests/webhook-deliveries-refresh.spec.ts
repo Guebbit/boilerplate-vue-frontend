@@ -20,6 +20,9 @@ import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { contractBody } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 import * as schemas from '@api/schemas';
+import { queryClient } from '@/infrastructure/query-client.ts';
+import WebhookDeliveriesFilters from '../components/WebhookDeliveriesFilters.vue';
+import { emitOn } from '../../../../tests/support/unit/mounted-vm.ts';
 
 wireModulesIntoCore();
 
@@ -80,5 +83,46 @@ describe('WebhookDeliveries — Refresh', () => {
         expect(listWebhookDeliveries).toHaveBeenLastCalledWith(
             expect.objectContaining({ status: 'pending', page: 1 })
         );
+    });
+});
+
+describe('WebhookDeliveries — the rows of the last search under a new one that fails', () => {
+    it('are not shown: the table says the load failed, with no count', async () => {
+        queryClient.clear();
+        vi.mocked(listWebhookDeliveries).mockResolvedValue(
+            contractBody<Awaited<ReturnType<typeof listWebhookDeliveries>>>(
+                schemas.ListWebhookDeliveriesResponse,
+                {
+                    items: [
+                        {
+                            id: 'del1',
+                            subscriptionId: 'sub1',
+                            eventId: 'evt1',
+                            eventType: 'note.published',
+                            attempt: 2,
+                            status: 'pending',
+                            actions: { replay: true },
+                            createdAt: '2026-01-01T00:00:00.000Z',
+                            updatedAt: '2026-01-01T00:00:00.000Z'
+                        }
+                    ],
+                    meta: { page: 1, pageSize: 10, totalItems: 1, totalPages: 1 }
+                }
+            )
+        );
+        const wrapper = mount(WebhookDeliveries, { global: { plugins: [router, vuetify, i18n] } });
+        await flushPromises();
+        expect(wrapper.findAll('[data-test=webhook-delivery-row]')).toHaveLength(1);
+
+        vi.mocked(listWebhookDeliveries).mockRejectedValue(new Error('network down'));
+        emitOn(wrapper.findComponent(WebhookDeliveriesFilters), 'search', {
+            status: 'failed',
+            page: 1
+        });
+        await flushPromises();
+
+        expect(wrapper.findAll('[data-test=webhook-delivery-row]')).toHaveLength(0);
+        expect(wrapper.get('table').text()).toContain("Couldn't load this list. Try again.");
+        expect(wrapper.text()).not.toContain('Showing');
     });
 });

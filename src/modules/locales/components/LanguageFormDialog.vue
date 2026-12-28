@@ -38,8 +38,9 @@ const props = defineProps<{
      */
     saving?: boolean;
     /**
-     * Whether the language being edited is still being read — the submit waits for it, since only
-     * that read gives the save its `If-Match`. It locks nothing else.
+     * Whether the submit has to wait: the language being edited is still being read (only that
+     * read gives the save its `If-Match`), or it changed meanwhile and waits for "Reload latest".
+     * It locks nothing else.
      */
     reading?: boolean;
 }>();

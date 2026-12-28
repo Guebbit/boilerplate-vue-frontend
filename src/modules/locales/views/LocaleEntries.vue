@@ -90,8 +90,16 @@ const localesStore = useLocalesStore();
  * The locales store's reactive slice: what this build offers, the apps, and the search's
  * filters and page window.
  */
-const { capabilities, apps, filters, pageItemList, pageCurrent, entriesPageTotal, loading } =
-    storeToRefs(localesStore);
+const {
+    capabilities,
+    apps,
+    filters,
+    pageItemList,
+    isPlaceholder,
+    pageCurrent,
+    entriesPageTotal,
+    loading
+} = storeToRefs(localesStore);
 
 /**
  * The language whose rows this page shows, from `/locales/:tag`.
@@ -240,11 +248,19 @@ const { search, error: searchError } = localesStore.watchSearchEntries({
 });
 
 /**
+ * The rows of the search on screen: none while a new one has failed, so the last one's (another
+ * filter, another language) do not stay under it. A failed refresh keeps its own.
+ */
+const shownRows = computed(() =>
+    searchError.value && isPlaceholder.value ? [] : pageItemList.value
+);
+
+/**
  * Whether the page has nothing to show because the search failed: with rows on screen a failed
- * later search keeps them (and toasts); with none, "no entries yet" would be a lie.
+ * refresh keeps them (and toasts); with none, "no entries yet" would be a lie.
  */
 const loadFailed = computed(
-    () => Boolean(searchError.value) && !loading.value && pageItemList.value.length === 0
+    () => Boolean(searchError.value) && !loading.value && shownRows.value.length === 0
 );
 
 watch(tag, (nextTag) => {
@@ -659,7 +675,7 @@ const handleExport = () => {
             </template>
         </ListEmptyState>
         <v-empty-state
-            v-else-if="!loading && pageItemList.length === 0"
+            v-else-if="!loading && shownRows.length === 0"
             :title="t('locale-entries-page.empty')"
             :text="t('locale-entries-page.empty-hint')"
             data-test="entries-empty"
@@ -684,7 +700,7 @@ const handleExport = () => {
         <DataTable
             v-else
             :headers="tableHeaders"
-            :items="pageItemList"
+            :items="shownRows"
             :caption="t('locale-entries-page.table-caption', { tag })"
             :loading="loading"
             :loading-text="t('generic.loading-state')"

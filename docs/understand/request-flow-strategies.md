@@ -70,7 +70,9 @@ sequenceDiagram
 - **A form handles the refusal with `useStaleRecord`** (`src/infrastructure/utils/use-stale-record.ts`):
   a `412` becomes a _warning_ through the form's own `useBlockingError` — nothing is wrong with the
   request, the record moved — plus a "reload latest" button that re-reads the record, re-hydrates the
-  form and, by that read, refreshes the tag. The stale edit is never resent on its own.
+  form and, by that read, refreshes the tag. The stale edit is never resent on its own. When the
+  form's `conflict` is false, so no field is known to hold somebody else's words, the warning only
+  asks to try again.
 - **Where it is wired:** every edit form of a versioned resource (`grep useStaleRecord src`), the
   cover panel included. Anything
   built on the generated client gets the header for free; only a form that wants to _answer_ a 412
@@ -82,9 +84,14 @@ A write can outlive the screen that asked for it, and a failed write makes the s
 again, new `ETag` included. Four rules keep that from losing words:
 
 1. **A form is not refilled while it saves or holds unsaved words** (`holdWhileSubmitting`). When the
-   record moved to a value the form does not show, the page warns and locks Save until "Reload
-   latest" (`useStaleRecord`'s third argument): the next save would otherwise overwrite it in
+   record moved to a value the form neither shows nor sent, the page warns and locks Save until
+   "Reload latest" (`useStaleRecord`'s third argument): the next save would otherwise overwrite it in
    silence. A save the server took is the form's new start.
+    - **A value this form sent is its own**, answer or none: the save may have been stored. It counts
+      only while the person still has that field changed. A press the server refused is dropped
+      (`refused()`).
+    - **A record that holds all the form shows** counts as saved, and `onLanded` tells the person. A
+      second try of one's own press, refused because the first was stored, ends the same way.
 2. **A failure whose page is gone is a toast** (`useBlockingError(failedText)`, whose text names what
    failed), shown only while the same person is signed in.
 3. **A create form locks its fields while it travels** (`FormCard`'s `lockFields`): the page that
@@ -96,10 +103,16 @@ interceptors say so and read what is on screen again, which rule 1 makes safe fo
 A search sent as `POST` is a read, and so is the password check: neither gets that sentence or the
 re-read.
 
+A `409` "already so", or a `404` on a delete, may hide a write that was done: by a first press whose
+answer was lost, or by another tab. The store reads the record again before it believes the refusal
+(`src/infrastructure/utils/already-done.ts`).
+
 **A fork's own edit pages** need rule 1 before they are safe with that re-read:
 
 - pass the whole form composable to `holdWhileSubmitting`, and call its `saved(sent)` once the server
   took the save;
+- call its `refused()` in the save's `catch` when the server answered that nothing was stored (not
+  for a 412, 502 or 504);
 - give its `conflict` to `useStaleRecord`, and disable Save with it;
 - take the record from your own watcher's `data`, not the store's selected record: a read that fails
   drops the selection, and with it what the form is compared to;

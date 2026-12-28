@@ -68,6 +68,7 @@ const { watchSubscriptionsSearch, deleteSubscription } = useWebhooksStore();
 const {
     subscriptionFilters: filters,
     subscriptionPageItemList: pageItemList,
+    subscriptionsArePlaceholder: isPlaceholder,
     subscriptionPageCurrent: pageCurrent,
     subscriptionPageSize: pageSize,
     subscriptionsPageTotal: pageTotal,
@@ -240,7 +241,7 @@ const handleDelete = (subscription: WebhookSubscription) =>
             v-model:sort-by="sortBy"
             :server-sort-keys="sortableKeys"
             :headers="tableHeaders"
-            :items="pageItemList"
+            :items="searchError && isPlaceholder ? [] : pageItemList"
             :total="searchError ? undefined : totalItems"
             :caption="t('webhooks-list-page.table-caption')"
             :loading="loading"

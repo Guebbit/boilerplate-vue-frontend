@@ -77,6 +77,9 @@ stateDiagram-v2
   the event types the caller may not read.
 - The edit form never replaces typed words: when a field of it changes on the server under them,
   Save locks until "reload latest" ([Forms and late answers](../understand/request-flow-strategies.md#forms-and-late-answers)).
+  A save that was stored while its answer was lost is told as saved.
+- A delete, a secret removal, enable and disable sent twice end as done: the record is read again
+  before the refusal is believed.
 - A superseded secret shows when it stops signing (`retiringSecrets`); the page never restates
   the server's overlap window.
 - A rotation that was refused or got no answer may still have made a secret, so the page reads the

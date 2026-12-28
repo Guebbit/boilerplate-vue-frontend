@@ -15,6 +15,7 @@ import { asStub } from '../../../../tests/support/stub.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { accountView } from '../../../../tests/support/unit/account-view.ts';
 import { parseOrvalFixture } from '../../../../tests/support/unit/orval-fixture-schema.ts';
+import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 
 wireModulesIntoCore();
 
@@ -184,6 +185,57 @@ describe('the connected providers of the person who left', () => {
             })
             .then(() => {
                 expect(store.links).toEqual([]);
+            });
+    });
+});
+
+/** The problem a delete of something gone is answered with. */
+const GONE = aProblem(404, [{ code: 'NOT_FOUND', message: 'Not found' }]);
+
+/**
+ * Every write is answered 404; a `GET` then answers `read`, or fails with it when it is itself a
+ * problem.
+ */
+const refusesGone = (read: unknown) =>
+    vi.mocked(orvalMutator).mockImplementation((config: { url?: string; method?: string }) => {
+        if (config.method?.toUpperCase() !== 'GET')
+            // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the API's error ENVELOPE is this client's rejection contract
+            return Promise.reject(GONE);
+        return read instanceof Object && 'status' in read
+            ? // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- as above
+              Promise.reject(read)
+            : Promise.resolve(parseOrvalFixture(config.method, config.url, read));
+    });
+
+/** A read that answers nothing usable. */
+const DOWN = aProblem(500, [{ code: 'INTERNAL', message: 'Server error' }]);
+
+describe('useAccountOAuthLinksStore, disconnecting twice', () => {
+    it('is done when the provider is no longer linked', () => {
+        vi.mocked(orvalMutator).mockImplementation((config: { url?: string; method?: string }) =>
+            config.method === 'DELETE'
+                ? // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the API's error ENVELOPE is this client's rejection contract
+                  Promise.reject(GONE)
+                : Promise.resolve(
+                      parseOrvalFixture(config.method, config.url, responses[`GET ${config.url}`])
+                  )
+        );
+        responses['GET /account/oauth/links'] = { links: [] };
+        const store = useAccountOAuthLinksStore();
+        return store.unlinkProvider('google').then((left) => {
+            expect(left).toEqual([]);
+            expect(store.links).toEqual([]);
+        });
+    });
+
+    it('is refused while the provider is still linked, or the list cannot be read', () => {
+        refusesGone(responses['GET /account/oauth/links']);
+        const store = useAccountOAuthLinksStore();
+        return expect(store.unlinkProvider('google'))
+            .rejects.toBe(GONE)
+            .then(() => {
+                refusesGone(DOWN);
+                return expect(store.unlinkProvider('google')).rejects.toBe(GONE);
             });
     });
 });

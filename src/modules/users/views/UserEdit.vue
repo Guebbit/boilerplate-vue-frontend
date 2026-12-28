@@ -55,6 +55,7 @@ import CardMaterialStat from '@/ui/organisms/CardMaterialStat.vue';
 import UserAccessDialog from '../components/UserAccessDialog.vue';
 import { EMPTY_VALUE, formatDateTime } from '@/infrastructure/utils/formatters.ts';
 import { toRequestBody } from '@/infrastructure/utils/forms.ts';
+import { absentIs, isAnswered } from '@/infrastructure/utils/errors.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { usePageGone } from '@/infrastructure/utils/use-page-gone.ts';
 import { useStaleRecord } from '@/infrastructure/utils/use-stale-record.ts';
@@ -187,7 +188,7 @@ const { progress: uploadProgress, trackUpload } = useAxiosUploadProgress();
  * `undefined`, so `roleChanged` in `submitForm` compares against a concrete baseline instead of two
  * `undefined`s that would always look equal.
  */
-const { conflict, saved } = holdWhileSubmitting(
+const { conflict, saved, refused } = holdWhileSubmitting(
     formState,
     () =>
         currentUser.value
@@ -199,7 +200,13 @@ const { conflict, saved } = holdWhileSubmitting(
                   website: currentUser.value.website ?? undefined
               }
             : undefined,
-    () => currentUser.value?.id
+    () => currentUser.value?.id,
+    // A save thought lost was taken: say so, and drop what its error left on screen.
+    () => {
+        clearStale();
+        clearSubmitError();
+        addMessage(t('user-edit-page.success-update'));
+    }
 );
 
 /**
@@ -364,7 +371,11 @@ const submitForm = () => {
             : Promise.resolve(true);
 
         return accepted.then((wasAccepted) => {
-            if (!wasAccepted) return;
+            // Nothing was sent, but the press was noted as one.
+            if (!wasAccepted) {
+                refused();
+                return;
+            }
             /**
              * The loaded record is the baseline: only what the admin changed is sent, and an
              * emptied locale/phone/website becomes `null` (clear) rather than a 422-bound `''`.
@@ -393,7 +404,9 @@ const submitForm = () => {
                     ).then(() => onUserSaved({ username, role, locale, phone, website }));
                 });
         });
-    }).catch((error) => {
+    }).catch((error: unknown) => {
+        // The server said no: nothing of that request was stored.
+        if (isAnswered(error) && !absentIs(error, 412, 502, 504)) refused();
         // A page that is gone has no field to put it under.
         if (pageGone()) reportSubmitError(error, failedText);
         else if (!handleStaleSave(error))

@@ -21,6 +21,7 @@ import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules
 import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 import { aToken, aTokenPage } from './fixtures.ts';
+import { queryClient } from '@/infrastructure/query-client.ts';
 
 wireModulesIntoCore();
 
@@ -204,4 +205,22 @@ describe('PersonalTokensList: the count', () => {
         open().then((wrapper) => {
             expect(wrapper.text()).toContain(i18n.global.t('generic.results-count', 1));
         }));
+});
+
+describe('PersonalTokensList: the rows of the last search under a new one that fails', () => {
+    it('are not shown: the table says the load failed', () => {
+        queryClient.clear();
+        return open().then((wrapper) => {
+            expect(wrapper.text()).toContain('My script');
+            vi.mocked(listPersonalTokens).mockRejectedValue(new Error('network down'));
+            return wrapper
+                .get('th.v-data-table__th--sortable')
+                .trigger('click')
+                .then(flushPromises)
+                .then(() => {
+                    expect(wrapper.text()).not.toContain('My script');
+                    expect(wrapper.text()).toContain("Couldn't load this list. Try again.");
+                });
+        });
+    });
 });

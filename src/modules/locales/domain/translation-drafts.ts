@@ -82,3 +82,53 @@ export const keepTypedSince = (
         })
     );
 };
+
+/** A field as the server keeps it: trimmed, and blank is no value. */
+const valueOf = (drafts: TranslationDrafts, tag: string, name: string) =>
+    drafts[tag]?.[name]?.trim() || null;
+
+/**
+ * The drafts to show after a save that may or may not have been stored, or `undefined` when a row
+ * moved under the words on screen. A server value is the person's own, not moved, when it is the
+ * one read before, the one shown, or one a press sent while they still have the field changed.
+ *
+ * @param stored - The drafts as the read after the save built them.
+ * @param start - The drafts as the last read that was taken built them.
+ * @param attempts - The drafts each press sent, since the server's text last moved.
+ * @param shown - The drafts on screen now.
+ * @returns A new set of drafts, or `undefined`: keep the screen, and save nothing over it.
+ */
+export const reconcileDrafts = (
+    stored: TranslationDrafts,
+    start: TranslationDrafts,
+    attempts: readonly TranslationDrafts[],
+    shown: TranslationDrafts
+): TranslationDrafts | undefined => {
+    const all = [stored, start, shown, ...attempts];
+    const tags = [...new Set(all.flatMap((drafts) => Object.keys(drafts)))];
+    const foreign = tags.some((tag) =>
+        [...new Set(all.flatMap((drafts) => Object.keys(drafts[tag] ?? {})))].some((name) => {
+            const server = valueOf(stored, tag, name);
+            const before = valueOf(start, tag, name);
+            const now = valueOf(shown, tag, name);
+            if (server === before || server === now) return false;
+            return now === before || attempts.every((sent) => valueOf(sent, tag, name) !== server);
+        })
+    );
+    if (foreign) return undefined;
+
+    return Object.fromEntries(
+        tags.flatMap((tag): [string, TranslationDrafts[string]][] => {
+            const server = stored[tag];
+            const now = shown[tag];
+            // Closed: still to be removed, if the server has it.
+            if (!now) return server ? [[tag, tag in shown ? null : cloneDeep(server)]] : [];
+            const asStored =
+                server &&
+                Object.keys({ ...server, ...now }).every(
+                    (name) => valueOf(stored, tag, name) === valueOf(shown, tag, name)
+                );
+            return [[tag, asStored ? cloneDeep(server) : now]];
+        })
+    );
+};

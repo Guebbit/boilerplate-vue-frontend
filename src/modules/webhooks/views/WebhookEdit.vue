@@ -39,6 +39,7 @@ import ItemDetailHero from '@/ui/organisms/ItemDetailHero.vue';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import { formatText, formatDateTime } from '@/infrastructure/utils/formatters.ts';
 import { toRequestBody } from '@/infrastructure/utils/forms.ts';
+import { absentIs, isAnswered } from '@/infrastructure/utils/errors.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { useStaleRecord } from '@/infrastructure/utils/use-stale-record.ts';
 import { usePageGone } from '@/infrastructure/utils/use-page-gone.ts';
@@ -148,7 +149,7 @@ useLeaveGuard(isDirty, () => session.isAuth);
  * Fills the form from the record, and again when the record changes under it, but never over words
  * not saved yet.
  */
-const { conflict, saved } = holdWhileSubmitting(
+const { conflict, saved, refused } = holdWhileSubmitting(
     formState,
     // Typed as the form: its `eventTypes` are the plain strings the select holds.
     (): WebhookEditForm | undefined =>
@@ -159,7 +160,13 @@ const { conflict, saved } = holdWhileSubmitting(
                   eventTypes: currentSubscription.value.eventTypes
               }
             : undefined,
-    () => currentSubscription.value?.id
+    () => currentSubscription.value?.id,
+    // A save thought lost was taken: say so, and drop what its error left on screen.
+    () => {
+        clearStale();
+        clearFormError();
+        addMessage(t('webhook-edit-page.success-update'));
+    }
 );
 
 /**
@@ -204,7 +211,8 @@ const pageGone = usePageGone();
 const {
     isStale,
     handle: handleStaleSave,
-    reloadLatest
+    reloadLatest,
+    clear: clearStale
 } = useStaleRecord(
     { warn: warnFormError, clear: clearFormError },
     () =>
@@ -227,6 +235,7 @@ const {
 const submitForm = () => {
     if (conflict.value) return Promise.resolve();
     clearFormError();
+    clearStale();
     return handleSubmit(() => {
         if (!id) return;
         const { url, description, eventTypes } = form.value;
@@ -241,6 +250,8 @@ const submitForm = () => {
                 addMessage(t('webhook-edit-page.success-update'));
             });
     }).catch((error: unknown) => {
+        // The server said no: nothing of that request was stored.
+        if (isAnswered(error) && !absentIs(error, 412, 502, 504)) refused();
         // A page that is gone has no field to put it under.
         if (pageGone()) reportFormError(error);
         else if (!handleStaleSave(error))

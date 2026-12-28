@@ -37,7 +37,9 @@ import {
     WebhookSubscriptionSortItem
 } from '@api';
 import { translate } from '@/i18n';
-import { getErrorMessage } from '@/infrastructure/utils/errors.ts';
+import { orAlreadyDone, orAlreadyGone } from '@/infrastructure/utils/already-done.ts';
+import { ERROR_CODES } from '@api/error-codes';
+import { absentIs, getErrorMessage, hasErrorCode } from '@/infrastructure/utils/errors.ts';
 import type { AxiosRequestConfig } from 'axios';
 import type {
     WebhookSubscription,
@@ -90,6 +92,19 @@ const writeSettings = () => ({
  */
 export const useWebhooksStore = defineStore('webhooks', () => {
     /**
+     * Reads a subscription past the cache and stores it, for a write refused although it may be
+     * done.
+     *
+     * @param id - the subscription
+     * @returns A promise resolving with the subscription.
+     */
+    const readAgain = (id: string) =>
+        getWebhookSubscription(id).then((subscription) => {
+            editSubscriptionRecord(subscription, id);
+            return subscription;
+        });
+
+    /**
      * Subscriptions: full CRUD except `create` (see {@link createSubscription}). The detail and
      * edit pages read their own record (`GET .../subscriptions/{id}`) through `watchOne`, so an
      * id past the list's first page still resolves.
@@ -111,6 +126,7 @@ export const useWebhooksStore = defineStore('webhooks', () => {
         pageTotal: subscriptionsPageTotal,
         totalItems: subscriptionsTotalItems,
         pageItemList: subscriptionPageItemList,
+        isPlaceholder: subscriptionsArePlaceholder,
 
         fetchList: fetchAllSubscriptions,
         fetchOne: fetchSubscription,
@@ -147,7 +163,11 @@ export const useWebhooksStore = defineStore('webhooks', () => {
 
             update: (id, data, options) => updateWebhookSubscription(id, data, options),
 
-            remove: (id) => deleteWebhookSubscription(id)
+            // A 404 is done when the subscription cannot be read either.
+            remove: (id) =>
+                deleteWebhookSubscription(id).catch((error: unknown) =>
+                    orAlreadyGone(error, () => readAgain(id))
+                )
         },
         {
             resourceKey: 'webhooks-subscriptions',
@@ -229,6 +249,14 @@ export const useWebhooksStore = defineStore('webhooks', () => {
         fetchAnySubscriptions(
             () =>
                 deleteWebhookSubscriptionSecret(id, secretId)
+                    .catch((error: unknown) => {
+                        if (!absentIs(error, 404)) throw error;
+                        return orAlreadyDone(
+                            error,
+                            () => readAgain(id),
+                            ({ secretIds }) => !secretIds.includes(secretId)
+                        );
+                    })
                     .then(() => getWebhookSubscription(id))
                     .then((updated) => {
                         editSubscriptionRecord(updated, id);
@@ -236,6 +264,22 @@ export const useWebhooksStore = defineStore('webhooks', () => {
                     }),
             writeSettings()
         );
+
+    /**
+     * What a status door does with its "already so" refusal: the subscription is read again, and
+     * the write counts as done when it holds what was asked.
+     *
+     * @param code - The door's "already so" code; any other refusal is thrown as it is.
+     * @param id - the subscription
+     * @param holds - Whether it is as the write asked.
+     * @returns The `.catch` handler.
+     */
+    const alreadySo =
+        (code: string, id: string, holds: (subscription: WebhookSubscription) => boolean) =>
+        (error: unknown) => {
+            if (!hasErrorCode(error, code)) throw error;
+            return orAlreadyDone(error, () => readAgain(id), holds);
+        };
 
     /**
      * Switches a subscription back on, from either kind of off. The answer carries no secret, so
@@ -247,10 +291,18 @@ export const useWebhooksStore = defineStore('webhooks', () => {
     const enableSubscription = (id: string) =>
         fetchAnySubscriptions(
             () =>
-                enableWebhookSubscription(id).then((updated) => {
-                    editSubscriptionRecord(updated, id);
-                    return updated;
-                }),
+                enableWebhookSubscription(id)
+                    .catch(
+                        alreadySo(
+                            ERROR_CODES.WEBHOOK_SUBSCRIPTION_ALREADY_ENABLED,
+                            id,
+                            ({ enabled }) => enabled
+                        )
+                    )
+                    .then((updated) => {
+                        editSubscriptionRecord(updated, id);
+                        return updated;
+                    }),
             writeSettings()
         );
 
@@ -262,10 +314,18 @@ export const useWebhooksStore = defineStore('webhooks', () => {
     const disableSubscription = (id: string) =>
         fetchAnySubscriptions(
             () =>
-                disableWebhookSubscription(id).then((updated) => {
-                    editSubscriptionRecord(updated, id);
-                    return updated;
-                }),
+                disableWebhookSubscription(id)
+                    .catch(
+                        alreadySo(
+                            ERROR_CODES.WEBHOOK_SUBSCRIPTION_ALREADY_DISABLED,
+                            id,
+                            ({ enabled }) => !enabled
+                        )
+                    )
+                    .then((updated) => {
+                        editSubscriptionRecord(updated, id);
+                        return updated;
+                    }),
             writeSettings()
         );
 
@@ -283,6 +343,7 @@ export const useWebhooksStore = defineStore('webhooks', () => {
         pageSize: deliveryPageSize,
         pageTotal: deliveriesPageTotal,
         pageItemList: deliveryPageItemList,
+        isPlaceholder: deliveriesArePlaceholder,
         /**
          * Total delivery rows matching the current filters, across every page — what the
          * "showing X of Y" line counts with, as distinct from `deliveriesPageTotal`'s page count.
@@ -358,6 +419,7 @@ export const useWebhooksStore = defineStore('webhooks', () => {
         subscriptionsPageTotal,
         subscriptionsTotalItems,
         subscriptionPageItemList,
+        subscriptionsArePlaceholder,
 
         fetchAllSubscriptions,
         watchSubscriptionsSearch,
@@ -379,6 +441,7 @@ export const useWebhooksStore = defineStore('webhooks', () => {
         deliveryPageSize,
         deliveriesPageTotal,
         deliveryPageItemList,
+        deliveriesArePlaceholder,
         deliveriesTotalItems,
         watchDeliveriesSearch,
         replayDelivery,

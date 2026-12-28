@@ -17,6 +17,7 @@ import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { contractBody } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 import * as schemas from '@api/schemas';
+import { queryClient } from '@/infrastructure/query-client.ts';
 
 wireModulesIntoCore();
 
@@ -98,6 +99,54 @@ describe('ApiKeysList results', () => {
             })
             .then((wrapper) => {
                 expect(wrapper.text()).toContain(i18n.global.t('generic.results-count', 3));
+            });
+    });
+});
+
+describe('ApiKeysList, the rows of the last search under a new one that fails', () => {
+    it('are not shown: the table says the load failed', () => {
+        queryClient.clear();
+        vi.mocked(listApiKeys).mockResolvedValueOnce(
+            contractBody<Awaited<ReturnType<typeof listApiKeys>>>(schemas.ListApiKeysResponse, {
+                items: [
+                    {
+                        id: 'key1',
+                        name: 'CI integration',
+                        publicPrefix: 'a1b2c3d4',
+                        status: 'active',
+                        permissions: ['read:Account'],
+                        expiresAt: '2099-01-01T00:00:00.000Z',
+                        createdAt: '2026-01-01T00:00:00.000Z',
+                        updatedAt: '2026-01-01T00:00:00.000Z',
+                        actions: { revoke: true }
+                    }
+                ],
+                meta: { page: 1, pageSize: 10, totalItems: 1, totalPages: 1 },
+                maxExpiresAt: '2099-01-01T00:00:00.000Z'
+            })
+        );
+
+        return router
+            .push('/en/api-keys')
+            .then(() => {
+                const wrapper = mount(ApiKeysList, {
+                    global: { plugins: [router, vuetify, i18n] }
+                });
+                return flushPromises().then(() => wrapper);
+            })
+            .then((wrapper) => {
+                expect(wrapper.get('table').text()).toContain('CI integration');
+                vi.mocked(listApiKeys).mockRejectedValue(new Error('network down'));
+                return wrapper
+                    .get('th.v-data-table__th--sortable')
+                    .trigger('click')
+                    .then(flushPromises)
+                    .then(() => {
+                        expect(wrapper.get('table').text()).not.toContain('CI integration');
+                        expect(wrapper.get('table').text()).toContain(
+                            "Couldn't load this list. Try again."
+                        );
+                    });
             });
     });
 });

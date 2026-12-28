@@ -32,7 +32,7 @@ import {
     downloadAccountExport as apiDownloadAccountExport
 } from '@api';
 import { useAnalyticsConsentStore } from '@/infrastructure/analytics-consent.ts';
-import { rethrowUnlessAbsent } from '@/infrastructure/utils/errors.ts';
+import { absentIs, isAnswered, rethrowUnlessAbsent } from '@/infrastructure/utils/errors.ts';
 import { isObjectRecord } from '@/infrastructure/http/envelope.ts';
 import type { AxiosRequestConfigWithRetry } from '@/infrastructure/http/types.ts';
 
@@ -332,17 +332,28 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
              * and the remove button spin one at a time. `imageUrl: null` is the removal.
              */
             { key: updateLoadingKey(imageUpload, userData.imageUrl) }
-        ).then((result) =>
-            /*
-             * Refetch rather than trust the local patch: `updateTarget` merges what was SENT, and
-             * the server writes facts the patch never carried — a new `pendingEmail`, a processed
-             * avatar digest. One extra GET per profile save, for a store that never invents state.
-             * Skipped when the person left meanwhile: as a guest it would be a 401, as another
-             * person it would read their record into this one's save.
-             */
-            asked === undefined || session.viewer?.id === asked
-                ? fetchProfile(true).then(() => result)
-                : result
+        ).then(
+            (result) =>
+                /*
+                 * Refetch rather than trust the local patch: `updateTarget` merges what was SENT, and
+                 * the server writes facts the patch never carried — a new `pendingEmail`, a
+                 * processed avatar digest. One extra GET per profile save, for a store that never
+                 * invents state. Skipped when the person left meanwhile: as a guest it would be a
+                 * 401, as another person it would read their record into this one's save.
+                 */
+                asked === undefined || session.viewer?.id === asked
+                    ? fetchProfile(true).then(() => result)
+                    : result,
+            (error: unknown) => {
+                // Maybe stored: the page compares the record with what it sent, and the next save
+                // needs its tag. Not waited for: the page reports the error first.
+                if (
+                    (!isAnswered(error) || absentIs(error, 412, 502, 504)) &&
+                    (asked === undefined || session.viewer?.id === asked)
+                )
+                    void fetchProfile(true).catch(() => undefined);
+                throw error;
+            }
         );
     };
 

@@ -38,10 +38,10 @@ without it, so a shop never runs in that state.
   `StaticPrivacy` and `StaticLegal`, URLs unchanged). A terms page belongs to the sign-in module,
   because that module owns the Terms version the sign-up box asks a visitor to accept.
 - **The privacy checklist** (`components/PrivacyChecklist.vue`) is the list inside the page's red box:
-  what the operator must still write. It starts with three items true on every tier (the right to
+  what the operator must still write. It starts with the items true on every tier (the right to
   complain to the data-protection authority, the usage statistics the consent banner asks about, the
-  crash reports sent from the browser), then renders what each module contributes to the
-  `privacy-sections` slot: a module that processes its own data adds one `<li>` (a
+  crash reports sent from the browser, the rights over one's own data, what the server logs keep), then
+  renders what each module contributes to the `privacy-sections` slot: a module that processes its own data adds one `<li>` (a
   `LegalChecklistItem`) naming it, so a build without that module lists nothing of it. Each item is a
   "[Legal text needed] Describe …" line and Latin filler; none states a law or a legal basis.
 - **The cookies and storage table** (`components/BrowserStorageTable.vue`) lists what the shell itself

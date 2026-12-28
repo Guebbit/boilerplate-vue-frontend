@@ -172,6 +172,90 @@ describe('editing a language', () => {
     });
 });
 
+/** The dialog's parts live in a teleport, outside the wrapper. */
+const inDialog = (test: string) => document.querySelector<HTMLElement>(`[data-test=${test}]`);
+
+const dialogSaveLocked = () => inDialog('language-save')?.hasAttribute('disabled') === true;
+
+const pressSave = async () => {
+    document
+        .querySelector<HTMLFormElement>('[data-test=language-form] form')
+        ?.dispatchEvent(new Event('submit', { cancelable: true }));
+    await flushPromises();
+};
+
+describe('the language dialog against a colleague', () => {
+    const stale = aProblem(412, [{ code: 'PRECONDITION_FAILED', message: 'Precondition failed' }]);
+    const actions = { update: true, deactivate: true };
+
+    beforeEach(() => document.body.replaceChildren());
+
+    it('keeps Save locked after a 412, and shows no warning for the next language', async () => {
+        const es = language('es', true, actions);
+        const fr = language('fr', true, actions);
+        const { wrapper, store } = await mountBoard([es, fr]);
+        vi.spyOn(store, 'fetchLanguage').mockImplementation((tag) =>
+            Promise.resolve(tag === 'es' ? es : fr)
+        );
+        vi.spyOn(store, 'editLanguage').mockRejectedValue(stale);
+
+        await control(wrapper, 'es', 'row-edit').trigger('click');
+        await flushPromises();
+        await pressSave();
+        expect(dialogSaveLocked()).toBe(true);
+
+        inDialog('language-cancel')?.click();
+        await flushPromises();
+        await control(wrapper, 'fr', 'row-edit').trigger('click');
+        await flushPromises();
+        expect(dialogSaveLocked()).toBe(false);
+        expect(inDialog('language-reload-latest')).toBeNull();
+    });
+
+    it('locks Save when the language was renamed since the row was read', async () => {
+        const row = language('es', true, actions);
+        const { wrapper, store } = await mountBoard([row]);
+        vi.spyOn(store, 'fetchLanguage').mockResolvedValue({ ...row, name: 'Renamed' });
+
+        await control(wrapper, 'es', 'row-edit').trigger('click');
+        await flushPromises();
+
+        expect(dialogSaveLocked()).toBe(true);
+        expect(inDialog('language-reload-latest')).not.toBeNull();
+    });
+
+    it('keeps Save locked when "Reload latest" fails after a 412', async () => {
+        const row = language('es', true, actions);
+        const { wrapper, store } = await mountBoard([row]);
+        const fetch = vi.spyOn(store, 'fetchLanguage').mockResolvedValue(row);
+        vi.spyOn(store, 'editLanguage').mockRejectedValue(stale);
+
+        await control(wrapper, 'es', 'row-edit').trigger('click');
+        await flushPromises();
+        await pressSave();
+        fetch.mockRejectedValue(new Error('down'));
+        inDialog('language-reload-latest')?.click();
+        await flushPromises();
+
+        expect(dialogSaveLocked()).toBe(true);
+        expect(inDialog('language-reload-latest')).not.toBeNull();
+    });
+
+    it('sends nothing when the locked form is submitted all the same', async () => {
+        const row = language('es', true, actions);
+        const { wrapper, store } = await mountBoard([row]);
+        vi.spyOn(store, 'fetchLanguage').mockResolvedValue(row);
+        const edit = vi.spyOn(store, 'editLanguage').mockRejectedValue(stale);
+
+        await control(wrapper, 'es', 'row-edit').trigger('click');
+        await flushPromises();
+        await pressSave();
+        await pressSave();
+
+        expect(edit).toHaveBeenCalledTimes(1);
+    });
+});
+
 /**
  * Mounts the board with nothing loaded, the languages read failing once and then answering with
  * one row.

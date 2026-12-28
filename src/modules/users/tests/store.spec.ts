@@ -26,6 +26,9 @@ import {
 } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 
 import * as schemas from '@api/schemas';
+import type { Problem } from '@types';
+import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
+import { ERROR_CODES } from '@api/error-codes';
 
 wireModulesIntoCore();
 
@@ -548,4 +551,128 @@ describe('useUsersStore', () => {
                 });
         });
     });
+});
+
+/**
+ * Every write is refused with `refusal`; a `GET` then answers `read`, or fails with it when it is
+ * itself a problem.
+ */
+const refuses = (refusal: Problem, read: unknown) =>
+    vi.mocked(orvalMutator).mockImplementation((config: { url?: string; method?: string }) => {
+        if (config.method?.toUpperCase() !== 'GET')
+            // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the API's error ENVELOPE is this client's rejection contract
+            return Promise.reject(refusal);
+        return read instanceof Object && 'status' in read
+            ? // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- as above
+              Promise.reject(read)
+            : Promise.resolve(parseOrvalFixture(config.method, config.url, read));
+    });
+
+/** The problem a delete of something gone is answered with. */
+const GONE = aProblem(404, [{ code: 'NOT_FOUND', message: 'Not found' }]);
+
+/** A read that answers nothing usable. */
+const DOWN = aProblem(500, [{ code: 'INTERNAL', message: 'Server error' }]);
+
+/** Every call made, as `METHOD url`. */
+const sentCalls = () =>
+    vi.mocked(orvalMutator).mock.calls.map(([config]) => `${config.method} ${config.url}`);
+
+const DOORS = [
+    [
+        'restore',
+        ERROR_CODES.USER_NOT_DELETED,
+        (store: ReturnType<typeof useUsersStore>) => store.restoreUser('u1'),
+        {},
+        { deletedAt: '2026-01-01T00:00:00.000Z' }
+    ],
+    [
+        'activate',
+        ERROR_CODES.USER_ALREADY_ACTIVE,
+        (store: ReturnType<typeof useUsersStore>) => store.activateUser('u1'),
+        { active: true },
+        { active: false }
+    ],
+    [
+        'deactivate',
+        ERROR_CODES.USER_ALREADY_INACTIVE,
+        (store: ReturnType<typeof useUsersStore>) => store.deactivateUser('u1'),
+        { active: false },
+        { active: true }
+    ],
+    [
+        'assign role',
+        ERROR_CODES.USER_ROLE_ALREADY_ASSIGNED,
+        (store: ReturnType<typeof useUsersStore>) => store.assignRole('u1', 'manager'),
+        { role: 'manager' },
+        { role: 'customer' }
+    ],
+    [
+        'revoke role',
+        ERROR_CODES.USER_ROLE_NOT_ASSIGNED,
+        (store: ReturnType<typeof useUsersStore>) => store.revokeRole('u1'),
+        {},
+        { role: 'manager' }
+    ]
+] as const;
+
+describe('useUsersStore, a write sent twice', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia());
+        vi.clearAllMocks();
+    });
+
+    it.each(DOORS)('%s: done when the account already is so', (_, code, send, asked) => {
+        refuses(aProblem(409, [{ code, message: 'Already' }]), aUser({ id: 'u1', ...asked }));
+        return send(useUsersStore()).then((user) => {
+            expect(user).toMatchObject({ id: 'u1', ...asked });
+        });
+    });
+
+    it.each(DOORS)(
+        '%s: refused when it is not, keeping what was read',
+        (_, code, send, __, other) => {
+            const refusal = aProblem(409, [{ code, message: 'Already' }]);
+            refuses(refusal, aUser({ id: 'u1', ...other }));
+            const store = useUsersStore();
+            return expect(send(store))
+                .rejects.toBe(refusal)
+                .then(() => {
+                    expect(store.users.u1).toMatchObject(other);
+                });
+        }
+    );
+
+    it.each(DOORS)('%s: refused when the account cannot be read', (_, code, send) => {
+        const refusal = aProblem(409, [{ code, message: 'Already' }]);
+        refuses(refusal, DOWN);
+        return expect(send(useUsersStore())).rejects.toBe(refusal);
+    });
+
+    it.each(['deleteUser', 'hardDeleteUser'] as const)(
+        '%s: done when a 404 is followed by another',
+        (door) => {
+            refuses(GONE, GONE);
+            const store = useUsersStore();
+            return store[door]('u1').then(() => {
+                expect(sentCalls()).toHaveLength(2);
+                expect(sentCalls()[1]).toBe('GET /users/u1');
+            });
+        }
+    );
+
+    it.each(['deleteUser', 'hardDeleteUser'] as const)(
+        '%s: refused when the account is still read, or the read fails',
+        (door) => {
+            refuses(GONE, aUser({ id: 'u1' }));
+            const store = useUsersStore();
+            return expect(store[door]('u1'))
+                .rejects.toBe(GONE)
+                .then(() => {
+                    expect(store.users.u1).toMatchObject({ id: 'u1' });
+                    refuses(GONE, DOWN);
+                    return expect(store[door]('u1')).rejects.toBe(GONE);
+                });
+        }
+    );
 });

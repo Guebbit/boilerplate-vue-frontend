@@ -105,7 +105,7 @@ const mountPage = (slots: Slots = {}) => {
 };
 
 describe('PrivacyPage checklist', () => {
-    it('lists the three items true on every tier inside the red box, with no module present', () => {
+    it('lists the items true on every tier inside the red box, with no module present', () => {
         const wrapper = mountPage();
 
         const items = wrapper
@@ -114,7 +114,11 @@ describe('PrivacyPage checklist', () => {
         expect(items.map((item) => item.text())).toEqual([
             expect.stringContaining('right to complain to the data-protection authority'),
             expect.stringContaining('usage statistics the consent banner asks about'),
-            expect.stringContaining('crash reports sent from the browser')
+            expect.stringContaining('crash reports sent from the browser'),
+            expect.stringContaining('how to ask for them, also without an account'),
+            expect.stringContaining(
+                'what the server records about a visit (the address, the requests)'
+            )
         ]);
         for (const item of items) {
             expect(item.text()).toContain('[Legal text needed] Describe');
@@ -122,7 +126,7 @@ describe('PrivacyPage checklist', () => {
         }
     });
 
-    it('adds what a module contributes, after the three, and nothing when none does', () => {
+    it('adds what a module contributes, after its own, and nothing when none does', () => {
         const wrapper = mountPage({
             'privacy-sections': [
                 { template: '<li data-test="from-a">a</li>' },
@@ -131,12 +135,15 @@ describe('PrivacyPage checklist', () => {
         });
 
         const items = wrapper.get('[data-test="privacy-checklist"]').findAll('li');
-        expect(items).toHaveLength(5);
-        expect(items.slice(3).map((item) => item.attributes('data-test'))).toEqual([
+        const own = mountPage().findAll('[data-test="privacy-checklist"] li');
+        expect(own.length).toBeGreaterThan(0);
+        expect(items.map((item) => item.text()).slice(0, own.length)).toEqual(
+            own.map((item) => item.text())
+        );
+        expect(items.slice(own.length).map((item) => item.attributes('data-test'))).toEqual([
             'from-a',
             'from-b'
         ]);
-        expect(mountPage().findAll('[data-test="privacy-checklist"] li')).toHaveLength(3);
     });
 
     it('is written in Italian for an Italian visitor', () => {
@@ -144,9 +151,10 @@ describe('PrivacyPage checklist', () => {
             i18n.global.locale.value = 'it';
             const wrapper = mountPage();
 
-            expect(wrapper.get('[data-test="privacy-checklist"]').text()).toContain(
-                'Testo legale necessario'
-            );
+            const list = wrapper.get('[data-test="privacy-checklist"]').text();
+            expect(list).toContain('Testo legale necessario');
+            expect(list).toContain('come richiederli, anche senza un account');
+            expect(list).toContain('che cosa il server registra di una visita');
         });
     });
 });

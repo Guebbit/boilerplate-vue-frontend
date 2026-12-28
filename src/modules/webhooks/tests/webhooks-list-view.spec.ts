@@ -20,6 +20,7 @@ import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { contractBody } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 import * as schemas from '@api/schemas';
+import { queryClient } from '@/infrastructure/query-client.ts';
 
 wireModulesIntoCore();
 
@@ -114,5 +115,50 @@ describe('WebhooksList — the count', () => {
         await flushPromises();
 
         expect(wrapper.text()).toContain(i18n.global.t('generic.results-count', 3));
+    });
+});
+
+describe('WebhooksList — the rows of the last search under a new one that fails', () => {
+    it('are not shown: the table says the load failed', async () => {
+        queryClient.clear();
+        vi.mocked(listWebhookSubscriptions).mockResolvedValue(
+            contractBody<Awaited<ReturnType<typeof listWebhookSubscriptions>>>(
+                schemas.ListWebhookSubscriptionsResponse,
+                {
+                    items: [
+                        {
+                            id: 'sub-1',
+                            url: 'https://hooks.example.com/in',
+                            eventTypes: ['note.published'],
+                            enabled: true,
+                            consecutiveFailures: 0,
+                            secretIds: ['sec-1'],
+                            retiringSecrets: [],
+                            actions: {
+                                update: true,
+                                delete: true,
+                                enable: false,
+                                disable: true,
+                                createSecret: true,
+                                deleteSecret: false
+                            },
+                            createdAt: '2026-01-01T00:00:00.000Z',
+                            updatedAt: '2026-01-01T00:00:00.000Z'
+                        }
+                    ],
+                    meta: { page: 1, pageSize: 10, totalItems: 1, totalPages: 1 }
+                }
+            )
+        );
+        const wrapper = mount(WebhooksList, { global: { plugins: [router, vuetify, i18n] } });
+        await flushPromises();
+        expect(wrapper.get('table').text()).toContain('hooks.example.com');
+
+        vi.mocked(listWebhookSubscriptions).mockRejectedValue(new Error('network down'));
+        await wrapper.get('th.v-data-table__th--sortable').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.get('table').text()).not.toContain('hooks.example.com');
+        expect(wrapper.get('table').text()).toContain("Couldn't load this list. Try again.");
     });
 });

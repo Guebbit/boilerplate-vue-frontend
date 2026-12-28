@@ -32,6 +32,7 @@ import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 import UserAccessDialog from '../components/UserAccessDialog.vue';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { emitOn } from '../../../../tests/support/unit/mounted-vm.ts';
+import { queryClient } from '@/infrastructure/query-client.ts';
 
 wireModulesIntoCore();
 
@@ -337,5 +338,33 @@ describe('UsersList — the count and a late failure', () => {
         expect(useNotificationsStore().history.map(({ message }) => message)).toEqual([
             "The user's access could not be changed."
         ]);
+    });
+});
+
+describe('UsersList — the rows of the last search under a new one that fails', () => {
+    beforeEach(() => {
+        queryClient.clear();
+        setActivePinia(createPinia());
+    });
+
+    it('are not shown: the table says the load failed', async () => {
+        const wrapper = await mountWithRows([aUser({ id: 'u1', email: 'ada@example.com' })]);
+        vi.mocked(searchUsers).mockRejectedValue(new Error('network down'));
+
+        await wrapper.get('th.v-data-table__th--sortable').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.get('table').text()).not.toContain('ada@example.com');
+        expect(wrapper.get('table').text()).toContain("Couldn't load this list. Try again.");
+    });
+
+    it('stay when only a refresh of the same search fails', async () => {
+        const wrapper = await mountWithRows([aUser({ id: 'u1', email: 'ada@example.com' })]);
+        vi.mocked(searchUsers).mockRejectedValue(new Error('network down'));
+
+        await queryClient.invalidateQueries();
+        await flushPromises();
+
+        expect(wrapper.get('table').text()).toContain('ada@example.com');
     });
 });

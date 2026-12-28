@@ -34,6 +34,14 @@ const ITEMS: LegalChecklistText[] = [
     {
         en: '[Legal text needed] Describe the crash reports sent from the browser.',
         it: '[Testo legale necessario] Descrivere le segnalazioni di errore inviate dal browser.'
+    },
+    {
+        en: "[Legal text needed] Describe the rights over one's data (a copy, a correction, the deletion) and how to ask for them, also without an account.",
+        it: '[Testo legale necessario] Descrivere i diritti sui propri dati (una copia, una correzione, la cancellazione) e come richiederli, anche senza un account.'
+    },
+    {
+        en: '[Legal text needed] Describe what the server records about a visit (the address, the requests) in its logs, its protection against abuse and repeated requests, and the proxy in front: why, and for how long.',
+        it: "[Testo legale necessario] Descrivere che cosa il server registra di una visita (l'indirizzo, le richieste) nei log, nella protezione da abusi e richieste ripetute e nel proxy davanti al sito: perché e per quanto tempo."
     }
 ];
 

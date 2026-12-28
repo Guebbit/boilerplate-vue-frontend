@@ -11,6 +11,7 @@ import type { AxiosRequestConfig } from 'axios';
 import { queryClient } from '@/infrastructure/query-client.ts';
 import { sendKeyed, useIdempotencyKey } from '@/infrastructure/http/idempotency.ts';
 import { sortTokensOf } from '@/infrastructure/utils/sort.ts';
+import { absentIs, rethrowUnlessAbsent } from '@/infrastructure/utils/errors.ts';
 import {
     listNotes,
     getNoteById,
@@ -76,6 +77,7 @@ export const useNoteStore = defineStore('note', () => {
         pageTotal,
         totalItems,
         pageItemList,
+        isPlaceholder,
 
         fetchOne: fetchNote,
         watchOne: watchNote,
@@ -112,7 +114,20 @@ export const useNoteStore = defineStore('note', () => {
             // PATCH: the edit form sends the fields it holds, and an omitted one stays as it is.
             update: (id, data = {}, options) => updateNoteById(id, data, options),
 
-            remove: (id) => deleteNoteById(id)
+            // A 404 is a note already gone (a press the browser sent twice), unless it can still
+            // be read: the API answers 404 to a caller who may not delete it, too.
+            remove: (id) =>
+                deleteNoteById(id).catch((error: unknown) => {
+                    rethrowUnlessAbsent(error, 404);
+                    return getNoteById(id).then(
+                        () => {
+                            throw error;
+                        },
+                        (readError: unknown) => {
+                            if (!absentIs(readError, 404)) throw error;
+                        }
+                    );
+                })
         },
         { resourceKey: 'note', queryClient }
     );
@@ -198,6 +213,7 @@ export const useNoteStore = defineStore('note', () => {
         pageTotal,
         totalItems,
         pageItemList,
+        isPlaceholder,
 
         fetchNote,
         watchNote,

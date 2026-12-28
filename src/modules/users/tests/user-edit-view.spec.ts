@@ -352,10 +352,10 @@ describe('UserEdit — a save answered 412', () => {
             .then(() => wrapper);
     };
 
-    it('warns that someone else changed the user, and offers to reload', () =>
+    it('warns that the user changed, and offers to reload', () =>
         submitRefused().then((wrapper) => {
             const alert = wrapper.get('[data-test=user-edit-submit-error]');
-            expect(alert.text()).toContain(i18n.global.t('generic.error-stale-record'));
+            expect(alert.text()).toContain(i18n.global.t('generic.error-save-again'));
             expect(alert.classes().join(' ')).toContain('warning');
             expect(wrapper.find('[data-test=user-edit-reload-latest]').exists()).toBe(true);
         }));
@@ -409,6 +409,31 @@ const writes = () =>
         .mocked(orvalMutator)
         .mock.calls.filter(([config]) => config.method !== 'GET')
         .map(([config]) => `${config.method} ${config.url}`);
+
+/** An answer as late as a server's. */
+const late = (body: unknown) => new Promise((resolve) => setTimeout(() => resolve(body), 5));
+
+/**
+ * The server takes each write. A `PATCH`, or the role door when `failing` says so, is then
+ * answered with `status` (`0`: no answer at all), and the record is read again, as the http
+ * layer does after a write nobody answered for.
+ */
+const storesThenFails = (status: number, failing: 'patch' | 'role') =>
+    vi
+        .mocked(orvalMutator)
+        .mockImplementation((config: { url?: string; method?: string; data?: unknown }) => {
+            if (config.method === 'GET')
+                return late(parseOrvalFixture(config.method, config.url, loadedUser));
+            const role = config.url?.endsWith('/assign-role') === true;
+            loadedUser = { ...loadedUser, ...(config.data as Partial<typeof LOADED_USER>) };
+            if (role === (failing === 'role')) {
+                // eslint-disable-next-line @typescript-eslint/no-floating-promises -- resolves even when a refetch fails
+                void queryClient.invalidateQueries();
+                // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the API's error ENVELOPE is this client's rejection contract
+                return Promise.reject(aProblem(status, []));
+            }
+            return late(parseOrvalFixture(config.method, config.url, loadedUser));
+        });
 
 /**
  * Words typed and not saved, against a colleague who saved first. The page takes its record from its
@@ -543,6 +568,83 @@ describe('UserEdit — words not saved yet', () => {
                 })
         );
     });
+
+    /** Presses Save and waits for all of it. */
+    const press = (wrapper: ReturnType<typeof mountPage>) =>
+        wrapper.get('form').trigger('submit').then(settle);
+
+    it.each([0, 412, 502, 504])(
+        'tells a save as saved when it was stored and answered %i',
+        (status) =>
+            typed().then((wrapper) => {
+                storesThenFails(status, 'patch');
+                return press(wrapper).then(() => {
+                    expect(useNotificationsStore().history.map(({ message }) => message)).toContain(
+                        i18n.global.t('user-edit-page.success-update')
+                    );
+                    expect(wrapper.find('[data-test=user-edit-submit-error]').exists()).toBe(false);
+                    expect(wrapper.find('[data-test=user-edit-reload-latest]').exists()).toBe(
+                        false
+                    );
+                });
+            })
+    );
+
+    it('tells it saved when only the answer of the role door was lost', () =>
+        typed().then((wrapper) => {
+            storesThenFails(0, 'role');
+            return chooseManager(wrapper)
+                .then(() => wrapper.get('form').trigger('submit'))
+                .then(flushPromises)
+                .then(() =>
+                    emitOn(wrapper.findComponent(UserAccessDialog), 'confirm', { role: 'manager' })
+                )
+                .then(settle)
+                .then(() => {
+                    expect(useNotificationsStore().history.map(({ message }) => message)).toContain(
+                        i18n.global.t('user-edit-page.success-update')
+                    );
+                    expect(wrapper.find('[data-test=user-edit-submit-error]').exists()).toBe(false);
+                    expect(wrapper.find('[data-test=user-edit-reload-latest]').exists()).toBe(
+                        false
+                    );
+                });
+        }));
+
+    it('locks Save when a colleague saves the value the server refused from here', () =>
+        typed().then((wrapper) => {
+            // The server answered, and stored nothing.
+            vi.mocked(orvalMutator).mockImplementation(
+                (config: { url?: string; method?: string }) =>
+                    config.method === 'GET'
+                        ? late(parseOrvalFixture(config.method, config.url, loadedUser))
+                        : // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the API's error ENVELOPE is this client's rejection contract
+                          Promise.reject(aProblem(500, []))
+            );
+            return press(wrapper)
+                .then(() => wrapper.get('[data-test=user-edit-username] input').setValue('ada3'))
+                .then(() => colleagueSaves({ username: 'ada2' }))
+                .then(() => {
+                    expect(name(wrapper)).toBe('ada3');
+                    expect(saveLocked(wrapper)).toBe(true);
+                });
+        }));
+
+    it('locks Save when a colleague saves what was typed before a cancelled role question', () =>
+        typed().then((wrapper) =>
+            chooseManager(wrapper)
+                .then(() => wrapper.get('form').trigger('submit'))
+                .then(flushPromises)
+                .then(() => emitOn(wrapper.findComponent(UserAccessDialog), 'cancel'))
+                .then(settle)
+                .then(() => wrapper.get('[data-test=user-edit-username] input').setValue('ada3'))
+                .then(() => colleagueSaves({ username: 'ada2' }))
+                .then(() => {
+                    expect(writes()).toHaveLength(0);
+                    expect(name(wrapper)).toBe('ada3');
+                    expect(saveLocked(wrapper)).toBe(true);
+                })
+        ));
 
     it('leaves Save open on a change outside the form', () =>
         typed().then((wrapper) =>

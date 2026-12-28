@@ -14,6 +14,7 @@ import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts
 import { asStub } from '../../../../tests/support/stub.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { parseOrvalFixture } from '../../../../tests/support/unit/orval-fixture-schema.ts';
+import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 
 wireModulesIntoCore();
 
@@ -150,6 +151,64 @@ describe('the sessions of the person who left', () => {
             })
             .then(() => {
                 expect(store.sessions).toEqual([]);
+            });
+    });
+});
+
+/** The problem a delete of something gone is answered with. */
+const GONE = aProblem(404, [{ code: 'NOT_FOUND', message: 'Not found' }]);
+
+/**
+ * Every write is answered 404; a `GET` then answers `read`, or fails with it when it is itself a
+ * problem.
+ */
+const refusesGone = (read: unknown) =>
+    vi.mocked(orvalMutator).mockImplementation((config: { url?: string; method?: string }) => {
+        if (config.method?.toUpperCase() !== 'GET')
+            // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the API's error ENVELOPE is this client's rejection contract
+            return Promise.reject(GONE);
+        return read instanceof Object && 'status' in read
+            ? // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- as above
+              Promise.reject(read)
+            : Promise.resolve(parseOrvalFixture(config.method, config.url, read));
+    });
+
+/** A read that answers nothing usable. */
+const DOWN = aProblem(500, [{ code: 'INTERNAL', message: 'Server error' }]);
+
+/** Every call made, as `METHOD url`. */
+const sentCalls = () =>
+    vi.mocked(orvalMutator).mock.calls.map(([config]) => `${config.method} ${config.url}`);
+
+describe('useAccountSessionsStore, ending a session twice', () => {
+    it('is done when the session cannot be found, and reads the list', () => {
+        vi.mocked(orvalMutator).mockImplementation((config: { url?: string; method?: string }) =>
+            config.url === '/account/sessions'
+                ? Promise.resolve(
+                      parseOrvalFixture(config.method, config.url, { sessions: [aSession('s2')] })
+                  )
+                : // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the API's error ENVELOPE is this client's rejection contract
+                  Promise.reject(GONE)
+        );
+        const store = useAccountSessionsStore();
+        return store.revokeSession('s1').then(() => {
+            expect(sentCalls()).toEqual([
+                'DELETE /account/sessions/s1',
+                'GET /account/sessions/s1',
+                'GET /account/sessions'
+            ]);
+            expect(store.sessions.map(({ id }) => id)).toEqual(['s2']);
+        });
+    });
+
+    it('is refused while the session is still read, or the read fails', () => {
+        refusesGone(aSession('s1'));
+        const store = useAccountSessionsStore();
+        return expect(store.revokeSession('s1'))
+            .rejects.toBe(GONE)
+            .then(() => {
+                refusesGone(DOWN);
+                return expect(store.revokeSession('s1')).rejects.toBe(GONE);
             });
     });
 });

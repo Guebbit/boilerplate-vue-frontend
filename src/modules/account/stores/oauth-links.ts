@@ -16,6 +16,8 @@ import {
 import { queryClient } from '@/infrastructure/query-client.ts';
 import { createRequestTickets, type RequestClaim } from '@/infrastructure/utils/request-ticket.ts';
 import { useResetOnViewerChange } from '@/infrastructure/utils/use-reset-on-viewer-change.ts';
+import { orAlreadyDone } from '@/infrastructure/utils/already-done.ts';
+import { absentIs } from '@/infrastructure/utils/errors.ts';
 import type { OAuthLink } from '@types';
 import { useAccountProfileStore } from './profile.ts';
 
@@ -43,6 +45,22 @@ export const startProviderLink = (
         if (!authorizeUrl) throw new Error('The server answered no consent URL to connect to.');
         return authorizeUrl;
     });
+
+/**
+ * What a disconnect refused with a 404 does: it counts as done when the list no longer has
+ * the provider.
+ *
+ * @param provider - Registry key.
+ * @returns The `.catch` handler.
+ */
+const alreadyUnlinked = (provider: string) => (error: unknown) => {
+    if (!absentIs(error, 404)) throw error;
+    return orAlreadyDone(
+        error,
+        () => apiListOAuthLinks(),
+        ({ links: linked }) => linked.every((link) => link.provider !== provider)
+    );
+};
 
 /**
  * The providers linked to the signed-in account. Scoped to `ProfileConnectedAccounts.vue`.
@@ -108,6 +126,7 @@ export const useAccountOAuthLinksStore = defineStore('account-oauth-links', () =
         fetchAny(() => {
             const claim = tickets.take();
             return apiUnlinkOAuthProvider(provider)
+                .catch(alreadyUnlinked(provider))
                 .then((data) => applyLinks(data, claim))
                 .then((left) =>
                     useAccountProfileStore()

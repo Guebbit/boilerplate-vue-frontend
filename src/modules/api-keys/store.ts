@@ -54,6 +54,7 @@ export const useApiKeysStore = defineStore('api-keys', () => {
         pageTotal,
         totalItems,
         pageItemList,
+        isPlaceholder,
 
         watchList: watchApiKeysSearch,
         fetchAny
@@ -157,6 +158,7 @@ export const useApiKeysStore = defineStore('api-keys', () => {
         pageTotal,
         totalItems,
         pageItemList,
+        isPlaceholder,
 
         watchApiKeysSearch,
         mintCredential,

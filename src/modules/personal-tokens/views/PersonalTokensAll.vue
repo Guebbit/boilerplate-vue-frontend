@@ -58,8 +58,16 @@ const router = useRouter();
 const { watchAllPersonalTokensSearch, revokeToken } = useAllPersonalTokensStore();
 
 /** The current page window, the pagination counters and the filters. */
-const { filters, pageItemList, pageCurrent, pageSize, pageTotal, totalItems, loading } =
-    storeToRefs(useAllPersonalTokensStore());
+const {
+    filters,
+    pageItemList,
+    isPlaceholder,
+    pageCurrent,
+    pageSize,
+    pageTotal,
+    totalItems,
+    loading
+} = storeToRefs(useAllPersonalTokensStore());
 
 /** Keeps the filters, page and page size in the URL. */
 const { sync: syncUrl } = useListUrlState({
@@ -231,7 +239,7 @@ const handleRevoke = (token: PersonalToken) => {
 
         <PersonalTokensTable
             v-model:sort-by="sortBy"
-            :items="pageItemList"
+            :items="searchError && isPlaceholder ? [] : pageItemList"
             :total="searchError ? undefined : totalItems"
             :loading="loading"
             :failed="Boolean(searchError)"

@@ -70,8 +70,16 @@ const { watchNotesSearch, deleteNote } = useNoteStore();
 /**
  * Store state: the filters, the current page window and the pagination counters.
  */
-const { filters, pageItemList, pageCurrent, pageSize, pageTotal, totalItems, loading } =
-    storeToRefs(useNoteStore());
+const {
+    filters,
+    pageItemList,
+    isPlaceholder,
+    pageCurrent,
+    pageSize,
+    pageTotal,
+    totalItems,
+    loading
+} = storeToRefs(useNoteStore());
 
 /**
  * Row-action button size: `small` on desktop, Vuetify's bigger default below `sm`, where a tap
@@ -148,7 +156,9 @@ const { sync: syncUrl } = useListUrlState({
 /**
  * Search bound to the store's reactive filters and pagination, reporting a failed request as a
  * toast: a list that did not refresh is ambient, not a blocked workflow. `error` (null after a
- * success) tells the table's empty text a failed load from an empty one.
+ * success) tells the table's empty text a failed load from an empty one. A failed refresh keeps its
+ * rows; a failed new search has none of its own, and the last one's rows (`isPlaceholder`, which
+ * the toolkit keeps on screen meanwhile) are taken off.
  */
 const { search, error: searchError } = watchNotesSearch({
     onError: (error) => notifyErrorMessages(addMessage, error)
@@ -256,7 +266,7 @@ const handleDelete = (note: Note) =>
             v-model:sort-by="sortBy"
             :server-sort-keys="sortableKeys"
             :headers="tableHeaders"
-            :items="pageItemList"
+            :items="searchError && isPlaceholder ? [] : pageItemList"
             :total="searchError ? undefined : totalItems"
             :caption="t('notes-list-page.table-caption')"
             :loading="loading"

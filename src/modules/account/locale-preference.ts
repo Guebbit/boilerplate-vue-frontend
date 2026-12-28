@@ -1,11 +1,13 @@
 /**
  * @module
  * Remembers a signed-in visitor's language on their account. Best-effort and fire-and-forget: a
- * guest is a no-op and a failed write is invisible. Reads the session only for `isAuth`.
+ * guest is a no-op and a failed write is invisible.
  */
 import { updateAccount as apiUpdateAccount } from '@api';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { forgetEtag } from '@/infrastructure/http/etag.ts';
+import { warn } from '@/infrastructure/utils/logger.ts';
+import { useAccountProfileStore } from './stores/profile.ts';
 
 /**
  * Remembers a signed-in visitor's language choice on their account.
@@ -23,18 +25,29 @@ import { forgetEtag } from '@/infrastructure/http/etag.ts';
  * told about is the worse trade.
  *
  * No `If-Match`: the latest pick wins, and a tag held from before it would have it refused in
- * silence. The answer stores a fresh tag, so an open profile form gets no 412 for this write:
- * accepted, as that form sends only the fields it changed.
+ * silence. A profile the app holds is read again after the save: a later read would otherwise show
+ * the pick as a change under words the person has not saved.
  *
  * @param locale - Language tag the visitor just chose.
  * @returns Resolves once the write settles, or immediately for a guest. Never rejects.
  */
 export const persistLocalePreference = (locale: string): Promise<void> => {
-    if (!useSessionStore().isAuth) return Promise.resolve();
+    const session = useSessionStore();
+    if (!session.isAuth) return Promise.resolve();
+    const asked = session.viewer?.id;
     forgetEtag('/account');
     // PATCH, not PUT: this sends `{ locale }` alone, and a PUT's every omitted field would be
     // cleared instead (RFC 9110 §9.3.4).
-    return apiUpdateAccount({ locale })
-        .then(() => undefined)
-        .catch(() => undefined);
+    return apiUpdateAccount({ locale }).then(
+        () => {
+            if (session.viewer?.id !== asked) return;
+            const account = useAccountProfileStore();
+            if (account.profile)
+                return account
+                    .fetchProfile(true)
+                    .then(() => undefined)
+                    .catch((error: unknown) => warn('the profile was not read again', error));
+        },
+        () => undefined
+    );
 };

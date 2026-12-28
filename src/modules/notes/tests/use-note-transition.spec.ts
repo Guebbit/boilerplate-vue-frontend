@@ -1,8 +1,8 @@
 /**
  * @module
  * `useNoteTransition` — the status door used by the detail and the edit screen. A success
- * toasts; a refusal blocks in place; a 409 (someone moved it first) additionally re-reads the
- * record past the cache, so the buttons show what the server now offers.
+ * toasts; a refusal blocks in place; a 409 (the note moved already) re-reads the record past the
+ * cache first, and is told as done when the note is in the status asked for.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
@@ -86,13 +86,45 @@ describe('useNoteTransition', () => {
         vi.spyOn(store, 'transitionNote').mockRejectedValue(
             aProblem(409, [{ code: 'NOTE_NOT_PUBLISHABLE', message: 'Not allowed' }])
         );
-        const reread = vi.spyOn(store, 'fetchNote').mockResolvedValue(MOVED);
+        const reread = vi
+            .spyOn(store, 'fetchNote')
+            .mockResolvedValue(aNote({ status: 'archived' }));
         const { changeStatus, error } = mountHost();
 
         return Promise.resolve(changeStatus('publish')).then(() => {
             expect(error.value).toBeTruthy();
             expect(reread).toHaveBeenCalledTimes(1);
             expect(reread).toHaveBeenCalledWith('ex-1', { forced: true });
+        });
+    });
+
+    it('tells a 409 for a move the note already made as done', () => {
+        // A press sent twice: the first moved the note, the second is refused.
+        const store = useNoteStore();
+        vi.spyOn(store, 'transitionNote').mockRejectedValue(
+            aProblem(409, [{ code: 'NOTE_NOT_PUBLISHABLE', message: 'Not allowed' }])
+        );
+        vi.spyOn(store, 'fetchNote').mockResolvedValue(MOVED);
+        const { changeStatus, error } = mountHost();
+
+        return Promise.resolve(changeStatus('publish')).then(() => {
+            expect(error.value).toBeFalsy();
+            expect(useNotificationsStore().history.map(({ message }) => message)).toEqual([
+                'Status changed'
+            ]);
+        });
+    });
+
+    it('still shows the refusal when the re-read after a 409 fails', () => {
+        const store = useNoteStore();
+        vi.spyOn(store, 'transitionNote').mockRejectedValue(
+            aProblem(409, [{ code: 'NOTE_NOT_PUBLISHABLE', message: 'Not allowed' }])
+        );
+        vi.spyOn(store, 'fetchNote').mockRejectedValue(aProblem(500, []));
+        const { changeStatus, error } = mountHost();
+
+        return Promise.resolve(changeStatus('publish')).then(() => {
+            expect(error.value).toBe('Not allowed');
         });
     });
 

@@ -34,6 +34,7 @@ export const useAllPersonalTokensStore = defineStore('personal-tokens-all', () =
         pageTotal,
         totalItems,
         pageItemList,
+        isPlaceholder,
 
         watchList: watchAllPersonalTokensSearch,
         fetchAny
@@ -89,6 +90,7 @@ export const useAllPersonalTokensStore = defineStore('personal-tokens-all', () =
         pageTotal,
         totalItems,
         pageItemList,
+        isPlaceholder,
 
         watchAllPersonalTokensSearch,
         revokeToken

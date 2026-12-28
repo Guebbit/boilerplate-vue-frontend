@@ -21,12 +21,13 @@ export default {
  * nobody reaches it on the way to the password form or the sessions list.
  */
 import { fieldErrorProps } from '@/ui/vuetify/field-error.ts';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { useNotificationsStore, useStructureFormValidation } from '@guebbit/vue-toolkit';
 import { supportedLanguages } from '@/i18n';
+import { isDraftLanguage } from '@/infrastructure/locale-overrides.ts';
 import { languageOptionsFor } from '@/i18n/language-label.ts';
 import { useAccountProfileStore } from '../stores/profile.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
@@ -44,6 +45,7 @@ import ProfileExportData from '../components/ProfileExportData.vue';
 import ProfileAbout from '../components/ProfileAbout.vue';
 import ProfilePermissions from '../components/ProfilePermissions.vue';
 import { toRequestBody } from '@/infrastructure/utils/forms.ts';
+import { absentIs, isAnswered } from '@/infrastructure/utils/errors.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { useStaleRecord } from '@/infrastructure/utils/use-stale-record.ts';
 import { emailVerifyResendRetryAfter } from '../email-verification.ts';
@@ -183,10 +185,20 @@ consent.$onAction(({ name }) => {
 });
 
 /**
+ * The header's language switch saves the pick by itself (`locale-preference.ts`), so it is this
+ * person's own too: a form with unsaved words takes it. A draft language is saved nowhere. While a
+ * save travels the form is left alone, as what was sent must still match it.
+ */
+watch(locale, (tag) => {
+    if (isDirty.value && !formState.isSubmitting.value && !isDraftLanguage(tag))
+        form.value.locale = tag;
+});
+
+/**
  * Fills the form from the record, and again when the record changes under it, but never over words
  * not saved yet.
  */
-const { conflict, saved } = holdWhileSubmitting(
+const { conflict, saved, refused } = holdWhileSubmitting(
     formState,
     () =>
         profile.value
@@ -198,7 +210,15 @@ const { conflict, saved } = holdWhileSubmitting(
                   analyticsConsent: profile.value.analyticsConsent
               }
             : undefined,
-    () => profile.value?.id
+    () => profile.value?.id,
+    // A save thought lost was taken: say so, and drop what its error left on screen.
+    () => {
+        clearStale();
+        clearSaveError();
+        addMessage(t('profile-page.success-update'));
+        // eslint-disable-next-line @typescript-eslint/no-floating-promises -- never rejects
+        applyLanguagePreference(profile.value?.locale);
+    }
 );
 
 /**
@@ -308,6 +328,8 @@ const submitForm = () => {
             });
     }).catch((error: unknown) => {
         if (session.viewer?.id !== asked) return;
+        // The server said no: nothing of this press was stored.
+        if (isAnswered(error) && !absentIs(error, 412, 502, 504)) refused();
         if (handleStaleSave(error)) return;
         applyServerErrors(error, { onUnmapped: () => reportSaveError(error) });
     });

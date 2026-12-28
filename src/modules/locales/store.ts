@@ -12,6 +12,7 @@ import { useStructureCrudApi } from '@guebbit/vue-toolkit';
 import {
     listLocales,
     getLocale,
+    getLocaleEntry,
     getLocaleDictionary,
     listLocaleApps,
     createLocale,
@@ -46,6 +47,9 @@ import { loadBundledDictionary, type TranslationDictionaries } from '@/i18n';
 import { localeApp } from '@/infrastructure/locale-overrides.ts';
 import { queryClient as sharedQueryClient } from '@/infrastructure/query-client.ts';
 import { forgetEtag } from '@/infrastructure/http/etag.ts';
+import { orAlreadyDone, orAlreadyGone } from '@/infrastructure/utils/already-done.ts';
+import { hasErrorCode, isPreconditionFailed } from '@/infrastructure/utils/errors.ts';
+import { ERROR_CODES } from '@api/error-codes';
 
 /**
  * Search criteria for one language's entries.
@@ -168,6 +172,7 @@ export const useLocalesStore = defineStore('locales', () => {
         pageSize,
         pageTotal: entriesPageTotal,
         pageItemList,
+        isPlaceholder,
         watchList: watchSearchEntries,
         addRecord,
         deleteTarget,
@@ -275,6 +280,15 @@ export const useLocalesStore = defineStore('locales', () => {
     };
 
     /**
+     * Reads a language past the cache and folds it into the list, for a write refused although it
+     * may be done.
+     *
+     * @param tag - Which language.
+     * @returns A promise resolving with the language.
+     */
+    const readAgain = (tag: string) => getLocale(tag).then((language) => upsertLanguage(language));
+
+    /**
      * Loads the language manifest.
      *
      * @returns A promise resolving with the capabilities.
@@ -308,6 +322,17 @@ export const useLocalesStore = defineStore('locales', () => {
         fetchAny(() => createLocale(body).then((response) => upsertLanguage(response)));
 
     /**
+     * Whether a language holds what an edit sent, trimmed as the server keeps it.
+     *
+     * @param body - The edit; an omitted field was not asked for.
+     * @returns The test of one language.
+     */
+    const holdsEdit = (body: UpdateLocaleRequest) => (language: Language) =>
+        (['name', 'nativeName', 'direction'] as const).every(
+            (field) => body[field] === undefined || language[field] === body[field].trim()
+        );
+
+    /**
      * Edits a language's display names or direction, then updates the list. Whether it is
      * switched on is not editable here: {@link activateLanguage} and {@link deactivateLanguage}.
      *
@@ -318,7 +343,33 @@ export const useLocalesStore = defineStore('locales', () => {
      * @returns A promise resolving with the updated `Language` row.
      */
     const editLanguage = (tag: string, body: UpdateLocaleRequest) =>
-        fetchAny(() => apiUpdateLocale(tag, body).then((response) => upsertLanguage(response)));
+        fetchAny(() =>
+            apiUpdateLocale(tag, body)
+                .catch((error: unknown) => {
+                    // Stale only: our own lost save may be what moved the language.
+                    if (!isPreconditionFailed(error)) throw error;
+                    return orAlreadyDone(error, () => readAgain(tag), holdsEdit(body));
+                })
+                .then((response) => upsertLanguage(response))
+        );
+
+    /**
+     * What a status door does with its "already so" refusal: the language is read again, and the
+     * write counts as done when it holds what was asked.
+     *
+     * @param code - The door's "already so" code; any other refusal is thrown as it is.
+     * @param tag - Which language.
+     * @param active - Whether the write asked for it to be on.
+     * @returns The `.catch` handler.
+     */
+    const alreadySo = (code: string, tag: string, active: boolean) => (error: unknown) => {
+        if (!hasErrorCode(error, code)) throw error;
+        return orAlreadyDone(
+            error,
+            () => readAgain(tag),
+            (language) => language.active === active
+        );
+    };
 
     /**
      * Switches a language on, then updates the list.
@@ -327,7 +378,11 @@ export const useLocalesStore = defineStore('locales', () => {
      * @returns A promise resolving with the updated `Language` row.
      */
     const activateLanguage = (tag: string) =>
-        fetchAny(() => activateLocale(tag).then((response) => upsertLanguage(response)));
+        fetchAny(() =>
+            activateLocale(tag)
+                .catch(alreadySo(ERROR_CODES.LOCALE_LANGUAGE_ALREADY_ACTIVE, tag, true))
+                .then((response) => upsertLanguage(response))
+        );
 
     /**
      * Switches a language off, then updates the list. The fallback language refuses (409).
@@ -336,7 +391,11 @@ export const useLocalesStore = defineStore('locales', () => {
      * @returns A promise resolving with the updated `Language` row.
      */
     const deactivateLanguage = (tag: string) =>
-        fetchAny(() => deactivateLocale(tag).then((response) => upsertLanguage(response)));
+        fetchAny(() =>
+            deactivateLocale(tag)
+                .catch(alreadySo(ERROR_CODES.LOCALE_LANGUAGE_ALREADY_INACTIVE, tag, false))
+                .then((response) => upsertLanguage(response))
+        );
 
     /**
      * Drops a language from the local capability list. A named step so `removeLanguage` stays
@@ -358,9 +417,11 @@ export const useLocalesStore = defineStore('locales', () => {
      */
     const removeLanguage = (tag: string) =>
         fetchAny(() =>
-            deleteLocale(tag).then(() => {
-                forgetLanguage(tag);
-            })
+            deleteLocale(tag)
+                .catch((error: unknown) => orAlreadyGone(error, () => readAgain(tag)))
+                .then(() => {
+                    forgetLanguage(tag);
+                })
         );
 
     /**
@@ -416,7 +477,13 @@ export const useLocalesStore = defineStore('locales', () => {
      * @returns A promise resolving once the row is gone locally as well.
      */
     const removeEntry = (tag: string, app: string, entryId: string) =>
-        deleteTarget(() => deleteLocaleEntry(tag, app, entryId), entryId).then((result) =>
+        deleteTarget(
+            () =>
+                deleteLocaleEntry(tag, app, entryId).catch((error: unknown) =>
+                    orAlreadyGone(error, () => getLocaleEntry(tag, app, entryId).then(addRecord))
+                ),
+            entryId
+        ).then((result) =>
             // Same reason as `addEntry`: our own write moved the dictionary revision.
             resolveAfterTagRefresh(tag, result)
         );
@@ -566,6 +633,7 @@ export const useLocalesStore = defineStore('locales', () => {
         pageCurrent,
         pageSize,
         pageItemList,
+        isPlaceholder,
         entriesPageTotal,
         watchSearchEntries,
         addEntry,

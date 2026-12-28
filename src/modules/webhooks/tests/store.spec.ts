@@ -29,6 +29,9 @@ import {
 } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 
 import * as schemas from '@api/schemas';
+import type { Problem } from '@types';
+import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
+import { ERROR_CODES } from '@api/error-codes';
 
 wireModulesIntoCore();
 
@@ -579,5 +582,116 @@ describe('useWebhooksStore', () => {
                     ]);
                 });
         });
+    });
+});
+
+/**
+ * Every write is refused with `refusal`; a `GET` then answers `read`, or fails with it when it is
+ * itself a problem.
+ */
+const refuses = (refusal: Problem, read: unknown) =>
+    vi.mocked(orvalMutator).mockImplementation((config: { url?: string; method?: string }) => {
+        if (config.method?.toUpperCase() !== 'GET')
+            // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the API's error ENVELOPE is this client's rejection contract
+            return Promise.reject(refusal);
+        return read instanceof Object && 'status' in read
+            ? // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- as above
+              Promise.reject(read)
+            : Promise.resolve(parseOrvalFixture(config.method, config.url, read));
+    });
+
+/** The problem a delete of something gone is answered with. */
+const GONE = aProblem(404, [{ code: 'NOT_FOUND', message: 'Not found' }]);
+
+/** A read that answers nothing usable. */
+const DOWN = aProblem(500, [{ code: 'INTERNAL', message: 'Server error' }]);
+
+/** Every call made, as `METHOD url`. */
+const sentCalls = () =>
+    vi.mocked(orvalMutator).mock.calls.map(([config]) => `${config.method} ${config.url}`);
+
+const STATUS_DOORS = [
+    [
+        'enable',
+        ERROR_CODES.WEBHOOK_SUBSCRIPTION_ALREADY_ENABLED,
+        (store: ReturnType<typeof useWebhooksStore>) => store.enableSubscription('sub1'),
+        true
+    ],
+    [
+        'disable',
+        ERROR_CODES.WEBHOOK_SUBSCRIPTION_ALREADY_DISABLED,
+        (store: ReturnType<typeof useWebhooksStore>) => store.disableSubscription('sub1'),
+        false
+    ]
+] as const;
+
+describe('useWebhooksStore, a write sent twice', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia());
+        vi.clearAllMocks();
+    });
+
+    it.each(STATUS_DOORS)('%s: done when it already is so', (_, code, send, enabled) => {
+        refuses(aProblem(409, [{ code, message: 'Already' }]), { ...SUBSCRIPTION, enabled });
+        return send(useWebhooksStore()).then((subscription) => {
+            expect(subscription).toMatchObject({ enabled });
+        });
+    });
+
+    it.each(STATUS_DOORS)(
+        '%s: refused when it is not, keeping what was read',
+        (_, code, send, enabled) => {
+            const refusal = aProblem(409, [{ code, message: 'Already' }]);
+            refuses(refusal, { ...SUBSCRIPTION, enabled: !enabled });
+            const store = useWebhooksStore();
+            return expect(send(store))
+                .rejects.toBe(refusal)
+                .then(() => {
+                    expect(store.getSubscription('sub1')).toMatchObject({ enabled: !enabled });
+                    refuses(refusal, DOWN);
+                    return expect(send(store)).rejects.toBe(refusal);
+                });
+        }
+    );
+
+    it('delete: done when a 404 is followed by another', () => {
+        refuses(GONE, GONE);
+        return useWebhooksStore()
+            .deleteSubscription('sub1')
+            .then(() => {
+                expect(sentCalls()[1]).toBe('GET /webhooks/subscriptions/sub1');
+            });
+    });
+
+    it('delete: refused when it is still read, or the read fails', () => {
+        refuses(GONE, SUBSCRIPTION);
+        const store = useWebhooksStore();
+        return expect(store.deleteSubscription('sub1'))
+            .rejects.toBe(GONE)
+            .then(() => {
+                expect(store.getSubscription('sub1')).toMatchObject({ id: 'sub1' });
+                refuses(GONE, DOWN);
+                return expect(store.deleteSubscription('sub1')).rejects.toBe(GONE);
+            });
+    });
+
+    it('secret removal: done when the ring no longer holds it', () => {
+        refuses(GONE, { ...SUBSCRIPTION, secretIds: ['sec2'] });
+        return useWebhooksStore()
+            .removeSecret('sub1', 'sec1')
+            .then((subscription) => {
+                expect(subscription).toMatchObject({ secretIds: ['sec2'] });
+            });
+    });
+
+    it('secret removal: refused while the ring holds it, or when it cannot be read', () => {
+        refuses(GONE, SUBSCRIPTION);
+        const store = useWebhooksStore();
+        return expect(store.removeSecret('sub1', 'sec1'))
+            .rejects.toBe(GONE)
+            .then(() => {
+                refuses(GONE, DOWN);
+                return expect(store.removeSecret('sub1', 'sec1')).rejects.toBe(GONE);
+            });
     });
 });

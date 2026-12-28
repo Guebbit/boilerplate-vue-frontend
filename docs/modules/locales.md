@@ -78,6 +78,17 @@ are versioned writes: when someone saved first, the server answers `412`, the sc
 (not an error) and offers "reload latest" instead of resending (`useStaleRecord`, see
 [Request Flow](../understand/request-flow-strategies.md#conditional-writes)).
 
+A `412` can also follow one's own save, stored while its answer was lost. The language dialog and
+the translations screen read the record again to tell the two apart:
+
+| What the read shows          | The screen says                                               |
+| ---------------------------- | ------------------------------------------------------------- |
+| what was sent                | saved                                                         |
+| nothing moved (translations) | "this changed since you opened it": try again                 |
+| someone else's words         | "someone else changed this"; Save locks until "reload latest" |
+
+The dialog also locks Save when the language was renamed between the row and the opening.
+
 **An import warns instead of fencing.** A whole-dictionary tag cannot say which key a colleague
 changed, so the entries import (merge or replace) sends no `If-Match`. The dialog asks one
 confirmation first: a replace deletes every key not in the file, a merge overwrites current values,
@@ -95,6 +106,9 @@ key in two apps is two unrelated strings. A language with no rows saves one `<ta
 **A blank translation removes the text.** On the translations screen of a record, a blank field is
 sent as `null`. A tab opened on this visit and left all blank is not sent at all, so looking at a
 second language never blocks the save of the first.
+
+**A new search of the entries that fails shows no rows of the last one**, and says the load
+failed. A failed refresh of the same search keeps its rows.
 
 **Words typed while a translation save travels stay, unsaved.** After the save, a field still equal to what was sent
 shows the server's text; any other field, and a tab opened or closed meanwhile, stays as the person left it. The open

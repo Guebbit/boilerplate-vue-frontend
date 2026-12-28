@@ -1,8 +1,7 @@
 /**
  * @module
- * A profile save answered 412 (the record changed on another device or tab since this page loaded
- * it): the form warns in place, offers "reload latest", and re-reads `GET /account` when it is
- * pressed. Its own file rather than a block in `profile-page.spec.ts`, whose `orvalMutator` mock
+ * A profile save answered 412 (the record changed since this page loaded it): the form warns in
+ * place, offers "reload latest", and re-reads `GET /account` when it is pressed. Its own file rather than a block in `profile-page.spec.ts`, whose `orvalMutator` mock
  * answers every PATCH with a success and is shared by all of that file's cases.
  */
 import { describe, expect, it, beforeEach, vi } from 'vitest';
@@ -17,16 +16,29 @@ import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { useAccountProfileStore } from '../stores/profile.ts';
+import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { parseOrvalFixture } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 import { accountView } from '../../../../tests/support/unit/account-view.ts';
 import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 import { useAnalyticsConsentStore } from '@/infrastructure/analytics-consent.ts';
 import { saveConsentAnswers } from '../consent-preference.ts';
+import { persistLocalePreference } from '../locale-preference.ts';
+import type * as LocaleOverrides from '@/infrastructure/locale-overrides.ts';
 
 wireModulesIntoCore();
 
 vi.mock('@/infrastructure/http', () => ({ orvalMutator: vi.fn() }));
+
+/** The languages the caller is previewing as drafts; `isDraftLanguage` reads it. */
+const drafts = vi.hoisted(() => new Set<string>());
+
+vi.mock('@/infrastructure/locale-overrides.ts', (importOriginal) =>
+    importOriginal<typeof LocaleOverrides>().then((actual) => ({
+        ...actual,
+        isDraftLanguage: (tag: string) => drafts.has(tag)
+    }))
+);
 
 /**
  * The real app router — child panels resolve links through it.
@@ -109,14 +121,15 @@ const submitRefused = () => {
 beforeEach(() => {
     setActivePinia(createPinia());
     vi.mocked(orvalMutator).mockReset();
+    drafts.clear();
     return loadLocale('en').then(() => router.push('/en/profile').then(() => router.isReady()));
 });
 
 describe('Profile — a save answered 412', () => {
-    it('warns that the profile changed elsewhere, and offers to reload', () =>
+    it('warns that the profile changed, and offers to reload', () =>
         submitRefused().then((wrapper) => {
             const alert = wrapper.get('[data-test=profile-form-error]');
-            expect(alert.text()).toContain(i18n.global.t('generic.error-stale-record'));
+            expect(alert.text()).toContain(i18n.global.t('generic.error-save-again'));
             expect(alert.classes().join(' ')).toContain('warning');
             expect(wrapper.find('[data-test=profile-reload-latest]').exists()).toBe(true);
         }));
@@ -295,6 +308,173 @@ describe('Profile — the statistics banner answered over unsaved words', () => 
                 .then(flushPromises)
                 .then(() => {
                     expect(writes().at(-1)).toEqual({ phone: PHONE, analyticsConsent: true });
+                })
+        ));
+});
+
+/**
+ * Signed in on the page, with a server that stores what each write carries and answers it once
+ * `write` resolves.
+ */
+const openSignedIn = (write: Promise<unknown> = Promise.resolve()) => {
+    stored = USER;
+    vi.mocked(orvalMutator).mockImplementation(
+        (config: { url?: string; method?: string; data?: unknown }) => {
+            const answer = (body: unknown) => parseOrvalFixture(config.method, config.url, body);
+            if (config.method !== 'PATCH') return Promise.resolve(answer(accountView(stored, [])));
+            stored = { ...stored, ...onWire(config.data) };
+            return write.then(() => answer(stored));
+        }
+    );
+    signInForTest();
+    const wrapper = mountPage();
+    return flushPromises().then(() => wrapper);
+};
+
+/** What the header's switch does: the page changes language, and the account remembers it. */
+const switchToItalian = () =>
+    loadLocale('it')
+        .then(() => persistLocalePreference('it'))
+        .then(flushPromises);
+
+describe('Profile — the language switched in the header while the form is open', () => {
+    const PHONE = '+15550100';
+
+    it.each<[string, (wrapper: ReturnType<typeof mountPage>) => Promise<unknown>]>([
+        [
+            'after',
+            (wrapper) => switchToItalian().then(() => field(wrapper, 'phone').setValue(PHONE))
+        ],
+        ['before', (wrapper) => field(wrapper, 'phone').setValue(PHONE).then(switchToItalian)]
+    ])('keeps the words typed %s the switch, with Save open', (_, act) =>
+        openSignedIn().then((wrapper) =>
+            act(wrapper)
+                // A later read of the account (a panel's, another door's) must not read as a change.
+                .then(() => useAccountProfileStore().fetchProfile(true))
+                .then(flushPromises)
+                .then(() => {
+                    expect(field(wrapper, 'phone').element.value).toBe(PHONE);
+                    expect(wrapper.find('[data-test=profile-reload-latest]').exists()).toBe(false);
+                    expect(wrapper.find('[data-test=profile-form-error]').exists()).toBe(false);
+                    expect(
+                        wrapper.get('button[type=submit]').attributes('disabled')
+                    ).toBeUndefined();
+                })
+        )
+    );
+
+    it('leaves the form as it is for a draft language, which is saved nowhere', () =>
+        openSignedIn().then((wrapper) =>
+            field(wrapper, 'phone')
+                .setValue(PHONE)
+                .then(() => {
+                    drafts.add('it');
+                    return loadLocale('it');
+                })
+                .then(flushPromises)
+                .then(() => wrapper.get('form').trigger('submit'))
+                .then(flushPromises)
+                .then(() => {
+                    expect(writes()).toEqual([{ phone: PHONE }]);
+                })
+        ));
+
+    it('leaves the form as it is when the switch lands while a save travels', () => {
+        const write = Promise.withResolvers<undefined>();
+        return openSignedIn(write.promise).then((wrapper) =>
+            field(wrapper, 'phone')
+                .setValue(PHONE)
+                .then(() => wrapper.get('form').trigger('submit'))
+                .then(flushPromises)
+                .then(() => loadLocale('it'))
+                .then(flushPromises)
+                .then(() => {
+                    write.resolve(undefined);
+                    return flushPromises();
+                })
+                .then(() => field(wrapper, 'phone').setValue(`${PHONE}1`))
+                .then(() => wrapper.get('form').trigger('submit'))
+                .then(flushPromises)
+                .then(() => {
+                    expect(writes()).toEqual([{ phone: PHONE }, { phone: `${PHONE}1` }]);
+                })
+        );
+    });
+});
+
+/** Waits until the late reads have answered and the page has drawn them. */
+const settle = (): Promise<unknown> =>
+    new Promise((resolve) => setTimeout(resolve, 30)).then(flushPromises);
+
+/** Whether Save can be pressed. */
+const saveOpen = (wrapper: ReturnType<typeof mountPage>) =>
+    wrapper.get('button[type=submit]').attributes('disabled') === undefined;
+
+/**
+ * Signed in on the page, a new username typed. Reads answer a few milliseconds late, as a server
+ * does; a `PATCH` is stored or not, then answered with `status` (`0`: no answer at all).
+ */
+const typedAgainst = (status: number, stores: boolean) => {
+    stored = USER;
+    vi.mocked(orvalMutator).mockImplementation(
+        (config: { url?: string; method?: string; data?: unknown }) => {
+            const answer = (body: unknown) => parseOrvalFixture(config.method, config.url, body);
+            if (config.method !== 'PATCH')
+                return new Promise((resolve) =>
+                    setTimeout(() => resolve(answer(accountView(stored, []))), 5)
+                );
+            if (stores) stored = { ...stored, ...onWire(config.data) };
+            // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the API's error ENVELOPE is this client's rejection contract
+            return Promise.reject(aProblem(status, []));
+        }
+    );
+    signInForTest();
+    const wrapper = mountPage();
+    return settle()
+        .then(() => field(wrapper, 'username').setValue('ada2'))
+        .then(() => wrapper);
+};
+
+const press = (wrapper: ReturnType<typeof mountPage>) =>
+    wrapper.get('form').trigger('submit').then(settle);
+
+describe('Profile — a save that may or may not have been stored', () => {
+    it.each([0, 412, 502, 504])(
+        'tells a save as saved when it was stored and answered %i',
+        (status) =>
+            typedAgainst(status, true).then((wrapper) =>
+                press(wrapper).then(() => {
+                    expect(useNotificationsStore().history.map(({ message }) => message)).toContain(
+                        i18n.global.t('profile-page.success-update')
+                    );
+                    expect(wrapper.find('[data-test=profile-form-error]').exists()).toBe(false);
+                    expect(wrapper.find('[data-test=profile-reload-latest]').exists()).toBe(false);
+                })
+            )
+    );
+
+    it('reads the profile again after no answer, and keeps the words with Save open', () =>
+        typedAgainst(0, false).then((wrapper) => {
+            const readsBefore = profileReads();
+            return press(wrapper).then(() => {
+                expect(profileReads()).toBe(readsBefore + 1);
+                expect(field(wrapper, 'username').element.value).toBe('ada2');
+                expect(saveOpen(wrapper)).toBe(true);
+            });
+        }));
+
+    it('locks Save when a re-read brings the value the server refused from here', () =>
+        typedAgainst(500, false).then((wrapper) =>
+            press(wrapper)
+                .then(() => field(wrapper, 'username').setValue('ada3'))
+                .then(() => {
+                    stored = { ...USER, username: 'ada2' };
+                    return useAccountProfileStore().fetchProfile(true);
+                })
+                .then(settle)
+                .then(() => {
+                    expect(field(wrapper, 'username').element.value).toBe('ada3');
+                    expect(saveOpen(wrapper)).toBe(false);
                 })
         ));
 });

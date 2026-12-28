@@ -22,6 +22,7 @@ import routes from './routes';
  *
  * It also fills `account`'s `profile-sections` slot with the person's own "who opened my data" card;
  * the card reads its own endpoint and no store, so `account` never names this module.
+ * And `site`'s `privacy-sections` slot with its line for the security history.
  *
  * Imports no sibling. It reads the observability and audit-logs endpoints directly rather than any
  * other domain's store, so dropping it costs nothing anywhere else — which is the point, since it is
@@ -102,6 +103,10 @@ export default {
     slots: {
         'profile-sections': [
             defineAsyncComponent(() => import('./components/ProfileConsultations.vue'))
+        ],
+        // What its own data needs written on the privacy page: the security history.
+        'privacy-sections': [
+            defineAsyncComponent(() => import('./components/ObservabilityPrivacyItem.vue'))
         ]
     }
 } satisfies AppModule;

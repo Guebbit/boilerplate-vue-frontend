@@ -333,8 +333,15 @@ const WHOLE_KEY = /((?:sk|pat)_[\w-]{8})_[\w-]{43,}/g;
  * @returns A navigation verdict: `undefined` to proceed, or the location to redirect to.
  */
 router.beforeEach((to, from) => {
-    // Written anew from the parsed parts: `to.fullPath` keeps the link's own spelling (`sk%5F…`).
-    const address = router.resolve({ path: to.path, query: to.query, hash: to.hash }).fullPath;
+    // `to.path` keeps the link's own spelling (`sk%5F…`), so its unreserved characters are decoded
+    // first: they mean the same either way (RFC 3986 § 2.3). Any other escape, `%2F` too, stays.
+    const path = to.path.replaceAll(/%([\da-f]{2})/gi, (escape, hex: string) => {
+        const character = String.fromCodePoint(Number.parseInt(hex, 16));
+
+        return /[\w.~-]/.test(character) ? character : escape;
+    });
+    // Written anew from the parsed parts: `to.fullPath` keeps that spelling in the query too.
+    const address = router.resolve({ path, query: to.query, hash: to.hash }).fullPath;
     const withoutKeys = address.replaceAll(WHOLE_KEY, '$1');
     // `replace` only when the browser already stands on the keyed address (a fragment typed, Back):
     // pushing over it would make Back return to the key for ever. A click or a page's own

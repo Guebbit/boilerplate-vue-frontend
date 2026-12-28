@@ -241,7 +241,7 @@ Its backend twin, `../boilerplate-node-backend/src/modules/notes`, shows the sam
 flowchart LR
     List["list / detail / edit<br/>render note.actions"] -->|"press a move"| Door["POST /notes/{id}/publish, archive, unarchive"]
     Door -->|"200 + new actions"| Cache["store replaces the record"]
-    Door -->|"409: a peer moved it"| Reread["re-read past the cache<br/>buttons show the server's new answer"]
+    Door -->|"409: it moved already"| Reread["re-read past the cache<br/>buttons show the server's new answer<br/>in the status asked for: told as done"]
     Cache --> List
     Reread --> List
 ```
@@ -252,11 +252,11 @@ The backend owns each of these and writes it once; the frontend follows it and n
 rule. The backend's "Standards the template carries" table
 lists where each one lives.
 
-| Standard                                 | What the frontend does                                            |
-| ---------------------------------------- | ----------------------------------------------------------------- |
-| `actions` on every read and write        | renders a control only from the flag; no status table of its own  |
-| A status change is a door per event      | one button per open flag, each calling its own generated function |
-| A refused lifecycle move is 409 + a code | shows the message in place, re-reads the record past the cache    |
+| Standard                                 | What the frontend does                                                                                                      |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `actions` on every read and write        | renders a control only from the flag; no status table of its own                                                            |
+| A status change is a door per event      | one button per open flag, each calling its own generated function                                                           |
+| A refused lifecycle move is 409 + a code | re-reads the record past the cache; a note already in the status asked for is told as done, else the message shows in place |
 
 Copy the folder, rename it, delete the screens and the patterns you do not need (each header says
 when), and delete `notes` once you have your own domain. The transition table lives on the

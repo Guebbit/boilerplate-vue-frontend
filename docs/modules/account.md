@@ -110,15 +110,16 @@ this module does not know it exists.
 
 ## Analytics consent when signed in
 
-| Case                                          | What happens                                                                                                                 |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Signed in                                     | The account's own `analyticsConsent` rules, over the guest cookie                                                            |
-| Sign-in, reload, outside sign-in, another tab | The answer is read with the account; the banner does not ask until it is back                                                |
-| The account holds no answer                   | A browser no applies and nothing is asked. Otherwise the banner asks, for the account. A guest's answer is never copied      |
-| Signed in, banner or link                     | Its buttons write the account (`PATCH /account`), never the guest cookie. A save that fails is said, and the banner is back  |
-| Account no, browser still yes                 | Said by the profile's switch and by the banner. "Say no here too" is the one signed-in press that writes this browser        |
-| Logout, deletion, a session that runs out     | The guest cookie's answer applies again                                                                                      |
-| Footer "Privacy choices" link                 | Reopens the banner for any visitor, so withdrawing is as easy as agreeing (GDPR Art. 7(3)); signed in, it writes the account |
+| Case                                      | What happens                                                                                                                 |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Signed in                                 | The account's own `analyticsConsent` rules, over the guest cookie                                                            |
+| Sign-in, reload, outside sign-in          | The answer is read with the account; the banner does not ask until it is back                                                |
+| Sign-in in another tab                    | The answer is read with the account; a question already open stays until then                                                |
+| The account holds no answer               | A browser no applies and nothing is asked. Otherwise the banner asks, for the account. A guest's answer is never copied      |
+| Signed in, banner or link                 | Its buttons write the account (`PATCH /account`), never the guest cookie. A save that fails is said, and the banner is back  |
+| Account no, browser still yes             | Said by the profile's switch and by the banner. "Say no here too" is the one signed-in press that writes this browser        |
+| Logout, deletion, a session that runs out | The guest cookie's answer applies again                                                                                      |
+| Footer "Privacy choices" link             | Reopens the banner for any visitor, so withdrawing is as easy as agreeing (GDPR Art. 7(3)); signed in, it writes the account |
 
 The page that owns the banner and the cookie is [Umami](../operate/umami.md).
 
@@ -362,6 +363,10 @@ reloads `/account` and leaves the details form's typing alone. The details form 
 while its save travels, and locks Save until "reload latest" when a field of it changed on the server
 under unsaved words ([Forms and late answers](../understand/request-flow-strategies.md#forms-and-late-answers)).
 The person's own answer on the statistics banner is no such change: the form takes it.
+The header's language switch saves the pick by itself: a held profile is read again after it, and the form takes the
+picked language as it takes the banner's answer. Words typed before that read lands still show the warning, until
+"Reload latest" is pressed or the typed words are undone. A profile save that got no answer, or a 412, 502 or 504, may
+have been done: the profile is read again, and a stored save is told as saved.
 
 Which `/account` calls belong to the credential store (the session, the refresh, the idle touch) and
 which to the profile store (the record itself) is the table under "Where token logic lives".

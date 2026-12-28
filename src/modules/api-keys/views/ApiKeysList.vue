@@ -78,8 +78,16 @@ const { watchApiKeysSearch, revokeCredential } = useApiKeysStore();
  * Api-keys store reactive state — the current page window and the pagination counters. `filters`
  * holds only the header's sort, which the URL helper and the search below read.
  */
-const { filters, pageItemList, pageCurrent, pageSize, pageTotal, totalItems, loading } =
-    storeToRefs(useApiKeysStore());
+const {
+    filters,
+    pageItemList,
+    isPlaceholder,
+    pageCurrent,
+    pageSize,
+    pageTotal,
+    totalItems,
+    loading
+} = storeToRefs(useApiKeysStore());
 
 /**
  * Keeps the sort, page and page size in the URL: a reload or a shared link lands on the same view.
@@ -235,7 +243,7 @@ const handleRevoke = (apiKey: ApiKey) => {
             v-model:sort-by="sortBy"
             :server-sort-keys="sortableKeys"
             :headers="tableHeaders"
-            :items="pageItemList"
+            :items="searchError && isPlaceholder ? [] : pageItemList"
             :total="searchError ? undefined : totalItems"
             :caption="t('api-keys-list-page.table-caption')"
             :loading="loading"

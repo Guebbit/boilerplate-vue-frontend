@@ -291,6 +291,66 @@ describe('WebhookEdit, words not saved yet', () => {
             })
         ));
 
+    /** The server takes the write, then answers `status` (`0`: no answer at all). */
+    const storesThenFails = (status: number) =>
+        vi.mocked(updateWebhookSubscription).mockImplementation((_id, body) => {
+            remote = { ...remote, ...(body as Partial<WebhookSubscription>) };
+            // What the http layer does after a write nobody answered for.
+            // eslint-disable-next-line @typescript-eslint/no-floating-promises -- resolves even when a refetch fails
+            void queryClient.invalidateQueries();
+            // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the API's error ENVELOPE is this client's rejection contract
+            return Promise.reject(aProblem(status, []));
+        });
+
+    /** Presses Save and waits for all of it. */
+    const press = (wrapper: Page) => wrapper.get('form').trigger('submit').then(settle);
+
+    it.each([0, 412, 502, 504])(
+        'tells a save as saved when it was stored and answered %i',
+        (status) =>
+            typed().then((wrapper) => {
+                storesThenFails(status);
+                return press(wrapper).then(() => {
+                    expect(useNotificationsStore().history.map(({ message }) => message)).toContain(
+                        i18n.global.t('webhook-edit-page.success-update')
+                    );
+                    expect(wrapper.find('[data-test=webhook-edit-form-error]').exists()).toBe(
+                        false
+                    );
+                    expect(wrapper.find('[data-test=webhook-reload-latest]').exists()).toBe(false);
+                });
+            })
+    );
+
+    it('locks Save when a colleague saves the value the server refused from here', () =>
+        typed().then((wrapper) => {
+            // The server answered, and stored nothing.
+            vi.mocked(updateWebhookSubscription).mockRejectedValue(aProblem(500, []));
+            return press(wrapper)
+                .then(() =>
+                    wrapper.get('[data-test=webhook-description] input').setValue('MINE, more')
+                )
+                .then(() => colleagueSaves({ description: 'MINE' }))
+                .then(() => {
+                    expect(description(wrapper)).toBe('MINE, more');
+                    expect(saveLocked(wrapper)).toBe(true);
+                });
+        }));
+
+    it('drops "Reload latest" once the second press is stored', () =>
+        typed().then((wrapper) =>
+            press(wrapper).then(() => {
+                expect(wrapper.find('[data-test=webhook-reload-latest]').exists()).toBe(true);
+                vi.mocked(updateWebhookSubscription).mockImplementation(() => {
+                    remote = { ...remote, description: 'MINE' };
+                    return Promise.resolve(remote);
+                });
+                return press(wrapper).then(() => {
+                    expect(wrapper.find('[data-test=webhook-reload-latest]').exists()).toBe(false);
+                });
+            })
+        ));
+
     it('leaves Save open on a change outside the form', () =>
         typed().then((wrapper) =>
             colleagueSaves({ enabled: false }).then(() => {

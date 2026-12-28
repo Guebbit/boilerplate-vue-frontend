@@ -26,21 +26,26 @@ import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
-import { cloneDeep } from 'lodash-es';
+import { cloneDeep, isEqual } from 'lodash-es';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { ArrowLeft } from 'lucide-vue-next';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { useLocalesStore } from '../store.ts';
 import { useLeaveGuard } from '@/ui/composables/use-leave-guard.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
-import { notifyErrorMessages } from '@/infrastructure/utils/errors.ts';
+import { absentIs, isAnswered, notifyErrorMessages } from '@/infrastructure/utils/errors.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { useStaleRecord } from '@/infrastructure/utils/use-stale-record.ts';
 import { useTranslationTabOrder } from '@/ui/composables/use-translation-tab-order.ts';
 import TranslationTabs from '@/ui/organisms/TranslationTabs.vue';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import type { Translation } from '@types';
-import { keepTypedSince, toUpdateEntityTranslationsBody, type TranslationDrafts } from '../domain';
+import {
+    keepTypedSince,
+    reconcileDrafts,
+    toUpdateEntityTranslationsBody,
+    type TranslationDrafts
+} from '../domain';
 
 /**
  * Localized dictionary helper.
@@ -169,6 +174,15 @@ const snapshotOf = (value: Record<string, Record<string, string> | null>) =>
  */
 const baseline = ref(snapshotOf({}));
 
+/** The drafts as the last read that was taken built them. */
+let start: TranslationDrafts = {};
+
+/** What each press sent, since the server's text last moved. */
+let attempts: TranslationDrafts[] = [];
+
+/** A row moved under the words on screen: Save stays shut until "Reload latest". */
+const conflict = ref(false);
+
 /**
  * Whether the drafts differ from the last load: edited text, a tab opened or a tab marked for removal.
  */
@@ -183,41 +197,66 @@ useLeaveGuard(isDirty, () => session.isAuth);
 /**
  * (Re)loads the manifest and this entity's translation rows, then rebuilds the drafts.
  *
- * @param sent - The drafts a save just sent: words typed since stay, unsaved, and so does the open
- *  tab. Absent, the drafts are the server's.
- * @returns A promise resolving once the screen's state reflects the server's.
+ * @param place - The drafts to show over the rows just read; `undefined` keeps the screen as it is
+ *  and raises the conflict. Absent, the drafts are the server's.
+ * @returns A promise resolving with whether the rows were read.
  */
-const load = (sent?: TranslationDrafts) => {
+const load = (
+    place: (stored: TranslationDrafts) => TranslationDrafts | undefined = (stored) => stored
+) => {
     return Promise.all([
         /**
          * Refetched on every load, not cached for the session: who is signed in decides whether the
-         * manifest carries the draft languages, and a session can change under an open store.
+         * manifest carries the draft languages, and a session can change under an open store. Its own
+         * catch: the rows must be placed even so, as their read already holds the new `ETag`.
          */
-        localesStore.fetchLanguages(),
+        localesStore
+            .fetchLanguages()
+            .catch((error: unknown) => notifyErrorMessages(addMessage, error)),
         localesStore.fetchEntityTranslations(entityType.value, entityId.value)
     ])
         .then(([, result]) => {
-            rows.value = result?.translations ?? [];
-            source.value = { ...result?.source.fields };
-            outdatedTags.value = rows.value.filter((row) => row.outdated).map((row) => row.locale);
-            fieldNames.value = result?.fields ?? [];
+            const read = result?.translations ?? [];
             const byLocale: Record<string, Record<string, string> | null> = {};
-            for (const row of rows.value) byLocale[row.locale] = { ...row.fields };
+            for (const row of read) byLocale[row.locale] = { ...row.fields };
+            const next = place(byLocale);
+            conflict.value = !next;
+            if (!next) return true;
+
+            rows.value = read;
+            source.value = { ...result?.source.fields };
+            outdatedTags.value = read.filter((row) => row.outdated).map((row) => row.locale);
+            fieldNames.value = result?.fields ?? [];
             baseline.value = snapshotOf(byLocale);
             originalTags.value = Object.keys(byLocale);
-            drafts.value = sent ? keepTypedSince(byLocale, sent, drafts.value) : byLocale;
+            // A read that ran before a lost write landed must not forget what was sent.
+            if (!isEqual(byLocale, start)) attempts = [];
+            // A copy: the fields edit the drafts in place.
+            start = cloneDeep(byLocale);
+            drafts.value = next;
             if (!activeTab.value || !openTags.value.includes(activeTab.value))
                 activeTab.value = openTags.value[0];
+            return true;
         })
-        .catch((error: unknown) => notifyErrorMessages(addMessage, error));
+        .catch((error: unknown) => {
+            notifyErrorMessages(addMessage, error);
+            return false;
+        });
 };
 
 /**
  * Vue `watch` over two sources: re-load when either the entity type or id changes.
  * `immediate: true` also loads on mount. https://vuejs.org/api/reactivity-core.html#watch
  */
-// eslint-disable-next-line @typescript-eslint/no-floating-promises -- load records or toasts its own failure
-watch([entityType, entityId], () => void load(), { immediate: true });
+watch(
+    [entityType, entityId],
+    () => {
+        attempts = [];
+        // eslint-disable-next-line @typescript-eslint/no-floating-promises -- load records or toasts its own failure
+        load();
+    },
+    { immediate: true }
+);
 
 /**
  * Opens a language tab — one this entity already had a row for comes back with that row's
@@ -265,41 +304,61 @@ const {
 } = useBlockingError();
 
 /**
- * The save came back 412: the entity (a product, say) was edited since this screen loaded. "Reload
- * latest" discards the drafts for the server's rows, which also refreshes the `ETag` the next save
- * sends.
+ * The save came back 412: something was written since this screen loaded. "Reload latest" discards
+ * the drafts for the server's rows, which also refreshes the `ETag` the next save sends.
  */
 const {
     isStale,
     handle: handleStaleSave,
-    reloadLatest
-} = useStaleRecord({ warn: warnSaveError, clear: clearSaveError }, () => load());
+    reloadLatest,
+    clear: clearStale
+} = useStaleRecord({ warn: warnSaveError, clear: clearSaveError }, () => load(), conflict);
 
 /**
  * Saves every open and removed locale in one merging write. A blank field goes out as `null`
  * (clear it) rather than blocking the save or being dropped — an empty string is a 422 on the
  * API's own door, and a dropped key would keep the stored value.
  *
+ * A save nobody answered, or refused as stale, may have been stored: the rows are read again, and
+ * {@link reconcileDrafts} tells it apart from someone else's write.
+ *
  * @returns A promise resolving once the write lands and the screen has reloaded from it; a
  *  failure blocks the button in place ({@link saveError}).
  */
 const handleSave = () => {
+    if (conflict.value) return Promise.resolve();
     const body = toUpdateEntityTranslationsBody(drafts.value, originalTags.value);
     // What the screen showed at the press: anything else by the answer was typed since.
     const sent = cloneDeep(drafts.value);
 
     clearSaveError();
+    clearStale();
     // Only blank new tabs: nothing to send, so nothing was saved either.
     if (Object.keys(body).length === 0) return Promise.resolve();
+    attempts.push(sent);
     return localesStore
         .saveEntityTranslations(entityType.value, entityId.value, body)
         .then(() => {
             addMessage(t('entity-translations-page.success-save'));
-            return load(sent);
+            return load((stored) => keepTypedSince(stored, sent, drafts.value)).then(
+                () => undefined
+            );
         })
         .catch((error: unknown) => {
-            if (handleStaleSave(error)) return;
-            reportSaveError(error);
+            if (!handleStaleSave(error)) reportSaveError(error);
+            // The server said no: nothing of this press was stored.
+            if (isAnswered(error) && !absentIs(error, 412, 502, 504)) {
+                attempts.pop();
+                return;
+            }
+            return load((stored) => reconcileDrafts(stored, start, attempts, drafts.value)).then(
+                (read) => {
+                    if (!read || conflict.value || isDirty.value) return;
+                    clearStale();
+                    clearSaveError();
+                    addMessage(t('entity-translations-page.success-save'));
+                }
+            );
         });
 };
 </script>
@@ -390,7 +449,7 @@ const handleSave = () => {
                 v-if="session.can('update', 'Translation')"
                 color="primary"
                 :loading="saving"
-                :disabled="loading || openTags.length === 0"
+                :disabled="loading || conflict || openTags.length === 0"
                 data-test="entity-translations-save"
                 @click="handleSave"
             >

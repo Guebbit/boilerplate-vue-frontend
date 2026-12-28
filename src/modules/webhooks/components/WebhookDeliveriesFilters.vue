@@ -42,13 +42,14 @@ const session = useSessionStore();
 
 /**
  * Delivery rows, pagination totals, the subscriptions the subscription filter offers, the
- * parent's load state, and which delivery ids currently have a replay in flight.
+ * parent's load and failure state, and which delivery ids currently have a replay in flight.
  */
 const props = defineProps<{
     deliveries: WebhookDelivery[];
     total: number;
     pages: number;
     loading: boolean;
+    failed?: boolean;
     subscriptions: WebhookSubscription[];
     replayingIds: Set<string>;
     initialFilters?: Partial<WebhookDeliveryFilters>;
@@ -271,7 +272,7 @@ const handlePageChange = (page: number) => {
             </form>
         </v-card>
 
-        <p class="m-0 text-sm opacity-muted" role="status">
+        <p v-if="!props.failed" class="m-0 text-sm opacity-muted" role="status">
             {{
                 t('webhook-deliveries-page.showing', {
                     shown: props.deliveries.length,
@@ -286,7 +287,7 @@ const handlePageChange = (page: number) => {
             :caption="t('webhook-deliveries-page.table-caption')"
             :loading="props.loading"
             :loading-text="t('generic.loading-state')"
-            :no-data-text="t('generic.no-data')"
+            :no-data-text="props.failed ? t('generic.load-failed') : t('generic.no-data')"
             row-test="webhook-delivery-row"
         >
             <template #[`item.createdAt`]="{ item }">

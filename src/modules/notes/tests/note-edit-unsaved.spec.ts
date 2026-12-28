@@ -78,6 +78,39 @@ const colleagueChanges = (changes: Partial<Note>) => {
     remote.version += 1;
 };
 
+/** What a save does on the server: it trims like the API's own. */
+const take = (body: unknown) => {
+    const { title, body: text } = body as { title?: string; body?: string };
+    colleagueChanges({
+        ...(title !== undefined && { title: title.trim() }),
+        ...(text !== undefined && { body: text.trim() })
+    });
+};
+
+/**
+ * The server takes the next save, and what comes back is not its answer.
+ *
+ * @param instead - What the page gets: by default, nothing at all.
+ */
+const loseAnswer = (instead: () => Response = () => HttpResponse.error()) => {
+    server.use(
+        http.patch(
+            '*/notes/ex-1',
+            ({ request }) => {
+                remote.writes.push('save');
+                return request.json().then((body) => {
+                    take(body);
+                    return instead();
+                });
+            },
+            { once: true }
+        )
+    );
+};
+
+/** Everything the app has told the person in a toast. */
+const notices = () => useNotificationsStore().history.map(({ message }) => message);
+
 /** The fake server: reads, a versioned save that trims like the API's own, and the status doors. */
 const handlers = [
     http.get('*/notes/ex-1', () => {
@@ -89,11 +122,7 @@ const handlers = [
         const sent = request.headers.get('if-match');
         if (sent !== null && sent !== tag()) return refusal(412, 'Precondition failed');
         return request.json().then((body) => {
-            const { title, body: text } = body as { title?: string; body?: string };
-            colleagueChanges({
-                ...(title !== undefined && { title: title.trim() }),
-                ...(text !== undefined && { body: text.trim() })
-            });
+            take(body);
             return answer();
         });
     }),
@@ -248,6 +277,8 @@ describe('NoteEdit, words not saved yet', () => {
 
         expect(titleField(wrapper).element.value).toBe('MINE');
         expect(saveButton(wrapper).attributes('disabled')).toBeUndefined();
+        expect(errorText(wrapper)).toContain('This changed since you opened it');
+        expect(errorText(wrapper)).not.toContain('Someone else');
 
         await save(wrapper);
 
@@ -523,6 +554,94 @@ describe('NoteEdit, a save with no answer', () => {
         expect(remote.reads).toBeGreaterThan(reads);
         expect(bodyField(wrapper).element.value).toBe('My new body');
         expect(errorText(wrapper)).toContain('Someone else changed this');
+    });
+
+    it('takes a save that was stored as done: typing on and saving again works', async () => {
+        const wrapper = await mountPage();
+        loseAnswer();
+        await bodyField(wrapper).setValue('My new body');
+
+        await save(wrapper);
+
+        expect(notices()).toContain('Note updated');
+        expect(errorText(wrapper)).toBe('');
+        await bodyField(wrapper).setValue('My new body, and more');
+        expect(saveButton(wrapper).attributes('disabled')).toBeUndefined();
+        await save(wrapper);
+        expect(remote.note.body).toBe('My new body, and more');
+    });
+
+    it('keeps Save open when the re-read fails too', async () => {
+        const wrapper = await mountPage();
+        loseAnswer();
+        server.use(http.get('*/notes/ex-1', () => refusal(500, 'Server error')));
+        await bodyField(wrapper).setValue('My new body');
+        await save(wrapper);
+        await bodyField(wrapper).setValue('My new body, and more');
+        server.use(...handlers);
+
+        // Refused: the tag the page holds is older than what its own save stored.
+        await save(wrapper);
+
+        expect(bodyField(wrapper).element.value).toBe('My new body, and more');
+        expect(errorText(wrapper)).toContain('This changed since you opened it');
+        expect(saveButton(wrapper).attributes('disabled')).toBeUndefined();
+        await save(wrapper);
+        expect(remote.note.body).toBe('My new body, and more');
+    });
+
+    it('says "Note updated" for a save sent twice: stored, then answered 412', async () => {
+        const wrapper = await mountPage();
+        loseAnswer(() => refusal(412, 'Precondition failed'));
+        await bodyField(wrapper).setValue('My new body');
+
+        await save(wrapper);
+
+        expect(notices()).toContain('Note updated');
+        expect(errorText(wrapper)).toBe('');
+        expect(await asksBeforeLeaving()).toBe(false);
+    });
+
+    it.each([502, 504])(
+        'takes a save a gateway answered %s for as maybe stored',
+        async (status) => {
+            const wrapper = await mountPage();
+            loseAnswer(() => new HttpResponse(null, { status }));
+            await bodyField(wrapper).setValue('My new body');
+
+            await save(wrapper);
+
+            expect(notices()).toContain('Note updated');
+            expect(errorText(wrapper)).toBe('');
+        }
+    );
+
+    it('takes a colleague’s later save of a refused value as a colleague’s', async () => {
+        const wrapper = await mountPage();
+        server.use(http.patch('*/notes/ex-1', () => refusal(500, 'Server error'), { once: true }));
+        await titleField(wrapper).setValue('B');
+        await save(wrapper);
+        await titleField(wrapper).setValue('C');
+        colleagueChanges({ title: 'B' });
+
+        await queryClient.invalidateQueries();
+        await settle();
+
+        expect(errorText(wrapper)).toContain('Someone else changed this');
+        expect(saveButton(wrapper).attributes('disabled')).toBeDefined();
+    });
+
+    it('says the note is still a draft when "Save and publish" lost the save’s answer', async () => {
+        const wrapper = await mountPage();
+        loseAnswer();
+        await titleField(wrapper).setValue('Fixed typo');
+
+        await publishButton(wrapper).trigger('click');
+        await settle();
+
+        expect(remote.writes).toEqual(['save']);
+        expect(errorText(wrapper)).toBe('Your words are saved, but the note is still a draft.');
+        expect(notices()).not.toContain('Note updated');
     });
 });
 

@@ -1,13 +1,14 @@
 /**
  * @module
- * A translations save answered 412 (the entity was edited since the screen loaded) says so in
- * place, offers "reload latest", and reload re-reads the rows instead of resending the save.
+ * A translations save that was refused as stale, or that nobody answered: the screen reads the rows
+ * again and says whether it was stored, may be tried again, or ran into someone else's words.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { defineComponent, h } from 'vue';
 import EntityTranslations from '../views/EntityTranslations.vue';
+import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
@@ -15,6 +16,7 @@ import { emitOn } from '../../../../tests/support/unit/mounted-vm.ts';
 
 /** The store calls the screen makes, as spies the tests can count. */
 const store = vi.hoisted(() => ({
+    fetchLanguages: vi.fn(),
     fetchEntityTranslations: vi.fn(),
     saveEntityTranslations: vi.fn()
 }));
@@ -35,7 +37,6 @@ vi.mock('../store.ts', async () => {
         useLocalesStore: () => ({
             capabilities: ref([]),
             fallbackLocale: ref('en'),
-            fetchLanguages: () => Promise.resolve([]),
             ...store
         })
     };
@@ -48,6 +49,7 @@ const TabsStub = defineComponent({ setup: () => renderEmpty });
 
 beforeEach(() => {
     setActivePinia(createPinia());
+    store.fetchLanguages.mockReset().mockResolvedValue([]);
     store.fetchEntityTranslations.mockReset().mockResolvedValue({
         fields: ['name'],
         source: { fields: { name: 'Shoe' }, digest: 'd1' },
@@ -71,13 +73,15 @@ describe('EntityTranslations stale save', () => {
         });
         await flushPromises();
 
+        await wrapper.get('[data-field=name] textarea:not([readonly])').setValue('Stivale');
         await wrapper.get('[data-test=entity-translations-save]').trigger('click');
         await flushPromises();
         await wrapper.get('[data-test=entity-translations-reload-latest]').trigger('click');
         await flushPromises();
 
         expect(store.saveEntityTranslations).toHaveBeenCalledTimes(1);
-        expect(store.fetchEntityTranslations).toHaveBeenCalledTimes(2);
+        // Opened, read again after the refusal, then "Reload latest".
+        expect(store.fetchEntityTranslations).toHaveBeenCalledTimes(3);
     });
 });
 
@@ -165,6 +169,158 @@ describe('EntityTranslations, after a save', () => {
                 })
                 .then(() => {
                     expect(wrapper.findComponent(TabsStub).attributes('modelvalue')).toBe('it');
+                });
+        }));
+});
+
+/** The two languages as the server first holds them. */
+const IT = { name: 'Scarpa', description: 'Una scarpa' };
+
+const FR = { name: 'Soulier', description: 'Un soulier' };
+
+/** Moves the server's rows. */
+const holds = (it: Record<string, string>, fr: Record<string, string>) =>
+    store.fetchEntityTranslations.mockResolvedValue(rowsOf(it, fr));
+
+/** The screen, loaded on {@link IT} and {@link FR}. */
+const openOnServer = () => {
+    holds(IT, FR);
+    const wrapper = mountScreen();
+    return flushPromises().then(() => ({ wrapper }));
+};
+
+/** The next saves are answered with `status` (`0`: no answer), after `lands` ran. */
+const answers = (status: number, lands: () => unknown = () => undefined) =>
+    store.saveEntityTranslations.mockImplementation(() => {
+        lands();
+        // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the API's error ENVELOPE is this client's rejection contract
+        return Promise.reject(aProblem(status, []));
+    });
+
+const errorText = (wrapper: ReturnType<typeof mountScreen>) =>
+    wrapper.find('[data-test=entity-translations-save-error]').exists()
+        ? wrapper.get('[data-test=entity-translations-save-error]').text()
+        : '';
+
+const saveLocked = (wrapper: ReturnType<typeof mountScreen>) =>
+    wrapper.get('[data-test=entity-translations-save]').attributes('disabled') !== undefined;
+
+const reload = (wrapper: ReturnType<typeof mountScreen>) =>
+    wrapper.find('[data-test=entity-translations-reload-latest]');
+
+const told = () => useNotificationsStore().history.map(({ message }) => message);
+
+describe('EntityTranslations, a save that may or may not have been stored', () => {
+    it.each([0, 412, 502, 504])(
+        'tells a save as saved when it was stored and answered %i',
+        (status) =>
+            openOnServer().then(({ wrapper }) => {
+                answers(status, () => holds(IT, { ...FR, name: 'Botte' }));
+                return input(wrapper, 'name')
+                    .setValue('Botte')
+                    .then(() => save(wrapper))
+                    .then(() => {
+                        expect(told()).toContain(
+                            i18n.global.t('entity-translations-page.success-save')
+                        );
+                        expect(errorText(wrapper)).toBe('');
+                        expect(reload(wrapper).exists()).toBe(false);
+                        expect(saveLocked(wrapper)).toBe(false);
+                    });
+            })
+    );
+
+    it('asks to try again on a 412 when no row moved, and sends the next press', () =>
+        openOnServer().then(({ wrapper }) => {
+            answers(412);
+            return input(wrapper, 'name')
+                .setValue('Botte')
+                .then(() => save(wrapper))
+                .then(() => {
+                    expect(errorText(wrapper)).toContain(i18n.global.t('generic.error-save-again'));
+                    expect(input(wrapper, 'name').element.value).toBe('Botte');
+                    return save(wrapper);
+                })
+                .then(() => {
+                    expect(store.saveEntityTranslations).toHaveBeenCalledTimes(2);
+                });
+        }));
+
+    it('locks Save when a colleague changed another language, until "Reload latest"', () =>
+        openOnServer().then(({ wrapper }) => {
+            answers(412, () => holds({ ...IT, name: 'Stivale' }, FR));
+            return input(wrapper, 'name')
+                .setValue('Botte')
+                .then(() => save(wrapper))
+                .then(() => {
+                    expect(errorText(wrapper)).toContain(
+                        i18n.global.t('generic.error-stale-record')
+                    );
+                    expect(saveLocked(wrapper)).toBe(true);
+                    expect(input(wrapper, 'name').element.value).toBe('Botte');
+                    return reload(wrapper).trigger('click').then(flushPromises);
+                })
+                .then(() => {
+                    expect(input(wrapper, 'name').element.value).toBe('Soulier');
+                    expect(saveLocked(wrapper)).toBe(false);
+                    expect(errorText(wrapper)).toBe('');
+                });
+        }));
+
+    it('keeps words typed before a stored save was found lost, and sends them next', () => {
+        const write = Promise.withResolvers<never>();
+        return openOnServer().then(({ wrapper }) => {
+            store.saveEntityTranslations.mockReturnValue(write.promise);
+            return input(wrapper, 'name')
+                .setValue('Botte')
+                .then(() => save(wrapper))
+                .then(() => input(wrapper, 'name').setValue('Bottine'))
+                .then(() => {
+                    holds(IT, { ...FR, name: 'Botte' });
+                    write.reject(aProblem(0, []));
+                    return flushPromises();
+                })
+                .then(() => {
+                    expect(input(wrapper, 'name').element.value).toBe('Bottine');
+                    expect(saveLocked(wrapper)).toBe(false);
+                    return save(wrapper);
+                })
+                .then(() => {
+                    expect(store.saveEntityTranslations).toHaveBeenCalledTimes(2);
+                });
+        });
+    });
+
+    it('still knows its own first press when the read ran before that write landed', () =>
+        openOnServer().then(({ wrapper }) => {
+            answers(0);
+            return input(wrapper, 'name')
+                .setValue('Botte')
+                .then(() => save(wrapper))
+                .then(() => input(wrapper, 'name').setValue('Bottine'))
+                .then(() => {
+                    // The first write lands now, so the second press is refused as stale.
+                    answers(412, () => holds(IT, { ...FR, name: 'Botte' }));
+                    return save(wrapper);
+                })
+                .then(() => {
+                    expect(errorText(wrapper)).toContain(i18n.global.t('generic.error-save-again'));
+                    expect(input(wrapper, 'name').element.value).toBe('Bottine');
+                    expect(saveLocked(wrapper)).toBe(false);
+                });
+        }));
+
+    it('locks Save on a colleague’s row even when the languages could not be read', () =>
+        openOnServer().then(({ wrapper }) => {
+            answers(412, () => {
+                holds({ ...IT, name: 'Stivale' }, FR);
+                store.fetchLanguages.mockRejectedValue(new Error('down'));
+            });
+            return input(wrapper, 'name')
+                .setValue('Botte')
+                .then(() => save(wrapper))
+                .then(() => {
+                    expect(saveLocked(wrapper)).toBe(true);
                 });
         }));
 });

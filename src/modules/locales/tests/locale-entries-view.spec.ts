@@ -1,7 +1,7 @@
 /**
  * @module
- * The entries screen: a failed read (with no rows it says the load failed and offers Retry
- * instead of "no entries yet"; with rows on screen a failed later read keeps them), and its
+ * The entries screen: a failed read (with no rows of this search it says the load failed and
+ * offers Retry instead of "no entries yet"; the rows of the last search are not shown), and its
  * inline value saves (one write per row at a time, a draft only while it differs from what is
  * stored, nothing left behind by a delete or a replace import).
  */
@@ -27,6 +27,7 @@ import vuetify from '@/ui/vuetify';
 import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
+import { queryClient } from '@/infrastructure/query-client.ts';
 
 wireModulesIntoCore();
 
@@ -174,7 +175,8 @@ describe('LocaleEntries failed load', () => {
             });
     });
 
-    it('keeps the old rows when a later read fails: the toast says it, not a panel', () => {
+    it('shows no rows of the last search when a new one fails', () => {
+        queryClient.clear();
         vi.mocked(listLocaleEntries).mockImplementation(() => pageOf(1));
 
         return openEntries()
@@ -191,8 +193,8 @@ describe('LocaleEntries failed load', () => {
             })
             .then((wrapper) => {
                 expect(listLocaleEntries).toHaveBeenCalledTimes(1);
-                expect(wrapper.find('[data-test=entries-load-failed]').exists()).toBe(false);
-                expect(wrapper.findAll('[data-test=entry-value-field]')).toHaveLength(1);
+                expect(wrapper.find('[data-test=entries-load-failed]').exists()).toBe(true);
+                expect(wrapper.findAll('[data-test=entry-value-field]')).toHaveLength(0);
             });
     });
 });

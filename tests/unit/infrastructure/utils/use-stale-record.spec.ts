@@ -83,6 +83,16 @@ describe('useStaleRecord', () => {
         expect(stale.isStale.value).toBe(false);
     });
 
+    it('asks to try again on a 412 when no field is in conflict', () => {
+        const blocking = makeBlocking();
+        const stale = useStaleRecord(blocking, () => Promise.resolve(), ref(false));
+
+        expect(stale.handle(rejection(412))).toBe(true);
+
+        expect(blocking.warn).toHaveBeenCalledWith('t:generic.error-save-again');
+        expect(stale.isStale.value).toBe(true);
+    });
+
     it('says it again when "reload latest" failed and the conflict stands', async () => {
         const blocking = makeBlocking();
         const stale = useStaleRecord(

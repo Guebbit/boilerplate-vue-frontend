@@ -52,6 +52,7 @@ const {
     deliveryFilters,
     deliveryPageCurrent,
     deliveryPageItemList,
+    deliveriesArePlaceholder,
     deliveriesPageTotal,
     deliveriesTotalItems,
     loadingDeliveries
@@ -91,7 +92,7 @@ const initialFilters: WebhookDeliveryFilters = {
  * Search function bound to the store's reactive `filters`/pagination, reporting a failed request
  * as a toast.
  */
-const { search } = watchDeliveriesSearch({
+const { search, error: searchError } = watchDeliveriesSearch({
     onError: (error) => notifyErrorMessages(addMessage, error)
 });
 
@@ -146,7 +147,8 @@ void search();
 <template>
     <div id="webhook-deliveries-page">
         <WebhookDeliveriesFilters
-            :deliveries="deliveryPageItemList"
+            :deliveries="searchError && deliveriesArePlaceholder ? [] : deliveryPageItemList"
+            :failed="Boolean(searchError)"
             :total="deliveriesTotalItems"
             :pages="deliveriesPageTotal"
             :loading="loadingDeliveries"

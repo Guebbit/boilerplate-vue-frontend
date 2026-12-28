@@ -18,7 +18,7 @@ tenant's own audit trail, and the realtime SSE playground over the same metrics 
 | **Subdomain** | `generic` — A solved problem. Modelling effort here would be waste. |
 
 ::: info Nothing depends on it
-No module depends on this one, and it imports none. Deleting the folder and its line in `src/modules.ts` costs nothing else: `account` never names it, so the profile just loses the card.
+No module depends on this one, and it imports none. Deleting the folder and its line in `src/modules.ts` costs nothing else: `account` never names it, so the profile just loses the card, and the privacy page loses its item.
 :::
 
 ## Its neighbourhood
@@ -27,6 +27,10 @@ No module depends on this one, and it imports none. Deleting the folder and its 
 
 It also fills `account`'s `profile-sections` slot, which is a contribution and no import: `account`
 never names it, and removing this module just removes the card.
+
+The same way it fills [`site`](./site.md)'s `privacy-sections` slot: its item in the privacy page's red box
+(`components/ObservabilityPrivacyItem.vue`), which asks the operator to describe the security history. A build without
+this module lists no such item.
 
 ## The story
 

@@ -87,6 +87,7 @@ const {
 const {
     filters,
     pageItemList,
+    isPlaceholder,
     selectedUserId,
     pageCurrent,
     pageSize,
@@ -426,7 +427,7 @@ const handleHardDelete = (userId: string, username: string) =>
             v-model:sort-by="sortBy"
             :server-sort-keys="sortableKeys"
             :headers="tableHeaders"
-            :items="pageItemList"
+            :items="searchError && isPlaceholder ? [] : pageItemList"
             :total="searchError ? undefined : totalItems"
             :caption="t('users-list-page.table-caption')"
             :loading="loading"

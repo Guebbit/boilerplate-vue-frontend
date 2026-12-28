@@ -7,10 +7,15 @@
 import { ref } from 'vue';
 import { defineStore } from 'pinia';
 import { useStructureRestApi } from '@guebbit/vue-toolkit';
-import { listSessions as apiListSessions, revokeSession as apiRevokeSession } from '@api';
+import {
+    getSession,
+    listSessions as apiListSessions,
+    revokeSession as apiRevokeSession
+} from '@api';
 import { queryClient } from '@/infrastructure/query-client.ts';
 import { createRequestTickets } from '@/infrastructure/utils/request-ticket.ts';
 import { useResetOnViewerChange } from '@/infrastructure/utils/use-reset-on-viewer-change.ts';
+import { orAlreadyGone } from '@/infrastructure/utils/already-done.ts';
 import type { Session } from '@types';
 
 /**
@@ -67,7 +72,10 @@ export const useAccountSessionsStore = defineStore('account-sessions', () => {
      */
     const revokeSession = (sessionId: string, { current = false }: { current?: boolean } = {}) =>
         fetchAny(() =>
-            apiRevokeSession(sessionId).then(() => (current ? undefined : fetchSessions()))
+            apiRevokeSession(sessionId)
+                // Ended already, by another tab or a password change.
+                .catch((error: unknown) => orAlreadyGone(error, () => getSession(sessionId)))
+                .then(() => (current ? undefined : fetchSessions()))
         );
 
     /**
