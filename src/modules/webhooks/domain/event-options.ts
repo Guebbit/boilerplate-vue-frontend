@@ -53,14 +53,18 @@ export const shownEventTypes = (stored: readonly string[]): string[] =>
 
 /**
  * Vuetify `item-props` for the events multiselect: an event the caller may not read is shown but
- * cannot be picked, as GitHub does for a permission an App lacks.
+ * cannot be picked, as GitHub does for a permission an App lacks. Vuetify's list item greys a
+ * disabled option and does not say so to a screen reader, hence `aria-disabled`.
  *
  * @param entry - one option, or the bare name of a chosen value that is not among the options (any
  *  event name before the catalogue lands): Vuetify asks about those too
  */
-export const eventOptionProps = (entry: EventOption | string): { disabled: boolean } => ({
-    disabled: typeof entry !== 'string' && !entry.actions.subscribe
-});
+export const eventOptionProps = (
+    entry: EventOption | string
+): { disabled: boolean; 'aria-disabled': boolean } => {
+    const disabled = typeof entry !== 'string' && !entry.actions.subscribe;
+    return { disabled, 'aria-disabled': disabled };
+};
 
 /**
  * Whether a stored filter names an event the caller may not read (`*` names them all). The server

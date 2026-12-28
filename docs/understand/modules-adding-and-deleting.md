@@ -84,7 +84,7 @@ remembering:
    `AppModule.session`). The second seam runs by the same
    logic one level down: `modules/account/stores/auth.ts` establishes or ends a session (login,
    signup, password reset, logout), `stores/profile.ts` owns the editable record itself
-   (fetch/update, role view, email verification, account deletion), and `stores/sessions.ts` /
+   (fetch/update, email verification, account deletion), and `stores/sessions.ts` /
    `stores/oauth-providers.ts` / `stores/two-factor.ts` each hold state scoped to the
    one component that renders it. The shell knows only _someone is signed in, here is their name and
    picture, here is their role_ — the second seam divides responsibilities within the account

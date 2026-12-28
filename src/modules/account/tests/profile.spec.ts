@@ -1,13 +1,12 @@
 /**
  * @module
- * Unit tests for the profile store's flows: fetch/update the record, the role-view widget, the
- * live password change, email verification, and account deletion. Mocks only the transport and
- * keys answers by request URL, so every layer above it — the generated client, `session.ts`, the
- * observability store, `useStructureRestApi` — runs for real.
+ * Unit tests for the profile store's flows: fetch/update the record, the live password change,
+ * email verification, and account deletion. Mocks only the transport and keys answers by request
+ * URL, so every layer above it — the generated client, `session.ts`, the observability store,
+ * `useStructureRestApi` — runs for real.
  *
- * A few cases need a session established first (`updateOwnRole`'s refetch, deletion's "must not
- * touch the session yet"), so those log in through the real `useAccountAuthStore().login` first, exactly
- * like a real caller would.
+ * A case that needs someone signed in either logs in through the real
+ * `useAccountAuthStore().login`, as a caller would, or sets the person with `setViewer`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';

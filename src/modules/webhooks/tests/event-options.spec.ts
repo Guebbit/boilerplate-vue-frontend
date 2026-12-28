@@ -74,7 +74,10 @@ describe('eventOptionProps', () => {
     });
 
     it('answers a chosen value that is not among the options, which arrives as its name', () => {
-        expect(eventOptionProps('note.published')).toEqual({ disabled: false });
+        expect(eventOptionProps('note.published')).toEqual({
+            disabled: false,
+            'aria-disabled': false
+        });
     });
 });
 

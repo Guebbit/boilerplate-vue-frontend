@@ -20,7 +20,7 @@ import vuetify from '@/ui/vuetify';
 import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
-import type { WebhookSubscription } from '@types';
+import type { WebhookEventCatalogEntry, WebhookSubscription } from '@types';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 import { asStub } from '../../../../tests/support/stub.ts';
 
@@ -433,14 +433,17 @@ describe('WebhookEdit, a save refused after the page was left', () => {
  * and picking a name drops it, and a `*` stored beside a name is shown alone.
  */
 describe('WebhookEdit, the events field', () => {
-    /** The page on a record stored with `eventTypes`, its catalogue fully readable. */
-    const mountStored = (eventTypes: WebhookSubscription['eventTypes']) => {
+    /** The page on a record stored with `eventTypes`, over the catalogue's `items`. */
+    const mountStored = (
+        eventTypes: WebhookSubscription['eventTypes'],
+        items: WebhookEventCatalogEntry[] = [
+            { name: 'note.published', actions: { subscribe: true } }
+        ]
+    ) => {
         queryClient.clear();
         vi.mocked(listWebhookEvents).mockResolvedValue(
             asStub<Awaited<ReturnType<typeof listWebhookEvents>>>(
-                contractResponse(schemas.ListWebhookEventsResponse, {
-                    items: [{ name: 'note.published', actions: { subscribe: true } }]
-                })
+                contractResponse(schemas.ListWebhookEventsResponse, { items })
             )
         );
         const stored: WebhookSubscription = { ...SUBSCRIPTION, eventTypes };
@@ -520,6 +523,31 @@ describe('WebhookEdit, the events field', () => {
             expect(field).not.toContain('*');
             wrapper.unmount();
         }));
+
+    it('tells a screen reader which events cannot be picked', () =>
+        mountStored(
+            ['note.published'],
+            [
+                { name: 'note.published', actions: { subscribe: true } },
+                { name: 'user.updated', actions: { subscribe: false } }
+            ]
+        ).then(({ wrapper }) =>
+            wrapper
+                .get('[data-test=webhook-event-types] .v-field')
+                .trigger('mousedown')
+                .then(flushPromises)
+                .then(() => {
+                    const options = [...document.body.querySelectorAll('[role=option]')];
+                    const disabled = (name: string) =>
+                        options
+                            .find((option) => option.textContent.includes(name))
+                            ?.getAttribute('aria-disabled');
+
+                    expect(disabled('user.updated')).toBe('true');
+                    expect(disabled('note.published')).toBe('false');
+                    wrapper.unmount();
+                })
+        ));
 
     it('a description-only save sends no eventTypes', () =>
         mountStored(['*', 'note.published']).then((page) =>
