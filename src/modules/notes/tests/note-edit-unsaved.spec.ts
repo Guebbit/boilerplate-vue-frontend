@@ -111,8 +111,15 @@ const loseAnswer = (instead: () => Response = () => HttpResponse.error()) => {
 /** Everything the app has told the person in a toast. */
 const notices = () => useNotificationsStore().history.map(({ message }) => message);
 
-/** The fake server: reads, a versioned save that trims like the API's own, and the status doors. */
+/** The fake server: the list, reads, a versioned save that trims like the API's own, and the status doors. */
 const handlers = [
+    // As the API's own list: the whole note, and no version tag for a row.
+    http.get('*/notes', () =>
+        HttpResponse.json({
+            items: [remote.note],
+            meta: { page: 1, pageSize: 10, totalItems: 1, totalPages: 1 }
+        })
+    ),
     http.get('*/notes/ex-1', () => {
         remote.reads += 1;
         return delay(READ_MS).then(answer);
@@ -718,5 +725,59 @@ describe('a note page whose "Try again" failed too', () => {
         await settle();
 
         expect(wrapper.text()).toContain('A body');
+    });
+});
+
+/** Mounts the app at a page other than the edit one, so the list is what leads there. */
+const mountAt = async (path: string) => {
+    await router.push(path);
+    await router.isReady();
+    return mount(
+        { render: () => h(RouterView) },
+        {
+            attachTo: document.body,
+            global: {
+                plugins: [router, vuetify, i18n],
+                stubs: { LayoutDefault: { template: '<div><slot /></div>' } }
+            }
+        }
+    );
+};
+
+/** Goes from the list to the note's edit page, and waits until its form is filled and idle. */
+const openEdit = async (wrapper: VueWrapper) => {
+    await router.push('/en/notes/ex-1/edit');
+    await vi.waitFor(() => expect(titleField(wrapper).element.value).not.toBe(''));
+    await settle();
+};
+
+describe('NoteEdit, opened from the list', () => {
+    it('refuses a save over a colleague’s words when the note was never opened', async () => {
+        const wrapper = await mountAt('/en/notes');
+        await vi.waitFor(() => expect(wrapper.find('[data-test=row-edit]').exists()).toBe(true));
+        await openEdit(wrapper);
+        colleagueChanges({ body: 'THEIRS' });
+
+        await bodyField(wrapper).setValue('MINE');
+        await save(wrapper);
+
+        expect(remote.note.body).toBe('THEIRS');
+        expect(errorText(wrapper)).toContain('Someone else changed this');
+    });
+
+    it('saves at the first press when a colleague changed the note since it was opened', async () => {
+        const wrapper = await mountAt('/en/notes/ex-1');
+        await settle();
+        colleagueChanges({ title: 'THEIRS' });
+        await router.push('/en/notes');
+        await vi.waitFor(() => expect(wrapper.text()).toContain('THEIRS'));
+        await openEdit(wrapper);
+
+        await bodyField(wrapper).setValue('My new body');
+        await save(wrapper);
+
+        expect(remote.note.body).toBe('My new body');
+        expect(remote.writes).toEqual(['save']);
+        expect(errorText(wrapper)).toBe('');
     });
 });

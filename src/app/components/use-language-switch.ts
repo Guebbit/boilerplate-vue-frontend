@@ -15,12 +15,9 @@ import { sessionCredential } from '@/infrastructure/session.ts';
  *
  * `switchLanguage` re-enters the current route under the new locale.
  *
- * ROUTING ONLY, and that is the whole point: `localeChoice` loads the dictionary, activates the
- * language and wipes every locale-sensitive module's cache, all off the `:locale` param it is
- * handed. Activating the language HERE first would defeat the last of those — the guard decides
- * whether a switch happened by comparing the param against the locale that is already active, so
- * a caller that switches before navigating makes every switch look like no switch at all, and a
- * product page keeps showing the title it fetched in the language the visitor just left.
+ * ROUTING ONLY: `localeChoice` loads the dictionary and activates the language, both off the
+ * `:locale` param it is handed. It clears no cache: a screen whose server text must follow the
+ * language reads it again itself.
  *
  * The credential's `persistLocale` is deliberately NOT awaited: the page must be in the new language
  * before the account endpoint has answered, and a failed write must not un-switch it. The module

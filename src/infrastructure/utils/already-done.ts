@@ -2,7 +2,7 @@
  * @module
  * A write sent twice, or one whose answer was lost, is refused the second time although it was
  * done. These read the record again before the refusal is believed.
- * @see docs/understand/request-flow-strategies.md#conditional-writes
+ * @see docs/understand/request-flow-strategies.md#forms-and-late-answers
  */
 import { absentIs, rethrowUnlessAbsent } from '@/infrastructure/utils/errors.ts';
 
