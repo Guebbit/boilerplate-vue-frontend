@@ -82,8 +82,8 @@ stateDiagram-v2
   before the refusal is believed.
 - A superseded secret shows when it stops signing (`retiringSecrets`); the page never restates
   the server's overlap window.
-- A rotation that was refused or got no answer may still have made a secret, so the page reads the
-  ring again before "Rotate" can be pressed: a second rotation would drop the secret in use.
+- A rotation that was refused or got no answer may still have made a secret that nobody saw, so the
+  page reads the ring again before "Rotate" can be pressed: the list must show it first.
 - When the create page is gone before the answer, the same person is told the webhook was made and
   to open it and make a new secret. A delete answered after its page was left moves nobody.
 

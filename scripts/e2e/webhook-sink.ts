@@ -71,7 +71,8 @@ interface SignedHeaders {
  *
  * The signed content is `<webhook-id>.<webhook-timestamp>.<body>`, HMAC-SHA256 with the base64
  * half of the `whsec_` secret as the key; the header carries one or more space-separated
- * `v1,<base64>` entries and any one matching is enough (a rotation signs with both secrets).
+ * `v1,<base64>` entries and any one matching is enough (after rotations every living secret signs,
+ * possibly three or more).
  * https://www.standardwebhooks.com
  *
  * No timestamp window: a replay of an old delivery is exactly what the admin UI offers.

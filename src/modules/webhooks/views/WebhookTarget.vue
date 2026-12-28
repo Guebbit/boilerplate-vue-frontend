@@ -224,9 +224,9 @@ const rereadingSecrets = ref(false);
 
 /**
  * Mints a new secret onto this subscription's ring and opens the reveal modal. A refused or lost
- * answer may hide a secret that was made, and the next rotation would then drop the one still in
- * use: the ring is read again before the button can be pressed. Through the watcher's `refetch`,
- * which never selects a record, so a late failure cannot swap the one on screen.
+ * answer may hide a secret that was made and that nobody saw, and the list must show it before the
+ * next press: the ring is read again first. Through the watcher's `refetch`, which never selects a
+ * record, so a late failure cannot swap the one on screen.
  */
 const handleCreateSecret = () => {
     if (!id) return;

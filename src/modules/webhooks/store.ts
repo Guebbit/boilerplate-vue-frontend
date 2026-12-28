@@ -215,7 +215,8 @@ export const useWebhooksStore = defineStore('webhooks', () => {
 
     /**
      * Mints a new secret onto an existing subscription's ring, without disturbing any secret
-     * already on it — the ring carries both until {@link removeSecret} drops the old one.
+     * already on it — the ring carries every living one, each until its own end or its removal
+     * ({@link removeSecret}).
      *
      * Same hand-written shape as {@link createSubscription} and for the same reason: `newSecret`
      * is a one-time plaintext reveal, never something this store's cache should hold — including

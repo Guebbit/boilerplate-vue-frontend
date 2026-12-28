@@ -1,8 +1,8 @@
 /**
  * @module
- * `WebhookTarget`'s rotation when the answer is refused or lost: the secret may have been made, so
- * the ring is read again before the button can be pressed. A second rotation would otherwise drop
- * the secret the receiver still uses. The real store runs, over a mocked API.
+ * `WebhookTarget`'s rotation when the answer is refused or lost: a secret may have been made that
+ * nobody saw, so the ring is read again, and the list shows it, before the button can be pressed.
+ * The real store runs, over a mocked API.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
