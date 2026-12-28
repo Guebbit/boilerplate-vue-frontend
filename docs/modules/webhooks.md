@@ -69,9 +69,13 @@ stateDiagram-v2
 - The list's status filter has four choices (any, enabled, paused, auto-disabled). They are two
   server filters, `enabled` and `autoDisabled` (`filterOfStatus`/`statusOfFilter`), because a
   client-side narrowing of a server-paged list would lie about its totals.
-- Every write button shows only when the record's `actions` says the server would accept it
-  (`update`, `delete`, `enable`, `disable`, `createSecret`, `removeSecret`); a delivery's
-  Replay follows `actions.replay`, which is false while its subscription is off.
+- Every write button, and "Show" beside a secret, shows only when the record's `actions` says the
+  server would accept it (`update`, `delete`, `enable`, `disable`, `createSecret`, `deleteSecret`,
+  `readSecret`); a delivery's Replay follows `actions.replay`, which is false while its subscription
+  is off.
+- "Show" reads one living secret again. Its window closes freely, while a new secret's window asks
+  for the "I have saved it" tick. The server may ask to "Confirm it's you" first, and the page keeps
+  the secret nowhere once the window is closed.
 - A save that lost a race (`412`) shows a warning and offers "reload latest" (`useStaleRecord`, see
   [Request Flow](../understand/request-flow-strategies.md#conditional-writes)); the subscription forms also disable
   the event types the caller may not read.
@@ -91,17 +95,20 @@ stateDiagram-v2
   to open it and make a new secret. A delete answered after its page was left moves nobody.
 
 **The secret ring gets its own hand-written store actions, not the generic `createOne`/
-`updateOne`.** Creating a subscription and rotating its secret both receive a plaintext secret in
-the response, meant to be shown exactly once through the shared
+`updateOne`.** Creating a subscription, rotating its secret and reading one again all receive a
+plaintext secret in the response, shown through the shared
 `src/ui/organisms/SecretRevealModal.vue` (promoted out of this module when `api-keys` needed the
 same mechanism; modeled on the two-factor backup-codes screen). The toolkit's generic create/update
-path caches whatever the API call resolves to, verbatim — which would leave that plaintext sitting
-in this store's reactive state indefinitely, readable by anything with `getRecord(id)`.
-`createSubscription` and `createSecret` instead run the call through `fetchAny` (no automatic
-caching), strip the secret field by hand, and cache the rest — while still returning the full
-response, secret included, to the view that needs it for the one-time reveal. `tests/store.spec.ts`
-asserts this directly: after either call, the plaintext never appears anywhere in
-`JSON.stringify(store.subscriptions)`.
+path caches whatever the API call resolves to, verbatim, which would leave that plaintext sitting
+in this store's reactive state, readable by anything with `getRecord(id)`. So the three run through
+`fetchAny`:
+
+- `createSubscription` and `createSecret` strip the secret field by hand and cache the rest, while
+  the view still gets the full response for the reveal. `readSecret` touches no record at all.
+- The query cache keeps none of it: Create runs unkeyed, "Rotate" and the reading are keyed, for the
+  busy flag, and kept for zero minutes.
+
+`tests/store.spec.ts` asserts that no plaintext stays in the store or the query cache.
 
 **A subscription is never kept.** The store's `staleTime` is 0, and so is the detail page's watcher:
 a subscription's health (the failure streak, the auto-disable) is written by deliveries, not by an
@@ -133,7 +140,7 @@ The words this module uses, as it means them.
 | Term             | What it means here                                                                         |
 | ---------------- | ------------------------------------------------------------------------------------------ |
 | **Subscription** | Who gets notified of what: an endpoint plus the events it wants.                           |
-| **Secret ring**  | The signing secrets of a subscription. Rotating one returns the plaintext once.            |
+| **Secret ring**  | The signing secrets of a subscription. A living one can be read again by whoever may.      |
 | **Delivery**     | One attempt to send an event to a subscription's endpoint. The delivery log can replay it. |
 
 ---

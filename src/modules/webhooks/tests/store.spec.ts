@@ -4,7 +4,7 @@
  * requests sent by the store's actions — same shape as the users/products stores' tests.
  *
  * The tests with no equivalent anywhere else: `createSubscription` and `createSecret` both
- * receive a plaintext secret meant to be shown exactly once, and neither may leave it parked in
+ * receive a plaintext secret, and neither may leave it parked in
  * this store's cached state. See `store.ts`'s module docblock for why.
  *
  * Each `it` RETURNS its chain rather than awaiting — vitest fails a test whose returned promise
@@ -22,6 +22,7 @@ import { flushPromises } from '@vue/test-utils';
 import { useWebhooksStore } from '../store';
 import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
 import { orvalMutator } from '@/infrastructure/http';
+import { queryClient } from '@/infrastructure/query-client.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import {
     contractRequest,
@@ -50,7 +51,8 @@ const SUBSCRIPTION = {
         enable: false,
         disable: true,
         createSecret: true,
-        deleteSecret: false
+        deleteSecret: false,
+        readSecret: false
     },
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z'
@@ -130,6 +132,25 @@ const respondOnceWith = (data: unknown) =>
         );
 
 /**
+ * Every answer the query cache holds, as one text. Waited on, not flushed: an entry with no keep
+ * time leaves by a `setTimeout` of 0, later than `flushPromises` resolves.
+ */
+const cachedAnswers = () =>
+    JSON.stringify(
+        queryClient
+            .getQueryCache()
+            .getAll()
+            .map((query) => query.state.data)
+    );
+
+/** The answer of the secret reading's route, checked against the contract. */
+const reading = (secretId: string, secret: string) =>
+    parseOrvalFixture('GET', `/webhooks/subscriptions/sub1/secrets/${secretId}`, {
+        id: secretId,
+        secret
+    });
+
+/**
  * Drains microtasks AND one macrotask turn (`flushPromises`), then lets Vue flush.
  *
  * `watchSubscription` fires its backfill with `void`, so a test has no promise to chain onto and
@@ -142,6 +163,8 @@ describe('useWebhooksStore', () => {
     beforeEach(() => {
         setActivePinia(createPinia());
         vi.clearAllMocks();
+        // One case's entries must not be read by the next one's cache checks.
+        queryClient.clear();
     });
 
     describe('createSubscription', () => {
@@ -220,7 +243,7 @@ describe('useWebhooksStore', () => {
                 });
         });
 
-        it("is not joined by the next person's call: each gets its own one-time secret", () => {
+        it("is not joined by the next person's call: each gets its own secret", () => {
             const heldForA = Promise.withResolvers<unknown>();
             vi.mocked(orvalMutator).mockImplementationOnce(() => heldForA.promise);
             const store = useWebhooksStore();
@@ -252,6 +275,17 @@ describe('useWebhooksStore', () => {
                 });
         });
 
+        it('keeps a rotated secret out of the query cache', () => {
+            respondOnceWith({ ...SUBSCRIPTION, newSecret: 'whsec_def456' });
+
+            return useWebhooksStore()
+                .createSecret('sub1')
+                .then((updated) => {
+                    expect(updated?.newSecret).toBe('whsec_def456');
+                    return vi.waitFor(() => expect(cachedAnswers()).not.toContain('whsec_def456'));
+                });
+        });
+
         it('never parks the plaintext newSecret in store state', () => {
             respondOnceWith({ ...SUBSCRIPTION, newSecret: 'whsec_def456' });
 
@@ -262,6 +296,52 @@ describe('useWebhooksStore', () => {
                     expect(JSON.stringify(store.subscriptions)).not.toContain('whsec_def456');
                     expect(store.subscriptions.sub1).not.toHaveProperty('newSecret');
                     expect(store.subscriptions.sub1).not.toHaveProperty('secret');
+                });
+        });
+    });
+
+    describe('readSecret', () => {
+        it('hands a read secret back and keeps it nowhere', () => {
+            const store = useWebhooksStore();
+            store.addSubscriptionRecord({ ...SUBSCRIPTION });
+            respondOnceWith({ id: 'sec1', secret: 'whsec_read1' });
+
+            return store
+                .readSecret('sub1', 'sec1')
+                .then((answer) => {
+                    expect(answer?.secret).toBe('whsec_read1');
+                    expect(lastRequest()).toMatchObject({
+                        url: '/webhooks/subscriptions/sub1/secrets/sec1',
+                        method: 'GET'
+                    });
+                    return vi.waitFor(() => expect(cachedAnswers()).not.toContain('whsec_read1'));
+                })
+                .then(() => {
+                    expect(JSON.stringify(store.subscriptions)).not.toContain('whsec_read1');
+                    expect(store.subscriptions.sub1).toEqual(SUBSCRIPTION);
+                });
+        });
+
+        it('gives two readings at once each their own secret', () => {
+            const held = Promise.withResolvers<unknown>();
+            vi.mocked(orvalMutator).mockImplementationOnce(() => held.promise);
+            const store = useWebhooksStore();
+            const first = store.readSecret('sub1', 'sec1');
+            respondOnceWith({ id: 'sec2', secret: 'whsec_two' });
+
+            return store
+                .readSecret('sub1', 'sec2')
+                .then((second) => {
+                    expect(second?.secret).toBe('whsec_two');
+                    held.resolve(reading('sec1', 'whsec_one'));
+                    return first;
+                })
+                .then((answer) => {
+                    expect(answer?.secret).toBe('whsec_one');
+                    return nextTick();
+                })
+                .then(() => {
+                    expect(store.writingSubscription).toBe(false);
                 });
         });
     });

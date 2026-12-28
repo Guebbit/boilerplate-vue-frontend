@@ -79,7 +79,7 @@ describe('Webhook subscriptions', () => {
             cy.get('body').type('{esc}');
             cy.get('form').submit();
 
-            // The signing secret is shown exactly once, in a modal.
+            // The new signing secret is shown in a modal.
             cy.get('[data-test=secret-reveal]').should('be.visible');
             cy.get('[data-test=secret-reveal-confirm-saved] input').click();
             cy.get('[data-test=secret-reveal-continue]').click();

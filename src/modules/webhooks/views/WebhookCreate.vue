@@ -12,7 +12,7 @@ export default {
 /**
  * @module
  * Webhook subscription create page. Builds a form on `useStructureFormValidation`; on success the
- * one-time secret is held locally and shown through `WebhookSecretRevealModal` before the visitor
+ * new secret is held locally and shown through `SecretRevealModal` before the visitor
  * ever reaches the new subscription's detail page — the store itself never caches it, see
  * `store.ts`.
  */
@@ -179,7 +179,7 @@ const submitForm = () => {
             .then((body) => createSubscription(body))
             .then((created) => {
                 if (!created?.secret) return;
-                // The secret is shown here or never. A warning after the page is gone is a toast.
+                // With the page gone there is no window for the secret: the warning is a toast.
                 if (pageGone()) {
                     warnSubmit(t('webhook-create-page.secret-lost', { url: created.url }));
                     return;

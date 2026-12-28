@@ -73,9 +73,9 @@ once the key exists: there is no edit, only a new key.
 writes `sort` into the URL and searches again from page 1. It is the list's only criterion, so there is no filter form.
 
 **The secret-reveal modal is shared with `webhooks` and `personal-tokens`, not copied.** Minting a credential returns a
-plaintext secret exactly once, the same shape webhooks' subscription-create/rotate flow already
-had — `src/ui/organisms/SecretRevealModal.vue` is the module-agnostic reveal dialog they all
-share, with `title`/`intro` as overridable props and a default slot for what else the caller shows with the
+plaintext secret exactly once. Webhooks' subscription create and rotate answer in the same shape,
+though a living webhook secret can be read again. `src/ui/organisms/SecretRevealModal.vue` is the
+module-agnostic reveal dialog they all share, with `title`/`intro` as overridable props and a default slot for what else the caller shows with the
 secret. The key's dialog uses the slot for a curl line that tries the key on `GET /locales`: the one call of the
 API where any valid key answers 200 and an unknown one 401, whatever the key may do (`/config` takes no credential,
 and a call per permission would need a table kept by hand). The line is computed from the held secret, so it
@@ -146,8 +146,7 @@ Nothing in this domain needs a page of its own — the story above is the whole 
 
 ## Related pages
 
-- [`webhooks`](./webhooks.md) — the module `SecretRevealModal.vue` was promoted out of, and the
-  other module minting a one-time credential secret
+- [`webhooks`](./webhooks.md) — the module `SecretRevealModal.vue` was promoted out of
 - [OpenAPI Workflow](../build/openapi-workflow.md) — where the generated request schemas come from
 - [Sitemap & Access Control](../understand/sitemap.md) — the `meta.can` gate on both routes here
 - [State & Routing](../understand/state-and-routing.md) — the store behind the two screens

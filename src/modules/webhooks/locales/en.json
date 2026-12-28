@@ -51,7 +51,9 @@
     },
     "webhook-secret-modal": {
         "title": "Save this secret now",
-        "intro": "This is the only time this secret is shown. Use it to verify that a delivery really came from here. If you lose it, you will need to rotate the subscription for a new one."
+        "intro": "Use it to verify that a delivery really came from here. While it still signs, anyone with permission can read it again on the subscription's page: we may ask for the password and a two-factor code first. If it leaks, rotate to make a new one, give that to whoever receives the deliveries, then remove this one.",
+        "title-again": "Signing secret",
+        "intro-again": "This is secret {id}. Anyone who has it can send deliveries that seem to come from here, so give it only to the people who receive them. If it has leaked, give them a newer one (rotate to make it), then remove this one."
     },
     "webhook-target-page": {
         "page-title": "Webhook subscription",
@@ -67,11 +69,13 @@
         "label-created-at": "Created at",
         "label-updated-at": "Updated at",
         "section-secrets": "Signing secrets",
-        "secrets-intro": "Every secret listed here can sign a delivery. Rotate to mint a new one, then remove the old one once every consumer has switched. A superseded secret keeps signing until the time shown beside it, and the list holds two at most: rotating a third time drops the oldest.",
+        "secrets-intro": "Every secret listed here signs each delivery. Rotate to make a new one, and give it to whoever receives the deliveries before the old one stops signing. Every replaced secret goes on signing until the time shown beside it. \"Remove\" stops one at once.",
         "column-secret-id": "Secret ID",
         "secrets-table-label": "Signing secrets",
         "column-secret-actions": "Actions",
         "button-rotate-secret": "Rotate secret",
+        "button-show-secret": "Show",
+        "button-show-secret-named": "Show secret {id}",
         "button-remove-secret": "Remove",
         "button-remove-secret-named": "Remove secret {id}",
         "confirm-remove-secret": "Remove secret {id}? Any delivery still signing with it will stop verifying.",
@@ -140,6 +144,7 @@
         "label-webhook-deliveries": "Delivery log"
     },
     "permission-subject": {
-        "WebhookSubscription": "Webhook subscriptions"
+        "WebhookSubscription": "Webhook subscriptions",
+        "WebhookSecret": "Webhook secrets"
     }
 }

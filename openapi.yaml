@@ -7180,9 +7180,9 @@ paths:
         - Webhooks
       summary: List this tenant's webhook subscriptions
       description: |
-        Newest first unless `sort` says otherwise. Never returns a secret — the ring's
-        plaintext exists only in the response of the call that minted it (`POST` here, or
-        `POST .../{id}/secrets`).
+        Newest first unless `sort` says otherwise. A list never carries a secret: the
+        plaintext comes from the call that minted it (`POST` here, or
+        `POST .../{id}/secrets`) or from `GET .../{id}/secrets/{secretId}`.
       operationId: listWebhookSubscriptions
       security:
         - bearerAuth:
@@ -7258,8 +7258,8 @@ paths:
         - Webhooks
       summary: Create a webhook subscription
       description: |
-        Mints the ring's first secret and returns it in plaintext, once — the only
-        response that ever carries it. `url` must be `https://` and must not resolve to a
+        Mints the ring's first secret and answers it in plaintext. `url` must be `https://` and
+        must not resolve to a
         private, loopback or link-local address. The host is resolved here, so a refusal is a
         422 naming the field (`errors[].details` `{ field: url }`, no reason: the refusal does not
         say which internal address it hit) instead of a
@@ -7294,7 +7294,7 @@ paths:
               $ref: "#/components/schemas/CreateWebhookSubscriptionRequest"
       responses:
         "201":
-          description: Created subscription, with its one-time secret
+          description: Created subscription, with its first secret.
           headers:
             Location:
               $ref: "#/components/headers/Location"
@@ -7754,7 +7754,7 @@ paths:
         - Webhooks
       summary: Add a secret to a webhook subscription's ring (rotate)
       description: |
-        Adds a new secret to the ring and returns its plaintext once, in `newSecret`. Every
+        Adds a new secret to the ring and answers its plaintext in `newSecret`. Every
         superseded secret goes on signing until its `retiresAt` in `retiringSecrets` (24
         hours after the secret that replaced it, by default,
         `NODE_WEBHOOK_SECRET_OVERLAP_HOURS`), so deliveries carry one space-separated `v1,`
@@ -7823,6 +7823,82 @@ paths:
           $ref: "#/components/responses/ServiceUnavailable"
       x-module: webhooks
   /webhooks/subscriptions/{id}/secrets/{secretId}:
+    get:
+      tags:
+        - Webhooks
+      summary: Read one signing secret again
+      description: |
+        Answers one secret of the ring in plaintext, named by its id from `secretIds`. Only a
+        secret that still signs: any other id, and a subscription outside this tenant, is a
+        404.
+
+        Only for a signed-in person: an API key or a personal token is refused 401. The
+        sign-in, or its confirmation, is at most five minutes old by default
+        (`NODE_REAUTH_TIME_CRITICAL`) and included a two-factor code; otherwise 401
+        `REAUTH_REQUIRED` with `details.methods`. The caller also needs the read rule of every
+        event of the stored filter (`actions.readSecret` is false otherwise): 403
+        `WEBHOOK_EVENT_READ_REQUIRED`.
+
+        Each reading is written in the history, and the answer is `no-store`.
+      operationId: getWebhookSubscriptionSecret
+      x-cache: no-store
+      x-error-codes:
+        "401":
+          - REAUTH_REQUIRED
+        "403":
+          - FORBIDDEN
+          - SECOND_FACTOR_ENROLLMENT_REQUIRED
+          - WEBHOOK_EVENT_READ_REQUIRED
+      security:
+        - bearerAuth:
+            - read:WebhookSecret
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPathParam"
+        - name: secretId
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 64
+          description: A ring entry's id, from `secretIds`.
+      responses:
+        "200":
+          description: The secret, in plaintext
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookSubscriptionSecret"
+          headers:
+            Cache-Control:
+              description: "`no-store`: no cache, shared or private, may keep the answer."
+              schema:
+                type: string
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+            ETag:
+              $ref: "#/components/headers/EntityTag"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: webhooks
     delete:
       tags:
         - Webhooks
@@ -8188,7 +8264,7 @@ components:
         maxLength: 202
         pattern: ^("[A-Za-z0-9_-]{1,200}"|[A-Za-z0-9_-]{1,200})$
       description: |
-        An opaque, client-generated value that makes a retried write safe. Use a random id (such as a UUID), a new one for every new write. A key belongs to its caller (the account, or the address on a public route): two callers sending the same value never see each other's replies. All the sessions and credentials of one account are ONE caller: two programs of one person that send the same value with the same request share one answer, and once the first has answered, the second program's write does not run. Repeating this request with the SAME key and the SAME body replays the first response (`Idempotent-Replayed: true`, no repeated write) instead of running it again; the same key with a DIFFERENT body answers 422; a key still being processed by another in-flight request answers 409. A 429 is never stored: every budget refuses before the key is claimed, so a retry after `Retry-After` with the same key runs for real. Omitting the header simply forgoes replay protection — the write still happens normally.
+        An opaque, client-generated value that makes a retried write safe. Use a random id (such as a UUID), a new one for every new write. A key belongs to its caller (the account, or the address on a public route): two callers sending the same value never see each other's replies. All the sessions and credentials of one account are ONE caller: two programs of one person that send the same value with the same request share one answer, and once the first has answered, the second program's write does not run. Repeating this request with the SAME key and the SAME body replays the first response (`Idempotent-Replayed: true`, no repeated write), except for what the operation says a repeat leaves out, instead of running it again; the same key with a DIFFERENT body answers 422; a key still being processed by another in-flight request answers 409. A 429 is never stored: every budget refuses before the key is claimed, so a retry after `Retry-After` with the same key runs for real. Omitting the header simply forgoes replay protection — the write still happens normally.
     IfMatchHeader:
       name: If-Match
       in: header
@@ -9602,7 +9678,7 @@ components:
           type: string
           maxLength: 64
           minLength: 1
-          description: A code from an armed second factor, or an unused backup code. Required to pass an identity route (changing the email or password, deleting the account) when the account has 2FA armed; the `401 REAUTH_REQUIRED` that asks for it carries `details.methods` of `[otp]`. Answers 422 when the account has no second factor armed.
+          description: A code from an armed second factor, or an unused backup code. Required to pass an identity route (changing the email or password, deleting the account) when the account has 2FA armed, and to pass a route that asks everybody for a code, armed or not; the `401 REAUTH_REQUIRED` that asks for it carries `details.methods` of `[otp]`. Answers 422 when the account has no second factor armed.
     ReauthEmailRequest:
       type: object
       additionalProperties: false
@@ -9623,7 +9699,7 @@ components:
           type: string
           maxLength: 64
           minLength: 1
-          description: A code from an armed second factor, or an unused backup code. Required to pass an identity route (changing the email or password, deleting the account) when the account has 2FA armed; the `401 REAUTH_REQUIRED` that asks for it carries `details.methods` of `[otp]`. Answers 422 when the account has no second factor armed.
+          description: A code from an armed second factor, or an unused backup code. Required to pass an identity route (changing the email or password, deleting the account) when the account has 2FA armed, and to pass a route that asks everybody for a code, armed or not; the `401 REAUTH_REQUIRED` that asks for it carries `details.methods` of `[otp]`. Answers 422 when the account has no second factor armed.
     ReauthRequest:
       oneOf:
         - $ref: "#/components/schemas/ReauthPasswordRequest"
@@ -12463,6 +12539,7 @@ components:
         - disable
         - createSecret
         - deleteSecret
+        - readSecret
       properties:
         update:
           type: boolean
@@ -12482,6 +12559,9 @@ components:
         deleteSecret:
           type: boolean
           description: Whether `DELETE /webhooks/subscriptions/{id}/secrets/{secretId}` would be accepted — false while the ring holds a single secret.
+        readSecret:
+          type: boolean
+          description: Whether `GET /webhooks/subscriptions/{id}/secrets/{secretId}` would be accepted once the sign-in is fresh enough — false without `read:WebhookSecret`, or while the stored filter names an event the caller may not read.
     WebhookSubscription:
       type: object
       additionalProperties: false
@@ -12636,7 +12716,7 @@ components:
           format: date-time
         secret:
           type: string
-          description: The newly minted secret, in plaintext. Shown here once, on creation, and never again.
+          description: The newly minted secret, in plaintext.
         newSecret:
           type: string
           description: A rotated-in secret's plaintext, present only in the response of `POST .../secrets`.
@@ -12687,6 +12767,19 @@ components:
             $ref: "#/components/schemas/WebhookEventFilter"
           minItems: 1
           description: A name from `GET /webhooks/events`, or `*` for every event. Any other name is a 422 naming `eventTypes`.
+    WebhookSubscriptionSecret:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - secret
+      properties:
+        id:
+          type: string
+          description: A ring entry's id, one of `secretIds`.
+        secret:
+          type: string
+          description: The secret, in plaintext.
     WebhookDeliveryStatus:
       type: string
       enum:

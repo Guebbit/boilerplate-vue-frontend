@@ -249,7 +249,7 @@
     },
     "reauth-dialog": {
         "title": "Confirm it's you",
-        "intro": "This action needs a recent password check. Enter your password to continue.",
+        "intro": "This action needs a recent confirmation. Fill in what is asked below to continue.",
         "label-password": "Password",
         "button-submit": "Confirm",
         "error-wrong-password": "That password is not right. Try again.",

@@ -249,7 +249,7 @@
     },
     "reauth-dialog": {
         "title": "Confermaci che sei tu",
-        "intro": "Questa azione richiede una verifica recente della password. Inserisci la tua password per continuare.",
+        "intro": "Questa azione richiede una conferma recente. Compila i campi qui sotto per continuare.",
         "label-password": "Password",
         "button-submit": "Conferma",
         "error-wrong-password": "Password non corretta. Riprova.",

@@ -35,7 +35,7 @@ export default {
                   lines: [
                       { text: 'Subscriptions, on or off, sorted', route: 'WebhooksList' },
                       {
-                          text: 'Create one; its secret is shown once, rotated, dropped',
+                          text: 'Create one; its secret can be read again, rotated, dropped',
                           route: 'WebhookCreate'
                       },
                       {

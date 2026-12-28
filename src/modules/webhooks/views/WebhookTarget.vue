@@ -13,8 +13,8 @@ export default {
  * @module
  * Webhook subscription detail (read-only) page. Loads its own record by route id (`store.ts`'s
  * `watchSubscription`, a 404 or 403 leaves for the Error page) and renders its fields, its status
- * with the enable/disable action, the secret-ring actions (rotate/remove) and delete. Every button
- * shows only when the record's own `actions` flag says the server would accept it.
+ * with the enable/disable action, the secret-ring actions (rotate/show/remove) and delete. Every
+ * button shows only when the record's own `actions` flag says the server would accept it.
  */
 import { computed, ref } from 'vue';
 import { useHistoryLink } from '@/kernel/history-link.ts';
@@ -33,6 +33,7 @@ import { singleFlight } from '@/infrastructure/utils/single-flight.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { usePageGone } from '@/infrastructure/utils/use-page-gone.ts';
 import SecretRevealModal from '@/ui/organisms/SecretRevealModal.vue';
+import type { WebhookSubscriptionSecret } from '@types';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import { Ban, Calendar, Clock, FileText, Hash, Link, Webhook, Zap } from 'lucide-vue-next';
 import ItemDetailField from '@/ui/molecules/ItemDetailField.vue';
@@ -68,6 +69,7 @@ const { id } = defineProps<{
 const {
     watchSubscription,
     createSecret,
+    readSecret,
     removeSecret,
     deleteSubscription,
     enableSubscription,
@@ -300,9 +302,53 @@ const {
 } = useBlockingError();
 
 /**
- * Whether the page was left while the delete was still travelling.
+ * Whether the page was left while a delete or a reading was still travelling.
  */
 const pageGone = usePageGone();
+
+/**
+ * The secret read again, held only while its window is open. Never sent anywhere but that window;
+ * the store keeps it nowhere (`store.ts`'s `readSecret`).
+ */
+const shownSecret = ref<WebhookSubscriptionSecret>();
+
+/**
+ * The secret whose reading is travelling. The pressed button shows it as busy but is not disabled:
+ * a browser takes the focus away from a button that gets disabled, and the window gives the focus
+ * back only to what held it when it opened (`use-return-focus.ts`).
+ */
+const readingSecretId = ref<string>();
+
+/**
+ * The reading's own blocked state, shown above the table like the removal's.
+ */
+const {
+    message: showSecretError,
+    report: reportShowSecretError,
+    clear: clearShowSecretError
+} = useBlockingError();
+
+/**
+ * Reads one secret again and opens its window. An answer or a failure that lands after the page was
+ * left is dropped without a word: a reading changes nothing on the server.
+ *
+ * @param secretId - Identifier of the secret to read.
+ */
+const handleShowSecret = singleFlight((secretId: string) => {
+    if (!id) return;
+    clearShowSecretError();
+    readingSecretId.value = secretId;
+    return readSecret(id, secretId)
+        .then((read) => {
+            if (read && !pageGone()) shownSecret.value = read;
+        })
+        .catch((error: unknown) => {
+            if (!pageGone()) reportShowSecretError(error);
+        })
+        .finally(() => {
+            readingSecretId.value = undefined;
+        });
+});
 
 /**
  * Deletes this subscription after an explicit confirmation, then returns to the list — there is
@@ -355,6 +401,13 @@ const asideFields = computed<DetailFieldRow[]>(() => [
             :title="t('webhook-secret-modal.title')"
             :intro="t('webhook-secret-modal.intro')"
             @done="revealedSecret = undefined"
+        />
+        <SecretRevealModal
+            closes-freely
+            :secret="shownSecret?.secret"
+            :title="t('webhook-secret-modal.title-again')"
+            :intro="t('webhook-secret-modal.intro-again', { id: shownSecret?.id ?? '' })"
+            @done="shownSecret = undefined"
         />
 
         <ItemDetailLayout accent="secondary" :failed="loadFailed" @retry="retryLoad">
@@ -495,6 +548,11 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                         class="mb-3"
                         data-test="webhook-target-remove-secret-error"
                     />
+                    <InlineErrorAlert
+                        :message="showSecretError"
+                        class="mb-3"
+                        data-test="webhook-target-show-secret-error"
+                    />
 
                     <v-table
                         v-focusable-scroll="t('webhook-target-page.secrets-table-label')"
@@ -522,6 +580,26 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                                     }}
                                 </td>
                                 <td>
+                                    <v-btn
+                                        v-if="currentSubscription.actions.readSecret"
+                                        size="small"
+                                        variant="tonal"
+                                        color="secondary"
+                                        class="mr-2"
+                                        :loading="readingSecretId === secretId"
+                                        :disabled="
+                                            writingSubscription && readingSecretId !== secretId
+                                        "
+                                        :aria-label="
+                                            t('webhook-target-page.button-show-secret-named', {
+                                                id: secretId
+                                            })
+                                        "
+                                        data-test="webhook-secret-show"
+                                        @click="handleShowSecret(secretId)"
+                                    >
+                                        {{ t('webhook-target-page.button-show-secret') }}
+                                    </v-btn>
                                     <v-btn
                                         v-if="currentSubscription.actions.deleteSecret"
                                         size="small"

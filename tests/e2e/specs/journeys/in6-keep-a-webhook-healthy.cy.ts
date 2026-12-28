@@ -1,10 +1,13 @@
-// requires-module: account, notes, webhooks
+// requires-module: account, notes, observability, webhooks
 /**
  * @module
  * IN6 · Keep a webhook healthy from the UI, as the manager. A subscription is refused for an unsafe
- * address, then made; its secret is shown once, rotated, and the old one removed, with the last
- * one refused. It is switched off, found by the list filter, and stays silent through a note;
- * switched back on, it gets a delivery row. The admin sees it too, and the manager deletes it.
+ * address, then made; its secret is shown, rotated, and the old one removed, with the last one
+ * refused. It is switched off, found by the list filter, and stays silent through a note; switched
+ * back on, it gets a delivery row. The admin sees it too, and the manager deletes it.
+ *
+ * A second case reads a secret again after two rotations: at once right after signing in, only
+ * after "Confirm it's you" five minutes later, and the reading leaves a line in the history.
  *
  * Run as the manager on purpose: webhooks are not an admin-only corner. The subscription's URL is a
  * unique path on the seeded receiver's origin, the one address the SSRF guard exempts. Whether the
@@ -19,6 +22,7 @@ import {
     setEnabledOnTheDetailPage
 } from '../../../support/e2e/integrator';
 import { eventually } from '../../../support/e2e/steps';
+import { expectDialogKeyboardPattern } from '../../../support/e2e/dialog-keyboard';
 
 /**
  * The subscription's address, unique per run: a path on the demo receiver's own origin, the only
@@ -28,6 +32,12 @@ let endpoint = '';
 
 /** What the SSRF guard's refusal says, as the form shows it. */
 const REFUSED_ADDRESS = 'cannot be a webhook target';
+
+/** Past the critical window (300 s), inside the access token's own life (600 s). */
+const PAST_CRITICAL_MS = 400_000;
+
+/** The "Show" button of the first row, the ring's oldest secret. */
+const SHOW_FIRST = '[data-test=webhook-secret-row]:first-of-type [data-test=webhook-secret-show]';
 
 /**
  * Fills the create form's address and picks the one event, then submits.
@@ -41,7 +51,7 @@ const submitTheCreateForm = (address: string): void => {
 };
 
 /**
- * Opens a one-time secret's reveal and reads it, then dismisses it.
+ * Reads a new secret from its window, ticks that it is saved, and closes it.
  *
  * @returns a chain yielding the secret that was shown
  */
@@ -56,6 +66,36 @@ const readAndDismissTheSecret = (): Cypress.Chainable<string> =>
             cy.get('[data-test=secret-reveal-continue]').click();
             return cy.wrap(secret, { log: false });
         });
+
+/**
+ * Checks the window of a secret read again: it shows that secret and asks for no tick.
+ *
+ * @param secret - the secret the window must hold
+ */
+const expectShownAgain = (secret: string): void => {
+    cy.get('[data-test=secret-reveal-value]')
+        .invoke('text')
+        .then((text) => {
+            expect(text.trim(), 'the secret read again').to.equal(secret);
+        });
+    cy.get('[data-test=secret-reveal-confirm-saved]').should('not.exist');
+};
+
+/** Answers "Confirm it's you" with the manager's password and the code their app shows. */
+const confirmAsTheManager = (): void => {
+    cy.accountOf('manager').then(({ password, totpSecret }) => {
+        cy.get('[data-test=reauth-dialog-password] input').type(password);
+        cy.env(['apiUrl']).then(({ apiUrl }) => {
+            cy.task<string>('loginTotpCode', { secret: totpSecret, apiUrl: String(apiUrl) }).then(
+                (code) => {
+                    cy.get('[data-test=reauth-dialog-otp] input').type(code);
+                }
+            );
+        });
+    });
+    cy.get('[data-test=reauth-dialog-submit]').click();
+    cy.get('[data-test=reauth-dialog]').should('not.exist');
+};
 
 describe('IN6 · Keep a webhook healthy from the UI', () => {
     beforeEach(() => {
@@ -172,6 +212,73 @@ describe('IN6 · Keep a webhook healthy from the UI', () => {
                 cy.contains('[data-test=list-row]', url).should('exist');
             });
             cy.contains('[data-test=list-row]', endpoint).should('not.exist');
+        });
+    });
+
+    it('reads a secret again, and rotates twice without losing one', () => {
+        // The five-minute window is passed by moving the backend's clock.
+        cy.skipUnlessDemo();
+
+        cy.step('the manager makes a webhook and keeps its secret');
+        cy.loginAs('manager');
+        cy.visit('/en/webhooks/subscriptions/create');
+        cy.pickOption('[data-test=webhook-event-types]', 'note.published');
+        cy.get('body').type('{esc}');
+        submitTheCreateForm(endpoint);
+        readAndDismissTheSecret().then((first) => {
+            cy.get('#webhook-target').should('exist');
+
+            cy.step('rotating twice leaves three, the two replaced ones still signing');
+            cy.get('[data-test=webhook-rotate-secret]').click();
+            readAndDismissTheSecret();
+            cy.get('[data-test=webhook-secret-row]').should('have.length', 2);
+            cy.get('[data-test=webhook-rotate-secret]').click();
+            readAndDismissTheSecret();
+            cy.get('[data-test=webhook-secret-row]').should('have.length', 3);
+            cy.get('[data-test=webhook-secret-retires]').each(($cell, index) => {
+                if (index < 2) expect($cell.text()).to.not.contain('Current');
+                else expect($cell.text()).to.contain('Current');
+            });
+
+            cy.step('right after signing in, the first one is shown with no question');
+            cy.get(SHOW_FIRST).click();
+            expectShownAgain(first);
+            cy.get('[data-test=reauth-dialog]').should('not.exist');
+            cy.get('[data-test=secret-reveal-continue]').click();
+            cy.get('[data-test=secret-reveal]').should('not.exist');
+            cy.get('body').should('not.contain.text', first);
+
+            cy.step('the window opens, traps and closes by keyboard, back on its button');
+            expectDialogKeyboardPattern(SHOW_FIRST, '[data-test=secret-reveal]');
+
+            cy.step('five minutes later it asks who is there, and "Cancel" shows nothing');
+            cy.travel(PAST_CRITICAL_MS);
+            cy.get(SHOW_FIRST).click();
+            cy.get('[data-test=reauth-dialog-password]').should('be.visible');
+            cy.get('[data-test=reauth-dialog-otp]').should('be.visible');
+            cy.get('[data-test=reauth-dialog-cancel]').click();
+            cy.get('[data-test=reauth-dialog]').should('not.exist');
+            cy.get('[data-test=secret-reveal]').should('not.exist');
+
+            cy.step('password and code show the same secret, and Escape returns to the button');
+            cy.get(SHOW_FIRST).click();
+            confirmAsTheManager();
+            expectShownAgain(first);
+            cy.realPress('Escape');
+            cy.get('[data-test=secret-reveal]').should('not.exist');
+            cy.focused().should('match', SHOW_FIRST);
+
+            cy.step('the history has a line for the reading, and never the secret');
+            cy.location('pathname').then((path) => {
+                cy.switchUser('admin');
+                cy.visit(path);
+                cy.get('[data-test=webhook-history]').click();
+                cy.contains(
+                    '[data-test=list-row]',
+                    'admin.webhook_subscription.secret_read'
+                ).should('exist');
+                cy.get('body').should('not.contain.text', first);
+            });
         });
     });
 });

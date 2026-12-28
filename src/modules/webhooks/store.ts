@@ -8,11 +8,12 @@
  * field in the update body); like `removeSecret` they cache the answer, which carries no secret.
  *
  * `createSubscription`/`createSecret` are hand-written rather than the generic `createOne`/
- * `updateOne`: both responses carry a plaintext secret meant to be shown exactly once, and the
+ * `updateOne`: both responses carry a plaintext secret, and the
  * generic path (`createTarget`/`updateTarget`) caches whatever the API call resolves to verbatim
  * — caching the raw response would park that plaintext in this store's state forever, readable by
  * anything with `getRecord(id)`. `removeSecret` is hand-written too, for a different reason: it
- * calls its own action route, not `updateOne`'s target. See `docs/modules/webhooks.md`.
+ * calls its own action route, not `updateOne`'s target. The query cache keeps a hand-written
+ * call's answer for no time, by a keep time of zero on its keys. See `docs/modules/webhooks.md`.
  */
 import { computed } from 'vue';
 import { defineStore } from 'pinia';
@@ -30,6 +31,7 @@ import {
     enableWebhookSubscription,
     disableWebhookSubscription,
     createWebhookSubscriptionSecret,
+    getWebhookSubscriptionSecret,
     deleteWebhookSubscriptionSecret,
     listWebhookDeliveries,
     replayWebhookDelivery,
@@ -76,7 +78,7 @@ const MAX_PAGE_SIZE = listWebhookSubscriptionsQueryPageSizeMax;
 /**
  * Settings every subscription write shares: its own bucket, so the target page's buttons
  * disable apart from reads, and `forced` because a keyed `fetchAny` would be served from cache.
- * The viewer id is in the key: a one-time secret still in flight for the person who left is
+ * The viewer id is in the key: a secret still in flight for the person who left is
  * never joined by the next person's call.
  */
 const writeSettings = () => ({
@@ -182,13 +184,17 @@ export const useWebhooksStore = defineStore('webhooks', () => {
         }
     );
 
+    // A hand-written call's answer may carry a secret, and a keyed one is otherwise kept for five
+    // minutes after it lands: the keep time for those keys is zero.
+    queryClient.setQueryDefaults(['webhooks-subscriptions', 'any'], { gcTime: 0 });
+
     /**
      * Creates a subscription, minting its first secret.
      *
      * Hand-written rather than the generic `createOne`: see this module's docblock. `fetchAny`
      * runs the call with no caching at all; the non-secret fields are then cached by hand via
      * `editRecord`, and the full response (secret included) is returned to the caller so the
-     * create view can still show the one-time reveal modal.
+     * create view can still show the reveal modal.
      *
      * The scrub-and-cache sits INSIDE the call handed to `fetchAny`, where the response is known
      * to exist, rather than in a `.then` on its result. `fetchAny` widens its return to
@@ -219,8 +225,9 @@ export const useWebhooksStore = defineStore('webhooks', () => {
      * ({@link removeSecret}).
      *
      * Same hand-written shape as {@link createSubscription} and for the same reason: `newSecret`
-     * is a one-time plaintext reveal, never something this store's cache should hold — including
-     * the scrub-and-cache living inside the call, not in a `.then` on `fetchAny`'s result.
+     * is a plaintext secret, never something this store's cache should hold — including
+     * the scrub-and-cache living inside the call, not in a `.then` on `fetchAny`'s result. The
+     * key stays for the busy flag, so the keep time of zero above is what drops the raw answer.
      *
      * @param id - the subscription to rotate
      * @returns The full response, including the plaintext `newSecret`
@@ -235,6 +242,22 @@ export const useWebhooksStore = defineStore('webhooks', () => {
                 }),
             writeSettings()
         );
+
+    /**
+     * Reads one living secret again. The answer goes to the caller and nowhere else: it touches no
+     * record, and the keep time of zero above drops it from the query cache. The key is its own,
+     * since with the shared one a second reading made at the same time would be handed the first
+     * one's secret; it starts with `write`, so the busy flag sees it.
+     *
+     * @param id - the subscription
+     * @param secretId - the ring entry to read
+     * @returns The secret in plaintext, with its id.
+     */
+    const readSecret = (id: string, secretId: string) =>
+        fetchAnySubscriptions(() => getWebhookSubscriptionSecret(id, secretId), {
+            key: [...writeSettings().key, 'read', id, secretId],
+            forced: true
+        });
 
     /**
      * Drops one secret from a subscription's ring — the other half of a rotation, once every
@@ -432,6 +455,7 @@ export const useWebhooksStore = defineStore('webhooks', () => {
         enableSubscription,
         disableSubscription,
         createSecret,
+        readSecret,
         removeSecret,
 
         deliveries,

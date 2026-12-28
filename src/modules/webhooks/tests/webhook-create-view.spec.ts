@@ -1,7 +1,7 @@
 /**
  * @module
  * Mounts the real subscription-create page against a real, memory-history router: what the form
- * refuses before anything is sent, the exact payload it sends, the one-time secret shown before
+ * refuses before anything is sent, the exact payload it sends, the new secret shown before
  * the visitor leaves, and where `Done` takes them. The store's calls are spied at the store — the
  * HTTP layer under them has its own suite.
  */
@@ -58,7 +58,7 @@ const V_SELECT_STUB = {
 };
 
 /**
- * What the API answers a create with: the subscription, plus its secret, exactly once. Typed
+ * What the API answers a create with: the subscription, plus its secret. Typed
  * against the generated contract, so a field it adds or requires fails compilation here.
  */
 const CREATED: WebhookSubscriptionCreated = {
@@ -76,7 +76,8 @@ const CREATED: WebhookSubscriptionCreated = {
         enable: false,
         disable: true,
         createSecret: true,
-        deleteSecret: false
+        deleteSecret: false,
+        readSecret: false
     },
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
@@ -166,7 +167,7 @@ describe('WebhookCreate', () => {
                 description: 'Orders feed',
                 eventTypes: ['note.published']
             });
-            // Still here: the secret is shown once, and only `Done` moves on.
+            // Still here: the secret is on screen, and only `Done` moves on.
             expect(router.currentRoute.value.fullPath).toBe('/en/webhooks/subscriptions/create');
             expect(
                 document.body.querySelector('[data-test=secret-reveal-value]')?.textContent?.trim()
@@ -205,7 +206,7 @@ describe('WebhookCreate', () => {
             .then(() => {
                 /**
                  * The modal is teleported to <body>: `Done` stays disabled until the visitor
-                 * confirms having saved the secret — the whole point of showing it once.
+                 * confirms having saved the secret — the tick a new secret keeps.
                  */
                 const confirm = document.body.querySelector<HTMLInputElement>(
                     '[data-test=secret-reveal-confirm-saved] input'

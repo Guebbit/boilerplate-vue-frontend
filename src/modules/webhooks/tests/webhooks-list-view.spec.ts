@@ -140,7 +140,8 @@ describe('WebhooksList — the rows of the last search under a new one that fail
                                 enable: false,
                                 disable: true,
                                 createSecret: true,
-                                deleteSecret: false
+                                deleteSecret: false,
+                                readSecret: false
                             },
                             createdAt: '2026-01-01T00:00:00.000Z',
                             updatedAt: '2026-01-01T00:00:00.000Z'
@@ -185,7 +186,8 @@ describe('WebhooksList — a subscription to every event', () => {
                                 enable: false,
                                 disable: true,
                                 createSecret: true,
-                                deleteSecret: false
+                                deleteSecret: false,
+                                readSecret: false
                             },
                             createdAt: '2026-01-01T00:00:00.000Z',
                             updatedAt: '2026-01-01T00:00:00.000Z'

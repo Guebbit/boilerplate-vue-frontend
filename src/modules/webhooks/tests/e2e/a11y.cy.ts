@@ -44,7 +44,7 @@ sweepA11y(
     'webhooks',
     [
         {
-            // The one-time secret modal is named by its title (WCAG 4.1.2).
+            // The new secret's window is named by its title (WCAG 4.1.2).
             name: 'create, secret revealed',
             route: '/en/webhooks/subscriptions/create',
             prepare: () => {
@@ -72,6 +72,15 @@ sweepA11y(
             }
         },
         ['subscription detail', webhookDetail],
+        {
+            // The window of a secret read again is named by its title (WCAG 4.1.2).
+            name: 'subscription detail, secret shown',
+            route: webhookDetail,
+            prepare: () => {
+                cy.get('[data-test=webhook-secret-show]').first().click();
+                cy.get('[data-test=secret-reveal]').should('be.visible');
+            }
+        },
         ['subscription edit', webhookEdit],
         ['delivery log', '/en/webhooks/deliveries'],
         { name: 'delivery log, filtered by subscription', route: webhookDeliveriesFiltered }

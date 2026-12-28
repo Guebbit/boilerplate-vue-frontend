@@ -51,7 +51,9 @@
     },
     "webhook-secret-modal": {
         "title": "Salva subito questo segreto",
-        "intro": "Questa è l'unica volta in cui questo segreto viene mostrato. Serve a verificare che una consegna provenga davvero da qui. Se lo perdi, dovrai ruotare la sottoscrizione per ottenerne uno nuovo."
+        "intro": "Serve a verificare che una consegna provenga davvero da qui. Finché firma, chi ha il permesso può rileggerlo nella pagina della sottoscrizione: prima potremmo chiedere la password e un codice a due fattori. Se finisce in mani sbagliate, ruota per crearne uno nuovo, dallo a chi riceve le consegne, poi rimuovi questo.",
+        "title-again": "Segreto di firma",
+        "intro-again": "Questo è il segreto {id}. Chiunque lo abbia può inviare consegne che sembrano partire da qui: dallo solo a chi le riceve. Se è finito in mani sbagliate, dai a chi le riceve un segreto più nuovo (ruota per crearlo), poi rimuovi questo."
     },
     "webhook-target-page": {
         "page-title": "Sottoscrizione webhook",
@@ -67,11 +69,13 @@
         "label-created-at": "Creata il",
         "label-updated-at": "Aggiornata il",
         "section-secrets": "Segreti di firma",
-        "secrets-intro": "Ogni secret elencato qui può firmare una consegna. Ruota per crearne uno nuovo, poi rimuovi il vecchio quando tutti i destinatari sono passati al nuovo. Un secret sostituito continua a firmare fino all'ora indicata accanto, e l'elenco ne contiene al massimo due: una terza rotazione elimina il più vecchio.",
+        "secrets-intro": "Tutti i segreti elencati qui firmano ogni consegna. Ruota per crearne uno nuovo e dallo a chi riceve le consegne prima che il vecchio smetta di firmare. Ogni segreto sostituito continua a firmare fino all'ora indicata accanto. \"Rimuovi\" lo ferma subito.",
         "column-secret-id": "ID segreto",
         "secrets-table-label": "Segreti di firma",
         "column-secret-actions": "Azioni",
         "button-rotate-secret": "Ruota segreto",
+        "button-show-secret": "Mostra",
+        "button-show-secret-named": "Mostra il segreto {id}",
         "button-remove-secret": "Rimuovi",
         "button-remove-secret-named": "Rimuovi il segreto {id}",
         "confirm-remove-secret": "Rimuovere il segreto {id}? Ogni consegna che firma ancora con esso smetterà di essere verificata.",
@@ -140,6 +144,7 @@
         "label-webhook-deliveries": "Registro consegne"
     },
     "permission-subject": {
-        "WebhookSubscription": "Sottoscrizioni webhook"
+        "WebhookSubscription": "Sottoscrizioni webhook",
+        "WebhookSecret": "Segreti webhook"
     }
 }

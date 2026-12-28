@@ -1,12 +1,14 @@
 /**
- * `SecretRevealModal.vue` — the copy-to-clipboard button is the one bit of logic in an otherwise
- * static dialog, and its failure path used to be silent: `copyToClipboard` resolving `false`
- * (permission denied, no Clipboard API and `execCommand` refused too) left the visitor thinking
- * the one-time secret was copied when it was not, with no way back to it once the dialog closes.
+ * `SecretRevealModal.vue` — two bits of logic in an otherwise static dialog:
+ *
+ * - Copying: `copyToClipboard` resolving `false` (permission denied, no Clipboard API and
+ *   `execCommand` refused too) must be told. For a secret shown once, there is no way back to it
+ *   once the dialog closes.
+ * - Closing: behind the tick by default, freely with `closesFreely`.
  */
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent } from 'vue';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { EToastType } from '@guebbit/vue-toolkit';
 import SecretRevealModal from '@/ui/organisms/SecretRevealModal.vue';
 import vuetify from '@/ui/vuetify';
@@ -48,7 +50,7 @@ beforeEach(() => {
  * Mounts the modal. `VDialog` is a pass-through: the real one teleports its card to `document.body`,
  * and what is under test is the modal's own wiring, not Vuetify's overlay.
  */
-const mountModal = (props: { secret?: string }) =>
+const mountModal = (props: { secret?: string; closesFreely?: boolean }) =>
     mount(SecretRevealModal, {
         props,
         global: {
@@ -129,6 +131,66 @@ describe('SecretRevealModal — owning its dialog', () => {
         expect(titles[0]).not.toBe(titles[1]);
         expect(named).toEqual(titles);
     });
+});
+
+/**
+ * Mounts the modal with the real `VDialog`, which teleports to `document.body`, and sends Escape
+ * from inside its card. The key bubbles to `window`, where Vuetify's open overlay listens for it.
+ */
+const pressEscape = (props: { secret: string; closesFreely?: boolean }) => {
+    document.body.replaceChildren();
+    const wrapper = mount(SecretRevealModal, {
+        props,
+        attachTo: document.body,
+        global: { plugins: [vuetify, i18n] }
+    });
+
+    return flushPromises().then(() => {
+        const inside = document.body.querySelector('[data-test=secret-reveal-value]');
+        expect(inside).not.toBeNull();
+        inside?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        return flushPromises().then(() => wrapper);
+    });
+};
+
+describe('SecretRevealModal — closing it', () => {
+    const done = '[data-test=secret-reveal-continue]';
+
+    it('closes with its button, with no tick asked, when the secret can be shown again', () => {
+        const wrapper = mountModal({ secret: 'sk_abc', closesFreely: true });
+
+        expect(wrapper.find('[data-test=secret-reveal-confirm-saved]').exists()).toBe(false);
+        expect(wrapper.get(done).attributes('disabled')).toBeUndefined();
+        expect(wrapper.get(done).text()).toBe(enMessages.generic.close);
+
+        return wrapper
+            .get(done)
+            .trigger('click')
+            .then(() => expect(wrapper.emitted('done')).toHaveLength(1));
+    });
+
+    it('closes on Escape when the secret can be shown again', () =>
+        pressEscape({ secret: 'sk_abc', closesFreely: true }).then((wrapper) => {
+            expect(wrapper.emitted('done')).toHaveLength(1);
+            wrapper.unmount();
+        }));
+
+    it('keeps its button off until the tick, for a secret shown once', () => {
+        const wrapper = mountModal({ secret: 'sk_abc' });
+
+        expect(wrapper.get(done).attributes('disabled')).toBeDefined();
+
+        return wrapper
+            .get('[data-test=secret-reveal-confirm-saved] input')
+            .setValue(true)
+            .then(() => expect(wrapper.get(done).attributes('disabled')).toBeUndefined());
+    });
+
+    it('stays open on Escape, for a secret shown once', () =>
+        pressEscape({ secret: 'sk_abc' }).then((wrapper) => {
+            expect(wrapper.emitted('done')).toBeUndefined();
+            wrapper.unmount();
+        }));
 });
 
 describe('SecretRevealModal — what else the caller shows', () => {

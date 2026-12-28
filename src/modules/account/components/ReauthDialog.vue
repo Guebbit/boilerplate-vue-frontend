@@ -3,9 +3,9 @@
  * @module
  * Step-up re-authentication prompt: mounted once by `LayoutDefault.vue`, beside `<DialogHost />`.
  * Asks the server which method this account can use, then shows that one: a password field, or —
- * for an account with no password — a "send code" button and a field for the mailed code. On
- * An account with a second factor armed gets one more field when the server's challenge asks for
- * it (`details.methods` has `otp`): the code is sent beside the first proof, in one call. On
+ * for an account with no password — a "send code" button and a field for the mailed code. When the
+ * server's challenge lists `otp` in `details.methods`, one more field asks for the code, whether or
+ * not the account has a factor armed: the code is sent beside the first proof, in one call. On
  * submit it calls `useReauthStore().reauth()` itself — the interceptor that opened it only needed
  * to know when a fresh session exists, not how one gets there — and a wrong answer stays open for
  * another try rather than closing. Beside that second-factor field: a switch to type a backup code

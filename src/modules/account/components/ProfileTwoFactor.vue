@@ -89,7 +89,7 @@ useReturnFocus(() => enrolling.value !== undefined);
 /**
  * The one-time backup codes to reveal, from either a first-factor confirm or a regenerate — held
  * here, not in the store: this is the same "never park a secret in a store" idiom `api-keys`/
- * `webhooks` use for their own one-time secrets.
+ * `webhooks` use for their own secrets.
  */
 const revealedBackupCodes = ref<string[]>();
 
