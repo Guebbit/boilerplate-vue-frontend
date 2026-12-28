@@ -18,6 +18,7 @@
         "cancel": "Annulla",
         "confirm": "Conferma",
         "error-stale-record": "Qualcun altro ha modificato questo elemento mentre lo stavi modificando. Ricarica per vedere la sua versione: le modifiche non salvate andranno perse.",
+        "error-save-again": "Questo elemento è cambiato da quando l'hai aperto e il tuo ultimo salvataggio potrebbe non essere avvenuto. Quello che hai scritto è ancora qui: riprova, oppure ricarica l'ultima versione.",
         "action-reload-latest": "Ricarica l'ultima versione",
         "button-history": "Cronologia",
         "fix-errors": "Correggi gli errori evidenziati nel modulo.",
@@ -219,6 +220,10 @@
             },
             "staleDeployReloaded": {
                 "purpose": "Evita che la pagina si ricarichi da sola più di una volta dopo la messa online di una nuova versione.",
+                "lifetime": "Finché non chiudi la scheda"
+            },
+            "routerScroll": {
+                "purpose": "Ricorda fin dove avevi fatto scorrere ogni pagina, così Indietro ti riporta lì.",
                 "lifetime": "Finché non chiudi la scheda"
             },
             "sessionFarewell": {

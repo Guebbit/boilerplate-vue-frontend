@@ -3,7 +3,8 @@
  * @module
  * A visitor, never signed in, arrives by a link to a note they were sent: says no to the
  * statistics, reads on in Italian, looks up who runs the site, comes back later, then changes their
- * mind twice. The answer and the language hold across pages and reloads.
+ * mind twice. The answer and the language hold across pages and reloads, and the privacy page lists
+ * everything their browser ends up holding.
  *
  * The spec switches statistics on itself (`switchStatisticsOn`), so it runs on every build.
  */
@@ -83,5 +84,26 @@ describe('VI6 · a first visit in my own language', () => {
         cy.get('#static-page-privacy').should('exist');
         cy.get(QUESTION).should('not.exist');
         cy.get(TRACKER).should('not.exist');
+
+        // Only a browser holds what a package sets on its own, so only here is it seen.
+        cy.step('finds everything their browser holds listed on the page');
+        cy.getCookies().then((cookies) => {
+            cy.window().then((page) => {
+                const held = [
+                    ...cookies.map(({ name }) => name),
+                    ...Object.keys(page.localStorage),
+                    ...Object.keys(page.sessionStorage)
+                ];
+                expect(held, 'names in the browser').to.not.deep.equal([]);
+                cy.get('[data-test=browser-storage]')
+                    .invoke('text')
+                    .should((table) => {
+                        expect(
+                            held.filter((name) => !table.includes(name)),
+                            'names the page does not list'
+                        ).to.deep.equal([]);
+                    });
+            });
+        });
     });
 });

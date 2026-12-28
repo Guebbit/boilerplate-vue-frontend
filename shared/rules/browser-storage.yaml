@@ -36,6 +36,12 @@ items:
         kind: sessionStorage
         necessity: necessary
         group: choices
+    routerScroll:
+        name: 'vue-router:scroll'
+        setter: library
+        kind: sessionStorage
+        necessity: necessary
+        group: choices
     sessionFarewell:
         name: 'app:session-farewell'
         setter: frontend

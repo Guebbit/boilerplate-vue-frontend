@@ -18,6 +18,8 @@ import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { asStub } from '../../../../tests/support/stub.ts';
+import { queryClient } from '@/infrastructure/query-client.ts';
+import { aNote } from '../../../../tests/support/unit/fixtures-notes.ts';
 import { contractResponse } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 import * as schemas from '@api/schemas';
 
@@ -51,6 +53,7 @@ beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
     setActivePinia(createPinia());
+    queryClient.clear();
     vi.clearAllMocks();
     vi.mocked(listNotes).mockResolvedValue(
         asStub<Awaited<ReturnType<typeof listNotes>>>(
@@ -94,6 +97,59 @@ describe('NotesList — a failed load', () => {
 
         expect(wrapper.get('table').text()).toContain("Couldn't load this list. Try again.");
         expect(wrapper.get('table').text()).not.toContain('No data available');
+    });
+});
+
+/** Answers the next search with one note. */
+const oneNote = () => {
+    vi.mocked(listNotes).mockResolvedValueOnce(
+        asStub<Awaited<ReturnType<typeof listNotes>>>(
+            contractResponse(schemas.ListNotesResponse, {
+                items: [aNote({ title: 'Training a puppy' })],
+                meta: { page: 1, pageSize: 10, totalItems: 1, totalPages: 1 }
+            })
+        )
+    );
+};
+
+/** Types a new word and searches for it. */
+const searchForZebra = async (wrapper: Awaited<ReturnType<typeof mountList>>) => {
+    await wrapper.get('[data-test=filter-text] input').setValue('zebra');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+};
+
+describe('NotesList, the rows of another search', () => {
+    it('are not shown under a new word whose search failed', async () => {
+        oneNote();
+        const wrapper = await mountList();
+        vi.mocked(listNotes).mockRejectedValue(new Error('network down'));
+
+        await searchForZebra(wrapper);
+
+        expect(wrapper.get('table').text()).not.toContain('Training a puppy');
+        expect(wrapper.get('table').text()).toContain("Couldn't load this list. Try again.");
+    });
+
+    it('stay while the new search is still travelling', async () => {
+        oneNote();
+        const wrapper = await mountList();
+        vi.mocked(listNotes).mockReturnValue(new Promise(() => undefined));
+
+        await searchForZebra(wrapper);
+
+        expect(wrapper.get('table').text()).toContain('Training a puppy');
+    });
+
+    it('stay when only a refresh of the same search failed', async () => {
+        oneNote();
+        const wrapper = await mountList();
+        vi.mocked(listNotes).mockRejectedValue(new Error('network down'));
+
+        await queryClient.invalidateQueries();
+        await flushPromises();
+
+        expect(wrapper.get('table').text()).toContain('Training a puppy');
     });
 });
 

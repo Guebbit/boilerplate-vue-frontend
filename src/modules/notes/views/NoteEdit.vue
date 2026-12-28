@@ -32,6 +32,7 @@ import { provideNote } from '../provided.ts';
 import NoteStatusActions from '../components/NoteStatusActions.vue';
 import { useNoteTransition } from '../composables/use-note-transition.ts';
 import { useStaleRecord } from '@/infrastructure/utils/use-stale-record.ts';
+import { absentIs, isAnswered } from '@/infrastructure/utils/errors.ts';
 import ItemDetailLayout from '@/ui/organisms/ItemDetailLayout.vue';
 import CardDetail from '@/ui/organisms/CardDetail.vue';
 import RecordAsideCard from '@/ui/organisms/RecordAsideCard.vue';
@@ -130,10 +131,16 @@ const session = useSessionStore();
 useLeaveGuard(isDirty, () => session.isAuth);
 
 /**
- * Fills the form from the record, and again when the record changes under it, but never over words
- * not saved yet.
+ * Whether the last save sent was the first half of "Save and publish": landing without an answer,
+ * it was not followed by the publish.
  */
-const { conflict, saved } = holdWhileSubmitting(
+let publishAfterLanding = false;
+
+/**
+ * Fills the form from the record, and again when the record changes under it, but never over words
+ * not saved yet. A save thought lost and found stored is told as done.
+ */
+const { conflict, saved, refused } = holdWhileSubmitting(
     formState,
     () =>
         currentNote.value
@@ -142,7 +149,13 @@ const { conflict, saved } = holdWhileSubmitting(
                   body: currentNote.value.body
               }
             : undefined,
-    () => currentNote.value?.id
+    () => currentNote.value?.id,
+    () => {
+        clearStale();
+        clearFormError();
+        if (publishAfterLanding) warnFormError(t('note-edit-page.error-publish-after-save'));
+        else addMessage(t('note-edit-page.success-update'));
+    }
 );
 
 /**
@@ -202,10 +215,11 @@ const pageGone = usePageGone();
  *
  * `toRequestBody` diffs against the loaded record, so only what the visitor changed is sent.
  *
+ * @param thenPublish - Whether the caller publishes once this is saved.
  * @returns Whether it was saved. Invalid input reveals its errors, an API failure blocks the form
  *  in place, and a conflicted form or a missing id sends nothing.
  */
-const submitForm = (): Promise<boolean> => {
+const submitForm = (thenPublish = false): Promise<boolean> => {
     if (conflict.value) return Promise.resolve(false);
     clearFormError();
     clearStale();
@@ -213,6 +227,7 @@ const submitForm = (): Promise<boolean> => {
     let refusalText: string | undefined;
     return handleSubmit(() => {
         if (!id) return;
+        publishAfterLanding = thenPublish;
         const { title, body, imageUpload } = form.value;
         return toRequestBody('UpdateNoteByIdBody', { title, body }, currentNote.value).then(
             (changes) =>
@@ -236,6 +251,9 @@ const submitForm = (): Promise<boolean> => {
                     })
         );
     }).catch((error: unknown) => {
+        // An answer that says what became of it: nothing was stored. A 412 may follow a stored
+        // first try, and a gateway's 502 or 504 says nothing.
+        if (isAnswered(error) && !absentIs(error, 412, 502, 504)) refused();
         if (refusalText) reportFormError(error, refusalText);
         // A page that is gone has no field to put it under.
         else if (pageGone()) reportFormError(error);
@@ -261,7 +279,7 @@ const publishing = ref(false);
  */
 const saveAndPublish = singleFlight(() => {
     publishing.value = true;
-    return submitForm()
+    return submitForm(true)
         .then((done) =>
             done ? changeStatus('publish', t('note-edit-page.error-publish-after-save')) : undefined
         )
@@ -321,7 +339,7 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                     ref="formElement"
                     novalidate
                     class="flex flex-col gap-2"
-                    @submit.prevent="submitForm"
+                    @submit.prevent="submitForm()"
                 >
                     <v-alert
                         v-if="!mayEdit"

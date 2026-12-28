@@ -13,14 +13,25 @@ import { absentIs } from '@/infrastructure/utils/errors.ts';
 import { singleFlight } from '@/infrastructure/utils/single-flight.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { useNoteStore, type NoteEvent } from '../store';
+import type { NoteStatus } from '@types';
+
+/**
+ * The status each event leaves a note in.
+ */
+const REACHED: Readonly<Record<NoteEvent, NoteStatus>> = {
+    publish: 'published',
+    archive: 'archived',
+    unarchive: 'draft'
+};
 
 /**
  * The status door for one routed note.
  *
- * A 409 means the move is not open any more (a peer moved it first): the message shows in place
- * and the record is re-read past the cache, so the buttons show what the server now offers. The
- * next PATCH from an open edit form goes out unconditional, because the transport drops a stale
- * `If-Match` on a forced read (`infrastructure/http/etag.ts`).
+ * A 409 means the move is not open any more: the record is re-read past the cache, so the buttons
+ * show what the server now offers. A note already in the status asked for is told as done, since a
+ * press the browser sent twice reads this way; otherwise the refusal shows in place. The next PATCH
+ * from an open edit form goes out unconditional, because the transport drops a stale `If-Match` on
+ * a forced read (`infrastructure/http/etag.ts`).
  *
  * A press made while a move runs is dropped: the second request would only meet a 409 for a move
  * that worked.
@@ -53,6 +64,13 @@ export const useNoteTransition = (id: () => string | undefined) => {
     const busy = ref<NoteEvent>();
 
     /**
+     * Says the move was made.
+     */
+    const succeeded = () => {
+        addMessage(t('note-target-page.success-status'));
+    };
+
+    /**
      * Applies a lifecycle event to the note, toasting a success and blocking in place on a failure.
      * Dropped (answers `undefined`) while a move is running, or when there is no routed id.
      *
@@ -68,12 +86,23 @@ export const useNoteTransition = (id: () => string | undefined) => {
         asked = event;
         return store
             .transitionNote(target, event)
-            .then(() => {
-                addMessage(t('note-target-page.success-status'));
-            })
+            .then(succeeded)
             .catch((error_: unknown) => {
-                report(error_, refusalText);
-                if (absentIs(error_, 409)) return store.fetchNote(target, { forced: true });
+                if (!absentIs(error_, 409)) {
+                    report(error_, refusalText);
+                    return undefined;
+                }
+
+                return (
+                    store
+                        .fetchNote(target, { forced: true })
+                        // The refusal below is what the person is told.
+                        .catch(() => undefined)
+                        .then((note) => {
+                            if (note?.status === REACHED[event]) succeeded();
+                            else report(error_, refusalText);
+                        })
+                );
             })
             .finally(() => {
                 busy.value = undefined;

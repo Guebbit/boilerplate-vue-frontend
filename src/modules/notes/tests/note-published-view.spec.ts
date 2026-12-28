@@ -1,7 +1,8 @@
 /**
  * @module
- * The public page reads through the store's public call and holds the answer locally. A 404, which
- * is also what a draft or an archived note answers, sends the visitor to the shell's Error page.
+ * The public page reads through the store's public call and holds the answer locally. A 404 sends
+ * the visitor to the shell's Error page, and so does a draft or an archived note, which the server
+ * answers to whoever may read it signed in.
  */
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
@@ -116,6 +117,25 @@ describe('NotePublished', () => {
             .then(() => {
                 expect(router.currentRoute.value.name).toBe('Error');
             });
+    });
+
+    it.each(['draft', 'archived'] as const)(
+        'shows its author no more of a %s note than a stranger',
+        async (status) => {
+            const { wrapper } = mountPage(() => Promise.resolve({ ...PUBLISHED, status }));
+
+            await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('Error'));
+            expect(router.currentRoute.value.params.status).toBe('404');
+            expect(wrapper.find('[data-test=note-published-body]').exists()).toBe(false);
+        }
+    );
+
+    it('offers another try, not "Page not found", when the read was cancelled', async () => {
+        const { wrapper } = mountPage(() => Promise.resolve(undefined));
+        await flushPromises();
+
+        expect(wrapper.find('[data-test=item-load-failed]').exists()).toBe(true);
+        expect(router.currentRoute.value.name).not.toBe('Error');
     });
 
     it('shows nothing of the note while it loads', () => {

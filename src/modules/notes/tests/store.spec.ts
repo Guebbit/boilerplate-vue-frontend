@@ -23,6 +23,7 @@ import {
 import * as schemas from '@api/schemas';
 import { aNote } from '../../../../tests/support/unit/fixtures-notes.ts';
 import { keyedWriteCases } from '../../../../tests/support/unit/keyed-write-cases.ts';
+import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 
 wireModulesIntoCore();
 
@@ -249,6 +250,51 @@ describe('useNoteStore', () => {
                         method: 'DELETE'
                     });
                 }));
+
+        it('takes a 404 for a note that cannot be read either as gone', () => {
+            // A DELETE the browser sent twice: the first removed the note.
+            const store = useNoteStore();
+            store.addNoteRecord({ ...NOTE });
+            vi.mocked(orvalMutator)
+                .mockRejectedValueOnce(aProblem(404, []))
+                .mockRejectedValueOnce(aProblem(404, []));
+
+            return store.deleteNote(NOTE.id).then(() => {
+                expect(lastRequest()).toMatchObject({ url: `/notes/${NOTE.id}`, method: 'GET' });
+                expect(store.getNote(NOTE.id)).toBeUndefined();
+            });
+        });
+
+        it('rejects with the refusal when the second read fails for another reason', () => {
+            const store = useNoteStore();
+            store.addNoteRecord({ ...NOTE });
+            const refusal = aProblem(404, []);
+            vi.mocked(orvalMutator)
+                .mockRejectedValueOnce(refusal)
+                .mockRejectedValueOnce(aProblem(500, []));
+
+            return expect(store.deleteNote(NOTE.id))
+                .rejects.toBe(refusal)
+                .then(() => {
+                    expect(store.getNote(NOTE.id)).toEqual(NOTE);
+                });
+        });
+
+        it.each([
+            ['the note can still be read: the caller may not delete it', 404],
+            ['the server refuses', 403]
+        ])('rejects with the refusal when %s', (_case, status) => {
+            const store = useNoteStore();
+            store.addNoteRecord({ ...NOTE });
+            const refusal = aProblem(status, []);
+            vi.mocked(orvalMutator).mockRejectedValueOnce(refusal);
+
+            return expect(store.deleteNote(NOTE.id))
+                .rejects.toBe(refusal)
+                .then(() => {
+                    expect(store.getNote(NOTE.id)).toEqual(NOTE);
+                });
+        });
     });
 
     describe('setCover', () => {
