@@ -99,7 +99,9 @@
         "table-caption": "Translations for {tag}",
         "button-delete-named": "Delete {key}",
         "pagination-label": "Translation pages",
-        "error-save-named": "{key} could not be saved."
+        "error-save-named": "{key} could not be saved.",
+        "error-changed-by-other": "A colleague changed {key}. It now says \"{value}\". Yours is still in its field, not saved. Press enter there to save yours over theirs.",
+        "error-emptied-by-other": "A colleague cleared {key}. Yours is still in its field, not saved. Press enter there to save it."
     },
     "locales-dictionary-page": {
         "page-title": "Dictionary",
@@ -138,6 +140,8 @@
         "success-save-named": "Saved {key} in {language}.",
         "success-remove-named": "Removed {key} from {language}.",
         "error-save": "This cell could not be saved. Try again.",
+        "error-changed-by-other": "A colleague changed this cell. It now says \"{value}\". Yours is still here, not saved. Press enter to save yours over theirs.",
+        "error-emptied-by-other": "A colleague cleared this cell. Yours is still here, not saved. Press enter to save it.",
         "pagination-label": "Dictionary pages",
         "error-save-named": "{key} in {language} could not be saved."
     },

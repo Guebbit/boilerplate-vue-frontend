@@ -27,6 +27,15 @@ const HERO_SPANISH = 'Aviso legal';
 /** A key that exists nowhere yet, completed in every language. */
 const NEW_KEY = 'e2e.at2.typo';
 
+/** A stored Spanish word two people edit. */
+const SHARED_KEY = 'e2e.at2.shared';
+
+/** A key added on the board, whose create's answer is lost. */
+const LOST_KEY = 'e2e.at2.lost';
+
+/** Where a colleague writes Spanish words of the frontend, through the API. */
+const SPANISH_ENTRIES = '/locales/es/apps/demo-fe/entries';
+
 /** The native names of the five columns the board shows, in the order they are filled. */
 const COLUMNS = ['English', 'Español', 'Français', 'Italiano', '日本語'];
 
@@ -41,6 +50,14 @@ const cellOf = (key: string, nativeName: string): Cypress.Chainable<JQuery> =>
     cy
         .get(`[data-test=dictionary-cell][data-key="${key}"]`)
         .find(`input[aria-label*="${nativeName}"]`);
+
+/**
+ * The whole Spanish cell of one key: the field and the sentence under it.
+ *
+ * @param key - the dictionary key
+ */
+const spanishCellOf = (key: string): Cypress.Chainable<JQuery> =>
+    cellOf(key, 'Español').parents('[data-test=dictionary-cell]');
 
 /**
  * Narrows the board to one key, so its row is the only one and on the first page.
@@ -209,5 +226,70 @@ describe('AT2 · Fix a typo in the dictionary', () => {
         cy.get('[data-test=dictionary-link]').click();
         filterBoardTo(HERO_KEY);
         cellOf(HERO_KEY, 'Español').should('have.value', 'Texto nuevo');
+    });
+
+    it('never overwrites a colleague’s word unseen, and shows a lost create as saved', () => {
+        cy.step('a colleague changes a stored word while it is being typed over');
+        cy.loginAs('editor');
+        cy.apiAs<{ id: string }>('admin', 'POST', SPANISH_ENTRIES, {
+            key: SHARED_KEY,
+            value: 'Primero'
+        }).then((entry) => {
+            const path = `${SPANISH_ENTRIES}/${String(entry?.id)}`;
+            cy.visit('/en/locales/dictionary');
+            filterBoardTo(SHARED_KEY);
+            cy.intercept('PUT', '**/locales/es/apps/*/entries/*').as('save');
+            cellOf(SHARED_KEY, 'Español').clear();
+            cellOf(SHARED_KEY, 'Español').type('Mi texto');
+            cy.apiAs('admin', 'PUT', path, { value: 'Del colega' });
+            cellOf(SHARED_KEY, 'Español').blur();
+            cy.wait('@save').its('response.statusCode').should('equal', 412);
+            spanishCellOf(SHARED_KEY).should('contain.text', 'Del colega');
+            cellOf(SHARED_KEY, 'Español').should('have.value', 'Mi texto');
+            cy.get('[data-test=dictionary-cell-saved]').should('not.exist');
+
+            cy.step('leaving the cell again sends nothing; Enter saves over the colleague');
+            cellOf(SHARED_KEY, 'Español').focus();
+            cellOf(SHARED_KEY, 'Español').blur();
+            cellOf(SHARED_KEY, 'Español').type('{enter}');
+            cy.wait('@save').then(({ request, response }) => {
+                expect(request.headers).to.have.property('if-match');
+                expect(response?.statusCode).to.equal(200);
+            });
+            cy.get('[data-test=dictionary-cell-saved]').should('exist');
+            cy.get('@save.all').should('have.length', 2);
+            cy.apiAs<{ value: string }>('admin', 'GET', path)
+                .its('value')
+                .should('equal', 'Mi texto');
+        });
+
+        cy.step('a colleague fills an empty cell first; Enter then edits, with no second create');
+        cy.visit('/en/locales/dictionary');
+        filterBoardTo(HERO_KEY);
+        cy.intercept('POST', '**/locales/es/apps/*/entries').as('create');
+        cy.intercept('PUT', '**/locales/es/apps/*/entries/*').as('over');
+        cellOf(HERO_KEY, 'Español').type(HERO_SPANISH);
+        cy.apiAs('admin', 'POST', SPANISH_ENTRIES, { key: HERO_KEY, value: 'Aviso del colega' });
+        cellOf(HERO_KEY, 'Español').blur();
+        cy.wait('@create').its('response.statusCode').should('equal', 409);
+        spanishCellOf(HERO_KEY).should('contain.text', 'Aviso del colega');
+        cellOf(HERO_KEY, 'Español').type('{enter}');
+        cy.wait('@over').its('response.statusCode').should('equal', 200);
+        cy.get('@create.all').should('have.length', 1);
+
+        cy.step('a create whose answer is lost is shown saved, and edited next');
+        cy.get('[data-test=dictionary-new-key] input').type(`${LOST_KEY}{enter}`);
+        filterBoardTo(LOST_KEY);
+        cy.intercept('POST', '**/locales/es/apps/*/entries', (request) => {
+            request.continue((response) => {
+                response.send({ statusCode: 502, body: '' });
+            });
+        }).as('lost');
+        cellOf(LOST_KEY, 'Español').type('Perdido{enter}');
+        cy.wait('@lost');
+        cy.get('[data-test=dictionary-cell-saved]').should('exist');
+        cellOf(LOST_KEY, 'Español').should('not.have.attr', 'aria-invalid', 'true');
+        cellOf(LOST_KEY, 'Español').type(' y hallado{enter}');
+        cy.wait('@over').its('response.statusCode').should('equal', 200);
     });
 });

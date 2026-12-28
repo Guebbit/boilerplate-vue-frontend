@@ -150,6 +150,35 @@ describe('AT1 · Launch a new language', () => {
         cy.get('[data-test=entry-value-field] input').type(`${EDITED_RESET}{enter}`);
         cy.get('[data-test=entry-saved]').should('exist');
 
+        cy.step('a colleague changes the row meanwhile: warned above the table, Enter saves over');
+        cy.intercept('PUT', `**/locales/${TAG}/apps/*/entries/*`).as('rowSave');
+        cy.get('[data-test=entry-value-field] input').clear();
+        cy.get('[data-test=entry-value-field] input').type('Meine Fassung');
+        cy.apiAs<{ items: { id: string }[] }>(
+            'admin',
+            'GET',
+            `/locales/${TAG}/apps/demo-fe/entries?text=generic.reset`
+        ).then((page) => {
+            cy.apiAs(
+                'admin',
+                'PUT',
+                `/locales/${TAG}/apps/demo-fe/entries/${String(page?.items[0]?.id)}`,
+                {
+                    value: 'Vom Kollegen'
+                }
+            );
+        });
+        cy.get('[data-test=entry-value-field] input').blur();
+        cy.wait('@rowSave').its('response.statusCode').should('equal', 412);
+        cy.get('[data-test=entries-row-action-error]').should('contain.text', 'Vom Kollegen');
+        cy.get('[data-test=entry-value-field] input').type('{enter}');
+        cy.wait('@rowSave').its('response.statusCode').should('equal', 200);
+        cy.get('[data-test=entries-row-action-error]').should('not.exist');
+        // Back to the text the export below expects.
+        cy.get('[data-test=entry-value-field] input').clear();
+        cy.get('[data-test=entry-value-field] input').type(`${EDITED_RESET}{enter}`);
+        cy.wait('@rowSave').its('response.statusCode').should('equal', 200);
+
         cy.step('the text filter narrows, and a confirmed delete removes the hand-made key');
         cy.get('[data-test=entries-filter-text] input').clear();
         cy.get('[data-test=entries-filter-text] input').type(`${BY_HAND.value}{enter}`);

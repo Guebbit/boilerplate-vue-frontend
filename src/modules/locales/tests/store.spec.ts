@@ -211,13 +211,36 @@ describe('entry writes', () => {
 
     it('edits only the value — the key is identity and stays out of the body', () => {
         const store = useLocalesStore();
-        return store.editEntry('es', 'demo-fe', 'locale-entry-1', 'Cercar').then((entry) => {
-            const call = vi.mocked(orvalMutator).mock.calls[0][0] as { data?: unknown };
-            expect(contractRequest(schemas.ReplaceLocaleEntryBody, call.data)).toEqual({
-                value: 'Cercar'
+        return store
+            .editEntry('es', 'demo-fe', 'locale-entry-1', 'Cercar', '"0."')
+            .then((entry) => {
+                const call = vi.mocked(orvalMutator).mock.calls[0][0] as { data?: unknown };
+                expect(contractRequest(schemas.ReplaceLocaleEntryBody, call.data)).toEqual({
+                    value: 'Cercar'
+                });
+                expect(entry?.value).toBe('Cercar');
             });
-            expect(entry?.value).toBe('Cercar');
+    });
+
+    it('sends the tag of the entry the person was shown as If-Match', () => {
+        const store = useLocalesStore();
+        return store.editEntry('es', 'demo-fe', 'locale-entry-1', 'Cercar', '"3."').then(() => {
+            expect(vi.mocked(orvalMutator).mock.calls[0][1]).toEqual({
+                headers: { 'If-Match': '"3."' }
+            });
         });
+    });
+
+    it('reads one word again, and answers it', () => {
+        responses['GET /locales/es/apps/demo-fe/entries/locale-entry-1'] = ENTRY;
+        return useLocalesStore()
+            .fetchEntry('es', 'demo-fe', 'locale-entry-1')
+            .then((entry) => {
+                expect(entry).toEqual(ENTRY);
+                expect(requestedUrls()).toEqual([
+                    'GET /locales/es/apps/demo-fe/entries/locale-entry-1'
+                ]);
+            });
     });
 
     it('routes a merge to PATCH and answers the counted result', () => {
@@ -311,7 +334,7 @@ describe('importEntries and If-Match', () => {
             .addEntry('es', 'demo-fe', { key: 'a.b', value: 'c' })
             .then((added) => {
                 expect(added).toEqual(ENTRY);
-                return store.editEntry('es', 'demo-fe', ENTRY.id, 'Cercar');
+                return store.editEntry('es', 'demo-fe', ENTRY.id, 'Cercar', ENTRY.etag);
             })
             .then((edited) => {
                 expect(edited?.value).toBe('Cercar');

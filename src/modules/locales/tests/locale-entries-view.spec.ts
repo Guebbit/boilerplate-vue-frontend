@@ -19,6 +19,7 @@ import {
     createLocaleEntry,
     deleteLocaleEntry,
     getLocale,
+    getLocaleEntry,
     listLocaleEntries,
     replaceLocaleEntries,
     replaceLocaleEntry
@@ -102,6 +103,7 @@ vi.mock('@api', async (importOriginal) => ({
     deleteLocaleEntry: vi.fn(() => Promise.resolve()),
     replaceLocaleEntries: vi.fn(),
     listAppLocaleEntries: vi.fn(),
+    getLocaleEntry: vi.fn(),
     listLocales: vi.fn(() => Promise.resolve({ locales: [], default: 'en', fallback: 'en' })),
     listLocaleApps: vi.fn(() => Promise.resolve({ apps: [] })),
     getLocale: vi.fn(() =>
@@ -149,6 +151,10 @@ beforeEach(() => {
     vi.clearAllMocks();
     setActivePinia(createPinia());
     vi.mocked(listLocaleEntries).mockImplementation(() => pageOf(0));
+    // A word read again is as it was listed, so nothing moved.
+    vi.mocked(getLocaleEntry).mockImplementation((_tag, _app, id) =>
+        Promise.resolve(rowOf(id, 'demo-fe', id.replace('entry-', 'generic.key-')))
+    );
     return loadLocale('en');
 });
 
@@ -259,9 +265,12 @@ const shown = (wrapper: Awaited<ReturnType<typeof openEntries>>, index: number) 
     wrapper.findAll<HTMLInputElement>('[data-test=entry-value-field] input')[index].element.value;
 
 /**
- * The answer a write of `value` gets.
+ * The answer a write of `value` gets: the text, under a new tag.
  */
-const savedAs = (value: string, id = 'entry-0') => rowOf(id, 'demo-fe', 'generic.key-0', value);
+const savedAs = (value: string, id = 'entry-0') => ({
+    ...rowOf(id, 'demo-fe', 'generic.key-0', value),
+    etag: '"1."'
+});
 
 /**
  * Three rows: two of the imported app, one of another.
@@ -310,6 +319,9 @@ describe('LocaleEntries inline saves', () => {
                     expect(
                         vi.mocked(replaceLocaleEntry).mock.calls.map((call) => call[3].value)
                     ).toEqual(['Nuovo', 'Valore']);
+                    expect(vi.mocked(replaceLocaleEntry).mock.calls[1][4]).toEqual({
+                        headers: { 'If-Match': '"1."' }
+                    });
                 })
         );
     });
@@ -790,5 +802,261 @@ describe('LocaleEntries — the line above the words', () => {
 
         expect(replaceLocaleEntry).toHaveBeenCalledOnce();
         expect(getLocale).toHaveBeenCalledOnce();
+    });
+});
+
+/** The word of the first row as a colleague left it: other text, newer tag. */
+const theirs = (value = 'Altro') => ({
+    ...rowOf('entry-0', 'demo-fe', 'generic.key-0', value),
+    etag: '"7."'
+});
+
+/** The page's blocking alert, when it is there. */
+const rowAlert = (wrapper: Awaited<ReturnType<typeof openEntries>>) =>
+    wrapper.find('[data-test=entries-row-action-error]');
+
+/** The nth value field's input. */
+const fieldAt = (wrapper: Awaited<ReturnType<typeof openEntries>>, index: number) =>
+    wrapper.findAll('[data-test=entry-value-field] input')[index];
+
+/** Presses Enter in the nth value field. */
+const pressEnter = (wrapper: Awaited<ReturnType<typeof openEntries>>, index = 0) =>
+    fieldAt(wrapper, index).trigger('keydown.enter').then(flushPromises);
+
+/** Leaves the nth value field. */
+const leave = (wrapper: Awaited<ReturnType<typeof openEntries>>, index = 0) =>
+    fieldAt(wrapper, index).trigger('blur').then(flushPromises);
+
+/** One row, typed over to 'Nuovo' and left; the save is refused and 'Altro' is stored. */
+const refusedRow = async (stored = theirs()) => {
+    vi.mocked(listLocaleEntries).mockImplementation(() => pageOf(1));
+    vi.mocked(replaceLocaleEntry).mockRejectedValueOnce(aProblem(412, []));
+    vi.mocked(replaceLocaleEntry).mockImplementation((_tag, _app, id, body) =>
+        Promise.resolve(savedAs(body.value, id))
+    );
+    vi.mocked(getLocaleEntry).mockResolvedValue(stored);
+    const wrapper = await openEntries();
+    await typeInto(wrapper, 'Nuovo');
+    return wrapper;
+};
+
+/** The tag the nth save carried. */
+const tagSent = (call: number) => vi.mocked(replaceLocaleEntry).mock.calls[call][4];
+
+describe('LocaleEntries — a word somebody else changed', () => {
+    it('sends the tag the row had when typing began', async () => {
+        queryClient.clear();
+        vi.mocked(listLocaleEntries).mockImplementation(() => pageOf(1));
+        const wrapper = await openEntries();
+        await typeWithoutLeaving(wrapper, 0, 'Nuovo');
+
+        vi.mocked(listLocaleEntries).mockImplementation(() => pageWith(theirs()));
+        await wrapper.get('[data-test=entries-filter-text] input').setValue('a');
+        await wrapper.get('form').trigger('submit');
+        await flushPromises();
+        await leave(wrapper);
+
+        expect(tagSent(0)).toEqual({ headers: { 'If-Match': '"0."' } });
+    });
+
+    it('sends the tag its last save answered with the next one', async () => {
+        vi.mocked(listLocaleEntries).mockImplementation(() => pageOf(1));
+        vi.mocked(replaceLocaleEntry).mockImplementation((_tag, _app, id, body) =>
+            Promise.resolve(savedAs(body.value, id))
+        );
+        const wrapper = await openEntries();
+        await typeInto(wrapper, 'Uno');
+
+        await typeInto(wrapper, 'Due');
+
+        expect(tagSent(1)).toEqual({ headers: { 'If-Match': '"1."' } });
+    });
+
+    it('on a 412 warns above the table with the other wording, and keeps the text', async () => {
+        const wrapper = await refusedRow();
+
+        expect(rowAlert(wrapper).text()).toContain('generic.key-0');
+        expect(rowAlert(wrapper).text()).toContain('Altro');
+        expect(shown(wrapper, 0)).toBe('Nuovo');
+    });
+
+    it('names the word a colleague cleared', async () => {
+        const wrapper = await refusedRow(theirs(''));
+
+        expect(rowAlert(wrapper).text()).toBe(
+            i18n.global.t('locale-entries-page.error-emptied-by-other', { key: 'generic.key-0' })
+        );
+    });
+
+    it('sends nothing when the field is left again, and Enter saves over with the new tag', async () => {
+        const wrapper = await refusedRow();
+
+        await leave(wrapper);
+        expect(replaceLocaleEntry).toHaveBeenCalledOnce();
+
+        await pressEnter(wrapper);
+
+        expect(vi.mocked(replaceLocaleEntry).mock.calls[1][3].value).toBe('Nuovo');
+        expect(tagSent(1)).toEqual({ headers: { 'If-Match': '"7."' } });
+        expect(wrapper.find('[data-test=entry-saved]').exists()).toBe(true);
+        expect(rowAlert(wrapper).exists()).toBe(false);
+    });
+
+    it('shows its warning again when left, after another row’s save cleared it', async () => {
+        vi.mocked(listLocaleEntries).mockImplementation(() =>
+            pageWith(
+                rowOf('entry-0', 'demo-fe', 'generic.key-0'),
+                rowOf('entry-1', 'demo-fe', 'generic.key-1')
+            )
+        );
+        vi.mocked(replaceLocaleEntry).mockRejectedValueOnce(aProblem(412, []));
+        vi.mocked(replaceLocaleEntry).mockImplementation((_tag, _app, id, body) =>
+            Promise.resolve(savedAs(body.value, id))
+        );
+        vi.mocked(getLocaleEntry).mockResolvedValue(theirs());
+        const wrapper = await openEntries();
+        await typeInto(wrapper, 'Nuovo');
+        await typeWithoutLeaving(wrapper, 1, 'Uno');
+        await leave(wrapper, 1);
+        expect(rowAlert(wrapper).exists()).toBe(false);
+
+        await leave(wrapper, 0);
+
+        expect(rowAlert(wrapper).text()).toContain('Altro');
+    });
+
+    it('clears the warning once the row is typed in', async () => {
+        const wrapper = await refusedRow();
+
+        await typeWithoutLeaving(wrapper, 0, 'Nuovo!');
+
+        expect(rowAlert(wrapper).exists()).toBe(false);
+    });
+
+    it('takes the warning away when the page turns to another language', async () => {
+        const wrapper = await refusedRow();
+
+        await router.push('/en/locales/fr');
+        await flushPromises();
+
+        expect(rowAlert(wrapper).exists()).toBe(false);
+    });
+
+    it('takes the warning away when a replace import removes the row', async () => {
+        const wrapper = await refusedRow();
+        vi.mocked(replaceLocaleEntries).mockResolvedValue({
+            created: 1,
+            updated: 0,
+            removed: 1,
+            revision: 2
+        });
+
+        (wrapper.getComponent({ name: 'EntriesImportDialog' }) as VueWrapper).vm.$emit('import', {
+            mode: 'replace',
+            app: 'demo-fe',
+            entries: [{ key: 'generic.other', value: 'Altro' }]
+        });
+        await flushPromises();
+
+        expect(rowAlert(wrapper).exists()).toBe(false);
+    });
+
+    it('says nothing of kept text when the language changed while the word was read again', async () => {
+        const read = held<ReturnType<typeof rowOf>>();
+        vi.mocked(listLocaleEntries).mockImplementation(() => pageOf(1));
+        vi.mocked(replaceLocaleEntry).mockRejectedValue(aProblem(412, []));
+        vi.mocked(getLocaleEntry).mockReturnValue(read.promise);
+        const wrapper = await openEntries();
+        await typeInto(wrapper, 'Nuovo');
+
+        await router.push('/en/locales/fr');
+        read.resolve(theirs());
+        await flushPromises();
+
+        expect(wrapper.text()).not.toContain(
+            i18n.global.t('locale-entries-page.error-changed-by-other', {
+                key: 'generic.key-0',
+                value: 'Altro'
+            })
+        );
+    });
+
+    it('wraps a long unbroken word in the warning, not cutting it', async () => {
+        const wrapper = await refusedRow();
+
+        expect(rowAlert(wrapper).classes()).toContain('wrap-anywhere');
+    });
+
+    it('shows a 412 as saved when the stored text is the typed one', async () => {
+        const wrapper = await refusedRow(theirs('Nuovo'));
+
+        expect(wrapper.find('[data-test=entry-saved]').exists()).toBe(true);
+        expect(rowAlert(wrapper).exists()).toBe(false);
+    });
+
+    it('sends its own lost save again, with no message, when the next one is refused', async () => {
+        vi.mocked(listLocaleEntries).mockImplementation(() => pageOf(1));
+        vi.mocked(replaceLocaleEntry).mockRejectedValueOnce(aProblem(0, []));
+        vi.mocked(replaceLocaleEntry).mockRejectedValueOnce(aProblem(412, []));
+        vi.mocked(replaceLocaleEntry).mockImplementation((_tag, _app, id, body) =>
+            Promise.resolve(savedAs(body.value, id))
+        );
+        vi.mocked(getLocaleEntry).mockRejectedValueOnce(aProblem(0, []));
+        vi.mocked(getLocaleEntry).mockResolvedValue(theirs('Uno'));
+        const wrapper = await openEntries();
+        await typeInto(wrapper, 'Uno');
+
+        await typeInto(wrapper, 'Uno due');
+
+        expect(vi.mocked(replaceLocaleEntry).mock.calls[2][3].value).toBe('Uno due');
+        expect(tagSent(2)).toEqual({ headers: { 'If-Match': '"7."' } });
+        expect(rowAlert(wrapper).exists()).toBe(false);
+        expect(wrapper.find('[data-test=entry-saved]').exists()).toBe(true);
+    });
+
+    it('drops a text typed back to what the row showed, though the list has moved', async () => {
+        queryClient.clear();
+        vi.mocked(listLocaleEntries).mockImplementation(() => pageOf(1));
+        const wrapper = await openEntries();
+        await typeWithoutLeaving(wrapper, 0, 'Nuovo');
+        vi.mocked(listLocaleEntries).mockImplementation(() => pageWith(theirs()));
+        await wrapper.get('[data-test=entries-filter-text] input').setValue('a');
+        await wrapper.get('form').trigger('submit');
+        await flushPromises();
+
+        await typeInto(wrapper, 'Valore');
+
+        expect(replaceLocaleEntry).not.toHaveBeenCalled();
+        expect(shown(wrapper, 0)).toBe('Altro');
+        expect(guard.hasUnsaved?.value).toBe(false);
+    });
+
+    it('reads nothing again after an answered 500', async () => {
+        vi.mocked(listLocaleEntries).mockImplementation(() => pageOf(1));
+        vi.mocked(replaceLocaleEntry).mockRejectedValue(aProblem(500, []));
+        const wrapper = await openEntries();
+
+        await typeInto(wrapper, 'Nuovo');
+
+        expect(getLocaleEntry).not.toHaveBeenCalled();
+        expect(rowAlert(wrapper).exists()).toBe(true);
+    });
+
+    it('toasts only the row’s name when the page was left while the word was read again', async () => {
+        useSessionStore().setViewer(asStub<SessionViewer>({ id: 'ada' }));
+        const read = held<ReturnType<typeof rowOf>>();
+        vi.mocked(listLocaleEntries).mockImplementation(() => pageOf(1));
+        vi.mocked(replaceLocaleEntry).mockRejectedValue(aProblem(412, []));
+        vi.mocked(getLocaleEntry).mockReturnValue(read.promise);
+        const wrapper = await openEntries();
+        await typeInto(wrapper, 'Nuovo');
+
+        wrapper.unmount();
+        read.resolve(theirs());
+        await flushPromises();
+
+        expect(useNotificationsStore().messages.map((entry) => entry.message)).toEqual([
+            'generic.key-0 could not be saved.'
+        ]);
     });
 });

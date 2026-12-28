@@ -40,9 +40,10 @@ import { refreshRunningLocale } from '@/infrastructure/locale-overrides.ts';
 import { useLocalesStore } from '../store.ts';
 import { expandEntries } from '../dictionaries.ts';
 import { useCellSaves } from '../composables/use-cell-saves.ts';
+import { isUnanswered, judgeStored, mayHaveMoved } from '../composables/refused-save.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { useLeaveGuard } from '@/ui/composables/use-leave-guard.ts';
-import { absentIs, isAnswered, notifyErrorMessages } from '@/infrastructure/utils/errors.ts';
+import { notifyErrorMessages } from '@/infrastructure/utils/errors.ts';
 import { formatDateTime } from '@/infrastructure/utils/formatters.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import EntryFormDialog from '../components/EntryFormDialog.vue';
@@ -175,10 +176,21 @@ watch(importOpen, (open) => {
 const drafts = ref<Record<string, string>>({});
 
 /**
- * Every row a value was typed into, as it was then and as each write answered: the row to save when
- * it is no longer on the page (another page, a filter, or a language left behind).
+ * Every row a value was typed into, as it was when typing began and as each write answered: what
+ * a save is made over, also once the row left the page (another page, a filter, or a language left
+ * behind).
  */
 const rows = new Map<string, LocaleEntry>();
+
+/**
+ * Per row, the last text sent without an answer and not confirmed stored.
+ */
+const unanswered = new Map<string, string>();
+
+/**
+ * Rows a colleague wrote first, with their text: leaving such a row saves nothing.
+ */
+const conflicts = new Map<string, string>();
 
 /**
  * One write per row at a time; a save asked meanwhile runs after it.
@@ -270,6 +282,10 @@ watch(tag, (nextTag) => {
     pageCurrent.value = 1;
     drafts.value = {};
     rows.clear();
+    unanswered.clear();
+    // A colleague's warning says the text is still in its field, and the drafts are gone.
+    if (conflicts.size > 0) clearRowActionError();
+    conflicts.clear();
     // eslint-disable-next-line @typescript-eslint/no-floating-promises -- search is the toolkit's watch-search: its onError handler reports a failure
     void search();
 });
@@ -289,8 +305,7 @@ const onAmbientError = useAmbientError();
  */
 const rereadIfUnanswered = (error: unknown, language: string) => {
     if (saves.isGone()) return;
-    if (!isAnswered(error) || absentIs(error, 502, 504))
-        localesStore.fetchLanguage(language).catch(onAmbientError);
+    if (isUnanswered(error)) localesStore.fetchLanguage(language).catch(onAmbientError);
 };
 
 /**
@@ -369,12 +384,29 @@ const tableHeaders = computed<CoreDataTableHeader<LocaleEntry>[]>(() => [
  */
 const {
     message: rowActionError,
+    type: rowActionErrorType,
     report: reportRowActionError,
+    warn: warnRowAction,
     clear: clearRowActionError
 } = useBlockingError();
 
 /**
- * Records a keystroke in one row's value. A text equal to the stored one is no draft, unless a
+ * Says above the table what a colleague wrote over the row's word, and that the typed text is kept.
+ *
+ * @param key - The row's key: the alert is not beside its field.
+ * @param theirs - What the word holds now.
+ */
+const warnConflict = (key: string, theirs: string) => {
+    warnRowAction(
+        theirs === ''
+            ? t('locale-entries-page.error-emptied-by-other', { key })
+            : t('locale-entries-page.error-changed-by-other', { key, value: theirs })
+    );
+};
+
+/**
+ * Records a keystroke in one row's value. The first one of a draft keeps the row as it was, and
+ * any one answers a colleague's warning. A text equal to the stored one is no draft, unless a
  * save of the row is on its way: the stored text is then about to change, and the typed-back text
  * is the newer one.
  *
@@ -382,27 +414,73 @@ const {
  * @param text - What the field holds now.
  */
 const handleValueInput = (item: LocaleEntry, text: string) => {
-    rows.set(item.id, item);
+    if (!(item.id in drafts.value)) rows.set(item.id, item);
+    if (conflicts.delete(item.id)) clearRowActionError();
     if (text === item.value && !saves.running.has(item.id))
         drafts.value = omit(drafts.value, item.id);
     else drafts.value[item.id] = text;
 };
 
 /**
- * Writes what one row holds now: reads the draft and the row afresh, so a repeat after another save
- * sees what that save left. Nothing to write writes nothing.
+ * Sends one row's text over the row it was typed over, and judges a refusal or a missing answer
+ * against a second read.
  *
  * The write names the entry's own language, never the page's: a save that waited may run after
  * the viewer left for another one.
+ *
+ * @param basis - The row as it was when typing began.
+ * @param draft - The text to store.
+ * @param lost - The row's last unanswered text, when there is one.
+ * @returns The entry that now holds the text; rejects when the row must keep its draft.
+ */
+const sendRow = (
+    basis: LocaleEntry,
+    draft: string,
+    lost?: string
+): Promise<LocaleEntry | undefined> =>
+    localesStore
+        .editEntry(basis.locale, basis.app, basis.id, draft, basis.etag)
+        .catch((error: unknown) => {
+            if (saves.isGone() || !mayHaveMoved(error)) throw error;
+            const { id } = basis;
+            if (isUnanswered(error)) unanswered.set(id, draft);
+            return localesStore.fetchEntry(basis.locale, basis.app, id).then(
+                (stored) => {
+                    const verdict = judgeStored(stored, draft, basis, lost);
+                    if (verdict === 'stored') {
+                        rereadIfUnanswered(error, basis.locale);
+                        return stored;
+                    }
+                    if (verdict === 'untouched') throw error;
+                    rows.set(id, stored);
+                    // Their own lost save, not a colleague: once more, with the tag it left.
+                    if (verdict === 'own') return sendRow(stored, draft);
+                    // The page left, or the draft gone with a delete: nothing to call kept.
+                    if (saves.isGone() || !(id in drafts.value)) throw error;
+                    unanswered.delete(id);
+                    conflicts.set(id, stored.value);
+                    warnConflict(basis.key, stored.value);
+                    throw error;
+                },
+                () => {
+                    throw error;
+                }
+            );
+        });
+
+/**
+ * Writes what one row holds now: reads the draft and the row it was typed over afresh, so a repeat
+ * after another save sees what that save left. Nothing to write writes nothing.
  */
 const writeRow = (id: string): Promise<unknown> => {
-    const entry = pageItemList.value.find((item) => item.id === id) ?? rows.get(id);
+    const basis = rows.get(id);
     const draft = drafts.value[id] as string | undefined;
-    if (!entry || draft === undefined || draft === entry.value) return Promise.resolve();
-    return localesStore.editEntry(entry.locale, entry.app, entry.id, draft).then((saved) => {
+    if (!basis || draft === undefined || draft === basis.value) return Promise.resolve();
+    return sendRow(basis, draft, unanswered.get(id)).then((saved) => {
         // The store answers nothing only for a write it did not make.
         if (!saved) return;
         rows.set(id, saved);
+        unanswered.delete(id);
         if (drafts.value[id] === draft) drafts.value = omit(drafts.value, id);
         // Feedback on the row, not a toast: ten edits in a row would be ten toasts.
         savedRows.value[id] = true;
@@ -414,32 +492,55 @@ const writeRow = (id: string): Promise<unknown> => {
 };
 
 /**
- * Saves one row's value on blur or Enter — if it actually changed.
+ * Saves one row's value on blur or Enter — if it actually changed. A row a colleague wrote first
+ * shows its warning again instead.
  *
  * @param id - The row.
  * @returns Nothing; success shows on the row, a failure blocks the list in place
  *  ({@link rowActionError}). A save asked while one of the row travels waits for it.
  */
 const handleValueBlur = (id: string) => {
-    const entry = pageItemList.value.find((item) => item.id === id) ?? rows.get(id);
+    const basis = rows.get(id);
     const draft = drafts.value[id] as string | undefined;
-    // While a save runs the stored text is the OLD one, so "same as stored" proves nothing.
-    if (!entry || draft === undefined || (draft === entry.value && !saves.running.has(id))) return;
+    if (!basis || draft === undefined) return;
+    // While a save runs the stored text is the OLD one, so "same as shown" proves nothing.
+    if (draft === basis.value && !saves.running.has(id)) {
+        drafts.value = omit(drafts.value, id);
+        return;
+    }
+    const theirs = conflicts.get(id);
+    if (theirs !== undefined) {
+        warnConflict(basis.key, theirs);
+        return;
+    }
     clearRowActionError();
     return saves.save(id, {
         write: () => writeRow(id),
         again: () => writeRow(id),
         onFailure: (error) => {
-            rereadIfUnanswered(error, entry.locale);
+            rereadIfUnanswered(error, basis.locale);
+            // The warning about the colleague's wording is already showing.
+            if (!saves.isGone() && conflicts.has(id)) return;
             // With the page gone no list is left to block: the toast has to name the row.
             reportRowActionError(
                 error,
                 saves.isGone()
-                    ? t('locale-entries-page.error-save-named', { key: entry.key })
+                    ? t('locale-entries-page.error-save-named', { key: basis.key })
                     : undefined
             );
         }
     });
+};
+
+/**
+ * Enter on a row: the answer to a colleague's wording is to save over it, then as on blur.
+ *
+ * @param id - The row.
+ * @returns As {@link handleValueBlur}.
+ */
+const handleValueEnter = (id: string) => {
+    conflicts.delete(id);
+    return handleValueBlur(id);
 };
 
 /**
@@ -502,6 +603,22 @@ const handleDelete = singleFlight((entry: LocaleEntry) => {
 const importing = ref(false);
 
 /**
+ * A replace deleted every row of the app that was not sent: their drafts have no row left, nor a
+ * warning that could call their text kept.
+ *
+ * @param app - The imported app.
+ * @param entries - The rows the import sent.
+ */
+const dropRemovedDrafts = (app: string, entries: DictionaryRow[]) => {
+    const sent = new Set(entries.map(({ key }) => key));
+    for (const [id, row] of rows)
+        if (row.app === app && !sent.has(row.key)) {
+            drafts.value = omit(drafts.value, id);
+            if (conflicts.delete(id)) clearRowActionError();
+        }
+};
+
+/**
  * Runs the import dialog's batch, then refreshes the page, the manifest and the running app.
  *
  * @param payload - The dialog's own confirmed mode, destination app and parsed rows.
@@ -529,13 +646,7 @@ const handleImport = (payload: {
              */
             if (payload.mode === 'merge' && result?.removed)
                 addMessage(t('locale-entries-page.error-merge-removed'));
-            // A replace deleted every row of the app that was not sent: their drafts have no row left.
-            if (payload.mode === 'replace') {
-                const sent = new Set(payload.entries.map(({ key }) => key));
-                for (const [id, row] of rows)
-                    if (row.app === payload.app && !sent.has(row.key))
-                        drafts.value = omit(drafts.value, id);
-            }
+            if (payload.mode === 'replace') dropRemovedDrafts(payload.app, payload.entries);
             return Promise.all([
                 search(true),
                 localesStore.fetchLanguage(tag.value),
@@ -678,7 +789,8 @@ const handleExport = () => {
 
         <InlineErrorAlert
             :message="rowActionError"
-            class="mb-4"
+            :type="rowActionErrorType"
+            class="mb-4 wrap-anywhere"
             data-test="entries-row-action-error"
         />
 
@@ -759,7 +871,7 @@ const handleExport = () => {
                     data-test="entry-value-field"
                     @update:model-value="(text: string) => handleValueInput(item, text)"
                     @blur="handleValueBlur(item.id)"
-                    @keydown.enter.prevent="handleValueBlur(item.id)"
+                    @keydown.enter.prevent="handleValueEnter(item.id)"
                 >
                     <template v-if="savedRows[item.id]" #append-inner>
                         <Check

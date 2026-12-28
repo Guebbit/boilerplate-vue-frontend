@@ -451,16 +451,39 @@ export const useLocalesStore = defineStore('locales', () => {
      * @param app - The app the row belongs to (`entry.app`).
      * @param entryId - Which row.
      * @param value - The new translation.
+     * @param etag - The version of the row the person was shown.
      * @returns A promise resolving with the updated entry.
      */
-    const editEntry = (tag: string, app: string, entryId: string, value: string) =>
+    const editEntry = (tag: string, app: string, entryId: string, value: string, etag: string) =>
         fetchAny(() =>
-            replaceLocaleEntry(tag, app, entryId, { value }).then((response) => {
+            // The entry's own tag: the transport keeps a caller's `If-Match`.
+            replaceLocaleEntry(
+                tag,
+                app,
+                entryId,
+                { value },
+                { headers: { 'If-Match': etag } }
+            ).then((response) => {
                 addRecord(response);
                 // Same reason as `addEntry`: our own write moved the language's revision.
                 return resolveAfterRefresh(tag, response);
             })
         );
+
+    /**
+     * Reads one word again, behind a save that was refused or not answered. Outside `fetchAny`:
+     * the page must not show as loading for it.
+     *
+     * @param tag - Which language.
+     * @param app - The app the row belongs to (`entry.app`).
+     * @param entryId - Which row.
+     * @returns A promise resolving with the entry as stored now.
+     */
+    const fetchEntry = (tag: string, app: string, entryId: string) =>
+        getLocaleEntry(tag, app, entryId).then((entry) => {
+            addRecord(entry);
+            return entry;
+        });
 
     /**
      * Removes one entry from one language. The other languages keep theirs.
@@ -632,6 +655,7 @@ export const useLocalesStore = defineStore('locales', () => {
         watchSearchEntries,
         addEntry,
         editEntry,
+        fetchEntry,
         removeEntry,
         importEntries,
         refreshLanguage,

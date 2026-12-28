@@ -4,7 +4,7 @@
  * blur can tell "changed" from "clicked through", the save/clear/enter handlers that call into the
  * locales store, and the transient saved-mark/error state each cell shows for its own last write.
  */
-import { computed, ref, type Ref } from 'vue';
+import { computed, ref, watch, type Ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { omit } from 'lodash-es';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
@@ -13,6 +13,7 @@ import { useLocalesStore } from '../store.ts';
 import { useObservabilityStore } from '@/infrastructure/observability/store.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { useCellSaves } from './use-cell-saves.ts';
+import { isUnanswered, judgeStored, mayHaveMoved } from './refused-save.ts';
 import type { Language, LocaleEntry } from '@types';
 
 /**
@@ -42,8 +43,8 @@ const horizontalScrollerOf = (element: HTMLElement): HTMLElement | null => {
  * @param context - What the board lends the editor.
  * @param context.app - Whose dictionary a NEW entry is created in, and part of every cell's id; an
  *  edit or removal targets the entry's own id instead.
- * @param context.entryAt - The aggregation's current entry lookup, so a write reads the record it
- *  is about to replace rather than a stale one.
+ * @param context.entryAt - The aggregation's current entry lookup: read when typing begins, as the
+ *  entry a save is made over, and again when a removal runs.
  * @param context.baselineAt - The aggregation's current baseline lookup, for the cell's accessible
  *  label.
  * @param context.afterWrite - What runs once a write settles: reload the column, the manifest, the
@@ -102,8 +103,19 @@ export function useDictionaryCellEditor({
     /**
      * What each draft's id stands for, since nothing parses an id: the app it was typed under, the
      * column and the key. Filled with the draft, dropped with it.
+     *
+     * - `basis`: the entry as it was when typing began, or as a save answered; none for an empty cell.
+     * - `unanswered`: the last text sent without an answer and not confirmed stored.
      */
-    const cells = new Map<string, { app: string; tag: string; key: string }>();
+    const cells = new Map<
+        string,
+        { app: string; tag: string; key: string; basis?: LocaleEntry; unanswered?: string }
+    >();
+
+    /**
+     * Cells showing a colleague's wording nobody has answered yet: leaving them saves nothing.
+     */
+    const conflicts = new Set<string>();
 
     /**
      * Cells whose last save just landed; the check mark inside the field, cleared after a beat.
@@ -111,7 +123,8 @@ export function useDictionaryCellEditor({
     const savedCells = ref<Partial<Record<string, true>>>({});
 
     /**
-     * Cells whose last write failed; the message stays under the field until the cell is edited.
+     * Cells whose last write failed; the message stays under the field until the cell is edited or
+     * a save lands. A conflicted cell's message also goes when the app is switched.
      */
     const cellErrors = ref<Partial<Record<string, string>>>({});
 
@@ -137,6 +150,7 @@ export function useDictionaryCellEditor({
     const forgetDraft = (id: string) => {
         drafts.value = omit(drafts.value, id);
         cells.delete(id);
+        conflicts.delete(id);
     };
 
     /**
@@ -145,6 +159,12 @@ export function useDictionaryCellEditor({
     const forgetError = (id: string) => {
         cellErrors.value = omit(cellErrors.value, id);
     };
+
+    // An app switch drops the drafts: no cell may go on saying its text is kept.
+    watch(app, () => {
+        for (const id of conflicts) forgetError(id);
+        conflicts.clear();
+    });
 
     /**
      * Shows the saved mark on one cell, then takes it away.
@@ -183,11 +203,14 @@ export function useDictionaryCellEditor({
                             language: language.nativeName
                         })
                     );
-            } else
+            } else {
+                // The colleague's wording is already on the cell, and is not an error to report.
+                if (conflicts.has(id)) return;
                 cellErrors.value = {
                     ...cellErrors.value,
                     [id]: t('locales-dictionary-page.error-save')
                 };
+            }
             captureException(error);
         };
     };
@@ -199,27 +222,104 @@ export function useDictionaryCellEditor({
     const reloadColumn = (tag: string) => afterWrite(tag).catch(captureException);
 
     /**
-     * Writes what the cell holds now: reads the draft and the stored entry afresh, so a repeat
-     * after another save sees what that save left. Nothing to write (no draft, the stored text, or
-     * a momentary empty one while the reader is mid-edit) writes nothing and keeps the draft.
+     * The word as stored now, after a save that did not come back clean. An empty cell has no
+     * entry to ask for, so its column is read; only the app the draft was typed under counts.
+     */
+    const readStored = (tag: string, key: string, cellApp: string, basis?: LocaleEntry) =>
+        basis
+            ? localesStore.fetchEntry(tag, basis.app, basis.id)
+            : afterWrite(tag).then(() => {
+                  const found = entryAt(tag, key);
+                  return found?.app === cellApp ? found : undefined;
+              });
+
+    /**
+     * Sends one cell's text over the entry it was typed over, and judges a refusal or a missing
+     * answer against a second read.
+     *
+     * @returns The entry that now holds the text; rejects when the cell must keep its draft.
+     */
+    const sendCell = (
+        language: Language,
+        key: string,
+        id: string,
+        draft: string,
+        basis?: LocaleEntry,
+        unanswered?: string
+    ): Promise<LocaleEntry | undefined> => {
+        const request = basis
+            ? localesStore.editEntry(language.tag, basis.app, basis.id, draft, basis.etag)
+            : localesStore.addEntry(language.tag, app.value, { key, value: draft });
+        const cellApp = cells.get(id)?.app ?? app.value;
+        return request.catch((error: unknown) => {
+            if (saves.isGone() || !mayHaveMoved(error)) throw error;
+            const cell = cells.get(id);
+            if (cell && isUnanswered(error)) cell.unanswered = draft;
+            return readStored(language.tag, key, cellApp, basis).then(
+                (stored) => {
+                    const verdict = judgeStored(stored, draft, basis, unanswered);
+                    if (verdict === 'stored') return stored;
+                    if (verdict === 'untouched' || !stored) throw error;
+                    const latest = cells.get(id);
+                    // Their own lost save, not a colleague: once more, with the tag it left.
+                    if (verdict === 'own') {
+                        putEntry(language.tag, stored);
+                        if (latest) latest.basis = stored;
+                        return sendCell(language, key, id, draft, stored);
+                    }
+                    // Emptied meanwhile: there is no text to call kept. The basis stays, so the
+                    // next save is refused and their wording is shown then.
+                    if (!latest || !drafts.value[id]) throw error;
+                    // Basis, mark and sentence move together: a tag is sent only once shown.
+                    putEntry(language.tag, stored);
+                    latest.basis = stored;
+                    latest.unanswered = undefined;
+                    conflicts.add(id);
+                    cellErrors.value = {
+                        ...cellErrors.value,
+                        [id]:
+                            stored.value === ''
+                                ? t('locales-dictionary-page.error-emptied-by-other')
+                                : t('locales-dictionary-page.error-changed-by-other', {
+                                      value: stored.value
+                                  })
+                    };
+                    throw error;
+                },
+                () => {
+                    throw error;
+                }
+            );
+        });
+    };
+
+    /**
+     * Writes what the cell holds now: reads the draft and the entry it was typed over afresh, so a
+     * repeat after another save sees what that save left. Nothing to write (no draft, the stored
+     * text, or a momentary empty one while the reader is mid-edit) writes nothing and keeps the
+     * draft.
      *
      * The entry goes into the aggregation BEFORE the draft goes, so the cell never reads the old
      * text in between. A draft typed meanwhile is not the one just written: it stays.
      */
     const writeCell = (language: Language, key: string, id: string): Promise<unknown> => {
         const draft = drafts.value[id];
-        const current = entryAt(language.tag, key);
-        if (draft === undefined || draft === '' || draft === (current?.value ?? ''))
+        const cell = cells.get(id);
+        if (draft === undefined || draft === '' || draft === (cell?.basis?.value ?? ''))
             return Promise.resolve();
-        const request = current
-            ? localesStore.editEntry(language.tag, current.app, current.id, draft)
-            : localesStore.addEntry(language.tag, app.value, { key, value: draft });
-        return request
+        return sendCell(language, key, id, draft, cell?.basis, cell?.unanswered)
             .then((entry) => {
                 // The store answers nothing only for a write it did not make.
                 if (!entry) return;
                 putEntry(language.tag, entry);
+                forgetError(id);
+                // Text typed meanwhile was typed over what this save left.
+                const latest = cells.get(id);
                 if (drafts.value[id] === draft) forgetDraft(id);
+                else if (latest) {
+                    latest.basis = entry;
+                    latest.unanswered = undefined;
+                }
                 markSaved(id);
             })
             .then(() => reloadColumn(language.tag));
@@ -242,14 +342,14 @@ export function useDictionaryCellEditor({
     const handleCellBlur = (language: Language, key: string) => {
         const id = cellId(language.tag, key);
         const draft = drafts.value[id];
-        const current = entryAt(language.tag, key);
-        // While a save runs the stored text is the OLD one, so "same as stored" proves nothing.
-        if (draft === undefined || (draft === (current?.value ?? '') && !saves.running.has(id)))
-            return;
-        if (draft === '') {
+        if (draft === undefined) return;
+        const shown = cells.get(id)?.basis?.value ?? '';
+        // While a save runs the stored text is the OLD one, so "same as shown" proves nothing.
+        if (draft === '' || (draft === shown && !saves.running.has(id))) {
             forgetDraft(id);
             return;
         }
+        if (conflicts.has(id)) return;
         return saves.save(id, {
             write: () => writeCell(language, key, id),
             again: () => writeCell(language, key, id),
@@ -292,7 +392,12 @@ export function useDictionaryCellEditor({
                 .then(() => {
                     dropEntry(language.tag, entry.id);
                     // Text typed since the question is not the cleared one: it stays.
+                    const latest = cells.get(id);
                     if (drafts.value[id] === '') forgetDraft(id);
+                    else if (latest) {
+                        latest.basis = undefined;
+                        latest.unanswered = undefined;
+                    }
                     addMessage(
                         t('locales-dictionary-page.success-remove-named', {
                             key,
@@ -328,12 +433,15 @@ export function useDictionaryCellEditor({
     };
 
     /**
-     * Enter on a cell: a removal when the cell was emptied, a save otherwise — the same save a blur
-     * would do, one keystroke sooner.
+     * Enter on a cell: a removal when the cell was emptied, a save otherwise. Unlike a blur, it
+     * also saves over a colleague's text the cell is showing.
      */
     const handleCellEnter = (language: Language, key: string, event: Event) => {
-        const draft = drafts.value[cellId(language.tag, key)];
-        return draft === '' ? handleCellClear(language, key, event) : handleCellBlur(language, key);
+        const id = cellId(language.tag, key);
+        if (drafts.value[id] === '') return handleCellClear(language, key, event);
+        // Enter is the answer to a colleague's wording: save over it.
+        conflicts.delete(id);
+        return handleCellBlur(language, key);
     };
 
     /**
@@ -343,8 +451,16 @@ export function useDictionaryCellEditor({
      */
     const handleCellInput = (language: Language, key: string, draft: string | null) => {
         const id = cellId(language.tag, key);
+        // A draft begins here: what the cell shows now is what it is typed over.
+        if (drafts.value[id] === undefined)
+            cells.set(id, {
+                app: app.value,
+                tag: language.tag,
+                key,
+                basis: entryAt(language.tag, key)
+            });
         drafts.value[id] = draft ?? '';
-        cells.set(id, { app: app.value, tag: language.tag, key });
+        conflicts.delete(id);
         saves.forgetFailure(id);
         if (cellErrors.value[id]) forgetError(id);
     };

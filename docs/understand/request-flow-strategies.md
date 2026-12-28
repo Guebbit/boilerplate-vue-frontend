@@ -76,7 +76,9 @@ sequenceDiagram
 - **Where it is wired:** every edit form of a versioned resource (`grep useStaleRecord src`), the
   cover panel included. Anything
   built on the generated client gets the header for free; only a form that wants to _answer_ a 412
-  needs the composable.
+  needs the composable. The dictionary cells are the one place that pass their own `If-Match`, the
+  `etag` field of a list row, because a cell is edited from the list and never reads the item first
+  ([Locales](../modules/locales.md)).
 
 ### Forms and late answers
 

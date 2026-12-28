@@ -179,13 +179,29 @@ describe('LocalesDictionary leave guard', () => {
         const stillUnsaved = guard.commit?.();
 
         expect(stillUnsaved).toBe(false);
-        expect(edit).toHaveBeenCalledExactlyOnceWith('it', expect.any(String), 'entry-1', 'Salve');
+        expect(edit).toHaveBeenCalledExactlyOnceWith(
+            'it',
+            expect.any(String),
+            'entry-1',
+            'Salve',
+            '"0."'
+        );
         wrapper.unmount();
     });
 
     it('asks about a cell whose save failed', async () => {
         const { mounted, edit } = openBoard();
         edit.mockRejectedValue(new Error('refused'));
+        // Nobody answered: the word is read again, and is as it was.
+        const store = useLocalesStore();
+        vi.spyOn(store, 'fetchEntry').mockResolvedValue({
+            id: 'entry-1',
+            locale: 'it',
+            app: store.ownApp,
+            key: 'generic.hello',
+            value: 'Ciao',
+            etag: '"0."'
+        });
         const wrapper = await mounted;
         const input = wrapper.get<HTMLInputElement>('[data-test=dictionary-cell] input');
         input.element.focus();

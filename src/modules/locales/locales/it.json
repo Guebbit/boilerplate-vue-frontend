@@ -99,7 +99,9 @@
         "table-caption": "Traduzioni per {tag}",
         "button-delete-named": "Elimina {key}",
         "pagination-label": "Pagine delle traduzioni",
-        "error-save-named": "{key} non è stato salvato."
+        "error-save-named": "{key} non è stato salvato.",
+        "error-changed-by-other": "Un collega ha cambiato {key}. Ora dice \"{value}\". Il tuo testo è ancora nel campo, non salvato. Premi invio lì per salvarlo al posto del suo.",
+        "error-emptied-by-other": "Un collega ha svuotato {key}. Il tuo testo è ancora nel campo, non salvato. Premi invio lì per salvarlo."
     },
     "locales-dictionary-page": {
         "page-title": "Dizionario",
@@ -138,6 +140,8 @@
         "success-save-named": "Salvato {key} in {language}.",
         "success-remove-named": "Rimosso {key} da {language}.",
         "error-save": "Questa cella non è stata salvata. Riprova.",
+        "error-changed-by-other": "Un collega ha cambiato questa cella. Ora dice \"{value}\". Il tuo testo è ancora qui, non salvato. Premi invio per salvarlo al posto del suo.",
+        "error-emptied-by-other": "Un collega ha svuotato questa cella. Il tuo testo è ancora qui, non salvato. Premi invio per salvarlo.",
         "pagination-label": "Pagine del dizionario",
         "error-save-named": "{key} in {language} non è stato salvato."
     },

@@ -4,17 +4,19 @@
  *
  * The store, the dialog and the notifications are faked at the module boundary, so what is
  * asserted is which of create/edit/remove a given cell state chooses and what it leaves behind.
- * The blur rules carry the most weight: three outcomes decided by the draft against the stored
- * value, and one of them — remove — deliberately unreachable from a blur.
+ * The blur rules carry the most weight: a blur compares the draft with the text shown when typing
+ * began, a cell showing a colleague's text saves nothing on blur, and remove is deliberately
+ * unreachable from it.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
-import { effectScope, ref } from 'vue';
+import { effectScope, nextTick, ref } from 'vue';
 import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
 import { useObservabilityStore } from '@/infrastructure/observability/store.ts';
 import { useDictionaryCellEditor } from '../composables/use-dictionary-cell-editor.ts';
 import type { Language, LocaleEntry } from '@types';
 import { asStub } from '../../../../tests/support/stub.ts';
+import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 
 /** The column every test writes into. */
 const ENGLISH = asStub<Language>({ tag: 'en', nativeName: 'English', source: 'dynamic' });
@@ -38,9 +40,17 @@ const addEntry = vi.fn((tag: string, app: string, body: { key: string; value: st
     )
 );
 
-/** Stub for the store's `editEntry`; the key is the one every test uses. */
-const editEntry = vi.fn((tag: string, app: string, id: string, value: string) =>
-    Promise.resolve<LocaleEntry | undefined>(answered(id, tag, app, 'greeting', value))
+/** Stub for the store's `editEntry`; the key is the one every test uses. A save answers a new tag. */
+const editEntry = vi.fn((tag: string, app: string, id: string, value: string, _etag: string) =>
+    Promise.resolve<LocaleEntry | undefined>({
+        ...answered(id, tag, app, 'greeting', value),
+        etag: '"1."'
+    })
+);
+
+/** Stub for the store's `fetchEntry`: by default the word is as it was read, so nothing moved. */
+const fetchEntry = vi.fn((_tag: string, _app: string, _id: string) =>
+    Promise.resolve(greetingEntry())
 );
 
 /** Stub for the store's `removeEntry`. */
@@ -62,6 +72,7 @@ vi.mock('../store.ts', () => ({
     useLocalesStore: () => ({
         addEntry: (...arguments_: Parameters<typeof addEntry>) => addEntry(...arguments_),
         editEntry: (...arguments_: Parameters<typeof editEntry>) => editEntry(...arguments_),
+        fetchEntry: (...arguments_: Parameters<typeof fetchEntry>) => fetchEntry(...arguments_),
         removeEntry: (...arguments_: Parameters<typeof removeEntry>) => removeEntry(...arguments_)
     })
 }));
@@ -80,11 +91,15 @@ vi.mock('@guebbit/vue-toolkit', () => ({
 
 /**
  * The i18n key is echoed back so an assertion can name the message the cell chose without
- * depending on the vocabulary.
+ * depending on the vocabulary; its parameters are read off the calls.
  */
+const translate = vi.fn((key: string, _parameters?: Record<string, unknown>) => key);
+
 vi.mock('vue-i18n', async (importOriginal) => ({
     ...(await importOriginal<Record<string, unknown>>()),
-    useI18n: () => ({ t: (key: string) => key })
+    useI18n: () => ({
+        t: (...arguments_: Parameters<typeof translate>) => translate(...arguments_)
+    })
 }));
 
 /** Every error sent to Faro during a test. */
@@ -201,7 +216,13 @@ describe('handleCellBlur', () => {
         editor.handleCellInput(ENGLISH, 'greeting', 'Ciao');
 
         return editor.handleCellBlur(ENGLISH, 'greeting')!.then(() => {
-            expect(editEntry).toHaveBeenCalledWith('en', 'demo-fe', 'entry-greeting', 'Ciao');
+            expect(editEntry).toHaveBeenCalledWith(
+                'en',
+                'demo-fe',
+                'entry-greeting',
+                'Ciao',
+                '"0."'
+            );
             expect(addEntry).not.toHaveBeenCalled();
         });
     });
@@ -366,7 +387,13 @@ describe('handleCellEnter', () => {
         editor.handleCellInput(ENGLISH, 'greeting', 'Ciao');
 
         return editor.handleCellEnter(ENGLISH, 'greeting', new Event('keydown'))!.then(() => {
-            expect(editEntry).toHaveBeenCalledWith('en', 'demo-fe', 'entry-greeting', 'Ciao');
+            expect(editEntry).toHaveBeenCalledWith(
+                'en',
+                'demo-fe',
+                'entry-greeting',
+                'Ciao',
+                '"0."'
+            );
             expect(removeEntry).not.toHaveBeenCalled();
         });
     });
@@ -512,7 +539,8 @@ describe('one save per cell at a time', () => {
                 'en',
                 OWN_APP,
                 'created-greeting',
-                'Ciao'
+                'Ciao',
+                '"0."'
             );
             expect(editor.drafts.value[editor.cellId('en', 'greeting')]).toBeUndefined();
         });
@@ -896,5 +924,390 @@ describe('a save that fails after the screen was left', () => {
         });
 
         expect(stored.greeting?.value).toBe('Salve');
+    });
+});
+
+/** The refusal of a save made over an older wording. */
+const stale = () => aProblem(412, []);
+
+/** The refusal of a create whose key is already stored. */
+const keyTaken = () => aProblem(409, [{ code: 'LOCALE_ENTRY_KEY_EXISTS', message: 'x' }]);
+
+/** The stored word as a colleague left it: other text, newer tag. */
+const theirs = (value = 'Hey'): LocaleEntry => ({ ...greetingEntry(value), etag: '"7."' });
+
+/** Types into the greeting cell and leaves it; answers the save, when one was made. */
+const typeAndLeave = (editor: ReturnType<typeof editorWith>['editor'], text: string) => {
+    editor.handleCellInput(ENGLISH, 'greeting', text);
+    return editor.handleCellBlur(ENGLISH, 'greeting');
+};
+
+/** A greeting cell a colleague got to first: typed 'Ciao', refused, their 'Hey' shown. */
+const refusedCell = async () => {
+    editEntry.mockRejectedValueOnce(stale());
+    fetchEntry.mockResolvedValueOnce(theirs());
+    const made = editorWith({ greeting: greetingEntry() });
+    await typeAndLeave(made.editor, 'Ciao');
+    return { ...made, id: made.editor.cellId('en', 'greeting') };
+};
+
+describe('a word somebody else changed', () => {
+    it('sends the tag the cell had when typing began, not one a column read brought since', async () => {
+        const { editor, stored } = editorWith({ greeting: greetingEntry() });
+        editor.handleCellInput(ENGLISH, 'greeting', 'Ciao');
+        stored.greeting = theirs();
+
+        await editor.handleCellBlur(ENGLISH, 'greeting');
+
+        expect(editEntry).toHaveBeenCalledWith('en', OWN_APP, 'entry-greeting', 'Ciao', '"0."');
+    });
+
+    it('on a 412 shows the other wording on the cell and keeps the text', async () => {
+        const { editor, putEntry, id } = await refusedCell();
+
+        expect(editor.cellErrors.value[id]).toBe('locales-dictionary-page.error-changed-by-other');
+        expect(translate).toHaveBeenCalledWith('locales-dictionary-page.error-changed-by-other', {
+            value: 'Hey'
+        });
+        expect(editor.drafts.value[id]).toBe('Ciao');
+        expect(putEntry).toHaveBeenCalledWith('en', theirs());
+        expect(messages).toEqual([]);
+        expect(reportedErrors).toEqual([]);
+        expect(editor.hasUnsaved.value).toBe(true);
+    });
+
+    it('says a colleague cleared the cell when their text is empty', async () => {
+        editEntry.mockRejectedValueOnce(stale());
+        fetchEntry.mockResolvedValueOnce(theirs(''));
+        const { editor } = editorWith({ greeting: greetingEntry() });
+
+        await typeAndLeave(editor, 'Ciao');
+
+        expect(editor.cellErrors.value[editor.cellId('en', 'greeting')]).toBe(
+            'locales-dictionary-page.error-emptied-by-other'
+        );
+    });
+
+    it('does not save again when the cell is only left', async () => {
+        const { editor } = await refusedCell();
+
+        expect(editor.handleCellBlur(ENGLISH, 'greeting')).toBeUndefined();
+        expect(editEntry).toHaveBeenCalledOnce();
+    });
+
+    it('Enter saves over it with the new tag, and the sentence goes', async () => {
+        const { editor, id } = await refusedCell();
+
+        await editor.handleCellEnter(ENGLISH, 'greeting', new Event('keydown'));
+
+        expect(editEntry).toHaveBeenLastCalledWith('en', OWN_APP, 'entry-greeting', 'Ciao', '"7."');
+        expect(editor.cellErrors.value[id]).toBeUndefined();
+        expect(editor.savedCells.value[id]).toBe(true);
+        expect(editor.drafts.value[id]).toBeUndefined();
+    });
+
+    it('new typing saves over it on the next blur', async () => {
+        const { editor } = await refusedCell();
+
+        await typeAndLeave(editor, 'Ciao!');
+
+        expect(editEntry).toHaveBeenLastCalledWith(
+            'en',
+            OWN_APP,
+            'entry-greeting',
+            'Ciao!',
+            '"7."'
+        );
+    });
+
+    it('counts a 412 as saved when the stored text is the typed one', async () => {
+        editEntry.mockRejectedValueOnce(stale());
+        fetchEntry.mockResolvedValueOnce(theirs('Ciao'));
+        const { editor, afterWrite } = editorWith({ greeting: greetingEntry() });
+        const id = editor.cellId('en', 'greeting');
+
+        await typeAndLeave(editor, 'Ciao');
+
+        expect(editor.savedCells.value[id]).toBe(true);
+        expect(editor.drafts.value[id]).toBeUndefined();
+        expect(editor.cellErrors.value).toEqual({});
+        expect(afterWrite).toHaveBeenCalledWith('en');
+        expect(reportedErrors).toEqual([]);
+    });
+
+    it('counts a save nobody answered as saved when it was stored', async () => {
+        editEntry.mockRejectedValueOnce(new Error('offline'));
+        fetchEntry.mockResolvedValueOnce(theirs('Ciao'));
+        const { editor, afterWrite } = editorWith({ greeting: greetingEntry() });
+        const id = editor.cellId('en', 'greeting');
+
+        await typeAndLeave(editor, 'Ciao');
+
+        expect(editor.savedCells.value[id]).toBe(true);
+        expect(editor.drafts.value[id]).toBeUndefined();
+        expect(editor.cellErrors.value).toEqual({});
+        expect(afterWrite).toHaveBeenCalledWith('en');
+        expect(reportedErrors).toEqual([]);
+    });
+
+    it('sends its own lost save again, with no message, when the next one is refused', async () => {
+        editEntry.mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(stale());
+        fetchEntry
+            .mockRejectedValueOnce(new Error('offline'))
+            .mockResolvedValueOnce(theirs('Ciao'));
+        const { editor } = editorWith({ greeting: greetingEntry() });
+        const id = editor.cellId('en', 'greeting');
+        await typeAndLeave(editor, 'Ciao');
+        expect(editor.cellErrors.value[id]).toBe('locales-dictionary-page.error-save');
+
+        await typeAndLeave(editor, 'Ciao due');
+
+        expect(editEntry).toHaveBeenLastCalledWith(
+            'en',
+            OWN_APP,
+            'entry-greeting',
+            'Ciao due',
+            '"7."'
+        );
+        expect(editor.cellErrors.value).toEqual({});
+        expect(editor.savedCells.value[id]).toBe(true);
+        expect(editor.drafts.value[id]).toBeUndefined();
+    });
+
+    it('keeps the basis of its own save when text was typed while it travelled', async () => {
+        const first = held<LocaleEntry | undefined>();
+        editEntry.mockReturnValueOnce(first.promise);
+        const { editor } = editorWith({ greeting: greetingEntry() });
+        const saving = typeAndLeave(editor, 'Ciao');
+        // The cell is busy: the save waits, so nothing is returned.
+        expect(typeAndLeave(editor, 'Ciao!')).toBeUndefined();
+
+        first.resolve(theirs('Ciao'));
+        await saving;
+        await vi.waitFor(() => {
+            expect(editEntry).toHaveBeenCalledTimes(2);
+        });
+
+        expect(editEntry).toHaveBeenLastCalledWith(
+            'en',
+            OWN_APP,
+            'entry-greeting',
+            'Ciao!',
+            '"7."'
+        );
+    });
+
+    it('drops a draft typed back to what the cell showed, without writing', () => {
+        const { editor, stored } = editorWith({ greeting: greetingEntry() });
+        editor.handleCellInput(ENGLISH, 'greeting', 'Ciao');
+        editor.handleCellInput(ENGLISH, 'greeting', 'Hello');
+        stored.greeting = theirs();
+
+        expect(editor.handleCellBlur(ENGLISH, 'greeting')).toBeUndefined();
+        expect(editEntry).not.toHaveBeenCalled();
+        expect(editor.drafts.value[editor.cellId('en', 'greeting')]).toBeUndefined();
+    });
+
+    it('takes the message off a cell whose retry landed', async () => {
+        editEntry.mockRejectedValueOnce(aProblem(500, []));
+        const { editor } = editorWith({ greeting: greetingEntry() });
+        const id = editor.cellId('en', 'greeting');
+        await typeAndLeave(editor, 'Ciao');
+
+        await editor.handleCellBlur(ENGLISH, 'greeting');
+
+        expect(editor.savedCells.value[id]).toBe(true);
+        expect(editor.cellErrors.value[id]).toBeUndefined();
+    });
+
+    it('reads nothing again after an answered failure', async () => {
+        editEntry.mockRejectedValueOnce(aProblem(500, []));
+        const { editor } = editorWith({ greeting: greetingEntry() });
+
+        await typeAndLeave(editor, 'Ciao');
+
+        expect(fetchEntry).not.toHaveBeenCalled();
+        expect(editor.cellErrors.value[editor.cellId('en', 'greeting')]).toBe(
+            'locales-dictionary-page.error-save'
+        );
+    });
+
+    it('says only the named toast for a 412 after the screen was left', async () => {
+        signIn('ada');
+        const edit = held<LocaleEntry | undefined>();
+        editEntry.mockReturnValueOnce(edit.promise);
+        const { editor, scope } = inScope({ greeting: greetingEntry() });
+        const saving = typeAndLeave(editor, 'Ciao');
+        scope.stop();
+
+        edit.reject(stale());
+        await saving;
+
+        expect(messages).toEqual(['locales-dictionary-page.error-save-named']);
+        expect(fetchEntry).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['left empty', true],
+        ['still being typed in', false]
+    ])(
+        'never saves over the other wording unseen when the cell, emptied while the save travelled, is %s',
+        async (_name, left) => {
+            const edit = held<LocaleEntry | undefined>();
+            editEntry.mockReturnValueOnce(edit.promise).mockRejectedValueOnce(stale());
+            fetchEntry.mockResolvedValue(theirs());
+            const { editor } = editorWith({ greeting: greetingEntry() });
+            const id = editor.cellId('en', 'greeting');
+            const saving = typeAndLeave(editor, 'Ciao');
+            editor.handleCellInput(ENGLISH, 'greeting', '');
+            // The cell is busy, or not left at all: nothing is returned either way.
+            expect(left ? editor.handleCellBlur(ENGLISH, 'greeting') : undefined).toBeUndefined();
+            edit.reject(stale());
+            await saving;
+            // There is no typed text to call kept.
+            expect(editor.cellErrors.value[id]).toBe('locales-dictionary-page.error-save');
+
+            await typeAndLeave(editor, 'Salve');
+
+            expect(editEntry).toHaveBeenLastCalledWith(
+                'en',
+                OWN_APP,
+                'entry-greeting',
+                'Salve',
+                '"0."'
+            );
+            expect(editor.cellErrors.value[id]).toBe(
+                'locales-dictionary-page.error-changed-by-other'
+            );
+        }
+    );
+
+    it('stops saying the text is kept once an app switch dropped it', async () => {
+        const { editor, app, id } = await refusedCell();
+
+        app.value = 'other-app';
+        await nextTick();
+        app.value = OWN_APP;
+        await nextTick();
+
+        expect(editor.cellErrors.value[id]).toBeUndefined();
+    });
+
+    it('creates again a word cleared while newer text was typed, not the removed entry', async () => {
+        const { editor } = editorWith({ greeting: greetingEntry() });
+        editor.handleCellInput(ENGLISH, 'greeting', '');
+        const clearing = editor.handleCellClear(ENGLISH, 'greeting', new Event('keydown'));
+        editor.handleCellInput(ENGLISH, 'greeting', 'Hola');
+        await clearing;
+
+        await editor.handleCellBlur(ENGLISH, 'greeting');
+
+        expect(addEntry).toHaveBeenCalledWith('en', OWN_APP, { key: 'greeting', value: 'Hola' });
+        expect(editEntry).not.toHaveBeenCalled();
+    });
+});
+
+/** A board whose column reload finds `found` stored under the typed key. */
+const boardThatFinds = (found: LocaleEntry) => {
+    const made = editorWith();
+    made.afterWrite.mockImplementation(() => {
+        made.stored.greeting = found;
+        return Promise.resolve(undefined);
+    });
+    return { ...made, id: made.editor.cellId('en', 'greeting') };
+};
+
+describe('a new word that is already there', () => {
+    it('shows a create nobody answered as saved, and edits it next', async () => {
+        addEntry.mockRejectedValueOnce(new Error('offline'));
+        const { editor, id } = boardThatFinds(theirs('Ciao'));
+
+        await typeAndLeave(editor, 'Ciao');
+
+        expect(editor.savedCells.value[id]).toBe(true);
+        expect(editor.drafts.value[id]).toBeUndefined();
+        expect(editor.cellErrors.value).toEqual({});
+
+        await typeAndLeave(editor, 'Ciao!');
+
+        expect(editEntry).toHaveBeenCalledWith('en', OWN_APP, 'entry-greeting', 'Ciao!', '"7."');
+        expect(addEntry).toHaveBeenCalledOnce();
+    });
+
+    it('shows the colleague’s wording when the word was filled first, and Enter saves over it', async () => {
+        addEntry.mockRejectedValueOnce(keyTaken());
+        const { editor, id } = boardThatFinds(theirs());
+
+        await typeAndLeave(editor, 'Ciao');
+
+        expect(editor.cellErrors.value[id]).toBe('locales-dictionary-page.error-changed-by-other');
+        expect(translate).toHaveBeenCalledWith('locales-dictionary-page.error-changed-by-other', {
+            value: 'Hey'
+        });
+        expect(editor.drafts.value[id]).toBe('Ciao');
+
+        await editor.handleCellEnter(ENGLISH, 'greeting', new Event('keydown'));
+
+        expect(editEntry).toHaveBeenCalledWith('en', OWN_APP, 'entry-greeting', 'Ciao', '"7."');
+    });
+
+    it('counts the 409 as saved when the stored text is the typed one', async () => {
+        addEntry.mockRejectedValueOnce(keyTaken());
+        const { editor, id } = boardThatFinds(theirs('Ciao'));
+
+        await typeAndLeave(editor, 'Ciao');
+
+        expect(editor.savedCells.value[id]).toBe(true);
+        expect(editor.cellErrors.value).toEqual({});
+    });
+
+    it('says a create that failed with nothing stored could not be saved', async () => {
+        addEntry.mockRejectedValueOnce(new Error('offline'));
+        const { editor } = editorWith();
+
+        await typeAndLeave(editor, 'Ciao');
+
+        expect(editor.cellErrors.value[editor.cellId('en', 'greeting')]).toBe(
+            'locales-dictionary-page.error-save'
+        );
+    });
+
+    it('sends its own lost create again as an edit, with no message', async () => {
+        addEntry.mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(keyTaken());
+        const { editor, afterWrite, stored } = editorWith();
+        afterWrite.mockRejectedValueOnce(new Error('offline'));
+        afterWrite.mockImplementationOnce(() => {
+            stored.greeting = theirs('uno');
+            return Promise.resolve(undefined);
+        });
+        const id = editor.cellId('en', 'greeting');
+        await typeAndLeave(editor, 'uno');
+
+        await typeAndLeave(editor, 'uno due');
+
+        expect(editEntry).toHaveBeenCalledWith('en', OWN_APP, 'entry-greeting', 'uno due', '"7."');
+        expect(editor.cellErrors.value).toEqual({});
+        expect(editor.drafts.value[id]).toBeUndefined();
+    });
+
+    it('writes into no other app when the app was switched while the create travelled', async () => {
+        const create = held<LocaleEntry | undefined>();
+        addEntry.mockReturnValueOnce(create.promise);
+        const { editor, app, afterWrite, stored } = editorWith();
+        afterWrite.mockImplementationOnce(() => {
+            stored.greeting = { ...theirs(), app: 'other-app' };
+            return Promise.resolve(undefined);
+        });
+        const saving = typeAndLeave(editor, 'Ciao');
+        app.value = 'other-app';
+
+        create.reject(keyTaken());
+        await saving;
+
+        expect(editEntry).not.toHaveBeenCalled();
+        expect(translate).not.toHaveBeenCalledWith(
+            'locales-dictionary-page.error-changed-by-other',
+            expect.anything()
+        );
     });
 });

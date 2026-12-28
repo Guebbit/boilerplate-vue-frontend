@@ -76,7 +76,8 @@ so _may I request this language_ and _may I download a dictionary for it_ stay t
 **A stale save says so.** A language's record and a translation set
 are versioned writes: when someone saved first, the server answers `412`, the screen shows a warning
 (not an error) and offers "reload latest" instead of resending (`useStaleRecord`, see
-[Request Flow](../understand/request-flow-strategies.md#conditional-writes)).
+[Request Flow](../understand/request-flow-strategies.md#conditional-writes)). A dictionary word is
+versioned too, and handled on its cell, not by `useStaleRecord`: see "A word two people edit" below.
 
 A `412` can also follow one's own save, stored while its answer was lost. The language dialog and
 the translations screen read the record again to tell the two apart:
@@ -88,6 +89,41 @@ the translations screen read the record again to tell the two apart:
 | someone else's words         | "someone else changed this"; Save locks until "reload latest" |
 
 The dialog also locks Save when the language was renamed between the row and the opening.
+
+**A word two people edit.** Each word has its own version, the `etag` of its row. A cell takes it when
+typing begins and sends it with every save as `If-Match`; the API refuses an older one with `412`.
+
+```mermaid
+sequenceDiagram
+    participant C as Cell
+    participant A as API
+    C->>A: PUT the word, If-Match: the tag taken when typing began
+    A-->>C: 412, the word moved
+    C->>A: GET the word
+    A-->>C: text and tag as stored now
+    alt the stored text is the typed one
+        Note over C: saved
+    else nothing moved
+        Note over C: "could not be saved"
+    else someone else's words
+        Note over C: their text shown, the typed text kept
+        C->>A: Enter or typing: PUT with the new tag
+    end
+```
+
+The same second read follows a create refused because the key exists, and a save nobody answered.
+
+| What the read shows    | On the board                                                                                                                    |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| the typed text         | saved                                                                                                                           |
+| nothing moved          | "could not be saved"                                                                                                            |
+| one's own lost save    | the typed text is saved over it, with no message                                                                                |
+| someone else's text    | theirs, under the cell; leaving the cell saves nothing, Enter or typing does                                                    |
+| cell emptied meanwhile | "could not be saved", the old text shown; the next save is refused and shows theirs (a new word: theirs, once the cell is left) |
+
+On the entries page the outcomes are the same, with the sentence above the table, naming the key,
+except the last: there an emptied field is a text like any other. A page that was left gets the
+existing toast.
 
 **An import warns instead of fencing.** A whole-dictionary tag cannot say which key a colleague
 changed, so the entries import (merge or replace) sends no `If-Match`. The dialog asks one
@@ -120,7 +156,9 @@ cell holds by then, so Enter followed by the blur is one request, and text typed
 is kept and written next, never forgotten. A write's answer goes into the board before its draft goes
 (`putEntry`, `dropEntry`), and a column read that left before the write is ignored when it lands. A
 failed save drops the waiting one: the message stays on the cell and the text is kept. A save that
-waited runs as the person who asked for it, and not at all if the person changed meanwhile.
+waited runs as the person who asked for it, and not at all if the person changed meanwhile. A save
+carries the version the cell had when typing began, and a save that waited carries the one its
+predecessor answered.
 
 **Leaving the board with text typed.** Both screens use the leave guard (`useLeaveGuard`) with a
 `commit` step. A link or Back first blurs the cell being typed in, which saves it, then asks only
@@ -134,6 +172,9 @@ Residuals, stated:
   (`error-save-named`); the text is gone. Newer text waiting behind that save goes with it, under
   the same toast.
 - Text waiting when another person signs in is dropped, with no toast: nothing is said to them.
+- A removal is never checked: clearing a cell or deleting a row removes the word, whoever wrote it.
+- A word a colleague removed while it was being typed over answers `404`, and the cell says it could
+  not be saved.
 - Not asked: a key typed in "add key", an added row with no cell filled, an app switch, and another
   language reached by URL on the same screen (a route update).
 
