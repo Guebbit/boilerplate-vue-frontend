@@ -34,6 +34,12 @@ const focusFindings = () => cy.window({ log: false }).then((win) => collectFocus
 const about = (findings: readonly LayoutFinding[], fragment: string): LayoutFinding[] =>
     findings.filter(({ selector }) => selector.includes(fragment));
 
+/** A sentence whose first link breaks after its first words; the second link runs under the middle of the first one's box. */
+const BROKEN_LINK_SENTENCE =
+    '<p style="position:fixed;top:0;left:0;z-index:99998;margin:0;width:320px;background:#fff;font-size:12px;line-height:16px;white-space:nowrap">' +
+    'Some words before <a data-test="plant-broken" href="#one">the first link<br>x</a> ' +
+    '<a data-test="plant-beside" href="#two" style="padding-top:3px">a second link under the middle</a></p>';
+
 describe('the layout checks, on planted fixtures', () => {
     beforeEach(() => {
         cy.visit('/en');
@@ -90,6 +96,18 @@ describe('the layout checks, on planted fixtures', () => {
 
             findingsOf(['covered']).then((findings) => {
                 const [hit] = about(findings, 'plant-button');
+                expect(hit?.detail).to.contain('plant-bar');
+            });
+        });
+
+        it('names a link over two lines whose first line a bar covers, and the bar', () => {
+            plant(
+                BROKEN_LINK_SENTENCE +
+                    '<div data-test="plant-bar" style="position:fixed;top:0;left:0;width:320px;height:12px;z-index:99999"></div>'
+            );
+
+            findingsOf(['covered']).then((findings) => {
+                const [hit] = about(findings, 'plant-broken');
                 expect(hit?.detail).to.contain('plant-bar');
             });
         });
@@ -167,6 +185,15 @@ describe('the layout checks, on planted fixtures', () => {
                     'plant-closed'
                 ])
                     expect(about(findings, fragment), fragment).to.have.length(0);
+            });
+        });
+
+        it('lets a link that breaks over two lines be, though a second link runs under the middle of its box', () => {
+            plant(BROKEN_LINK_SENTENCE);
+
+            findingsOf(['covered']).then((findings) => {
+                expect(about(findings, 'plant-broken')).to.have.length(0);
+                expect(about(findings, 'plant-beside')).to.have.length(0);
             });
         });
 
