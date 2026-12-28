@@ -83,8 +83,8 @@ Family: client-side.
 
 No occurrence of `v-html`, `innerHTML`/`outerHTML`, `eval`, `new Function`, or `document.write`
 anywhere in `src/` — checked by grep, not by reading every file, so this is a repo-wide fact
-rather than a sample. Vue's `{{ }}` interpolation HTML-escapes by default, which is the only way
-user or API text ever reaches the DOM in this codebase.
+rather than a sample. User or API text reaches the DOM only through Vue's `{{ }}` interpolation or a
+bound attribute, and Vue escapes both.
 
 | Attack                             | Control                                                                                                                                                                                                                                                                                                                                         | Where                                                             |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |

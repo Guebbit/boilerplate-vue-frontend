@@ -47,7 +47,8 @@ const entry = (key: string, value: string): LocaleEntry => ({
     locale: 'en',
     app: OWN_APP,
     key,
-    value
+    value,
+    etag: '"0."'
 });
 
 /**

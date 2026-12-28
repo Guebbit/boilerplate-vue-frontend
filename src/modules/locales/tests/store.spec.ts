@@ -53,7 +53,8 @@ const ENTRY = {
     locale: 'es',
     app: 'demo-fe',
     key: 'generic.search',
-    value: 'Buscar'
+    value: 'Buscar',
+    etag: '"0."'
 };
 
 /**

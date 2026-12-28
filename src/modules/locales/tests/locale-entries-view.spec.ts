@@ -48,7 +48,8 @@ const pageOf = (count: number) =>
             locale: 'it',
             app: 'demo-fe',
             key: `generic.key-${String(index)}`,
-            value: 'Valore'
+            value: 'Valore',
+            etag: '"0."'
         })),
         meta: { page: 1, pageSize: 10, totalItems: count, totalPages: 1 }
     });
@@ -213,7 +214,8 @@ const rowOf = (id: string, app: string, key: string, value = 'Valore') => ({
     locale: 'it',
     app,
     key,
-    value
+    value,
+    etag: '"0."'
 });
 
 /**

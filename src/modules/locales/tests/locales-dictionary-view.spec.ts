@@ -129,7 +129,14 @@ const openBoard = () => {
     vi.spyOn(store, 'fetchApps').mockResolvedValue(undefined);
     vi.spyOn(store, 'fetchLanguages').mockResolvedValue(undefined);
     vi.spyOn(store, 'fetchAllEntries').mockResolvedValue([
-        { id: 'entry-1', locale: 'it', app: store.ownApp, key: 'generic.hello', value: 'Ciao' }
+        {
+            id: 'entry-1',
+            locale: 'it',
+            app: store.ownApp,
+            key: 'generic.hello',
+            value: 'Ciao',
+            etag: '"0."'
+        }
     ]);
     vi.spyOn(store, 'fetchApiDictionary').mockResolvedValue({});
     vi.spyOn(store, 'fetchBundledDictionary').mockResolvedValue({});
@@ -162,7 +169,7 @@ describe('LocalesDictionary leave guard', () => {
     it('writes the focused cell when the leave commits, and then asks about nothing', async () => {
         const { mounted, edit } = openBoard();
         edit.mockImplementation((_tag, app, id, value) =>
-            Promise.resolve({ id, locale: 'it', app, key: 'generic.hello', value })
+            Promise.resolve({ id, locale: 'it', app, key: 'generic.hello', value, etag: '"0."' })
         );
         const wrapper = await mounted;
         const input = wrapper.get<HTMLInputElement>('[data-test=dictionary-cell] input');

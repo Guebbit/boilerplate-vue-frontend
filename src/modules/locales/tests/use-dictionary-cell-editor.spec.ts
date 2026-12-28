@@ -29,7 +29,7 @@ const answered = (
     app: string,
     key: string,
     value: string
-): LocaleEntry => ({ id, locale: tag, app, key, value });
+): LocaleEntry => ({ id, locale: tag, app, key, value, etag: '"0."' });
 
 /** The store's three writes, re-created per test so call counts start at zero. */
 const addEntry = vi.fn((tag: string, app: string, body: { key: string; value: string }) =>
@@ -96,7 +96,8 @@ const greetingEntry = (value = 'Hello'): LocaleEntry => ({
     locale: 'en',
     app: OWN_APP,
     key: 'greeting',
-    value
+    value,
+    etag: '"0."'
 });
 
 /**
