@@ -10,6 +10,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router';
 import type { Ref } from 'vue';
+import { focusManager } from '@tanstack/vue-query';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts';
 import { asStub } from '../../../../tests/support/stub.ts';
@@ -581,4 +582,81 @@ describe('LocaleEntries — export', () => {
             .then((files) => {
                 expect(files).toEqual([{ name: 'it.json', content: {} }]);
             }));
+});
+
+/** Presses Search and waits for what it asks. */
+const submit = (wrapper: Awaited<ReturnType<typeof openEntries>>) =>
+    wrapper
+        .get('form')
+        .trigger('submit')
+        .then(() => flushPromises());
+
+describe('LocaleEntries — asking the server every time', () => {
+    beforeEach(() => {
+        queryClient.clear();
+    });
+
+    it('asks again for a Search that changed nothing', async () => {
+        vi.mocked(listLocaleEntries).mockImplementation(() => pageOf(1));
+        const wrapper = await openEntries();
+        await wrapper.get('[data-test=entries-filter-text] input').setValue('ciao');
+        await submit(wrapper);
+        const before = vi.mocked(listLocaleEntries).mock.calls.length;
+
+        await submit(wrapper);
+
+        expect(listLocaleEntries).toHaveBeenCalledTimes(before + 1);
+    });
+
+    it('asks again for a page already seen', async () => {
+        vi.mocked(listLocaleEntries).mockImplementation(() =>
+            pageOf(1).then((page) => ({
+                ...page,
+                meta: { page: 1, pageSize: 10, totalItems: 20, totalPages: 2 }
+            }))
+        );
+        const wrapper = await openEntries();
+        const toPageTwo = () =>
+            wrapper
+                .findAll('[data-test=pagination] button')
+                .find((button) => button.text() === '2')
+                ?.trigger('click')
+                .then(() => flushPromises());
+        await toPageTwo();
+        await submit(wrapper);
+        const before = vi.mocked(listLocaleEntries).mock.calls.length;
+
+        await toPageTwo();
+
+        expect(listLocaleEntries).toHaveBeenCalledTimes(before + 1);
+        expect(vi.mocked(listLocaleEntries).mock.lastCall?.[1]).toMatchObject({ page: 2 });
+    });
+
+    it('asks again when the page is opened again', async () => {
+        const first = await openEntries();
+        first.unmount();
+        const before = vi.mocked(listLocaleEntries).mock.calls.length;
+
+        await openEntries();
+
+        expect(listLocaleEntries).toHaveBeenCalledTimes(before + 1);
+    });
+
+    it('asks again when the tab is come back to, keeping the text being typed', async () => {
+        vi.mocked(listLocaleEntries).mockImplementation(() => pageOf(1));
+        const wrapper = await openEntries();
+        await typeWithoutLeaving(wrapper, 0, 'Scritto a meta');
+        const before = vi.mocked(listLocaleEntries).mock.calls.length;
+
+        // The running app mounts the client (`VueQueryPlugin`), which is what hears the focus.
+        queryClient.mount();
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+        await flushPromises();
+        focusManager.setFocused(undefined);
+        queryClient.unmount();
+
+        expect(listLocaleEntries).toHaveBeenCalledTimes(before + 1);
+        expect(shown(wrapper, 0)).toBe('Scritto a meta');
+    });
 });

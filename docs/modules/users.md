@@ -82,7 +82,8 @@ the full record has landed, so a verified account never flashes it), the languag
 account scheduled for deletion, the date two-factor was switched on, the terms version and date accepted, and
 the statistics consent as an answer with its date (a refusal is dated too). A tile appears only when its value
 exists. Phone and website stay in the edit form, and an email change waiting for confirmation is never sent to
-staff.
+staff. On this page and on Edit, the status of a deleted account reads "Deleted", or "Deleted · Disabled" when
+the account is disabled too.
 
 Beside the History button, "Personal tokens" opens [`personal-tokens`](./personal-tokens.md)' staff list filtered on
 the account (`?owner=<id>`), for a viewer who holds `readAll:PersonalToken`. It reaches the route by name, so the

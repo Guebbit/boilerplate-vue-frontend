@@ -8,6 +8,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router';
 import LocalesList from '../views/LocalesList.vue';
+import LanguageFormDialog from '../components/LanguageFormDialog.vue';
 import { useLocalesStore } from '../store.ts';
 import { useDialogStore } from '@/ui/dialog.ts';
 import { i18n, loadLocale } from '@/i18n';
@@ -17,6 +18,7 @@ import vuetify from '@/ui/vuetify';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import type { LanguageActions, Language } from '@types';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
+import { emitOn } from '../../../../tests/support/unit/mounted-vm.ts';
 
 wireModulesIntoCore();
 
@@ -312,5 +314,76 @@ describe('a failed load', () => {
         await flushPromises();
 
         expect(wrapper.find('[data-test=locales-load-failed]').exists()).toBe(false);
+    });
+});
+
+describe('a write nobody answered reads the languages again', () => {
+    const off = language('es', false, { activate: true, delete: true });
+
+    beforeEach(() => document.body.replaceChildren());
+
+    /** The board over one switched-off language; the next read of the languages holds `rows`. */
+    const mountBefore = async (rows: Language[]) => {
+        const mounted = await mountBoard([off]);
+        vi.mocked(mounted.store.fetchLanguages)
+            .mockClear()
+            .mockImplementation(() => {
+                mounted.store.capabilities = rows;
+                return Promise.resolve(undefined);
+            });
+        return mounted;
+    };
+
+    it.each([0, 502, 504])('offers Deactivate after an Activate lost to a %i', async (status) => {
+        const { wrapper, store } = await mountBefore([language('es', true, { deactivate: true })]);
+        vi.spyOn(store, 'activateLanguage').mockRejectedValue(aProblem(status, []));
+
+        await control(wrapper, 'es', 'row-activate').trigger('click');
+        await flushPromises();
+
+        expect(control(wrapper, 'es', 'row-deactivate').exists()).toBe(true);
+    });
+
+    it('drops the row after a lost Delete', async () => {
+        const { wrapper, store } = await mountBefore([]);
+        vi.spyOn(store, 'removeLanguage').mockRejectedValue(aProblem(0, []));
+        vi.spyOn(useDialogStore(), 'confirm').mockResolvedValue(true);
+
+        await control(wrapper, 'es', 'row-delete').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.find('[data-language=es]').exists()).toBe(false);
+    });
+
+    it('lists the new language after a lost create, the dialog still open on its error', async () => {
+        const { wrapper, store } = await mountBefore([off, language('fr', false, {})]);
+        vi.spyOn(store, 'createLanguage').mockRejectedValue(aProblem(0, []));
+
+        await wrapper.get('[data-test=language-create]').trigger('click');
+        await flushPromises();
+        emitOn(wrapper.findComponent(LanguageFormDialog), 'save', {
+            tag: 'fr',
+            name: 'French',
+            nativeName: 'Français',
+            direction: 'ltr',
+            active: false
+        });
+        await flushPromises();
+
+        expect(wrapper.find('[data-language=fr]').exists()).toBe(true);
+        expect(wrapper.findComponent(LanguageFormDialog).props('modelValue')).toBe(true);
+        expect(inDialog('language-form-error')).not.toBeNull();
+    });
+
+    it('reads nothing after a refusal the server answered', async () => {
+        const { wrapper, store } = await mountBefore([]);
+        vi.spyOn(store, 'activateLanguage').mockRejectedValue(
+            aProblem(409, [{ code: 'CONFLICT', message: 'Conflict' }])
+        );
+
+        await control(wrapper, 'es', 'row-activate').trigger('click');
+        await flushPromises();
+
+        expect(store.fetchLanguages).not.toHaveBeenCalled();
     });
 });

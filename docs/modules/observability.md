@@ -66,7 +66,8 @@ rather than in the generated types, which only describe what the API actually re
 A row's target links to the record's staff page when a module declared one: each module lists the
 route of the records it owns in `auditTargets` on its manifest, keyed by the row's `targetType`
 (`users` declares `user`, `notes` declares `note`). A type nobody declares shows as plain text, and
-this module names none of them. The audit flags work the same way: a module that raises one lists it
+this module names none of them. A History link's `target` becomes the filter's `audit-target` when
+`/audit` opens, so the page names the record the filter is on. The audit flags work the same way: a module that raises one lists it
 in `auditFlags` on its manifest (for example `orders`, on a tier that has it, declares `ownOrder`), and the tenant trail's flag filter and
 row badges read that list, labelled by the module's own `audit-flag.<flag>` entry. A build whose
 modules declare none has no flag filter. The overview's totals work the same way: the backend answers

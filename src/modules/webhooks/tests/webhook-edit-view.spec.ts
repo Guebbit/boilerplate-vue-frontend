@@ -11,7 +11,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
 import { computed, ref } from 'vue';
-import { getWebhookSubscription, updateWebhookSubscription } from '@api';
+import { getWebhookSubscription, listWebhookEvents, updateWebhookSubscription } from '@api';
 import { queryClient } from '@/infrastructure/query-client.ts';
 import WebhookEdit from '../views/WebhookEdit.vue';
 import { useWebhooksStore } from '../store';
@@ -24,7 +24,10 @@ import type { WebhookSubscription } from '@types';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 import { asStub } from '../../../../tests/support/stub.ts';
 
-import { contractRequest } from '../../../../tests/support/unit/orval-fixture-schema.ts';
+import {
+    contractRequest,
+    contractResponse
+} from '../../../../tests/support/unit/orval-fixture-schema.ts';
 import * as schemas from '@api/schemas';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
@@ -35,6 +38,7 @@ wireModulesIntoCore();
 vi.mock('@api', async (importOriginal) => ({
     ...(await importOriginal<Record<string, unknown>>()),
     getWebhookSubscription: vi.fn(),
+    listWebhookEvents: vi.fn(),
     updateWebhookSubscription: vi.fn()
 }));
 
@@ -419,6 +423,58 @@ describe('WebhookEdit, a save refused after the page was left', () => {
             })
             .then(() => {
                 expect(useNotificationsStore().history).toHaveLength(1);
+            });
+    });
+});
+
+/**
+ * The real multi-select, which the stub cannot stand in for: it asks `item-props` about every
+ * chosen value, and `*` is never one of the catalogue's options.
+ */
+describe('WebhookEdit, a subscription stored as `*`', () => {
+    it('lets an event be picked from the menu, and saves', () => {
+        vi.mocked(listWebhookEvents).mockResolvedValue(
+            asStub<Awaited<ReturnType<typeof listWebhookEvents>>>(
+                contractResponse(schemas.ListWebhookEventsResponse, {
+                    items: [{ name: 'note.published', actions: { subscribe: true } }]
+                })
+            )
+        );
+        const stored: WebhookSubscription = { ...SUBSCRIPTION, eventTypes: ['*'] };
+        const store = useWebhooksStore();
+        store.addSubscriptionRecord({ ...stored });
+        vi.spyOn(store, 'watchSubscription').mockReturnValue(
+            asStub<ReturnType<typeof store.watchSubscription>>({
+                data: computed(() => store.getSubscription(stored.id)),
+                error: ref(),
+                refetch: vi.fn()
+            })
+        );
+        const update = vi.spyOn(store, 'updateSubscription').mockResolvedValue(stored);
+        const wrapper = mount(WebhookEdit, {
+            props: { id: stored.id },
+            attachTo: document.body,
+            global: { plugins: [router, vuetify, i18n] }
+        });
+
+        return flushPromises()
+            .then(() =>
+                wrapper.get('[data-test=webhook-event-types] .v-field').trigger('mousedown')
+            )
+            .then(flushPromises)
+            .then(() => {
+                [...document.body.querySelectorAll<HTMLElement>('.v-list-item')]
+                    .find((option) => option.textContent.includes('note.published'))
+                    ?.click();
+                return flushPromises();
+            })
+            .then(() => wrapper.get('form').trigger('submit'))
+            .then(flushPromises)
+            .then(() => {
+                expect(update.mock.lastCall?.[1]).toMatchObject({
+                    eventTypes: ['*', 'note.published']
+                });
+                wrapper.unmount();
             });
     });
 });

@@ -76,6 +76,15 @@ describe('AT5 · Users list filters', () => {
                             submitSearch();
                             listedIds().should('deep.equal', []);
                         });
+
+                        cy.step('a colleague deactivates the person on screen; Search shows it');
+                        resetSearch();
+                        cy.get('[data-test=filter-email] input').type(email);
+                        submitSearch();
+                        cy.get('[data-test=list-row]').should('contain.text', 'Enabled');
+                        cy.apiAs('admin', 'POST', `/users/${customerId}/deactivate`);
+                        submitSearch();
+                        cy.get('[data-test=list-row]').should('contain.text', 'Disabled');
                     });
                 }
             );

@@ -93,6 +93,21 @@ describe('UserCreate', () => {
         );
     });
 
+    it('says the username is too short on an untouched form, and sends nothing', () => {
+        const { wrapper, create } = mountPage();
+
+        return wrapper
+            .get('form')
+            .trigger('submit')
+            .then(flushPromises)
+            .then(() => {
+                expect(wrapper.get('[data-test=user-username] .v-messages').text()).toBe(
+                    'Username must be at least 3 characters long'
+                );
+                expect(create).not.toHaveBeenCalled();
+            });
+    });
+
     it('sends active: false once the switch is turned off', () => {
         const { wrapper, create } = mountPage();
         create.mockResolvedValue(aUser({ id: 'u-new', email: 'ada@example.com' }));

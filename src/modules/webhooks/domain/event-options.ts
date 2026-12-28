@@ -10,10 +10,13 @@ import type { WebhookEventCatalogEntry } from '@types';
  * Vuetify `item-props` for the events multiselect: an event the caller may not read is shown but
  * cannot be picked, as GitHub does for a permission an App lacks.
  *
- * @param entry - one catalogue entry
+ * @param entry - one catalogue entry, or the bare name of a chosen value that is not among the
+ *  options (`*`, and any value before the catalogue lands): Vuetify asks about those too
  */
-export const eventOptionProps = (entry: WebhookEventCatalogEntry): { disabled: boolean } => ({
-    disabled: !entry.actions.subscribe
+export const eventOptionProps = (
+    entry: WebhookEventCatalogEntry | string
+): { disabled: boolean } => ({
+    disabled: typeof entry !== 'string' && !entry.actions.subscribe
 });
 
 /**

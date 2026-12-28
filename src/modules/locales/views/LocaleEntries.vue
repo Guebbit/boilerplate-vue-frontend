@@ -244,6 +244,8 @@ filters.value.tag = tag.value;
  * after a success): with no rows to show, the page says so instead of "no entries yet".
  */
 const { search, error: searchError } = localesStore.watchSearchEntries({
+    // Staff act on these rows: a cached answer is never reused.
+    staleTime: 0,
     onError: (error) => notifyErrorMessages(addMessage, error)
 });
 

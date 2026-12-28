@@ -145,6 +145,12 @@ describe('Users', () => {
                 cy.get('[data-test=row-deleted]').should('exist');
             });
 
+            // The person's own page says so too.
+            cy.contains('[data-test=list-row]', username).within(() => {
+                cy.get('[data-test=row-view]').click();
+            });
+            cy.contains('#user-target .v-chip', 'Deleted').should('exist');
+
             // The default filter excludes deleted rows.
             searchUser(username, 'Not deleted');
             cy.contains('[data-test=list-row]', username).should('not.exist');

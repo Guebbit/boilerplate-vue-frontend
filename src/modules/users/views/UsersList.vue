@@ -196,6 +196,8 @@ const { sync: syncUrl } = useListUrlState({
  */
 const { search, error: searchError } = watchSearchUsers({
     partial: true,
+    // Staff act on these rows: a cached answer is never reused.
+    staleTime: 0,
     onError: (error) => notifyErrorMessages(addMessage, error)
 });
 

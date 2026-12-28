@@ -39,10 +39,17 @@ export const useUserSummary = (
      */
     const userRole = computed(() => formatText(user.value?.role));
 
-    /** Status chip: localized enabled/disabled, or the empty-value glyph while unknown. */
-    const userStatus = computed(() =>
-        formatFlag(user.value?.active, t('generic.enabled'), t('generic.disabled'))
-    );
+    /**
+     * Status chip: localized enabled/disabled, or the empty-value glyph while unknown. A deleted
+     * account says "deleted" instead of "enabled": `active` alone does not tell the two apart.
+     */
+    const userStatus = computed(() => {
+        if (!user.value?.deletedAt)
+            return formatFlag(user.value?.active, t('generic.enabled'), t('generic.disabled'));
+        if (user.value.active) return t('generic.deleted');
+        // eslint-disable-next-line no-restricted-syntax -- two status labels side by side, not a sentence
+        return `${t('generic.deleted')} · ${t('generic.disabled')}`;
+    });
 
     return { heroTitle, heroDescription, userRole, userStatus };
 };

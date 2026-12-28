@@ -38,6 +38,7 @@ import { queryClient } from '@/infrastructure/query-client.ts';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 import FormImageUpload from '@/ui/molecules/FormImageUpload.vue';
+import CardMaterialStat from '@/ui/organisms/CardMaterialStat.vue';
 
 wireModulesIntoCore();
 
@@ -812,6 +813,34 @@ describe('UserEdit — activating and deactivating', () => {
             .then(flushPromises)
             .then(() => {
                 expect(postsTo('/users/u1/deactivate')).toHaveLength(0);
+            });
+    });
+
+    it('says a deleted account is deleted, and then disabled too once deactivated', () => {
+        const deleted = aUser({ ...LOADED_USER, deletedAt: '2026-10-01T00:00:00.000Z' });
+        loadedUser = deleted;
+        const wrapper = mountPage();
+        const status = (): unknown =>
+            wrapper
+                .findAllComponents(CardMaterialStat)
+                .find(
+                    (tile) => tile.props('title') === i18n.global.t('user-target-page.label-active')
+                )
+                ?.props('value');
+
+        return flushPromises()
+            .then(() => {
+                expect(status()).toBe('Deleted');
+                return wrapper.get('[data-test=user-edit-deactivate]').trigger('click');
+            })
+            .then(flushPromises)
+            .then(() => {
+                loadedUser = aUser({ ...deleted, active: false });
+                emitOn(wrapper.findComponent(UserAccessDialog), 'confirm', { active: false });
+            })
+            .then(flushPromises)
+            .then(() => {
+                expect(status()).toBe('Deleted · Disabled');
             });
     });
 

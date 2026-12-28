@@ -17,6 +17,10 @@ describe('eventOptionProps', () => {
     it('disables the options the caller may not subscribe to', () => {
         expect(CATALOGUE.map((entry) => eventOptionProps(entry).disabled)).toEqual([false, true]);
     });
+
+    it('answers a chosen value that is not among the options, which arrives as its name', () => {
+        expect(eventOptionProps('*')).toEqual({ disabled: false });
+    });
 });
 
 describe('isStreamLocked', () => {

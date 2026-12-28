@@ -3,9 +3,8 @@
  * Router guard that keeps the active i18n locale in sync with the `:locale` route param —
  * loading the bundled dictionary plus any remote overrides on first use of a locale, and
  * redirecting when the param is missing, unsupported, or a supported tag in another casing (the
- * canonical spelling is the one URL: `/pt-br/` goes to `/pt-BR/`). A cache that holds
- * server text is keyed on the active locale (`dependsOn` in the store), so a switch here needs no
- * cleanup step of its own.
+ * canonical spelling is the one URL: `/pt-br/` goes to `/pt-BR/`). A switch here runs no cleanup
+ * step: a screen whose server text must follow the language reads it again itself.
  */
 import {
     bundledLocales,

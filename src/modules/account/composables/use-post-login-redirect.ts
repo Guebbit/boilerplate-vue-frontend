@@ -43,8 +43,8 @@ export const usePostLoginRedirect = () => {
      * this build does not speak) changes nothing.
      *
      * ROUTING ONLY, deliberately: `localeChoice` is what loads the dictionary (bundle plus any
-     * edited overrides) and activates the language, off the `:locale` param this navigates to —
-     * see `AppLanguageSwitcher.vue`'s own docblock for why activating here first would be wrong.
+     * edited overrides) and activates the language, off the `:locale` param this navigates to.
+     * Activating it here first would load the bundle alone, and the guard would skip the overrides.
      *
      * @returns A promise resolving once navigation settles.
      */

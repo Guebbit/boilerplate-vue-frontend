@@ -9,12 +9,15 @@ import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router';
 import type { Ref } from 'vue';
 import LocalesDictionary from '../views/LocalesDictionary.vue';
+import LanguageFormDialog from '../components/LanguageFormDialog.vue';
 import { useLocalesStore } from '../store.ts';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
+import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
+import { emitOn } from '../../../../tests/support/unit/mounted-vm.ts';
 
 wireModulesIntoCore();
 
@@ -184,6 +187,46 @@ describe('LocalesDictionary leave guard', () => {
         await flushPromises();
 
         expect(guard.commit?.()).toBe(true);
+        wrapper.unmount();
+    });
+});
+
+describe('LocalesDictionary — "Add language" nobody answered', () => {
+    it('shows the new column, and keeps a word typed in another', async () => {
+        const { mounted } = openBoard();
+        const wrapper = await mounted;
+        const store = useLocalesStore();
+        await wrapper.get('[data-test=dictionary-cell] input').setValue('Salve');
+        vi.spyOn(store, 'createLanguage').mockRejectedValue(aProblem(0, []));
+        // It was done all the same: the next read lists French.
+        vi.mocked(store.fetchLanguages).mockImplementation(() => {
+            store.capabilities = [
+                ...store.capabilities,
+                {
+                    ...store.capabilities[0],
+                    tag: 'fr',
+                    baseLanguage: 'fr',
+                    name: 'French',
+                    nativeName: 'Français',
+                    entryCount: 0
+                }
+            ];
+            return Promise.resolve(undefined);
+        });
+
+        emitOn(wrapper.findComponent(LanguageFormDialog), 'save', {
+            tag: 'fr',
+            name: 'French',
+            nativeName: 'Français',
+            direction: 'ltr',
+            active: false
+        });
+        await flushPromises();
+
+        expect(wrapper.get('thead').text()).toContain('Français (fr)');
+        expect(
+            wrapper.get<HTMLInputElement>('[data-test=dictionary-cell] input').element.value
+        ).toBe('Salve');
         wrapper.unmount();
     });
 });

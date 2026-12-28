@@ -38,6 +38,7 @@ import { useLocalesStore } from '../store.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { useLeaveGuard } from '@/ui/composables/use-leave-guard.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
+import { absentIs, isAnswered } from '@/infrastructure/utils/errors.ts';
 import LanguageFormDialog from '../components/LanguageFormDialog.vue';
 import DataTable from '@/ui/organisms/DataTable.vue';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
@@ -410,6 +411,11 @@ const handleCreateLanguage = (fields: {
             return loadLanguage(fields.tag);
         })
         .catch((error: unknown) => {
+            // Nobody answered (no response, or a proxy's 502 or 504): the language may exist. The
+            // whole board is read, or its new column would show every word as missing.
+            if (!isAnswered(error) || absentIs(error, 502, 504))
+                // eslint-disable-next-line @typescript-eslint/no-floating-promises -- loadBoard toasts its own failure
+                void loadBoard();
             // A duplicate tag names its field; anything else blocks the dialog.
             if (languageDialog.value)
                 languageDialog.value.applyServerErrors(error, {

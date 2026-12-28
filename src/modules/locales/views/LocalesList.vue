@@ -34,6 +34,7 @@ import { useDialogStore } from '@/ui/dialog.ts';
 import { singleFlight } from '@/infrastructure/utils/single-flight.ts';
 import { useTouchFriendlySize } from '@/ui/composables/use-touch-friendly-size.ts';
 import { useAmbientError } from '@/infrastructure/utils/use-ambient-error.ts';
+import { absentIs, isAnswered } from '@/infrastructure/utils/errors.ts';
 
 /**
  * The languages board: every language the deployment offers, from both tiers, each stating what
@@ -183,6 +184,18 @@ const {
 );
 
 /**
+ * Reads the languages again after a write nobody answered (no response, or a proxy's 502 or 504):
+ * it may have been done, and these rows are a plain store list that nothing else reads again. Not
+ * awaited, so no button is held longer.
+ *
+ * @param error - The write's rejection.
+ */
+const rereadIfUnanswered = (error: unknown) => {
+    if (!isAnswered(error) || absentIs(error, 502, 504))
+        localesStore.fetchLanguages().catch(onAmbientError);
+};
+
+/**
  * Whether the dialog's own save is in flight; reading the language to edit is not.
  */
 const savingLanguage = ref(false);
@@ -228,6 +241,7 @@ const handleSave = (fields: {
                 conflict.value = true;
                 return;
             }
+            rereadIfUnanswered(error);
             // A duplicate tag names its field; anything else blocks the dialog.
             if (languageDialog.value)
                 languageDialog.value.applyServerErrors(error, {
@@ -277,7 +291,10 @@ const handleSwitch = singleFlight((language: Language, active: boolean) => {
                 )
             )
         )
-        .catch((error: unknown) => reportDeleteError(error));
+        .catch((error: unknown) => {
+            rereadIfUnanswered(error);
+            reportDeleteError(error);
+        });
 });
 
 /**
@@ -310,7 +327,10 @@ const handleDelete = singleFlight((language: Language) => {
             return localesStore
                 .removeLanguage(language.tag)
                 .then(() => addMessage(t('locales-list-page.success-delete')))
-                .catch((error: unknown) => reportDeleteError(error));
+                .catch((error: unknown) => {
+                    rereadIfUnanswered(error);
+                    reportDeleteError(error);
+                });
         });
 });
 

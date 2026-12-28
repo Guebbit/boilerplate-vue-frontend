@@ -11,7 +11,7 @@ import type { AxiosRequestConfig } from 'axios';
 import { queryClient } from '@/infrastructure/query-client.ts';
 import { sendKeyed, useIdempotencyKey } from '@/infrastructure/http/idempotency.ts';
 import { sortTokensOf } from '@/infrastructure/utils/sort.ts';
-import { absentIs, rethrowUnlessAbsent } from '@/infrastructure/utils/errors.ts';
+import { orAlreadyGone } from '@/infrastructure/utils/already-done.ts';
 import {
     listNotes,
     getNoteById,
@@ -117,17 +117,9 @@ export const useNoteStore = defineStore('note', () => {
             // A 404 is a note already gone (a press the browser sent twice), unless it can still
             // be read: the API answers 404 to a caller who may not delete it, too.
             remove: (id) =>
-                deleteNoteById(id).catch((error: unknown) => {
-                    rethrowUnlessAbsent(error, 404);
-                    return getNoteById(id).then(
-                        () => {
-                            throw error;
-                        },
-                        (readError: unknown) => {
-                            if (!absentIs(readError, 404)) throw error;
-                        }
-                    );
-                })
+                deleteNoteById(id).catch((error: unknown) =>
+                    orAlreadyGone(error, () => getNoteById(id))
+                )
         },
         { resourceKey: 'note', queryClient }
     );

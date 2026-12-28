@@ -24,7 +24,7 @@ const usersEmailSchema = z
  * Validation schema for a username, enforcing the minimum length declared by the API contract.
  */
 const usersUsernameSchema = z
-    .string()
+    .string({ error: () => translate('users-form.username-min') })
     .min(signupBodyUsernameMin, { error: () => translate('users-form.username-min') })
     .max(createUserBodyUsernameMax, { error: () => translate('users-form.username-too-long') });
 

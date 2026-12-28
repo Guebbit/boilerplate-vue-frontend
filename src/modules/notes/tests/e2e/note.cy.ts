@@ -466,6 +466,20 @@ describe('Note', () => {
             cy.get('[data-test=list-row]').first().should('contain.text', 'Alpha');
         });
 
+        it('reads the list again when the language changes', () => {
+            cy.loginAs('admin');
+            cy.intercept({ method: 'GET', url: '**/notes?*' }).as('list');
+            cy.visit('/en/notes');
+            cy.wait('@list');
+
+            cy.get('[data-test=language-switcher]').first().click();
+            cy.get('[data-test=language-option-it]').click();
+
+            cy.location('pathname').should('eq', '/it/notes');
+            // The second read, and it asks in the new language.
+            cy.wait('@list').its('request.headers.accept-language').should('match', /^it/);
+        });
+
         it('opens the translations screen for an editor, and the history for who may read it', () => {
             editorNote(`e2e-links-${unique()}`).then((id) => {
                 cy.loginAs('editor');

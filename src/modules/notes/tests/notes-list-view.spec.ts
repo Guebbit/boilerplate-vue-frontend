@@ -170,3 +170,77 @@ describe('NotesList, a first load that failed', () => {
         expect(wrapper.text()).not.toContain('No results');
     });
 });
+
+describe('NotesList, asking the server every time', () => {
+    it('asks again for a Search that changed nothing', async () => {
+        const wrapper = await mountList();
+        await searchForZebra(wrapper);
+        const before = vi.mocked(listNotes).mock.calls.length;
+
+        await wrapper.get('form').trigger('submit');
+        await flushPromises();
+
+        expect(listNotes).toHaveBeenCalledTimes(before + 1);
+    });
+
+    it('asks again for a page already seen', async () => {
+        vi.mocked(listNotes).mockResolvedValue(
+            asStub<Awaited<ReturnType<typeof listNotes>>>(
+                contractResponse(schemas.ListNotesResponse, {
+                    items: [],
+                    meta: { page: 1, pageSize: 10, totalItems: 20, totalPages: 2 }
+                })
+            )
+        );
+        const wrapper = await mountList();
+        const toPageTwo = () =>
+            wrapper
+                .findAll('[data-test=pagination] button')
+                .find((button) => button.text() === '2')
+                ?.trigger('click')
+                .then(() => flushPromises());
+        await toPageTwo();
+        await wrapper.get('form').trigger('submit');
+        await flushPromises();
+        const before = vi.mocked(listNotes).mock.calls.length;
+
+        await toPageTwo();
+
+        expect(listNotes).toHaveBeenCalledTimes(before + 1);
+        expect(listNotes).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
+    });
+
+    it('asks again when the page is opened again', async () => {
+        const first = await mountList();
+        first.unmount();
+        const before = vi.mocked(listNotes).mock.calls.length;
+
+        await mountList();
+
+        expect(listNotes).toHaveBeenCalledTimes(before + 1);
+    });
+});
+
+describe('NotesList, a language switch', () => {
+    it('asks for the list again', async () => {
+        await mountList();
+        const before = vi.mocked(listNotes).mock.calls.length;
+
+        await loadLocale('it');
+        await flushPromises();
+
+        expect(listNotes).toHaveBeenCalledTimes(before + 1);
+    });
+
+    it('does not send a word typed and not searched', async () => {
+        const wrapper = await mountList();
+        await wrapper.get('[data-test=filter-text] input').setValue('zebra');
+        const before = vi.mocked(listNotes).mock.calls.length;
+
+        await loadLocale('it');
+        await flushPromises();
+
+        expect(listNotes).toHaveBeenCalledTimes(before + 1);
+        expect(vi.mocked(listNotes).mock.lastCall?.[0]?.text).toBeUndefined();
+    });
+});

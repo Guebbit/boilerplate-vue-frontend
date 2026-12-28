@@ -156,6 +156,27 @@ describe('AT5 · Audit page filters (action, actor, outcome, API key, since, unt
         });
     });
 
+    it('a history opened from a person’s page stops naming them after reset', () => {
+        cy.loginAs('admin');
+        cy.accountOf('user').then(({ email }) => {
+            cy.apiAs<{ items: UserLike[] }>('admin', 'POST', '/users/search', { email }).then(
+                (found) => {
+                    const userId = String(found?.items[0]?.id);
+                    cy.trackNetwork();
+                    cy.visit(`/en/users/${userId}`);
+                    cy.get('[data-test=user-history]').click();
+                    cy.contains('h1', `History of ${userId}`).should('exist');
+                    cy.location('search').should('eq', `?audit-target=${userId}`);
+
+                    cy.get('[data-test=search-reset]').click();
+                    cy.settleNetwork();
+                    cy.contains('h1', 'Audit trail').should('exist');
+                    cy.location('search').should('eq', '');
+                }
+            );
+        });
+    });
+
     it('a whole key, typed, pasted or linked, leaves only its public name in the address', () => {
         cy.loginAs('admin');
         cy.trackNetwork();

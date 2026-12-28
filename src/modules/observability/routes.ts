@@ -30,7 +30,7 @@ export default [
             can: ['read', 'AuditLog'],
             title: 'audit-log-page.page-title',
             /**
-             * The rendered title carries a scoped record's own id when `?target=` is set — richer
+             * The rendered title carries a scoped record's own id when the address names one — richer
              * than the static key above, which `document.title` still uses. AuditLog.vue renders
              * its own `PageHeader` for it.
              */

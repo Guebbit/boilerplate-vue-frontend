@@ -12,6 +12,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
 import UserTarget from '../views/UserTarget.vue';
 import UserAccessDialog from '../components/UserAccessDialog.vue';
+import CardMaterialStat from '@/ui/organisms/CardMaterialStat.vue';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { collectModuleRoutes } from '@/kernel/registry';
@@ -464,5 +465,26 @@ describe('User (detail page) — an access change refused after the page was lef
                     "The user's access could not be changed."
                 ]);
             });
+    });
+});
+
+/** What the "Active" tile reads. */
+const statusOf = (wrapper: ReturnType<typeof mountPage>): unknown =>
+    wrapper
+        .findAllComponents(CardMaterialStat)
+        .find((tile) => tile.props('title') === i18n.global.t('user-target-page.label-active'))
+        ?.props('value');
+
+describe('User (detail page) — a deleted account', () => {
+    it.each([
+        { active: true, label: 'Deleted' },
+        { active: false, label: 'Deleted · Disabled' }
+    ])('says so, with active $active', ({ active, label }) => {
+        queueGetResponses(aUser({ id: 'u1', active, deletedAt: '2026-10-01T00:00:00.000Z' }));
+        const wrapper = mountPage();
+
+        return flushPromises().then(() => {
+            expect(statusOf(wrapper)).toBe(label);
+        });
     });
 });

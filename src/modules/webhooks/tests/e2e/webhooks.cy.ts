@@ -114,6 +114,20 @@ describe('Webhook subscriptions', () => {
                     );
                 });
         });
+
+        it('opens a subscription to every event, and lets one be picked', () => {
+            sinkEndpoint(uniquePath())
+                .then((url) => cy.createWebhookSubscription({ url, eventTypes: ['*'] }))
+                .then((subscription) => {
+                    cy.visit(`/en/webhooks/subscriptions/${subscription.id}/edit`);
+                    cy.get('[data-test=webhook-description] input').should('not.be.disabled');
+                    cy.pickOption('[data-test=webhook-event-types]', 'note.published');
+                    cy.get('[data-test=webhook-event-types]').should(
+                        'contain.text',
+                        'note.published'
+                    );
+                });
+        });
     });
 
     describe('Delivery log', () => {

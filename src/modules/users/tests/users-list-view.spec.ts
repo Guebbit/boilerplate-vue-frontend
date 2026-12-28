@@ -368,3 +368,64 @@ describe('UsersList — the rows of the last search under a new one that fails',
         expect(wrapper.get('table').text()).toContain('ada@example.com');
     });
 });
+
+/** Presses Search and waits for what it asks. */
+const submit = (wrapper: Awaited<ReturnType<typeof mountWithRows>>) =>
+    wrapper
+        .get('form')
+        .trigger('submit')
+        .then(() => flushPromises());
+
+describe('UsersList — asking the server every time', () => {
+    beforeEach(() => {
+        queryClient.clear();
+    });
+
+    it('asks again for a Search that changed nothing', async () => {
+        const wrapper = await mountWithRows();
+        await wrapper.get('[data-test=filter-text] input').setValue('zebra');
+        await submit(wrapper);
+        const before = vi.mocked(searchUsers).mock.calls.length;
+
+        await submit(wrapper);
+
+        expect(searchUsers).toHaveBeenCalledTimes(before + 1);
+    });
+
+    it('asks again for a page already seen', async () => {
+        const wrapper = await mountWithRows();
+        vi.mocked(searchUsers).mockResolvedValue(
+            asStub<Awaited<ReturnType<typeof searchUsers>>>(
+                contractResponse(schemas.SearchUsersResponse, {
+                    items: [aUser()],
+                    meta: { page: 1, pageSize: 10, totalItems: 20, totalPages: 2 }
+                })
+            )
+        );
+        await submit(wrapper);
+        const toPageTwo = () =>
+            wrapper
+                .findAll('[data-test=pagination] button')
+                .find((button) => button.text() === '2')
+                ?.trigger('click')
+                .then(() => flushPromises());
+        await toPageTwo();
+        await submit(wrapper);
+        const before = vi.mocked(searchUsers).mock.calls.length;
+
+        await toPageTwo();
+
+        expect(searchUsers).toHaveBeenCalledTimes(before + 1);
+        expect(searchUsers).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
+    });
+
+    it('asks again when the page is opened again', async () => {
+        const first = await mountWithRows();
+        first.unmount();
+        const before = vi.mocked(searchUsers).mock.calls.length;
+
+        await mountWithRows();
+
+        expect(searchUsers).toHaveBeenCalledTimes(before + 1);
+    });
+});
