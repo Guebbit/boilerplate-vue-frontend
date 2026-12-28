@@ -9,7 +9,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import Login from '../views/Login.vue';
-import { useAccountAuthStore } from '../stores/auth.ts';
+import { useAccountAuthStore, type LoginOutcome } from '../stores/auth.ts';
+import { useAccountTwoFactorStore } from '../stores/two-factor.ts';
+import { useAccountDeletionRestoreStore } from '../stores/deletion-restore.ts';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
@@ -22,7 +24,7 @@ const { push } = vi.hoisted(() => ({ push: vi.fn(() => Promise.resolve()) }));
 
 vi.mock('vue-router', () => ({
     RouterLink: { template: '<a><slot /></a>' },
-    useRoute: () => ({ fullPath: '/', params: {}, query: {} }),
+    useRoute: () => ({ fullPath: '/', params: {}, query: {}, meta: {} }),
     useRouter: () => ({ push, replace: vi.fn() })
 }));
 
@@ -78,5 +80,49 @@ describe('Login, after the rate budget ran out', () => {
         expect(push).toHaveBeenCalledOnce();
         expect(wrapper.find('[data-test=login-error]').exists()).toBe(false);
         wrapper.unmount();
+    });
+});
+
+describe('Login, left while the answer travels', () => {
+    it.each<[string, LoginOutcome]>([
+        ['a session', { kind: 'session' }],
+        [
+            'a second step',
+            {
+                kind: 'mfa',
+                challenge: 'claim-check-token',
+                expiresAt: new Date(Date.now() + 300_000).toISOString(),
+                methods: [{ method: 'email', delivers: true }],
+                defaultMethod: 'email'
+            }
+        ],
+        [
+            'an offer to keep the account',
+            {
+                kind: 'deletion-pending',
+                challenge: 'claim-check-token',
+                expiresAt: new Date(Date.now() + 300_000).toISOString(),
+                purgeAt: new Date(Date.now() + 86_400_000).toISOString()
+            }
+        ]
+    ])('moves nobody and opens nothing when %s comes back', async (_name, outcome) => {
+        const held = Promise.withResolvers<LoginOutcome>();
+        vi.spyOn(useAccountAuthStore(), 'login').mockReturnValueOnce(held.promise);
+        const wrapper = mount(Login, {
+            attachTo: document.body,
+            global: { plugins: [vuetify, i18n] }
+        });
+        await wrapper.get('input[type=email]').setValue('ada@example.com');
+        await wrapper.get('input[type=password]').setValue('Str0ng!Passw0rd');
+        await wrapper.get('button[type=submit]').trigger('click');
+        await flushPromises();
+
+        wrapper.unmount();
+        held.resolve(outcome);
+        await flushPromises();
+
+        expect(push).not.toHaveBeenCalled();
+        expect(useAccountTwoFactorStore().challenge).toBeUndefined();
+        expect(useAccountDeletionRestoreStore().pending).toBeUndefined();
     });
 });

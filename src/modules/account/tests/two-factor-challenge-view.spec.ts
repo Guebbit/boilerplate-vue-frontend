@@ -11,6 +11,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import TwoFactorChallenge from '../views/TwoFactorChallenge.vue';
 import { useAccountTwoFactorStore } from '../stores/two-factor.ts';
+import { useAccountDeletionRestoreStore } from '../stores/deletion-restore.ts';
 import { i18n, loadLocale } from '@/i18n';
 import { queryClient } from '@/infrastructure/query-client.ts';
 import vuetify from '@/ui/vuetify';
@@ -28,14 +29,16 @@ vi.mock('vue-router', () => ({
     useRouter: () => ({ push, replace: vi.fn() })
 }));
 
-/** The login call, held open so a case can press the button again while it is in flight. */
-const { loginTwoFactor } = vi.hoisted(() => ({
-    loginTwoFactor: vi.fn(() => new Promise(() => undefined))
+/** The login and send calls, held open so a case can press the button again while one is in flight. */
+const { loginTwoFactor, sendTwoFactorCode } = vi.hoisted(() => ({
+    loginTwoFactor: vi.fn(() => new Promise(() => undefined)),
+    sendTwoFactorCode: vi.fn(() => new Promise(() => undefined))
 }));
 
 vi.mock('@api', async (importOriginal) => ({
     ...(await importOriginal<Record<string, unknown>>()),
-    loginTwoFactor
+    loginTwoFactor,
+    sendTwoFactorCode
 }));
 
 /** A login-time MFA challenge, its `expiresAt` the one thing each case below controls. */
@@ -355,5 +358,73 @@ describe('TwoFactorChallenge — while the code is being checked', () => {
                 expect(push).not.toHaveBeenCalled();
             })
             .finally(() => wrapper.unmount());
+    });
+});
+
+describe('TwoFactorChallenge — left while the code is being checked', () => {
+    it('moves nobody to the offer to keep the account, and drops it', () => {
+        const store = useAccountTwoFactorStore();
+        const offer = useAccountDeletionRestoreStore();
+        store.beginLoginChallenge(
+            challengeExpiring(new Date(Date.now() + 300_000).toISOString()),
+            false
+        );
+        const answer = Promise.withResolvers<'deletion-pending'>();
+        // The store opens the offer before it answers.
+        vi.spyOn(store, 'submitLoginCode').mockReturnValue(answer.promise);
+        push.mockClear();
+        const wrapper = mountChallenge();
+
+        return wrapper
+            .get('[data-test=two-factor-challenge-code] input')
+            .setValue('123456')
+            .then(() => wrapper.get('form').trigger('submit'))
+            .then(flushPromises)
+            .then(() => {
+                offer.begin(
+                    {
+                        kind: 'deletion-pending',
+                        challenge: 'claim-check-token',
+                        expiresAt: new Date(Date.now() + 300_000).toISOString(),
+                        purgeAt: new Date(Date.now() + 86_400_000).toISOString()
+                    },
+                    false
+                );
+                wrapper.unmount();
+                answer.resolve('deletion-pending');
+                return flushPromises();
+            })
+            .then(() => {
+                expect(push).not.toHaveBeenCalled();
+                expect(offer.pending).toBeUndefined();
+            });
+    });
+});
+
+describe('TwoFactorChallenge — while a code is being sent', () => {
+    it('sends one code however often the button is pressed', () => {
+        useAccountTwoFactorStore().beginLoginChallenge(
+            challengeExpiring(new Date(Date.now() + 300_000).toISOString()),
+            false
+        );
+        const wrapper = mountChallenge({ attachTo: document.body });
+        const press = () => wrapper.get('[data-test=two-factor-challenge-send]').trigger('click');
+        sendTwoFactorCode.mockClear();
+
+        return (
+            // The send button follows the method picked on mount.
+            flushPromises()
+                .then(press)
+                .then(flushPromises)
+                // A keyboard press on a loading button: the overlay stops the mouse only.
+                .then(press)
+                .then(flushPromises)
+                .then(() => expect(sendTwoFactorCode).toHaveBeenCalledTimes(1))
+                // Release the held call (clearing the cache cancels it) so it does not outlive the case.
+                .finally(() => {
+                    queryClient.clear();
+                    return flushPromises().then(() => wrapper.unmount());
+                })
+        );
     });
 });

@@ -139,4 +139,12 @@ describe('TwoFactorEnroll — the delivered code countdown', () => {
                 expect(ticking.text()).toContain('expires in');
                 expect(status.exists()).toBe(true);
             }));
+
+    it('says nothing aloud while the code has time left', () =>
+        flushPromises()
+            .then(() => mountEnroll())
+            .then((wrapper) => flushPromises().then(() => wrapper))
+            .then((wrapper) => {
+                expect(wrapper.get('[role=status]').text()).toBe('');
+            }));
 });

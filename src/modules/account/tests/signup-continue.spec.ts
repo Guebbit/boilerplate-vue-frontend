@@ -21,6 +21,8 @@ import { resetConfig } from '@/infrastructure/config.ts';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { setCookie } from '@guebbit/js-toolkit';
 import { BROWSER_STORAGE_NAME } from '@/infrastructure/browser-storage.ts';
+import { useSessionStore } from '@/infrastructure/session.ts';
+import { accountView } from '../../../../tests/support/unit/account-view.ts';
 
 wireModulesIntoCore();
 
@@ -67,12 +69,18 @@ const VALID_PASSWORD = 'Str0ng!Passw0rd';
  *
  * @returns A promise resolving once the signup flow has finished.
  */
-const signUp = () => {
-    const wrapper = mount(Signup, {
+const signUp = () => fillAndSubmit(mountSignup()).then(flushPromises);
+
+/** The page, with the real i18n and Vuetify. */
+const mountSignup = () =>
+    mount(Signup, {
         global: {
             plugins: [vuetify, i18n]
         }
     });
+
+/** Fills in a valid form and sends it. */
+const fillAndSubmit = (wrapper: ReturnType<typeof mountSignup>) => {
     const passwordFields = wrapper.findAll('input[type=password]');
     return wrapper
         .get('input[type=email]')
@@ -80,8 +88,30 @@ const signUp = () => {
         .then(() => passwordFields[0].setValue(VALID_PASSWORD))
         .then(() => passwordFields[1].setValue(VALID_PASSWORD))
         .then(() => wrapper.get('[data-test=signup-terms-accepted] input').setValue(true))
-        .then(() => wrapper.get('form').trigger('submit'))
-        .then(flushPromises);
+        .then(() => wrapper.get('form').trigger('submit'));
+};
+
+/** Sends the form, holds the answer, leaves the page, and lets the answer in. */
+const leaveDuringSignUp = () => {
+    const held = Promise.withResolvers<undefined>();
+    const transport = vi.mocked(orvalMutator);
+    const answer = transport.getMockImplementation()!;
+    // Only the sign-up is held: the page asks for the public config on its own.
+    transport.mockImplementation((config, options) => {
+        const sent = answer(config, options);
+        return (config as { url: string }).url === '/account/signup'
+            ? held.promise.then(() => sent)
+            : sent;
+    });
+    const wrapper = mountSignup();
+    return fillAndSubmit(wrapper)
+        .then(flushPromises)
+        .then(() => {
+            wrapper.unmount();
+            held.resolve(undefined);
+            return flushPromises();
+        })
+        .finally(() => transport.mockImplementation(answer));
 };
 
 beforeEach(() => {
@@ -144,6 +174,38 @@ describe('Signup — an answer that signed nobody in', () => {
                     query: { continue: '/en/products/p1' }
                 })
             );
+            expect(useNotificationsStore().messages.map(({ message }) => message)).toEqual([
+                'We have your sign-up. Sign in to go on.'
+            ]);
+        });
+    });
+});
+
+describe('Signup — left while the answer travels', () => {
+    it('moves nobody, and takes the new session up itself', () => {
+        responses['GET /account'] = accountView({
+            id: 'u1',
+            username: 'ada',
+            email: 'ada@example.com'
+        });
+        responses['POST /account/refresh'] = {
+            token: 'jwt-token',
+            abilities: accountView({}).abilities
+        };
+
+        return leaveDuringSignUp().then(() =>
+            vi.waitFor(() => {
+                expect(useSessionStore().viewer?.id).toBe('u1');
+                expect(pushSpy).not.toHaveBeenCalled();
+            })
+        );
+    });
+
+    it('says to sign in, and moves nobody there, when nobody was signed in', () => {
+        setCookie(BROWSER_STORAGE_NAME.isAuth, '', { days: -1, path: '/', secure: true });
+
+        return leaveDuringSignUp().then(() => {
+            expect(pushSpy).not.toHaveBeenCalled();
             expect(useNotificationsStore().messages.map(({ message }) => message)).toEqual([
                 'We have your sign-up. Sign in to go on.'
             ]);

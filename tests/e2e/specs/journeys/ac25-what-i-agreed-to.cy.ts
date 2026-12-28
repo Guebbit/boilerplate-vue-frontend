@@ -66,6 +66,12 @@ describe('AC25 · What I agreed to', () => {
         );
         // The refused field is where the keyboard is put.
         cy.focused().closest('[data-test=signup-terms-accepted]').should('exist');
+        // Reading the Terms must not cost the half-filled form.
+        cy.get('[data-test=signup-terms-accepted] a')
+            .should('have.length', 2)
+            .each(($link) => {
+                cy.wrap($link).should('have.attr', 'target', '_blank');
+            });
         cy.get('@signup.all').should('have.length', 0);
         cy.get('#home-page').should('not.exist');
 

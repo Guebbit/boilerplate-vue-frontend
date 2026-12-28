@@ -27,6 +27,7 @@ import { getCookie } from '@guebbit/js-toolkit';
 import { useNotificationsStore, useStructureFormValidation } from '@guebbit/vue-toolkit';
 import { useAxiosUploadProgress } from '@/ui/composables/use-axios-upload-progress.ts';
 import { useAccountAuthStore } from '../stores/auth.ts';
+import { useCredentialStore } from '../stores/credential.ts';
 import OAuthButtons from '../components/OAuthButtons.vue';
 import TermsAcceptanceCheckbox from '../components/TermsAcceptanceCheckbox.vue';
 import { usePostLoginRedirect } from '../composables/use-post-login-redirect.ts';
@@ -38,6 +39,7 @@ import { usersSchema, usersPasswordSchema } from '@/modules/users';
 import { signupPasswordConfirmSchema } from '../schemas.ts';
 import { usePasswordBreachCheck } from '../composables/use-password-breach-check.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
+import { usePageGone } from '@/infrastructure/utils/use-page-gone.ts';
 import { imageUploadSchema } from '@/infrastructure/utils/uploads.ts';
 import { useAntibotToken, withAntibotToken } from '@/infrastructure/http/antibot.ts';
 import { BROWSER_STORAGE_NAME } from '@/infrastructure/browser-storage.ts';
@@ -59,6 +61,11 @@ const { addMessage } = useNotificationsStore();
 const route = useRoute();
 
 const router = useRouter();
+
+/**
+ * Whether the person has left this page by the time the answer lands.
+ */
+const pageGone = usePageGone();
 
 /**
  * Where a fresh session lands — the same ending both login steps use, so a signup that now
@@ -201,6 +208,8 @@ const uploadPickedAvatar = () => {
  */
 const enter = () =>
     uploadPickedAvatar()
+        // Left: the jump's guard would have taken up the new session, and there may be no jump.
+        .then(() => (pageGone() ? useCredentialStore().restore() : undefined))
         .then(() => redirectAfterLogin())
         /**
          * `handleSubmit`'s callback must resolve `void`; `addMessage` now returns the new
@@ -215,6 +224,7 @@ const enter = () =>
  */
 const askToSignIn = () => {
     addMessage(t('signup-page.success-sign-in-to-go-on'));
+    if (pageGone()) return Promise.resolve();
     return router.push(routerLinkI18n({ name: 'Login', query: route.query })).then(() => undefined);
 };
 

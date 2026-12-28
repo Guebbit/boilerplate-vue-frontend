@@ -10,6 +10,7 @@ import { useAccountProfileStore } from '../stores/profile.ts';
 import { supportedLanguages } from '@/i18n';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { isSameOriginPath } from '@/infrastructure/utils/same-origin-path.ts';
+import { usePageGone } from '@/infrastructure/utils/use-page-gone.ts';
 
 /**
  * Builds the post-login redirect for the view calling it.
@@ -34,6 +35,11 @@ export const usePostLoginRedirect = () => {
     const { locale } = useI18n();
 
     /**
+     * Whether the view that asked is gone by the time the answer lands.
+     */
+    const pageGone = usePageGone();
+
+    /**
      * Navigates to the `?continue=` target when present, in the saved record's language
      * preference otherwise, or plain `Home` when neither applies.
      *
@@ -46,9 +52,14 @@ export const usePostLoginRedirect = () => {
      * edited overrides) and activates the language, off the `:locale` param this navigates to.
      * Activating it here first would load the bundle alone, and the guard would skip the overrides.
      *
-     * @returns A promise resolving once navigation settles.
+     * A visitor who left the page that asked stays where they are. The one exception is a page for
+     * guests only, where somebody signed in has no business: from there they are still moved.
+     *
+     * @returns A promise resolving once navigation settles, at once when nobody is moved.
      */
     const redirectAfterLogin = () => {
+        if (pageGone() && route.meta.access !== 'guest') return Promise.resolve();
+
         const continueTo = isSameOriginPath(route.query.continue)
             ? route.query.continue
             : undefined;

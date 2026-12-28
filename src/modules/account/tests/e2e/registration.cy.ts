@@ -15,6 +15,7 @@
  * from the right mailbox.
  */
 import { expectMailTemplate, mailedLinkUrl } from '../../../../../tests/support/e2e/commands';
+import { loginDeviceWith, requestAsDevice } from '../../../../../tests/support/e2e/harness';
 
 describe('Registration', () => {
     beforeEach(() => {
@@ -80,6 +81,34 @@ describe('Registration', () => {
          */
         cy.get('[data-test=user-menu]').should('exist');
         cy.get('[data-test=verify-banner]').should('not.exist');
+    });
+
+    it('drops the banner when the address is proved elsewhere and the tab is looked at again', function () {
+        cy.skipUnlessMailbox();
+
+        cy.visit('/en/signup');
+        cy.get('[type=email]').should('not.be.disabled').type('two.tabs@example.com');
+        cy.get('[type=password]').eq(0).should('not.be.disabled').type('Another_Pass1!');
+        cy.get('[type=password]').eq(1).should('not.be.disabled').type('Another_Pass1!');
+        cy.get('[data-test=signup-terms-accepted] input[type=checkbox]').check();
+        cy.get('#signup-page button[type="submit"]').click();
+        cy.get('[data-test=verify-banner]').should('exist');
+        cy.window().then((win) => Object.assign(win, { sameDocument: true }));
+
+        // Proved with no part of this tab in it, as the mail's link opened elsewhere would.
+        cy.emailTo('two.tabs@example.com').then((email) => {
+            const { hash } = new URL(mailedLinkUrl(email));
+            const token = new URLSearchParams(hash.slice(1)).get('token');
+            loginDeviceWith('two.tabs@example.com', 'Another_Pass1!').then((device) => {
+                requestAsDevice(device, 'POST', '/account/email-verification/confirm', { token })
+                    .its('status')
+                    .should('equal', 204);
+            });
+        });
+
+        cy.document().then((page) => page.dispatchEvent(new Event('visibilitychange')));
+        cy.get('[data-test=verify-banner]').should('not.exist');
+        cy.window().should('have.property', 'sameDocument', true);
     });
 
     it('an unverified account shows the banner until it proves an address, a mistyped one corrected', function () {

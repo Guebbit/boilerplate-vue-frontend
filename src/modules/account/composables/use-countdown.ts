@@ -113,9 +113,9 @@ const ANNOUNCEMENT_THRESHOLDS = [0, 10, 30, 60] as const;
  * @param expiredMessage - Announced once `secondsLeft` reaches `0` — a getter, like `message`, so
  *  a locale switch mid-countdown is read at the moment it actually fires rather than captured
  *  once from whatever locale was active when this composable was set up.
- * @returns `announcement`, holding its text between threshold crossings — an emptied live region
- *  announces nothing, so the last threshold's text stays put until the next one, or forever once
- *  expired.
+ * @returns `announcement`, holding its text between threshold crossings, so the last threshold's
+ *  text stays put until the next one, or forever once expired. Emptied when more time than the
+ *  highest mark is left, as after a new code.
  */
 export const useCountdownAnnouncement = (
     secondsLeft: Ref<number>,
@@ -138,7 +138,12 @@ export const useCountdownAnnouncement = (
         secondsLeft,
         (seconds) => {
             const threshold = ANNOUNCEMENT_THRESHOLDS.find((mark) => seconds <= mark);
-            if (threshold === undefined || threshold === announcedThreshold) return;
+            if (threshold === undefined) {
+                announcedThreshold = undefined;
+                announcement.value = undefined;
+                return;
+            }
+            if (threshold === announcedThreshold) return;
 
             announcedThreshold = threshold;
             announcement.value = threshold > 0 ? message(threshold) : expiredMessage();

@@ -167,6 +167,27 @@ describe('AC20 · The link in my mail went stale', () => {
         );
         cy.get('[data-test=password-reset-confirm-forgot]').should('be.visible');
 
+        cy.step('the newer link pasted over the dead one works on the same page');
+        cy.accountOf('user').then(({ email }) => {
+            // Asked behind the page's back: the form stays on screen, as when the mail is read aside.
+            cy.env(['apiUrl']).then(({ apiUrl }) => {
+                cy.request('POST', `${String(apiUrl)}/account/password/reset`, { email });
+            });
+            cy.get<string>('@resetLink').then((stale) => {
+                cy.emailTo(email, carriesAnotherLink(stale)).then((mail) => {
+                    const link = mailedLinkUrl(mail);
+                    cy.wrap(link).as('pastedLink');
+                    // Only the fragment changes, as a paste in the address bar does.
+                    cy.window().then((win) => {
+                        win.location.hash = new URL(link).hash;
+                    });
+                });
+            });
+        });
+        cy.get('[data-test=password-reset-confirm-error]').should('not.exist');
+        cy.get('[data-test=password-reset-confirm-forgot]').should('not.exist');
+        cy.location('hash').should('eq', '');
+
         cy.step('a day passes: the verify link is refused too');
         cy.travel(PAST_A_DAY_MS);
         cy.get<string>('@verifyLink').then((link) => {
@@ -195,8 +216,14 @@ describe('AC20 · The link in my mail went stale', () => {
         cy.accountOf('user').then(({ email }) => {
             requestReset(email);
             cy.get<string>('@resetLink').then((stale) => {
-                cy.emailTo(email, carriesAnotherLink(stale)).then((mail) => {
-                    cy.visit(mailedLinkUrl(mail));
+                cy.get<string>('@pastedLink').then((pasted) => {
+                    cy.emailTo(
+                        email,
+                        (mail) =>
+                            carriesAnotherLink(stale)(mail) && carriesAnotherLink(pasted)(mail)
+                    ).then((mail) => {
+                        cy.visit(mailedLinkUrl(mail));
+                    });
                 });
             });
             setPasswordFromLink(RESET_PASSWORD);

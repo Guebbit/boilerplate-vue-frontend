@@ -41,6 +41,7 @@ import {
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { useSlot } from '@/kernel/slots.ts';
 import type { LoginRequest } from '@types';
+import { usePageGone } from '@/infrastructure/utils/use-page-gone.ts';
 
 /**
  * UI logics
@@ -61,6 +62,11 @@ const { addMessage } = useNotificationsStore();
  * Router instance, for the navigations this file performs.
  */
 const router = useRouter();
+
+/**
+ * Whether the person has left this page by the time the answer lands.
+ */
+const pageGone = usePageGone();
 
 /**
  * Current route, read for its params, query and name.
@@ -179,6 +185,8 @@ const submitForm = () => {
         )
             .then((outcome) => {
                 requiresHumanCheck.value = false;
+                // Nobody is signed in yet, so for whoever left, the next step is not opened.
+                if (pageGone() && outcome.kind !== 'session') return;
                 if (outcome.kind === 'deletion-pending') {
                     useAccountDeletionRestoreStore().begin(outcome, form.value.remember ?? false);
                     return router.push(

@@ -13,6 +13,7 @@
         "label-email": "Email",
         "label-password": "Password",
         "text-terms": "Accetto i {terms} e ho letto la {privacy}",
+        "text-new-tab": "(si apre in una nuova scheda)",
         "error-terms-required": "Devi accettare i Termini di Servizio e confermare di aver letto l'Informativa sulla Privacy.",
         "text-analytics-consent": "Condividi statistiche d'uso, segnalazioni di errore e misurazioni della velocità delle pagine per aiutarci a migliorare il prodotto",
         "button-submit": "Registrati",

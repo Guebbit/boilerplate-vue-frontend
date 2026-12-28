@@ -96,6 +96,17 @@ describe('PasswordResetConfirm, setup mode', () => {
         ).toBe(false);
     });
 
+    it('opens the legal links of the box in a new tab, so the typed passwords are not lost', () => {
+        const { wrapper } = mountPage('setup');
+        const links = termsBox(wrapper).findAll('a');
+
+        expect(links).toHaveLength(2);
+        for (const link of links) {
+            expect(link.attributes()).toMatchObject({ target: '_blank', rel: 'noopener' });
+            expect(link.text()).toContain(' (opens in a new tab)');
+        }
+    });
+
     it('sends nothing until the box is ticked', () => {
         const { wrapper, confirm } = mountPage('setup');
 
@@ -169,7 +180,87 @@ describe('PasswordResetConfirm, reset mode', () => {
 const forgot = (wrapper: ReturnType<typeof mountPage>['wrapper']) =>
     wrapper.find('[data-test=password-reset-confirm-forgot]');
 
+/** The refusal of a spent or unknown code: it names no field. */
+const DEAD_LINK = aProblem(422, [
+    { code: 'VALIDATION_ERROR', message: 'This link no longer works.' }
+]);
+
+/** Pastes a newer mailed link into the open page, and waits for the address to be clean again. */
+const pasteNewerLink = () =>
+    router
+        .replace('/en/password-reset/confirm#token=new')
+        .then(() => vi.waitFor(() => expect(router.currentRoute.value.hash).toBe('')))
+        .then(flushPromises);
+
+describe('PasswordResetConfirm, left while the answer travels', () => {
+    it('moves nobody to sign-in', () => {
+        const { wrapper, confirm } = mountPage('reset');
+        const answer = Promise.withResolvers<undefined>();
+        confirm.mockReturnValueOnce(answer.promise);
+        const navigate = vi.spyOn(router, 'push');
+
+        return submit(wrapper)
+            .then(() => router.replace('/en/terms'))
+            .then(() => {
+                answer.resolve(undefined);
+                return flushPromises();
+            })
+            .then(() => expect(navigate).not.toHaveBeenCalled());
+    });
+});
+
 describe('PasswordResetConfirm, a dead link', () => {
+    it('a newer link takes the dead one’s place, and the typed passwords stay', () =>
+        router.push('/en/password-reset/confirm#token=old').then(() => {
+            const { wrapper, confirm } = mountPage('reset');
+            confirm.mockRejectedValueOnce(DEAD_LINK);
+            confirm.mockResolvedValue(undefined);
+
+            return submit(wrapper)
+                .then(() => {
+                    expect(forgot(wrapper).exists()).toBe(true);
+                    return pasteNewerLink();
+                })
+                .then(() => {
+                    expect(wrapper.find('[data-test=password-reset-confirm-error]').exists()).toBe(
+                        false
+                    );
+                    expect(forgot(wrapper).exists()).toBe(false);
+                    for (const field of wrapper.findAll<HTMLInputElement>('input[type=password]')) {
+                        expect(field.element.value).toBe(VALID_PASSWORD);
+                    }
+                    return wrapper.get('form').trigger('submit').then(flushPromises);
+                })
+                .then(() =>
+                    expect(confirm).toHaveBeenLastCalledWith(
+                        'new',
+                        VALID_PASSWORD,
+                        VALID_PASSWORD,
+                        undefined
+                    )
+                );
+        }));
+
+    it('drops the refusal of the older code when it comes after the paste', () =>
+        router.push('/en/password-reset/confirm#token=old').then(() => {
+            const { wrapper, confirm } = mountPage('reset');
+            const answer = Promise.withResolvers<undefined>();
+            confirm.mockReturnValueOnce(answer.promise);
+
+            return submit(wrapper)
+                .then(pasteNewerLink)
+                .then(() => {
+                    answer.reject(DEAD_LINK);
+                    return flushPromises();
+                })
+                .then(() => {
+                    expect(wrapper.find('[data-test=password-reset-confirm-error]').exists()).toBe(
+                        false
+                    );
+                    expect(forgot(wrapper).exists()).toBe(false);
+                });
+        }));
+
     it('offers "Forgot password?" under a 422 that names no field', () => {
         const { wrapper, confirm } = mountPage('reset');
         confirm.mockRejectedValue(

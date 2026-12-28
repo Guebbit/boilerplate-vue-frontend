@@ -19,10 +19,16 @@ import { onUnmounted, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useI18n } from 'vue-i18n';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
-import { emailVerifyResendRetryAfter, resendEmailVerification } from '../email-verification.ts';
+import {
+    emailVerifyResendRetryAfter,
+    isAlreadyVerified,
+    resendEmailVerification
+} from '../email-verification.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { notifyErrorMessages } from '@/infrastructure/utils/errors.ts';
 import { singleFlight } from '@/infrastructure/utils/single-flight.ts';
+import { asPassive } from '@/infrastructure/http/passive.ts';
+import { useAccountProfileStore } from '../stores/profile.ts';
 
 /**
  * Translator for the banner's own copy.
@@ -67,8 +73,24 @@ const startCooldown = (seconds: number) => {
     }, 1000);
 };
 
+/**
+ * Reads the account again when the person comes back to the tab: the address may have been proved
+ * in another one. Passive, since coming back is not acting for the staff idle clock. Nobody asked
+ * for the read, so its failure is swallowed and the banner stays.
+ */
+const onVisibilityChange = () => {
+    if (document.visibilityState !== 'visible' || !viewer.value || viewer.value.verified) return;
+    useAccountProfileStore()
+        .fetchProfile(true, undefined, asPassive())
+        .catch(() => undefined);
+};
+
+// https://developer.mozilla.org/en-US/docs/Web/API/Document/visibilitychange_event
+document.addEventListener('visibilitychange', onVisibilityChange);
+
 onUnmounted(() => {
     clearInterval(ticker);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
 });
 
 /**
@@ -93,6 +115,17 @@ const handleResendVerification = singleFlight(() =>
              */
             startCooldown(emailVerifyResendRetryAfter(error) ?? 0);
             notifyErrorMessages(addMessage, error);
+            /**
+             * Proved somewhere else: the read takes the banner away. Its failure is swallowed, as
+             * the sentence above has already answered the press.
+             */
+            if (isAlreadyVerified(error))
+                return useAccountProfileStore()
+                    .fetchProfile(true)
+                    .then(
+                        () => undefined,
+                        () => undefined
+                    );
         })
 );
 </script>

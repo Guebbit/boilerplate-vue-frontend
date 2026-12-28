@@ -367,6 +367,8 @@ The header's language switch saves the pick by itself: a held profile is read ag
 picked language as it takes the banner's answer. Words typed before that read lands still show the warning, until
 "Reload latest" is pressed or the typed words are undone. A profile save that got no answer, or a 412, 502 or 504, may
 have been done: the profile is read again, and a stored save is told as saved.
+A request for a new address that got no answer, or was refused as already waiting or too soon,
+reads the account again too.
 
 Which `/account` calls belong to the credential store (the session, the refresh, the idle touch) and
 which to the profile store (the record itself) is the table under "Where token logic lives".
@@ -389,7 +391,9 @@ State, getters and actions are exactly what the setup function of each store ret
 
 Paths, route names, access and permission per screen: `src/modules/account/routes.ts`; every module's together are in the generated [sitemap](../understand/sitemap.md).
 
-`VerifyEmailConfirm`, `EmailChangeConfirm`, `EmailChangeUndo` and `AccountRestore` render `components/LinkTokenConfirmCard.vue`; `PasswordResetConfirm` is its own form (three fields, a cross-field rule, field-level server errors). `EmailChangeConfirm` then goes to Login, since the server ended every session, or to Home for somebody else who is signed in that browser: they are touched before the spend, so their token is still good for the quiet `GET /account` after it. The undo page announces what following the link takes away (the password and the Google or GitHub sign-ins) and, once done, that a link to choose a new password was mailed. `PasswordResetConfirm` also serves `account-setup`, the link in the mail staff trigger when they create an account, in `setup` mode: there it always shows the unticked Terms box (`components/TermsAcceptanceCheckbox.vue`, shared with `Signup`). On `password-reset/confirm` the box appears only once the API answers 422 naming `termsAccepted`, an account that never accepted. The tick is the holder's own and is sent only while the box is shown. A dead password link (a 422 naming no field) puts "Forgot password?" under the error: trying again never works.
+`VerifyEmailConfirm`, `EmailChangeConfirm`, `EmailChangeUndo` and `AccountRestore` render `components/LinkTokenConfirmCard.vue`; `PasswordResetConfirm` is its own form (three fields, a cross-field rule, field-level server errors). `EmailChangeConfirm` then goes to Login, since the server ended every session, or to Home for somebody else who is signed in that browser: they are touched before the spend, so their token is still good for the quiet `GET /account` after it. The undo page announces what following the link takes away (the password and the Google or GitHub sign-ins) and, once done, that a link to choose a new password was mailed. `PasswordResetConfirm` also serves `account-setup`, the link in the mail staff trigger when they create an account, in `setup` mode: there it always shows the unticked Terms box (`components/TermsAcceptanceCheckbox.vue`, shared with `Signup`); its links open in a new tab, so the form is not lost. On `password-reset/confirm` the box appears only once the API answers 422 naming `termsAccepted`, an account that never accepted. The tick is the holder's own and is sent only while the box is shown. A dead password link (a 422 naming no field) puts "Forgot password?" under the error: trying again never works. A newer link pasted over an open page replaces the code and clears its error; a refusal of the older code that lands later is dropped.
+
+Who leaves while a sign-in, a sign-up or a mailed-link step travels stays where they are, and a second step or a restore offer is then not opened. One exception: somebody who was just signed in is still moved off a page for guests only. Rule 4 of [Forms and late answers](../understand/request-flow-strategies.md#forms-and-late-answers). The mailed-link pages ask the route whether the person left, because an answer that ends the session takes the page off by itself.
 
 ## Wiring
 
@@ -601,7 +605,9 @@ and `LayoutDefault.vue` renders whatever arrived. The "resend verification" bann
 session viewer's `verified` flag and calls `resendEmailVerification()` from
 `src/modules/account/email-verification.ts`. It
 also warns that an account left unverified can be locked and then deleted: the backend's rule, which
-its operator can switch off, hence "can". The
+its operator can switch off, hence "can". The banner looks again when the person comes back to the
+tab, with a read that does not count as them acting, and after a Resend answered "already
+verified". A "Verify" that got no answer, or a refusal, reads the account before it is believed. The
 store holding the dialog's open/closed state lives in
 `infrastructure/http/` rather than `ui/` — the interceptor reads it directly, and the
 infrastructure tier may not import `ui`. See [Layers](../understand/layers.md) for the rule.

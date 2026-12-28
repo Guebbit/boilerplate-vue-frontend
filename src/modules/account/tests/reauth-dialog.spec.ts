@@ -255,6 +255,18 @@ describe('ReauthDialog — an account with no password', () => {
         );
     });
 
+    it('sends one code however often the button is pressed', () => {
+        sendReauthCode.mockReturnValue(new Promise(() => undefined));
+
+        return openForEmail().then(({ wrapper }) => {
+            const send = wrapper.get('[data-test="reauth-dialog-send"]');
+            return send
+                .trigger('click')
+                .then(() => send.trigger('click'))
+                .then(() => expect(sendReauthCode).toHaveBeenCalledOnce());
+        });
+    });
+
     it('starts the countdown from a 429’s own number when the send is refused', () => {
         sendReauthCode.mockRejectedValue({ status: 429, retryAfter: 12, message: 'Too soon' });
 

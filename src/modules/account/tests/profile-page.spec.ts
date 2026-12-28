@@ -321,6 +321,46 @@ describe('the email field, and a pending change', () => {
             });
     });
 
+    it.each([
+        ['a lost answer', aProblem(0, []), ''],
+        [
+            'a 409 that says one is waiting',
+            aProblem(409, [
+                { code: 'EMAIL_CHANGE_ALREADY_PENDING', message: 'That address is waiting.' }
+            ]),
+            'That address is waiting.'
+        ],
+        [
+            'a 429 that says to wait',
+            aProblem(429, [{ code: 'EMAIL_CHANGE_TOO_SOON', message: 'Wait a moment.' }]),
+            'Wait a moment.'
+        ]
+    ])('offers Resend and Cancel after %s', (_name, problem, words) => {
+        const wrapper = mountProfile();
+
+        return flushPromises()
+            .then(() =>
+                wrapper.get('[data-test=profile-new-email] input').setValue('new@example.com')
+            )
+            .then(() => {
+                // The request was taken before the answer went astray.
+                responses['GET /account'] = accountView({
+                    ...USER,
+                    pendingEmail: 'new@example.com'
+                });
+                vi.mocked(orvalMutator).mockRejectedValueOnce(problem);
+                return wrapper.get('[data-test=email-change-form]').trigger('submit');
+            })
+            .then(flushPromises)
+            .then(() => {
+                expect(wrapper.find('[data-test=pending-email-resend]').exists()).toBe(true);
+                expect(wrapper.find('[data-test=pending-email-cancel]').exists()).toBe(true);
+                // A refusal keeps the server's words; a lost answer that is taken as done says none.
+                const shown = wrapper.findAll('[data-test=pending-email-error]');
+                expect(shown.map((error) => error.text()).join('')).toBe(words);
+            });
+    });
+
     it('shows a frozen address change in the server’s own words', () => {
         const wrapper = mountProfile();
         const message =

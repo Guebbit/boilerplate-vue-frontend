@@ -21,10 +21,12 @@ import { RouterLink, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useAccountTwoFactorStore } from '../stores/two-factor.ts';
+import { useAccountDeletionRestoreStore } from '../stores/deletion-restore.ts';
 import { usePostLoginRedirect } from '../composables/use-post-login-redirect.ts';
 import { useExpiryCountdown, useCountdownAnnouncement } from '../composables/use-countdown.ts';
 import { useMethodLabel } from '../composables/use-method-label.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
+import { usePageGone } from '@/infrastructure/utils/use-page-gone.ts';
 import { isRateLimited } from '@/infrastructure/utils/errors.ts';
 import { getRateLimitPolicy, getRateLimitWait } from '@/infrastructure/http/envelope.ts';
 import { isTwoFactorOff } from '../two-factor-off.ts';
@@ -45,6 +47,11 @@ const { methodLabel } = useMethodLabel();
  * Router instance, for the navigations this file performs.
  */
 const router = useRouter();
+
+/**
+ * Whether the person has left this page by the time the answer lands.
+ */
+const pageGone = usePageGone();
 
 /**
  * Toast dispatcher, used to report every outcome to the visitor.
@@ -180,13 +187,14 @@ const {
 } = useBlockingError();
 
 /**
- * Sends a fresh code through the selected delivered method.
+ * Sends a fresh code through the selected delivered method. A press while one travels sends
+ * nothing.
  *
  * @returns Nothing; success is a toast and starts the resend cooldown, a failure blocks the
  *  button in place ({@link sendError}).
  */
 const handleSend = () => {
-    if (!selectedMethod.value) return;
+    if (loading.value || !selectedMethod.value) return;
     clearSendError();
     return twoFactor
         .sendLoginCode(selectedMethod.value)
@@ -205,15 +213,19 @@ const handleSubmit = () => {
     clearSubmitError();
     return twoFactor
         .submitLoginCode(code.value)
-        .then((outcome) =>
+        .then((outcome) => {
+            if (outcome !== 'deletion-pending') return redirectAfterLogin();
             /**
              * The second factor passed for an account in its deletion grace: no session yet, the
-             * restore offer is open and the visitor answers it on its own page.
+             * restore offer is open and the visitor answers it on its own page. Whoever left has
+             * nobody to answer it, and the next visitor must not find it.
              */
-            outcome === 'deletion-pending'
-                ? router.push(routerLinkI18n({ name: 'AccountRestoreChallenge' }))
-                : redirectAfterLogin()
-        )
+            if (pageGone()) {
+                useAccountDeletionRestoreStore().clear();
+                return;
+            }
+            return router.push(routerLinkI18n({ name: 'AccountRestoreChallenge' }));
+        })
         .then(() => undefined)
         .catch((error: unknown) => {
             reportSubmitError(error);

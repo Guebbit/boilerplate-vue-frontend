@@ -24,6 +24,7 @@ import {
 } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 
 import { accountView } from '../../../../tests/support/unit/account-view.ts';
+import { forgetViewerQueries } from '../../../../tests/support/unit/forget-viewer-queries.ts';
 
 import * as schemas from '@api/schemas';
 import { configAnswer } from '../../../../tests/support/unit/config-answer.ts';
@@ -65,6 +66,7 @@ const requestedUrls = () =>
 
 beforeEach(() => {
     setActivePinia(createPinia());
+    forgetViewerQueries();
     resetConfig();
     vi.clearAllMocks();
     responses = {

@@ -9,6 +9,7 @@ import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
+import { defineComponent, h } from 'vue';
 import VerifyEmailConfirm from '../views/VerifyEmailConfirm.vue';
 import EmailChangeConfirm from '../views/EmailChangeConfirm.vue';
 import EmailChangeUndo from '../views/EmailChangeUndo.vue';
@@ -63,6 +64,26 @@ const mountPage = (
  */
 const submit = (wrapper: ReturnType<typeof mountPage>['wrapper']) =>
     wrapper.get('form').trigger('submit').then(flushPromises);
+
+/** The refusal of a spent or unknown code: it names no field. */
+const DEAD_LINK = aProblem(422, [{ code: 'VALIDATION', message: 'This link no longer works.' }]);
+
+/** Pastes a newer mailed link into the open page, and waits for the address to be clean again. */
+const pasteNewerLink = () =>
+    router
+        .replace('/en/verify-email/confirm#token=new')
+        .then(() => vi.waitFor(() => expect(router.currentRoute.value.hash).toBe('')))
+        .then(flushPromises);
+
+/** The token field's own value. */
+const tokenOf = (wrapper: ReturnType<typeof mountPage>['wrapper']) =>
+    (wrapper.get('[data-test=verify-token] input').element as HTMLInputElement).value;
+
+/** The undo page as the layout shows it: off the screen while a session ends. */
+const UndoUnderLayout = defineComponent(() => {
+    const session = useSessionStore();
+    return () => (session.isEnding ? null : h(EmailChangeUndo));
+});
 
 beforeEach(() => {
     setActivePinia(createPinia());
@@ -161,6 +182,90 @@ describe('LinkTokenConfirmCard', () => {
             });
         })
     );
+
+    it('takes the code of a newer link pasted over the page', () =>
+        router.push('/en/verify-email/confirm#token=old').then(() => {
+            const { wrapper, spend } = mountPage(VerifyEmailConfirm, 'confirmEmailVerification');
+            spend.mockRejectedValueOnce(DEAD_LINK);
+
+            return submit(wrapper)
+                .then(() => {
+                    expect(wrapper.find('[data-test=verify-email-confirm-error]').exists()).toBe(
+                        true
+                    );
+                    return pasteNewerLink();
+                })
+                .then(() => {
+                    expect(tokenOf(wrapper)).toBe('new');
+                    expect(wrapper.find('[data-test=verify-email-confirm-error]').exists()).toBe(
+                        false
+                    );
+                    return submit(wrapper);
+                })
+                .then(() => expect(spend).toHaveBeenLastCalledWith('new'));
+        }));
+
+    it('drops the refusal of the older code when it comes after the paste', () =>
+        router.push('/en/verify-email/confirm#token=old').then(() => {
+            const { wrapper, spend } = mountPage(VerifyEmailConfirm, 'confirmEmailVerification');
+            const answer = Promise.withResolvers<undefined>();
+            spend.mockReturnValueOnce(answer.promise);
+
+            return submit(wrapper)
+                .then(pasteNewerLink)
+                .then(() => {
+                    answer.reject(DEAD_LINK);
+                    return flushPromises();
+                })
+                .then(() => {
+                    expect(wrapper.find('[data-test=verify-email-confirm-error]').exists()).toBe(
+                        false
+                    );
+                });
+        }));
+
+    it('moves nobody who left while the answer travelled', () =>
+        router.push('/en/email-change/undo#token=undo1').then(() => {
+            const { wrapper, spend, navigate } = mountPage(EmailChangeUndo, 'undoEmailChange');
+            const answer = Promise.withResolvers<undefined>();
+            spend.mockReturnValueOnce(answer.promise);
+
+            return submit(wrapper)
+                .then(() => router.replace('/en/terms'))
+                .then(() => {
+                    answer.resolve(undefined);
+                    return flushPromises();
+                })
+                .then(() => expect(navigate).not.toHaveBeenCalled());
+        }));
+
+    /**
+     * The layout takes the page off while a session ends (`session.isEnding`), and the undo ends
+     * this one itself: nobody left, so the landing is still Login.
+     */
+    it('still lands on Login when the spend itself ends the session', () =>
+        router.push('/en/email-change/undo#token=undo1').then(() => {
+            const session = useSessionStore();
+            vi.spyOn(useAccountProfileStore(), 'undoEmailChange').mockImplementation(() =>
+                Promise.resolve().then(() => {
+                    session.isEnding = true;
+                })
+            );
+            const wrapper = mount(UndoUnderLayout, {
+                global: { plugins: [router, vuetify, i18n] }
+            });
+            const navigate = vi.spyOn(router, 'push').mockResolvedValue(undefined);
+
+            return wrapper
+                .get('form')
+                .trigger('submit')
+                .then(flushPromises)
+                .then(() => {
+                    expect(navigate).toHaveBeenCalledExactlyOnceWith(
+                        expect.objectContaining({ name: 'Login' })
+                    );
+                });
+        }));
 
     describe('the account-restore page', () => {
         it('uses the ordinary tone, with no warning and no way back to a profile that is gone', () =>

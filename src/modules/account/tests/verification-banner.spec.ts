@@ -4,14 +4,23 @@
  * a verified customer must not see it just because they also hold `checkout:Cart`.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { ref } from 'vue';
 import { createPinia } from 'pinia';
 import AppVerificationBanner from '../components/AppVerificationBanner.vue';
 import vuetify from '@/ui/vuetify';
+import { setVisibility } from '../../../../tests/support/unit/badge-host.ts';
+import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 
 /** Stub for the resend call. */
 const resendEmailVerification = vi.fn<() => unknown>();
+
+/** Stub for the profile store's read, the banner's second look. */
+const fetchProfile = vi.fn<(...arguments_: unknown[]) => Promise<unknown>>();
+
+vi.mock('../stores/profile.ts', () => ({
+    useAccountProfileStore: () => ({ fetchProfile })
+}));
 
 /** The mocked session store: a viewer, or none. */
 const session = {
@@ -22,7 +31,8 @@ vi.mock('@/infrastructure/session.ts', () => ({
     useSessionStore: () => session
 }));
 
-vi.mock('../email-verification.ts', () => ({
+vi.mock('../email-verification.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('../email-verification.ts')>()),
     resendEmailVerification: () => resendEmailVerification(),
     emailVerifyResendRetryAfter: () => undefined
 }));
@@ -46,6 +56,7 @@ describe('AppVerificationBanner', () => {
     beforeEach(() => {
         session.viewer.value = undefined;
         resendEmailVerification.mockReset();
+        fetchProfile.mockReset().mockResolvedValue(undefined);
     });
 
     it('shows no banner to a guest', () => {
@@ -76,6 +87,65 @@ describe('AppVerificationBanner', () => {
         await Promise.all([button.trigger('click'), button.trigger('click')]);
 
         expect(resendEmailVerification).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads the account again when Resend says it is already verified', async () => {
+        session.viewer.value = { email: 'ada@example.com', verified: false };
+        resendEmailVerification.mockRejectedValue(
+            aProblem(409, [{ code: 'EMAIL_ALREADY_VERIFIED', message: 'Already verified.' }])
+        );
+
+        await mountBanner().get('[data-test="verify-resend"]').trigger('click');
+        await flushPromises();
+
+        expect(fetchProfile).toHaveBeenCalledExactlyOnceWith(true);
+    });
+
+    it('reads nothing when Resend is refused for another reason', async () => {
+        session.viewer.value = { email: 'ada@example.com', verified: false };
+        resendEmailVerification.mockRejectedValue(
+            aProblem(429, [{ code: 'RATE_LIMITED', message: 'Wait a moment.' }])
+        );
+
+        await mountBanner().get('[data-test="verify-resend"]').trigger('click');
+        await flushPromises();
+
+        expect(fetchProfile).not.toHaveBeenCalled();
+    });
+
+    it('reads the account on the way back to the tab, without counting as activity', () => {
+        session.viewer.value = { email: 'ada@example.com', verified: false };
+        mountBanner();
+
+        setVisibility('visible');
+
+        expect(fetchProfile).toHaveBeenCalledExactlyOnceWith(
+            true,
+            undefined,
+            expect.objectContaining({ headers: { 'Session-Passive': 'true' } })
+        );
+    });
+
+    it.each([
+        ['the tab goes away', 'hidden', { email: 'ada@example.com', verified: false }],
+        ['the visitor is verified', 'visible', { email: 'ada@example.com', verified: true }],
+        ['there is no viewer', 'visible', undefined]
+    ] as const)('reads nothing when %s', (_name, state, viewer) => {
+        session.viewer.value = viewer;
+        mountBanner();
+
+        setVisibility(state);
+
+        expect(fetchProfile).not.toHaveBeenCalled();
+    });
+
+    it('stops listening once it is gone', () => {
+        session.viewer.value = { email: 'ada@example.com', verified: false };
+        mountBanner().unmount();
+
+        setVisibility('visible');
+
+        expect(fetchProfile).not.toHaveBeenCalled();
     });
 
     it('hides the banner once the visitor is verified', () => {

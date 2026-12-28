@@ -124,12 +124,6 @@ const { form, formErrors, showFormErrors, isSubmitting, handleSubmit, applyServe
     );
 
 /**
- * The token is the only credential for this action; it must not linger in the URL (a `#token=` fragment) for every
- * pageview and observability event after mount to carry to Umami, Faro and browser history.
- */
-useLinkTokenCleanup(route, router);
-
-/**
  * This submit's own blocked state — a spent or unknown token names no field, so it lands here
  * instead of a toast, next to the button the visitor just pressed.
  */
@@ -141,6 +135,16 @@ const {
 } = useBlockingError();
 
 /**
+ * The token is the only credential for this action; it must not linger in the URL (a `#token=` fragment) for every
+ * pageview and observability event after mount to carry to Umami, Faro and browser history.
+ * A newer link pasted over the page replaces the code, and the older one's error goes with it.
+ */
+useLinkTokenCleanup(route, router, (token) => {
+    form.value.token = token;
+    clearSpendError();
+});
+
+/**
  * Spends the token, then toasts and leaves for {@link props.successRoute}.
  *
  * @returns A promise resolving once the call settles: success is a toast and a navigation, a
@@ -148,11 +152,18 @@ const {
  */
 const submitForm = () => {
     clearSpendError();
+    // The code this press spends: a newer link may replace it before the answer lands.
+    const sent = form.value.token;
+    // The page the press was made on: whether the person has left it is asked when the answer lands.
+    const askedFrom = route.name;
     return handleSubmit(({ token }) =>
         props
             .spend(token ?? '')
             .then(() => {
                 addMessage(t(props.copy.success));
+                // Who left is not moved. Asked of the route: the page is also taken off when the answer
+                // itself ends the session, and nobody left then.
+                if (route.name !== askedFrom) return;
                 const { successRoute } = props;
                 const name = typeof successRoute === 'string' ? successRoute : successRoute();
                 return router.push(routerLinkI18n({ name }));
@@ -163,6 +174,8 @@ const submitForm = () => {
              */
             .then(() => undefined)
     ).catch((error) => {
+        // A refusal of a code no longer on the page says nothing about the one that is.
+        if (form.value.token !== sent) return;
         applyServerErrors(error, { onUnmapped: () => reportSpendError(error) });
     });
 };

@@ -30,6 +30,7 @@ import {
 import * as schemas from '@api/schemas';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 import { accountView } from '../../../../tests/support/unit/account-view.ts';
+import { forgetViewerQueries } from '../../../../tests/support/unit/forget-viewer-queries.ts';
 import type { AccountView } from '@types';
 
 wireModulesIntoCore();
@@ -116,6 +117,7 @@ const confirmNewAddress = () => {
 
 beforeEach(() => {
     setActivePinia(createPinia());
+    forgetViewerQueries();
     vi.clearAllMocks();
     held = {};
     responses = {
@@ -279,6 +281,42 @@ describe('requestEmailChange', () => {
                 });
             });
     });
+
+    it.each([
+        ['the answer was lost', 0],
+        ['a gateway answered for the server with a 502', 502],
+        ['a gateway answered for the server with a 504', 504]
+    ])('counts as done when %s and the address waits', (_name, status) => {
+        responses['GET /account'] = accountView({ ...USER, pendingEmail: 'new@example.com' });
+        vi.mocked(orvalMutator).mockRejectedValueOnce(aProblem(status, []));
+
+        return expect(
+            useAccountProfileStore().requestEmailChange(' New@Example.com ')
+        ).resolves.toBeUndefined();
+    });
+
+    it('rejects with the same error when the answer was lost and nothing waits', () => {
+        const lost = aProblem(0, []);
+        vi.mocked(orvalMutator).mockRejectedValueOnce(lost);
+
+        return expect(useAccountProfileStore().requestEmailChange('new@example.com')).rejects.toBe(
+            lost
+        );
+    });
+
+    it('reads nothing for the next person when the answer is lost after they signed in', () => {
+        const lost = aProblem(0, []);
+        const answer = Promise.withResolvers<undefined>();
+        held['POST /account/email-change'] = answer.promise;
+        useSessionStore().setViewer({ id: 'u1', email: USER.email });
+        const asking = useAccountProfileStore().requestEmailChange('new@example.com');
+        useSessionStore().setViewer({ id: 'u2', email: 'next@example.com' });
+        answer.reject(lost);
+
+        return expect(asking)
+            .rejects.toBe(lost)
+            .then(() => expect(requestedUrls()).not.toContain('/account'));
+    });
 });
 
 describe('locale preference', () => {
@@ -440,6 +478,70 @@ describe('the self-service actions', () => {
                 expect(requestedUrls().slice(-3)).toEqual(expect.arrayContaining(['/account']));
             });
     });
+
+    describe('a Verify that got no answer, or a refusal', () => {
+        const UNVERIFIED = { id: 'u1', email: USER.email, verified: false };
+        const VERIFIED_AT = '2026-10-24T10:00:00.000Z';
+
+        it.each([
+            ['the answer was lost', 0],
+            ['the link was refused', 422]
+        ])('counts as confirmed when %s and the account says so', (_name, status) => {
+            useSessionStore().setViewer(UNVERIFIED);
+            responses['GET /account'] = accountView({ ...USER, verifiedAt: VERIFIED_AT });
+            vi.mocked(orvalMutator).mockRejectedValueOnce(aProblem(status, []));
+
+            return useAccountProfileStore()
+                .confirmEmailVerification('a-token')
+                .then(() => expect(useSessionStore().viewer?.verified).toBe(true));
+        });
+
+        it('rejects with the same error while the account is still unverified', () => {
+            useSessionStore().setViewer(UNVERIFIED);
+            const refusal = aProblem(422, []);
+            vi.mocked(orvalMutator).mockRejectedValueOnce(refusal);
+
+            return expect(
+                useAccountProfileStore().confirmEmailVerification('a-token')
+            ).rejects.toBe(refusal);
+        });
+
+        it.each([
+            ['a guest', undefined],
+            ['somebody verified before the press', { ...UNVERIFIED, verified: true }]
+        ])('reads nothing for %s', (_name, viewer) => {
+            useSessionStore().setViewer(viewer);
+            const refusal = aProblem(422, []);
+            vi.mocked(orvalMutator).mockRejectedValueOnce(refusal);
+
+            return expect(useAccountProfileStore().confirmEmailVerification('a-token'))
+                .rejects.toBe(refusal)
+                .then(() => expect(requestedUrls()).not.toContain('/account'));
+        });
+
+        it('reads nothing for the next person when the refusal comes after they signed in', () => {
+            const refusal = aProblem(422, []);
+            const answer = Promise.withResolvers<undefined>();
+            held['POST /account/email-verification/confirm'] = answer.promise;
+            useSessionStore().setViewer(UNVERIFIED);
+            const asking = useAccountProfileStore().confirmEmailVerification('a-token');
+            useSessionStore().setViewer({ ...UNVERIFIED, id: 'u2', email: 'next@example.com' });
+            answer.reject(refusal);
+
+            return expect(asking)
+                .rejects.toBe(refusal)
+                .then(() => expect(requestedUrls()).not.toContain('/account'));
+        });
+    });
+
+    it('fetchProfile hands its per-call options to the transport', () =>
+        useAccountProfileStore()
+            .fetchProfile(true, undefined, { headers: { 'Session-Passive': 'true' } })
+            .then(() => {
+                expect(vi.mocked(orvalMutator).mock.calls.at(-1)?.[1]).toMatchObject({
+                    headers: { 'Session-Passive': 'true' }
+                });
+            }));
 
     it("undoEmailChange posts the token, refetches nothing and drops this tab's dead session", () => {
         const profile = useAccountProfileStore();

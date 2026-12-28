@@ -101,6 +101,27 @@ describe('Authentication', () => {
             cy.get('#home-page').should('exist');
         });
 
+        it('leaves a visitor who went elsewhere where they are when the answer comes', () => {
+            cy.intercept('POST', '**/account/login', (request) => {
+                request.on('response', (response) => {
+                    response.setDelay(SLOW_ANSWER_MS);
+                });
+            }).as('login');
+
+            cy.accountOf('user').then(({ email, password }) => {
+                cy.get('[type=email]').should('not.be.disabled').type(email);
+                cy.get('[type=password]').should('not.be.disabled').type(password);
+                cy.get('form').submit();
+            });
+            cy.get('footer a[href="/en/privacy"]').click();
+            cy.get('#static-page-privacy').should('exist');
+
+            cy.wait('@login');
+            // Signed in all the same: the header says so.
+            cy.get('[data-test=user-menu]').should('exist');
+            cy.location('pathname').should('equal', '/en/privacy');
+        });
+
         it('answers a wrong password with the reason, and asks for no refresh', () => {
             cy.intercept('POST', '**/account/refresh').as('refresh');
 
@@ -327,6 +348,26 @@ describe('Authentication', () => {
             cy.contains('.toast-stack [role=status]', 'Your session has expired').should(
                 'be.visible'
             );
+        });
+
+        it('says nothing was done when the session ended before the press', () => {
+            signedInOnProfile();
+            cy.env(['apiUrl']).then(({ apiUrl }) => {
+                const refused = rejectEnvelope(401, 'UNAUTHORIZED', 'Unauthorized');
+                cy.intercept('DELETE', `${apiUrl}/account`, refused);
+                cy.intercept('POST', `${apiUrl}/account/refresh`, refused);
+            });
+
+            cy.get('[data-test=profile-delete-account] button').click();
+            cy.throughFreshPage(() => {
+                cy.get('[data-test=app-dialog-confirm]').click();
+            });
+
+            cy.url().should('include', '/en/login');
+            cy.contains('.toast-stack [role=status]', 'Your session has expired').should(
+                'be.visible'
+            );
+            cy.get('body').should('not.contain.text', 'will be erased');
         });
 
         // Not `cy.logout` in the next two: it waits for a new page, and here there is none.

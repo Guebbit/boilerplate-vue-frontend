@@ -286,7 +286,6 @@ export const useAccountAuthStore = defineStore('account-auth', () => {
     const logout = () => {
         // The httpOnly jwt cookie can only be cleared server-side; the hint is JS-accessible.
         return credential.logout().then(() => {
-            useAccountProfileStore().resetAll();
             // Back to the guest cookie's answer: the account's no longer applies.
             useAnalyticsConsentStore().syncTracker();
         });
@@ -299,7 +298,6 @@ export const useAccountAuthStore = defineStore('account-auth', () => {
      */
     const logoutEverywhere = () => {
         return credential.logoutAll().then(() => {
-            useAccountProfileStore().resetAll();
             useAnalyticsConsentStore().syncTracker();
         });
     };

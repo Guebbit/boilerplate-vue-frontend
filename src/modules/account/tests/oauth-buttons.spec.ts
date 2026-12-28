@@ -61,6 +61,32 @@ describe('OAuthButtons', () => {
         });
     });
 
+    it('opens both legal links in a new tab, and says so, so the form is not lost', () => {
+        providers = ['google'];
+
+        return mountBlock().then((wrapper) => {
+            const links = wrapper.get('[data-test=oauth-terms-notice]').findAll('a');
+            expect(links).toHaveLength(2);
+            for (const link of links) {
+                expect(link.attributes()).toMatchObject({ target: '_blank', rel: 'noopener' });
+                expect(link.text()).toContain(' (opens in a new tab)');
+            }
+        });
+    });
+
+    it('says it in Italian too', () => {
+        providers = ['google'];
+
+        return loadLocale('it')
+            .then(() => (i18n.global.locale.value = 'it'))
+            .then(mountBlock)
+            .then((wrapper) => {
+                expect(wrapper.get('[data-test=oauth-terms-notice] a').text()).toContain(
+                    '(si apre in una nuova scheda)'
+                );
+            });
+    });
+
     it('renders nothing when no provider is enabled', () => {
         providers = [];
 

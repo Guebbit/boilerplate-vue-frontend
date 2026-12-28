@@ -5,7 +5,7 @@
  * account deletion each reuse the shared `selectedIdentifier`/`fetchTarget`/`updateTarget`
  * primitives rather than duplicating request/cache logic per action.
  */
-import { computed, watch } from 'vue';
+import { computed } from 'vue';
 import { defineStore } from 'pinia';
 import { useStructureRestApi } from '@guebbit/vue-toolkit';
 import { useSessionStore } from '@/infrastructure/session.ts';
@@ -32,7 +32,15 @@ import {
     downloadAccountExport as apiDownloadAccountExport
 } from '@api';
 import { useAnalyticsConsentStore } from '@/infrastructure/analytics-consent.ts';
-import { absentIs, isAnswered, rethrowUnlessAbsent } from '@/infrastructure/utils/errors.ts';
+import {
+    absentIs,
+    hasErrorCode,
+    isAnswered,
+    isTransportFailure,
+    rethrowUnlessAbsent
+} from '@/infrastructure/utils/errors.ts';
+import { orAlreadyDone } from '@/infrastructure/utils/already-done.ts';
+import { ERROR_CODES } from '@api/error-codes';
 import { isObjectRecord } from '@/infrastructure/http/envelope.ts';
 import type { AxiosRequestConfigWithRetry } from '@/infrastructure/http/types.ts';
 
@@ -83,7 +91,6 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
      */
     const {
         selectedIdentifier,
-        resetAll: resetRecord,
         selectedRecord: profile,
         loading,
         isLoading,
@@ -94,15 +101,6 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
         resourceKey: 'account-profile',
         queryClient
     });
-
-    /**
-     * Drops the cached record and the account's consent answer with it: once the record is gone
-     * the banner follows the guest cookie again.
-     */
-    const resetAll = () => {
-        resetRecord();
-        useAnalyticsConsentStore().setAccountChoice(undefined);
-    };
 
     /**
      * Push what the shell and the guards are allowed to know into the session store.
@@ -143,11 +141,13 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
      * @param forced - Bypass the store cache and always hit the API.
      * @param known - The account view a sign-in already answered with: adopted as if just read,
      *  so a sign-in costs no `GET /account`.
+     * @param options - Per-call axios overrides for that read, forwarded to `orvalMutator`: a read
+     *  nobody asked for marks itself passive.
      * @returns A promise resolving with the profile, or `undefined` when the
      *  response carries no payload, or when the person it was asked for left meanwhile (nothing
      *  is stored, no tracker moves).
      */
-    const fetchProfile = (forced = false, known?: AccountView) => {
+    const fetchProfile = (forced = false, known?: AccountView, options?: AxiosRequestConfig) => {
         /**
          * Who was signed in when the read went out. `undefined` (nobody yet, a signup that sets no
          * viewer) never guards: that answer is the one that publishes the viewer.
@@ -155,7 +155,7 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
         const asked = session.viewer?.id;
         return fetchTarget(
             () =>
-                (known ? Promise.resolve(known) : apiGetAccount()).then((view) => {
+                (known ? Promise.resolve(known) : apiGetAccount(options)).then((view) => {
                     // A late answer for a person who has since left is nobody's: drop it whole.
                     if (!known && asked !== undefined && session.viewer?.id !== asked)
                         return undefined;
@@ -369,14 +369,49 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
      * @returns A promise resolving once the request is accepted and the profile refetched, so
      *  `pendingEmail` shows. A 409 (`EMAIL_ALREADY_CURRENT`, `EMAIL_CHANGE_FROZEN`,
      *  `EMAIL_CHANGE_ALREADY_PENDING`, `EMAIL_ALREADY_USED`) or a 429 (`EMAIL_CHANGE_TOO_SOON`)
-     *  rejects instead.
+     *  rejects instead. After a doubt the account is read again, so that the page shows what is
+     *  waiting: a lost answer (502 and 504 too) counts as done when this address waits, and
+     *  "already waiting" and "too soon" still reject.
      */
-    const requestEmailChange = (email: string) =>
-        fetchAny(
-            () => apiRequestEmailChange({ email }).then(refetchProfile),
+    const requestEmailChange = (email: string) => {
+        const asked = session.viewer?.id;
+        /**
+         * Reads the account again before the refusal is believed, for the same person only.
+         *
+         * @param error - The request's refusal.
+         * @returns A promise resolving when the address turns out to be waiting.
+         * @throws {unknown} `error` itself, when it says enough on its own.
+         */
+        const lookAgain = (error: unknown) => {
+            if (session.viewer?.id !== asked) throw error;
+            if (isTransportFailure(error) || absentIs(error, 502, 504)) {
+                // As the server stores it.
+                const wanted = email.trim().toLowerCase();
+                return orAlreadyDone(
+                    error,
+                    () => fetchProfile(true),
+                    (record) => record?.pendingEmail === wanted
+                ).then(() => undefined);
+            }
+            if (
+                hasErrorCode(
+                    error,
+                    ERROR_CODES.EMAIL_CHANGE_ALREADY_PENDING,
+                    ERROR_CODES.EMAIL_CHANGE_TOO_SOON
+                )
+            )
+                // The refusal stands whether the read worked or not.
+                return refetchProfile().finally(() => {
+                    throw error;
+                });
+            throw error;
+        };
+        return fetchAny(
+            () => apiRequestEmailChange({ email }).then(refetchProfile).catch(lookAgain),
             // The same bucket as the resend and cancel buttons: one email change in flight at a time.
             { key: ['pending-email', useSessionStore().viewer?.id ?? 'guest'], forced: true }
         );
+    };
 
     /**
      * Cancels a pending email change, through the endpoint dedicated to it — `DELETE
@@ -445,11 +480,28 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
      * necessarily signed in — so the profile is refetched only when a session exists, to pull
      * the freshly verified record into the store.
      *
+     * A signed-in person who was unverified at the press has the account read again before any
+     * failure is believed: the answer may be lost, or the link already spent by them.
+     *
      * @param token - One-time token from the email link.
-     * @returns A promise resolving once the address is verified.
+     * @returns A promise resolving once the address is verified, or is found to be.
      */
-    const confirmEmailVerification = (token: string) =>
-        fetchAny(() => apiConfirmEmailVerification({ token }).then(refetchProfileIfSignedIn));
+    const confirmEmailVerification = (token: string) => {
+        const asked = session.viewer?.id;
+        const unverified = session.viewer?.verified === false;
+        return fetchAny(() =>
+            apiConfirmEmailVerification({ token })
+                .then(refetchProfileIfSignedIn)
+                .catch((error: unknown) => {
+                    if (!unverified || session.viewer?.id !== asked) throw error;
+                    return orAlreadyDone(
+                        error,
+                        () => fetchProfile(true),
+                        (record) => record?.verifiedAt !== undefined
+                    ).then(() => undefined);
+                })
+        );
+    };
 
     /**
      * Asks quietly whether this tab's session is still alive, after a call that ended every session
@@ -505,34 +557,15 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
         fetchAny(() => apiUndoEmailChange({ token }).then(endLocalSession));
 
     /**
-     * A session that died on its own leaves the last person's record in the cache, and the shell
-     * is about to re-run the route guard: drop it so nothing of theirs can flash.
-     */
-    watch(
-        () => session.expiredSignal,
-        () => {
-            resetAll();
-        }
-    );
-
-    /**
-     * Drops the cached record and the session it belongs to. Used once the account itself is
-     * gone — a cache that survived would let a stale profile flash before the guard redirects.
-     */
-    const clearSession = () => {
-        resetAll();
-        credential.clearSession();
-    };
-
-    /**
      * Local teardown once the server has ended every session of this account (a deletion, an
-     * email-change undo, a password reset): consent answer, cached record and session.
+     * email-change undo, a password reset): consent answer and session. The cached records leave
+     * with the viewer (`app/forget-viewer-queries.ts`); a call still travelling keeps its answer.
      */
     const endLocalSession = () => {
         // Back to the guest cookie's answer: the account's no longer applies.
         useAnalyticsConsentStore().setAccountChoice(undefined);
         useAnalyticsConsentStore().syncTracker();
-        clearSession();
+        credential.clearSession();
     };
 
     /**
@@ -544,10 +577,6 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
      */
     const requestAccountDelete = () =>
         fetchAny(() => apiRequestAccountDelete().then((data) => data)).then((schedule) => {
-            /**
-             * After the call settles, not inside it: tearing the session down clears the query
-             * cache the call is still running under, which drops its answer.
-             */
             endLocalSession();
             return schedule;
         });
@@ -633,7 +662,6 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
         uploadingAvatar,
         removingAvatar,
         loading,
-        resetAll,
         fetchProfile,
         updateProfile,
         requestEmailChange,

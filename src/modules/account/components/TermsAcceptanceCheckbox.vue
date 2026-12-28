@@ -42,9 +42,11 @@ const accepted = defineModel<boolean>({ default: false });
                     <RouterLink
                         :to="routerLinkI18n({ name: 'StaticTerms' })"
                         class="text-link underline"
+                        target="_blank"
+                        rel="noopener"
                         @click.stop
                     >
-                        {{ t('static-pages.terms.title') }}
+                        {{ t('static-pages.terms.title') }} {{ t('signup-page.text-new-tab') }}
                     </RouterLink>
                 </template>
                 <template #privacy>
@@ -52,9 +54,11 @@ const accepted = defineModel<boolean>({ default: false });
                         v-if="privacyLink"
                         :to="privacyLink"
                         class="text-link underline"
+                        target="_blank"
+                        rel="noopener"
                         @click.stop
                     >
-                        {{ t('static-pages.privacy.title') }}
+                        {{ t('static-pages.privacy.title') }} {{ t('signup-page.text-new-tab') }}
                     </RouterLink>
                     <template v-else>{{ t('static-pages.privacy.title') }}</template>
                 </template>

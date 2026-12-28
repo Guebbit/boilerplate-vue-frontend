@@ -11,13 +11,17 @@
  * called, not only that navigation happened.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { effectScope } from 'vue';
 import { asStub } from '../../../../tests/support/stub.ts';
 
 /** Stub for the router's `push`. */
 const push = vi.fn(() => Promise.resolve());
 
-/** The mocked current route; a test sets its query. */
-const currentRoute = { query: asStub<Record<string, unknown>>({}) };
+/** The mocked current route; a test sets its query, and its `meta` for a late answer. */
+const currentRoute = {
+    query: asStub<Record<string, unknown>>({}),
+    meta: asStub<{ access?: string }>({})
+};
 
 /** Stub for `changeLanguage`, which the composable must never call. */
 const changeLanguageMock = vi.fn(() => Promise.resolve());
@@ -49,6 +53,14 @@ vi.mock('../stores/profile.ts', () => ({
 
 /** The composable under test, imported after the mocks above are in place. */
 const { usePostLoginRedirect } = await import('../composables/use-post-login-redirect.ts');
+
+/** The composable of a page that has been left by the time the answer lands. */
+const redirectOfALeftPage = () => {
+    const page = effectScope();
+    const redirect = page.run(usePostLoginRedirect)!;
+    page.stop();
+    return redirect.redirectAfterLogin();
+};
 
 describe('redirectAfterLogin', () => {
     beforeEach(() => {
@@ -180,6 +192,24 @@ describe('redirectAfterLogin', () => {
             .then(() => {
                 expect(push).toHaveBeenCalledWith(expect.objectContaining({ name: 'Home' }));
             });
+    });
+
+    it('moves nobody who has left the page that asked', () => {
+        currentRoute.query = {};
+        currentRoute.meta = {};
+
+        return redirectOfALeftPage().then(() => {
+            expect(push).not.toHaveBeenCalled();
+        });
+    });
+
+    it('still moves who went on to a page for guests only', () => {
+        currentRoute.query = {};
+        currentRoute.meta = { access: 'guest' };
+
+        return redirectOfALeftPage().then(() => {
+            expect(push).toHaveBeenCalledWith(expect.objectContaining({ name: 'Home' }));
+        });
     });
 
     it('falls back to Home for an absolute URL continue', () => {

@@ -3,7 +3,8 @@
  * @module
  * `forgetQueriesOnViewerChange` through the REAL interceptor chain: the request whose 401 ends the
  * session is itself a store write (or a public read) in flight, and the cache drop that follows
- * must not cancel it, or its caller would see a success with nothing in it.
+ * must not cancel it, or its caller would see a success with nothing in it. The profile store's
+ * own writes are run too, as is one still travelling when the session is ended from this tab.
  *
  * Both session modes, against MSW's node interceptor, as `account/tests/session-refresh.spec.ts`.
  */
@@ -22,8 +23,18 @@ const API = 'https://api.test';
 /** How the server answers `GET /orders`, set by each case. */
 const scenario = { publicRead: false };
 
+/** The session is over: what every protected route answers. */
+const unauthorized = () =>
+    HttpResponse.json(aProblem(401, [{ code: 'UNAUTHORIZED', message: 'Unauthorized' }]), {
+        status: 401
+    });
+
 /** The stub endpoints: a protected route that refuses every token, and a refresh that is refused for good. */
 const handlers = [
+    http.post(`${API}/account/email-change`, unauthorized),
+    http.post(`${API}/account/email-change/resend`, unauthorized),
+    http.delete(`${API}/account/email-change`, unauthorized),
+    http.delete(`${API}/account`, unauthorized),
     http.get(`${API}/orders`, ({ request }) =>
         scenario.publicRead && !request.headers.get('authorization')
             ? HttpResponse.json({ items: ['public'] })
@@ -46,7 +57,8 @@ const handlers = [
  * and the cache all talk to each other: the way `main.ts` wires them at boot.
  *
  * @param mode - How the session is kept: a bearer token, or an httpOnly cookie.
- * @returns The transport, the shared toolkit's `fetchAny` for a throwaway resource, and the cache.
+ * @returns The transport, the shared toolkit's `fetchAny` for a throwaway resource, the cache,
+ *  and the account module's own stores.
  */
 const boot = (mode: 'jwt' | 'cookie') => {
     vi.resetModules();
@@ -58,8 +70,10 @@ const boot = (mode: 'jwt' | 'cookie') => {
             import('@/modules/account/stores/credential.ts'),
             import('@/infrastructure/query-client.ts'),
             import('@/app/forget-viewer-queries.ts'),
-            import('@guebbit/vue-toolkit')
-        ]).then(([session, account, credential, cache, forget, toolkit]) => {
+            import('@guebbit/vue-toolkit'),
+            import('@/modules/account/stores/profile.ts'),
+            import('@/modules/account/stores/auth.ts')
+        ]).then(([session, account, credential, cache, forget, toolkit, profile, auth]) => {
             session.registerSessionCredential(account.default.session);
             return installInterceptors().then(() => {
                 const credentials = credential.useCredentialStore();
@@ -79,7 +93,9 @@ const boot = (mode: 'jwt' | 'cookie') => {
                         resourceKey: 'probe',
                         queryClient: cache.queryClient
                     }).fetchAny,
-                    session: session.useSessionStore()
+                    session: session.useSessionStore(),
+                    profile: profile.useAccountProfileStore(),
+                    auth: auth.useAccountAuthStore()
                 };
             });
         })
@@ -134,3 +150,65 @@ describe('a public read whose session dies under it', () => {
         );
     });
 });
+
+/** The app's pieces as {@link boot} wires them. */
+type App = Awaited<ReturnType<typeof boot>>;
+
+describe.each(['jwt', 'cookie'] as const)(
+    'a profile press whose 401 ends the session (%s)',
+    (mode) => {
+        it.each<[string, (profile: App['profile']) => Promise<unknown>]>([
+            ['requestEmailChange', (profile) => profile.requestEmailChange('new@example.com')],
+            ['resendPendingEmail', (profile) => profile.resendPendingEmail()],
+            ['cancelPendingEmailChange', (profile) => profile.cancelPendingEmailChange()],
+            ['requestAccountDelete', (profile) => profile.requestAccountDelete()]
+        ])('%s: rejects, so the page never says it was done', (_name, press) =>
+            boot(mode).then(({ profile }) =>
+                expect(press(profile)).rejects.toMatchObject({ status: 401 })
+            )
+        );
+    }
+);
+
+/** A sign-out the server confirmed. */
+const signedOut = () => HttpResponse.json({ success: true, status: 200, message: '' });
+
+describe.each(['jwt', 'cookie'] as const)(
+    'a press still travelling when this tab signs out (%s)',
+    (mode) => {
+        it.each<[string, (app: App) => unknown]>([
+            ['logout', ({ auth }) => auth.logout()],
+            ['logoutEverywhere', ({ auth }) => auth.logoutEverywhere()],
+            ['endLocalSession', ({ profile }) => profile.endLocalSession()]
+        ])('%s: the press is still refused, never taken for done', (_name, end) => {
+            const reached = Promise.withResolvers<undefined>();
+            const answer = Promise.withResolvers<undefined>();
+            server.use(
+                http.post(`${API}/account/email-change/resend`, () => {
+                    reached.resolve(undefined);
+                    // A refusal that says nothing about the session, so only the press itself is judged.
+                    return answer.promise.then(() =>
+                        HttpResponse.json(aProblem(409, [{ code: 'CONFLICT', message: 'No' }]), {
+                            status: 409
+                        })
+                    );
+                }),
+                http.post(`${API}/account/logout`, signedOut),
+                http.delete(`${API}/account/sessions`, signedOut)
+            );
+
+            return boot(mode).then((app) => {
+                const press = app.profile.resendPendingEmail().then(
+                    (value) => ({ resolved: value }),
+                    (error: unknown) => ({ rejected: error })
+                );
+                return reached.promise
+                    .then(() => end(app))
+                    .then(() => {
+                        answer.resolve(undefined);
+                        return expect(press).resolves.toMatchObject({ rejected: { status: 409 } });
+                    });
+            });
+        });
+    }
+);

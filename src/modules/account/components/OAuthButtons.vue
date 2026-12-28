@@ -82,13 +82,21 @@ const continueTo = computed(() =>
                 <RouterLink
                     :to="routerLinkI18n({ name: 'StaticTerms' })"
                     class="text-on-surface underline"
+                    target="_blank"
+                    rel="noopener"
                 >
-                    {{ t('static-pages.terms.title') }}
+                    {{ t('static-pages.terms.title') }} {{ t('signup-page.text-new-tab') }}
                 </RouterLink>
             </template>
             <template #privacy>
-                <RouterLink v-if="privacyLink" :to="privacyLink" class="text-on-surface underline">
-                    {{ t('static-pages.privacy.title') }}
+                <RouterLink
+                    v-if="privacyLink"
+                    :to="privacyLink"
+                    class="text-on-surface underline"
+                    target="_blank"
+                    rel="noopener"
+                >
+                    {{ t('static-pages.privacy.title') }} {{ t('signup-page.text-new-tab') }}
                 </RouterLink>
                 <template v-else>{{ t('static-pages.privacy.title') }}</template>
             </template>

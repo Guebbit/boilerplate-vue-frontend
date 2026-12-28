@@ -29,6 +29,7 @@ import {
 } from '../stores/reauth.ts';
 import { absentIs, getErrorMessage, isRateLimited } from '@/infrastructure/utils/errors.ts';
 import { getRateLimitWait } from '@/infrastructure/http/envelope.ts';
+import { singleFlight } from '@/infrastructure/utils/single-flight.ts';
 import { isTwoFactorOff } from '../two-factor-off.ts';
 import { useAmbientError } from '@/infrastructure/utils/use-ambient-error.ts';
 import { useAccountTwoFactorStore } from '../stores/two-factor.ts';
@@ -359,12 +360,13 @@ const emailMeCode = () => {
 };
 
 /**
- * Asks for the mailed code and starts the server's own resend countdown.
+ * Asks for the mailed code and starts the server's own resend countdown. A press while one
+ * travels sends nothing.
  *
  * @returns A promise settling once the send is answered. A 429 inside the cooldown starts the
  *  countdown from ITS number, so the button cannot be hammered while the server is refusing it.
  */
-const sendCode = () => {
+const sendCode = singleFlight(() => {
     errorMessage.value = undefined;
     return sendReauthCode()
         .then((resendAfter) => {
@@ -377,7 +379,7 @@ const sendCode = () => {
             startCooldown(reauthSendRetryAfter(error) ?? 0);
             errorMessage.value = getErrorMessage(error);
         });
-};
+});
 </script>
 
 <template>

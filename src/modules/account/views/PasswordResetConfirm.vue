@@ -161,12 +161,6 @@ const {
 );
 
 /**
- * The token is the only credential for this action; it must not linger in the URL (a `#token=` fragment) for every
- * pageview and observability event after mount to carry to Umami, Faro and browser history.
- */
-useLinkTokenCleanup(route, router);
-
-/**
  * Advisory breach check for the new password field — never a submit gate, see `@module`.
  */
 const { breached: passwordBreached, check: checkPasswordBreach } = usePasswordBreachCheck();
@@ -189,6 +183,17 @@ const {
 } = useBlockingError();
 
 /**
+ * The token is the only credential for this action; it must not linger in the URL (a `#token=` fragment) for every
+ * pageview and observability event after mount to carry to Umami, Faro and browser history.
+ * A newer link pasted over the page replaces the code, and what the older one said goes with it.
+ */
+useLinkTokenCleanup(route, router, (token) => {
+    form.value.token = token;
+    clearConfirmError();
+    linkIsDead.value = false;
+});
+
+/**
  * Validates the form and sets the new password.
  *
  * @returns A promise resolving once the flow settles: on success a toast is
@@ -199,6 +204,10 @@ const {
 const submitForm = () => {
     clearConfirmError();
     linkIsDead.value = false;
+    // The code this press spends: a newer link may replace it before the answer lands.
+    const sent = form.value.token;
+    // The page the press was made on: whether the person has left it is asked when the answer lands.
+    const askedFrom = route.name;
     return handleSubmit(() =>
         confirmPasswordReset(
             form.value.token!,
@@ -208,6 +217,9 @@ const submitForm = () => {
         )
             .then(() => {
                 addMessage(t('password-reset-confirm-page.success'));
+                // Who left is not moved. Asked of the route: the page is also taken off when the answer
+                // itself ends the session, and nobody left then.
+                if (route.name !== askedFrom) return;
                 return router.push(routerLinkI18n({ name: 'Login' }));
             })
             /**
@@ -217,6 +229,8 @@ const submitForm = () => {
              */
             .then(() => undefined)
     ).catch((error) => {
+        // A refusal of a code no longer on the page says nothing about the one that is.
+        if (form.value.token !== sent) return;
         if (namedFields(error).includes('termsAccepted')) termsRequired.value = true;
         linkIsDead.value =
             isAnswered(error) && error.status === 422 && namedFields(error).length === 0;

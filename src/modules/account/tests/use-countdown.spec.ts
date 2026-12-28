@@ -110,6 +110,30 @@ describe('useCountdownAnnouncement', () => {
         expect(announcement.value).toBe('expires in 30s');
     });
 
+    it('empties the line when a new code puts the countdown back above the highest mark', () => {
+        const secondsLeft = ref(0);
+        const { announcement } = scope.run(() =>
+            useCountdownAnnouncement(secondsLeft, message, expiredMessage)
+        )!;
+
+        secondsLeft.value = 600;
+
+        expect(announcement.value).toBeUndefined();
+    });
+
+    it('speaks a mark again after a new code', () => {
+        const secondsLeft = ref(45);
+        const { announcement } = scope.run(() =>
+            useCountdownAnnouncement(secondsLeft, message, expiredMessage)
+        )!;
+
+        secondsLeft.value = 600;
+        expect(announcement.value).toBeUndefined();
+
+        secondsLeft.value = 60;
+        expect(announcement.value).toBe('expires in 60s');
+    });
+
     it('announces immediately when the countdown already starts inside a band', () => {
         const secondsLeft = ref(30);
         const { announcement } = scope.run(() =>
