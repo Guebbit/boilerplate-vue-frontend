@@ -162,3 +162,46 @@ describe('WebhooksList — the rows of the last search under a new one that fail
         expect(wrapper.get('table').text()).toContain("Couldn't load this list. Try again.");
     });
 });
+
+describe('WebhooksList — a subscription to every event', () => {
+    it('names all events in words, and nothing else, when it is stored beside a name', async () => {
+        queryClient.clear();
+        vi.mocked(listWebhookSubscriptions).mockResolvedValue(
+            contractBody<Awaited<ReturnType<typeof listWebhookSubscriptions>>>(
+                schemas.ListWebhookSubscriptionsResponse,
+                {
+                    items: [
+                        {
+                            id: 'sub-1',
+                            url: 'https://hooks.example.com/in',
+                            eventTypes: ['*', 'note.published'],
+                            enabled: true,
+                            consecutiveFailures: 0,
+                            secretIds: ['sec-1'],
+                            retiringSecrets: [],
+                            actions: {
+                                update: true,
+                                delete: true,
+                                enable: false,
+                                disable: true,
+                                createSecret: true,
+                                deleteSecret: false
+                            },
+                            createdAt: '2026-01-01T00:00:00.000Z',
+                            updatedAt: '2026-01-01T00:00:00.000Z'
+                        }
+                    ],
+                    meta: { page: 1, pageSize: 10, totalItems: 1, totalPages: 1 }
+                }
+            )
+        );
+
+        const wrapper = mount(WebhooksList, { global: { plugins: [router, vuetify, i18n] } });
+        await flushPromises();
+
+        const table = wrapper.get('table').text();
+        expect(table).toContain('All events, even ones added later');
+        expect(table).not.toContain('note.published');
+        expect(table).not.toContain('*');
+    });
+});

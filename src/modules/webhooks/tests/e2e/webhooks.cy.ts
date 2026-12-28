@@ -12,6 +12,9 @@ import { unique } from '../../../../../tests/support/e2e/unique';
 /** A webhook path of this run's own, resolved onto the seeded sink's origin by `sinkEndpoint`. */
 const uniquePath = () => `/e2e-hook-${unique()}`;
 
+/** The events field's own words for `*`. */
+const ALL_EVENTS = 'All events, even ones added later';
+
 /** Makes a note and publishes it: one `note.published` event. */
 const publishANote = () =>
     cy.createNote().then((note) => cy.apiAs('admin', 'POST', `/notes/${note.id}/publish`));
@@ -85,6 +88,40 @@ describe('Webhook subscriptions', () => {
             cy.contains('Subscription created').should('exist');
             cy.get<string>('@createdUrl').then((url) => cy.contains(url).should('exist'));
         });
+
+        it('creates a subscription to every event, picked in words and never as `*`', () => {
+            cy.visit('/en/webhooks/subscriptions/create');
+            sinkEndpoint(uniquePath()).then((url) => {
+                cy.get('[data-test=webhook-url] input').type(url);
+            });
+            cy.pickOption('[data-test=webhook-event-types]', ALL_EVENTS);
+            cy.get('body').type('{esc}');
+            cy.get('form').submit();
+
+            cy.get('[data-test=secret-reveal-confirm-saved] input').click();
+            cy.get('[data-test=secret-reveal-continue]').click();
+
+            cy.url().should('include', '/webhooks/subscriptions/').and('not.include', '/create');
+            cy.contains('.v-chip', ALL_EVENTS).should('be.visible');
+            cy.contains('.v-chip', '*').should('not.exist');
+            cy.location('pathname').then((path) =>
+                cy
+                    .apiAs<{ eventTypes: string[] }>(
+                        'admin',
+                        'GET',
+                        `/webhooks/subscriptions/${path.split('/').pop() ?? ''}`
+                    )
+                    .its('eventTypes')
+                    .should('deep.equal', ['*'])
+            );
+        });
+
+        it('offers every event to a manager, disabled, as they may not read them all', () => {
+            cy.switchUser('manager');
+            cy.visit('/en/webhooks/subscriptions/create');
+            cy.get('[data-test=webhook-event-types] .v-field').click();
+            cy.contains('.v-list-item', ALL_EVENTS).should('have.class', 'v-list-item--disabled');
+        });
     });
 
     describe('Edit', () => {
@@ -121,11 +158,23 @@ describe('Webhook subscriptions', () => {
                 .then((subscription) => {
                     cy.visit(`/en/webhooks/subscriptions/${subscription.id}/edit`);
                     cy.get('[data-test=webhook-description] input').should('not.be.disabled');
+                    cy.get('[data-test=webhook-event-types]')
+                        .should('contain.text', ALL_EVENTS)
+                        .and('not.contain.text', '*');
                     cy.pickOption('[data-test=webhook-event-types]', 'note.published');
-                    cy.get('[data-test=webhook-event-types]').should(
-                        'contain.text',
-                        'note.published'
-                    );
+                    cy.get('body').type('{esc}');
+                    cy.get('[data-test=webhook-event-types]')
+                        .should('contain.text', 'note.published')
+                        .and('not.contain.text', ALL_EVENTS);
+                    cy.get('form').submit();
+                    cy.contains('Subscription updated').should('exist');
+                    cy.apiAs<{ eventTypes: string[] }>(
+                        'admin',
+                        'GET',
+                        `/webhooks/subscriptions/${subscription.id}`
+                    )
+                        .its('eventTypes')
+                        .should('deep.equal', ['note.published']);
                 });
         });
     });

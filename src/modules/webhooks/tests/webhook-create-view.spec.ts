@@ -16,15 +16,26 @@ import vuetify from '@/ui/vuetify';
 import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
+import { listWebhookEvents } from '@api';
+import { queryClient } from '@/infrastructure/query-client.ts';
 import type { WebhookSubscriptionCreated } from '@types';
 import * as schemas from '@api/schemas';
-import { contractRequest } from '../../../../tests/support/unit/orval-fixture-schema.ts';
+import {
+    contractRequest,
+    contractResponse
+} from '../../../../tests/support/unit/orval-fixture-schema.ts';
+import { asStub } from '../../../../tests/support/stub.ts';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
+
+vi.mock('@api', async (importOriginal) => ({
+    ...(await importOriginal<Record<string, unknown>>()),
+    listWebhookEvents: vi.fn()
+}));
 
 /**
  * The real app router, scoped to the modules this suite enables — `Done` navigates for real.
@@ -240,5 +251,55 @@ describe('WebhookCreate', () => {
             expect(wrapper.find('[data-test=webhook-create-error]').exists()).toBe(true);
             expect(router.currentRoute.value.fullPath).toBe('/en/webhooks/subscriptions/create');
         });
+    });
+});
+
+/** The real multi-select, which the stub cannot stand in for: it offers "All events" first. */
+describe('WebhookCreate, the events field', () => {
+    it('starts with nothing chosen, and sends all events when it is picked', () => {
+        queryClient.clear();
+        vi.mocked(listWebhookEvents).mockResolvedValue(
+            asStub<Awaited<ReturnType<typeof listWebhookEvents>>>(
+                contractResponse(schemas.ListWebhookEventsResponse, {
+                    items: [{ name: 'note.published', actions: { subscribe: true } }]
+                })
+            )
+        );
+        const create = vi
+            .spyOn(useWebhooksStore(), 'createSubscription')
+            .mockResolvedValue(CREATED);
+        const wrapper = mount(WebhookCreate, {
+            attachTo: document.body,
+            global: { plugins: [router, vuetify, i18n] }
+        });
+
+        return flushPromises()
+            .then(() => {
+                expect(wrapper.findAll('[data-test=webhook-event-types] .v-chip')).toHaveLength(0);
+                return wrapper
+                    .get('[data-test=webhook-url] input')
+                    .setValue('https://hooks.example.com/in');
+            })
+            .then(() =>
+                wrapper.get('[data-test=webhook-event-types] .v-field').trigger('mousedown')
+            )
+            .then(flushPromises)
+            .then(() => {
+                [...document.body.querySelectorAll<HTMLElement>('.v-list-item')]
+                    .find((option) =>
+                        option.textContent.includes('All events, even ones added later')
+                    )
+                    ?.click();
+                return flushPromises();
+            })
+            .then(() => wrapper.get('form').trigger('submit'))
+            .then(flushPromises)
+            .then(() => {
+                expect(create).toHaveBeenCalledWith({
+                    url: 'https://hooks.example.com/in',
+                    eventTypes: ['*']
+                });
+                wrapper.unmount();
+            });
     });
 });

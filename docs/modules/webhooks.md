@@ -75,6 +75,9 @@ stateDiagram-v2
 - A save that lost a race (`412`) shows a warning and offers "reload latest" (`useStaleRecord`, see
   [Request Flow](../understand/request-flow-strategies.md#conditional-writes)); the subscription forms also disable
   the event types the caller may not read.
+- "All events" (`*`) is one entry of the events field, never preselected. It excludes names and they
+  exclude it, and it is disabled for whoever may not read every event. Where `*` is stored beside
+  names, the form and the pages show "All events" alone.
 - The edit form never replaces typed words: when a field of it changes on the server under them,
   Save locks until "reload latest" ([Forms and late answers](../understand/request-flow-strategies.md#forms-and-late-answers)).
   A save that was stored while its answer was lost is told as saved.

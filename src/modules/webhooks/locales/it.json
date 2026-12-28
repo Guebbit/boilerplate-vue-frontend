@@ -35,6 +35,7 @@
         "url-too-long": "L'URL è troppo lungo",
         "description-too-long": "La descrizione è troppo lunga",
         "event-types-required": "Scegli almeno un evento",
+        "event-types-all": "Tutti gli eventi, anche quelli aggiunti dopo",
         "error-load-events": "Impossibile caricare l'elenco degli eventi"
     },
     "webhook-create-page": {
@@ -58,6 +59,7 @@
         "label-url": "URL",
         "label-description": "Descrizione",
         "label-event-types": "Eventi",
+        "event-types-all": "Tutti",
         "label-enabled": "Stato",
         "label-consecutive-failures": "Fallimenti consecutivi",
         "label-disabled-at": "Disattivata il",

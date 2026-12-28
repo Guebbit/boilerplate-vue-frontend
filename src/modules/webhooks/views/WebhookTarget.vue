@@ -26,6 +26,7 @@ import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useWebhooksStore } from '../store';
 import { useMissingRecord } from '@/infrastructure/utils/use-missing-record.ts';
 import { subscriptionStatusOf } from '../domain/subscription-status.ts';
+import { shownEventTypes } from '../domain/event-options.ts';
 import SubscriptionStatusChip from '../components/SubscriptionStatusChip.vue';
 import { useDialogStore } from '@/ui/dialog.ts';
 import { singleFlight } from '@/infrastructure/utils/single-flight.ts';
@@ -145,6 +146,17 @@ const subscriptionStatus = computed(() =>
         ? t(`webhook-status.${subscriptionStatusOf(currentSubscription.value)}`)
         : EMPTY_VALUE
 );
+
+/**
+ * Value of the events stat: how many are named, or "All" for `*`, which a count would call one.
+ */
+const eventTypesStat = computed(() => {
+    const stored = currentSubscription.value?.eventTypes;
+    if (!stored) return EMPTY_VALUE;
+    return stored.includes('*')
+        ? t('webhook-target-page.event-types-all')
+        : stored.length.toString();
+});
 
 /**
  * When a superseded secret stops signing, by secret id; a secret absent here is the current one.
@@ -364,7 +376,7 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                 />
                 <CardMaterialStat
                     :title="t('webhook-target-page.label-event-types')"
-                    :value="currentSubscription?.eventTypes.length.toString() ?? EMPTY_VALUE"
+                    :value="eventTypesStat"
                     accent="tertiary"
                 />
             </template>
@@ -395,13 +407,18 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                     >
                         <div class="flex flex-wrap gap-1">
                             <v-chip
-                                v-for="eventType in currentSubscription.eventTypes"
+                                v-for="eventType in shownEventTypes(currentSubscription.eventTypes)"
                                 :key="eventType"
                                 size="small"
                                 variant="tonal"
                                 color="tertiary"
+                                class="h-auto py-1 whitespace-normal"
                             >
-                                {{ eventType }}
+                                {{
+                                    eventType === '*'
+                                        ? t('webhooks-form.event-types-all')
+                                        : eventType
+                                }}
                             </v-chip>
                         </div>
                     </ItemDetailField>

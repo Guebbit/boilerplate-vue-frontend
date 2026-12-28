@@ -428,11 +428,13 @@ describe('WebhookEdit, a save refused after the page was left', () => {
 });
 
 /**
- * The real multi-select, which the stub cannot stand in for: it asks `item-props` about every
- * chosen value, and `*` is never one of the catalogue's options.
+ * The real multi-select, which the stub cannot stand in for: picking "All events" drops the names
+ * and picking a name drops it, and a `*` stored beside a name is shown alone.
  */
-describe('WebhookEdit, a subscription stored as `*`', () => {
-    it('lets an event be picked from the menu, and saves', () => {
+describe('WebhookEdit, the events field', () => {
+    /** The page on a record stored with `eventTypes`, its catalogue fully readable. */
+    const mountStored = (eventTypes: WebhookSubscription['eventTypes']) => {
+        queryClient.clear();
         vi.mocked(listWebhookEvents).mockResolvedValue(
             asStub<Awaited<ReturnType<typeof listWebhookEvents>>>(
                 contractResponse(schemas.ListWebhookEventsResponse, {
@@ -440,7 +442,7 @@ describe('WebhookEdit, a subscription stored as `*`', () => {
                 })
             )
         );
-        const stored: WebhookSubscription = { ...SUBSCRIPTION, eventTypes: ['*'] };
+        const stored: WebhookSubscription = { ...SUBSCRIPTION, eventTypes };
         const store = useWebhooksStore();
         store.addSubscriptionRecord({ ...stored });
         vi.spyOn(store, 'watchSubscription').mockReturnValue(
@@ -456,25 +458,76 @@ describe('WebhookEdit, a subscription stored as `*`', () => {
             attachTo: document.body,
             global: { plugins: [router, vuetify, i18n] }
         });
+        return flushPromises().then(() => ({ wrapper, update }));
+    };
 
-        return flushPromises()
-            .then(() =>
-                wrapper.get('[data-test=webhook-event-types] .v-field').trigger('mousedown')
-            )
+    /** The mounted page and its spied write. */
+    type Page = Awaited<ReturnType<typeof mountStored>>;
+
+    /** Opens the field's menu and presses the option that reads `label`. */
+    const pick = ({ wrapper }: Page, label: string) =>
+        wrapper
+            .get('[data-test=webhook-event-types] .v-field')
+            .trigger('mousedown')
             .then(flushPromises)
             .then(() => {
                 [...document.body.querySelectorAll<HTMLElement>('.v-list-item')]
-                    .find((option) => option.textContent.includes('note.published'))
+                    .find((option) => option.textContent.includes(label))
                     ?.click();
                 return flushPromises();
-            })
-            .then(() => wrapper.get('form').trigger('submit'))
+            });
+
+    /** Submits, and answers the body that was sent. */
+    const sent = ({ wrapper, update }: Page) =>
+        wrapper
+            .get('form')
+            .trigger('submit')
             .then(flushPromises)
             .then(() => {
-                expect(update.mock.lastCall?.[1]).toMatchObject({
-                    eventTypes: ['*', 'note.published']
-                });
+                const body = contractRequest(
+                    schemas.UpdateWebhookSubscriptionBody,
+                    update.mock.lastCall?.[1]
+                );
                 wrapper.unmount();
+                return body;
             });
-    });
+
+    it('lets an event be picked over all events, and saves it alone', () =>
+        mountStored(['*']).then((page) =>
+            pick(page, 'note.published')
+                .then(() => sent(page))
+                .then((body) => {
+                    expect(body).toEqual({ eventTypes: ['note.published'] });
+                })
+        ));
+
+    it('goes back to all events, alone', () =>
+        mountStored(['note.published']).then((page) =>
+            pick(page, 'All events, even ones added later')
+                .then(() => sent(page))
+                .then((body) => {
+                    expect(body).toEqual({ eventTypes: ['*'] });
+                })
+        ));
+
+    it('shows all events alone when it is stored beside a name', () =>
+        mountStored(['*', 'note.published']).then(({ wrapper }) => {
+            const field = wrapper.get('[data-test=webhook-event-types]').text();
+
+            expect(field).toContain('All events, even ones added later');
+            expect(field).not.toContain('note.published');
+            expect(field).not.toContain('*');
+            wrapper.unmount();
+        }));
+
+    it('a description-only save sends no eventTypes', () =>
+        mountStored(['*', 'note.published']).then((page) =>
+            page.wrapper
+                .get('[data-test=webhook-description] input')
+                .setValue('Renamed')
+                .then(() => sent(page))
+                .then((body) => {
+                    expect(body).toEqual({ description: 'Renamed' });
+                })
+        ));
 });

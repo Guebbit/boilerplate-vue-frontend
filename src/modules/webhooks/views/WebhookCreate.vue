@@ -17,7 +17,7 @@ export default {
  * `store.ts`.
  */
 import { fieldErrorProps } from '@/ui/vuetify/field-error.ts';
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { useI18n } from 'vue-i18n';
@@ -26,7 +26,12 @@ import { useNotificationsStore, useStructureFormValidation } from '@guebbit/vue-
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { useLeaveGuard } from '@/ui/composables/use-leave-guard.ts';
 import { useWebhooksStore } from '../store';
-import { eventOptionProps } from '../domain/event-options.ts';
+import {
+    eventOptionProps,
+    eventOptions,
+    nextEventChoice,
+    type EventOption
+} from '../domain/event-options.ts';
 import { webhookCreateSchema } from '../schemas.ts';
 import FormCard from '@/ui/organisms/FormCard.vue';
 import SecretRevealModal from '@/ui/organisms/SecretRevealModal.vue';
@@ -91,6 +96,30 @@ const {
         onInvalid: () => addMessage(t('generic.fix-errors'))
     }
 );
+
+/**
+ * The options of the events field, "All events" first.
+ */
+const options = computed(() => eventOptions(eventCatalog.value));
+
+/**
+ * The words of one option: the event's name, or "All events" for `*`.
+ *
+ * @param entry - an option, or the bare name of a chosen value the catalogue has not brought yet
+ */
+const eventTitle = (entry: EventOption | string): string => {
+    const name = typeof entry === 'string' ? entry : entry.name;
+    return name === '*' ? t('webhooks-form.event-types-all') : name;
+};
+
+/**
+ * Takes a pick from the events field.
+ *
+ * @param picked - what the select emits
+ */
+const pickEventTypes = (picked: string[]) => {
+    form.value.eventTypes = nextEventChoice(form.value.eventTypes ?? [], picked);
+};
 
 /**
  * The signed-in viewer's session, read by the leave guard to tell a forced sign-out from a choice.
@@ -213,18 +242,24 @@ const handleSecretDone = () => {
                 class="mb-2"
             />
             <v-select
-                v-model="form.eventTypes"
+                :model-value="form.eventTypes"
                 data-test="webhook-event-types"
                 multiple
                 chips
-                :items="eventCatalog"
-                item-title="name"
+                :items="options"
+                :item-title="eventTitle"
                 item-value="name"
                 :item-props="eventOptionProps"
                 :loading="loadingEventCatalog"
                 :label="t('webhook-create-page.label-event-types')"
                 v-bind="fieldErrorProps(showErrors ? formErrors.eventTypes : [])"
-            />
+                @update:model-value="pickEventTypes"
+            >
+                <!-- "All events" in words is long on a phone: the chip wraps and grows. -->
+                <template #chip="{ props: chipProps }">
+                    <v-chip v-bind="chipProps" class="h-auto py-1 whitespace-normal" />
+                </template>
+            </v-select>
 
             <InlineErrorAlert :message="submitError" data-test="webhook-create-error" />
         </FormCard>

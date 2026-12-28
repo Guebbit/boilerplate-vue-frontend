@@ -27,7 +27,14 @@ import { useSessionStore } from '@/infrastructure/session.ts';
 import { useLeaveGuard } from '@/ui/composables/use-leave-guard.ts';
 import { holdWhileSubmitting } from '@/ui/composables/use-hold-while-submitting.ts';
 import { useWebhooksStore } from '../store';
-import { eventOptionProps, isStreamLocked } from '../domain/event-options.ts';
+import {
+    eventOptionProps,
+    eventOptions,
+    isStreamLocked,
+    nextEventChoice,
+    shownEventTypes,
+    type EventOption
+} from '../domain/event-options.ts';
 import { useMissingRecord } from '@/infrastructure/utils/use-missing-record.ts';
 import { webhookEditSchema } from '../schemas.ts';
 import { Calendar, Clock, Hash, Pencil, Webhook } from 'lucide-vue-next';
@@ -136,6 +143,30 @@ const {
 } = formState;
 
 /**
+ * The options of the events field, "All events" first.
+ */
+const options = computed(() => eventOptions(eventCatalog.value));
+
+/**
+ * The words of one option: the event's name, or "All events" for `*`.
+ *
+ * @param entry - an option, or the bare name of a chosen value the catalogue has not brought yet
+ */
+const eventTitle = (entry: EventOption | string): string => {
+    const name = typeof entry === 'string' ? entry : entry.name;
+    return name === '*' ? t('webhooks-form.event-types-all') : name;
+};
+
+/**
+ * Takes a pick from the events field.
+ *
+ * @param picked - what the select emits
+ */
+const pickEventTypes = (picked: string[]) => {
+    form.value.eventTypes = nextEventChoice(form.value.eventTypes ?? [], picked);
+};
+
+/**
  * The signed-in viewer's session, read by the leave guard to tell a forced sign-out from a choice.
  */
 const session = useSessionStore();
@@ -146,6 +177,15 @@ const session = useSessionStore();
 useLeaveGuard(isDirty, () => session.isAuth);
 
 /**
+ * The record as the form shows it: what fills the form, and what a save is diffed against, so a
+ * `*` stored beside names is not sent back as a change.
+ */
+const shownSubscription = computed(() => {
+    const record = currentSubscription.value;
+    return record && { ...record, eventTypes: shownEventTypes(record.eventTypes) };
+});
+
+/**
  * Fills the form from the record, and again when the record changes under it, but never over words
  * not saved yet.
  */
@@ -153,11 +193,11 @@ const { conflict, saved, refused } = holdWhileSubmitting(
     formState,
     // Typed as the form: its `eventTypes` are the plain strings the select holds.
     (): WebhookEditForm | undefined =>
-        currentSubscription.value
+        shownSubscription.value
             ? {
-                  url: currentSubscription.value.url,
-                  description: currentSubscription.value.description,
-                  eventTypes: currentSubscription.value.eventTypes
+                  url: shownSubscription.value.url,
+                  description: shownSubscription.value.description,
+                  eventTypes: shownSubscription.value.eventTypes
               }
             : undefined,
     () => currentSubscription.value?.id,
@@ -242,7 +282,7 @@ const submitForm = () => {
         return toRequestBody(
             'UpdateWebhookSubscriptionBody',
             { url, description, eventTypes },
-            currentSubscription.value
+            shownSubscription.value
         )
             .then((body) => updateSubscription(id, body))
             .then(() => {
@@ -317,19 +357,25 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                             v-bind="fieldErrorProps(showFormErrors ? formErrors.description : [])"
                         />
                         <v-select
-                            v-model="form.eventTypes"
+                            :model-value="form.eventTypes"
                             data-test="webhook-event-types"
                             multiple
                             chips
-                            :items="eventCatalog"
-                            item-title="name"
+                            :items="options"
+                            :item-title="eventTitle"
                             item-value="name"
                             :item-props="eventOptionProps"
                             :disabled="streamLocked"
                             :loading="loadingEventCatalog"
                             :label="t('webhook-edit-page.label-event-types')"
                             v-bind="fieldErrorProps(showFormErrors ? formErrors.eventTypes : [])"
-                        />
+                            @update:model-value="pickEventTypes"
+                        >
+                            <!-- "All events" in words is long on a phone: the chip wraps and grows. -->
+                            <template #chip="{ props: chipProps }">
+                                <v-chip v-bind="chipProps" class="h-auto py-1 whitespace-normal" />
+                            </template>
+                        </v-select>
 
                         <div class="flex flex-wrap gap-2">
                             <v-btn

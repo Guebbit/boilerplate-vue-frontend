@@ -30,6 +30,7 @@ import {
     statusOfFilter,
     type SubscriptionStatus
 } from '../domain/subscription-status.ts';
+import { shownEventTypes } from '../domain/event-options.ts';
 
 import { useListSearch } from '@/ui/composables/use-list-search.ts';
 import { useServerSort } from '@/ui/composables/use-server-sort.ts';
@@ -255,13 +256,14 @@ const handleDelete = (subscription: WebhookSubscription) =>
             <template #[`item.eventTypes`]="{ item }">
                 <div class="flex flex-wrap gap-1 py-2">
                     <v-chip
-                        v-for="eventType in item.eventTypes"
+                        v-for="eventType in shownEventTypes(item.eventTypes)"
                         :key="eventType"
                         size="small"
                         variant="tonal"
                         color="tertiary"
+                        class="h-auto py-1 whitespace-normal"
                     >
-                        {{ eventType }}
+                        {{ eventType === '*' ? t('webhooks-form.event-types-all') : eventType }}
                     </v-chip>
                 </div>
             </template>
