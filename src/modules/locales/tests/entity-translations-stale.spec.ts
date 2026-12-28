@@ -13,12 +13,17 @@ import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 import { emitOn } from '../../../../tests/support/unit/mounted-vm.ts';
+import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
+
+wireModulesIntoCore();
 
 /** The store calls the screen makes, as spies the tests can count. */
 const store = vi.hoisted(() => ({
     fetchLanguages: vi.fn(),
     fetchEntityTranslations: vi.fn(),
-    saveEntityTranslations: vi.fn()
+    saveEntityTranslations: vi.fn(),
+    /** The manifest the screen reads; empty unless a case fills it. */
+    languages: [] as { tag: string; direction: string }[]
 }));
 
 vi.mock('vue-router', async (importOriginal) => ({
@@ -35,7 +40,7 @@ vi.mock('../store.ts', async () => {
     const { ref } = await import('vue');
     return {
         useLocalesStore: () => ({
-            capabilities: ref([]),
+            capabilities: ref(store.languages),
             fallbackLocale: ref('en'),
             ...store
         })
@@ -49,6 +54,7 @@ const TabsStub = defineComponent({ setup: () => renderEmpty });
 
 beforeEach(() => {
     setActivePinia(createPinia());
+    store.languages = [];
     store.fetchLanguages.mockReset().mockResolvedValue([]);
     store.fetchEntityTranslations.mockReset().mockResolvedValue({
         fields: ['name'],
@@ -323,4 +329,34 @@ describe('EntityTranslations, a save that may or may not have been stored', () =
                     expect(saveLocked(wrapper)).toBe(true);
                 });
         }));
+});
+
+/** The screen, loaded on the one Italian translation of {@link store}'s default answer. */
+const openOneLanguage = () => {
+    const wrapper = mountScreen();
+    return flushPromises().then(() => wrapper);
+};
+
+describe('EntityTranslations, the language of each text', () => {
+    it("marks a translation's field with its tab's language", () =>
+        openOneLanguage().then((wrapper) => {
+            expect(input(wrapper, 'name').attributes('lang')).toBe('it');
+        }));
+
+    it('marks the original text and not its label', () =>
+        openOneLanguage().then((wrapper) => {
+            const original = wrapper.get('[data-test=entity-translation-source][data-field=name]');
+
+            expect(original.text()).toBe('Original name: Shoe');
+            expect(original.get('bdi[lang=en]').text()).toBe('Shoe');
+            expect(original.get('span').element.closest('bdi, [lang]')).toBeNull();
+            expect(original.attributes('lang')).toBeUndefined();
+        }));
+
+    it('writes a right-to-left language from the right', () => {
+        store.languages = [{ tag: 'it', direction: 'rtl' }];
+        return openOneLanguage().then((wrapper) => {
+            expect(input(wrapper, 'name').attributes('dir')).toBe('rtl');
+        });
+    });
 });

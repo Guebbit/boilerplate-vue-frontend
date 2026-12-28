@@ -391,16 +391,23 @@ const {
 } = useBlockingError();
 
 /**
+ * The colleague's word the alert quotes, kept apart from the finished sentence so its language can
+ * be marked.
+ */
+const quoted = ref<{ key: string; theirs: string; tag: string }>();
+
+/**
  * Says above the table what a colleague wrote over the row's word, and that the typed text is kept.
  *
- * @param key - The row's key: the alert is not beside its field.
+ * @param basis - The row, for its key (the alert is not beside its field) and its language.
  * @param theirs - What the word holds now.
  */
-const warnConflict = (key: string, theirs: string) => {
+const warnConflict = (basis: LocaleEntry, theirs: string) => {
+    quoted.value = { key: basis.key, theirs, tag: basis.locale };
     warnRowAction(
         theirs === ''
-            ? t('locale-entries-page.error-emptied-by-other', { key })
-            : t('locale-entries-page.error-changed-by-other', { key, value: theirs })
+            ? t('locale-entries-page.error-emptied-by-other', { key: basis.key })
+            : t('locale-entries-page.error-changed-by-other', { key: basis.key, value: theirs })
     );
 };
 
@@ -459,7 +466,7 @@ const sendRow = (
                     if (saves.isGone() || !(id in drafts.value)) throw error;
                     unanswered.delete(id);
                     conflicts.set(id, stored.value);
-                    warnConflict(basis.key, stored.value);
+                    warnConflict(basis, stored.value);
                     throw error;
                 },
                 () => {
@@ -510,7 +517,7 @@ const handleValueBlur = (id: string) => {
     }
     const theirs = conflicts.get(id);
     if (theirs !== undefined) {
-        warnConflict(basis.key, theirs);
+        warnConflict(basis, theirs);
         return;
     }
     clearRowActionError();
@@ -649,7 +656,7 @@ const handleImport = (payload: {
             if (payload.mode === 'replace') dropRemovedDrafts(payload.app, payload.entries);
             return Promise.all([
                 search(true),
-                localesStore.fetchLanguage(tag.value),
+                localesStore.fetchLanguage(tag.value).catch(onAmbientError),
                 refreshRunningLocale(tag.value)
             ]);
         })
@@ -720,7 +727,9 @@ const handleExport = () => {
             </v-btn>
             <div v-if="capability" class="flex flex-wrap items-baseline gap-2">
                 <span class="font-mono text-lg font-semibold">{{ capability.tag }}</span>
-                <span :dir="capability.direction">{{ capability.nativeName }}</span>
+                <span :lang="capability.tag" :dir="capability.direction">{{
+                    capability.nativeName
+                }}</span>
                 <span class="text-sm opacity-muted" role="status">
                     {{
                         t(
@@ -792,7 +801,22 @@ const handleExport = () => {
             :type="rowActionErrorType"
             class="mb-4 wrap-anywhere"
             data-test="entries-row-action-error"
-        />
+        >
+            <template v-if="rowActionErrorType === 'warning' && quoted?.theirs" #default>
+                <i18n-t
+                    keypath="locale-entries-page.error-changed-by-other"
+                    tag="span"
+                    scope="global"
+                >
+                    <template #key
+                        ><span translate="no">{{ quoted.key }}</span></template
+                    >
+                    <template #value>
+                        <bdi :lang="quoted.tag">{{ quoted.theirs }}</bdi>
+                    </template>
+                </i18n-t>
+            </template>
+        </InlineErrorAlert>
 
         <ListEmptyState
             v-if="loadFailed"
@@ -863,9 +887,15 @@ const handleExport = () => {
             </template>
 
             <template #[`item.value`]="{ item }">
+                <!-- An element of its own: `lang` on the field would cover an `aria-label` too. -->
+                <span :id="`entry-name-${item.id}`" hidden>
+                    {{ t('locale-entries-page.value-field-label', { key: item.key }) }}
+                </span>
                 <v-text-field
                     :model-value="drafts[item.id] ?? item.value"
-                    :aria-label="t('locale-entries-page.value-field-label', { key: item.key })"
+                    :aria-labelledby="`entry-name-${item.id}`"
+                    :lang="item.locale"
+                    :dir="capability?.direction"
                     density="compact"
                     hide-details
                     data-test="entry-value-field"
@@ -915,6 +945,8 @@ const handleExport = () => {
             v-model="entryFormOpen"
             :apps="apps"
             :initial-app="filters.app"
+            :tag="tag"
+            :direction="capability?.direction"
             :saving="addingEntry"
             @save="handleAdd"
         >

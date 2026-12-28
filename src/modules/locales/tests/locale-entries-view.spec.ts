@@ -716,6 +716,10 @@ const WRITES = {
         make: (wrapper: Awaited<ReturnType<typeof openEntries>>) => typeInto(wrapper, 'Nuovo')
     },
     import: {
+        lands: () =>
+            vi
+                .mocked(replaceLocaleEntries)
+                .mockResolvedValueOnce({ created: 0, updated: 1, removed: 0, revision: 2 }),
         fails: (error: unknown) => vi.mocked(replaceLocaleEntries).mockRejectedValueOnce(error),
         make: (wrapper: Awaited<ReturnType<typeof openEntries>>) => {
             (wrapper.getComponent({ name: 'EntriesImportDialog' }) as VueWrapper).vm.$emit(
@@ -741,7 +745,7 @@ const openBeforeAWrite = async () => {
 };
 
 describe('LocaleEntries — the line above the words', () => {
-    it.each(['add', 'delete', 'edit'] as const)('follows a good %s', async (name) => {
+    it.each(['add', 'delete', 'edit', 'import'] as const)('follows a good %s', async (name) => {
         const { lands, make } = WRITES[name];
         lands();
         const wrapper = await openBeforeAWrite();
@@ -750,6 +754,31 @@ describe('LocaleEntries — the line above the words', () => {
         await make(wrapper);
 
         expect(metaLine(wrapper)).toContain('revision 2');
+    });
+
+    it('says so when the line cannot be read again after a good import', async () => {
+        WRITES.import.lands();
+        vi.mocked(listLocaleEntries).mockImplementation(() => pageOf(1));
+        const wrapper = await openEntries();
+        vi.mocked(getLocale).mockRejectedValueOnce(
+            aProblem(500, [
+                { code: 'INTERNAL_SERVER_ERROR', message: 'The server could not answer.' }
+            ])
+        );
+
+        await WRITES.import.make(wrapper);
+
+        const toasts = useNotificationsStore().messages.map((entry) => entry.message);
+        expect(toasts).toContain(
+            i18n.global.t('locale-entries-page.success-import', {
+                created: 0,
+                updated: 1,
+                removed: 0,
+                revision: 2
+            })
+        );
+        expect(toasts).toContain('The server could not answer.');
+        expect(metaLine(wrapper)).toContain('revision 1');
     });
 
     it.each(['add', 'delete', 'edit', 'import'] as const)(
@@ -1058,5 +1087,71 @@ describe('LocaleEntries — a word somebody else changed', () => {
         expect(useNotificationsStore().messages.map((entry) => entry.message)).toEqual([
             'generic.key-0 could not be saved.'
         ]);
+    });
+});
+
+describe('LocaleEntries — the language of each text', () => {
+    beforeEach(() => {
+        queryClient.clear();
+    });
+
+    it("marks each word's field with the language of its row", async () => {
+        vi.mocked(listLocaleEntries).mockImplementation(() => pageOf(1));
+
+        const wrapper = await openEntries();
+
+        expect(fieldAt(wrapper, 0).attributes('lang')).toBe('it');
+    });
+
+    it('names the field outside the mark', async () => {
+        vi.mocked(listLocaleEntries).mockImplementation(() => pageOf(1));
+        const wrapper = await openEntries();
+
+        const field = fieldAt(wrapper, 0);
+
+        expect(field.attributes('aria-label')).toBeUndefined();
+        expect(field.attributes('aria-labelledby')).toBe('entry-name-entry-0');
+        const name = wrapper.get('[id="entry-name-entry-0"]');
+        expect(name.text()).toBe('Translation for generic.key-0');
+        expect(name.element.closest('[lang]')).toBeNull();
+    });
+
+    it('writes a right-to-left language from the right', async () => {
+        vi.mocked(listLocaleEntries).mockImplementation(() => pageOf(1));
+        const language = await getLocale('it');
+        vi.mocked(getLocale).mockResolvedValueOnce({ ...language, direction: 'rtl' });
+
+        const wrapper = await openEntries();
+
+        expect(fieldAt(wrapper, 0).attributes('dir')).toBe('rtl');
+    });
+
+    it("marks the colleague's word in the warning", async () => {
+        const wrapper = await refusedRow();
+
+        expect(rowAlert(wrapper).get('bdi[lang=it]').text()).toBe('Altro');
+        expect(rowAlert(wrapper).text()).toBe(
+            i18n.global.t('locale-entries-page.error-changed-by-other', {
+                key: 'generic.key-0',
+                value: 'Altro'
+            })
+        );
+    });
+
+    it("marks the language's own name in the line above the words", async () => {
+        const wrapper = await openEntries();
+
+        expect(wrapper.get('[lang=it]').text()).toBe('Italiano');
+    });
+
+    it('quotes no word once a later save fails for another reason', async () => {
+        const wrapper = await refusedRow();
+        vi.mocked(replaceLocaleEntry).mockRejectedValueOnce(aProblem(500, []));
+
+        await fieldAt(wrapper, 0).trigger('keydown.enter');
+        await flushPromises();
+
+        expect(rowAlert(wrapper).exists()).toBe(true);
+        expect(rowAlert(wrapper).find('bdi').exists()).toBe(false);
     });
 });

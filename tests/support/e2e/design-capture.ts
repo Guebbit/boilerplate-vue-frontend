@@ -170,14 +170,19 @@ const findScroller = (win: Window): Scroller | null => {
     };
 };
 
-/** The visible text of the label a control answers to, or an empty string. */
+/**
+ * The visible text of the label a control answers to, or of the element its `aria-labelledby`
+ * names, or an empty string.
+ */
 const labelOf = (control: Element): string => {
     const aria = control.getAttribute('aria-label');
     if (aria) return aria;
     const { id, ownerDocument } = control;
     const explicit = id ? ownerDocument.querySelector(`label[for="${id}"]`) : null;
     const field = control.closest('.v-input');
-    const text = explicit ?? field?.querySelector('.v-label, label') ?? null;
+    const namedBy = control.getAttribute('aria-labelledby') ?? '';
+    const named = ownerDocument.querySelector(`[id="${namedBy}"]`);
+    const text = explicit ?? field?.querySelector('.v-label, label') ?? named;
     return text?.textContent.trim() ?? control.getAttribute('placeholder') ?? '';
 };
 

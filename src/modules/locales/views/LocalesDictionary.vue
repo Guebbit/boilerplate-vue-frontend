@@ -132,6 +132,7 @@ const {
     drafts,
     savedCells,
     cellErrors,
+    quotedWords,
     boardElement,
     cellId,
     handleCellBlur,
@@ -139,10 +140,9 @@ const {
     handleCellEnter,
     handleCellInput,
     handleBoardFocusin,
-    cellLabel,
     hasUnsaved,
     commitFocused
-} = useDictionaryCellEditor({ app, entryAt, baselineAt, afterWrite, putEntry, dropEntry });
+} = useDictionaryCellEditor({ app, entryAt, afterWrite, putEntry, dropEntry });
 
 /**
  * Who is signed in: a forced sign-out is not a leave the person chose, so it never asks.
@@ -299,6 +299,22 @@ const CELL_STATE_PROPS = {
  * The icon each non-entry state carries in the field, so the state is not colour alone.
  */
 const CELL_STATE_ICONS = { entry: undefined, baseline: FileText, missing: CircleAlert } as const;
+
+/**
+ * The sentence that names a cell, by its state.
+ */
+const CELL_NAME_KEYS = {
+    entry: 'locales-dictionary-page.cell-label',
+    baseline: 'locales-dictionary-page.cell-label-baseline',
+    missing: 'locales-dictionary-page.cell-label-missing'
+} as const;
+
+/**
+ * The id of the element that names one cell. Encoded: a key may hold a space, and
+ * `aria-labelledby` reads a space as the start of a second id.
+ */
+const cellNameId = (tag: string, key: string) =>
+    `cell-name-${encodeURIComponent(cellId(tag, key))}`;
 
 /**
  * The Vuetify props one cell gets from its state.
@@ -602,10 +618,15 @@ onMounted(() => {
                 <template
                     v-for="language in languages"
                     :key="`header-${language.tag}`"
-                    #[`header.${language.tag}`]="{ column }"
+                    #[`header.${language.tag}`]
                 >
                     <div class="flex flex-col">
-                        <span>{{ column.title }}</span>
+                        <span>
+                            <span :lang="language.tag" :dir="language.direction">{{
+                                language.nativeName
+                            }}</span>
+                            ({{ language.tag }})
+                        </span>
                         <!--
                             The board's one number per language. Zero reads as "complete", which
                             is the goal, rather than as a count of nothing.
@@ -653,6 +674,27 @@ onMounted(() => {
                     :key="language.tag"
                     #[`item.${language.tag}`]="{ item }"
                 >
+                    <span
+                        :id="cellNameId(language.tag, item.key)"
+                        hidden
+                        data-test="dictionary-cell-name"
+                    >
+                        <i18n-t
+                            :keypath="CELL_NAME_KEYS[cellState(language.tag, item.key)]"
+                            tag="span"
+                            scope="global"
+                        >
+                            <template #key
+                                ><span translate="no">{{ item.key }}</span></template
+                            >
+                            <template #language>{{ language.nativeName }}</template>
+                            <template #baseline>
+                                <span :lang="language.tag">{{
+                                    baselineAt(language.tag, item.key)
+                                }}</span>
+                            </template>
+                        </i18n-t>
+                    </span>
                     <!--
                         Three looks for three states — see the component note. The baseline is a
                         tinted fill with a file icon, the missing cell a red outline with an alert
@@ -669,7 +711,8 @@ onMounted(() => {
                         "
                         :placeholder="baselineAt(language.tag, item.key)"
                         persistent-placeholder
-                        :aria-label="cellLabel(language, item.key)"
+                        :aria-labelledby="cellNameId(language.tag, item.key)"
+                        :lang="language.tag"
                         :dir="language.direction"
                         v-bind="{
                             ...fieldErrorProps(cellErrors[cellId(language.tag, item.key)]),
@@ -691,6 +734,19 @@ onMounted(() => {
                         @keydown.enter.prevent="handleCellEnter(language, item.key, $event)"
                         @click:clear="handleCellClear(language, item.key, $event)"
                     >
+                        <template v-if="quotedWords[cellId(language.tag, item.key)]" #message>
+                            <i18n-t
+                                keypath="locales-dictionary-page.error-changed-by-other"
+                                tag="span"
+                                scope="global"
+                            >
+                                <template #value>
+                                    <bdi :lang="language.tag">{{
+                                        quotedWords[cellId(language.tag, item.key)]
+                                    }}</bdi>
+                                </template>
+                            </i18n-t>
+                        </template>
                         <template
                             v-if="cellState(language.tag, item.key) !== 'entry'"
                             #prepend-inner

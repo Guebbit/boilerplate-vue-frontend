@@ -15,7 +15,7 @@ import { useI18n } from 'vue-i18n';
 import DialogShell from '@/ui/organisms/DialogShell.vue';
 import { useNotificationsStore, useStructureFormValidation } from '@guebbit/vue-toolkit';
 import { localesEntrySchema } from '../schemas.ts';
-import type { LocaleAppDescriptor } from '@types';
+import type { Language, LocaleAppDescriptor } from '@types';
 
 /**
  * The "add one entry" dialog. Only adding: a stored entry's key is immutable and its value edits
@@ -30,6 +30,14 @@ const props = defineProps<{
      * The app preselected on open — whatever the page's app filter is on.
      */
     initialApp?: string;
+    /**
+     * The language the word is written in.
+     */
+    tag: string;
+    /**
+     * That language's writing direction; none while the languages are not read yet.
+     */
+    direction?: Language['direction'];
     /**
      * Whether the parent's save is in flight — the submit is disabled meanwhile, so Enter or a
      * second click cannot send the write twice, and the dialog cannot be closed.
@@ -135,6 +143,8 @@ defineExpose({ applyServerErrors });
                     v-model="form.value"
                     :label="t('entry-form.label-value')"
                     v-bind="fieldErrorProps(showFormErrors ? (formErrors.value ?? []) : [])"
+                    :lang="tag"
+                    :dir="direction"
                     rows="2"
                     auto-grow
                     data-test="entry-value"

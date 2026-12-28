@@ -53,7 +53,9 @@ const mountEntryDialog = (saving: boolean) =>
         props: {
             modelValue: true,
             saving,
-            apps: [{ id: 'demo-be', label: 'Demo', kind: LocaleAppKind.backend }]
+            apps: [{ id: 'demo-be', label: 'Demo', kind: LocaleAppKind.backend }],
+            tag: 'ar',
+            direction: 'rtl'
         },
         global: GLOBAL
     });
@@ -69,6 +71,15 @@ describe('EntryFormDialog', () => {
         expect(
             mountEntryDialog(false).get('[data-test=entry-save]').attributes('disabled')
         ).toBeUndefined();
+    });
+
+    it("marks the word's field with the language it is written in", () => {
+        const wrapper = mountEntryDialog(false);
+        const word = wrapper.get('[data-test=entry-value] textarea:not([readonly])');
+
+        expect(word.attributes('lang')).toBe('ar');
+        expect(word.attributes('dir')).toBe('rtl');
+        expect(wrapper.get('[data-test=entry-key] input').attributes('lang')).toBeUndefined();
     });
 
     it('puts a refusal that names a field on that field', () => {

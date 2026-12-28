@@ -442,7 +442,7 @@ onMounted(load);
             </template>
 
             <template #[`item.nativeName`]="{ item }">
-                <span :dir="item.direction">{{ item.nativeName }}</span>
+                <span :lang="item.tag" :dir="item.direction">{{ item.nativeName }}</span>
             </template>
 
             <template #[`item.direction`]="{ item }">

@@ -253,3 +253,201 @@ describe('LocalesDictionary — "Add language" nobody answered', () => {
         wrapper.unmount();
     });
 });
+
+/**
+ * Opens the board on two languages with one cell in each state: `it`/`generic.hello` stored,
+ * `ar`/`generic.hello` shipped, `ar`/`generic.two words` missing.
+ */
+const openTwoLanguages = () => {
+    const store = useLocalesStore();
+    const italian = {
+        tag: 'it',
+        baseLanguage: 'it',
+        name: 'Italian',
+        nativeName: 'Italiano',
+        direction: 'ltr',
+        active: true,
+        apps: [store.ownApp],
+        source: 'dynamic',
+        entryCount: 1,
+        revision: 1,
+        actions: { update: true, activate: false, deactivate: true, delete: false }
+    } as const;
+    store.capabilities = [
+        { ...italian, apps: [store.ownApp] },
+        {
+            ...italian,
+            apps: [store.ownApp],
+            tag: 'ar',
+            baseLanguage: 'ar',
+            name: 'Arabic',
+            nativeName: 'العربية',
+            direction: 'rtl',
+            entryCount: 0
+        }
+    ];
+    vi.spyOn(store, 'fetchApps').mockResolvedValue(undefined);
+    vi.spyOn(store, 'fetchLanguages').mockResolvedValue(undefined);
+    vi.spyOn(store, 'fetchAllEntries').mockImplementation((tag) =>
+        Promise.resolve(
+            tag === 'it'
+                ? [
+                      {
+                          id: 'entry-1',
+                          locale: 'it',
+                          app: store.ownApp,
+                          key: 'generic.hello',
+                          value: 'Ciao',
+                          etag: '"0."'
+                      }
+                  ]
+                : []
+        )
+    );
+    vi.spyOn(store, 'fetchApiDictionary').mockResolvedValue({});
+    vi.spyOn(store, 'fetchBundledDictionary').mockImplementation((tag) =>
+        Promise.resolve<Record<string, string>>(
+            tag === 'ar' ? { 'generic.hello': 'مرحبا' } : { 'generic.two words': 'Due parole' }
+        )
+    );
+    const wrapper = mount(LocalesDictionary, {
+        attachTo: document.body,
+        global: { plugins: [router, vuetify, i18n] }
+    });
+    return flushPromises().then(() => wrapper);
+};
+
+/** The input of one cell. */
+const cellInput = (
+    wrapper: Awaited<ReturnType<typeof openTwoLanguages>>,
+    tag: string,
+    key: string
+) =>
+    wrapper.get<HTMLInputElement>(
+        `[data-test=dictionary-cell][data-key="${key}"] input[lang=${tag}]`
+    );
+
+/** The element that names a cell's input. */
+const nameOf = (input: { attributes: (name: string) => string | undefined }) =>
+    document.querySelector(`[id="${input.attributes('aria-labelledby') ?? ''}"]`);
+
+/** A cell read by the column it stands in, for the cases that must not depend on `lang`. */
+const inputAt = (
+    wrapper: Awaited<ReturnType<typeof openTwoLanguages>>,
+    key: string,
+    column: number
+) =>
+    wrapper.findAll<HTMLInputElement>(`[data-test=dictionary-cell][data-key="${key}"] input`)[
+        column
+    ];
+
+describe('LocalesDictionary — the language of each text', () => {
+    it.each([
+        ['cell-label', 'generic.hello', 0, { language: 'Italiano' }],
+        ['cell-label-baseline', 'generic.hello', 1, { language: 'العربية', baseline: 'مرحبا' }],
+        ['cell-label-missing', 'generic.two words', 1, { language: 'العربية' }]
+    ] as const)(
+        'names a cell by its state, outside the mark: %s',
+        async (label, key, column, said) => {
+            const wrapper = await openTwoLanguages();
+
+            const input = inputAt(wrapper, key, column);
+            const name = nameOf(input);
+
+            expect(input.attributes('aria-label')).toBeUndefined();
+            expect(name?.textContent.replaceAll(/\s+/g, ' ').trim()).toBe(
+                i18n.global.t(`locales-dictionary-page.${label}`, { key, ...said })
+            );
+            expect(name?.closest('[lang]')).toBe(document.documentElement);
+            expect(document.documentElement.lang).toBe('en');
+            wrapper.unmount();
+        }
+    );
+
+    it('marks the shipped word inside the name', async () => {
+        const wrapper = await openTwoLanguages();
+
+        const name = nameOf(inputAt(wrapper, 'generic.hello', 1));
+
+        expect(name?.querySelector('[lang=ar]')?.textContent).toBe('مرحبا');
+        wrapper.unmount();
+    });
+
+    it('marks each field with the language of its column', async () => {
+        const wrapper = await openTwoLanguages();
+
+        expect(inputAt(wrapper, 'generic.hello', 0).attributes('lang')).toBe('it');
+        expect(inputAt(wrapper, 'generic.hello', 1).attributes('lang')).toBe('ar');
+        expect(cellInput(wrapper, 'ar', 'generic.hello').attributes('dir')).toBe('rtl');
+        wrapper.unmount();
+    });
+
+    it('points to one element for a key with a space', async () => {
+        const wrapper = await openTwoLanguages();
+
+        const input = inputAt(wrapper, 'generic.two words', 0);
+
+        expect(input.attributes('aria-labelledby')).not.toContain(' ');
+        expect(nameOf(input)).not.toBeNull();
+        wrapper.unmount();
+    });
+
+    it("marks the language's own name in the column title", async () => {
+        const wrapper = await openTwoLanguages();
+
+        const name = wrapper.get('thead [lang=it]');
+
+        expect(name.text()).toBe('Italiano');
+        expect(name.element.parentElement?.textContent.replaceAll(/\s+/g, ' ').trim()).toBe(
+            'Italiano (it)'
+        );
+        wrapper.unmount();
+    });
+});
+
+/** Types 'Salve' over 'Ciao' and leaves; the save is refused and `stored` is what holds. */
+const refused = async (stored: string) => {
+    const { mounted, edit } = openBoard();
+    edit.mockRejectedValue(aProblem(412, []));
+    const store = useLocalesStore();
+    vi.spyOn(store, 'fetchEntry').mockResolvedValue({
+        id: 'entry-1',
+        locale: 'it',
+        app: store.ownApp,
+        key: 'generic.hello',
+        value: stored,
+        etag: '"7."'
+    });
+    const wrapper = await mounted;
+    const input = wrapper.get('[data-test=dictionary-cell] input');
+    await input.setValue('Salve');
+    await input.trigger('blur');
+    await flushPromises();
+    return wrapper;
+};
+
+describe("LocalesDictionary — a colleague's word under the cell", () => {
+    it("marks the colleague's word", async () => {
+        const wrapper = await refused('Salute');
+
+        const cell = wrapper.get('[data-test=dictionary-cell]');
+
+        expect(cell.get('bdi[lang=it]').text()).toBe('Salute');
+        expect(cell.get('.v-messages__message').text()).toBe(
+            i18n.global.t('locales-dictionary-page.error-changed-by-other', { value: 'Salute' })
+        );
+        wrapper.unmount();
+    });
+
+    it('quotes nothing when the colleague cleared the word', async () => {
+        const wrapper = await refused('');
+
+        const cell = wrapper.get('[data-test=dictionary-cell]');
+
+        expect(cell.get('.v-messages__message').text()).toBe(
+            i18n.global.t('locales-dictionary-page.error-emptied-by-other')
+        );
+        expect(cell.find('bdi').exists()).toBe(false);
+        wrapper.unmount();
+    });
+});

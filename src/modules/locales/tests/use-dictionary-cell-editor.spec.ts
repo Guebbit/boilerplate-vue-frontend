@@ -122,10 +122,7 @@ const greetingEntry = (value = 'Hello'): LocaleEntry => ({
  * `afterWrite` is a spy rather than a no-op: "the column was reloaded" is part of what a
  * successful write promises, and a mutation that drops the call is otherwise invisible.
  */
-const editorWith = (
-    stored: Record<string, LocaleEntry | undefined> = {},
-    baselines: Record<string, string | undefined> = {}
-) => {
+const editorWith = (stored: Record<string, LocaleEntry | undefined> = {}) => {
     const app = ref(OWN_APP);
     const afterWrite = vi.fn((_tag: string) => Promise.resolve<unknown>(undefined));
     const putEntry = vi.fn((_tag: string, entry: LocaleEntry) => {
@@ -138,7 +135,6 @@ const editorWith = (
     const editor = useDictionaryCellEditor({
         app,
         entryAt: (_tag, key) => stored[key],
-        baselineAt: (_tag, key) => baselines[key],
         afterWrite,
         putEntry,
         dropEntry
@@ -407,30 +403,6 @@ describe('handleCellEnter', () => {
          */
         expect(editor.handleCellEnter(ENGLISH, 'greeting', new Event('keydown'))).toBeUndefined();
         expect(removeEntry).not.toHaveBeenCalled();
-    });
-});
-
-describe('cellLabel', () => {
-    it('names the baseline the cell would replace', () => {
-        const { editor } = editorWith({}, { greeting: 'Hello' });
-
-        expect(editor.cellLabel(ENGLISH, 'greeting')).toBe(
-            'locales-dictionary-page.cell-label-baseline'
-        );
-    });
-
-    it('omits the baseline when the cell already holds an entry', () => {
-        const { editor } = editorWith({ greeting: greetingEntry('Ciao') }, { greeting: 'Hello' });
-
-        expect(editor.cellLabel(ENGLISH, 'greeting')).toBe('locales-dictionary-page.cell-label');
-    });
-
-    it('says the cell is missing when there is neither an entry nor a baseline', () => {
-        const { editor } = editorWith();
-
-        expect(editor.cellLabel(ENGLISH, 'greeting')).toBe(
-            'locales-dictionary-page.cell-label-missing'
-        );
     });
 });
 
@@ -974,6 +946,30 @@ describe('a word somebody else changed', () => {
         expect(messages).toEqual([]);
         expect(reportedErrors).toEqual([]);
         expect(editor.hasUnsaved.value).toBe(true);
+    });
+
+    it("keeps the colleague's word apart from the sentence", async () => {
+        const { editor, id } = await refusedCell();
+
+        expect(editor.quotedWords.value[id]).toBe('Hey');
+    });
+
+    it('forgets it when the next save fails for another reason', async () => {
+        const { editor, id } = await refusedCell();
+        editEntry.mockRejectedValueOnce(aProblem(500, []));
+
+        await editor.handleCellEnter(ENGLISH, 'greeting', new Event('keydown'));
+
+        expect(editor.cellErrors.value[id]).toBe('locales-dictionary-page.error-save');
+        expect(editor.quotedWords.value[id]).toBeUndefined();
+    });
+
+    it('forgets it once the cell is typed in', async () => {
+        const { editor, id } = await refusedCell();
+
+        editor.handleCellInput(ENGLISH, 'greeting', 'Ciao!');
+
+        expect(editor.quotedWords.value[id]).toBeUndefined();
     });
 
     it('says a colleague cleared the cell when their text is empty', async () => {

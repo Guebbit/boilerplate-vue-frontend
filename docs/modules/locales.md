@@ -125,6 +125,12 @@ On the entries page the outcomes are the same, with the sentence above the table
 except the last: there an emptied field is a text like any other. A page that was left gets the
 existing toast.
 
+**Every word says its language.** A dictionary value on these pages carries `lang` (WCAG 3.1.2),
+the page's own language too: a field (with `dir`), the colleague's word quoted in either warning, a
+record's original text and a language's own name. A field's name stands in an element of its own,
+outside the mark, because `lang` also covers an `aria-label`. No automatic test hears which voice a
+screen reader picks: that is checked by hand (`scripts/audit/accessibility-manual/SKILL.md`).
+
 **An import warns instead of fencing.** A whole-dictionary tag cannot say which key a colleague
 changed, so the entries import (merge or replace) sends no `If-Match`. The dialog asks one
 confirmation first: a replace deletes every key not in the file, a merge overwrites current values,

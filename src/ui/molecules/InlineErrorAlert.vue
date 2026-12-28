@@ -11,6 +11,9 @@
  * this component has exactly one root element to land on. A caller writes
  * `<InlineErrorAlert data-test="…" />` directly, the same convention every other single-root
  * molecule in this kit uses.
+ *
+ * The default slot is the same sentence with a part marked, for example the language of a quoted
+ * word. `message` stays the plain sentence and still decides whether anything renders.
  */
 withDefaults(
     defineProps<{
@@ -30,5 +33,9 @@ withDefaults(
 </script>
 
 <template>
-    <v-alert v-if="message" :type="type" density="compact" role="alert" :text="message" />
+    <v-alert v-if="message" :type="type" density="compact" role="alert">
+        <template #text>
+            <slot>{{ message }}</slot>
+        </template>
+    </v-alert>
 </template>

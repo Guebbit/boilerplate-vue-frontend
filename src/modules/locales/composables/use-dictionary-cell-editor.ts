@@ -45,8 +45,6 @@ const horizontalScrollerOf = (element: HTMLElement): HTMLElement | null => {
  *  edit or removal targets the entry's own id instead.
  * @param context.entryAt - The aggregation's current entry lookup: read when typing begins, as the
  *  entry a save is made over, and again when a removal runs.
- * @param context.baselineAt - The aggregation's current baseline lookup, for the cell's accessible
- *  label.
  * @param context.afterWrite - What runs once a write settles: reload the column, the manifest, the
  *  live app.
  * @param context.putEntry - Puts a written entry into the aggregation at once, so the next read of
@@ -56,14 +54,12 @@ const horizontalScrollerOf = (element: HTMLElement): HTMLElement | null => {
 export function useDictionaryCellEditor({
     app,
     entryAt,
-    baselineAt,
     afterWrite,
     putEntry,
     dropEntry
 }: {
     app: Ref<string>;
     entryAt: (tag: string, key: string) => LocaleEntry | undefined;
-    baselineAt: (tag: string, key: string) => string | undefined;
     afterWrite: (tag: string) => Promise<unknown>;
     putEntry: (tag: string, entry: LocaleEntry) => void;
     dropEntry: (tag: string, id: string) => void;
@@ -129,6 +125,12 @@ export function useDictionaryCellEditor({
     const cellErrors = ref<Partial<Record<string, string>>>({});
 
     /**
+     * The colleague's word a cell's message quotes, kept apart from the finished sentence so its
+     * language can be marked. Empty when they cleared the cell; none for any other failure.
+     */
+    const quotedWords = ref<Partial<Record<string, string>>>({});
+
+    /**
      * The board's element, so a new row's cell can be found and focused without a global query.
      */
     const boardElement = ref<HTMLElement>();
@@ -158,6 +160,15 @@ export function useDictionaryCellEditor({
      */
     const forgetError = (id: string) => {
         cellErrors.value = omit(cellErrors.value, id);
+        quotedWords.value = omit(quotedWords.value, id);
+    };
+
+    /**
+     * Puts one message on a cell, with the colleague's word it quotes, when it quotes one.
+     */
+    const showError = (id: string, message: string, quotedWord?: string) => {
+        cellErrors.value = { ...cellErrors.value, [id]: message };
+        quotedWords.value = { ...quotedWords.value, [id]: quotedWord };
     };
 
     // An app switch drops the drafts: no cell may go on saying its text is kept.
@@ -206,10 +217,7 @@ export function useDictionaryCellEditor({
             } else {
                 // The colleague's wording is already on the cell, and is not an error to report.
                 if (conflicts.has(id)) return;
-                cellErrors.value = {
-                    ...cellErrors.value,
-                    [id]: t('locales-dictionary-page.error-save')
-                };
+                showError(id, t('locales-dictionary-page.error-save'));
             }
             captureException(error);
         };
@@ -275,15 +283,15 @@ export function useDictionaryCellEditor({
                     latest.basis = stored;
                     latest.unanswered = undefined;
                     conflicts.add(id);
-                    cellErrors.value = {
-                        ...cellErrors.value,
-                        [id]:
-                            stored.value === ''
-                                ? t('locales-dictionary-page.error-emptied-by-other')
-                                : t('locales-dictionary-page.error-changed-by-other', {
-                                      value: stored.value
-                                  })
-                    };
+                    showError(
+                        id,
+                        stored.value === ''
+                            ? t('locales-dictionary-page.error-emptied-by-other')
+                            : t('locales-dictionary-page.error-changed-by-other', {
+                                  value: stored.value
+                              }),
+                        stored.value
+                    );
                     throw error;
                 },
                 () => {
@@ -500,25 +508,6 @@ export function useDictionaryCellEditor({
     };
 
     /**
-     * The cell's accessible name: the key, the language, and the baseline it would be replacing.
-     */
-    const cellLabel = (language: Language, key: string) => {
-        const baseline = baselineAt(language.tag, key);
-        if (entryAt(language.tag, key))
-            return t('locales-dictionary-page.cell-label', { key, language: language.nativeName });
-        if (baseline === undefined)
-            return t('locales-dictionary-page.cell-label-missing', {
-                key,
-                language: language.nativeName
-            });
-        return t('locales-dictionary-page.cell-label-baseline', {
-            key,
-            language: language.nativeName,
-            baseline
-        });
-    };
-
-    /**
      * Keeps a focused field clear of the pinned key column: tabbing sideways scrolls the board's
      * scroller, and a field that lands under the key column cannot be seen or reached. Scrolls back
      * by exactly the overlap.
@@ -537,6 +526,7 @@ export function useDictionaryCellEditor({
         drafts,
         savedCells,
         cellErrors,
+        quotedWords,
         boardElement,
         cellId,
         handleCellBlur,
@@ -544,7 +534,6 @@ export function useDictionaryCellEditor({
         handleCellEnter,
         handleCellInput,
         handleBoardFocusin,
-        cellLabel,
         hasUnsaved,
         commitFocused
     };

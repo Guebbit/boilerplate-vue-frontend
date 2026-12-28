@@ -423,13 +423,16 @@ const handleSave = () => {
                             :data-field="field"
                         >
                             <span class="font-semibold">
-                                {{ t('entity-translations-page.source-label', { field }) }}
-                            </span>
-                            {{ source[field] }}
+                                {{
+                                    t('entity-translations-page.source-label', { field })
+                                }} </span>{{ ' '
+                            }}<bdi :lang="fallbackLocale">{{ source[field] }}</bdi>
                         </p>
                         <v-textarea
                             v-model="drafts[tag]![field]"
                             :label="field"
+                            :lang="tag"
+                            :dir="capabilities.find((language) => language.tag === tag)?.direction"
                             :rows="field === 'description' ? 5 : 1"
                             :hint="
                                 drafts[tag]?.[field]

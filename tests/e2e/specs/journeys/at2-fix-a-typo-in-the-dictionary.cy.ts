@@ -41,7 +41,7 @@ const COLUMNS = ['English', 'Español', 'Français', 'Italiano', '日本語'];
 
 /**
  * The board's cell for one key in one language, found by the language's native name, which the
- * cell's accessible label carries.
+ * element that names the cell carries (`aria-labelledby`).
  *
  * @param key - the dictionary key
  * @param nativeName - the column's language, in its own name
@@ -49,7 +49,14 @@ const COLUMNS = ['English', 'Español', 'Français', 'Italiano', '日本語'];
 const cellOf = (key: string, nativeName: string): Cypress.Chainable<JQuery> =>
     cy
         .get(`[data-test=dictionary-cell][data-key="${key}"]`)
-        .find(`input[aria-label*="${nativeName}"]`);
+        .find('input')
+        .filter((_, input) =>
+            (
+                input.ownerDocument.querySelector(
+                    `[id="${input.getAttribute('aria-labelledby') ?? ''}"]`
+                )?.textContent ?? ''
+            ).includes(nativeName)
+        );
 
 /**
  * The whole Spanish cell of one key: the field and the sentence under it.

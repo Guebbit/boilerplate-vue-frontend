@@ -101,6 +101,16 @@ describe('the row controls follow the server flags', () => {
     });
 });
 
+describe("each language's own name", () => {
+    it('is marked with its language', async () => {
+        const { wrapper } = await mountBoard([
+            { ...language('es', true, {}), nativeName: 'Español' }
+        ]);
+
+        expect(wrapper.get('[lang=es]').text()).toBe('Español');
+    });
+});
+
 describe('switching a language', () => {
     it('is one call for the one button pressed, with no delete behind it', async () => {
         const { wrapper, store } = await mountBoard([
