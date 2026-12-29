@@ -89,7 +89,7 @@ describe('DialogHost answers', () => {
 
     it('answers no to Escape', () =>
         ask().then(({ answer }) => {
-            // Vuetify's overlay listens for the key on its own content box.
+            // The key bubbles to `window`, where Vuetify's open overlay listens for it.
             document.body
                 .querySelector('[data-test=app-dialog-message]')
                 ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
