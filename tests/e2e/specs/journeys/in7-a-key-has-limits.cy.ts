@@ -158,9 +158,9 @@ describe('IN7 · A key has limits', () => {
                     cy.clock(Date.now() + 2 * HOUR_MS, ['Date']);
                     /**
                      * Two hours idle ended the admin's staff session (30 minutes): the app signs
-                     * itself out, so wait for that and sign in again.
+                     * itself out and loads the login page, so wait for that and sign in again.
                      */
-                    cy.get('[data-test=nav-login-link]').should('be.visible');
+                    cy.get('#login-page').should('exist');
                     cy.loginAs('admin');
                     cy.visit('/en/api-keys');
                     cy.contains('[data-test=list-row]', KEY_NAME).within(() => {
