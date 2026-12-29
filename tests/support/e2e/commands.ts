@@ -229,14 +229,32 @@ declare global {
             /**
              * Types the 2FA code the backend just mailed into the field a selector names.
              *
-             * The code is read back out of the mailbox rather than assumed — every 2FA surface
-             * that collects a mailed code goes through here, so none of them re-derives how the
-             * `code:` line is spelled. Open the caller's own `it()` with `cy.skipUnlessMailbox()`.
+             * The code is read back out of the mailbox rather than assumed. Open the caller's own
+             * `it()` with `cy.skipUnlessMailbox()`.
+             *
+             * It takes the newest code mail, so it is only for where no older code exists. Where
+             * one can, use `askForTwoFactorCode`: the two share how the `code:` line is read.
              *
              * @param address - the account the code was mailed to
              * @param selector - the code field to type into, e.g. `[data-test=...]`
              */
             typeMailedTwoFactorCode(address: string, selector: string): Chainable<void>;
+
+            /**
+             * Clicks a "send code" button and types the code that click mailed.
+             *
+             * The codes already in the mailbox are read before the click and never typed: the
+             * newest mail stays an older, dead code until the new one has arrived.
+             *
+             * @param address - the account the code is mailed to
+             * @param sendSelector - the button that asks for the code
+             * @param selector - the code field to type into
+             */
+            askForTwoFactorCode(
+                address: string,
+                sendSelector: string,
+                selector: string
+            ): Chainable<void>;
 
             /**
              * Arms email as a second factor on the SIGNED-IN account, through the real profile UI
@@ -675,9 +693,22 @@ const firstMailpitMatch = (
 };
 
 /**
+ * The ids of the Mailpit messages to an address, newest first.
+ * https://mailpit.axllent.org/docs/api-v1/view.html#get-/api/v1/search
+ *
+ * @param mailpitUrl - Mailpit's HTTP root
+ * @param address - the recipient
+ */
+const mailpitIdsTo = (mailpitUrl: string, address: string): Cypress.Chainable<string[]> =>
+    cy
+        .request(`${mailpitUrl}/api/v1/search?query=${encodeURIComponent(`to:"${address}"`)}`)
+        .then((response) =>
+            (response.body as { messages: { ID: string }[] }).messages.map(({ ID }) => ID)
+        );
+
+/**
  * The newest Mailpit message to an address that passes `matches`, polled: the send leaves the
- * backend and arrives in Mailpit a moment later, and nothing tells the browser when. Mailpit's
- * search answers newest first. https://mailpit.axllent.org/docs/api-v1/
+ * backend and arrives in Mailpit a moment later, and nothing tells the browser when.
  *
  * @param mailpitUrl - Mailpit's HTTP root, e.g. `http://localhost:8025`
  * @param address - the recipient
@@ -690,20 +721,9 @@ const mailpitEmailTo = (
 ): Cypress.Chainable<MailedEmail> =>
     pollUntilFound<MailedEmail>(
         () =>
-            cy
-                .request(
-                    `${mailpitUrl}/api/v1/search?query=${encodeURIComponent(`to:"${address}"`)}`
-                )
-                .then((response) =>
-                    firstMailpitMatch(
-                        mailpitUrl,
-                        address,
-                        (response.body as { messages: { ID: string }[] }).messages.map(
-                            ({ ID }) => ID
-                        ),
-                        matches
-                    )
-                ),
+            mailpitIdsTo(mailpitUrl, address).then((ids) =>
+                firstMailpitMatch(mailpitUrl, address, ids, matches)
+            ),
         MAILPIT_ATTEMPTS,
         `an email to ${address} in Mailpit`
     );
@@ -795,23 +815,72 @@ Cypress.Commands.add('logout', () => {
 /** The prefix the demo outbox spells a mailed 2FA code with, in its `lines` array. */
 const TWO_FACTOR_CODE_PREFIX = 'code: ';
 
-Cypress.Commands.add('typeMailedTwoFactorCode', (address: string, selector: string) => {
-    /**
-     * Only a mail that carries a code: the change notice sent after an enrollment lands in the
-     * same inbox, and is the newest one until the next code arrives.
-     */
-    cy.emailTo(address, (mail) =>
-        Boolean(mail.lines?.some((line) => line.startsWith(TWO_FACTOR_CODE_PREFIX)))
-    ).then((sent) => {
-        const codeLine = sent.lines?.find((line) => line.startsWith(TWO_FACTOR_CODE_PREFIX));
-        /**
-         * Asserted rather than asserted-away: without the line there is no code to type, and a
-         * silent `undefined` here would fail later as an unrelated "wrong code".
-         */
-        expect(codeLine, 'a `code:` line in the mailed 2FA variables').to.be.a('string');
-        cy.get(selector).type(String(codeLine).slice(TWO_FACTOR_CODE_PREFIX.length));
+/** The 2FA code a mail carries, or `undefined` when it carries none. */
+const twoFactorCodeOf = (mail: { lines?: string[] }): string | undefined =>
+    mail.lines
+        ?.find((line) => line.startsWith(TWO_FACTOR_CODE_PREFIX))
+        ?.slice(TWO_FACTOR_CODE_PREFIX.length);
+
+/**
+ * Types the newest mailed code that is not among `spent`, waiting for one to arrive. Only a mail
+ * that carries a code counts: the change notice sent after an enrollment lands in the same inbox.
+ *
+ * @param address - the recipient
+ * @param selector - the code field to type into
+ * @param spent - codes mailed before the one wanted
+ */
+const typeTwoFactorCode = (address: string, selector: string, spent: string[]): void => {
+    cy.emailTo(address, (mail) => {
+        const code = twoFactorCodeOf(mail);
+        return code !== undefined && !spent.includes(code);
+    }).then((mail) => {
+        cy.get(selector).type(String(twoFactorCodeOf(mail)));
     });
+};
+
+/**
+ * Every 2FA code mailed to an address so far, read once: none yet is an answer, not a wait.
+ *
+ * @param address - the recipient
+ */
+const mailedTwoFactorCodes = (address: string): Cypress.Chainable<string[]> => {
+    const codes: string[] = [];
+    const collect = (mail: { lines?: string[] }): void => {
+        const code = twoFactorCodeOf(mail);
+        if (code !== undefined) codes.push(code);
+    };
+
+    return cy
+        .env(['liveProfile', 'mailpitUrl'])
+        .then(({ liveProfile, mailpitUrl }) => {
+            if (liveProfile !== true)
+                return demoOutboxAll().then((emails) => {
+                    for (const email of emails) if (email.to === address) collect(email);
+                });
+            return mailpitIdsTo(String(mailpitUrl), address).then((ids) =>
+                // Never matches, so every message is read.
+                firstMailpitMatch(String(mailpitUrl), address, ids, (mail) => {
+                    collect(mail);
+                    return false;
+                })
+            );
+        })
+        .then(() => cy.wrap(codes));
+};
+
+Cypress.Commands.add('typeMailedTwoFactorCode', (address: string, selector: string) => {
+    typeTwoFactorCode(address, selector, []);
 });
+
+Cypress.Commands.add(
+    'askForTwoFactorCode',
+    (address: string, sendSelector: string, selector: string) => {
+        mailedTwoFactorCodes(address).then((spent) => {
+            cy.get(sendSelector).click();
+            typeTwoFactorCode(address, selector, spent);
+        });
+    }
+);
 
 /**
  * Asserts which template an email was rendered from — where that is knowable. The demo outbox

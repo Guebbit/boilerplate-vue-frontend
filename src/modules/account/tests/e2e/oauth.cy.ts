@@ -177,9 +177,9 @@ describe('Social login (OAuth)', () => {
         cy.get('#home-page').should('not.exist');
 
         // ── Answering it completes the login, exactly like the password path does ──────────
-        cy.get('[data-test=two-factor-challenge-send]').click();
-        cy.typeMailedTwoFactorCode(
+        cy.askForTwoFactorCode(
             'oauth.demo@example.com',
+            '[data-test=two-factor-challenge-send]',
             '[data-test=two-factor-challenge-code]'
         );
         cy.get('[data-test=two-factor-challenge-submit]').click();

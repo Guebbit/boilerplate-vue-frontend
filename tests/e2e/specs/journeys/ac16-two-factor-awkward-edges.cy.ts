@@ -180,15 +180,21 @@ describe('AC16 · Two-factor, the awkward edges', () => {
             'an email-only account turns 2FA off by mailing itself the code, spending no backup code'
         );
         submitLoginForm(EMAIL, PASSWORD);
-        cy.get('[data-test=two-factor-challenge-send]').click();
-        cy.typeMailedTwoFactorCode(EMAIL, '[data-test=two-factor-challenge-code] input');
+        cy.askForTwoFactorCode(
+            EMAIL,
+            '[data-test=two-factor-challenge-send]',
+            '[data-test=two-factor-challenge-code] input'
+        );
         cy.get('[data-test=two-factor-challenge-submit]').click();
         cy.get('#home-page').should('exist');
         cy.visit('/en/profile');
         cy.get('[data-test=two-factor-disable-all]').click();
         cy.get('[data-test=app-dialog-confirm]').click();
-        cy.get('[data-test=two-factor-code-prompt-send]').click();
-        cy.typeMailedTwoFactorCode(EMAIL, '[data-test=two-factor-code-prompt-input] input');
+        cy.askForTwoFactorCode(
+            EMAIL,
+            '[data-test=two-factor-code-prompt-send]',
+            '[data-test=two-factor-code-prompt-input] input'
+        );
         cy.get('[data-test=two-factor-code-prompt-submit]').click();
         cy.get('[data-test=two-factor-armed]').should('not.exist');
         cy.get('[data-test=two-factor-add-email]').should('exist');
@@ -217,8 +223,11 @@ describe('AC16 · Two-factor, the awkward edges', () => {
         cy.step('"Email me a code" needs the password first, then mails the code');
         cy.get('[data-test=reauth-dialog-email-code]').should('be.disabled');
         cy.get('[data-test=reauth-dialog-password] input').type(PASSWORD);
-        cy.get('[data-test=reauth-dialog-email-code]').click();
-        cy.typeMailedTwoFactorCode(EMAIL, '[data-test=reauth-dialog-otp] input');
+        cy.askForTwoFactorCode(
+            EMAIL,
+            '[data-test=reauth-dialog-email-code]',
+            '[data-test=reauth-dialog-otp] input'
+        );
 
         cy.step('password plus the mailed code carries the change on');
         cy.get('[data-test=reauth-dialog-submit]').click();

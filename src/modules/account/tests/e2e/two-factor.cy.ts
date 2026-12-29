@@ -40,18 +40,19 @@ describe('Two-factor authentication', () => {
         cy.url().should('include', '/login/2fa');
 
         // ── Send, read, and submit the mailed code ──────────────────────────────────
-        cy.get('[data-test=two-factor-challenge-send]').click();
+        cy.askForTwoFactorCode(
+            seedAccount('user').email,
+            '[data-test=two-factor-challenge-send]',
+            '[data-test=two-factor-challenge-code]'
+        );
         /**
          * The template is asserted here and only here: it is what pins the login-challenge mail
-         * to the right backend template, not something every code read needs to restate.
+         * to the right backend template, not something every code read needs to restate. Read
+         * after the code arrived, so the newest mail is the one just asked for.
          */
         cy.emailTo(seedAccount('user').email).then((email) => {
             expectMailTemplate(email, 'account.two-factor-code');
         });
-        cy.typeMailedTwoFactorCode(
-            seedAccount('user').email,
-            '[data-test=two-factor-challenge-code]'
-        );
         cy.get('[data-test=two-factor-challenge-submit]').click();
 
         // ── A real session, not just a page change ──────────────────────────────────
