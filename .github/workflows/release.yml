@@ -116,7 +116,7 @@ jobs:
             # https://github.com/docker/build-push-action
             - name: Build and push
               id: push
-              uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+              uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
               with:
                   context: .
                   file: docker/Dockerfile.production
@@ -133,7 +133,7 @@ jobs:
             # finding counts. The step fails after it has written the file.
             # https://github.com/anchore/scan-action
             - name: Scan the pushed digest with Grype
-              uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+              uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
               with:
                   image: registry:${{ steps.image.outputs.name }}@${{ steps.push.outputs.digest }}
                   fail-build: true
@@ -172,7 +172,7 @@ jobs:
         steps:
             - name: Open or update the release PR, or tag+publish a merged one
               id: release
-              uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4
+              uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
               with:
                   config-file: release-please-config.json
                   manifest-file: .release-please-manifest.json
