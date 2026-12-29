@@ -325,6 +325,9 @@ slow network greys things out rather than opening them.
 - **`sameSite=lax`** (set by the backend) reduces cross-site cookie sending in common CSRF scenarios.
 - **"Remember me (uses a cookie)"**: the checkbox is the visitor's own request for the persistent session, which is why the cookie it sets is exempt from consent (WP29 Opinion 04/2012).
 
+The legal points on this page are [engineering notes](../understand/browser-storage.md#the-legal-points): a legal expert must
+confirm them.
+
 ## Attack defences this module owns
 
 The family-by-family view is [Web attack defences](../understand/web-attack-defences.md). The access token lives in
