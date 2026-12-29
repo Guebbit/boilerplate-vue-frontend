@@ -42,6 +42,7 @@ import { translate } from '@/i18n';
 import { orAlreadyDone, orAlreadyGone } from '@/infrastructure/utils/already-done.ts';
 import { ERROR_CODES } from '@api/error-codes';
 import { absentIs, getErrorMessage, hasErrorCode } from '@/infrastructure/utils/errors.ts';
+import { sendKeyed, useIdempotencyKey } from '@/infrastructure/http/idempotency.ts';
 import type { AxiosRequestConfig } from 'axios';
 import type {
     WebhookSubscription,
@@ -189,6 +190,13 @@ export const useWebhooksStore = defineStore('webhooks', () => {
     queryClient.setQueryDefaults(['webhooks-subscriptions', 'any'], { gcTime: 0 });
 
     /**
+     * `Idempotency-Key` of {@link createSubscription}: a lost answer, or `IDEMPOTENCY_IN_FLIGHT`,
+     * sends the SAME key again, so the second press finds the webhook already made; any answer
+     * mints a fresh one.
+     */
+    const createIdempotencyKey = useIdempotencyKey();
+
+    /**
      * Creates a subscription, minting its first secret.
      *
      * Hand-written rather than the generic `createOne`: see this module's docblock. `fetchAny`
@@ -201,17 +209,22 @@ export const useWebhooksStore = defineStore('webhooks', () => {
      * `| undefined`: no `key`, so no cached path; a cancelled read resolves empty, and only a
      * `dependsOn` change or a `resetAll` on this resource cancels one. This store has neither.
      *
+     * Two different keys: `fetchAny`'s query-cache `key` is left out, while the request carries an
+     * `Idempotency-Key`.
+     *
      * @param data - url, description and event types for the new subscription
      * @returns The full response, including the plaintext `secret` — the caller must not persist
-     *  it anywhere beyond the reveal modal
+     *  it anywhere beyond the reveal modal. A repeat of an earlier send carries none
      */
     const createSubscription = (data: CreateWebhookSubscriptionRequest) =>
         fetchAnySubscriptions(() =>
-            createWebhookSubscription(data).then((created) => {
-                const { secret: _secret, newSecret: _newSecret, ...record } = created;
-                editSubscriptionRecord(record, record.id);
-                return created;
-            })
+            sendKeyed(createIdempotencyKey, (keyed) => createWebhookSubscription(data, keyed)).then(
+                (created) => {
+                    const { secret: _secret, newSecret: _newSecret, ...record } = created;
+                    editSubscriptionRecord(record, record.id);
+                    return created;
+                }
+            )
         );
 
     /**

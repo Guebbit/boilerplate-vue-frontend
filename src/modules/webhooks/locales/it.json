@@ -39,7 +39,7 @@
         "error-load-events": "Impossibile caricare l'elenco degli eventi"
     },
     "webhook-create-page": {
-        "secret-lost": "Il webhook {url} è stato creato ma il suo segreto non è stato mostrato. Aprilo e crea un nuovo segreto.",
+        "secret-not-shown": "Il webhook {url} è stato creato. Per leggerne il segreto, seleziona \"Mostra\" nella sua pagina.",
         "page-title": "Nuova sottoscrizione webhook",
         "label-url": "URL",
         "hint-url": "Deve essere https:// — è qui che vengono consegnati gli eventi",

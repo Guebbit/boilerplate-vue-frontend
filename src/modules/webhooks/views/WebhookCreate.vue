@@ -14,7 +14,7 @@ export default {
  * Webhook subscription create page. Builds a form on `useStructureFormValidation`; on success the
  * new secret is held locally and shown through `SecretRevealModal` before the visitor
  * ever reaches the new subscription's detail page — the store itself never caches it, see
- * `store.ts`.
+ * `store.ts`. An answer with no secret (a repeat) goes to that page at once, with a notice.
  */
 import { fieldErrorProps } from '@/ui/vuetify/field-error.ts';
 import { computed, onMounted, ref } from 'vue';
@@ -160,8 +160,21 @@ const {
 const pageGone = usePageGone();
 
 /**
+ * Opens a subscription's detail page, without asking about the form left behind.
+ *
+ * @param id - the one the create answered with
+ */
+const openSubscription = (id: string) => {
+    markSaved();
+    /** Fire-and-forget: a NavigationFailure must not convert a completed create into an error toast. */
+    // eslint-disable-next-line @typescript-eslint/no-floating-promises -- vue-router reports a failed navigation through router.onError (app/router/index.ts)
+    void router.push(routerLinkI18n({ name: 'WebhookTarget', params: { id } }));
+};
+
+/**
  * Validates the form and creates the subscription. On success the secret-reveal modal takes over
  * the page; the visitor is only sent to the new subscription's detail page once they dismiss it.
+ * With no secret to show, or no page to show it on, a notice says where it can be read.
  *
  * @returns A promise resolving once the flow settles: on success the reveal modal is shown; on
  *  invalid input the errors are revealed; an API failure blocks the form in place
@@ -178,14 +191,21 @@ const submitForm = () => {
         })
             .then((body) => createSubscription(body))
             .then((created) => {
-                if (!created?.secret) return;
-                // With the page gone there is no window for the secret: the warning is a toast.
-                if (pageGone()) {
-                    warnSubmit(t('webhook-create-page.secret-lost', { url: created.url }));
+                if (!created) return;
+                const gone = pageGone();
+                if (created.secret && !gone) {
+                    createdSubscriptionId.value = created.id;
+                    revealedSecret.value = created.secret;
                     return;
                 }
-                createdSubscriptionId.value = created.id;
-                revealedSecret.value = created.secret;
+                const notice = t('webhook-create-page.secret-not-shown', { url: created.url });
+                // With the page gone, `warn` toasts it for the same person only, and nobody moves.
+                if (gone) {
+                    warnSubmit(notice);
+                    return;
+                }
+                addMessage(notice);
+                openSubscription(created.id);
             })
     ).catch((error: unknown) => {
         applyServerErrors(error, { onUnmapped: () => reportSubmitError(error) });
@@ -196,13 +216,10 @@ const submitForm = () => {
  * Leaves the reveal modal and opens the new subscription's detail page.
  */
 const handleSecretDone = () => {
-    markSaved();
     addMessage(t('webhook-create-page.success-create'));
     const id = createdSubscriptionId.value;
     revealedSecret.value = undefined;
-    /** Fire-and-forget: a NavigationFailure must not convert a completed create into an error toast. */
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises -- vue-router reports a failed navigation through router.onError (app/router/index.ts)
-    if (id) void router.push(routerLinkI18n({ name: 'WebhookTarget', params: { id } }));
+    if (id) openSubscription(id);
 };
 </script>
 

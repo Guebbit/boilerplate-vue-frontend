@@ -119,14 +119,14 @@ describe('IN6 · Keep a webhook healthy from the UI', () => {
         cy.get('#webhook-create-page').should('contain.text', REFUSED_ADDRESS);
         cy.get('[data-test=secret-reveal]').should('not.exist');
 
-        cy.step('a safe address is accepted, and its secret is shown once');
+        cy.step('a safe address is accepted, and its secret is shown');
         submitTheCreateForm(endpoint);
         readAndDismissTheSecret().then((first) => {
             cy.get('#webhook-target').should('exist');
             cy.get('[data-test=webhook-secret-row]').should('have.length', 1);
             cy.get('body').should('not.contain.text', first);
 
-            cy.step('rotating shows a second secret once, and the ring then holds two');
+            cy.step('rotating shows a second secret, and the ring then holds two');
             cy.get('[data-test=webhook-rotate-secret]').click();
             readAndDismissTheSecret().then((second) => {
                 expect(second, 'a different secret').to.not.equal(first);

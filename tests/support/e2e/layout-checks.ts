@@ -536,11 +536,20 @@ const isTheControl = (element: Element, hit: Element | null): boolean => {
 };
 
 /**
- * The point a finger lands on: the centre of the part of the control that is on screen. A control
- * taller than the screen has its centre off it, where there is nothing to hit.
+ * The point a finger lands on: the centre of the control's first line box, cut to the part that
+ * is on screen. A link that breaks over two lines has one box per line, and the middle of the box
+ * around both is the paragraph beside it, not the link. A control taller than the screen has its
+ * centre off it, where there is nothing to hit.
  */
 const centreOf = (element: Element, page: Page): { x: number; y: number } => {
-    const { left, right, top, bottom } = element.getBoundingClientRect();
+    /**
+     * One box per line, in order. `getClientRects()` returns empty boxes too, and an empty one
+     * holds no point to probe: the first with an area is taken, else the box around them all.
+     * https://developer.mozilla.org/en-US/docs/Web/API/Element/getClientRects
+     */
+    const { left, right, top, bottom } =
+        [...element.getClientRects()].find(({ width, height }) => width > 0 && height > 0) ??
+        element.getBoundingClientRect();
     const [x0, x1] = [Math.max(left, 0), Math.min(right, page.width)];
     const [y0, y1] = [Math.max(top, 0), Math.min(bottom, page.height)];
     return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
@@ -608,7 +617,7 @@ const judgeControl = (
           };
 };
 
-/** Controls a finger cannot get to: covered at the centre, or reachable only by an unscrollable box. */
+/** Controls a finger cannot get to: covered at the centre of their first line, or reachable only by an unscrollable box. */
 const findCovered = (page: Page): Hit[] => {
     const scrollers = scrollersOf(page);
     const start: Box = { x: page.win.scrollX, y: page.win.scrollY, width: 0, height: 0 };

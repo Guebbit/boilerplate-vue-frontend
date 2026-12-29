@@ -84,6 +84,10 @@ const CREATED: WebhookSubscriptionCreated = {
     secret: 'whsec_shown_once'
 };
 
+/** What the page says when the create answered with no secret. */
+const SECRET_NOT_SHOWN =
+    'The webhook https://hooks.example.com/in was created. To read its secret, select "Show" on its page.';
+
 /**
  * Mounts the page with its store calls spied BEFORE mount — the view destructures them at setup.
  *
@@ -128,7 +132,7 @@ beforeEach(() => {
 });
 
 describe('WebhookCreate', () => {
-    it('says the webhook was made and its secret lost, when the page was left first', () => {
+    it('says where the secret is, and moves nobody, when the page was left first', () => {
         signInForTest();
         useSessionStore().viewer = { id: 'u1', email: 'u1@example.com', role: 'admin' };
         const { wrapper, create } = mountPage();
@@ -138,12 +142,39 @@ describe('WebhookCreate', () => {
         return fillAndSubmit(wrapper, 'https://hooks.example.com/in')
             .then(() => {
                 wrapper.unmount();
-                answer.resolve(CREATED);
-                return flushPromises();
+                return router.push('/en/webhooks/subscriptions');
             })
             .then(() => {
+                const push = vi.spyOn(router, 'push');
+                answer.resolve(CREATED);
+                return flushPromises().then(() => {
+                    expect(useNotificationsStore().history.map(({ message }) => message)).toEqual([
+                        SECRET_NOT_SHOWN
+                    ]);
+                    expect(push).not.toHaveBeenCalled();
+                    expect(router.currentRoute.value.fullPath).toBe('/en/webhooks/subscriptions');
+                    push.mockRestore();
+                });
+            });
+    });
+
+    it('opens the webhook and says where its secret is when none came', () => {
+        const { wrapper, create } = mountPage();
+        const { secret: _secret, ...repeated } = CREATED;
+        create.mockResolvedValue(repeated);
+
+        return fillAndSubmit(wrapper, 'https://hooks.example.com/in')
+            .then(() =>
+                vi.waitFor(() => {
+                    expect(router.currentRoute.value.fullPath).toBe(
+                        '/en/webhooks/subscriptions/sub-1'
+                    );
+                })
+            )
+            .then(() => {
+                expect(document.body.querySelector('[data-test=secret-reveal-value]')).toBeNull();
                 expect(useNotificationsStore().history.map(({ message }) => message)).toEqual([
-                    'The webhook https://hooks.example.com/in was created but its secret was not shown. Open it and make a new secret.'
+                    SECRET_NOT_SHOWN
                 ]);
             });
     });

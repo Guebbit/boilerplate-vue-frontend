@@ -82,7 +82,7 @@ scroll sideways finds nothing.
 | `overflow`    | an element's right edge is past the viewport; named where content leaves its container                                                | blocking            |
 | `overlay-fit` | an open dialog, menu or drawer does not fit inside the screen                                                                         | blocking            |
 | `clipped`     | a box cuts text or a control (media is advisory; ellipsis is by design in normal mode)                                                | blocking · advisory |
-| `covered`     | a control's centre is under another element, or only a box the user cannot scroll would show it                                       | blocking            |
+| `covered`     | the centre of a control's first line is under another element, or only a box the user cannot scroll would show it                     | blocking            |
 | `input-font`  | a field is under 16 px at a phone width (iOS zooms the page on focus)                                                                 | blocking            |
 | `scroll-x`    | a container still scrolls sideways at a phone width (reflow was lost there)                                                           | advisory            |
 | `raw-text`    | the page shows `NaN`, `undefined`, `[object Object]` or a message key instead of its translation (code and `translate="no"` excepted) | blocking            |
@@ -97,6 +97,9 @@ Details that matter when a finding looks wrong:
   scrolled into view first, as focus would (`scroll-padding` is honoured). If that moves a box
   whose overflow is hidden, the control was unreachable. Every scroll offset is put back afterwards.
 - **A tall control.** The point tested is the centre of the part that is on screen.
+- **A link over two lines.** An inline control has one box per line. The point tested is the centre
+  of the first; the middle of the box around them all is often other text, or the next link. A cover
+  over a later line only is not seen.
 
 ### The focus walk
 

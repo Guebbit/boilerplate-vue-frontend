@@ -28,6 +28,7 @@ import {
     contractRequest,
     parseOrvalFixture
 } from '../../../../tests/support/unit/orval-fixture-schema.ts';
+import { keyedWriteCases } from '../../../../tests/support/unit/keyed-write-cases.ts';
 
 import * as schemas from '@api/schemas';
 import type { Problem } from '@types';
@@ -168,6 +169,13 @@ describe('useWebhooksStore', () => {
     });
 
     describe('createSubscription', () => {
+        keyedWriteCases(() =>
+            useWebhooksStore().createSubscription({
+                url: SUBSCRIPTION.url,
+                eventTypes: SUBSCRIPTION.eventTypes
+            })
+        );
+
         it('posts to /webhooks/subscriptions', () =>
             useWebhooksStore()
                 .createSubscription({

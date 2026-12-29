@@ -39,7 +39,7 @@
         "error-load-events": "Could not load the list of events"
     },
     "webhook-create-page": {
-        "secret-lost": "The webhook {url} was created but its secret was not shown. Open it and make a new secret.",
+        "secret-not-shown": "The webhook {url} was created. To read its secret, select \"Show\" on its page.",
         "page-title": "New webhook subscription",
         "label-url": "URL",
         "hint-url": "Must be https:// — this is where events are delivered",

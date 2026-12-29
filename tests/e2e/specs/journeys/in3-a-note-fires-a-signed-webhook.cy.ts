@@ -128,7 +128,7 @@ describe('IN3 · A note fires a webhook, and it arrives signed', () => {
                         `/webhooks/subscriptions/${subscription.id}/secrets`
                     ).then((rotated) => {
                         const newSecret = rotated?.newSecret ?? '';
-                        expect(newSecret, 'the new secret, shown once').to.match(/^whsec_/);
+                        expect(newSecret, 'the new secret').to.match(/^whsec_/);
                         cy.apiAs('admin', 'POST', `/webhooks/deliveries/${delivery.id}/replay`);
                         eventually(
                             aboutThisNote,
