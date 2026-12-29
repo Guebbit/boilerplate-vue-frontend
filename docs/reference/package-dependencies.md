@@ -125,13 +125,14 @@ reads the lockfile and is unaffected, and `--min-release-age=0` on that one comm
 `package.json` `overrides` pins a **transitive** package; a direct dependency gets its own range
 bumped instead. Every entry is listed here with the advisory it closes.
 
-| Override        | Pins      | Closes                                                                                                                                                                                                      |
-| --------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `jsonpath-plus` | `^10.4.0` | CRITICAL remote code execution in 7.2.0, reached through `@asyncapi/modelina` → `@asyncapi/multi-parser`, which aliases two old `@asyncapi/parser` builds (`parserapiv1`, `parserapiv2`) pinned to `^7.2.0` |
+| Override             | Pins      | Closes                                                                                                                                                                                                      |
+| -------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `jsonpath-plus`      | `^10.4.0` | CRITICAL remote code execution in 7.2.0, reached through `@asyncapi/modelina` → `@asyncapi/multi-parser`, which aliases two old `@asyncapi/parser` builds (`parserapiv1`, `parserapiv2`) pinned to `^7.2.0` |
+| `vitepress` → `vite` | `^6.4.6`  | GHSA-p4f5-76q4-ffq7 and the older `vite` / `esbuild` advisories: `vitepress` 1.6.4 asks for `^5.4.14`, which gets no fix. Remove it when `vitepress` 2 is stable                                            |
 
-Why an override and not a bump: no upstream release of `multi-parser` drops the `7.x` pin.
+Why `jsonpath-plus` is an override and not a bump: no upstream release of `multi-parser` drops the `7.x` pin.
 
-Why it is safe: `modelina` only builds the AsyncAPI v3 parser (`AsyncAPIInputProcessor`), which
+Why that one is safe: `modelina` only builds the AsyncAPI v3 parser (`AsyncAPIInputProcessor`), which
 already ran on `jsonpath-plus` 10.4.0, so the aliased v1/v2 builds are never the ones that parse
 our contract. The proof is `npm run regenerate`: `contracts/asyncapi.generated.ts` comes out
 unchanged. The paired backend carries the same override; its dependency-vetting page lists it
