@@ -54,6 +54,9 @@ Opinion 04/2012 §4.3, Criterion B), so there is no exemption, and legitimate in
 consent. Where a regime exempts it (the UK's PECR Schedule A1 ¶4(2)(d) exempts "prevent or detect technical
 faults"), an operator can decide differently; this boilerplate asks everywhere.
 
+The legal points on this page are [engineering notes](../understand/browser-storage.md#the-legal-points): a legal expert must
+confirm them.
+
 Once it boots it has **no session id** (`sessionTracking` is off, so nothing like `com.grafana.faro.session`
 is written). The one key it stores is `com.grafana.faro.lastNavigationId`, in `sessionStorage`, gone when the
 tab closes. It captures:

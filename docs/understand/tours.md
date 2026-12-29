@@ -53,6 +53,9 @@ remembered interface choice and listed on the privacy page like every other item
 change, so a browser asks again rather than remembering forever. It is a storage key, not a cookie,
 because nothing on the server needs it and it should not travel with every request.
 
+The legal points on this page are [engineering notes](./browser-storage.md#the-legal-points): a legal expert must
+confirm them.
+
 - It is **per browser**: a new browser or device shows the tour again. Storing it on a server-side
   account was the alternative; it needs a signed-in person, and not every build has one.
 - It is recorded **when the tour opens**, not when it closes, so a reload mid-tour does not bring

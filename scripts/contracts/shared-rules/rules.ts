@@ -33,7 +33,11 @@ export const browserStorageSchema = z.strictObject({
             setter: z.enum(['frontend', 'library']),
             /** Where it lives. */
             kind: storageKind,
-            /** `necessary` is the ePrivacy Art. 5(3) exemption; `consent` exists only after consent. */
+            /**
+             * `necessary` is the ePrivacy Art. 5(3) exemption; `consent` exists only after consent.
+             *
+             * @see docs/understand/browser-storage.md#the-legal-points
+             */
             necessity: z.enum(['necessary', 'consent']),
             /** The privacy table's group the row is listed under, within it in file order. */
             group: z.enum(STORAGE_GROUPS),

@@ -6,6 +6,8 @@
  * changed tour is shown once more. The record is dropped six months after its last change, so a
  * browser asks again rather than remembering forever. Per browser: a new device sees the tour
  * again. See `docs/understand/tours.md`.
+ *
+ * @see docs/understand/browser-storage.md#the-legal-points
  */
 import { BROWSER_STORAGE_NAME, SIX_MONTHS_DAYS } from '@/infrastructure/browser-storage.ts';
 import { readJson, writeJson } from '@/infrastructure/utils/safe-storage.ts';

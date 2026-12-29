@@ -74,4 +74,7 @@ The inventory is data, not prose:
 - **Cloudflare** is named under the table (by an anti-bot module) when the human check is Turnstile, because it is the one
   third party a visitor meets that the list cannot hold: its script runs on the site's page.
 
-See the paired backend's data-protection page for the legal reading of each row.
+## The legal points
+
+The legal points here, and wherever a page or file links here, are engineering notes: a legal expert
+must confirm them before going live. See the paired backend's data-protection page for the legal reading of each row.

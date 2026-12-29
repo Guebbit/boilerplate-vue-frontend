@@ -69,6 +69,9 @@ copy. This repo does not claim CNIL's audience-measurement exemption for the shi
 out on v2.14; v3 still derives a session from the visitor's IP and browser and stores the city),
 so consent is the basis, not an exemption.
 
+The legal points on this page are [engineering notes](../understand/browser-storage.md#the-legal-points): a legal expert must
+confirm them.
+
 ## Who sends which event
 
 One rule: **browsing is sent by this app, business facts by the backend.**
