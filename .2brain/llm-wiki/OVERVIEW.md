@@ -1,49 +1,71 @@
 ---
-generated_at: 2026-12-24T23:35:03.772295+00:00
+generated_at: 2026-12-29T05:36:51.809404+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # Repository Overview
 
-This repository looks like a modular frontend web application with a documentation site, an operations toolchain, and a large test and quality suite. The evidence for this is below.
+This appears to be a TypeScript web application, a single-page app served from `index.html`. It has a large supporting layer of tooling for testing, auditing, contracts and CI. The evidence is file names and a dependency-graph summary. I haven't read the file contents, so treat the details below as inferences.
 
-## What it appears to be
+## What it does
 
-- **Modular app.** The source is split into `src/app`, `src/infrastructure`, `src/modules` and `src/ui`. The docs name modules such as `notes`, `site`, `start` and `admin-key`. For example, `src/modules/notes/store.ts` is one of the most connected files.
-- **Layered design.** The docs describe layers, a domain layer (DDD), extension points, i18n, browser storage, loading state and a design system. They are under `docs/understand/`.
-- **Contracts.** `asyncapi.yaml` and `contracts/` hold `authorization-keys.generated.yaml`, `cookies.yaml` and `frontend-links.yaml`. These appear to be machine-readable contracts that the docs reference.
-- **Container deployment.** `docker-compose.yml`, `docker-compose.production.yml` and `docker/docker-entrypoint.d/` are present. The entrypoint scripts generate runtime config, `security.txt` and `robots.txt` when the container starts.
-- **Operations docs.** `docs/operate/` covers environment, observability and Umami analytics.
-- **Testing and quality tooling.**
-  - Unit tests live under `tests/`, with shared helpers in `tests/support/` such as `stub.ts`, `unit/wire-modules.ts`, `unit/fixtures.ts` and `e2e/a11y-sweep.ts`.
-  - Cypress is configured in `cypress.config.ts`, and `scripts/e2e/run-shards.ts` handles sharded E2E runs.
-  - `scripts/lighthouse/evaluate.ts` suggests Lighthouse checks.
-  - `tests/unit/scripts/mutation/ci/waves.spec.ts` suggests mutation testing in CI.
-- **Documentation site.** `docs/` is a VitePress site (`docs/.vitepress/config.mts`) with a Mermaid diagram component.
+- The app code is in `src/`. The graph shows a `src/modules/` directory (for example `src/modules/notes/store.ts`) and shared infrastructure such as `src/infrastructure/utils/logger.ts`. The module names suggest a notes feature, but the evidence doesn't show what the app does beyond that.
+- The repository ships with `docker-compose.yml` and `docker-compose.production.yml`. It uses `release-please` for releases.
+- `orval.config.ts` and the `scripts/contracts/` generators (AsyncAPI types, error codes, module registry) suggest an API client and types are generated from specifications.
+- The i18n tooling is inferred from `scripts/audit/unused-locale-keys/`.
 
-## Documentation map
+## Main areas
 
-| Area | Location | Contents |
+| Area | Evidence | Role |
 |---|---|---|
-| Concepts | `docs/understand/` | Architecture, layers, domain, modules, design system, i18n, content style, reading path |
-| Module pages | `docs/modules/` | `admin-key`, `notes`, `site`, `start` |
-| Operations | `docs/operate/` | Environment, observability, Umami, start |
-| Reference | `docs/reference/` | Contracts, endpoints, glossary, scripts, package scripts and dependencies, per-directory source and test references |
-| Root docs | repository root | `README.md`, `ARCHITECTURE.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `INSTALL.md`, `SECURITY.md` |
+| `src/` | `modules/`, `infrastructure/` | Application code, organised into modules plus shared infrastructure. |
+| `tests/` | `tests/unit/`, `tests/support/` (`stub.ts`, `fixtures.ts`, `wire-modules.ts`) | Unit tests with shared stubs, fixtures and module wiring. A mutation-testing area is implied by `tests/unit/scripts/mutation/ci/waves.spec.ts`. |
+| `cypress.config.ts`, `scripts/e2e/` | `run-shards.ts`, `viewports.ts` | End-to-end testing with Cypress, sharded and run across viewports. |
+| `scripts/lighthouse/` | `evaluate.ts` | Lighthouse performance evaluation. |
+| `scripts/contracts/` | `generate-*.ts` | Code generators for contracts. |
+| `scripts/ci/` | `check-workflows.mts`, `licence-check.ts`, `unpushed.ts`, `known-until.ts` | CI helper checks. |
+| `scripts/audit/` | `RULES.md`, plus a `SKILL.md` per audit | A suite of audits, each defined as a "skill" (see below). |
+| `scripts/cli.ts` | — | Probably a single entry point for the repo's scripts. |
 
-## How the parts relate
+### Audit suite
 
-- `src/app` presumably wires the application together. `src/modules` holds the feature modules, `src/ui` holds shared UI, and `src/infrastructure` holds cross-cutting utilities. For example, `src/infrastructure/utils/logger.ts` is used by about 28 files.
-- Contracts in `contracts/` and `asyncapi.yaml` define interfaces that the code and docs both refer to.
-- The `scripts/` folder and the Docker entrypoints are the tooling around the app, covering build, test and quality checks, and container runtime setup.
-- `tests/` mirrors the source and scripts, and its support helpers are shared across many specs.
+`scripts/audit/` has one folder per audit. The folder names are:
+
+- accessibility-manual
+- cast-honesty
+- code-shape
+- comments
+- css-invasive
+- ddd-drift
+- design-manual
+- silent-failures
+- spec-drift
+- spec-gaps
+- suite-bloat
+- test-honesty
+- ui-guidelines
+- unused-locale-keys
+
+Each has a `SKILL.md`, which suggests the audits are written for AI agents to run. Some also have scanning or report scripts. `check-clean.ts` and `run-check-clean.ts` look like a gate that checks the audits come back clean.
+
+### Quality tooling
+
+The config files at the root are `eslint.config.ts`, `knip.config.ts` (for finding unused code) and `orval.config.ts`. `package.json` holds the scripts.
 
 ## Where to start reading
 
-1. `README.md`, then `INSTALL.md` to get it running.
-2. `ARCHITECTURE.md` and `docs/understand/architecture.md`.
-3. `docs/understand/reading-path.md`, which looks like the guided route through the docs.
-4. `docs/understand/layers.md` and `docs/understand/modules.md`, then a module page such as `docs/modules/notes.md`.
-5. `CONTRIBUTING.md` and `CLAUDE.md` for working conventions.
-6. `docs/reference/` when you need specifics: scripts, endpoints, contracts and the glossary.
-7. `docs/operate/` if you are deploying or running it.
+1. `README.md`, then `INSTALL.md` for setup.
+2. `ARCHITECTURE.md` for the structure of the system.
+3. `CLAUDE.md` and `CONTRIBUTING.md` for conventions and how to work in the repo. `SECURITY.md` covers security policy.
+4. `package.json` for the available scripts. Then `scripts/cli.ts` for how they are exposed.
+5. `src/modules/` and `src/infrastructure/utils/logger.ts`. `logger.ts` is one of the most connected files in the graph.
+6. `tests/support/` to see how tests are built. `stub.ts` and `wire-modules.ts` are used widely.
+7. `scripts/audit/RULES.md` before you change code that the audits cover.
+
+## Most-connected files
+
+- `tests/unit/scripts/mutation/ci/waves.spec.ts` (38 connections)
+- `tests/support/stub.ts` (35)
+- `src/infrastructure/utils/logger.ts` (27)
+- `scripts/lighthouse/evaluate.ts` (25)
+- `cypress.config.ts` (21)

@@ -1,33 +1,33 @@
 ---
 source: src/ui/molecules/ListPagination.vue
-source_sha256: 0ea05963fa08ddb2ca392b44f429fb5ea6da97651c9c879b00cb927057e9d3c6
+source_sha256: 6d786568c1c4c7c177053c2a65cb634006338d5635def71d03088403cb0cd641
 context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
-generated_at: 2026-12-14T08:32:58.603322+00:00
+generated_at: 2026-12-29T05:13:09.155457+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/molecules/ListPagination.vue
 
 ## Purpose
-A thin wrapper around Vuetify's `v-pagination` for paged lists. It renders nothing when there is only one page, gives the pager an accessible name, and keeps keyboard and screen-reader focus from being lost when the pager disappears.
+A thin wrapper around Vuetify's `v-pagination` for paged lists. It renders nothing when there is only one page. It gives the pager an accessible name. It handles two edge cases: the current page vanishing when the list shrinks, and focus being lost when the pager unmounts.
 
 ## Key elements
 - **Props** (destructured with defaults from `defineProps`):
   - `length` (default `0`): total number of pages.
-  - `ariaLabel`: label naming what is being paged, e.g. "Ledger pages". It is passed to `v-pagination`.
-  - `focusFallback` (default `'main'`): CSS selector of the element that receives focus if the pager unmounts while focus is inside it.
-  - `testId` (default `'pagination'`): value of the `data-test` attribute.
-- **`modelValue`**: `defineModel<number>` with default `1`. It is the one-based current page, bound to `v-pagination` with `v-model`.
-- **`mobile`** (from Vuetify's `useDisplay`): when true, `total-visible` is `MOBILE_PAGES` (3). Otherwise it is 7.
-- **`root`**: template ref to the wrapper `<div>`, used to check whether focus is inside the pager.
-- **Focus watcher**: watches `length > 1`. When the pager goes from rendered to not rendered and `document.activeElement` is inside `root`, it focuses `document.querySelector(focusFallback)` on `nextTick`.
+  - `ariaLabel`: names the pager for assistive tech. It should be set when a page has several pagers, because Vuetify's default label is the same for all of them.
+  - `focusFallback` (default `'main'`): CSS selector that receives focus when the pager unmounts while holding focus.
+  - `testId` (default `'pagination'`): value for the `data-test` attribute.
+- **`modelValue`** (`defineModel<number>`, default `1`): the current page, one-based, bound with `v-model`.
+- **`mobile`** (from Vuetify's `useDisplay`): switches `total-visible` to `MOBILE_PAGES` (3) on small screens and 7 otherwise.
+- **Clamp watcher** on `length`: if the list shrinks (`next < previous`) and the current page is beyond the new last page, it moves to `max(1, next)`.
+- **Focus watcher** on `length > 1`: when the pager goes from rendered to not rendered and focus was inside `root`, it focuses `document.querySelector(focusFallback)` after `nextTick`.
+- **Template**: a `div.contents` wrapper (`v-if="length > 1"`, with `ref="root"`) around `<v-pagination>`. The pager uses `density="comfortable"` and the `mt-4` class.
 
 ## Relationships
-No graph neighbors. The file depends only on `vue` (`ref`, `watch`, `nextTick`) and on `vuetify` (`useDisplay` and the globally registered `v-pagination`).
+No graph neighbors. It depends only on `vue` (`ref`, `watch`, `nextTick`) and Vuetify (`useDisplay` and the globally resolved `v-pagination` component).
 
 ## Notes
-- The wrapper `<div v-if="length > 1">` carries the `contents` class, so it adds no layout box of its own.
-- `v-pagination` is rendered with `density="comfortable"` and `class="mt-4"`.
-- The comments say that two pagers on one page should each get a distinct `ariaLabel` and `testId`. Without an `ariaLabel`, Vuetify labels every pager "Pagination Navigation".
-- The focus fallback defaults to the generic `<main>` landmark. The component deliberately does not know any app-specific layout markup, so callers override `focusFallback` for a more specific target.
-- The focus move only happens on the transition from more than one page to one page or fewer, and only if focus was inside the pager. If the selector matches nothing, nothing is focused.
+- The clamp only runs when the length decreases. A list that is still loading (length growing from 0) keeps a deep-linked page.
+- The wrapper `div` carries the `v-if`, so `root` is only set while the pager is shown. Focus is checked against it before the pager unmounts.
+- The default `focusFallback` of `main` is deliberate. A ui-kit molecule should not know about an app's own layout markup, so callers with a more specific target should override it.
+- `data-test` and `aria-label` go to `v-pagination`, not the wrapper `div`.

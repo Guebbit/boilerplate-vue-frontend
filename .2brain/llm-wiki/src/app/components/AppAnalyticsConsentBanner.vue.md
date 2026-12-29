@@ -1,32 +1,42 @@
 ---
 source: src/app/components/AppAnalyticsConsentBanner.vue
-source_sha256: b4a3faf4f83d39c7994aa616840b4da714fcb6e8e404bd8b19b966a6c4845868
+source_sha256: 5ecb853174baef75b5c4cec899fa1c3731b1fa0da984e96fdf83d9de17b89335
 context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
-generated_at: 2026-12-14T08:00:40.159415+00:00
+generated_at: 2026-12-29T05:05:09.272881+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/components/AppAnalyticsConsentBanner.vue
 
 ## Purpose
-A guest analytics-consent banner pinned to the bottom of the viewport. It asks visitors to accept or decline analytics. One answer covers usage statistics, and also crash reports and page speed when Faro is configured. Both choices are persisted through the analytics consent store.
+A Vue single-file component that renders the analytics-consent banner, pinned to the bottom edge of the viewport. It appears only when analytics consent is enabled (Umami or Faro configured) and either the choice is still unknown or the footer's "privacy choices" link reopened it. It can also show a second state: this browser still says yes while the account says no. A single answer covers usage statistics, plus crash reports when Faro is configured.
 
 ## Key elements
-- **`useAnalyticsConsentStore()`** (`consent`): the guest consent store. The banner reads `consent.promptOpen` and calls `consent.grant()` (Accept) and `consent.deny()` (Decline).
-- **`isAnalyticsConsentEnabled()`**: gates the whole banner. It renders only when this is true and `consent.promptOpen` is true.
-- **`readFaroConfig()`**: when it returns something other than `undefined`, the banner adds the `analytics-consent.crash-reports` text.
-- **`useI18n()` `t`**: all banner text and the aria label come from `analytics-consent.*` keys: `message`, `usage`, `crash-reports`, `banner-label`, `button-accept`, `button-decline`.
-- **Template**: a fixed, opaque wrapper (`bg-surface elevation-8 fixed inset-x-0 bottom-0 z-banner`) around a tonal, compact `v-alert` with `role="region"`. The two `v-btn`s sit in the alert's `#append` slot.
-- **Test hooks**: `data-test` attributes `analytics-consent-banner`, `analytics-consent-decline` and `analytics-consent-accept`.
+- **`useAnalyticsConsentStore()` (`consent`)**: the source of truth. `promptOpen` and `disagreementOpen` decide whether the banner shows and which state it is in. `accountRead` adds an account-scope sentence. The buttons call `grant()`, `deny()`, `denyBrowserToo()` and `keepBrowserYes()`.
+- **`isAnalyticsConsentEnabled()`**: gates the whole banner through `v-if` on the root element.
+- **`readFaroConfig()`**: when it returns something, the prompt adds the crash-reports sentence.
+- **`useTouchFriendlySize()` (`buttonSize`)**: sets the button size, 44 px on touch devices and `small` with a mouse.
+- **`bannerObserver` (ResizeObserver)**: publishes the banner's height as the CSS variable `--consent-reserve` on `document.documentElement`. This keeps scroll, focus and the phone drawer's list clear of the banner (WCAG 2.4.11). `releaseRoom()` disconnects the observer and removes the variable. It runs when the banner element disappears (via `watch(banner)`) and in `onBeforeUnmount`.
+- **Focus-management watcher**: when `promptOpen` turns false and `disagreementOpen` is true, and focus was inside the banner, it moves focus to the text box on `nextTick`. This stops focus falling back to `<body>` when the pressed button is removed.
+- **`lineId` (`useId`)**: the id of the "account says no" line. The focusable text box points at it with `aria-describedby`, only outside the prompt state.
+- **Template**:
+  - **Layout**: a fixed, opaque wrapper (`bg-surface elevation-8`, `z-banner`) around a tonal `v-alert` with `role="region"`.
+  - **Text box**: scrollable (`max-h-consent`) and focusable (`tabindex="0"`).
+  - **Prompt state**: Decline and Accept buttons.
+  - **Disagreement state**: "deny browser too" and "leave browser" buttons.
+  - **Test hooks**: `data-test` attributes on the banner, text and each button.
 
 ## Relationships
-No graph neighbors are listed for this file. The module comment mentions two things outside the file:
-- The http layer's `onRequest` interceptor reads the consent store to decide whether anonymous requests carry the `Analytics-Consent` header.
-- The footer's "privacy choices" link reopens the banner.
+No graph neighbors are listed. From its imports, it depends on:
+- `@/infrastructure/analytics-consent.ts` for the store and the enabled check.
+- `@/infrastructure/observability/config.ts` for the Faro config.
+- `@/ui/composables/use-touch-friendly-size.ts` for the button size.
+- `vue-i18n` for all `analytics-consent.*` strings.
+
+The module comment says the http layer reads the stored answer for the `Analytics-Consent` header. The footer's "Privacy choices" link reopens the banner through the store.
 
 ## Notes
-- The banner shows while the choice is `unknown`, or after the footer link reopens it. It also requires Umami or Faro to be configured.
-- The `usage` sentence is always shown, because a "yes" also reaches the server, whose own statistics the page cannot see.
-- Accept and Decline use the same style (`variant="tonal"`, `size="small"`). The source comment says a visibly weaker refusal would not be freely given consent (CNIL, EDPB).
-- The banner is fixed at the bottom, not in the page flow. A `v-alert` in the flow slides under the fixed app bar, and the banner must appear wherever the visitor clicked the footer link. The opaque wrapper keeps the tonal alert readable over scrolling content.
-- `consent` is read directly, not through `storeToRefs`. The template's reactive access to the store is enough.
+- Both choices in each state are deliberately styled identically (`variant="tonal"`, same width). A visibly weaker refusal would not be freely given consent (CNIL, EDPB).
+- On phones the buttons sit under the text. The prompt state uses a two-column grid. The disagreement state stacks its longer labels below `sm`.
+- The banner is pinned with `fixed` rather than placed in the page flow, so it does not slide under the app bar. It also shows wherever the footer link was clicked.
+- The store is used directly rather than through `storeToRefs`, because the template's reactive access is enough.

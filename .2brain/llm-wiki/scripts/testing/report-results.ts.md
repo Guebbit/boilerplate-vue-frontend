@@ -1,42 +1,44 @@
 ---
 source: scripts/testing/report-results.ts
-generated_at: 2026-12-24T23:17:15.844336+00:00
+source_sha256: 2498770d1e1e4df78fa90d1e4b158a2e94d36f24ea1743bc465ddadec035fe3b
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-29T05:36:23.424568+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/testing/report-results.ts
 
 ## Purpose
-A standalone `tsx` script (`npm run test:report`) that reads a test runner's JSON report and prints a per-module summary: which module each test belongs to, where the time went, and which tests failed. It reads JSON rather than JUnit because JSON needs no extra dependency and carries more detail. The Jest `--json` and Vitest `json` reporter shapes match, so one reader serves both.
+A CLI script (`npm run test:report`) that reads a test runner's JSON report (Jest `--json` or Vitest `json` reporter, which share a shape) and prints a per-module summary, the slowest suites and tests, and failures labelled by module. It exists because raw logs and the layer-shaped npm scripts can't say which module owns a failure or what a module's tests cost. It is a fork of the backend's script of the same name. The fork is not kept in step with it and is not listed in `SHARED_FILES`.
 
 ## Key elements
-- `REPO_ROOT`: `process.cwd()`. It is used instead of `__dirname` or `import.meta.url` so the file works unchanged in CommonJS and ESM repos.
-- `DEFAULT_REPORT`: the default report path, `reports/test-report.json` under the repo root. The comment says the `test:*:report` scripts write there, and that it is overridable.
-- `SLOWEST`: 8, the row limit for each "slowest" section.
-- `SuiteResult` and `Report`: interfaces for the slice of the Jest/Vitest JSON that the script reads.
-- `bucketOf(file)`: maps a test file path to a bucket label.
+- `REPO_ROOT` / `DEFAULT_REPORT`: `process.cwd()` and the default report path under it. The path is built from the `reports` directory and a `test-report.json` file name, and it is where the `test:*:report` scripts write.
+- `SLOWEST` (8): row limit for the "slowest" sections.
+- `SuiteResult`, `Report`: types for the slice of the JSON report that is read (`testResults[]` of files, each with `assertionResults[]`).
+- `bucketOf(file)`: maps a test path to a label.
   - `src/modules/<name>/...` gives `<name>`.
   - `tests/<layer>/...` gives `(<layer>)`.
   - `src/<area>/...` gives `(<area>)`.
   - Anything else gives `(other)`.
 - `seconds(ms)`: formats milliseconds as `1.2s`.
-- `readReport(file)`: parses the JSON. If the file is missing, it prints a hint to run `npm run test:unit:ci` and exits with code 2.
-- `reportFile`: the first CLI argument resolved against the cwd, or `DEFAULT_REPORT`.
-- Module-level script body, which runs on import:
-  - Aggregates suites, tests, failures and time per bucket.
-  - Sorts modules alphabetically first, then the parenthesised layer buckets.
-  - Prints a headline of totals and summed suite time.
-  - Prints the per-bucket table.
-  - Prints the slowest suites and slowest tests.
-  - Prints each failure with its bucket, file and the first line of its failure message.
+- `readReport(file)`: parses the JSON. If the file is missing, it prints how to produce one (`npm run test:unit:ci`) and exits with code 2.
+- Top-level flow (no exported API; it runs on import):
+  1. Roll suites up into a `buckets` map of suites, tests, failed and milliseconds.
+  2. Sort the rows, with modules first and alphabetical, then the parenthesised layer buckets.
+  3. Print a headline of totals and summed suite time.
+  4. Print the per-bucket table.
+  5. Print the slowest suites.
+  6. Print the slowest tests.
+  7. Print failures, if any, as bucket, name, file and the first line of the failure message.
 
 ## Relationships
-No graph neighbors. It uses only `node:fs` and `node:path`. It consumes a JSON file produced by the `test:*:report` scripts or `test:unit:ci`, which are defined outside this file.
+No graph neighbours. The script imports only `node:fs` and `node:path`. It reads a JSON file that the runner's `test:*:report` scripts write, and it does not import any other project file.
 
 ## Notes
-- It is a fork of the backend's `scripts/testing/report-results.ts`. It is not kept in sync and is not in `SHARED_FILES`.
-- It always exits 0 after printing, except for the missing-report exit 2. Pass or fail is left to the runner, so this script cannot disagree with it.
-- Suite time is computed as `endTime - startTime`. A missing time counts as 0. Because workers run in parallel, the summed time is larger than the real wall-clock time.
-- Layer labels start with `(`, and the sort relies on that to put them after modules. Plain ASCII order would put them first.
-- Only tests with status `'failed'` count as failures.
-- If PR-line annotations are ever needed, the header comment suggests adding a JUnit reporter alongside this script, not replacing it.
+- The report path is the first CLI argument if given, otherwise the default path built from `reports` and `test-report.json` under the working directory.
+- It uses `process.cwd()` instead of `__dirname` or `import.meta.url`. The same file has to work in both a CommonJS repo and an ESM repo.
+- Layer buckets are sorted after modules on purpose. `(` sorts before letters in ASCII, so a plain sort would put them first.
+- Suite time is the sum of `endTime - startTime` across suites. Parallel workers make it larger than real wall-clock time. A suite with no timings counts as 0 ms.
+- Failed tests are counted by `status === 'failed'`.
+- The script always exits 0 once a report is read. The runner already gated the build, and a second verdict could disagree with it. The only non-zero exit is code 2 for a missing report.
+- JSON was chosen over JUnit because it needs no extra dependency, such as `jest-junit`, and carries more detail. The header comment says a JUnit reporter should be added alongside this script, not in place of it, if PR-line annotations are ever wanted.

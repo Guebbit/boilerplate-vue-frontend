@@ -53,7 +53,7 @@ updated: 2026-12-24T04:33:32.351141+00:00
 ```mermaid
 flowchart LR
     m_scripts_eslint["scripts/eslint/"]
-    m_scripts["scripts/<br/>14 files"]
+    m_scripts["scripts/<br/>9 files"]
     m_scripts_docs["scripts/docs/<br/>4 files"]
     m_scripts_eslint --- m_scripts
     m_scripts_eslint --- m_scripts_docs

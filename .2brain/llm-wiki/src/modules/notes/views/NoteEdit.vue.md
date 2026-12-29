@@ -1,44 +1,48 @@
 ---
 source: src/modules/notes/views/NoteEdit.vue
-source_sha256: 89fae4bf17864593e249b888aa966174a878bcd96e0be742b5231ade51da95c8
+source_sha256: 61e53fce284bd9e8406dafdf244fc22dbda87bb5eddf1a49f6a2b0b1924115e8
 context_sha256: 209d8fdfe4669013c19473a1e742a88fc48c308671db8b4ce4d417b474ee547d
-generated_at: 2026-12-14T08:25:40.840008+00:00
+generated_at: 2026-12-29T05:11:39.673589+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/notes/views/NoteEdit.vue
 
 ## Purpose
-Edit screen for a single note, routed by `id`. It hydrates the form from the store's current note, sends only the changed fields, and handles the record changing under it (HTTP 412 with a "reload latest" option). The editable fields are title, body and a cover image. Status is not a form field: it is changed through server-provided transitions. The form is read-only when the row's `actions.update` is false.
+Edit screen for a single note (component name `NoteEditPage`). It shows the note by route `id`, lets the user change the title, body and cover image, and saves only the changed fields. It handles a stale record (HTTP 412) with a "reload latest" flow. The status is not a form field. Status moves go through the server's own transitions, and "Save and publish" saves unsaved text first. The form is disabled when the row's `actions.update` is `false`.
 
 ## Key elements
-- **Named script block**: exports `name: 'NoteEditPage'`, since `<script setup>` cannot set a component name.
-- **`id` prop**: optional route note id.
-- **Store wiring**: `useNoteStore()` supplies `watchNote`, `updateNote`, `setCover` and `fetchNote`. `currentNote` and `loading` come via `storeToRefs`.
-- **`useStructureFormValidation<NoteEditForm>`**: from `@guebbit/vue-toolkit`. It uses `noteFormSchema` and provides `form`, `formErrors`, `showFormErrors`, `isDirty`, `isSubmitting`, `resetForm`, `handleSubmit`, `activateAutoHydrate` and `applyServerErrors`. Invalid input triggers a `generic.fix-errors` toast, and validation re-runs when the locale changes.
-- **`activateAutoHydrate(holdWhileSubmitting(...))`**: fills `title` and `body` from `currentNote`. Hydration is held while a submit is in progress.
-- **`useLeaveGuard(isDirty, () => session.isAuth)`**: warns before navigating away from unsaved changes. `markSaved` lifts it after a save.
-- **`useBlockingError`**: `formError`, `reportFormError`, `warnFormError` and `clearFormError` block the form in place.
-- **`useStaleRecord`**: provides `isStale`, `handleStaleSave` and `reloadLatest`. `reloadLatest` calls `fetchNote(id, { forced: true })`, which refreshes the record and the `ETag` used by the next save.
-- **`useNoteTransition(() => id)`**: returns `changeStatus`, `busy` and `error`.
-- **`provideNote({ note, changeStatus, busy })`**: exposes the note and status actions to descendants such as `NoteStatusActions`.
-- **`mayEdit`**: computed as `currentNote.actions.update !== false`, so it is true while the record loads.
-- **`submitForm`**: clears the form error, then runs `handleSubmit`. It builds a diff with `toRequestBody('UpdateNoteByIdBody', { title, body }, currentNote)` and calls `updateNote`. If an image was picked it then calls `setCover` through `trackUpload`. On success it clears `imageUpload`, calls `markSaved()` and shows a `note-edit-page.success-update` toast. Errors go to `handleStaleSave` first, then to `applyServerErrors`, with unmapped errors passed to `reportFormError`.
-- **`useMissingRecord()` and `watchNote(() => id, { onError })`**: select and hydrate the note when the id changes. A 404 or 403 sends the visitor to the Error page.
-- **`asideFields`**: created and updated timestamps, formatted with `formatDateTime`, for the aside card.
-- **Template**: `ItemDetailLayout` with an `ItemDetailHero` (`heroTitle`) and a `CardDetail` form. The form has a read-only info alert, a fieldset disabled when `loading || !mayEdit`, title and body fields with error props, `FormImageUpload` with upload progress, submit and reset buttons, and an `InlineErrorAlert` that shows a warning when stale and an error otherwise. Test hooks use `data-test` attributes.
+- **`id` prop**: the route note id.
+- **`watchNote(() => id, …)`**: loads the note into `currentNote` and `loadError`. It re-reads on opening and on id change, with `staleTime: 0` so text and ETag arrive together. `onError` is `useMissingRecord()`, which handles 404/403 by routing to the Error page.
+- **`formState`**: `useStructureFormValidation` with `noteFormSchema` over `{ title, body, imageUpload }`. It revalidates on locale change and toasts `generic.fix-errors` when the form is invalid.
+- **`useLeaveGuard(isDirty, () => session.isAuth)`**: warns before unsaved edits are lost.
+- **`holdWhileSubmitting`**: fills the form from the record. It never overwrites unsaved words, and it exposes `conflict`, `saved` and `refused`. Its landing callback clears stale and error state, then toasts success, or warns if the first half of "Save and publish" landed without an answer (`publishAfterLanding`).
+- **`submitForm(thenPublish)`**:
+  - Validates the form, builds the changed fields with `toRequestBody('UpdateNoteByIdBody', …)`, and calls `updateNote`.
+  - If a cover file was picked, uploads it separately with `setCover` via `trackUpload`, then clears `imageUpload`.
+  - It returns `false` and sends nothing when there is a `conflict`. It resolves to `false` on failure.
+  - The error path calls `refused()` for definite answers, but not for 412, 502 or 504. It uses a cover-specific error message if the text had already saved, and reports a plain error if the page is gone. Otherwise it tries `handleStaleSave`, then falls back to `applyServerErrors`.
+- **`useStaleRecord`**: provides `isStale`, `handle`, `reloadLatest` and `clear`. Reloading forces `fetchNote` and resets the form.
+- **`mayEdit`**: `currentNote.actions.update !== false`.
+- **`useNoteTransition`**: provides `changeStatus`, `busy` and `error`.
+- **`saveAndPublish`**: a `singleFlight` that sets `publishing`, runs `submitForm(true)`, then `changeStatus('publish', …)` only if the save succeeded.
+- **`provideNote({...})`**: exposes the note, busy state, unsaved flag, locked flag (`conflict`) and a `changeStatus` to descendants. A `publish` event on a dirty form is routed through `saveAndPublish`.
+- **`loadFailed` / `retryLoad`**: `loadFailed` is true when the note never loaded and there is a load error. `retryLoad` forces a re-fetch without reporting the error again, since the watcher already does.
+- **`heroTitle`, `asideFields`**: the hero heading, and the created/updated timestamps for the aside card.
+- **Template**: `ItemDetailLayout` with `ItemDetailHero`, plus other UI components. Their wiring is not shown in the visible part of the file.
 
 ## Relationships
-- **`src/modules/notes/store.ts` (`useNoteStore`)**: source of `currentNote`, `loading` and the fetch/update/cover/watch actions.
-- **`src/modules/notes/schemas.ts`**: `noteFormSchema` validates the form.
-- **`src/modules/notes/composables/use-note-transition.ts`**: supplies the status-change logic shared with the detail screen.
-- **`src/modules/notes/provided.ts`**: `provideNote` shares the note and status actions with child components.
-- **`src/modules/notes/components/NoteStatusActions.vue`**: imported by this file. It renders the server-listed status moves using the provided note context.
-- **`src/infrastructure/utils/logger.ts`**: listed as a graph neighbor, but no use of it appears in the visible part of the file.
-- **`src/modules/notes/tests/note-edit-view.spec.ts`**: the spec for this view.
+- **`store.ts`**: `useNoteStore` provides `watchNote`, `updateNote`, `setCover`, `fetchNote` and the `loading` ref.
+- **`schemas.ts`**: `noteFormSchema` validates the form.
+- **`provided.ts`**: `provideNote` shares note state and actions with descendant components, such as `NoteStatusActions`.
+- **`components/NoteStatusActions.vue`**: imported here. It renders the server-listed status moves and uses the provided note context.
+- **`composables/use-note-transition.ts`**: `useNoteTransition` supplies `changeStatus`, `busy` and the status error. The detail screen uses the same composable.
+- **`tests/note-edit-view.spec.ts`**: the spec for this view.
+- **`infrastructure/utils/logger.ts`**: a graph neighbor, but the visible portion of this file doesn't use it.
 
 ## Notes
-- The page leans on shared helpers for stale-record handling, blocking errors, missing records, leave guarding and upload progress, so most behavior lives outside this file.
-- Only fields changed relative to the loaded record are sent, because `toRequestBody` diffs against `currentNote`.
-- The cover upload is a separate request that runs after the PATCH. The picked file is cleared on success so the next save does not re-upload it.
-- Read-only status comes from the row's `actions.update`. The route's `meta.can` is only a coarse gate.
+- Two `<script>` blocks are needed: the plain one only sets the component `name`, because `<script setup>` cannot.
+- Only changed fields are sent: `toRequestBody` diffs against the loaded record.
+- The title and body save and the cover upload are two separate requests. A cover failure after a successful text save is reported with its own message (`error-cover`).
+- The note is read by id rather than from the store's selection, because a failed read drops the selection and with it what the form is compared to.
+- See `docs/understand/request-flow-strategies.md#conditional-writes` for the conditional-write strategy.

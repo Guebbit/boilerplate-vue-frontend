@@ -40,7 +40,7 @@ The dependency graph links this module to `src/infrastructure/utils/` and `src/k
 ```mermaid
 flowchart LR
     m_src_i18n["src/i18n/"]
-    m_src_infrastructure_utils["src/infrastructure/utils/<br/>20 files"]
+    m_src_infrastructure_utils["src/infrastructure/utils/<br/>22 files"]
     m_src_kernel["src/kernel/<br/>9 files"]
     m_src_i18n --- m_src_infrastructure_utils
     m_src_i18n --- m_src_kernel

@@ -1,35 +1,35 @@
 ---
 source: scripts/e2e/device-session.ts
 source_sha256: dc860408cf3ad9ed2bac0be4187bd68697b40a292d57ea976929813df7ef6c06
-context_sha256: 6f5286500695bc9cd1419545e381aef6193c48857ce5030a9014e131511c636e
-generated_at: 2026-12-14T07:47:21.320755+00:00
+context_sha256: 1bb6127c396a8d1f70d39e25d52387a24f91b38aafc5025fec4e08f6e0d0ae8c
+generated_at: 2026-12-29T05:03:28.086442+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/e2e/device-session.ts
 
 ## Purpose
-Simulates a "second device" for end-to-end tests using plain Node `fetch`, outside the browser. Each device logs in on its own and keeps its own session cookie (and, in `jwt` mode, access token). This leaves the Cypress page's session untouched. Specs can then check that a logout-everywhere or password reset invalidates the other device, by seeing its refresh fail. The file has no Cypress dependency, so unit tests can cover it without a browser.
+Simulates a "second device" for E2E journeys by logging in server-side with plain Node `fetch`. The device keeps its own session cookie (and, in `jwt` mode, its access token), so the page's own session in the browser is untouched. Specs use it to prove that logout-everywhere or a password reset invalidates other sessions, by showing the device's refresh failing afterwards. It has no Cypress dependency, so the unit suite can test it without a browser.
 
 ## Key elements
-- `SessionMode` — `'jwt' | 'cookie'`, mirroring `NODE_SESSION_MODE`.
-- `Device` — `{ apiUrl, mode, token, cookie }`. `token` is empty in `cookie` mode. `cookie` is a `__Host-session=<value>` header value.
-- `DeviceResponse` — `{ status, body, device }`. Non-2xx statuses are returned as data, not thrown. `device` is the state after the call.
-- `DeviceCredentials` / `DeviceRequest` — input shapes for login and request.
-- `deviceLogin(credentials)` — reads `GET /config` for the session mode, then posts to `/account/login`. If a `totpSecret` is given and the response is `mfaRequired`, it posts a code to `/account/login/2fa`. It returns a `Device`. It throws if the login is refused or yields no cookie, or no token in `jwt` mode.
-- `deviceRefresh(device)` — in `jwt` mode, `POST /account/refresh`. In `cookie` mode there is no refresh endpoint, so it calls `GET /account` instead, which is 200 while the session lives and 401 once revoked. It returns status, body and the rotated device.
-- `deviceRequest({ device, path, method, body })` — an authenticated call that sends the `Authorization: Bearer` header (when a token exists) and the `Cookie` header. It returns the device unchanged.
-- `sessionCookieFrom(headers)` — extracts `__Host-session` from `Set-Cookie` via `getSetCookie()`. It returns `null` if the cookie is absent or empty, which is how a logout clears it.
-- Private helpers: `tokenIn`, `parseJson`, `jsonOf`, `readSessionMode`, `answerChallenge` and `afterAnswer`.
+- `SessionMode` – `'jwt' | 'cookie'`, matching the deployment's `NODE_SESSION_MODE`.
+- `Device` – plain value holding `apiUrl`, `mode`, `token` (empty in `cookie` mode) and `cookie` (`__Host-session=<credential>`).
+- `DeviceResponse` – `{ status, body, device }`. Non-2xx statuses are returned as data, not thrown.
+- `DeviceCredentials` / `DeviceRequest` – input shapes for login and generic requests.
+- `deviceLogin(credentials)` – reads the session mode from `GET /config`, then calls `POST /account/login`. If a `totpSecret` is given and the answer has `mfaRequired`, it completes `POST /account/login/2fa` with a generated code. It returns a `Device`, and throws if the login is refused or yields no session cookie, or no token in `jwt` mode.
+- `deviceRefresh(device)` – in `jwt` mode, `POST /account/refresh`. In `cookie` mode there is no refresh endpoint, so it does `GET /account` instead. Returns the status, body and the device updated with any rotated token or cookie.
+- `deviceRequest({ device, path, method, body })` – an authenticated call that sends the `Authorization: Bearer` header when a token exists, plus the cookie. It returns the device unchanged.
+- `sessionCookieFrom(headers)` – extracts `__Host-session=<value>` from `Set-Cookie` headers, or `null` if it is absent or empty (which is how logout clears it).
 
 ## Relationships
-- `scripts/e2e/totp.ts`: `loginTotpCodeFor(secret, apiUrl)` supplies the code for the second login step.
-- `cypress.config.ts`: per the header comment, the Cypress-side wiring of this module lives there.
-- `tests/support/e2e/harness.ts`: neighbor in the graph. The header says Cypress-side support lives under `tests/support/e2e/`, and this file is deliberately kept out of it. No specific call is visible in this file.
-- `tests/unit/scripts/e2e/device-session.spec.ts`: the unit suite that exercises this module without a browser.
+- `./totp` (`scripts/e2e/totp.ts`) – `loginTotpCodeFor` supplies the 2FA code during `deviceLogin`.
+- `cypress.config.ts` – hosts the `cy.task` wiring that exposes these functions to specs.
+- `tests/support/e2e/harness.ts` – a neighbor in the graph. The file doesn't show how the two interact.
+- `tests/unit/scripts/e2e/device-session.spec.ts` – the unit spec for this file.
+- `tests/unit/scripts/contracts/shared-rules.spec.ts` – a neighbor in the graph. The file doesn't show how the two interact.
 
 ## Notes
-- It is stateless by design. The spec holds the `Device` and passes it into every call, so two devices are just two values. Nothing is stored in the Cypress node process.
-- `deviceRequest` never rotates the token or cookie. After a logout the old cookie stays on the returned device, so the spec can show that a refresh with it is refused.
-- `deviceRefresh` and `deviceLogin` update the token only in `jwt` mode on an OK response. The cookie is replaced only when the response sets a non-empty one.
+- It is stateless. The spec passes the `Device` into every call and keeps the returned `device`. Two devices are just two values, and nothing is stored in the Cypress node process.
+- `deviceRequest` never updates the device. It deliberately keeps the old cookie after a logout so the spec can show that a refresh with it is now refused.
+- It uses `headers.getSetCookie()`, because `get('set-cookie')` would fold multiple cookies into one string.
 - `parseJson` returns `null` for empty or non-JSON bodies, such as a proxy's HTML error page.

@@ -1,41 +1,36 @@
 ---
 source: src/modules/notes/composables/use-note-transition.ts
-source_sha256: 4554e889a6046f9676b83401e63f43f20f2d0529c63d414450730bf06cfbb1a9
+source_sha256: fcc7694f5c74b17e98541a3136c249a76118fcd9461e7ce260a546d2467d2579
 context_sha256: e20e51d6d5a3fb274a00304f551ddf4cd6ebe96c71872bf2954ee0b96d4dac72
-generated_at: 2026-12-14T08:20:07.103674+00:00
+generated_at: 2026-12-29T05:10:54.802513+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/notes/composables/use-note-transition.ts
 
 ## Purpose
-
-Provides `useNoteTransition`, a composable that applies a lifecycle ("status") event to the currently routed note. It reports success with a toast and reports failure as a blocking in-place error. When the server answers 409 (a peer already moved the note), it re-reads the note so the UI shows the transitions the server now offers. It is shared by the note detail and edit screens.
+A composable that applies a lifecycle event (publish, archive, unarchive) to the currently routed note. It handles success toasts, in-place blocking errors, and recovery from a 409 conflict by re-reading the note. It exists because two screens, the note detail view and the edit view, share this "ask the server for an event, report the result, re-read if someone got there first" flow.
 
 ## Key elements
-
-- `useNoteTransition(id: () => string | undefined)`: the exported composable. `id` is a getter, read when a move is requested rather than at setup time.
-  - Returns `{ changeStatus, busy, error, clearError }`.
-- `changeStatus(event: NoteEvent)`: wrapped in `singleFlight`.
-  - Returns `undefined` and does nothing if there is no routed id.
-  - Otherwise it clears the error, sets `busy`, and calls `store.transitionNote(target, event)`.
-  - On success it shows `t('note-target-page.success-status')` through `addMessage`.
-  - On failure it calls `report(error)`. If `absentIs(error, 409)`, it also calls `store.fetchNote(target, { forced: true })`.
-  - `busy` is always reset in `finally`.
-- `busy`: a `ref<NoteEvent>()` holding the event being applied, or `undefined` when idle.
-- `error` / `clearError`: the message and clear function from `useBlockingError()`.
+- `useNoteTransition(id)`: the exported composable. `id` is a getter, read when a move is requested. It returns `{ changeStatus, busy, error, clearError }`.
+- `changeStatus(event, refusalText?)`: wrapped in `singleFlight`, so a press made while a move runs is dropped. It also returns `undefined` when there is no routed id. Otherwise it:
+  - clears the error and sets `busy`
+  - calls `store.transitionNote(id, event)`, and toasts `note-target-page.success-status` on success
+  - on a non-409 failure, reports the error through `useBlockingError`, using `refusalText` in place of the server's message
+  - on a 409, re-reads the note with `store.fetchNote(id, { forced: true })`. If the note is already in the status the event leads to, it counts as success. Otherwise it reports the original error. A failed re-read is swallowed.
+- `busy`: a ref holding the event being applied, or `undefined` when idle.
+- `error` / `clearError`: the blocking-error message and its reset, from `useBlockingError`. The default message is `note-status-failed.<event>`. It uses the last event asked for, falling back to `publish`.
+- `REACHED`: maps each event to the status it leaves the note in (`publish` → `published`, `archive` → `archived`, `unarchive` → `draft`).
 
 ## Relationships
-
-- `../store` (`src/modules/notes/store.ts`): supplies `useNoteStore` and the `NoteEvent` type. The composable calls `transitionNote` and `fetchNote` on it.
-- `src/modules/notes/views/NoteTarget.vue` and `src/modules/notes/views/NoteEdit.vue`: the two callers (the detail and edit screens), which is the stated reason the composable exists.
-- `src/modules/notes/tests/use-note-transition.spec.ts`: the spec for this composable.
-- `src/modules/notes/index.ts`: a graph neighbor of this file. The file content shows no direct interaction with it.
-- External helpers: `singleFlight`, `absentIs`, and `useBlockingError` from `@/infrastructure/utils/*`; `useNotificationsStore` from `@guebbit/vue-toolkit`; and `useI18n` from `vue-i18n`.
+- `../store` (`src/modules/notes/store.ts`): supplies `useNoteStore`, `transitionNote` and `fetchNote`, plus the `NoteEvent` type.
+- `views/NoteTarget.vue` and `views/NoteEdit.vue`: the two callers. The module header names them as the detail and edit screens.
+- `tests/use-note-transition.spec.ts`: the spec for this composable.
+- `src/modules/notes/index.ts`: a graph neighbor. The file itself shows no interaction with it.
+- Shared infrastructure it uses: `absentIs`, `singleFlight`, `useBlockingError`, `vue-i18n`, and the notifications store from `@guebbit/vue-toolkit`.
 
 ## Notes
-
-- A press made while a move is running is dropped. A second request would only meet a 409 for a move that had succeeded.
-- After a 409, the forced re-read bypasses the cache. The next PATCH from an open edit form then goes out unconditional, because the transport drops a stale `If-Match` on a forced read (`src/infrastructure/http/etag.ts`).
-- The success toast reuses the `note-target-page.success-status` i18n key, even when the move comes from the edit screen.
-- The module header says to delete this composable if the record has no action endpoint that can return 409. See `docs/understand/request-flow-strategies.md#conditional-writes`.
+- The forced re-read bypasses the cache. The doc comment says the next PATCH from an open edit form is then sent without `If-Match`, because the transport drops a stale `If-Match` on a forced read (`infrastructure/http/etag.ts`).
+- Treating "already in the requested status" as success covers a press the browser sent twice.
+- The `asked` variable is a plain `let` outside any ref. It lets a failure reported after the page is gone still name the event.
+- The module comment says to delete this file if the record has no action endpoint that can return a 409. It points to `docs/understand/request-flow-strategies.md#conditional-writes`.

@@ -1,27 +1,35 @@
 ---
 source: src/infrastructure/http/antibot.ts
-source_sha256: 5487d2a3605b74951cdfb8754489cd7569afe3fee3eeabc9f7d30004f488b5b1
+source_sha256: d4ec018e571efa7d35d22f3399c79170b9d242de5f72bc83392510c456adf0c2
 context_sha256: ccbf8d8228da45ac00a655deb4fd9153032978ce3fb0ad55b4c6bf5406f5bd70
-generated_at: 2026-12-14T08:08:09.140392+00:00
+generated_at: 2026-12-29T05:06:48.958043+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/http/antibot.ts
 
 ## Purpose
-Frontend helpers for forms that post to backend endpoints guarded by `humanChallengeGate`. A `.vue` file imports these helpers instead of `@api` directly (`no-restricted-imports`). The helpers attach a solved human-challenge token to a request and detect the failure that means "show the widget and retry." The paired backend counterpart is `<paired-backend>/src/infrastructure/http/middlewares/human-challenge.ts`.
+Client-side helpers for forms protected by the backend's `humanChallengeGate`. Vue components import from here rather than from `@api` directly (enforced by `no-restricted-imports`). The file holds and spends the solved human-check token, attaches it to a request, and detects the 403 that means "show the widget and retry". The server counterpart is `human-challenge.ts` in the paired backend's `src/infrastructure/http/middlewares/`.
 
 ## Key elements
-- **`withAntibotToken(token, options?)`** merges a solved `HumanCheck` token into an axios request config's headers under `antibot-challenge-token`, alongside any headers the caller already set.
-  - With a falsy token (`undefined` when the provider is `none` or the visitor hasn't solved it yet), it returns `options` unchanged.
-  - Otherwise it returns a shallow copy of `options` with the extra header.
-- **`isAntibotVerificationFailed(error)`** returns `true` when the first structured API error on a rejected value has code `ERROR_CODES.ANTIBOT_VERIFICATION_FAILED`. It signals that the UI should render `HumanCheck` inline and let the visitor retry the same submit.
-- **`ANTIBOT_TOKEN_HEADER`** is a module-private constant. It holds the header name `humanChallengeGate` reads on gated requests.
+- `useAntibotToken()`: composable for one form's solved check. It returns:
+  - `token`: a `ref<string>`, set from `HumanCheck`'s `solved` event.
+  - `resetSignal`: a numeric `ref`. Passed to the checkbox widget, where an increment empties it.
+  - `spendToken(attempt)`: calls `attempt` with the current token. When it settles, it clears the token and increments `resetSignal`, on success or failure. If no token was sent, it does nothing.
+- `withAntibotToken(token, options?)`: returns `options` unchanged when there is no token. Otherwise it returns a shallow copy whose headers include `antibot-challenge-token` alongside any headers already set. Other axios options, such as `onUploadProgress`, are kept.
+- `isAntibotVerificationFailed(error)`: `true` when the first structured API error has code `ERROR_CODES.ANTIBOT_VERIFICATION_FAILED`.
+- `ANTIBOT_TOKEN_HEADER` (private constant): the header name `antibot-challenge-token`, which the server gate reads.
 
 ## Relationships
-- Uses `getFirstApiError` from `src/infrastructure/http/envelope.ts` to pull the first structured error out of an unknown rejected value. This is how `isAntibotVerificationFailed` reads the error code.
-- Also imports `ERROR_CODES` from `@api/error-codes` and the `AxiosRequestConfig` type from `axios`.
+- `./envelope.ts`: `isAntibotVerificationFailed` uses its `getFirstApiError` to read the first error from a rejected value.
+- `@api/error-codes`: supplies `ERROR_CODES.ANTIBOT_VERIFICATION_FAILED`.
+- `HumanCheck` (component): per the doc comments, it supplies the token and consumes `resetSignal`.
 
 ## Notes
-- The header spread carries an `eslint-disable` for `no-misused-spread`. The comment says the object spread copies exactly AxiosHeaders' own enumerable entries, and that `orvalMutator` merges headers the same way.
-- The helpers only attach a header and classify an error. Rendering `HumanCheck` and retrying the submit are left to the calling form.
+- Tokens are single-use. The server consumes a token before it checks anything else, so a failed attempt that carried a token still spends it. The user must tick the box again, which is why `spendToken` clears the token in `.finally`.
+- When the provider is `none`, or the visitor hasn't solved the check, the token is `undefined`. In that case `withAntibotToken` attaches nothing.
+- Typical flow:
+  1. Submit through `spendToken` with `withAntibotToken`.
+  2. If `isAntibotVerificationFailed` matches the error, show `HumanCheck` inline.
+  3. Retry the same submit.
+- The `eslint-disable` on the header spread is deliberate. It copies AxiosHeaders' own enumerable entries, the same way `orvalMutator` merges headers.

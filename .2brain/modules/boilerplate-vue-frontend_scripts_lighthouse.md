@@ -55,28 +55,26 @@ The listed neighbours are the repository root and `scripts/`, `src/` and `script
 ```mermaid
 flowchart LR
     m_scripts_lighthouse["scripts/lighthouse/"]
-    m_scripts["scripts/<br/>14 files"]
-    m_scripts_audit["scripts/audit/<br/>36 files"]
+    m_scripts_audit["scripts/audit/<br/>37 files"]
     m_scripts_contracts["scripts/contracts/<br/>15 files"]
     m_scripts_docs["scripts/docs/<br/>4 files"]
     m_scripts_e2e["scripts/e2e/<br/>34 files"]
-    m_src_infrastructure["src/infrastructure/<br/>13 files"]
-    m_src_infrastructure_utils["src/infrastructure/utils/<br/>20 files"]
-    m_src_modules_admin_key["src/modules/admin-key/<br/>15 files"]
-    m_src_ui_composables["src/ui/composables/<br/>16 files"]
-    m_scripts_lighthouse --- m_scripts
+    m_scripts_testing["scripts/testing/<br/>3 files"]
+    m_src_infrastructure_observability["src/infrastructure/observability/<br/>2 files"]
+    m_src_infrastructure_utils["src/infrastructure/utils/<br/>22 files"]
+    m_src_ui_composables["src/ui/composables/<br/>17 files"]
     m_scripts_lighthouse --- m_scripts_audit
     m_scripts_lighthouse --- m_scripts_contracts
     m_scripts_lighthouse --- m_scripts_docs
     m_scripts_lighthouse --- m_scripts_e2e
-    m_scripts_lighthouse --- m_src_infrastructure
+    m_scripts_lighthouse --- m_scripts_testing
+    m_scripts_lighthouse --- m_src_infrastructure_observability
     m_scripts_lighthouse --- m_src_infrastructure_utils
-    m_scripts_lighthouse --- m_src_modules_admin_key
     m_scripts_lighthouse --- m_src_ui_composables
     style m_scripts_lighthouse stroke-width:3px
 ```
 
-[[boilerplate-vue-frontend_ROOT|/ (repository root)]] · [[boilerplate-vue-frontend_scripts|scripts/]] · [[boilerplate-vue-frontend_scripts_audit|scripts/audit/]] · [[boilerplate-vue-frontend_scripts_contracts|scripts/contracts/]] · [[boilerplate-vue-frontend_scripts_docs|scripts/docs/]] · [[boilerplate-vue-frontend_scripts_e2e|scripts/e2e/]] · [[boilerplate-vue-frontend_src_infrastructure|src/infrastructure/]] · [[boilerplate-vue-frontend_src_infrastructure_utils|src/infrastructure/utils/]] · [[boilerplate-vue-frontend_src_modules_admin-key|src/modules/admin-key/]] · [[boilerplate-vue-frontend_src_ui_composables|src/ui/composables/]]
+[[boilerplate-vue-frontend_ROOT|/ (repository root)]] · [[boilerplate-vue-frontend_scripts_audit|scripts/audit/]] · [[boilerplate-vue-frontend_scripts_contracts|scripts/contracts/]] · [[boilerplate-vue-frontend_scripts_docs|scripts/docs/]] · [[boilerplate-vue-frontend_scripts_e2e|scripts/e2e/]] · [[boilerplate-vue-frontend_scripts_testing|scripts/testing/]] · [[boilerplate-vue-frontend_src_infrastructure_observability|src/infrastructure/observability/]] · [[boilerplate-vue-frontend_src_infrastructure_utils|src/infrastructure/utils/]] · [[boilerplate-vue-frontend_src_ui_composables|src/ui/composables/]]
 
 ## Files
 - `scripts/lighthouse/analytics-sink.ts` — A local HTTP server that stands in for Faro's collector and Umami's script host during a Lighthouse audit. With the audit build's `VITE_FARO_URL` / `VITE_UMAMI_SRC` pointed at it, the consent banner shows and Faro boots as on a first visit, while nothing leaves the machine. Reasoning is documented in `docs/understand/tours.md`.

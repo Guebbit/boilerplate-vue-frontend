@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-24T23:38:52.130844+00:00",
-  "head": "ffcc1c480a888999473555483a2e5ee57200b9b8",
+  "generated_at": "2026-12-29T05:37:30.889954+00:00",
+  "head": "789b34f640bcac9b57dba90bcd10bb1d11721a38",
   "threshold": 5,
   "layers": {
     "execution": {
@@ -15,10 +15,10 @@
     },
     "index": {
       "artifact": ".2brain/repo-index.json",
-      "revision": "e3d356644add2567b8b7777055fd914102d7fdc5640e0ee65f8dc4500ec837ea",
-      "chunk_count": 5374,
-      "artifact_count": 823,
-      "artifact_digest": "5605dcb829280afb380a5704463f64858524e7db41ef8b144d1b55b1a9ad70d1"
+      "revision": "255e180cf933879bdcd032616202d4dc37750ea1718fe190e170d1ab89547c91",
+      "chunk_count": 2846,
+      "artifact_count": 456,
+      "artifact_digest": "57cb283f5497a6b1cab72be163a1681076c98d5fefe0d00cdd4a1baf0910dc96"
     },
     "context": {
       "artifact": ".2brain/REPO_CONTEXT.md",

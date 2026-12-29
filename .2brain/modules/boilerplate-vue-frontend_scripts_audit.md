@@ -5,67 +5,54 @@ tags:
   - project/boilerplate-vue-frontend
 type: module
 module: scripts/audit/
-files: 36
-updated: 2026-12-24T23:36:25.460745+00:00
+files: 37
+updated: 2026-12-29T05:17:02.826683+00:00
 ---
 
 # scripts/audit/
 
 ## Purpose
 
-`scripts/audit/` holds the codebase's audit tooling. Most audits are agent "skills", each defined by a `SKILL.md` in its own folder. Some of those skills have supporting scripts that gather facts, which the audit then judges. The module also contains the audit "tripwire" (`check-clean.ts`), which checks that an audit run changed nothing outside its own run folder. It is described in `scripts/audit/RULES.md`, rule 6.
+`scripts/audit/` holds the repo's audit toolkit. Each audit is an agent skill (`<name>/SKILL.md`) that reviews the codebase for one kind of problem: code shape, test honesty, spec drift, CSS invasiveness, unused locale keys, design review, and others. Where an audit needs deterministic facts, a small TypeScript helper gathers them. The helpers report counts and candidates only, and the skill makes the verdict. Shared ground rules for all audits are in `RULES.md`.
 
 ## Key parts
 
-- **Skill folders** (`SKILL.md` only): `accessibility-manual`, `cast-honesty`, `comments`, `ddd-drift`, `silent-failures`, `spec-drift`, `spec-gaps`, `suite-bloat`, `test-honesty`, `ui-guidelines`, `unused-locale-keys`, `code-shape`, `css-invasive` and `design-manual`. The last three also have scripts or data, listed below.
-- **Tripwire**: `check-clean.ts` snapshots the git state of one or more repos before an audit and compares it afterward. `run-check-clean.ts` is the thin `tsx` wrapper that forwards its arguments to `main` and uses the return value as the exit code. It is kept separate so the unit test can import `check-clean.ts` without running it.
-- **code-shape**:
-  - `scripts/shallow-candidates.ts` counts shallow-code facts using the TypeScript checker, and it is Vue-aware. Examples are small functions with few users, pure forwarders, unused optional parameters, and files with one or two importers. It produces counts only, and the audit makes the verdicts.
-  - `scripts/generate-shallow-candidates.ts` is the CLI behind `npm run audit:shallow`. It writes `shallow.json` into the run's report folder.
-  - `large-by-design.yaml` lists files that are intentionally large, and the Large Class step skips them.
-- **css-invasive**: `scan.ts` is the invasive-CSS scanner. It combines all automated checks into one list of findings, with one `css-allow` grammar. It also backs the css-invasiveness cross-cutting spec. `report.ts` is the `npm run audit:css` CLI. It prints a human-readable or `--json` report and always exits 0, because the gate is the spec.
-- **design-manual** (`scripts/`): the pipeline that photographs the app and then reviews it.
-  - Capture:
-    - `capture.ts` is the `npm run audit:design:capture` entry point. It runs the module accessibility sweeps in capture mode and merges the results into `manifest.json`.
-    - `capture-scope.ts` turns the typed scope into the list of sweep specs to run.
-    - `capture-matrix.ts` decides which size and theme shots each case becomes.
-    - `capture-task.ts` holds the Node-side `cy.task`s that stitch tiles and record manifest rows.
-  - Image maths:
-    - `bands.ts` holds the browser-safe scroll and fixed-band arithmetic.
-    - `stitch.ts` stitches viewport shots into a tall page and cuts it into overlapping tiles, using `pngjs`.
-  - Manifest and review:
-    - `manifest.ts` defines the manifest types and merges the partial manifests.
-    - `plan-batches.ts` and `plan.ts` split a capture into reviewer-sized batches under image-token and tile-count budgets.
-    - `check-report.ts` and `check.ts` verify a findings report's tile and `file:line` citations.
-- **test-honesty**: `eslint.candidates.config.ts` is a report-only ESLint config. It lists tests whose assertions are all weak, and it runs only through `npm run audit:test-candidates`.
-- **ui-guidelines**: `register.yaml` maps each guideline rule (`wig:<n>`) to the mechanism that enforces it, or records that the app deliberately does not apply it. `tests/cross-cutting/ui-guidelines-register.spec.ts` checks every row against the repo.
-- **unused-locale-keys**: `scan.ts` finds locale keys nothing reads. `report.ts` prints them through `npm run audit:locale-keys`. It is report-only and exits 0.
+- **`RULES.md`**: the rules every `*/SKILL.md` begins by pointing to ("read this file and follow it"). Rule 6 defines the tripwire.
+- **Tripwire** (`check-clean.ts`, `run-check-clean.ts`): `check-clean.ts` snapshots the git state of one or more repos before an audit and compares it afterward. It reports any change outside the audit's own run folder. `run-check-clean.ts` is the thin `tsx` wrapper that turns the result into an exit code.
+- **Skill-only audits**: `accessibility-manual`, `cast-honesty`, `comments`, `ddd-drift`, `silent-failures`, `spec-drift`, `spec-gaps`, `suite-bloat` and others. These are mostly `SKILL.md` instructions with no helper code.
+- **`code-shape/`**: the skill, plus `large-by-design.yaml`, an allowlist of intentionally large files that the Large Class step skips. `scripts/shallow-candidates.ts` uses the TypeScript checker, and is Vue-aware, to count shallow-code signals: small functions with few users, pure forwarders, unused optional parameters, and files with one or two importers. `generate-shallow-candidates.ts` is the CLI (`npm run audit:shallow`) that writes `shallow.json`.
+- **`css-invasive/`**: `scan.ts` gathers the invasive-CSS checks into one gate, one `css-allow` grammar and one report. `report.ts` is the CLI (`npm run audit:css`). It always exits 0, since the css-invasiveness cross-cutting spec is the real gate.
+- **`unused-locale-keys/`**: `scan.ts` finds locale keys that nothing reads. `report.ts` (`npm run audit:locale-keys`) prints them. It is report-only.
+- **`test-honesty/`**: `eslint.candidates.config.ts` is a report-only ESLint config. It lists tests whose assertions are all weak, and runs only through `npm run audit:test-candidates`.
+- **`ui-guidelines/`**: `register.yaml` maps each guideline rule (`wig:<n>`) to the mechanism that enforces it. `tests/cross-cutting/ui-guidelines-register.spec.ts` checks every row against the repo.
+- **`design-manual/`**: a screenshot-based design-review pipeline in `scripts/`.
+  - Capture: `capture.ts` (`npm run audit:design:capture`) runs the module accessibility sweeps in capture mode. `capture-scope.ts` picks which specs run, `capture-matrix.ts` decides which shots each case becomes, and `capture-task.ts` holds the Node-side Cypress tasks.
+  - Image maths: `bands.ts` and `stitch.ts` are pure helpers for scroll positions, fixed-band removal, and stitching and tiling with `pngjs`. `manifest.ts` defines the capture manifest.
+  - Planning and checking: `plan.ts` and `plan-batches.ts` split the capture into reviewer batches under token and tile budgets. `check.ts` and `check-report.ts` verify that a report's tile and `file:line` citations resolve.
 
 ## How it connects
 
-- The `npm run audit:*` scripts are exposed through the repository root. The `scripts/` layer is the parent.
-- The design capture runs through `npm run test:e2e:serial`, reusing the module accessibility sweeps. This ties it to the e2e tooling (`scripts/e2e/`). The listed `scripts/e2e/` dependency is the likely home of that tooling, but the evidence doesn't say so directly.
-- The css-invasive scanner and the `ui-guidelines` register are checked by cross-cutting specs under `tests/`. The register's rows also point at ESLint rules and specs.
-- The graph also links `scripts/lighthouse/`, `scripts/mutation/`, `shared/`, `src/kernel/`, `src/ui/organisms/` and `docs/understand/`. The material here doesn't show what each link is.
+- The tripwire inspects git state of repos, and the CLIs run via `tsx` and `npm run audit:*` scripts defined at the repo root.
+- The design capture drives the module accessibility sweeps through `npm run test:e2e:serial`, so it depends on the e2e tooling (`scripts/e2e/`) and on the app's modules in `src/modules/`.
+- The code-shape, locale-key and CSS scanners read application source (`src/`, including Vue SFCs) and locale JSON. The ui-guidelines register is validated by a cross-cutting spec under `tests/`.
+- The dependency graph also links this module to `scripts/`, `scripts/lighthouse/`, `scripts/mutation/`, `shared/`, `src/kernel/` and `src/ui/organisms/`. The evidence here doesn't show the specifics of those links.
 
 ## Where to start
 
-- `scripts/audit/RULES.md`, which `check-clean.ts` refers to. It sets the audit rules, including the tripwire, and I haven't seen its contents.
-- `scripts/audit/code-shape/scripts/shallow-candidates.ts`, then its `SKILL.md`. Together they show the pattern most of the module follows: scripts count facts, and the skill decides the verdict.
+- `RULES.md`: the common rules every audit follows, including the tripwire.
+- `code-shape/SKILL.md`, or `css-invasive/scan.ts`: one skill, or one scanner, as a worked example of the skill-plus-deterministic-helper pattern.
 
 ## Connected modules
 ```mermaid
 flowchart LR
     m_scripts_audit["scripts/audit/"]
-    m_docs_understand["docs/understand/<br/>31 files"]
-    m_scripts["scripts/<br/>14 files"]
+    m_scripts["scripts/<br/>9 files"]
     m_scripts_e2e["scripts/e2e/<br/>34 files"]
     m_scripts_lighthouse["scripts/lighthouse/<br/>13 files"]
     m_scripts_mutation["scripts/mutation/<br/>10 files"]
-    m_shared["shared/<br/>6 files"]
+    m_shared["shared/<br/>3 files"]
     m_src_kernel["src/kernel/<br/>9 files"]
     m_src_ui_organisms["src/ui/organisms/<br/>14 files"]
-    m_scripts_audit --- m_docs_understand
     m_scripts_audit --- m_scripts
     m_scripts_audit --- m_scripts_e2e
     m_scripts_audit --- m_scripts_lighthouse
@@ -76,9 +63,10 @@ flowchart LR
     style m_scripts_audit stroke-width:3px
 ```
 
-[[boilerplate-vue-frontend_ROOT|/ (repository root)]] · [[boilerplate-vue-frontend_docs_understand|docs/understand/]] · [[boilerplate-vue-frontend_scripts|scripts/]] · [[boilerplate-vue-frontend_scripts_e2e|scripts/e2e/]] · [[boilerplate-vue-frontend_scripts_lighthouse|scripts/lighthouse/]] · [[boilerplate-vue-frontend_scripts_mutation|scripts/mutation/]] · [[boilerplate-vue-frontend_shared|shared/]] · [[boilerplate-vue-frontend_src_kernel|src/kernel/]] · [[boilerplate-vue-frontend_src_ui_organisms|src/ui/organisms/]]
+[[boilerplate-vue-frontend_ROOT|/ (repository root)]] · [[boilerplate-vue-frontend_scripts|scripts/]] · [[boilerplate-vue-frontend_scripts_e2e|scripts/e2e/]] · [[boilerplate-vue-frontend_scripts_lighthouse|scripts/lighthouse/]] · [[boilerplate-vue-frontend_scripts_mutation|scripts/mutation/]] · [[boilerplate-vue-frontend_shared|shared/]] · [[boilerplate-vue-frontend_src_kernel|src/kernel/]] · [[boilerplate-vue-frontend_src_ui_organisms|src/ui/organisms/]]
 
 ## Files
+- `scripts/audit/RULES.md` — Every `scripts/audit/*/SKILL.md` starts with "read this file and follow it".
 - `scripts/audit/accessibility-manual/SKILL.md` — name: accessibility-manual
 - `scripts/audit/cast-honesty/SKILL.md` — name: cast-honesty
 - `scripts/audit/check-clean.ts` — The audit "tripwire" (rule 6 in `scripts/audit/RULES.md`). It snapshots the git state of one or more repos before an audit and compares it afterward, reporting anything changed outside the audit's own run folder. It lives apart from the CLI wrapper so its unit test can import it without executing it.

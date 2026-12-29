@@ -1,32 +1,31 @@
 ---
 source: src/infrastructure/utils/logger.ts
 source_sha256: 67bc12a181c78c4f8ce2a9adbd16cbeb251bda7a22dcf66ffad927f076606424
-context_sha256: 70dced19cd6cd81507fe5d3229576e301c75a58f8ad0e9efeaec29fb1561ac32
-generated_at: 2026-12-24T04:17:45.979775+00:00
+context_sha256: da5dc99fe1d94eb4d902ea1f1754019d6128f193c8d83bc44f9fe99e24f26bf4
+generated_at: 2026-12-29T05:09:16.698468+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/utils/logger.ts
 
 ## Purpose
-The single module in the app allowed to touch `console` (`no-console` is an error elsewhere). It gates every write by a severity ceiling and, for the quieter levels, an opt-in scope set. Both are read once from config at module load.
+The single module in the app allowed to touch `console` (`no-console` is an error elsewhere). Every write is gated by a severity ceiling and, for `debug`/`info`, an opt-in scope set. Both are read once from env/runtime config at module load.
 
 ## Key elements
-- `LogLevel`: union `'error' | 'warn' | 'info' | 'debug'`, derived from an internal `LEVELS` array ordered most severe first.
-- `LogScopes` / `LogScope`: `LogScopes` is an interface of allowed areas (`router`, `http`, `observability`). `LogScope` is its `keyof`, so a typo is a compile error. Modules can add scopes by declaration merging on this module (`declare module` with the module's own path alias).
-- `resolveLevel()`: reads `APP_LOG_LEVEL` through `runtimeValue`, falling back to `VITE_APP_LOG_LEVEL`. An unrecognised value falls back to `debug` in dev and `warn` in production.
-- `resolveScopes()`: reads `APP_LOG_SCOPES` the same way (runtime value first, then `VITE_APP_LOG_SCOPES`). It parses a comma-separated list into a `Set`, trimming entries and dropping empty ones. The default is an empty set.
-- `debug(scope, ...parts)` and `info(scope, ...parts)`: need both the level to be met and the scope to be enabled (`*` enables all). Output is prefixed with `[scope]`.
+- `LogLevel`: `'error' | 'warn' | 'info' | 'debug'`, derived from the internal `LEVELS` array, where array position is the severity order.
+- `LogScopes` (interface) and `LogScope` (`keyof LogScopes`): the closed set of areas, initially `router`, `http` and `observability`. Other modules add their own scope by declaration merging on `@/infrastructure/utils/logger.ts`.
+- `debug(scope, ...parts)` and `info(scope, ...parts)`: gated by both level and scope. They prefix output with `[scope]`.
 - `warn(...parts)` and `error(...parts)`: gated by level only and never scope-filtered.
-- `logger`: grouped object `{ debug, info, warn, error }`, for `logger.debug(...)` call style.
+- `logger`: grouped object `{ debug, info, warn, error }` for `logger.debug(...)`-style call sites.
+- `resolveLevel()` and `resolveScopes()`: compute the ceiling and the scope set. Both prefer `runtimeValue('APP_LOG_LEVEL')` / `runtimeValue('APP_LOG_SCOPES')` over `import.meta.env.VITE_APP_LOG_*`.
 
 ## Relationships
-- Imports `runtimeValue` from `@/infrastructure/runtime-config` to read the level and scope settings.
-- The graph lists many consumers: router and guard code (`src/app/guards/locale-choice.ts`, `src/app/components/AppNavigation.vue`, `src/app/tours/AppTourHost.vue`), `src/i18n/index.ts`, `src/infrastructure/config.ts`, `src/infrastructure/http/idempotency.ts`, `src/infrastructure/locale-overrides.ts`, the error composables (`use-ambient-error.ts`, `use-blocking-error.ts`), docs (`MermaidDiagram.vue`) and scripts (`scripts/e2e/*`, `scripts/lighthouse/*`, `scripts/mutation/ci/cli.ts`). They route console output through this module rather than calling `console` directly.
+- Imports `runtimeValue` from `@/infrastructure/runtime-config` to read the runtime log settings.
+- Of the listed neighbors, only `scripts/*`, `src/app/*`, `src/i18n/index.ts`, `src/infrastructure/config.ts`, `http/idempotency.ts`, `locale-overrides.ts` and the `use-*-error` / `use-missing-record` utilities appear in the dependency graph alongside it. This file's content doesn't show how each one uses it. They are presumably callers of the log functions.
 
 ## Notes
-- Level and scopes are resolved once at import. Changing the env vars later has no effect.
-- `warn` and `error` are never withheld for an area nobody opted into.
-- In production, `error` still reaches the console because Faro's `getWebInstrumentations()` captures console errors. This keeps the logger independent of the observability store, and errors raised before Faro initialises still leave a trace.
-- Defaults: `debug` level in development, `warn` in production. With no scopes configured, `debug` and `info` produce no output at all.
-- Each `console` call carries an `eslint-disable-next-line no-console` comment, marking this file as the one console boundary.
+- **Level:** `VITE_APP_LOG_LEVEL` defaults to `debug` in dev and `warn` in production. An unrecognised value falls back to that default instead of silencing output.
+- **Scopes:** `VITE_APP_LOG_SCOPES` is a comma-separated list or `*`. It defaults to empty, which means no `debug`/`info` output. Whitespace and trailing commas are tolerated.
+- **Load-time resolution:** changing the env or runtime values after module load has no effect.
+- **Production errors:** `error` still reaches the console in production, where Faro's `getWebInstrumentations()` captures it. This keeps the logger independent of the observability store.
+- **Scope typos:** the scope type is closed, so a typo is a compile error and not a silently dropped message.

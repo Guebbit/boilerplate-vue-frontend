@@ -1,36 +1,39 @@
 ---
 source: scripts/contracts/generate-route-table.ts
-source_sha256: dcfe4762c2c371054c4321c7b65b28db294a8cc7fadb28547ef87980aa6af0e2
+source_sha256: 0a8771b4eb6c694d8baba2a5c16175e36f8e39a915335b95b7d4db46e3346339
 context_sha256: 3e329361d3f0c4b5be7e634db3ce9be5efc4b7f8ac1766f4d0dc9107669589aa
-generated_at: 2026-12-14T07:42:50.984229+00:00
+generated_at: 2026-12-29T05:03:05.211946+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/contracts/generate-route-table.ts
 
 ## Purpose
-A `tsx` script that reads `openapi.yaml` and writes a generated TypeScript file, at the path given by `--out`. The file holds a route table with one row per operation that has an `operationId`. The table feeds `src/infrastructure/http/response-schema-map.ts` and each module's `<module>/response-schemas.ts`. It deliberately does not import `@api/schemas`. Schema names stay plain strings so the table can be used before the large zod chunk loads, and are resolved against the schemas namespace later.
+A `tsx` script that reads the bundled `openapi.yaml` and generates the response-schema route table. It writes one row per operation with an `operationId`. Each row holds the HTTP method, an anchored URL regex, the `@api/schemas` export names for the response and JSON-body schemas, and the `x-module` owner. It also writes a smaller companion file of runtime hints. The table deliberately does not import `@api/schemas`, so specs and scripts can read it without loading the large zod file. `schemaName` stays a plain string, and `response-schema-map.ts` resolves it later.
 
 ## Key elements
-- **`ROOT` / `INPUT` / `OUTPUT`**: the repo root (derived from `import.meta.url`), `openapi.yaml` at the root, and the `--out` path obtained via `requiredPath('out', ROOT)`.
-- **`segmentToPatternSource` / `pathToPatternSource`**: convert an OpenAPI path template into a fully anchored regex source (`^…$`). Each `{param}` becomes `[^/]+`, literal text is regex-escaped, and segments are joined with `\/`.
-- **`schemaNameFor`**: returns `PascalCase(operationId) + 'Response'`, following orval's naming rule.
-- **`bodySchemaNameFor`**: returns `PascalCase(operationId) + 'Body'` only when the operation declares a JSON request body, otherwise `undefined`.
-- **`collectRedirectEnums`**: gathers `x-redirect-query` enums from an operation's responses into `redirectEnums[operationId][param]`.
-- **Row building and sorting**: walks every path and HTTP method. Each row records the method, pattern, `paramCount`, schema names, the `x-module` owner and `x-no-refresh`. Rows are sorted by `paramCount` ascending, then pattern, then method.
-- **`renderRow` and `output`**: emit the generated file, which contains:
-  - the `GeneratedRoute` interface;
-  - `ROUTES: GeneratedRoute[]`;
-  - `REDIRECT_QUERY_ENUMS` (`as const`).
-
-  The file starts with a "DO NOT EDIT" header naming `npm run gen:api` as the regeneration command.
+- **`OUTPUT` / `HINTS_OUTPUT`**: `OUTPUT` comes from the required `--out` argument. `HINTS_OUTPUT` is `route-hints.ts` in the same directory.
+- **`segmentToPatternSource` / `pathToPatternSource`**: These turn an OpenAPI path template into a fully anchored (`^…$`) regex source.
+  - Each `{param}` becomes `[^/]+`, and literal text is regex-escaped.
+  - Segments are joined with an escaped `\/`.
+- **`schemaNameFor`**: Returns `PascalCase(operationId) + 'Response'`, following orval's naming rule.
+- **`bodySchemaNameFor`**: Returns `PascalCase(operationId) + 'Body'`. It returns `undefined` unless the operation declares a JSON request body.
+- **`collectRedirectEnums`**: Gathers `x-redirect-query` enums from an operation's responses into `redirectEnums`. The map is keyed by operation id, then by query parameter name.
+- **Row building and sorting**: The script walks every path and every method in `OPERATION_METHODS`, and skips operations without an `operationId`. Rows are sorted by `paramCount` ascending, then pattern, then method.
+- **Generated outputs**:
+  - `ROUTES: GeneratedRoute[]` is the main table, with `method`, `pattern`, `schemaName`, `bodySchemaName` and `module`.
+  - `NO_REFRESH_ROUTES` is written to `route-hints.ts` and lists operations marked `x-no-refresh`. A 401 on these never triggers a token refresh.
+  - `REDIRECT_QUERY_ENUMS` is also written to `route-hints.ts`. It holds the closed value sets for redirect query parameters.
 
 ## Relationships
-- Imports `requiredPath` from `scripts/cli.ts` to read and resolve the required `--out` argument.
+- Imports `requiredPath` from `scripts/cli.ts` to parse and resolve the `--out` argument, relative to the repo root.
+- The generated table is consumed by `infrastructure/http/response-schema-map.ts` and by each module's `response-schemas.ts`. The header names these as consumers.
+- It reads the same `openapi.yaml` source as `generate-operation-modules.ts`. That sibling script is mentioned in the header, but this file does not import it.
 
 ## Notes
-- **Ordering matters.** Anchoring stops matches at different depths from interfering, but not at the same depth. For example, `/products/{id}` also matches `/products/facets`. Because `resolveResponseSchema` uses `find()` and returns the first match, rows with fewer `{param}` segments must come first so the literal route wins. The alphabetical tie-breakers keep regeneration diffs stable.
-- Rows without an `operationId` are skipped. `module` is `undefined` when there is no `x-module`.
-- `noRefresh` comes from `x-no-refresh`. A 401 on such a route is a real credential failure, so the interceptor does not refresh and replay.
-- Patterns are written as regex literals in the output, so `/` is escaped as `\/`.
-- The script runs top-level at import time, with no exported functions. It writes the file and logs `✓ Generated <path>`.
+- **Sort order matters.** Anchoring stops a `[^/]+` segment from matching at a different depth. It does not stop it at the same depth: `/products/{id}` also matches `/products/facets`. The resolver's `find()` returns the first match, so rows with fewer `{param}` segments sort first and the literal route wins. The remaining ties sort alphabetically so regeneration diffs stay stable.
+- The two files are split because the hints are few and the sign-in flow needs them in the first load. The table grows with every operation and is loaded after mount.
+- Both outputs carry a "Code generated by `npm run gen:api`. DO NOT EDIT." banner.
+- All work happens at module top level on import: it parses the YAML, builds the rows and writes both files immediately. Nothing is exported.
+- `bodySchemaNameFor` repeats the capitalization logic from `schemaNameFor` rather than calling it.
+- The `NO_REFRESH_ROUTES` entries and the `REDIRECT_QUERY_ENUMS` object are built from the same spec walk as the table.

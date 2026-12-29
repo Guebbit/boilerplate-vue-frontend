@@ -42,7 +42,7 @@ flowchart LR
     style m_scripts_ci stroke-width:3px
 ```
 
-[[boilerplate-vue-frontend_ROOT|/ (repository root)]] · [[boilerplate-vue-frontend_src_kernel|src/kernel/]]
+[[boilerplate-vue-frontend_src_kernel|src/kernel/]]
 
 ## Files
 - `scripts/ci/check-workflows.mts` — A CI check, run with `npm run check:workflows`, that parses every GitHub workflow and composite action with GitHub's own parser (`@actions/workflow-parser`). It also enforces one Dependabot rule that no parser or schema covers. Valid YAML can still be an invalid workflow, for example an expression that names an unavailable context or a misspelt key. Normally that only fails on GitHub after the push, and this script surfaces it in the commit check instead.

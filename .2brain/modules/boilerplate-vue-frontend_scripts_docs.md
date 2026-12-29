@@ -38,7 +38,7 @@ updated: 2026-12-24T23:36:48.799003+00:00
 ```mermaid
 flowchart LR
     m_scripts_docs["scripts/docs/"]
-    m_scripts["scripts/<br/>14 files"]
+    m_scripts["scripts/<br/>9 files"]
     m_scripts_eslint["scripts/eslint/<br/>16 files"]
     m_scripts_lighthouse["scripts/lighthouse/<br/>13 files"]
     m_scripts_pairing["scripts/pairing/<br/>4 files"]
@@ -49,7 +49,7 @@ flowchart LR
     style m_scripts_docs stroke-width:3px
 ```
 
-[[boilerplate-vue-frontend_ROOT|/ (repository root)]] · [[boilerplate-vue-frontend_scripts|scripts/]] · [[boilerplate-vue-frontend_scripts_eslint|scripts/eslint/]] · [[boilerplate-vue-frontend_scripts_lighthouse|scripts/lighthouse/]] · [[boilerplate-vue-frontend_scripts_pairing|scripts/pairing/]]
+[[boilerplate-vue-frontend_scripts|scripts/]] · [[boilerplate-vue-frontend_scripts_eslint|scripts/eslint/]] · [[boilerplate-vue-frontend_scripts_lighthouse|scripts/lighthouse/]] · [[boilerplate-vue-frontend_scripts_pairing|scripts/pairing/]]
 
 ## Files
 - `scripts/docs/check-references.ts` — A CLI step of `npm run check:docs-links` that checks every file path the docs claim exists against the files that actually do. `docs:build` only catches dead links between pages. This script catches dead facts, such as a page citing a path that no longer exists. It mirrors the paired backend's `scripts/docs/check-references.ts`, but the two are independent and neither is generated from the other. Each reads its own tree, aliases and peer.

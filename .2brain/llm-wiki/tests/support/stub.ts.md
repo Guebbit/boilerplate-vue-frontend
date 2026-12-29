@@ -1,24 +1,25 @@
 ---
 source: tests/support/stub.ts
 source_sha256: 32d7f69f2bb65e0973bf6be6e9fc5ee3b487445dc2d6d5f48cf90acfddaaf0aa
-context_sha256: 2477a17fb08efbbad763b65cbb2cf8a37970c3eefcc643b35397ae6df8c38a74
-generated_at: 2026-12-14T08:50:57.933339+00:00
+context_sha256: bdfcf6f106e531e578aa2a2107ec6d141a0129e42e54dda100b2913f75934bf7
+generated_at: 2026-12-29T05:15:16.858812+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/stub.ts
 
 ## Purpose
-Provides `asStub`, the single sanctioned cast for hand-built test stubs. Stubs (e.g. a `RouteLocationNormalized` or an `AxiosError`) can't structurally satisfy the framework types they replace, so a cast is unavoidable. This helper centralizes that cast under a searchable, descriptive name instead of scattering `as unknown as T` through every suite.
+Provides the single sanctioned cast for hand-built test stubs. A stub rarely satisfies a framework type such as `RouteLocationNormalized` or `AxiosError`, so a cast is unavoidable. This file keeps that cast in one named, searchable helper instead of `as unknown as T` scattered across suites.
 
 ## Key elements
-- `asStub<T extends object>(value: unknown): T` — returns `value` cast to `T`. The type parameter is supplied at the call site, e.g. `asStub<AxiosError>(stub)`.
+- `asStub<T extends object>(value: unknown): T` is the only export. It returns `value` cast to `T`, and the call site names the target type, e.g. `asStub<AxiosError>(stub)`.
 
 ## Relationships
-- The neighbors are consumers: unit specs under `tests/unit/app/` and `tests/unit/infrastructure/`, the notes list view spec, and the support modules under `tests/support/e2e/` and `tests/support/unit/`.
-- The paired backend has an identical `tests/support/stub.ts` in its own tests.
+The graph lists unit specs, notes specs, and e2e/unit support files as neighbors. They are the places where tests build partial framework objects and need a typed stub, and they would import `asStub` from here. The file itself has no imports, so it is a leaf dependency.
+
+The header comment says the paired backend has an identical `tests/support/stub.ts`.
 
 ## Notes
-- `no-restricted-syntax` bans the inline `as unknown as T` double cast everywhere else, so this helper is the intended way to build stubs.
-- The cast is unchecked. Nothing verifies that the value matches `T`.
-- An `eslint-disable` for `@typescript-eslint/no-unnecessary-type-parameters` is deliberate, because `T` is the call site's declaration.
+- The inline double cast is banned elsewhere by the `no-restricted-syntax` ESLint rule, so `asStub` is the intended replacement.
+- The helper does no runtime checking. It only silences the type system, so a stub's shape is the test author's responsibility.
+- An `eslint-disable` for `@typescript-eslint/no-unnecessary-type-parameters` is deliberate. The type parameter is the call site's declaration.

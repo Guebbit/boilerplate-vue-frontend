@@ -23,42 +23,31 @@ _Canonical 2brain context source for AI editors._
 ## Most-used code
 Change these with care — widely depended on:
 - `scripts` (67 edges)
+- `asStub()` (65 edges)
 - `file()` (56 edges)
-- `asStub()` (51 edges)
-- `error()` (36 edges)
+- `error()` (35 edges)
 - `setupNodeEvents()` (28 edges)
 - `ViewportName` (24 edges)
+- `useNoteStore` (23 edges)
+- `Chainable` (23 edges)
+- `aProblem()` (23 edges)
 - `include` (23 edges)
-- `Chainable` (22 edges)
-- `value()` (21 edges)
-- `wireModulesIntoCore()` (21 edges)
 
 ## Cross-cutting flows
-- Workflows reporting red streaks through notify-failure
-- Workflows that check out the paired backend
-- Module registration and boot chain
-- Design system and review docs
-- Audit skills governed by shared RULES.md
-- Browser storage declarations joined by regenerate
-- Copy terms merged from shared and module YAML
-- Guebbit favicon and brand icon set
-- Backend-owned contract files synced into this repo
-- Scheduled workflows that run main and core on a staggered cron
-- Modules carried by the empty tier
-- Frontend observability stack
-- Consent-gated telemetry docs
-- Backend-owned contract and pairing check
-- Module architecture documentation set
-- Request, routing and access documentation flow
+- CLAUDE.md engineering policy sections
+- Optional telemetry and install guide docs
 - ddd-drift audit and the docs it checks against code
+- Audit skills governed by shared RULES.md
 - UI guideline enforcement layers (eslint, vitest, cypress, audit)
+- Shell-declared browser storage entries
+- Copy terms merged from shared and module YAML
 - admin-key module declarative config
 
 ## Index Metadata
 - Provider: `claude-code`
 - Model: `claude-sonnet-5-5`
-- Index revision: `e3d356644add2567b8b7777055fd914102d7fdc5640e0ee65f8dc4500ec837ea`
-- Indexed chunks: `5374`
+- Index revision: `255e180cf933879bdcd032616202d4dc37750ea1718fe190e170d1ab89547c91`
+- Indexed chunks: `2846`
 - Memory entries: `0`
 
 ## Query
