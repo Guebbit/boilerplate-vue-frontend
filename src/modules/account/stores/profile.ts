@@ -109,12 +109,13 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
      * guards read never lag behind the record this store holds.
      *
      * @param user - The freshly loaded or updated account record.
-     * @param answer - The `abilities` and `activity` the same answer carried (`GET /account`, a
-     *  sign-in). Omitted for a write's answer, which carries none: the rules held stay.
+     * @param answer - The `abilities`, `activity` and lock date the same answer carried
+     *  (`GET /account`, a sign-in). Omitted for a write's answer, which carries none: the rules and
+     *  the date held stay.
      */
     const publishViewer = (
         user?: Account,
-        answer?: Pick<AccountView, 'abilities' | 'activity'>
+        answer?: Pick<AccountView, 'abilities' | 'activity' | 'unverifiedLockAt'>
     ) => {
         if (answer) credential.applyActivity(answer.activity);
         session.setViewer(
@@ -125,7 +126,11 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
                 role: user.role,
                 imageUrl: user.imageUrl,
                 // Absent means unverified: the backend sends the field only once it's set.
-                verified: user.verifiedAt !== undefined
+                verified: user.verifiedAt !== undefined,
+                // A write's answer carries no date: keep the one held until the read that follows.
+                unverifiedLockAt: answer
+                    ? answer.unverifiedLockAt
+                    : session.viewer?.unverifiedLockAt
             },
             answer?.abilities
         );
@@ -160,10 +165,10 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
                     if (!known && asked !== undefined && session.viewer?.id !== asked)
                         return undefined;
                     /**
-                     * The cached record is the writable `Account`; the view's two extra members
+                     * The cached record is the writable `Account`; the view's extra members
                      * belong to the session store, and a `PUT` must never send them back.
                      */
-                    const { abilities, activity, ...payload } = view;
+                    const { abilities, activity, unverifiedLockAt, ...payload } = view;
                     // to handle single-target stores we just need to select the correct identifier
                     selectedIdentifier.value = payload.id;
                     /**
@@ -178,7 +183,7 @@ export const useAccountProfileStore = defineStore('account-profile', () => {
                      * Keep the shell's projection in step with the record just loaded, rules
                      * included: a screen that renders before them hides what it should show.
                      */
-                    publishViewer(payload, { abilities, activity });
+                    publishViewer(payload, { abilities, activity, unverifiedLockAt });
                     return payload;
                 }),
             undefined,

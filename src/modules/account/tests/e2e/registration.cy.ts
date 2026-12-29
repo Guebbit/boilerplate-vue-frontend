@@ -14,8 +14,10 @@
  * The second story is the typo: an address mistyped at signup, corrected in the profile and proved
  * from the right mailbox.
  */
+import { applyViewport } from '../../../../../tests/support/e2e/apply-viewport';
 import { expectMailTemplate, mailedLinkUrl } from '../../../../../tests/support/e2e/commands';
 import { loginDeviceWith, requestAsDevice } from '../../../../../tests/support/e2e/harness';
+import { signUp } from '../../../../../tests/support/e2e/steps';
 
 describe('Registration', () => {
     beforeEach(() => {
@@ -172,5 +174,28 @@ describe('Registration', () => {
         cy.get('[data-test=verify-banner]').should('not.exist');
         cy.visit('/en/profile');
         cy.get('#profile-page [type=email]').should('have.value', 'slow.raeder@example.com');
+    });
+
+    it('a long address stays inside the banner on a phone, with the button under the text', () => {
+        // 43 characters: the form sends the address as the username too, which stops at 50.
+        const email = `${'a'.repeat(31)}@example.com`;
+
+        applyViewport('phone-small');
+        signUp(email, 'Another_Pass1!');
+
+        cy.get('[data-test=verify-banner]').should('contain.text', email);
+        cy.get('[data-test=verify-banner] .v-alert__content').should(([content]) => {
+            expect(content.scrollWidth).to.be.at.most(content.clientWidth);
+        });
+        cy.get('[data-test=verify-banner] .v-alert__content').then(([content]) => {
+            cy.get('[data-test=verify-resend]').should(([button]) => {
+                expect(button.getBoundingClientRect().top).to.be.at.least(
+                    content.getBoundingClientRect().bottom
+                );
+            });
+        });
+        cy.document().should(({ documentElement: page }) => {
+            expect(page.scrollWidth).to.be.at.most(page.clientWidth);
+        });
     });
 });

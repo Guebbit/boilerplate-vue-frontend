@@ -415,7 +415,8 @@ export const useCredentialStore = defineStore('credential', () => {
                     imageUrl: data.imageUrl,
                     thumbnailUrl: data.thumbnailUrl,
                     // Absent means unverified: the backend sends the field only once it's set.
-                    verified: data.verifiedAt !== undefined
+                    verified: data.verifiedAt !== undefined,
+                    unverifiedLockAt: data.unverifiedLockAt
                 },
                 data.abilities
             );

@@ -20,12 +20,12 @@ domain to render a name. So the core session store (`infrastructure/session.ts`)
 deliberately minimal projection instead:
 
 ```ts
-viewer = { id, email, role, imageUrl, thumbnailUrl, verified };
+viewer = { id, email, role, imageUrl, thumbnailUrl, verified, unverifiedLockAt };
 ```
 
 The shell knows _someone is signed in, here is their display name and picture, here is their role
-and whether their address is verified_. It does not know what a `User` is, and deleting the account
-module does not break it.
+and whether their address is verified, and until when it can wait_. It does not know what a `User`
+is, and deleting the account module does not break it.
 
 What PROVES the session — the token or cookie, the refresh, the idle clock, sign-out — is not in
 that store either. It is the sign-in module's credential store, which the

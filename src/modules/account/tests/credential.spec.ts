@@ -271,6 +271,22 @@ describe('loadViewer', () => {
             });
     });
 
+    it('projects the lock date of an unconfirmed address', () => {
+        const unverifiedLockAt = '2030-01-08T00:00:00.000Z';
+        getAccountMock.mockResolvedValue(
+            contractBody<AccountView>(
+                schemas.GetAccountResponse,
+                accountView({ ...anAccount(), unverifiedLockAt }, [])
+            )
+        );
+
+        return useCredentialStore()
+            .loadViewer()
+            .then(() => {
+                expect(useSessionStore().viewer?.unverifiedLockAt).toBe(unverifiedLockAt);
+            });
+    });
+
     it('projects verified false while verifiedAt is absent', () => {
         getAccountMock.mockResolvedValue(viewOf([], { role: 'customer' }));
 

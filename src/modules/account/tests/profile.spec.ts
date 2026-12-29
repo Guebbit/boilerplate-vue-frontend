@@ -180,6 +180,58 @@ describe('fetchProfile', () => {
             }));
 });
 
+describe('the lock date of an address nobody confirmed', () => {
+    const unverifiedLockAt = '2030-01-08T00:00:00.000Z';
+    const readWithDate = () => ({ ...accountView(USER), unverifiedLockAt });
+
+    it('reaches the viewer and stays out of the cached record', () => {
+        responses['GET /account'] = readWithDate();
+
+        return useAccountProfileStore()
+            .fetchProfile(true)
+            .then(() => {
+                expect(useSessionStore().viewer?.unverifiedLockAt).toBe(unverifiedLockAt);
+                expect(useAccountProfileStore().profile).not.toHaveProperty('unverifiedLockAt');
+            });
+    });
+
+    it('is cleared by a later read that carries none', () => {
+        responses['GET /account'] = readWithDate();
+        const store = useAccountProfileStore();
+
+        return store
+            .fetchProfile(true)
+            .then(() => {
+                responses['GET /account'] = accountView(USER);
+                return store.fetchProfile(true);
+            })
+            .then(() => {
+                expect(useSessionStore().viewer?.unverifiedLockAt).toBeUndefined();
+            });
+    });
+
+    it('stays on the viewer between a write and the read that follows it', () => {
+        responses['GET /account'] = readWithDate();
+        responses['PATCH /account'] = { ...USER, imageUrl: '/images/new.png' };
+        const store = useAccountProfileStore();
+
+        return store.fetchProfile(true).then(() => {
+            const release = hold('GET /account');
+            const write = store.updateProfile({ username: 'ada2' });
+
+            return vi
+                .waitFor(() => {
+                    expect(useSessionStore().viewer?.imageUrl).toBe('/images/new.png');
+                })
+                .then(() => {
+                    expect(useSessionStore().viewer?.unverifiedLockAt).toBe(unverifiedLockAt);
+                    release();
+                    return write;
+                });
+        });
+    });
+});
+
 describe('the idle clock a profile answer carries', () => {
     it('reaches the credential through publishViewer, and the rules reach the shell', () => {
         responses['GET /account'] = {

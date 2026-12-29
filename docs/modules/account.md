@@ -603,14 +603,15 @@ contributes `AppVerificationBanner.vue` and `AppStaffEnrollmentBanner.vue` to th
 slot and `ReauthDialog.vue` and `IdleSessionDialog.vue` to `app-dialogs` (`module.ts`, all lazy),
 and `LayoutDefault.vue` renders whatever arrived. The "resend verification" banner reads the
 session viewer's `verified` flag and calls `resendEmailVerification()` from
-`src/modules/account/email-verification.ts`. It
-also warns that an account left unverified can be locked and then deleted: the backend's rule, which
-its operator can switch off, hence "can". The banner looks again when the person comes back to the
-tab, with a read that does not count as them acting, and after a Resend answered "already
-verified". A "Verify" that got no answer, or a refusal, reads the account before it is believed. The
-store holding the dialog's open/closed state lives in
-`infrastructure/http/` rather than `ui/` — the interceptor reads it directly, and the
-infrastructure tier may not import `ui`. See [Layers](../understand/layers.md) for the rule.
+`src/modules/account/email-verification.ts`. With `unverifiedLockAt` on the account it names the
+address and the moment the account is locked, in the reader's own zone (`formatDeadline`); without
+it, it only says that an account left unverified can be locked. It names the account's own address,
+also while a new one waits, because its Resend mails that one. The banner looks again when the
+person comes back to the tab, with a read that does not count as them acting, and after a Resend
+answered "already verified". A "Verify" that got no answer, or a refusal, reads the account before
+it is believed. The store holding the dialog's open/closed state lives in `infrastructure/http/`
+rather than `ui/` — the interceptor reads it directly, and the infrastructure tier may not import
+`ui`. See [Layers](../understand/layers.md) for the rule.
 
 ## Libraries
 

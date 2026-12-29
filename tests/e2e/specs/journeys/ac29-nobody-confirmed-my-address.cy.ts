@@ -54,10 +54,9 @@ describe('AC29 · Nobody confirmed my address', () => {
 
         cy.step('a new customer signs up and is told what an unverified account risks');
         signUp(EMAIL, PASSWORD);
-        cy.get('[data-test=verify-banner]').should(
-            'contain.text',
-            'An account that stays unverified can be locked and then deleted.'
-        );
+        cy.get('[data-test=verify-banner]')
+            .should('contain.text', `${EMAIL} is not confirmed`)
+            .and('contain.text', 'or the account is locked and then deleted');
         cy.logout();
 
         cy.step('days 3 and 6 each bring a reminder');

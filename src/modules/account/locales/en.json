@@ -267,6 +267,7 @@
     },
     "verification-banner": {
         "message": "Your email address is not verified yet. An account that stays unverified can be locked and then deleted. Check your inbox, or resend the link.",
+        "message-dated": "{email} is not confirmed. Confirm it, or a corrected address, by {date}, or the account is locked and then deleted. Check the inbox, resend the link, or correct the address in your profile.",
         "button-resend": "Resend",
         "button-resend-wait": "Resend in {seconds}s",
         "sent": "Verification email sent, check your inbox."

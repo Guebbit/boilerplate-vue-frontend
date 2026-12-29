@@ -27,6 +27,7 @@ import {
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { notifyErrorMessages } from '@/infrastructure/utils/errors.ts';
 import { singleFlight } from '@/infrastructure/utils/single-flight.ts';
+import { formatDeadline } from '@/infrastructure/utils/formatters.ts';
 import { asPassive } from '@/infrastructure/http/passive.ts';
 import { useAccountProfileStore } from '../stores/profile.ts';
 
@@ -138,12 +139,22 @@ const handleResendVerification = singleFlight(() =>
         density="compact"
         tile
         data-test="verify-banner"
+        class="verify-banner wrap-anywhere"
     >
-        {{ t('verification-banner.message') }}
+        {{
+            viewer.unverifiedLockAt
+                ? t('verification-banner.message-dated', {
+                      email: viewer.email,
+                      date: formatDeadline(viewer.unverifiedLockAt)
+                  })
+                : t('verification-banner.message')
+        }}
         <template #append>
+            <!-- On a phone the button sits under the text: drop the gap Vuetify leaves beside it. -->
             <v-btn
                 variant="text"
                 size="small"
+                class="max-sm:-ms-4"
                 data-test="verify-resend"
                 :disabled="cooldown > 0"
                 @click="handleResendVerification"
@@ -157,3 +168,15 @@ const handleResendVerification = singleFlight(() =>
         </template>
     </v-alert>
 </template>
+
+<style scoped>
+/* On a phone the button stands under the text, so the text has the full width. */
+@media (max-width: 599.98px) {
+    /* css-allow vuetify-root-override -- no prop moves the append area under the text */
+    .verify-banner {
+        grid-template-areas:
+            'prepend content'
+            '. append';
+    }
+}
+</style>

@@ -201,6 +201,11 @@ export interface SessionViewer {
      * the fail-safe direction for a fixture that never set it on purpose.
      */
     verified?: boolean;
+    /**
+     * The earliest moment the server can lock this account because its address is not confirmed, ISO
+     * 8601. Absent when no lock is planned.
+     */
+    unverifiedLockAt?: string;
 }
 
 /**

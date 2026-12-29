@@ -267,6 +267,7 @@
     },
     "verification-banner": {
         "message": "Il tuo indirizzo email non è ancora verificato. Un account che resta non verificato può essere bloccato e poi eliminato. Controlla la posta o invia di nuovo il link.",
+        "message-dated": "L'indirizzo {email} non è confermato. Conferma questo o quello corretto entro il giorno {date}, altrimenti l'account viene bloccato e poi eliminato. Controlla la posta, invia di nuovo il link o correggi l'indirizzo nel profilo.",
         "button-resend": "Invia di nuovo",
         "button-resend-wait": "Riprova tra {seconds}s",
         "sent": "Email di verifica inviata, controlla la posta."

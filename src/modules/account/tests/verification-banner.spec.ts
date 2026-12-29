@@ -9,6 +9,7 @@ import { ref } from 'vue';
 import { createPinia } from 'pinia';
 import AppVerificationBanner from '../components/AppVerificationBanner.vue';
 import vuetify from '@/ui/vuetify';
+import { formatDeadline } from '@/infrastructure/utils/formatters.ts';
 import { setVisibility } from '../../../../tests/support/unit/badge-host.ts';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 
@@ -24,7 +25,9 @@ vi.mock('../stores/profile.ts', () => ({
 
 /** The mocked session store: a viewer, or none. */
 const session = {
-    viewer: ref<{ email: string; verified: boolean } | undefined>(undefined)
+    viewer: ref<{ email: string; verified: boolean; unverifiedLockAt?: string } | undefined>(
+        undefined
+    )
 };
 
 vi.mock('@/infrastructure/session.ts', () => ({
@@ -42,8 +45,8 @@ vi.mock('vue-i18n', async (importOriginal) => {
     return {
         ...actual,
         useI18n: () => ({
-            t: (key: string, options?: { seconds: number }) =>
-                `${key}${options ? `:${options.seconds}` : ''}`
+            t: (key: string, options?: Record<string, string | number>) =>
+                options ? `${key}:${Object.values(options).join('|')}` : key
         })
     };
 });
@@ -146,6 +149,33 @@ describe('AppVerificationBanner', () => {
         setVisibility('visible');
 
         expect(fetchProfile).not.toHaveBeenCalled();
+    });
+
+    it('names the address and the lock date when the account has one', () => {
+        const unverifiedLockAt = '2030-01-08T00:00:00.000Z';
+        session.viewer.value = { email: 'ada@example.com', verified: false, unverifiedLockAt };
+
+        expect(mountBanner().text()).toContain(
+            `verification-banner.message-dated:ada@example.com|${formatDeadline(unverifiedLockAt)}`
+        );
+    });
+
+    it('says the plain sentence when no lock is planned', () => {
+        session.viewer.value = { email: 'ada@example.com', verified: false };
+
+        const text = mountBanner().text();
+
+        expect(text).toContain('verification-banner.message');
+        expect(text).not.toContain('message-dated');
+    });
+
+    // Vuetify clips the alert's text, so an address with no place to break must be allowed to.
+    it('lets a long address break anywhere', () => {
+        session.viewer.value = { email: 'ada@example.com', verified: false };
+
+        expect(mountBanner().get('[data-test="verify-banner"]').classes()).toContain(
+            'wrap-anywhere'
+        );
     });
 
     it('hides the banner once the visitor is verified', () => {
