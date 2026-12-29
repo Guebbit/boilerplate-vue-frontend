@@ -78,9 +78,9 @@ Refused `sha-<sha>` images stay in the registry. Nothing deploys a `sha-` tag.
 
 ## State to know about
 
-- `.release-please-manifest.json` says `3.0.0` (the version `package.json` starts at), and the only
-  version tag is `v2.1.0`. No `v3.0.0` tag or release exists, and no changelog file. The first
-  release-please run decides what it makes of that; check the PR it opens before merging it.
+- `.release-please-manifest.json` says `2.0.0` (the version `package.json` starts at). GitHub has no
+  version tag and no release, and there is no changelog file. The first release-please run decides
+  what it makes of that; check the PR it opens before merging it.
 - There is no known-findings baseline for this image: every fixable High or worse finding counts. The
   backend keeps one only for its backup image.
 - The registry and signing flow has not run on GitHub yet: the order, the scan on a registry digest
